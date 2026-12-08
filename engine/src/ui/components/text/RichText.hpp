@@ -1,18 +1,19 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Alignment.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
 
@@ -21,10 +22,32 @@ namespace haylen::ui {
 // Rich text markup in a theme font, drawn by the 2D renderer inside the clip of the UI in the language of the node, lined up with the side of the UI its alignment names. Links are focusable items that report `link` when activated and `linkHover` when the pointer enters or leaves them, hints show as tooltips, and images load through the UI.
 class RichText final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "richText";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The link that the person activated, as the markup names it.
+    struct LinkOpened {
+        static constexpr std::string_view kName = "link";
+
+        std::string link;
+
+        static void describe(core::TypeBuilder<LinkOpened>& type) {
+            type.name("RichTextLinkOpened").category(core::TypeDescriptor::Category::Event).field<&LinkOpened::link>("link");
+        }
+    };
+
+    // The pointer that entered a link or left it.
+    struct LinkHovered {
+        static constexpr std::string_view kName = "linkHover";
+
+        std::string link;
+        bool hovered = false;
+
+        static void describe(core::TypeBuilder<LinkHovered>& type) {
+            type.name("RichTextLinkHovered").category(core::TypeDescriptor::Category::Event).field<&LinkHovered::link>("link").field<&LinkHovered::hovered>("hovered");
+        }
+    };
+
+    static void describe(KindBuilder<RichText>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
@@ -35,7 +58,7 @@ class RichText final : public Component {
         return linked;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
 

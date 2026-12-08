@@ -2,16 +2,17 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
-#include <optional>
-
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/touch/PointerTracker.hpp"
 
 namespace haylen::ui {
@@ -25,16 +26,14 @@ class TouchStick final : public Component {
         Following,
     };
 
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "touchStick";
-    }
+    static void describe(KindBuilder<TouchStick>& builder);
 
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Start;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context&) override;

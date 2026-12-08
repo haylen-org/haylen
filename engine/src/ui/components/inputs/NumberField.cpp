@@ -14,25 +14,29 @@
 
 namespace haylen::ui {
 
-void NumberField::readProperties(PropertyReader& reader) {
-    double lowest = minimum;
-    double highest = maximum;
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
-    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest);
-    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest);
-    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, step, 0.0);
-    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
-    reader.readChoice<platform::TextInput::ReturnKey>("returnKey", Invalidation::kNone, returnKey, platform::TextInput::kReturnKeys);
+void NumberField::describe(KindBuilder<NumberField>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("NumberField").parts({"surface", "decrement", "increment", "text"}).event<Changed>();
+    builder.property<&NumberField::value>("value", {.invalidation = measured, .flags = animated, .player = true});
+    builder.property<&NumberField::minimum>("min", {.invalidation = measured, .flags = animated});
+    builder.property<&NumberField::maximum>("max", {.invalidation = measured, .flags = animated});
+    builder.property<&NumberField::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
+    builder.property<&NumberField::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+    builder.choice<platform::TextInput::kReturnKeys, &NumberField::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = {.inspect = true}});
+}
 
-    if (lowest > highest) {
+void NumberField::completeProperties(const PropertyReader& reader) {
+    if (minimum > maximum) {
         reader.fail("min", "must not be greater than \"max\"");
     }
 
-    minimum = lowest;
-    maximum = highest;
+    // The text in the middle follows every change of the number, its range and its decimals.
     value = std::clamp(value, minimum, maximum);
-    text.clear();
-    Typography::appendNumber(text, value, decimals);
+    if (reader.has("value") || reader.has("min") || reader.has("max") || reader.has("decimals")) {
+        text.clear();
+        Typography::appendNumber(text, value, decimals);
+    }
 }
 
 math::Vec2 NumberField::measureContent(Context& context, float availableWidth) {
@@ -99,11 +103,11 @@ void NumberField::render(Context& context, const math::Rect& bounds) {
 
     if (next != value) {
         value = next;
-        context.emit(*this, "change", {{"value", value}});
+        context.emit(*this, Changed{.value = value});
     }
 }
 
-bool NumberField::describe(Context&, platform::AccessibilityElement& element) const {
+bool NumberField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TextField;
     element.value.assign(text);
     element.actions = platform::AccessibilityElement::Activate;

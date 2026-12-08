@@ -15,9 +15,19 @@
 
 namespace haylen::ui {
 
-void SegmentedControl::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+void SegmentedControl::describe(KindBuilder<SegmentedControl>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("SegmentedControl").parts({"surface", "segment", "label"}).event<Changed>();
+    builder.custom<&SegmentedControl::readItems, &SegmentedControl::writeItems>("items", {.invalidation = measured});
+    builder.property<&SegmentedControl::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+}
+
+void SegmentedControl::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json SegmentedControl::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 // The control is as wide as its segments with every label at full size, and grows taller when its labels wrap in less room.
@@ -224,10 +234,10 @@ void SegmentedControl::select(Context& context, int index) {
 
     selected = items[static_cast<std::size_t>(index)].id;
     context.playSound(Theme::Sound::Toggle);
-    context.emit(*this, "change", {{"value", selected}});
+    context.emit(*this, Changed{.value = selected});
 }
 
-bool SegmentedControl::describe(Context& context, platform::AccessibilityElement& element) const {
+bool SegmentedControl::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::RadioGroup;
     if (const int index = ChoiceItem::indexOf(items, selected); index >= 0) {
         element.value.assign(context.getText(items[static_cast<std::size_t>(index)].text));

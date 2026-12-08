@@ -5,8 +5,9 @@
 
 namespace haylen::ui {
 
-void SectionTitle::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+void SectionTitle::describe(KindBuilder<SectionTitle>& builder) {
+    builder.name("SectionTitle");
+    builder.property<&SectionTitle::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }
 
 math::Vec2 SectionTitle::measureContent(Context& context, float availableWidth) {
@@ -18,7 +19,7 @@ void SectionTitle::render(Context& context, const math::Rect& bounds) {
     Typography::drawParagraph(context, Theme::Font::Heading, bounds, context.getColor(Theme::Color::Text), context.getText(text), Alignment::Start);
 }
 
-bool SectionTitle::describe(Context& context, platform::AccessibilityElement& element) const {
+bool SectionTitle::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Heading;
     element.label.assign(context.getText(text));
     return true;

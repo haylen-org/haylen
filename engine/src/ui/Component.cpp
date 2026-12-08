@@ -15,6 +15,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "ui/Typography.hpp"
 
@@ -44,68 +45,98 @@ void Component::setListening(Notice notice, bool value) noexcept {
     listening = value ? listening | toBit(notice) : listening & static_cast<std::uint16_t>(~toBit(notice));
 }
 
-void Component::readCommon(PropertyReader& reader) {
-    reader.read("visible", Invalidation::kLayout | Invalidation::kAccessibility, common.visible);
-    reader.read("enabled", Invalidation::kStyle | Invalidation::kAccessibility, common.enabled);
-    reader.read("tooltip", Invalidation::kPaint, common.tooltip);
-    reader.read("grow", Invalidation::kLayout, common.grow, 0.0F, 1000.0F);
-    reader.readLength("width", Invalidation::kLayout, common.width);
-    reader.readLength("height", Invalidation::kLayout, common.height);
-    if (reader.has("aspectRatio")) {
-        float ratio = 1.0F;
-        reader.read("aspectRatio", Invalidation::kLayout, ratio, kMinAspectRatio, kMaxAspectRatio);
-        common.aspectRatio = ratio;
+void Component::describe(KindBuilder<Component>& builder) {
+    using Common = CommonProperties;
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("Component");
+    builder.property<&Component::common, &Common::visible>("visible", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
+    builder.property<&Component::common, &Common::enabled>("enabled", {.invalidation = Invalidation::kStyle | Invalidation::kAccessibility, .flags = inspected});
+    builder.property<&Component::common, &Common::tooltip>("tooltip", {.invalidation = Invalidation::kPaint});
+    builder.property<&Component::common, &Common::grow>("grow", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1000.0, .flags = animated});
+    builder.length<&Component::common, &Common::width>("width", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.length<&Component::common, &Common::height>("height", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.property<&Component::common, &Common::aspectRatio>("aspectRatio", {.invalidation = Invalidation::kLayout, .minimum = kMinAspectRatio, .maximum = kMaxAspectRatio, .flags = {.inspect = true}});
+    builder.property<&Component::common, &Common::minWidth>("minWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
+    builder.property<&Component::common, &Common::maxWidth>("maxWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
+    builder.property<&Component::common, &Common::minHeight>("minHeight", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
+    builder.property<&Component::common, &Common::maxHeight>("maxHeight", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .flags = animated});
+    builder.choice<kAlignments, &Component::common, &Common::align>("align", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.custom<&Component::readAnchor, &Component::writeAnchor>("anchor", {.invalidation = Invalidation::kLayout});
+    builder.choice<kAnchorAreas, &Component::common, &Common::anchorArea>("anchorTo", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Component::common, &Common::margin>("margin", {.invalidation = Invalidation::kLayout});
+    builder.choice<kDirections, &Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
+    builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kStyle});
+    builder.choice<platform::Window::kCursorNames, &Component::common, &Common::cursor>("cursor", {.flags = inspected});
+    builder.property<&Component::common, &Common::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.property<&Component::common, &Common::autofocus>("autofocus", {.flags = inspected});
+    builder.property<&Component::common, &Common::focusScope>("focusScope", {.flags = inspected});
+    builder.property<&Component::common, &Common::focusRing>("focusRing", {.flags = inspected});
+    builder.choice<kFocusWraps, &Component::common, &Common::focusWrap>("focusWrap", {.flags = inspected});
+    for (const std::string_view key : kNeighborKeys) {
+        builder.custom<&Component::readNeighbor, &Component::writeNeighbor>(std::string(key));
     }
 
-    reader.read("minWidth", Invalidation::kLayout, common.minWidth, 0.0F);
-    reader.read("maxWidth", Invalidation::kLayout, common.maxWidth, 0.0F);
-    reader.read("minHeight", Invalidation::kLayout, common.minHeight, 0.0F);
-    reader.read("maxHeight", Invalidation::kLayout, common.maxHeight, 0.0F);
+    builder.property<&Component::common, &Common::accessibilityLabel>("accessibilityLabel", {.invalidation = Invalidation::kAccessibility});
+    builder.property<&Component::common, &Common::accessibilityHint>("accessibilityHint", {.invalidation = Invalidation::kAccessibility});
+    builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.choice<platform::AccessibilityElement::kRoleNames, &Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<Focused>().event<Blurred>().event<Cancelled>();
+}
 
-    Alignment alignment = getAlignment();
-    if (reader.has("align")) {
-        reader.readChoice<Alignment>("align", Invalidation::kLayout, alignment, kAlignments);
-        common.align = alignment;
-    }
-
+void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
     std::string anchor;
-    reader.read("anchor", Invalidation::kLayout, anchor);
+    reader.read(name, what, anchor);
     if (anchor == "none") {
         common.anchor.reset();
     } else if (!anchor.empty()) {
         common.anchor = Anchor::fromName(anchor);
         if (!common.anchor) {
-            reader.fail("anchor", "must be \"none\" or an anchor name such as \"topLeft\", \"center\" or \"stretchHorizontal\"");
+            reader.fail(name, "must be \"none\" or an anchor name such as \"topLeft\", \"center\" or \"stretchHorizontal\"");
         }
-    }
-
-    reader.readChoice<Anchor::Area>("anchorTo", Invalidation::kLayout, common.anchorArea, kAnchorAreas);
-    reader.read("margin", Invalidation::kLayout, common.margin);
-    reader.readChoice<std::optional<text::Direction>>("direction", Invalidation::kLayout, common.direction, kDirections);
-    reader.read("language", Invalidation::kLayout, common.language);
-    reader.read("theme", Invalidation::kStyle, common.theme);
-    if (const core::Json* style = reader.take("style", Invalidation::kStyle)) {
-        common.style = style->is_null() ? nullptr : std::make_shared<const Style>(Style::fromJson(*style, reader.getQualifiedName("style")));
-    }
-
-    if (reader.has("cursor")) {
-        platform::Window::Cursor cursor = platform::Window::Cursor::Default;
-        reader.readChoice<platform::Window::Cursor>("cursor", Invalidation::kNone, cursor, platform::Window::kCursorNames);
-        common.cursor = cursor;
-    }
-
-    readFocus(reader);
-    reader.read("accessibilityLabel", Invalidation::kAccessibility, common.accessibilityLabel);
-    reader.read("accessibilityHint", Invalidation::kAccessibility, common.accessibilityHint);
-    reader.read("accessibilityHidden", Invalidation::kAccessibility, common.accessibilityHidden);
-    if (reader.has("accessibilityRole")) {
-        platform::AccessibilityElement::Role role = platform::AccessibilityElement::Role::Group;
-        reader.readChoice<platform::AccessibilityElement::Role>("accessibilityRole", Invalidation::kAccessibility, role, platform::AccessibilityElement::kRoleNames);
-        common.accessibilityRole = role;
     }
 }
 
-// A node with a theme or a style measures and draws itself and its children with them.
+core::Json Component::writeAnchor(std::string_view) const {
+    return common.anchor ? core::Json(common.anchor->getName()) : core::Json("none");
+}
+
+void Component::readStyle(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (const core::Json* style = reader.take(name, what)) {
+        common.style = style->is_null() ? nullptr : std::make_shared<const Style>(Style::fromJson(*style, reader.getQualifiedName(name)));
+    }
+}
+
+core::Json Component::writeStyle(std::string_view) const {
+    return common.style != nullptr ? common.style->getDefinition() : core::Json();
+}
+
+std::size_t Component::toNeighborIndex(std::string_view key) noexcept {
+    return static_cast<std::size_t>(std::ranges::find(kNeighborKeys, key) - kNeighborKeys.begin());
+}
+
+void Component::readNeighbor(PropertyReader& reader, std::string_view name, Invalidation what) {
+    reader.read(name, what, common.focusNeighbors[toNeighborIndex(name)]);
+}
+
+core::Json Component::writeNeighbor(std::string_view name) const {
+    const std::string& neighbor = common.focusNeighbors[toNeighborIndex(name)];
+    return neighbor.empty() ? core::Json() : core::Json(neighbor);
+}
+
+core::Json Component::getProperties() const {
+    return kindDescriptor->write(*this);
+}
+
+void Component::settleChange(const KindDescriptor::Property& property) {
+    const PropertyReader changed(getKind(), property.getName());
+    completeProperties(changed);
+    measuredFrame = 0;
+    invalidate(property.getInvalidation());
+}
+
 bool Component::pushStyle(Context& context, bool drawing) const {
     if (common.theme.empty() && !common.style) {
         return false;
@@ -125,22 +156,10 @@ bool Component::pushWriting(Context& context) const {
     return true;
 }
 
-void Component::readFocus(PropertyReader& reader) {
-    reader.read("focusable", Invalidation::kAccessibility, common.focusable);
-    reader.read("autofocus", Invalidation::kNone, common.autofocus);
-    reader.read("focusScope", Invalidation::kNone, common.focusScope);
-    reader.read("focusRing", Invalidation::kNone, common.focusRing);
-    reader.readChoice<FocusWrap>("focusWrap", Invalidation::kNone, common.focusWrap, kFocusWraps);
-
-    for (std::size_t index = 0; index < kNeighborKeys.size(); ++index) {
-        reader.read(kNeighborKeys[index], Invalidation::kNone, common.focusNeighbors[index]);
-    }
-}
-
 Invalidation Component::apply(const core::Json& properties) {
     PropertyReader reader(properties, getKind());
-    readCommon(reader);
-    readProperties(reader);
+    kindDescriptor->read(reader, *this);
+    completeProperties(reader);
     reader.finish();
     measuredFrame = 0;
     return reader.getInvalidation();
@@ -280,12 +299,12 @@ void Component::draw(Context& context, const math::Rect& layout) {
         accessibility.enter(context, *this, drawId, bounds);
     }
 
-    for (const std::string_view notice : focus.takeNotices(drawId)) {
-        context.emit(*this, std::string(notice));
+    while (const std::optional<FocusNavigator::Notice> notice = focus.takeNotice(drawId)) {
+        reportFocus(context, *notice);
     }
 
     if (appeared && isListening(Notice::Show)) {
-        context.emit(*this, "show");
+        context.emit(*this, Shown{});
     }
 
     // Autofocus takes the focus when the node appears and the focus is elsewhere, such as when its GUI mounts or its dialog opens. A focus that the GUI asked for holds only while the person presses nothing after it, since a press chose a control of its own.
@@ -451,7 +470,7 @@ void Component::reportPointer(Context& context, const math::Rect& bounds) {
         hovered = over;
 
         if (isListening(Notice::Hover)) {
-            context.emit(*this, "hover", {{"hovered", over}});
+            context.emit(*this, Hovered{.hovered = over});
         }
     }
 
@@ -461,7 +480,7 @@ void Component::reportPointer(Context& context, const math::Rect& bounds) {
 
     const math::Vec2 distance = context.getWheelDistance();
     if (over && isListening(Notice::Scroll) && !distance.isZero()) {
-        context.emit(*this, "scroll", {{"deltaX", distance.x}, {"deltaY", distance.y}});
+        context.emit(*this, Scrolled{.deltaX = distance.x, .deltaY = distance.y});
     }
 }
 
@@ -478,7 +497,7 @@ void Component::reportPress(Context& context, bool over) {
             pressedButton = button;
 
             if (isListening(Notice::Press)) {
-                context.emit(*this, "press", {{"x", point.x}, {"y", point.y}, {"button", getButtonName(button)}});
+                context.emit(*this, Pressed{.x = point.x, .y = point.y, .button = std::string(getButtonName(button))});
             }
 
             break;
@@ -490,7 +509,7 @@ void Component::reportPress(Context& context, bool over) {
     const int button = *pressedButton;
     if (ImGui::IsMouseDown(button)) {
         if (isListening(Notice::Drag) && (io.MouseDelta.x != 0.0F || io.MouseDelta.y != 0.0F)) {
-            context.emit(*this, "drag", {{"x", point.x}, {"y", point.y}, {"deltaX", io.MouseDelta.x}, {"deltaY", io.MouseDelta.y}, {"button", getButtonName(button)}});
+            context.emit(*this, Dragged{.x = point.x, .y = point.y, .deltaX = io.MouseDelta.x, .deltaY = io.MouseDelta.y, .button = std::string(getButtonName(button))});
         }
 
         return;
@@ -499,12 +518,26 @@ void Component::reportPress(Context& context, bool over) {
     pressedButton.reset();
 
     if (isListening(Notice::Release)) {
-        context.emit(*this, "release", {{"x", point.x}, {"y", point.y}, {"button", getButtonName(button)}, {"inside", over}});
+        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over});
     }
 }
 
-std::string Component::getButtonName(int button) {
-    return std::string(input::Controls::mouseButtonName(static_cast<input::MouseButton>(button)));
+std::string_view Component::getButtonName(int button) {
+    return input::Controls::mouseButtonName(static_cast<input::MouseButton>(button));
+}
+
+void Component::reportFocus(Context& context, FocusNavigator::Notice notice) {
+    switch (notice) {
+    case FocusNavigator::Notice::Focus:
+        context.emit(*this, Focused{});
+        break;
+    case FocusNavigator::Notice::Blur:
+        context.emit(*this, Blurred{});
+        break;
+    case FocusNavigator::Notice::Cancel:
+        context.emit(*this, Cancelled{});
+        break;
+    }
 }
 
 void Component::drawTooltip(Context& context, const math::Rect& bounds) {
@@ -583,16 +616,16 @@ void Component::noticeStoppedDrawing(Context& context) {
         }
 
         if (std::exchange(hovered, false) && isListening(Notice::Hover)) {
-            context.emit(*this, "hover", {{"hovered", false}});
+            context.emit(*this, Hovered{.hovered = false});
         }
 
         if (const std::optional<int> button = std::exchange(pressedButton, std::nullopt); button && isListening(Notice::Release)) {
             const math::Vec2 point = context.toDesign(math::Vec2{ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y});
-            context.emit(*this, "release", {{"x", point.x}, {"y", point.y}, {"button", getButtonName(*button)}, {"inside", false}});
+            context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false});
         }
 
         if (isListening(Notice::Hide)) {
-            context.emit(*this, "hide");
+            context.emit(*this, Hidden{});
         }
     }
 

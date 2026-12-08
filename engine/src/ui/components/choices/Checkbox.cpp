@@ -5,9 +5,10 @@
 
 namespace haylen::ui {
 
-void Checkbox::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("checked", Invalidation::kPaint | Invalidation::kAccessibility, checked);
+void Checkbox::describe(KindBuilder<Checkbox>& builder) {
+    builder.name("Checkbox").parts({"box", "check", "label"}).states({"checked"}).event<Changed>();
+    builder.property<&Checkbox::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&Checkbox::checked>("checked", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
 
 math::Vec2 Checkbox::measureContent(Context& context, float availableWidth) {
@@ -21,7 +22,7 @@ void Checkbox::render(Context& context, const math::Rect& bounds) {
 
     if (Widgets::checkbox(context, bounds, checked, context.getText(text))) {
         context.playSound(Theme::Sound::Toggle);
-        context.emit(*this, "change", {{"checked", checked}});
+        context.emit(*this, Changed{.checked = checked});
     }
 
     if (takeFocusRequest()) {
@@ -29,7 +30,7 @@ void Checkbox::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-bool Checkbox::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Checkbox::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::CheckBox;
     element.label.assign(context.getText(text));
     element.states = checked ? platform::AccessibilityElement::Checked : 0;

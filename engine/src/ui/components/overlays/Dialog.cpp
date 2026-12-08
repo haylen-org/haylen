@@ -17,6 +17,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/Typography.hpp"
@@ -24,13 +25,13 @@
 
 namespace haylen::ui {
 
-void Dialog::readProperties(PropertyReader& reader) {
-    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
-    reader.read("message", Invalidation::kLayout | Invalidation::kAccessibility, message);
-    reader.read("glass", Invalidation::kPaint, glass);
-    if (const core::Json* parsed = reader.take("buttons", Invalidation::kLayout | Invalidation::kAccessibility)) {
-        buttons = readButtons(reader, *parsed);
-    }
+void Dialog::describe(KindBuilder<Dialog>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Dialog").parts({"surface", "title", "message", "button"}).event<Answered>();
+    builder.property<&Dialog::title>("title", {.invalidation = measured});
+    builder.property<&Dialog::message>("message", {.invalidation = measured});
+    builder.property<&Dialog::glass>("glass", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.custom<&Dialog::readButtons, &Dialog::writeButtons>("buttons", {.invalidation = measured});
 }
 
 // The card keeps a margin inside the room it has and inside the safe area, and its content scrolls only when it is taller than that, which the sizes of the card decide rather than its edges, whose fractions round differently.
@@ -60,22 +61,27 @@ void Dialog::render(Context& context, const math::Rect& bounds) {
     drawContent(context, bounds, padding, overflowing);
 }
 
-std::vector<Dialog::Answer> Dialog::readButtons(PropertyReader& reader, const core::Json& value) {
-    if (!PropertyReader::isList(value)) {
-        reader.fail("buttons", "must be a list");
+void Dialog::readButtons(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list");
     }
 
     std::vector<Answer> parsed;
     std::set<std::string, std::less<>> ids;
-    for (const core::Json& entry : value) {
+    for (const core::Json& entry : *value) {
         if (!entry.is_object() || !entry.contains("id") || !entry.at("id").is_string()) {
-            reader.fail("buttons", "must hold objects with an id");
+            reader.fail(name, "must hold objects with an id");
         }
 
         core::JsonValidator::requireKnownKeys(entry, {"id", "text", "variant"}, "\"dialog.buttons\"");
         Answer button{.id = entry.at("id").get<std::string>()};
         if (!ids.insert(button.id).second) {
-            reader.fail("buttons", "uses the id \"" + button.id + "\" more than once");
+            reader.fail(name, "uses the id \"" + button.id + "\" more than once");
         }
 
         if (const auto text = entry.find("text"); text != entry.end()) {
@@ -85,7 +91,7 @@ std::vector<Dialog::Answer> Dialog::readButtons(PropertyReader& reader, const co
         if (const auto variant = entry.find("variant"); variant != entry.end()) {
             const auto found = std::ranges::find_if(Widgets::kButtonVariants, [&](const auto& choice) { return variant->is_string() && variant->get_ref<const std::string&>() == choice.first; });
             if (found == Widgets::kButtonVariants.end()) {
-                reader.fail("buttons", "has a variant other than \"default\", \"primary\", \"destructive\", \"toolbar\", \"icon\" or \"link\"");
+                reader.fail(name, "has a variant other than \"default\", \"primary\", \"destructive\", \"toolbar\", \"icon\" or \"link\"");
             }
 
             button.variant = found->second;
@@ -94,7 +100,18 @@ std::vector<Dialog::Answer> Dialog::readButtons(PropertyReader& reader, const co
         parsed.push_back(std::move(button));
     }
 
-    return parsed;
+    buttons = std::move(parsed);
+}
+
+core::Json Dialog::writeButtons(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const Answer& button : buttons) {
+        core::Json variant = PropertyWriter::toChoice<Widgets::ButtonVariant>(button.variant, Widgets::kButtonVariants);
+        core::Json entry{{"id", button.id}, {"text", PropertyWriter::toJson(button.text)}, {"variant", std::move(variant)}};
+        list.push_back(std::move(entry));
+    }
+
+    return list;
 }
 
 math::Insets Dialog::getContentPadding(Context& context) {
@@ -231,7 +248,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
 
         if (pressed) {
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, "answer", {{"button", button.id}});
+            context.emit(*this, Answered{.button = button.id});
         }
     }
 }
@@ -287,7 +304,7 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
     }
 }
 
-bool Dialog::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Dialog::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Dialog;
     element.label.assign(context.getText(title));
     element.value.assign(context.getText(message));

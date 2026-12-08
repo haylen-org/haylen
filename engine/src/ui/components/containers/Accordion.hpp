@@ -6,9 +6,11 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -16,9 +18,20 @@ namespace haylen::ui {
 // Sections under headers that open and close, one child per item in the order of the items. Opening a section closes the others unless several may stay open.
 class Accordion final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "accordion";
-    }
+    // The section that the person opened or closed, where every other section that closes with it reports its own toggle first.
+    struct Toggled {
+        static constexpr std::string_view kName = "toggle";
+
+        std::string item;
+        bool expanded = false;
+
+        static void describe(core::TypeBuilder<Toggled>& type) {
+            type.name("AccordionToggled").category(core::TypeDescriptor::Category::Event).field<&Toggled::item>("item").field<&Toggled::expanded>("expanded");
+        }
+    };
+
+    static void describe(KindBuilder<Accordion>& builder);
+
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return kUnlimitedChildren;
     }
@@ -28,18 +41,18 @@ class Accordion final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["expanded"] = expanded;
-    }
     void saveKeptState(NodeStateStore::State& state) const override {
         state.expanded = expanded;
     }
     void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
+    void readExpanded(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeExpanded(std::string_view name) const;
     [[nodiscard]] Component* getSection(std::size_t index) const;
     void toggle(Context& context, const ChoiceItem& item);
 

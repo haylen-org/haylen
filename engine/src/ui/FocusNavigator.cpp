@@ -364,11 +364,11 @@ void FocusNavigator::endDraw() {
     const ImGuiID owner = node != nullptr ? node->id : 0;
     if (owner != focusedNode) {
         if (focusedNode != 0) {
-            notify(focusedNode, "blur");
+            notify(focusedNode, Notice::Blur);
         }
 
         if (owner != 0) {
-            notify(owner, "focus");
+            notify(owner, Notice::Focus);
         }
 
         arrival = navigated ? owner : 0;
@@ -511,20 +511,15 @@ bool FocusNavigator::takeArrival(ImGuiID node) noexcept {
     return true;
 }
 
-std::vector<std::string_view> FocusNavigator::takeNotices(ImGuiID node) {
-    std::vector<std::string_view> names;
-    if (notices.empty()) {
-        return names;
+std::optional<FocusNavigator::Notice> FocusNavigator::takeNotice(ImGuiID node) noexcept {
+    const auto found = std::ranges::find(notices, node, &std::pair<ImGuiID, Notice>::first);
+    if (found == notices.end()) {
+        return std::nullopt;
     }
 
-    for (const auto& [target, name] : notices) {
-        if (target == node) {
-            names.push_back(name);
-        }
-    }
-
-    std::erase_if(notices, [node](const auto& notice) { return notice.first == node; });
-    return names;
+    const Notice notice = found->second;
+    notices.erase(found);
+    return notice;
 }
 
 const Gui* FocusNavigator::getFocusedGui() const noexcept {
@@ -876,7 +871,7 @@ void FocusNavigator::cancel(const Target* source) {
     const Node* node = source != nullptr ? &drawn.nodes[source->node] : nullptr;
     if (node != nullptr) {
         if (const std::optional<std::size_t> trap = findTrap(node->scope)) {
-            notify(drawn.scopes[*trap].id, "cancel");
+            notify(drawn.scopes[*trap].id, Notice::Cancel);
             return;
         }
     }
@@ -892,7 +887,7 @@ void FocusNavigator::cancel(const Target* source) {
     const Gui* gui = node != nullptr ? node->gui : drawn.guis.back().gui;
     const auto entry = std::ranges::find(drawn.guis, gui, &GuiEntry::gui);
     if (entry != drawn.guis.end() && entry->root != 0 && (source == nullptr || source->window->RootWindow == entry->window)) {
-        notify(entry->root, "cancel");
+        notify(entry->root, Notice::Cancel);
     }
 }
 
@@ -982,8 +977,8 @@ void FocusNavigator::focusPopup() {
     }
 }
 
-void FocusNavigator::notify(ImGuiID node, std::string_view name) {
-    notices.emplace_back(node, name);
+void FocusNavigator::notify(ImGuiID node, Notice notice) {
+    notices.emplace_back(node, notice);
 }
 
 } // namespace haylen::ui

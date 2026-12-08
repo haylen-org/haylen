@@ -27,7 +27,7 @@ void AccessibilityTree::enter(Context& context, const Component& component, ImGu
 
     const std::size_t index = count;
     Element& element = add(context, node, bounds);
-    const bool described = component.describe(context, element);
+    const bool described = component.describeAccessibility(context, element);
     if (!described && common.accessibilityLabel.isEmpty() && !common.accessibilityRole) {
         --count;
         levels.push_back({.firstTarget = context.getFocus().getTargetCount()});

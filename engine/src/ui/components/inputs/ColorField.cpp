@@ -16,9 +16,10 @@
 
 namespace haylen::ui {
 
-void ColorField::readProperties(PropertyReader& reader) {
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
-    reader.read("alpha", Invalidation::kPaint, alpha);
+void ColorField::describe(KindBuilder<ColorField>& builder) {
+    builder.name("ColorField").parts({"surface", "swatch", "text"}).event<Changed>();
+    builder.property<&ColorField::value>("value", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.animate = true, .inspect = true}, .player = true});
+    builder.property<&ColorField::alpha>("alpha", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 math::Vec2 ColorField::measureContent(Context& context, float availableWidth) {
@@ -63,7 +64,7 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
 
         if (ImGui::ColorPicker4("##pick", channels.data(), flags)) {
             value = {channels[0], channels[1], channels[2], alpha ? channels[3] : 1.0F};
-            context.emit(*this, "change", {{"value", value.toHex()}});
+            context.emit(*this, Changed{.value = value.toHex()});
         }
 
         pickerHeight = ImGui::GetItemRectSize().y;
@@ -76,7 +77,7 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-bool ColorField::describe(Context&, platform::AccessibilityElement& element) const {
+bool ColorField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.actions = platform::AccessibilityElement::Activate;
     return true;

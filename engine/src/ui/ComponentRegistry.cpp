@@ -4,38 +4,51 @@
 
 namespace haylen::ui {
 
-void ComponentRegistry::add(std::string kind, Factory factory) {
-    if (kind.empty() || !factory) {
-        throw std::invalid_argument("A component kind needs a name and a factory.");
+ComponentRegistry::ComponentRegistry(core::TypeRegistry& typeRegistry) : types(typeRegistry), common(std::make_unique<KindDescriptor>("component", nullptr)) {
+    KindBuilder<Component> builder(*common, types);
+    Component::describe(builder);
+    common->type = &types.add(builder.take());
+}
+
+const std::string& ComponentRegistry::checkName(const std::string& kind) const {
+    if (kind.empty()) {
+        throw std::invalid_argument("A component kind needs a name.");
     }
 
-    if (factories.contains(kind)) {
+    if (kinds.contains(kind)) {
         throw std::invalid_argument("The component kind \"" + kind + "\" is already registered.");
     }
 
-    factories.emplace(std::move(kind), std::move(factory));
+    return kind;
 }
 
 std::unique_ptr<Component> ComponentRegistry::create(std::string_view kind) const {
-    const auto factory = factories.find(kind);
-    if (factory == factories.end()) {
+    const auto found = kinds.find(kind);
+    if (found == kinds.end()) {
         throw std::invalid_argument("There is no UI component kind named \"" + std::string(kind) + "\".");
     }
 
-    return factory->second();
+    std::unique_ptr<Component> component = found->second.create();
+    component->kindDescriptor = found->second.descriptor.get();
+    return component;
 }
 
 bool ComponentRegistry::contains(std::string_view kind) const {
-    return factories.contains(kind);
+    return kinds.contains(kind);
 }
 
 std::vector<std::string> ComponentRegistry::getKinds() const {
     std::vector<std::string> names;
-    for (const auto& [kind, factory] : factories) {
+    for (const auto& [kind, entry] : kinds) {
         names.push_back(kind);
     }
 
     return names;
+}
+
+const KindDescriptor* ComponentRegistry::findKind(std::string_view kind) const {
+    const auto found = kinds.find(kind);
+    return found != kinds.end() ? found->second.descriptor.get() : nullptr;
 }
 
 } // namespace haylen::ui

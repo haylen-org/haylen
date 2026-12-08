@@ -7,12 +7,14 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 
 namespace haylen::ui {
@@ -20,10 +22,29 @@ namespace haylen::ui {
 // A field that shows an action map binding and, once pressed, listens for the next key, mouse button, gamepad button or gamepad axis and takes it as its binding, such as `key:w` or `button:south`, for a controls settings screen.
 class KeyCapture final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "keyCapture";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The binding that the person pressed, such as `key:w`.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        std::string value;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("KeyCaptureChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    // The press of a binding of `cancelWith` while the field listens, which stops listening and keeps the binding it had.
+    struct Cancelled {
+        static constexpr std::string_view kName = "cancel";
+
+        static void describe(core::TypeBuilder<Cancelled>& type) {
+            type.name("KeyCaptureCancelled").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    static void describe(KindBuilder<KeyCapture>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
     // Writes a binding for people in the case of a sentence, such as Left shift for `key:leftShift`, and a face button by the labels of the gamepad, such as Button A for `button:south` on a gamepad with letters.
     [[nodiscard]] static std::string describeBinding(std::string_view binding, input::GamepadLabels labels);
@@ -33,12 +54,9 @@ class KeyCapture final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["value"] = value;
-    }
     void drawingStopped(Context&) override;
 
   private:
@@ -60,7 +78,10 @@ class KeyCapture final : public Component {
     [[nodiscard]] static std::string toInnerWords(std::string label);
     [[nodiscard]] static std::optional<std::string> getFaceLabel(std::string_view place, input::GamepadLabels labels);
     [[nodiscard]] static input::GamepadLabels getLabels(const input::Input& devices);
-    [[nodiscard]] static std::vector<std::string> readBindings(PropertyReader& reader, std::string_view key, const core::Json& listed);
+    void readSources(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeSources(std::string_view name) const;
+    void readCancelWith(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeCancelWith(std::string_view name) const;
     [[nodiscard]] std::optional<std::string> listen(const input::Input& devices) const;
     [[nodiscard]] bool accepts(Source source) const;
     void start(const input::Input& devices, std::uint64_t frame);

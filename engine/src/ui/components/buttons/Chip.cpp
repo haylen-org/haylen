@@ -9,10 +9,12 @@
 
 namespace haylen::ui {
 
-void Chip::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    reader.read("removable", Invalidation::kLayout, removable);
+void Chip::describe(KindBuilder<Chip>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("Chip").parts({"surface", "label", "remove"}).states({"selected"}).event<Changed>().event<Removed>();
+    builder.property<&Chip::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&Chip::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected, .player = true});
+    builder.property<&Chip::removable>("removable", {.invalidation = Invalidation::kLayout, .flags = inspected});
 }
 
 math::Vec2 Chip::measureContent(Context& context, float) {
@@ -49,18 +51,18 @@ void Chip::render(Context& context, const math::Rect& bounds) {
         Widgets::cross(context, center, remove * 0.18F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(removal.isHovered() ? Theme::Color::DangerText : Theme::Color::TextMuted));
 
         if (removal.clicked) {
-            context.emit(*this, "remove");
+            context.emit(*this, Removed{});
         }
     }
 
     if (state.clicked) {
         selected = !selected;
         context.playSound(Theme::Sound::Toggle);
-        context.emit(*this, "change", {{"selected", selected}});
+        context.emit(*this, Changed{.selected = selected});
     }
 }
 
-bool Chip::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Chip::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.label.assign(context.getText(text));
     element.states = selected ? platform::AccessibilityElement::Selected : 0;

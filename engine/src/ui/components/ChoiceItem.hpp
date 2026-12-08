@@ -24,6 +24,9 @@ struct ChoiceItem {
 
     // Reads a list of items with unique ids. Nested items are only allowed where a tree reads them.
     static void readList(PropertyReader& reader, std::string_view key, Invalidation what, std::vector<ChoiceItem>& out, bool nested = false);
+    // Writes a list of items as the property that held it takes it.
+    [[nodiscard]] static core::Json writeList(const std::vector<ChoiceItem>& items);
+
     [[nodiscard]] static int indexOf(const std::vector<ChoiceItem>& items, std::string_view itemId);
 
   private:

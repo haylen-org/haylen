@@ -14,6 +14,9 @@
 #include <imgui.h>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -23,9 +26,11 @@
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Anchor.hpp"
 #include "haylen/ui/FocusDirection.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/FocusWrap.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Invalidation.hpp"
+#include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/NodeKey.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
@@ -37,9 +42,10 @@
 namespace haylen::ui {
 
 class ComponentRegistry;
+template <typename Kind> class KindBuilder;
 class Context;
 
-// A node of a retained tree. Properties arrive as JSON, and the node measures, draws and reports its events on its own. Sizes are in design units.
+// A node of a retained tree. Its kind describes its properties, which arrive as JSON or Lua tables and which the inspector and tweens reach by name, and the node measures, draws and reports its events on its own. Sizes are in design units.
 class Component {
   public:
     // The names of the alignments, which nodes and their children take.
@@ -114,6 +120,120 @@ class Component {
 
     static constexpr std::array<std::string_view, 9> kNoticeNames{"mount", "unmount", "show", "hide", "hover", "press", "release", "drag", "scroll"};
 
+    // The events every kind reports while its node listens to them, which Lua hears by the names of `kNoticeNames`.
+    struct Mounted {
+        static constexpr std::string_view kName = "mount";
+
+        static void describe(core::TypeBuilder<Mounted>& type) {
+            type.name("ComponentMounted").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Unmounted {
+        static constexpr std::string_view kName = "unmount";
+
+        static void describe(core::TypeBuilder<Unmounted>& type) {
+            type.name("ComponentUnmounted").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Shown {
+        static constexpr std::string_view kName = "show";
+
+        static void describe(core::TypeBuilder<Shown>& type) {
+            type.name("ComponentShown").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Hidden {
+        static constexpr std::string_view kName = "hide";
+
+        static void describe(core::TypeBuilder<Hidden>& type) {
+            type.name("ComponentHidden").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Hovered {
+        static constexpr std::string_view kName = "hover";
+
+        bool hovered = false;
+
+        static void describe(core::TypeBuilder<Hovered>& type) {
+            type.name("ComponentHovered").category(core::TypeDescriptor::Category::Event).field<&Hovered::hovered>("hovered");
+        }
+    };
+
+    // The press of a mouse button over the node, where the point is in design units and the button is a name such as `left`.
+    struct Pressed {
+        static constexpr std::string_view kName = "press";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        std::string button;
+
+        static void describe(core::TypeBuilder<Pressed>& type) {
+            type.name("ComponentPressed").category(core::TypeDescriptor::Category::Event).field<&Pressed::x>("x").field<&Pressed::y>("y").field<&Pressed::button>("button");
+        }
+    };
+
+    // The release of the button that pressed the node, wherever the pointer is, and whether it was over the node.
+    struct Released {
+        static constexpr std::string_view kName = "release";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        std::string button;
+        bool inside = false;
+
+        static void describe(core::TypeBuilder<Released>& type) {
+            type.name("ComponentReleased").category(core::TypeDescriptor::Category::Event).field<&Released::x>("x").field<&Released::y>("y").field<&Released::button>("button").field<&Released::inside>("inside");
+        }
+    };
+    struct Dragged {
+        static constexpr std::string_view kName = "drag";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        float deltaX = 0.0F;
+        float deltaY = 0.0F;
+        std::string button;
+
+        static void describe(core::TypeBuilder<Dragged>& type) {
+            type.name("ComponentDragged").category(core::TypeDescriptor::Category::Event).field<&Dragged::x>("x").field<&Dragged::y>("y").field<&Dragged::deltaX>("deltaX").field<&Dragged::deltaY>("deltaY").field<&Dragged::button>("button");
+        }
+    };
+    struct Scrolled {
+        static constexpr std::string_view kName = "scroll";
+
+        float deltaX = 0.0F;
+        float deltaY = 0.0F;
+
+        static void describe(core::TypeBuilder<Scrolled>& type) {
+            type.name("ComponentScrolled").category(core::TypeDescriptor::Category::Event).field<&Scrolled::deltaX>("deltaX").field<&Scrolled::deltaY>("deltaY");
+        }
+    };
+
+    // The focus that comes to the node or leaves it.
+    struct Focused {
+        static constexpr std::string_view kName = "focus";
+
+        static void describe(core::TypeBuilder<Focused>& type) {
+            type.name("ComponentFocused").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Blurred {
+        static constexpr std::string_view kName = "blur";
+
+        static void describe(core::TypeBuilder<Blurred>& type) {
+            type.name("ComponentBlurred").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The cancel of the player, such as Escape or the east button of a gamepad, inside the focus scope or the GUI whose root the node is.
+    struct Cancelled {
+        static constexpr std::string_view kName = "cancel";
+
+        static void describe(core::TypeBuilder<Cancelled>& type) {
+            type.name("ComponentCancelled").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
     // The child limit of kinds that take any number of children.
     static constexpr std::size_t kUnlimitedChildren = std::numeric_limits<std::size_t>::max();
 
@@ -126,7 +246,26 @@ class Component {
     [[nodiscard]] static float align(Alignment alignment, float start, float available, float size) noexcept;
     [[nodiscard]] static std::optional<Notice> noticeFromName(std::string_view name) noexcept;
 
-    [[nodiscard]] virtual std::string_view getKind() const noexcept = 0;
+    // Describes the properties that every kind shares, such as `visible` and `margin`.
+    static void describe(KindBuilder<Component>& builder);
+
+    // The name of the kind of the node, such as `slider`.
+    [[nodiscard]] std::string_view getKind() const noexcept {
+        return kindDescriptor->getName();
+    }
+
+    // The description of the kind of the node, which the registry that made the node holds.
+    [[nodiscard]] const KindDescriptor& getKindDescriptor() const noexcept {
+        return *kindDescriptor;
+    }
+
+    // Ends with the node, so a tween of one of its properties stops when the node goes away.
+    [[nodiscard]] core::Lifetime getLifetime() const noexcept {
+        return lifetime.getLifetime();
+    }
+
+    // Writes the current value of every property of the node, which reads back into the same node.
+    [[nodiscard]] core::Json getProperties() const;
     [[nodiscard]] const std::string& getId() const noexcept {
         return id;
     }
@@ -222,7 +361,7 @@ class Component {
     }
 
     // Describes the node to screen readers with its role, label, value, states and actions, and returns whether its kind is an element of its own. Containers leave it alone, so their children join the element around them.
-    [[nodiscard]] virtual bool describe(Context&, platform::AccessibilityElement&) const {
+    [[nodiscard]] virtual bool describeAccessibility(Context&, platform::AccessibilityElement&) const {
         return false;
     }
 
@@ -254,7 +393,9 @@ class Component {
     [[nodiscard]] virtual bool isFloating() const noexcept {
         return false;
     }
-    virtual void readProperties(PropertyReader& reader) = 0;
+
+    // Checks the properties against each other and works out what follows from them once the properties that the reader holds were read, such as a value that the new range of a slider keeps inside it, where the reader tells which properties changed.
+    virtual void completeProperties(const PropertyReader&) {}
     [[nodiscard]] virtual math::Vec2 measureContent(Context& context, float availableWidth) = 0;
     virtual void render(Context& context, const math::Rect& bounds) = 0;
 
@@ -277,9 +418,6 @@ class Component {
         return false;
     }
     virtual void prepare(Context&) {}
-
-    // Adds the values the player changed, such as the `checked` of a toggle, under the names of their properties.
-    virtual void collectPlayerValues(core::Json&) const {}
 
     // Keeps what the person did to the node that its properties do not say, such as the place of its scroll, for the node that takes its place when its GUI builds it again, and takes such a state over from the node it replaces.
     virtual void saveKeptState(NodeStateStore::State&) const {}
@@ -304,7 +442,9 @@ class Component {
   private:
     friend class CellTemplate;
     friend class Collection;
+    friend class ComponentRegistry;
     friend class Gui;
+    template <typename Kind> friend class KindBuilder;
 
     static constexpr float kMinAspectRatio = 0.01F;
     static constexpr float kMaxAspectRatio = 100.0F;
@@ -331,8 +471,16 @@ class Component {
     [[nodiscard]] static Component* toPointer(const std::unique_ptr<Component>& child) noexcept;
     [[nodiscard]] float getBoundedWidth(float width) const noexcept;
     [[nodiscard]] float getBoundedHeight(float height) const noexcept;
-    void readCommon(PropertyReader& reader);
-    void readFocus(PropertyReader& reader);
+    void readAnchor(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeAnchor(std::string_view name) const;
+    void readStyle(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeStyle(std::string_view name) const;
+    void readNeighbor(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeNeighbor(std::string_view name) const;
+    [[nodiscard]] static std::size_t toNeighborIndex(std::string_view key) noexcept;
+
+    // Lets the node take a property that the inspector or a tween wrote, as a change of its GUI does.
+    void settleChange(const KindDescriptor::Property& property);
     [[nodiscard]] bool pushWriting(Context& context) const;
     [[nodiscard]] bool pushStyle(Context& context, bool drawing) const;
     [[nodiscard]] static bool isPointerOver(const math::Rect& bounds);
@@ -344,7 +492,8 @@ class Component {
     }
     void reportPointer(Context& context, const math::Rect& bounds);
     void reportPress(Context& context, bool over);
-    [[nodiscard]] static std::string getButtonName(int button);
+    [[nodiscard]] static std::string_view getButtonName(int button);
+    void reportFocus(Context& context, FocusNavigator::Notice notice);
     void drawTooltip(Context& context, const math::Rect& bounds);
 
     void renderReshaped(Context& context, const math::Rect& bounds);
@@ -356,6 +505,7 @@ class Component {
     // Marks what changed, where a change of layout repaints and a change of style or of the children lays out again, and lists the node as changed in its GUI the first time.
     void invalidate(Invalidation what);
 
+    const KindDescriptor* kindDescriptor = nullptr;
     std::string id;
     CommonProperties common;
     std::vector<std::unique_ptr<Component>> children;
@@ -390,6 +540,7 @@ class Component {
     bool mountReported = false;
     bool focusRequested = false;
     std::uint64_t focusRequestPresses = 0;
+    core::LifetimeSource lifetime;
 };
 
 } // namespace haylen::ui

@@ -46,6 +46,7 @@ Style Style::fromJson(const core::Json& value, std::string_view path) {
     core::JsonValidator::requireKnownKeys(value, {"colors", "metrics", "fonts", "surfaces", "sounds"}, inside);
 
     Style style;
+    style.definition = value;
     readColors(style, readSection(value, "colors", subject), subject, inside);
     readMetrics(style, readSection(value, "metrics", subject), subject, inside);
     readFonts(style, readSection(value, "fonts", subject), subject, inside);

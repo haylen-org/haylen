@@ -11,8 +11,18 @@
 
 namespace haylen::ui {
 
-void MenuButton::readMore(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+void MenuButton::describe(KindBuilder<MenuButton>& builder) {
+    builder.name("MenuButton").parts({"surface", "label", "icon", "item"}).states({"open"}).event<Selected>();
+    describeButton(builder);
+    builder.custom<&MenuButton::readItems, &MenuButton::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+}
+
+void MenuButton::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json MenuButton::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 void MenuButton::render(Context& context, const math::Rect& bounds) {
@@ -22,7 +32,7 @@ void MenuButton::render(Context& context, const math::Rect& bounds) {
 
     if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##menu", items, {}, bounds, bounds.width)) {
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, "select", {{"item", *picked}});
+        context.emit(*this, Selected{.item = *picked});
     }
 }
 

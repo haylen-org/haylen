@@ -29,7 +29,7 @@ class UiBinding final {
     static void install(lua_State* L);
 
     // Calls the Lua handler a GUI declared for the event, when it has one.
-    static void deliverEvent(lua_State* L, haylen::ui::Gui& gui, const haylen::ui::Event& event);
+    static void deliverEvent(lua_State* L, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);
 
     // Drops the handlers of a GUI that is no longer mounted and ends everything its userdata owns.
     static void forgetGui(lua_State* L, const haylen::ui::Gui& gui);
@@ -69,8 +69,9 @@ class UiBinding final {
     static void pruneHandlers(lua_State* L, int handlers, const haylen::ui::Gui& gui);
     static void listenToHandlers(lua_State* L, haylen::ui::Gui& gui, int handlers);
     static void listenToEvents(lua_State* L, haylen::ui::Gui& gui, std::string_view id, int events);
-    static void pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::Event& event);
-    static void callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::Event& event);
+    static void pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);
+    static void pushCell(lua_State* L, const haylen::ui::NodeEvent::Cell& cell);
+    static void callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);
     template <typename Mount> static void pushGuiEvent(lua_State* L, const Mount& event);
     [[nodiscard]] static haylen::ui::Gui& checkGui(lua_State* L);
 
@@ -91,6 +92,7 @@ class UiBinding final {
     static int guiMounted(lua_State* L);
     static int guiPlacement(lua_State* L);
     static int guiTransform(lua_State* L);
+    static int guiNode(lua_State* L);
     static int guiCollection(lua_State* L);
     static int node(lua_State* L);
     static int kindBuilder(lua_State* L);

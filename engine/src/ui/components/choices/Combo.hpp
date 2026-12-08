@@ -4,9 +4,12 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "ui/Popup.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -16,24 +19,33 @@ namespace haylen::ui {
 // A field showing the selected item that opens a list of the others.
 class Combo final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "combo";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The item that the person picked in the list.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        std::string value;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("ComboChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    static void describe(KindBuilder<Combo>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["selected"] = selected;
-    }
 
   private:
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
+
     std::vector<ChoiceItem> items;
     std::string selected;
     TextValue placeholder;

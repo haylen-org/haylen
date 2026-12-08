@@ -105,6 +105,13 @@ template <Bound T> class ClassBuilder final {
         return *this;
     }
 
+    // Sends the names that no method or property holds to the getter and the setter, such as the properties that the kind of a UI node describes. They receive the object, the name and, for the setter, the value.
+    ClassBuilder& named(lua_CFunction getter, lua_CFunction setter) {
+        nameGetter = getter;
+        nameSetter = setter;
+        return *this;
+    }
+
     ClassBuilder& meta(const char* name, lua_CFunction callable) {
         lua_pushcfunction(state, callable);
         lua_setfield(state, metatable, name);
@@ -125,6 +132,9 @@ template <Bound T> class ClassBuilder final {
         if (indexGetter != nullptr) {
             lua_pushcfunction(state, indexGetter);
             lua_pushcclosure(state, &indexWithIntegers, 3);
+        } else if (nameGetter != nullptr) {
+            lua_pushcfunction(state, nameGetter);
+            lua_pushcclosure(state, &indexWithNames, 3);
         } else {
             lua_pushcclosure(state, &index, 2);
         }
@@ -136,6 +146,9 @@ template <Bound T> class ClassBuilder final {
         if (indexSetter != nullptr) {
             lua_pushcfunction(state, indexSetter);
             lua_pushcclosure(state, &newIndexWithIntegers, 2);
+        } else if (nameSetter != nullptr) {
+            lua_pushcfunction(state, nameSetter);
+            lua_pushcclosure(state, &newIndexWithNames, 2);
         } else {
             lua_pushcclosure(state, &newIndex, 1);
         }
@@ -321,6 +334,36 @@ template <Bound T> class ClassBuilder final {
         return index(L);
     }
 
+    static int indexWithNames(lua_State* L) {
+        lua_pushvalue(L, 2);
+        if (lua_rawget(L, lua_upvalueindex(1)) != LUA_TNIL) {
+            return 1;
+        }
+
+        lua_pop(L, 1);
+        lua_pushvalue(L, 2);
+        if (lua_rawget(L, lua_upvalueindex(2)) == LUA_TFUNCTION) {
+            const lua_CFunction getter = lua_tocfunction(L, -1);
+            lua_pop(L, 1);
+            return getter(L);
+        }
+
+        lua_pop(L, 1);
+        return lua_tocfunction(L, lua_upvalueindex(3))(L);
+    }
+
+    static int newIndexWithNames(lua_State* L) {
+        lua_pushvalue(L, 2);
+        if (lua_rawget(L, lua_upvalueindex(1)) == LUA_TFUNCTION) {
+            const lua_CFunction setter = lua_tocfunction(L, -1);
+            lua_pop(L, 1);
+            return setter(L);
+        }
+
+        lua_pop(L, 1);
+        return lua_tocfunction(L, lua_upvalueindex(2))(L);
+    }
+
     static int newIndexWithIntegers(lua_State* L) {
         if (lua_type(L, 2) == LUA_TNUMBER) {
             return lua_tocfunction(L, lua_upvalueindex(2))(L);
@@ -347,6 +390,8 @@ template <Bound T> class ClassBuilder final {
     int setters = 0;
     lua_CFunction indexGetter = nullptr;
     lua_CFunction indexSetter = nullptr;
+    lua_CFunction nameGetter = nullptr;
+    lua_CFunction nameSetter = nullptr;
 };
 
 } // namespace haylen::lua

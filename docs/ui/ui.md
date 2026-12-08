@@ -1230,11 +1230,66 @@ The test `GUI-027` of the test project is such a GUI. It has buttons, a check bo
 
 C++ code reaches the same system through `haylen::plugins::UiPlugin` (`haylen/plugins/UiPlugin.hpp`), which `engine.getService<plugins::UiPlugin>()` returns. The [architecture guide](../core/architecture.md) explains plugins, and the [Lua guide](../core/lua.md) explains the scripting model.
 
-- GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every `haylen::ui::Event` of a GUI through its `events` signal.
+- GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every event of a GUI through its `events` signal as a `haylen::ui::NodeEvent`.
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The method `UiPlugin::addFontFamily` registers a `haylen::text::FontFamily` under a font name, which reaches the backend as `Backend::FontFiles`, its TrueType faces and fallbacks.
-- Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds. A kind is a subclass of `haylen::ui::Component`, which reads its properties with a `PropertyReader` and draws through the `haylen::ui::Context` it receives. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
+- Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself and draws through the `haylen::ui::Context` it receives, as [Properties and events in C++](#properties-and-events-in-c) shows. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
 - Drawing: `UiPlugin::getBackend()` returns the `haylen::ui::Backend`, which owns the Dear ImGui context, for C++ code that draws immediate mode windows. Its `addRenderCallback` lets a component draw with the 2D renderer at its place among the ImGui draws. Its `addShape`, `addText`, `addRichText` and `addNineSlice` draw a `graphics2d::Shape`, a text, a `text::RichText` and a `graphics2d::NineSlice` there without a callback of their own. That is how the components draw their curves, texts and theme images. Its `beginChild` begins a child window that draws at its place among the draws of its parent, as `scroll` does, so the nodes after it cover it.
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
 - Focus: `UiPlugin::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `UiPlugin::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an ImGui item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.
 - Screen: the methods `core::Engine::setSafeAreaSimulation`, `setFoldSimulation` and `setBackLeavesApp` are the C++ side of the safe area simulation, the [fold simulation](../lua-api/window.md#folds-and-dual-screens) and the back button. The methods `setScaling` and `setDesignSize` change the mapping of design space that the UI lays out in, while the app runs.
 - Text fields reach the platform through `haylen::platform::TextInput`, as the [text input guide](text-input.md#from-c) describes.
+
+### Properties and events in C++
+
+Every kind describes itself once with a static `describe(ui::KindBuilder<Kind>&)`: each property with the members that hold it, what a change of it invalidates, its range and its marks, the parts that a style names, the states of its own and the events it reports. The registry reads JSON and Lua tables through that description with the same messages, `Gui::getProperties` and `gui:get` write the current values back from it, and registering a kind registers its C++ type in the type registry of the engine, so the inspector shows the properties marked `inspect` and tweens animate the ones marked `animate` by their names. Numbers, flags, texts, colors and names of a table go into the type registry, while lists, tables and texts with arguments, such as the `items` of a `list`, stay in the description of the kind alone.
+
+```cpp
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
+
+class Gauge final : public haylen::ui::Component {
+  public:
+    // The level that the person dragged the gauge to.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        double level = 0.0;
+
+        static void describe(haylen::core::TypeBuilder<Changed>& type) {
+            type.name("GaugeChanged").category(haylen::core::TypeDescriptor::Category::Event).field<&Changed::level>("level");
+        }
+    };
+
+    static void describe(haylen::ui::KindBuilder<Gauge>& builder) {
+        builder.name("Gauge").parts({"track", "fill"}).event<Changed>();
+        builder.property<&Gauge::level>("level", {.invalidation = haylen::ui::Invalidation::kPaint, .minimum = 0.0, .maximum = 1.0, .flags = {.animate = true, .inspect = true}, .player = true});
+    }
+
+  protected:
+    haylen::math::Vec2 measureContent(haylen::ui::Context& context, float availableWidth) override;
+    void render(haylen::ui::Context& context, const haylen::math::Rect& bounds) override;
+
+  private:
+    double level = 0.0;
+};
+
+ui.getComponents().add<Gauge>("gauge");
+```
+
+A kind that checks its properties against each other, such as a minimum below a maximum, does it in `completeProperties`, which runs after every change of the GUI and after every write of a tool, so a tool that writes a value the node refuses gets the error of the GUI and the node keeps its earlier value. A property marked `player` is one that the person changes by using the node, which a collection cell writes back into the field of its item.
+
+The events of a kind are C++ types nested in it, such as `Button::Clicked` and `Slider::Changed`, whose `kName` is the name that Lua hears. A node reports one with `context.emit(*this, Changed{.level = level})`, its GUI keeps it in a `ui::EventQueue` whose room the next frames reuse, and the plugin hands it out as a `ui::NodeEvent`, which `as<T>()` reads by its type. `UiPlugin::on<T>` listens to one type, and a listener that does not know the C++ type reads the event by its registered name and fields through the type registry. A Lua handler or listener gets the table of the registered fields of the event with `id`, `name` and `gui`, and an event of a node inside a collection cell adds the `part` and the `cell` it came from.
+
+```cpp
+haylen::core::Connection changed = ui.on<Gauge::Changed>([](haylen::ui::Gui&, const haylen::ui::NodeEvent& event, const Gauge::Changed& value) {
+    haylen::core::Log::info("The gauge " + event.getId() + " moved to " + std::to_string(value.level) + ".");
+});
+
+// A listener that reads the events of the built-in kinds by their registered names and fields.
+haylen::core::Connection selected = ui.events.connect([](haylen::ui::Gui&, const haylen::ui::NodeEvent& event) {
+    if (event.getType().getName() == "CollectionSelected") {
+        haylen::core::Log::info("The list " + event.getId() + " selected an item.");
+    }
+});
+```

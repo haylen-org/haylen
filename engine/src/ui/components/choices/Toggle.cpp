@@ -5,9 +5,10 @@
 
 namespace haylen::ui {
 
-void Toggle::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("checked", Invalidation::kPaint | Invalidation::kAccessibility, checked);
+void Toggle::describe(KindBuilder<Toggle>& builder) {
+    builder.name("Toggle").parts({"track", "knob", "label"}).states({"checked"}).event<Changed>();
+    builder.property<&Toggle::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&Toggle::checked>("checked", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
 
 math::Vec2 Toggle::measureContent(Context& context, float availableWidth) {
@@ -21,7 +22,7 @@ void Toggle::render(Context& context, const math::Rect& bounds) {
 
     if (Widgets::toggle(context, bounds, checked, context.getText(text))) {
         context.playSound(Theme::Sound::Toggle);
-        context.emit(*this, "change", {{"checked", checked}});
+        context.emit(*this, Changed{.checked = checked});
     }
 
     if (takeFocusRequest()) {
@@ -29,7 +30,7 @@ void Toggle::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-bool Toggle::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Toggle::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Switch;
     element.label.assign(context.getText(text));
     element.states = checked ? platform::AccessibilityElement::Checked : 0;

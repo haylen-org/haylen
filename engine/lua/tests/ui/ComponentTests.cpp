@@ -1248,4 +1248,33 @@ TEST_F(ComponentTest, LetsThePointerThroughEmptySpace) {
     EXPECT_FALSE(getUi().isMounted(*gui));
 }
 
+// A node handle reads and writes the properties of its kind by name, so a tween animates them, and the node refuses what its kind refuses.
+TEST_F(ComponentTest, TweensThePropertiesOfANodeByName) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        tween = require('haylen.tween')
+        doc = ui.mount(ui.column{id = 'form', ui.slider{id = 'volume', min = 0, max = 10, value = 0}, ui.list{id = 'songs', items = {}}}, {placement = 'screen'})
+        volume = doc:node('volume')
+        same = rawequal(volume, doc:node('volume'))
+        tween.to(volume, 1, {value = 8})
+    )");
+    // clang-format on
+    script.frames(2, 0.25);
+    EXPECT_EQ(script.lua("return string.format('%.1f %s %s %s %s', volume.value, volume.kind, volume.id, tostring(volume.visible), tostring(same))"), "4.0 slider volume true true");
+    script.frames(4, 0.25);
+    EXPECT_EQ(script.lua("return string.format('%.1f', doc:get('volume').value)"), "8.0");
+
+    EXPECT_NE(script.lua("volume.max = -5").find("must be smaller than \"max\""), std::string::npos);
+    EXPECT_EQ(script.lua("return volume.max"), "10.0");
+    EXPECT_EQ(script.lua("volume.max = 4 return volume.value"), "4.0");
+    EXPECT_NE(script.lua("return volume.loudness").find("A \"slider\" node has no property \"loudness\"."), std::string::npos);
+    EXPECT_NE(script.lua("return doc:node('songs').items").find("Change it with \"gui:set\"."), std::string::npos);
+
+    script.runLua("doc:replaceChildren('form', {ui.slider{id = 'volume'}})");
+    EXPECT_NE(script.lua("return volume.value").find("The node of this handle left its GUI."), std::string::npos);
+    EXPECT_EQ(script.lua("return tostring(rawequal(volume, doc:node('volume')))"), "false");
+}
+
 } // namespace haylen::lua::ui

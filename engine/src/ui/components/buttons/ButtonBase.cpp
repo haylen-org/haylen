@@ -6,17 +6,14 @@
 
 namespace haylen::ui {
 
-void ButtonBase::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("icon", Invalidation::kLayout | Invalidation::kAccessibility, icon);
-    if (const core::Json* value = reader.take("iconColor", Invalidation::kPaint)) {
-        iconColor = IconColor::fromJson(*value, reader.getQualifiedName("iconColor"));
+void ButtonBase::readIconColor(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (const core::Json* value = reader.take(name, what)) {
+        iconColor = IconColor::fromJson(*value, reader.getQualifiedName(name));
     }
+}
 
-    reader.readChoice<Widgets::ButtonVariant>("variant", Invalidation::kLayout, variant, Widgets::kButtonVariants);
-    reader.readChoice<Widgets::IconPlacement>("iconPlacement", Invalidation::kLayout, content.iconPlacement, Widgets::kIconPlacements);
-    reader.readChoice<Alignment>("justify", Invalidation::kLayout, content.justify, Typography::kAlignments);
-    readMore(reader);
+core::Json ButtonBase::writeIconColor(std::string_view) const {
+    return iconColor.toJson();
 }
 
 math::Vec2 ButtonBase::measureContent(Context& context, float availableWidth) {
@@ -39,7 +36,7 @@ bool ButtonBase::drawButton(Context& context, const math::Rect& bounds, bool che
     return clicked;
 }
 
-bool ButtonBase::describe(Context& context, platform::AccessibilityElement& element) const {
+bool ButtonBase::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.label.assign(context.getText(text));
     element.actions = platform::AccessibilityElement::Activate;

@@ -8,10 +8,6 @@
 
 namespace haylen::ui {
 
-void Surfaced::readMore(PropertyReader& reader) {
-    reader.read("glass", Invalidation::kPaint, glass);
-}
-
 math::Insets Surfaced::getPadding(Context& context) const {
     const math::Insets own = Linear::getPadding(context);
     const math::Insets image = Surfaces::getPadding(context, surface);

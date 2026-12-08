@@ -11,11 +11,13 @@
 
 namespace haylen::ui {
 
-void EmptyState::readProperties(PropertyReader& reader) {
-    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
-    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
-    reader.read("message", Invalidation::kLayout | Invalidation::kAccessibility, message);
-    reader.read("imageSize", Invalidation::kLayout, imageSize, 0.0F, 4096.0F);
+void EmptyState::describe(KindBuilder<EmptyState>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("EmptyState").parts({"image", "title", "message"});
+    builder.property<&EmptyState::image>("image", {.invalidation = measured, .flags = {.inspect = true}});
+    builder.property<&EmptyState::title>("title", {.invalidation = measured});
+    builder.property<&EmptyState::message>("message", {.invalidation = measured});
+    builder.property<&EmptyState::imageSize>("imageSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 4096.0, .flags = {.animate = true, .inspect = true}});
 }
 
 // The picture, the title and the message stack in that order, and a part that is empty takes no room and no gap. The lines of text wrap at the reading width of the theme, so a long message never runs across a whole screen.
@@ -66,7 +68,7 @@ void EmptyState::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-bool EmptyState::describe(Context& context, platform::AccessibilityElement& element) const {
+bool EmptyState::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Text;
     AccessibilityTree::appendParts(element.label, {context.getText(title), context.getText(message)});
     return true;

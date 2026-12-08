@@ -18,31 +18,31 @@
 
 namespace haylen::ui {
 
-void RangeSlider::readProperties(PropertyReader& reader) {
-    double lowest = minimum;
-    double highest = maximum;
-    double from = low;
-    double to = high;
-    reader.read("low", Invalidation::kPaint, from);
-    reader.read("high", Invalidation::kPaint, to);
-    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, step, 0.0);
-    reader.read("showValue", Invalidation::kLayout, showValue);
-    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
-    if (lowest >= highest) {
+void RangeSlider::describe(KindBuilder<RangeSlider>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("RangeSlider").parts({"track", "fill", "knob"}).event<Changed>();
+    builder.property<&RangeSlider::low>("low", {.invalidation = Invalidation::kPaint, .flags = animated, .player = true});
+    builder.property<&RangeSlider::high>("high", {.invalidation = Invalidation::kPaint, .flags = animated, .player = true});
+    builder.property<&RangeSlider::minimum>("min", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&RangeSlider::maximum>("max", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&RangeSlider::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
+    builder.property<&RangeSlider::showValue>("showValue", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.property<&RangeSlider::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+}
+
+void RangeSlider::completeProperties(const PropertyReader& reader) {
+    if (minimum >= maximum) {
         reader.fail("min", "must be smaller than \"max\"");
     }
 
-    if (reader.has("low") && reader.has("high") && from > to) {
+    if (reader.has("low") && reader.has("high") && low > high) {
         reader.fail("low", "must not be greater than \"high\"");
     }
 
     // An end given alone that passes the other end, such as where the player left it, takes that end along.
-    minimum = lowest;
-    maximum = highest;
-    low = std::clamp(from, minimum, maximum);
-    high = std::clamp(to, minimum, maximum);
+    low = std::clamp(low, minimum, maximum);
+    high = std::clamp(high, minimum, maximum);
     if (low > high && !reader.has("low")) {
         low = high;
     }
@@ -104,7 +104,7 @@ void RangeSlider::render(Context& context, const math::Rect& bounds) {
 
     if (changed) {
         context.playSound(Theme::Sound::Step);
-        context.emit(*this, "change", {{"low", low}, {"high", high}});
+        context.emit(*this, Changed{.low = low, .high = high});
     }
 }
 
@@ -191,7 +191,7 @@ void RangeSlider::drawKnob(Context& context, const math::Rect& bounds, float x, 
     }
 }
 
-bool RangeSlider::describe(Context&, platform::AccessibilityElement& element) const {
+bool RangeSlider::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
     Typography::appendNumber(element.value, low, decimals);
     element.value.append(" - ");

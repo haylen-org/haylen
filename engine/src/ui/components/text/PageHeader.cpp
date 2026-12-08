@@ -11,11 +11,14 @@
 
 namespace haylen::ui {
 
-void PageHeader::readProperties(PropertyReader& reader) {
-    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
-    reader.read("caption", Invalidation::kLayout | Invalidation::kAccessibility, caption);
-    reader.read("banner", Invalidation::kLayout | Invalidation::kAccessibility, banner);
-    reader.readChoice<Alignment>("textAlign", Invalidation::kPaint, textAlign, Typography::kAlignments);
+void PageHeader::describe(KindBuilder<PageHeader>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("PageHeader").parts({"surface", "title", "caption"});
+    builder.property<&PageHeader::title>("title", {.invalidation = measured});
+    builder.property<&PageHeader::caption>("caption", {.invalidation = measured});
+    builder.property<&PageHeader::banner>("banner", {.invalidation = measured, .flags = inspected});
+    builder.choice<Typography::kAlignments, &PageHeader::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
 math::Vec2 PageHeader::measureContent(Context& context, float availableWidth) {
@@ -57,7 +60,7 @@ math::Insets PageHeader::getInsets(Context& context) const {
     return {image.left + x, image.top + y, image.right + x, image.bottom + y};
 }
 
-bool PageHeader::describe(Context& context, platform::AccessibilityElement& element) const {
+bool PageHeader::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Heading;
     AccessibilityTree::appendParts(element.label, {context.getText(title), context.getText(caption)});
     return true;

@@ -32,6 +32,11 @@ class Style final {
     // Reads a style from an object with `colors`, `metrics`, `fonts`, `surfaces` and `sounds` at the path of the property that holds it, such as `button.style`, which starts its errors.
     [[nodiscard]] static Style fromJson(const core::Json& value, std::string_view path);
 
+    // The table the style was read from, which reads back into the same style.
+    [[nodiscard]] const core::Json& getDefinition() const noexcept {
+        return definition;
+    }
+
     [[nodiscard]] const std::optional<Color>& findColor(Theme::Color role) const noexcept {
         return colors[static_cast<std::size_t>(role)];
     }
@@ -77,6 +82,8 @@ class Style final {
     [[nodiscard]] static const core::Json& readSection(const core::Json& value, const char* key, const std::string& subject);
 
     [[nodiscard]] static Color readColor(const core::Json& value, const std::string& context);
+
+    core::Json definition;
 
     std::array<std::optional<Color>, Theme::kColorCount> colors{};
     std::array<std::optional<float>, Theme::kMetricCount> metrics{};

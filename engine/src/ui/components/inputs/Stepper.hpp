@@ -4,9 +4,11 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -14,10 +16,31 @@ namespace haylen::ui {
 // A value between two arrows that step it, a number or one of a list of options, the way console settings pick a difficulty. Left and right step it while it has the focus, and accept or a tap on the value moves to the next one.
 class Stepper final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "stepper";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The number that the person stepped a stepper without options to.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        double value = 0.0;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("StepperChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    // The id of the option that the person stepped a stepper with options to.
+    struct Picked {
+        static constexpr std::string_view kName = "change";
+
+        std::string value;
+
+        static void describe(core::TypeBuilder<Picked>& type) {
+            type.name("StepperPicked").category(core::TypeDescriptor::Category::Event).field<&Picked::value>("value");
+        }
+    };
+
+    static void describe(KindBuilder<Stepper>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
@@ -27,18 +50,13 @@ class Stepper final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        if (items.empty()) {
-            values["value"] = value;
-        } else {
-            values["selected"] = selected;
-        }
-    }
 
   private:
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] std::string_view getShownText(Context& context) const;
     [[nodiscard]] bool canStep(int direction) const;
     void step(Context& context, int direction);

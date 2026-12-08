@@ -23,6 +23,14 @@ IconColor IconColor::fromJson(const core::Json& value, std::string_view path) {
     return color;
 }
 
+core::Json IconColor::toJson() const {
+    if (ownColors) {
+        return false;
+    }
+
+    return role ? core::Json(Theme::colorName(*role)) : core::Json();
+}
+
 math::Color IconColor::resolve(const Context& context, math::Color fallback) const noexcept {
     if (ownColors) {
         return math::Color::white();

@@ -5,18 +5,30 @@
 #include <cstddef>
 #include <string_view>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 
 namespace haylen::ui {
 
 // Pages shown one at a time that slide sideways, one child per page, such as a tutorial or a level picker. A swipe or drag, the arrows and the page dots change the page, and so do left and right on the dots while they have the focus.
 class Carousel final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "carousel";
-    }
+    // The page that the carousel turned to, counted from 1.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        int page = 1;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("CarouselChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::page>("page");
+        }
+    };
+
+    static void describe(KindBuilder<Carousel>& builder);
+
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return kUnlimitedChildren;
     }
@@ -29,17 +41,15 @@ class Carousel final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["page"] = page;
-    }
 
   private:
     // How much of the way to the page a slide covers per transition duration of the theme.
     static constexpr float kSlideRate = 1.5F;
     static constexpr float kSwipeShare = 0.2F;
+    static constexpr int kMaxPage = 1 << 20;
+    static constexpr double kMaxInterval = 3600.0;
 
     [[nodiscard]] float getIndicatorHeight(Context& context) const;
     void drawPages(Context& context, const math::Rect& area);

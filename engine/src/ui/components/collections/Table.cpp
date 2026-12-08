@@ -14,27 +14,28 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/PropertyWriter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
 
 namespace haylen::ui {
 
+void Table::describe(KindBuilder<Table>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Table").parts({"header", "item"}).event<Selected>();
+    builder.custom<&Table::readColumns, &Table::writeColumns>("columns", {.invalidation = measured});
+    builder.custom<&Table::readRows, &Table::writeRows>("rows", {.invalidation = measured});
+    builder.property<&Table::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+}
+
 // A row holds at most one cell per column, and a row with fewer cells leaves the last columns empty.
-void Table::readProperties(PropertyReader& reader) {
-    const core::Json* parsedColumns = reader.take("columns", Invalidation::kLayout | Invalidation::kAccessibility);
-    const core::Json* parsedRows = reader.take("rows", Invalidation::kLayout | Invalidation::kAccessibility);
-    std::vector<Column> nextColumns = parsedColumns != nullptr ? readColumns(reader, *parsedColumns) : columns;
-    std::vector<Row> nextRows = parsedRows != nullptr ? readRows(reader, *parsedRows) : rows;
-    for (const Row& row : nextRows) {
-        if (row.cells.size() > nextColumns.size()) {
-            reader.fail(parsedRows != nullptr ? "rows" : "columns", "gives the row \"" + row.id + "\" " + std::to_string(row.cells.size()) + " cells for " + std::to_string(nextColumns.size()) + " columns");
+void Table::completeProperties(const PropertyReader& reader) {
+    for (const Row& row : rows) {
+        if (row.cells.size() > columns.size()) {
+            reader.fail(reader.has("rows") ? "rows" : "columns", "gives the row \"" + row.id + "\" " + std::to_string(row.cells.size()) + " cells for " + std::to_string(columns.size()) + " columns");
         }
     }
-
-    columns = std::move(nextColumns);
-    rows = std::move(nextRows);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
 }
 
 // A table fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gives every shared column the width of the widest of them.
@@ -80,20 +81,25 @@ void Table::render(Context& context, const math::Rect& bounds) {
         if (state.clicked) {
             selected = entry.id;
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, "select", {{"item", entry.id}});
+            context.emit(*this, Selected{.item = entry.id});
         }
     }
 }
 
-std::vector<Table::Column> Table::readColumns(PropertyReader& reader, const core::Json& value) {
-    if (!PropertyReader::isList(value)) {
-        reader.fail("columns", "must be a list");
+void Table::readColumns(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list");
     }
 
     std::vector<Column> parsed;
-    for (const core::Json& entry : value) {
+    for (const core::Json& entry : *value) {
         if (!entry.is_object()) {
-            reader.fail("columns", "must hold objects");
+            reader.fail(name, "must hold objects");
         }
 
         core::JsonValidator::requireKnownKeys(entry, {"text", "width", "align"}, "\"table.columns\"");
@@ -104,7 +110,7 @@ std::vector<Table::Column> Table::readColumns(PropertyReader& reader, const core
 
         if (const auto width = entry.find("width"); width != entry.end()) {
             if (!width->is_number() || !(width->get<double>() >= 0.0 && width->get<double>() <= 10000.0)) {
-                reader.fail("columns", "has a width that is not a number from 0 to 10000");
+                reader.fail(name, "has a width that is not a number from 0 to 10000");
             }
 
             column.width = core::JsonNumber::toFloat(*width);
@@ -113,7 +119,7 @@ std::vector<Table::Column> Table::readColumns(PropertyReader& reader, const core
         if (const auto align = entry.find("align"); align != entry.end()) {
             const auto found = align->is_string() ? std::ranges::find(Typography::kAlignments, align->get<std::string>(), &std::pair<std::string_view, Alignment>::first) : Typography::kAlignments.end();
             if (found == Typography::kAlignments.end()) {
-                reader.fail("columns", "has an \"align\" other than \"start\", \"center\" or \"end\"");
+                reader.fail(name, "has an \"align\" other than \"start\", \"center\" or \"end\"");
             }
 
             column.align = found->second;
@@ -122,25 +128,44 @@ std::vector<Table::Column> Table::readColumns(PropertyReader& reader, const core
         parsed.push_back(std::move(column));
     }
 
-    return parsed;
+    columns = std::move(parsed);
 }
 
-std::vector<Table::Row> Table::readRows(PropertyReader& reader, const core::Json& value) {
-    if (!PropertyReader::isList(value)) {
-        reader.fail("rows", "must be a list");
+core::Json Table::writeColumns(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const Column& column : columns) {
+        core::Json entry{{"text", PropertyWriter::toJson(column.text)}, {"align", PropertyWriter::toChoice<Alignment>(column.align, Typography::kAlignments)}};
+        if (column.width) {
+            entry["width"] = PropertyWriter::toJson(*column.width);
+        }
+
+        list.push_back(std::move(entry));
+    }
+
+    return list;
+}
+
+void Table::readRows(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list");
     }
 
     std::vector<Row> parsed;
     std::set<std::string, std::less<>> ids;
-    for (const core::Json& entry : value) {
+    for (const core::Json& entry : *value) {
         if (!entry.is_object() || !entry.contains("id") || !entry.at("id").is_string() || !entry.contains("cells") || !PropertyReader::isList(entry.at("cells"))) {
-            reader.fail("rows", "must hold objects with an id and a list of cells");
+            reader.fail(name, "must hold objects with an id and a list of cells");
         }
 
         core::JsonValidator::requireKnownKeys(entry, {"id", "cells"}, "\"table.rows\"");
         Row row{.id = entry.at("id").get<std::string>(), .cells = {}};
         if (!ids.insert(row.id).second) {
-            reader.fail("rows", "uses the row id \"" + row.id + "\" more than once");
+            reader.fail(name, "uses the row id \"" + row.id + "\" more than once");
         }
 
         for (const core::Json& cell : entry.at("cells")) {
@@ -150,7 +175,22 @@ std::vector<Table::Row> Table::readRows(PropertyReader& reader, const core::Json
         parsed.push_back(std::move(row));
     }
 
-    return parsed;
+    rows = std::move(parsed);
+}
+
+core::Json Table::writeRows(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const Row& row : rows) {
+        core::Json cells = core::Json::array();
+        for (const TextValue& cell : row.cells) {
+            cells.push_back(PropertyWriter::toJson(cell));
+        }
+
+        core::Json entry{{"id", row.id}, {"cells", std::move(cells)}};
+        list.push_back(std::move(entry));
+    }
+
+    return list;
 }
 
 float Table::measureWidth(Context& context) const {
@@ -213,7 +253,7 @@ void Table::addPart(Context& context, const Row& entry, const math::Rect& area) 
     context.getAccessibility().addPart(context, ImGui::GetItemID(), area, platform::AccessibilityElement::Role::Button, label, states);
 }
 
-bool Table::describe(Context&, platform::AccessibilityElement& element) const {
+bool Table::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::List;
     return true;
 }

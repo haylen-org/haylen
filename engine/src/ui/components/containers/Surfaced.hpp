@@ -1,7 +1,9 @@
 #pragma once
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "ui/components/containers/Linear.hpp"
 
@@ -13,7 +15,13 @@ class Surfaced : public Linear {
     Surfaced(Theme::Surface role, Theme::Color fillColor, bool hasBorder) : Linear(false), surface(role), fill(fillColor), bordered(hasBorder) {}
 
   protected:
-    void readMore(PropertyReader& reader) override;
+    // Describes the surface and the properties every surfaced column shares, those of a line of children and the glass, which the description of each such kind adds first.
+    template <typename Kind> static void describeSurfaced(KindBuilder<Kind>& builder) {
+        builder.parts({"surface"});
+        describeLinear(builder);
+        builder.template property<&Surfaced::glass>("glass", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    }
+
     [[nodiscard]] math::Insets getPadding(Context& context) const override;
     [[nodiscard]] bool clipsChildren() const noexcept override {
         return true;

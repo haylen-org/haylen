@@ -384,17 +384,20 @@ void Context::revealNode(const core::Json& arguments) {
     revealFrame = frame;
 }
 
-void Context::emit(const Component& component, std::string name, core::Json value) {
+EventQueue& Context::requireEventQueue() const {
     if (events == nullptr) {
         throw std::logic_error("A component emitted an event outside of a GUI.");
     }
 
-    if (redirectCell != nullptr) {
-        events->push_back(redirectCollection->toCellEvent(*redirectCell, component, std::move(name), std::move(value)));
-        return;
-    }
+    return *events;
+}
 
-    events->push_back({.id = component.getId(), .name = std::move(name), .value = std::move(value)});
+const std::string& Context::getRedirectId() const {
+    return redirectCollection->getId();
+}
+
+const NodeEvent::Cell& Context::describeCell(const Component& component, bool notice) const {
+    return redirectCollection->describeCell(*redirectCell, component, notice);
 }
 
 void Context::blockPointer(const math::Rect& area) {

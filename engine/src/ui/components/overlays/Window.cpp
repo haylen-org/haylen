@@ -7,7 +7,6 @@
 
 #include <imgui.h>
 
-#include "haylen/core/JsonNumber.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -18,31 +17,37 @@
 
 namespace haylen::ui {
 
-void Window::readMore(PropertyReader& reader) {
-    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
-    reader.read("open", Invalidation::kLayout | Invalidation::kAccessibility, open);
-    reader.read("closable", Invalidation::kLayout, closable);
-    reader.read("movable", Invalidation::kNone, movable);
-    if (!reader.has("x") && !reader.has("y")) {
+void Window::describe(KindBuilder<Window>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("Window").parts({"surface", "titleBar", "title", "close"}).event<Moved>().event<Closed>();
+    describeLinear(builder);
+    builder.property<&Window::title>("title", {.invalidation = measured});
+    builder.property<&Window::open>("open", {.invalidation = measured, .flags = inspected});
+    builder.property<&Window::closable>("closable", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Window::movable>("movable", {.invalidation = Invalidation::kNone, .flags = inspected});
+    builder.property<&Window::requestedX>("x", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.property<&Window::requestedY>("y", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+}
+
+void Window::completeProperties(const PropertyReader& reader) {
+    Linear::completeProperties(reader);
+
+    const bool movedX = reader.has("x");
+    const bool movedY = reader.has("y");
+    if (!movedX && !movedY) {
         return;
     }
 
     // A coordinate given alone keeps the other one where the window is.
     if (designPosition) {
-        requestedX = designPosition->x;
-        requestedY = designPosition->y;
-    }
+        if (!movedX) {
+            requestedX = designPosition->x;
+        }
 
-    if (reader.has("x")) {
-        float x = 0.0F;
-        reader.read("x", Invalidation::kLayout, x);
-        requestedX = x;
-    }
-
-    if (reader.has("y")) {
-        float y = 0.0F;
-        reader.read("y", Invalidation::kLayout, y);
-        requestedY = y;
+        if (!movedY) {
+            requestedY = designPosition->y;
+        }
     }
 
     position.reset();
@@ -169,17 +174,20 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
         dragging = true;
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
     } else if (std::exchange(dragging, false)) {
+        // The place the person dragged the window to becomes the place it reads back as, so its properties put it there again.
         const math::Vec2 moved = context.toDesign(*position);
-        context.emit(*this, "move", {{"x", core::JsonNumber::fromFloat(moved.x)}, {"y", core::JsonNumber::fromFloat(moved.y)}});
+        requestedX = moved.x;
+        requestedY = moved.y;
+        context.emit(*this, Moved{.x = moved.x, .y = moved.y});
     }
 }
 
 void Window::close(Context& context) {
     open = false;
-    context.emit(*this, "close");
+    context.emit(*this, Closed{});
 }
 
-bool Window::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Window::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Dialog;
     element.label.assign(context.getText(title));
     return open;

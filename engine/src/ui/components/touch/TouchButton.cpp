@@ -13,13 +13,19 @@
 
 namespace haylen::ui {
 
-void TouchButton::readProperties(PropertyReader& reader) {
-    reader.read("action", Invalidation::kNone, action);
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
-    reader.read("size", Invalidation::kLayout, size, 8.0F, 2048.0F);
-    reader.read("touchOnly", Invalidation::kNone, touchOnly);
-    reader.read("slideIn", Invalidation::kNone, slideIn);
+void TouchButton::describe(KindBuilder<TouchButton>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("TouchButton").parts({"surface", "label", "image"}).event<Pressed>().event<Released>();
+    builder.property<&TouchButton::action>("action", {.invalidation = Invalidation::kNone, .flags = inspected});
+    builder.property<&TouchButton::text>("text", {.invalidation = measured});
+    builder.property<&TouchButton::image>("image", {.invalidation = measured, .flags = inspected});
+    builder.property<&TouchButton::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 8.0, .maximum = 2048.0, .flags = {.inspect = true}});
+    builder.property<&TouchButton::touchOnly>("touchOnly", {.invalidation = Invalidation::kNone, .flags = inspected});
+    builder.property<&TouchButton::slideIn>("slideIn", {.invalidation = Invalidation::kNone, .flags = inspected});
+}
+
+void TouchButton::completeProperties(const PropertyReader& reader) {
     if (action.empty()) {
         reader.fail("action", "names the virtual button to drive and cannot be empty");
     }
@@ -54,7 +60,11 @@ void TouchButton::render(Context& context, const math::Rect& bounds) {
 
     if (pressed != down) {
         down = pressed;
-        context.emit(*this, pressed ? "press" : "release");
+        if (pressed) {
+            context.emit(*this, Pressed{});
+        } else {
+            context.emit(*this, Released{});
+        }
     }
 
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
@@ -90,11 +100,11 @@ void TouchButton::drawingStopped(Context& context) {
     tracker.reset();
 
     if (std::exchange(down, false)) {
-        context.emit(*this, "release");
+        context.emit(*this, Released{});
     }
 }
 
-bool TouchButton::describe(Context& context, platform::AccessibilityElement& element) const {
+bool TouchButton::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.label.assign(context.getText(text));
     element.actions = platform::AccessibilityElement::Activate;

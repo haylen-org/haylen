@@ -9,9 +9,11 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "ui/ScrollFinger.hpp"
 #include "ui/Scroller.hpp"
@@ -21,16 +23,14 @@ namespace haylen::ui {
 // Shows one child in an area that scrolls up and down or sideways. The wheel, a finger dragging the content and the scroll bar that the app asks for scroll it, with the motion of a `Scroller`, the focus scrolls to the focused control, the command `scrollTo` scrolls to an offset or to a node inside it, which every scroll around it brings into view too, and with snapping it settles on the start of the nearest item of its child. While the child is longer than the area, a bar that the app asks for takes a lane of its own beside it, and a scroll that fills stretches a shorter child to the length of the area.
 class Scroll final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "scroll";
-    }
+    static void describe(KindBuilder<Scroll>& builder);
+
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return 1;
     }
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
   protected:
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
     void saveKeptState(NodeStateStore::State& state) const override {
@@ -65,6 +65,8 @@ class Scroll final : public Component {
     static constexpr float kSnapDelay = 0.12F;
     static constexpr double kSettleDistance = 0.5;
 
+    void readAxis(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeAxis(std::string_view name) const;
     [[nodiscard]] math::Rect place(Context& context, Component& child, math::Vec2 size, const math::Rect& view) const;
 
     // The scroll of the ImGui window follows the offset, and the offset follows a scroll that something else gave the window, such as the focus bringing a control into view, at once, so the next move of the focus starts from the control in view.

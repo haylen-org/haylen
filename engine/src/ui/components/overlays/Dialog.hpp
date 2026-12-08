@@ -6,10 +6,12 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "ui/ClampedScroll.hpp"
 #include "ui/Widgets.hpp"
@@ -19,10 +21,20 @@ namespace haylen::ui {
 // The card of a dialog with a title, a message, optional content and answer buttons, which line up in one row while they fit and otherwise stack across its width, on its themed surface or, with the property `glass`, on glass. A presentation of the dialog style shows it over the dimmed screen, which takes the modality, the backdrop, the fades and the back. The card is as wide as the theme `dialogWidth` within the room it has, as tall as its content within the safe area, and content taller than that scrolls and fades out along the edges where it continues. Its last button that destroys nothing takes the focus when the card first draws, so a press that confirms without reading never deletes, and the last button takes it only when every button destroys something.
 class Dialog final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "dialog";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The id of the answer button that the person pressed.
+    struct Answered {
+        static constexpr std::string_view kName = "answer";
+
+        std::string button;
+
+        static void describe(core::TypeBuilder<Answered>& type) {
+            type.name("DialogAnswered").category(core::TypeDescriptor::Category::Event).field<&Answered::button>("button");
+        }
+    };
+
+    static void describe(KindBuilder<Dialog>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return kUnlimitedChildren;
     }
@@ -31,7 +43,6 @@ class Dialog final : public Component {
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Center;
     }
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
     void render(Context& context, const math::Rect&) override;
 
@@ -42,7 +53,8 @@ class Dialog final : public Component {
         Widgets::ButtonVariant variant = Widgets::ButtonVariant::Default;
     };
 
-    [[nodiscard]] static std::vector<Answer> readButtons(PropertyReader& reader, const core::Json& value);
+    void readButtons(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeButtons(std::string_view name) const;
     [[nodiscard]] static math::Insets getContentPadding(Context& context);
     [[nodiscard]] float getBodyHeight(Context& context, float width);
     [[nodiscard]] float getContentHeight(Context& context, float width);

@@ -19,17 +19,27 @@
 
 namespace haylen::ui {
 
-void Scroll::readProperties(PropertyReader& reader) {
+void Scroll::describe(KindBuilder<Scroll>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("Scroll").parts({"scrollbar"});
+    builder.property<&Scroll::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.custom<&Scroll::readAxis, &Scroll::writeAxis>("axis", {.invalidation = Invalidation::kLayout});
+    builder.property<&Scroll::snap>("snap", {.flags = inspected});
+    builder.property<&Scroll::fill>("fill", {.invalidation = Invalidation::kLayout, .flags = inspected});
+}
+
+void Scroll::readAxis(PropertyReader& reader, std::string_view name, Invalidation what) {
     std::string axis = horizontal ? "horizontal" : "vertical";
-    reader.read("scrollbar", Invalidation::kLayout, scrollbarShown);
-    reader.read("axis", Invalidation::kLayout, axis);
-    reader.read("snap", Invalidation::kNone, snap);
-    reader.read("fill", Invalidation::kLayout, fill);
+    reader.read(name, what, axis);
     if (axis != "vertical" && axis != "horizontal") {
-        reader.fail("axis", "must be \"vertical\" or \"horizontal\"");
+        reader.fail(name, "must be \"vertical\" or \"horizontal\"");
     }
 
     horizontal = axis == "horizontal";
+}
+
+core::Json Scroll::writeAxis(std::string_view) const {
+    return horizontal ? "horizontal" : "vertical";
 }
 
 void Scroll::command(Context& context, std::string_view name, const core::Json& arguments) {

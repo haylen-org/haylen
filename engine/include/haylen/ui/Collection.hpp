@@ -16,12 +16,14 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Component.hpp"
-#include "haylen/ui/Event.hpp"
+#include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/NodeEvent.hpp"
 
 namespace haylen::ui {
 
@@ -79,6 +81,111 @@ class Collection final : public Component {
         std::string focused;
     };
 
+    // The item that the person pressed and its index from one, with whether it is selected now when the collection selects items.
+    struct Selected {
+        static constexpr std::string_view kName = "select";
+
+        std::string item;
+        std::size_t index = 0;
+        std::optional<bool> selected;
+
+        static void describe(core::TypeBuilder<Selected>& type) {
+            type.name("CollectionSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::index>("index").field<&Selected::selected>("selected");
+        }
+    };
+
+    // The item that took the focus and its index from one.
+    struct ItemFocused {
+        static constexpr std::string_view kName = "itemFocus";
+
+        std::string item;
+        std::size_t index = 0;
+
+        static void describe(core::TypeBuilder<ItemFocused>& type) {
+            type.name("CollectionItemFocused").category(core::TypeDescriptor::Category::Event).field<&ItemFocused::item>("item").field<&ItemFocused::index>("index");
+        }
+    };
+
+    // The item that the person moved to another place of a reorderable collection, with the index it left and the index it goes to, both from one, which the app makes.
+    struct Reordered {
+        static constexpr std::string_view kName = "reorder";
+
+        std::string item;
+        std::size_t from = 0;
+        std::size_t to = 0;
+
+        static void describe(core::TypeBuilder<Reordered>& type) {
+            type.name("CollectionReordered").category(core::TypeDescriptor::Category::Event).field<&Reordered::item>("item").field<&Reordered::from>("from").field<&Reordered::to>("to");
+        }
+    };
+
+    // The item that the person lifted or picked up to reorder it, and its index from one.
+    struct DragStarted {
+        static constexpr std::string_view kName = "dragStart";
+
+        std::string item;
+        std::size_t index = 0;
+
+        static void describe(core::TypeBuilder<DragStarted>& type) {
+            type.name("CollectionDragStarted").category(core::TypeDescriptor::Category::Event).field<&DragStarted::item>("item").field<&DragStarted::index>("index");
+        }
+    };
+
+    // The pull of the person past the refresh distance, which asks the app to refresh the items.
+    struct Refreshed {
+        static constexpr std::string_view kName = "refresh";
+
+        static void describe(core::TypeBuilder<Refreshed>& type) {
+            type.name("CollectionRefreshed").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The first and last items in view, from one, after they changed.
+    struct VisibleChanged {
+        static constexpr std::string_view kName = "visibleChange";
+
+        std::size_t first = 0;
+        std::size_t last = 0;
+
+        static void describe(core::TypeBuilder<VisibleChanged>& type) {
+            type.name("CollectionVisibleChanged").category(core::TypeDescriptor::Category::Event).field<&VisibleChanged::first>("first").field<&VisibleChanged::last>("last");
+        }
+    };
+
+    // The view came within `endThreshold` items of the last item, once for each count of items.
+    struct EndReached {
+        static constexpr std::string_view kName = "endReached";
+
+        std::size_t count = 0;
+
+        static void describe(core::TypeBuilder<EndReached>& type) {
+            type.name("CollectionEndReached").category(core::TypeDescriptor::Category::Event).field<&EndReached::count>("count");
+        }
+    };
+
+    // The view came within `endThreshold` items of the first item, once for each count of items.
+    struct StartReached {
+        static constexpr std::string_view kName = "startReached";
+
+        std::size_t count = 0;
+
+        static void describe(core::TypeBuilder<StartReached>& type) {
+            type.name("CollectionStartReached").category(core::TypeDescriptor::Category::Event).field<&StartReached::count>("count");
+        }
+    };
+
+    // The scroll came to rest, at its offset and with the first item in view.
+    struct ScrollEnded {
+        static constexpr std::string_view kName = "scrollEnd";
+
+        float offset = 0.0F;
+        std::string item;
+
+        static void describe(core::TypeBuilder<ScrollEnded>& type) {
+            type.name("CollectionScrollEnded").category(core::TypeDescriptor::Category::Event).field<&ScrollEnded::offset>("offset").field<&ScrollEnded::item>("item");
+        }
+    };
+
     // Fills a cell after the declared bindings each time the cell receives an item, given the cell and the index of the item. Binders run before the GUIs draw, where Lua may run.
     using Binder = std::function<void(CollectionCell& cell, std::size_t index)>;
 
@@ -92,9 +199,8 @@ class Collection final : public Component {
     Collection();
     ~Collection() override;
 
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "collection";
-    }
+    static void describe(KindBuilder<Collection>& builder);
+
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return 1;
     }
@@ -154,7 +260,7 @@ class Collection final : public Component {
     void compile(const ComponentRegistry& components) override;
     void checkReplacement(const Component& replacement) const override;
     void prepare(Context& context) override;
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context& context) override;
@@ -208,6 +314,12 @@ class Collection final : public Component {
     static constexpr std::array<std::pair<std::string_view, Arrangement>, 2> kArrangements{{{"linear", Arrangement::Linear}, {"grid", Arrangement::Grid}}};
     static constexpr std::array<std::pair<std::string_view, Selection>, 3> kSelections{{{"none", Selection::None}, {"single", Selection::Single}, {"multiple", Selection::Multiple}}};
     static constexpr std::array<std::pair<std::string_view, Snap>, 4> kSnaps{{{"none", Snap::None}, {"item", Snap::Item}, {"center", Snap::Center}, {"page", Snap::Page}}};
+
+    // The types keep the definitions they were read from, which the cell templates compile without a way back.
+    void readTypeDefinitions(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeTypeDefinitions(std::string_view name) const;
+    void readSelected(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeSelected(std::string_view name) const;
 
     [[nodiscard]] bool isVertical() const noexcept {
         return axis == Axis::Vertical;
@@ -312,8 +424,8 @@ class Collection final : public Component {
     void noticeHiddenCells(Context& context);
     void noticeReleasedCells(Context& context);
 
-    // Turns an event of a component of a cell into an event of the collection, after the bound values the player changed went back to the item.
-    [[nodiscard]] Event toCellEvent(CollectionCell& cell, const Component& component, std::string name, core::Json value);
+    // Describes the cell that an event of a node inside it came from, and first writes what the person changed in the node into the item of the cell, except for the events of the focus.
+    [[nodiscard]] const NodeEvent::Cell& describeCell(CollectionCell& cell, const Component& component, bool notice);
 
     Axis axis = Axis::Vertical;
     Arrangement arrangement = Arrangement::Linear;
@@ -342,6 +454,9 @@ class Collection final : public Component {
     bool reorderable = false;
 
     const ComponentRegistry* registry = nullptr;
+
+    // The cell that the last event of a node inside a cell came from, whose strings keep their room for the next one.
+    NodeEvent::Cell eventCell;
     std::unique_ptr<CellTypes> types;
     bool typesChanged = true;
     std::optional<std::uint16_t> placeholderType;

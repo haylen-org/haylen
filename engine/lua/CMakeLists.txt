@@ -286,6 +286,7 @@ set(HAYLEN_LUA_SOURCES
   src/ui/ScriptedPageSource.cpp
   src/ui/NavigationBinding.cpp
   src/ui/ScriptedScreen.cpp
+  src/ui/NodeBinding.cpp
   src/ui/TransformBinding.cpp
   src/ui/UiBinding.cpp
 )

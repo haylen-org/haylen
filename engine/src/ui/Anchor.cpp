@@ -16,6 +16,11 @@ std::optional<Anchor> Anchor::fromName(std::string_view name) noexcept {
     return Anchor{.horizontal = found->horizontal, .vertical = found->vertical};
 }
 
+std::string_view Anchor::getName() const noexcept {
+    const auto found = std::ranges::find_if(kPresets, [this](const Preset& preset) { return preset.horizontal == horizontal && preset.vertical == vertical; });
+    return found != kPresets.end() ? found->name : std::string_view();
+}
+
 math::Rect Anchor::place(math::Vec2 size, const math::Rect& area) const noexcept {
     const float width = horizontal == Alignment::Stretch ? area.width : std::min(size.x, area.width);
     const float height = vertical == Alignment::Stretch ? area.height : std::min(size.y, area.height);

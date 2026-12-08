@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/ui/PropertyWriter.hpp"
 
 namespace haylen::ui {
 
@@ -84,6 +85,24 @@ void ChoiceItem::readList(PropertyReader& reader, std::string_view key, Invalida
     }
 
     out = std::move(items);
+}
+
+core::Json ChoiceItem::writeList(const std::vector<ChoiceItem>& items) {
+    core::Json list = core::Json::array();
+    for (const ChoiceItem& item : items) {
+        core::Json entry{{"id", item.id}, {"text", PropertyWriter::toJson(item.text)}, {"caption", PropertyWriter::toJson(item.caption)}, {"image", item.image}, {"enabled", item.enabled}};
+        if (core::Json tint = item.iconColor.toJson(); !tint.is_null()) {
+            entry["iconColor"] = std::move(tint);
+        }
+
+        if (!item.children.empty()) {
+            entry["children"] = writeList(item.children);
+        }
+
+        list.push_back(std::move(entry));
+    }
+
+    return list;
 }
 
 int ChoiceItem::indexOf(const std::vector<ChoiceItem>& items, std::string_view itemId) {

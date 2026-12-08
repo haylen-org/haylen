@@ -214,6 +214,10 @@ std::optional<Theme::Color> Theme::colorFromName(std::string_view value) noexcep
     return fromName<Color>(kColorRoles, value, &ColorRole::name);
 }
 
+std::string_view Theme::colorName(Color value) noexcept {
+    return kColorRoles[static_cast<std::size_t>(value)].name;
+}
+
 std::optional<Theme::Metric> Theme::metricFromName(std::string_view value) noexcept {
     return fromName<Metric>(kMetricRoles, value, &MetricRole::name);
 }

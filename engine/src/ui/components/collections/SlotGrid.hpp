@@ -6,9 +6,11 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 
 namespace haylen::ui {
@@ -16,22 +18,52 @@ namespace haylen::ui {
 // A grid of square slots that hold pictures and counts, such as an inventory or a hotbar. The pointer drags items between slots and lists of any GUI, and the keyboard, gamepads and remotes carry them with accept. The grid only reports moves, so the app moves its own items.
 class SlotGrid final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "slotGrid";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The slot that the person chose.
+    struct Selected {
+        static constexpr std::string_view kName = "select";
+
+        std::string item;
+
+        static void describe(core::TypeBuilder<Selected>& type) {
+            type.name("SlotGridSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+        }
+    };
+
+    // The slot that the person started to drag or picked up to carry it.
+    struct DragStarted {
+        static constexpr std::string_view kName = "dragStart";
+
+        std::string item;
+
+        static void describe(core::TypeBuilder<DragStarted>& type) {
+            type.name("SlotGridDragStarted").category(core::TypeDescriptor::Category::Event).field<&DragStarted::item>("item");
+        }
+    };
+
+    // An entry that the person dropped on a slot: the slot, the id of the slot grid or list that the entry came from and the entry there.
+    struct Dropped {
+        static constexpr std::string_view kName = "drop";
+
+        std::string item;
+        std::string source;
+        std::string sourceItem;
+
+        static void describe(core::TypeBuilder<Dropped>& type) {
+            type.name("SlotGridDropped").category(core::TypeDescriptor::Category::Event).field<&Dropped::item>("item").field<&Dropped::source>("source").field<&Dropped::sourceItem>("sourceItem");
+        }
+    };
+
+    static void describe(KindBuilder<SlotGrid>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["selected"] = selected;
-    }
     void drawingStopped(Context& context) override;
 
   private:
@@ -42,7 +74,8 @@ class SlotGrid final : public Component {
         bool enabled = true;
     };
 
-    [[nodiscard]] static std::vector<Slot> readSlots(PropertyReader& reader, const core::Json& value);
+    void readSlots(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeSlots(std::string_view name) const;
     [[nodiscard]] float getSlotSize(Context& context) const;
     [[nodiscard]] float getGap(Context& context) const;
     void drawSlot(Context& context, const Slot& slot, const math::Rect& area, bool focusTarget);

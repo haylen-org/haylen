@@ -15,10 +15,20 @@
 
 namespace haylen::ui {
 
-void Combo::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
+void Combo::describe(KindBuilder<Combo>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Combo").parts({"field", "arrow", "item"}).states({"open"}).event<Changed>();
+    builder.custom<&Combo::readItems, &Combo::writeItems>("items", {.invalidation = measured});
+    builder.property<&Combo::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+    builder.property<&Combo::placeholder>("placeholder", {.invalidation = measured});
+}
+
+void Combo::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json Combo::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 math::Vec2 Combo::measureContent(Context& context, float) {
@@ -59,11 +69,11 @@ void Combo::render(Context& context, const math::Rect& bounds) {
     if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##list", items, selected, bounds, bounds.width); picked && *picked != selected) {
         selected = *picked;
         context.playSound(Theme::Sound::Toggle);
-        context.emit(*this, "change", {{"value", selected}});
+        context.emit(*this, Changed{.value = selected});
     }
 }
 
-bool Combo::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Combo::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::ComboBox;
     const int index = ChoiceItem::indexOf(items, selected);
     element.value.assign(index >= 0 ? context.getText(items[static_cast<std::size_t>(index)].text) : context.getText(placeholder));

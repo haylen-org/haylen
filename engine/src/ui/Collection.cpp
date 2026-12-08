@@ -3,12 +3,12 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
-#include "haylen/core/JsonNumber.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/CollectionCell.hpp"
@@ -53,55 +53,90 @@ Collection::Collection() : layout(std::make_unique<LinearLayout>()), sizes(std::
 
 Collection::~Collection() = default;
 
-void Collection::readProperties(PropertyReader& reader) {
+void Collection::describe(KindBuilder<Collection>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("Collection").parts({"cell", "scrollbar"});
+    builder.event<Selected>().event<ItemFocused>().event<Reordered>().event<DragStarted>().event<Refreshed>().event<VisibleChanged>().event<EndReached>().event<StartReached>().event<ScrollEnded>();
+    builder.choice<kAxes, &Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<kArrangements, &Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = kMaxLanes, .flags = inspected});
+    builder.property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = animated});
+    builder.property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 100.0, .flags = animated});
+    builder.property<&Collection::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = {.inspect = true}});
+    builder.property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
+    builder.custom<&Collection::readTypeDefinitions, &Collection::writeTypeDefinitions>("types", {.invalidation = Invalidation::kStructure});
+    builder.property<&Collection::placeholder>("placeholder", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
+    builder.property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
+    builder.choice<kSnaps, &Collection::snap>("snap", {.flags = inspected});
+    builder.property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Collection::prefetch>("prefetch", {.minimum = 0.0, .maximum = kMaxPrefetch, .flags = inspected});
+    builder.property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
+    builder.choice<kSelections, &Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
+    builder.property<&Collection::selectionFollowsFocus>("selectionFollowsFocus", {.flags = inspected});
+    builder.choice<kScrollAligns, &Collection::focusAlign>("focusAlign", {.flags = inspected});
+    builder.property<&Collection::rememberFocus>("rememberFocus", {.flags = inspected});
+    builder.property<&Collection::refreshable>("refreshable", {.flags = inspected});
+    builder.property<&Collection::refreshing>("refreshing", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Collection::endThreshold>("endThreshold", {.minimum = 0, .maximum = 10000, .flags = inspected});
+    builder.property<&Collection::animateChanges>("animateChanges", {.flags = inspected});
+    builder.property<&Collection::reorderable>("reorderable", {.flags = inspected});
+}
+
+void Collection::readTypeDefinitions(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (const core::Json* definitions = reader.take(name, what)) {
+        typeDefinitions = *definitions;
+    }
+}
+
+core::Json Collection::writeTypeDefinitions(std::string_view) const {
+    return typeDefinitions;
+}
+
+void Collection::readSelected(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* chosen = reader.take(name, what);
+    if (chosen == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*chosen) || !std::ranges::all_of(*chosen, &core::Json::is_string)) {
+        reader.fail(name, "must be a list of item ids");
+    }
+
+    requestedSelection.emplace();
+    for (const core::Json& item : *chosen) {
+        requestedSelection->push_back(item.get<std::string>());
+    }
+}
+
+// A selection that the app set and the collection did not match with its items yet reads back as it was set.
+core::Json Collection::writeSelected(std::string_view) const {
+    core::Json ids = core::Json::array();
+    if (requestedSelection) {
+        for (const std::string& item : *requestedSelection) {
+            ids.push_back(item);
+        }
+
+        return ids;
+    }
+
+    for (std::size_t index = 0; index < selected.size(); ++index) {
+        if (selected[index] != 0) {
+            ids.push_back(std::string(source->getId(index)));
+        }
+    }
+
+    return ids;
+}
+
+// A change of the arrangement or of the types arranges the items again, and a change of the types, the placeholder or the layout builds the table of types again.
+void Collection::completeProperties(const PropertyReader& reader) {
     for (const std::string_view property : {"axis", "layout", "lanes", "minCellSize", "cellAspect", "gap", "padding", "types", "placeholder"}) {
         layoutDirty = layoutDirty || reader.has(property);
     }
 
     typesChanged = typesChanged || reader.has("types") || reader.has("placeholder") || reader.has("layout");
-    reader.readChoice<Axis>("axis", Invalidation::kLayout, axis, kAxes);
-    reader.readChoice<Arrangement>("layout", Invalidation::kLayout, arrangement, kArrangements);
-    reader.read("lanes", Invalidation::kLayout, lanes, 1, kMaxLanes);
-    reader.read("minCellSize", Invalidation::kLayout, minCellSize, 0.0F, 10000.0F);
-    reader.read("cellAspect", Invalidation::kLayout, cellAspect, 0.0F, 100.0F);
-    if (reader.has("gap")) {
-        float value = 0.0F;
-        reader.read("gap", Invalidation::kLayout, value, 0.0F, 10000.0F);
-        gap = value;
-    }
-
-    reader.read("padding", Invalidation::kLayout, padding);
-    if (const core::Json* definitions = reader.take("types", Invalidation::kStructure)) {
-        typeDefinitions = *definitions;
-    }
-
-    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
-    reader.read("stickToEnd", Invalidation::kNone, stickToEnd);
-    reader.readChoice<Snap>("snap", Invalidation::kNone, snap, kSnaps);
-    reader.read("scrollbar", Invalidation::kLayout, scrollbarShown);
-    reader.read("prefetch", Invalidation::kNone, prefetch, 0.0F, kMaxPrefetch);
-    reader.read("poolSize", Invalidation::kNone, poolSize, 0, kMaxPool);
-    reader.readChoice<Selection>("selection", Invalidation::kPaint, selection, kSelections);
-
-    if (const core::Json* chosen = reader.take("selected", Invalidation::kPaint | Invalidation::kAccessibility)) {
-        if (!PropertyReader::isList(*chosen) || !std::ranges::all_of(*chosen, &core::Json::is_string)) {
-            reader.fail("selected", "must be a list of item ids");
-        }
-
-        requestedSelection.emplace();
-        for (const core::Json& item : *chosen) {
-            requestedSelection->push_back(item.get<std::string>());
-        }
-    }
-
-    reader.read("selectionFollowsFocus", Invalidation::kNone, selectionFollowsFocus);
-    reader.readChoice<ScrollAlign>("focusAlign", Invalidation::kNone, focusAlign, kScrollAligns);
-    reader.read("rememberFocus", Invalidation::kNone, rememberFocus);
-    reader.read("refreshable", Invalidation::kNone, refreshable);
-    reader.read("refreshing", Invalidation::kLayout, refreshing);
-    reader.read("endThreshold", Invalidation::kNone, endThreshold, 0, 10000);
-    reader.read("animateChanges", Invalidation::kNone, animateChanges);
-    reader.read("reorderable", Invalidation::kNone, reorderable);
 }
 
 void Collection::compile(const ComponentRegistry& components) {
@@ -1324,7 +1359,7 @@ bool Collection::takeLift(Context& context) {
         ImGui::ClearActiveID();
     }
 
-    context.emit(*this, "dragStart", {{"item", lift->item}, {"index", lift->index + 1}});
+    context.emit(*this, DragStarted{.item = lift->item, .index = lift->index + 1});
     return true;
 }
 
@@ -1333,7 +1368,7 @@ void Collection::finishLift(Context& context) {
     const std::optional<std::size_t> target = findItemAt({pointer.x, pointer.y});
     const Lift lifted = *std::exchange(lift, std::nullopt);
     if (target && *target != lifted.index) {
-        context.emit(*this, "reorder", {{"item", lifted.item}, {"from", lifted.index + 1}, {"to", *target + 1}});
+        context.emit(*this, Reordered{.item = lifted.item, .from = lifted.index + 1, .to = *target + 1});
     }
 }
 
@@ -1365,7 +1400,7 @@ bool Collection::takeCarry(Context& context, const CollectionCell& cell) {
     if (carried && carried->source == getId()) {
         if (carried->item != cell.item) {
             if (const std::optional<std::size_t> from = findItem(carried->item)) {
-                context.emit(*this, "reorder", {{"item", carried->item}, {"from", *from + 1}, {"to", cell.index + 1}});
+                context.emit(*this, Reordered{.item = carried->item, .from = *from + 1, .to = cell.index + 1});
             }
         }
 
@@ -1378,7 +1413,7 @@ bool Collection::takeCarry(Context& context, const CollectionCell& cell) {
     }
 
     focus.carry({.source = getId(), .item = cell.item, .image = {}});
-    context.emit(*this, "dragStart", {{"item", cell.item}, {"index", cell.index + 1}});
+    context.emit(*this, DragStarted{.item = cell.item, .index = cell.index + 1});
     return true;
 }
 
@@ -1457,7 +1492,7 @@ void Collection::finishDrag(Context& context) {
 
     if (refreshable && isVertical() && !refreshing && pull >= context.getMetric(Theme::Metric::RefreshDistance)) {
         refreshing = true;
-        context.emit(*this, "refresh");
+        context.emit(*this, Refreshed{});
     }
 }
 
@@ -1708,7 +1743,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
     if (focusedIndex != index || focusedItem != cell.item) {
         focusedIndex = index;
         focusedItem = cell.item;
-        context.emit(*this, "itemFocus", {{"item", cell.item}, {"index", index + 1}});
+        context.emit(*this, ItemFocused{.item = cell.item, .index = index + 1});
 
         if (selectionFollowsFocus && selection == Selection::Single && selected[index] == 0) {
             press(context, index);
@@ -1744,20 +1779,20 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
 // A press selects the item as the selection mode says and reports it, again when the item already was selected.
 void Collection::press(Context& context, std::size_t index) {
     lastPressed = source->getId(index);
-    core::Json values{{"item", source->getId(index)}, {"index", index + 1}};
+    Selected event{.item = std::string(source->getId(index)), .index = index + 1, .selected = std::nullopt};
     if (selection == Selection::Single) {
         for (std::size_t other = 0; other < selected.size(); ++other) {
             select(other, other == index);
         }
 
-        values["selected"] = true;
+        event.selected = true;
     } else if (selection == Selection::Multiple) {
         select(index, selected[index] == 0);
-        values["selected"] = selected[index] != 0;
+        event.selected = selected[index] != 0;
     }
 
     context.playSound(Theme::Sound::Press);
-    context.emit(*this, "select", std::move(values));
+    context.emit(*this, event);
 }
 
 void Collection::select(std::size_t index, bool value) {
@@ -1865,26 +1900,25 @@ void Collection::report(Context& context) {
     }
 
     if (range && range != visibleRange) {
-        context.emit(*this, "visibleChange", {{"first", range->first + 1}, {"last", range->second + 1}});
+        context.emit(*this, VisibleChanged{.first = range->first + 1, .last = range->second + 1});
     }
 
     visibleRange = range;
 
     if (range && range->second + static_cast<std::size_t>(endThreshold) + 1 >= count && endReported != count) {
         endReported = count;
-        context.emit(*this, "endReached", {{"count", count}});
+        context.emit(*this, EndReached{.count = count});
     }
 
     if (range && range->first <= static_cast<std::size_t>(endThreshold) && startReported != count) {
         startReported = count;
-        context.emit(*this, "startReached", {{"count", count}});
+        context.emit(*this, StartReached{.count = count});
     }
 
     const bool scrolling = dragging || !scroller->isResting();
     if (moving && !scrolling && range) {
         const std::size_t first = std::min(findFirstFrom(getViewStart()), count - 1);
-        const core::Json offset = core::JsonNumber::fromFloat(static_cast<float>(scroller->getOffset()));
-        context.emit(*this, "scrollEnd", {{"offset", offset}, {"item", source->getId(first)}});
+        context.emit(*this, ScrollEnded{.offset = static_cast<float>(scroller->getOffset()), .item = std::string(source->getId(first))});
     }
 
     moving = scrolling;
@@ -1934,20 +1968,16 @@ void Collection::noticeReleasedCells(Context& context) {
     released.clear();
 }
 
-Event Collection::toCellEvent(CollectionCell& cell, const Component& component, std::string name, core::Json value) {
-    if (!value.is_object()) {
-        value = core::Json::object();
-    }
-
-    const bool notice = name == "focus" || name == "blur" || name == "cancel";
+const NodeEvent::Cell& Collection::describeCell(CollectionCell& cell, const Component& component, bool notice) {
     if (!notice && cell.index != CollectionCell::kNoIndex) {
         cell.type.writeBack(cell, component, *source);
     }
 
-    value["part"] = component.getId();
-    const core::Json cellIndex = cell.index == CollectionCell::kNoIndex ? core::Json() : core::Json(cell.index + 1);
-    value["cell"] = {{"item", cell.item}, {"index", cellIndex}, {"type", cell.getType()}};
-    return {.id = getId(), .name = std::move(name), .value = std::move(value)};
+    eventCell.part.assign(component.getId());
+    eventCell.item.assign(cell.item);
+    eventCell.index = cell.index == CollectionCell::kNoIndex ? std::nullopt : std::optional<std::size_t>(cell.index + 1);
+    eventCell.type.assign(cell.getType());
+    return eventCell;
 }
 
 void Collection::command(Context& context, std::string_view name, const core::Json& arguments) {

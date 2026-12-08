@@ -9,13 +9,16 @@
 
 namespace haylen::ui {
 
-void ImageButton::readProperties(PropertyReader& reader) {
-    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
-    reader.read("hoverImage", Invalidation::kPaint, hoverImage);
-    reader.read("pressedImage", Invalidation::kPaint, pressedImage);
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("scale", Invalidation::kLayout, scale, 0.0F, 64.0F);
-    reader.read("tint", Invalidation::kPaint, tint);
+void ImageButton::describe(KindBuilder<ImageButton>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("ImageButton").parts({"image", "label"}).event<Clicked>();
+    builder.property<&ImageButton::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
+    builder.property<&ImageButton::hoverImage>("hoverImage", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&ImageButton::pressedImage>("pressedImage", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&ImageButton::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&ImageButton::scale>("scale", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 64.0, .flags = animated});
+    builder.property<&ImageButton::tint>("tint", {.invalidation = Invalidation::kPaint, .flags = animated});
 }
 
 math::Vec2 ImageButton::measureContent(Context& context, float) {
@@ -44,11 +47,11 @@ void ImageButton::render(Context& context, const math::Rect& bounds) {
 
     if (state.clicked) {
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, "click");
+        context.emit(*this, Clicked{});
     }
 }
 
-bool ImageButton::describe(Context& context, platform::AccessibilityElement& element) const {
+bool ImageButton::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.label.assign(context.getText(text));
     element.actions = platform::AccessibilityElement::Activate;

@@ -12,20 +12,46 @@
 
 namespace haylen::ui {
 
-void Accordion::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("multiple", Invalidation::kAccessibility, multiple);
-    if (const core::Json* listed = reader.take("expanded", Invalidation::kLayout | Invalidation::kAccessibility)) {
-        expandedGiven = true;
-        if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string(); })) {
-            reader.fail("expanded", "must be a list of item ids");
-        }
+void Accordion::describe(KindBuilder<Accordion>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Accordion").parts({"header", "arrow", "label"}).event<Toggled>();
+    builder.custom<&Accordion::readItems, &Accordion::writeItems>("items", {.invalidation = measured});
+    builder.property<&Accordion::multiple>("multiple", {.invalidation = Invalidation::kAccessibility, .flags = {.inspect = true}});
+    builder.custom<&Accordion::readExpanded, &Accordion::writeExpanded>("expanded", {.invalidation = measured, .player = true});
+}
 
-        expanded.clear();
-        for (const core::Json& entry : *listed) {
-            expanded.insert(entry.get<std::string>());
-        }
+void Accordion::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json Accordion::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
+}
+
+void Accordion::readExpanded(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* listed = reader.take(name, what);
+    if (listed == nullptr) {
+        return;
     }
+
+    expandedGiven = true;
+    if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string(); })) {
+        reader.fail(name, "must be a list of item ids");
+    }
+
+    expanded.clear();
+    for (const core::Json& entry : *listed) {
+        expanded.insert(entry.get<std::string>());
+    }
+}
+
+core::Json Accordion::writeExpanded(std::string_view) const {
+    core::Json listed = core::Json::array();
+    for (const std::string& item : expanded) {
+        listed.push_back(item);
+    }
+
+    return listed;
 }
 
 // An accordion fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest header or open section.
@@ -105,7 +131,7 @@ void Accordion::toggle(Context& context, const ChoiceItem& item) {
         if (!multiple) {
             for (const ChoiceItem& other : items) {
                 if (expanded.contains(other.id)) {
-                    context.emit(*this, "toggle", {{"item", other.id}, {"expanded", false}});
+                    context.emit(*this, Toggled{.item = other.id, .expanded = false});
                 }
             }
 
@@ -115,7 +141,7 @@ void Accordion::toggle(Context& context, const ChoiceItem& item) {
         expanded.insert(item.id);
     }
 
-    context.emit(*this, "toggle", {{"item", item.id}, {"expanded", open}});
+    context.emit(*this, Toggled{.item = item.id, .expanded = open});
 }
 
 // The open items of the node that this one replaced stay open unless the app named the open items of this one.

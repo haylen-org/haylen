@@ -9,12 +9,18 @@
 
 namespace haylen::ui {
 
-void TouchStick::readProperties(PropertyReader& reader) {
-    reader.read("action", Invalidation::kNone, action);
-    reader.read("radius", Invalidation::kPaint, radius, 8.0F, 2048.0F);
-    reader.read("deadZone", Invalidation::kNone, deadZone, 0.0F, 0.95F);
-    reader.readChoice<Mode>("mode", Invalidation::kLayout, mode, kModes);
-    reader.read("touchOnly", Invalidation::kNone, touchOnly);
+void TouchStick::describe(KindBuilder<TouchStick>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("TouchStick").parts({"base", "knob"});
+    builder.property<&TouchStick::action>("action", {.invalidation = Invalidation::kNone, .flags = inspected});
+    builder.property<&TouchStick::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 8.0, .maximum = 2048.0, .flags = animated});
+    builder.property<&TouchStick::deadZone>("deadZone", {.invalidation = Invalidation::kNone, .minimum = 0.0, .maximum = 0.95, .flags = animated});
+    builder.choice<kModes, &TouchStick::mode>("mode", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&TouchStick::touchOnly>("touchOnly", {.invalidation = Invalidation::kNone, .flags = inspected});
+}
+
+void TouchStick::completeProperties(const PropertyReader& reader) {
     if (action.empty()) {
         reader.fail("action", "names the virtual stick to drive and cannot be empty");
     }

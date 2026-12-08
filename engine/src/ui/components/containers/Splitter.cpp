@@ -8,15 +8,15 @@
 
 #include <imgui.h>
 
-#include "haylen/core/JsonNumber.hpp"
 #include "haylen/ui/Context.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
-void Splitter::readProperties(PropertyReader& reader) {
-    reader.read("ratio", Invalidation::kLayout, ratio, 0.05F, 0.95F);
-    reader.read("vertical", Invalidation::kLayout, vertical);
+void Splitter::describe(KindBuilder<Splitter>& builder) {
+    builder.name("Splitter").parts({"handle"}).event<Resized>();
+    builder.property<&Splitter::ratio>("ratio", {.invalidation = Invalidation::kLayout, .minimum = kMinRatio, .maximum = kMaxRatio, .flags = {.animate = true, .inspect = true}, .player = true});
+    builder.property<&Splitter::vertical>("vertical", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
 // Side by side, the children measure at the shares of the width they draw at, which the splitter takes whole, or at their natural widths in an unbounded width such as the one of a horizontal scroll. Stacked, both take the whole width and their heights add up.
@@ -52,16 +52,16 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
         context.keepDrag(ImGui::GetItemID());
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         const float offset = vertical ? mouse.y - bounds.y : (context.isRightToLeft() ? bounds.getRight() - mouse.x : mouse.x - bounds.x);
-        ratio = std::clamp((offset - gutter * 0.5F) / std::max(1.0F, span - gutter), 0.05F, 0.95F);
+        ratio = std::clamp((offset - gutter * 0.5F) / std::max(1.0F, span - gutter), kMinRatio, kMaxRatio);
         dragging = true;
     } else if (std::exchange(dragging, false)) {
-        context.emit(*this, "resize", {{"ratio", core::JsonNumber::fromFloat(ratio)}});
+        context.emit(*this, Resized{.ratio = ratio});
     }
 
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
         const bool backward = direction == FocusDirection::Up || (direction != FocusDirection::Down && Widgets::getStep(context, *direction) < 0);
-        ratio = std::clamp(ratio + (backward ? -kFocusStep : kFocusStep), 0.05F, 0.95F);
-        context.emit(*this, "resize", {{"ratio", core::JsonNumber::fromFloat(ratio)}});
+        ratio = std::clamp(ratio + (backward ? -kFocusStep : kFocusStep), kMinRatio, kMaxRatio);
+        context.emit(*this, Resized{.ratio = ratio});
     }
 
     const float thickness = context.getMetric(Theme::Metric::BorderWidth);

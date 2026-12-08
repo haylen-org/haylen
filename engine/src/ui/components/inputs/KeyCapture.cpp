@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -105,44 +106,65 @@ input::GamepadLabels KeyCapture::getLabels(const input::Input& devices) {
     return input::GamepadLabels::Unknown;
 }
 
-std::vector<std::string> KeyCapture::readBindings(PropertyReader& reader, std::string_view key, const core::Json& listed) {
-    if (!PropertyReader::isList(listed)) {
-        reader.fail(key, "must be a list of bindings");
+void KeyCapture::describe(KindBuilder<KeyCapture>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("KeyCapture").parts({"surface", "label"}).event<Changed>().event<Cancelled>();
+    builder.property<&KeyCapture::value>("value", {.invalidation = measured, .flags = {.inspect = true}, .player = true});
+    builder.property<&KeyCapture::placeholder>("placeholder", {.invalidation = measured});
+    builder.property<&KeyCapture::prompt>("prompt", {.invalidation = measured});
+    builder.custom<&KeyCapture::readSources, &KeyCapture::writeSources>("sources", {.invalidation = measured});
+    builder.custom<&KeyCapture::readCancelWith, &KeyCapture::writeCancelWith>("cancelWith", {.invalidation = Invalidation::kNone});
+}
+
+void KeyCapture::readSources(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* listed = reader.take(name, what);
+    if (listed == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string() && std::ranges::find(kSourceNames, entry.get<std::string>()) != kSourceNames.end(); })) {
+        reader.fail(name, "must list \"key\", \"mouse\", \"button\" or \"axis\"");
+    }
+
+    sources.clear();
+    for (const core::Json& entry : *listed) {
+        sources.push_back(entry.get<std::string>());
+    }
+}
+
+core::Json KeyCapture::writeSources(std::string_view) const {
+    return core::Json(sources);
+}
+
+void KeyCapture::readCancelWith(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* listed = reader.take(name, what);
+    if (listed == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*listed)) {
+        reader.fail(name, "must be a list of bindings");
     }
 
     std::vector<std::string> bindings;
-    for (const core::Json& entry : listed) {
+    for (const core::Json& entry : *listed) {
         if (!entry.is_string() || !input::ActionMap::Binding::parse(entry.get<std::string>())) {
-            reader.fail(key, "must be a list of bindings such as \"key:escape\"");
+            reader.fail(name, "must be a list of bindings such as \"key:escape\"");
         }
 
         bindings.push_back(entry.get<std::string>());
     }
 
-    return bindings;
+    cancelWith = std::move(bindings);
 }
 
-void KeyCapture::readProperties(PropertyReader& reader) {
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
+core::Json KeyCapture::writeCancelWith(std::string_view) const {
+    return core::Json(cancelWith);
+}
+
+void KeyCapture::completeProperties(const PropertyReader& reader) {
     if (!value.empty() && !input::ActionMap::Binding::parse(value)) {
         reader.fail("value", "must be a binding such as \"key:space\"");
-    }
-
-    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
-    reader.read("prompt", Invalidation::kLayout | Invalidation::kAccessibility, prompt);
-    if (const core::Json* listed = reader.take("sources", Invalidation::kLayout | Invalidation::kAccessibility)) {
-        if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string() && std::ranges::find(kSourceNames, entry.get<std::string>()) != kSourceNames.end(); })) {
-            reader.fail("sources", "must list \"key\", \"mouse\", \"button\" or \"axis\"");
-        }
-
-        sources.clear();
-        for (const core::Json& entry : *listed) {
-            sources.push_back(entry.get<std::string>());
-        }
-    }
-
-    if (const core::Json* listed = reader.take("cancelWith", Invalidation::kNone)) {
-        cancelWith = readBindings(reader, "cancelWith", *listed);
     }
 }
 
@@ -247,7 +269,7 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
     if (std::ranges::find(cancelWith, binding) != cancelWith.end()) {
         capturing = false;
         ImGui::ClearActiveID();
-        context.emit(*this, "cancel");
+        context.emit(*this, Cancelled{});
         return;
     }
 
@@ -260,7 +282,7 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
     capturing = false;
     ImGui::ClearActiveID();
     value = binding;
-    context.emit(*this, "change", {{"value", value}});
+    context.emit(*this, Changed{.value = value});
 }
 
 const std::string& KeyCapture::getBindingText(const input::Input& devices) {
@@ -275,7 +297,7 @@ const std::string& KeyCapture::getBindingText(const input::Input& devices) {
 }
 
 // The binding reads as the field shows it, which its last draw wrote.
-bool KeyCapture::describe(Context& context, platform::AccessibilityElement& element) const {
+bool KeyCapture::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Button;
     element.label.assign(context.getText(capturing ? prompt : placeholder));
     element.value.assign(value.empty() ? std::string_view() : std::string_view(bindingText));

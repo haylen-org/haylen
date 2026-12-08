@@ -19,10 +19,20 @@
 
 namespace haylen::ui {
 
-void List::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    reader.read("draggable", Invalidation::kNone, draggable);
+void List::describe(KindBuilder<List>& builder) {
+    builder.name("List").parts({"item", "icon", "label", "caption"});
+    builder.event<Selected>().event<DragStarted>().event<Dropped>();
+    builder.custom<&List::readItems, &List::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&List::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+    builder.property<&List::draggable>("draggable", {.flags = {.inspect = true}});
+}
+
+void List::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json List::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 // A list fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row.
@@ -113,17 +123,17 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
 
     if (moved.dragged && dragging != item.id) {
         dragging = item.id;
-        context.emit(*this, "dragStart", {{"item", item.id}});
+        context.emit(*this, DragStarted{.item = item.id});
     }
 
     if (moved.picked) {
-        context.emit(*this, "dragStart", {{"item", item.id}});
+        context.emit(*this, DragStarted{.item = item.id});
     } else if (moved.dropped) {
-        context.emit(*this, "drop", {{"item", item.id}, {"source", moved.dropped->first}, {"sourceItem", moved.dropped->second}});
+        context.emit(*this, Dropped{.item = item.id, .source = moved.dropped->first, .sourceItem = moved.dropped->second});
     } else if (state.clicked && (!draggable || !activated || choosing)) {
         selected = item.id;
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, "select", {{"item", item.id}});
+        context.emit(*this, Selected{.item = item.id});
     }
 }
 
@@ -131,7 +141,7 @@ void List::drawingStopped(Context& context) {
     DragAndDrop::dropCarriedFrom(context, *this);
 }
 
-bool List::describe(Context&, platform::AccessibilityElement& element) const {
+bool List::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::List;
     return true;
 }

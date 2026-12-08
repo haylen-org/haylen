@@ -3,10 +3,12 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "ui/components/touch/PointerTracker.hpp"
 
@@ -15,17 +17,34 @@ namespace haylen::ui {
 // A virtual button of the action layer, held while a finger or the mouse presses it. It also reports press and release events.
 class TouchButton final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "touchButton";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The press of the button by a finger or the mouse, which holds its virtual button.
+    struct Pressed {
+        static constexpr std::string_view kName = "press";
+
+        static void describe(core::TypeBuilder<Pressed>& type) {
+            type.name("TouchButtonPressed").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    // The release of the button, which lets go of its virtual button.
+    struct Released {
+        static constexpr std::string_view kName = "release";
+
+        static void describe(core::TypeBuilder<Released>& type) {
+            type.name("TouchButtonReleased").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    static void describe(KindBuilder<TouchButton>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Start;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context& context) override;

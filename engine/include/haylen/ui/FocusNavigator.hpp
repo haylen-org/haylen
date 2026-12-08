@@ -28,6 +28,13 @@ class NavigationInput;
 // Moves the keyboard, gamepad and remote focus between the controls of mounted GUIs. Controls register as targets while they draw, and at the start of the next frame the navigation actions move the focus among them, press the focused control or go back, following explicit neighbors, focus scopes and wrap options. The focus stays inside the GUI that holds it and inside a popup, such as a dialog, that holds it, and a GUI that stops drawing, such as the GUI of a covered scene, gets its focus back once it draws again. A play area is a target that stands for the game: while it holds the focus the directions, accept and menu belong to the app, and Tab or `uiFocus` move the focus to the controls of its GUI and back.
 class FocusNavigator final {
   public:
+    // What a node hears of the focus: that it came, that it left, or that the player cancelled inside the focus scope or GUI of the node.
+    enum class Notice : std::uint8_t {
+        Focus,
+        Blur,
+        Cancel,
+    };
+
     // What holds the focus: nothing, a control of a GUI, or a play area, which gives the navigation input to the game.
     enum class Owner : std::uint8_t {
         None,
@@ -189,8 +196,8 @@ class FocusNavigator final {
     // Takes whether the player moved the focus to a node with the keyboard, a gamepad or a remote in the last frame, which the node answers with the sound of the focus while it draws.
     [[nodiscard]] bool takeArrival(ImGuiID node) noexcept;
 
-    // Takes the events waiting for a node: focus, blur and cancel.
-    [[nodiscard]] std::vector<std::string_view> takeNotices(ImGuiID node);
+    // Takes the first event waiting for a node, in the order they came, or nothing once none waits.
+    [[nodiscard]] std::optional<Notice> takeNotice(ImGuiID node) noexcept;
 
     // The GUI and the node id that hold the focus, or nothing. The GUI is only compared, never read, since it may have been unmounted.
     [[nodiscard]] const Gui* getFocusedGui() const noexcept;
@@ -305,7 +312,7 @@ class FocusNavigator final {
     void restore();
     void unpark();
     void focusPopup();
-    void notify(ImGuiID node, std::string_view name);
+    void notify(ImGuiID node, Notice notice);
 
     Frame drawn;
     Frame building;
@@ -315,7 +322,7 @@ class FocusNavigator final {
 
     // The control that had the focus in each GUI that stopped drawing its controls, such as the GUI of a covered scene.
     std::vector<std::pair<const Gui*, ImGuiID>> parked;
-    std::vector<std::pair<ImGuiID, std::string_view>> notices;
+    std::vector<std::pair<ImGuiID, Notice>> notices;
     std::optional<std::pair<ImGuiID, FocusDirection>> pendingDirection;
     std::optional<std::pair<ImGuiID, Paging>> pendingPaging;
     ImGuiID reveal = 0;

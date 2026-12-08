@@ -16,7 +16,8 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
-#include "haylen/ui/Event.hpp"
+#include "haylen/ui/EventQueue.hpp"
+#include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/NodeTable.hpp"
@@ -32,7 +33,7 @@ class Context;
 class Gui final {
   public:
     // Hands over an event at once, for the unmount of nodes that leave, whose handlers end with them.
-    using Delivery = std::function<void(Gui&, const Event&)>;
+    using Delivery = std::function<void(Gui&, const NodeEvent&)>;
 
     static constexpr std::size_t kMaxDepth = 64;
     static constexpr std::size_t kMaxNodes = 20000;
@@ -60,8 +61,8 @@ class Gui final {
     // Returns the collection with the id, and throws for an unknown id or a node of another kind.
     [[nodiscard]] Collection& getCollection(std::string_view id) const;
 
-    // Returns the properties a node was created with, updated by every set, or nothing for an unknown id.
-    [[nodiscard]] const core::Json* getProperties(std::string_view id) const;
+    // Returns the current value of every property of a node, which reads back into the same node, or nothing for an unknown id.
+    [[nodiscard]] std::optional<core::Json> getProperties(std::string_view id) const;
     [[nodiscard]] Placement getPlacement() const noexcept {
         return placement;
     }
@@ -79,7 +80,7 @@ class Gui final {
 
     // The UI plugin attaches a GUI it mounts, whose nodes then report that they joined it the next time it draws, and detaches it when it unmounts, which returns the unmount events of its nodes for the plugin to deliver at once.
     void attach(Delivery handler);
-    [[nodiscard]] std::vector<Event> detach();
+    [[nodiscard]] EventQueue detach();
 
     // Lets the nodes that prepare themselves do it before the GUIs draw, such as collections that bind their cells and run their binders. Meanwhile the GUI refuses to replace nodes or to unmount.
     void prepare(Context& context);
@@ -95,7 +96,9 @@ class Gui final {
 
     // Tells the components of a GUI that the UI does not draw this frame, such as the GUI of a covered scene, that they stopped drawing.
     void skip(Context& context);
-    [[nodiscard]] std::vector<Event> takeEvents();
+
+    // Takes the events that wait into the queue the GUI delivers from, which keeps them until the next take, while the nodes report new events into the queue that waits.
+    [[nodiscard]] const EventQueue& takeEvents();
 
     // Whether events wait for the owner to take them.
     [[nodiscard]] bool hasEvents() const noexcept {
@@ -126,7 +129,6 @@ class Gui final {
     struct Built {
         std::unique_ptr<Component> component;
         std::map<std::string, Component*, std::less<>> ids;
-        std::map<std::string, core::Json, std::less<>> properties;
     };
 
     static void collectIds(const Component& component, std::vector<std::string>& found);
@@ -135,9 +137,9 @@ class Gui final {
     [[nodiscard]] static std::optional<std::size_t> findDepth(const Component& component, const Component& target, std::size_t depth);
     [[nodiscard]] static math::Rect place(const Context& context, const Component& component, math::Vec2 size, const math::Rect& area);
 
-    static void collectUnmounts(Component& component, std::vector<Event>& found);
+    static void collectUnmounts(Component& component, EventQueue& found);
     void reportMounts(Component& component);
-    void deliver(const std::vector<Event>& found);
+    void deliver(const EventQueue& found);
     void adopt(Component& component);
     void release(Component& component);
     void clearChanges() noexcept;
@@ -148,14 +150,14 @@ class Gui final {
     const ComponentRegistry& registry;
     std::unique_ptr<Component> root;
     std::map<std::string, Component*, std::less<>> ids;
-    std::map<std::string, core::Json, std::less<>> properties;
     std::size_t nodeCount = 0;
     NodeTable nodes;
     NodeStateStore states;
     std::vector<NodeHandle> changedNodes;
     std::vector<Component*> preparations;
     bool preparing = false;
-    std::vector<Event> events;
+    EventQueue events;
+    EventQueue delivered;
     Delivery delivery;
     Placement placement;
     bool visible = true;

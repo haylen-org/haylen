@@ -13,10 +13,12 @@
 
 namespace haylen::ui {
 
-void Progress::readProperties(PropertyReader& reader) {
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value, 0.0F, 1.0F);
-    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
+void Progress::describe(KindBuilder<Progress>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Progress").parts({"track", "fill", "label"});
+    builder.property<&Progress::value>("value", {.invalidation = measured, .minimum = 0.0, .maximum = 1.0, .flags = {.animate = true, .inspect = true}});
+    builder.choice<Widgets::kTones, &Progress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.property<&Progress::text>("text", {.invalidation = measured});
 }
 
 math::Vec2 Progress::measureContent(Context& context, float availableWidth) {
@@ -56,7 +58,7 @@ void Progress::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-bool Progress::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Progress::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::ProgressBar;
     element.label.assign(context.getText(text));
     Typography::appendNumber(element.value, static_cast<double>(value) * 100.0, 0);

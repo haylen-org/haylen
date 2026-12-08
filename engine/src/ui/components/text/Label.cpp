@@ -10,21 +10,19 @@
 
 namespace haylen::ui {
 
-void Label::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.readChoice<Theme::Font>("font", Invalidation::kLayout, font, Theme::kFontNames);
-    reader.read("color", Invalidation::kPaint, color);
-    reader.readChoice<Alignment>("textAlign", Invalidation::kPaint, textAlign, Typography::kAlignments);
-    reader.read("wrap", Invalidation::kLayout, wrap);
-    if (reader.has("outline")) {
-        math::Color outlineColor;
-        reader.read("outline", Invalidation::kPaint, outlineColor);
-        outline = outlineColor;
-    }
-
-    reader.read("outlineWidth", Invalidation::kPaint, outlineWidth, 0.0F, 16.0F);
-    reader.read("gradient", Invalidation::kPaint, gradient);
-    reader.read("minScale", Invalidation::kLayout, minScale, 0.25F, 1.0F);
+void Label::describe(KindBuilder<Label>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("Label");
+    builder.property<&Label::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.choice<Theme::kFontNames, &Label::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Label::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<Typography::kAlignments, &Label::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&Label::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Label::outline>("outline", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.property<&Label::outlineWidth>("outlineWidth", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = 16.0, .flags = animated});
+    builder.property<&Label::gradient>("gradient", {.invalidation = Invalidation::kPaint});
+    builder.property<&Label::minScale>("minScale", {.invalidation = Invalidation::kLayout, .minimum = 0.25, .maximum = 1.0, .flags = animated});
 }
 
 math::Vec2 Label::measureContent(Context& context, float availableWidth) {
@@ -64,7 +62,7 @@ void Label::render(Context& context, const math::Rect& bounds) {
     Typography::drawParagraph(context, font, block, context.getColor(color.value_or(Theme::Color::Text)), shown, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, scale);
 }
 
-bool Label::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Label::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Text;
     element.label.assign(context.getText(text));
     return true;

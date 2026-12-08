@@ -18,12 +18,19 @@ PropertyReader::PropertyReader(const core::Json& values, std::string_view compon
     used.insert(kStructuralKeys.begin(), kStructuralKeys.end());
 }
 
+PropertyReader::PropertyReader(std::string_view componentKind, std::string_view changedProperty) noexcept : properties(getNoValues()), kind(componentKind), changed(changedProperty) {}
+
+const core::Json& PropertyReader::getNoValues() noexcept {
+    static const core::Json values;
+    return values;
+}
+
 bool PropertyReader::isList(const core::Json& value) noexcept {
     return value.is_array() || (value.is_object() && value.empty());
 }
 
 bool PropertyReader::has(std::string_view key) const {
-    return properties.contains(key);
+    return (!changed.empty() && key == changed) || properties.contains(key);
 }
 
 const core::Json* PropertyReader::take(std::string_view key, Invalidation what) {
@@ -42,7 +49,7 @@ void PropertyReader::fail(std::string_view key, std::string_view problem) const 
 }
 
 std::string PropertyReader::getQualifiedName(std::string_view key) const {
-    return kind + "." + std::string(key);
+    return std::string(kind) + "." + std::string(key);
 }
 
 std::string PropertyReader::describeProperty(std::string_view path) {
@@ -55,7 +62,6 @@ std::string PropertyReader::describeKind(std::string_view componentKind) {
     return (vowel ? "an \"" : "a \"") + std::string(componentKind) + "\"";
 }
 
-// Names the values a number may take, leaving out a maximum that only marks the limit of its type.
 template <typename Number> std::string PropertyReader::describeRange(Number minimum, Number maximum) {
     if (maximum == std::numeric_limits<Number>::max()) {
         return std::format("must be at least {}", minimum);
@@ -127,6 +133,26 @@ void PropertyReader::read(std::string_view key, Invalidation what, int& out, int
 
         out = static_cast<int>(number);
     }
+}
+
+void PropertyReader::read(std::string_view key, Invalidation what, std::optional<float>& out, float minimum, float maximum) {
+    if (!has(key)) {
+        return;
+    }
+
+    float value = 0.0F;
+    read(key, what, value, minimum, maximum);
+    out = value;
+}
+
+void PropertyReader::read(std::string_view key, Invalidation what, std::optional<math::Color>& out) {
+    if (!has(key)) {
+        return;
+    }
+
+    math::Color value;
+    read(key, what, value);
+    out = value;
 }
 
 void PropertyReader::read(std::string_view key, Invalidation what, math::Color& out) {
@@ -252,5 +278,9 @@ void PropertyReader::finish() const {
         }
     }
 }
+
+template std::string PropertyReader::describeRange<float>(float minimum, float maximum);
+template std::string PropertyReader::describeRange<double>(double minimum, double maximum);
+template std::string PropertyReader::describeRange<int>(int minimum, int maximum);
 
 } // namespace haylen::ui

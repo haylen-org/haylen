@@ -19,8 +19,8 @@ UiFixture::UiFixture(std::map<std::string, std::string> files) : UiFixture(std::
 
 UiFixture::UiFixture(std::unique_ptr<EngineFixture> engineFixture) : fixture(std::move(engineFixture)) {
     // clang-format off
-    connection = getUi().events.connect([this](ui::Gui&, const ui::Event& event) {
-        events.push_back(event);
+    connection = getUi().events.connect([this](ui::Gui&, const ui::NodeEvent& event) {
+        events.push_back(RecordedEvent::record(event));
     });
     // clang-format on
 }
@@ -223,7 +223,7 @@ std::string UiFixture::getFocusedItem() {
     return std::string(getUi().getFocus().getFocusedItem());
 }
 
-const ui::Event& UiFixture::getLastEvent() const {
+const RecordedEvent& UiFixture::getLastEvent() const {
     if (events.empty()) {
         throw std::logic_error("No event was reported.");
     }
@@ -231,8 +231,8 @@ const ui::Event& UiFixture::getLastEvent() const {
     return events.back();
 }
 
-const ui::Event& UiFixture::findLastEvent(std::string_view name) const {
-    const auto found = std::ranges::find(events.rbegin(), events.rend(), name, &ui::Event::name);
+const RecordedEvent& UiFixture::findLastEvent(std::string_view name) const {
+    const auto found = std::ranges::find(events.rbegin(), events.rend(), name, &RecordedEvent::name);
     if (found == events.rend()) {
         throw std::logic_error("No \"" + std::string(name) + "\" event was reported.");
     }
@@ -242,7 +242,7 @@ const ui::Event& UiFixture::findLastEvent(std::string_view name) const {
 
 std::vector<std::string> UiFixture::getEventNames() const {
     std::vector<std::string> names;
-    for (const ui::Event& event : events) {
+    for (const RecordedEvent& event : events) {
         names.push_back(event.id + ":" + event.name);
     }
 

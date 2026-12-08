@@ -5,9 +5,11 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -15,23 +17,31 @@ namespace haylen::ui {
 // A strip of tabs over the child of the selected tab. Children follow the order of the items.
 class Tabs final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "tabs";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The tab that the person picked.
+    struct Selected {
+        static constexpr std::string_view kName = "select";
+
+        std::string item;
+
+        static void describe(core::TypeBuilder<Selected>& type) {
+            type.name("TabsSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+        }
+    };
+
+    static void describe(KindBuilder<Tabs>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return kUnlimitedChildren;
     }
 
   protected:
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["selected"] = selected;
-    }
 
   private:
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] float getTabWidth(Context& context, const ChoiceItem& item) const;
     [[nodiscard]] int getSelectedIndex() const;
     [[nodiscard]] Component* getSelectedChild() const;

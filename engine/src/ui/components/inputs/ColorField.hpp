@@ -1,11 +1,14 @@
 #pragma once
 
+#include <string>
 #include <string_view>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/Popup.hpp"
 
 namespace haylen::ui {
@@ -13,22 +16,28 @@ namespace haylen::ui {
 // A swatch with the color in text that opens a color picker.
 class ColorField final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "colorField";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The color that the person picked, written as `#AARRGGBB`.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        std::string value;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("ColorFieldChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    static void describe(KindBuilder<ColorField>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["value"] = value.toHex();
-    }
 
   private:
     static constexpr float kPickerWidth = 360.0F;

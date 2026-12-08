@@ -7,9 +7,10 @@
 
 namespace haylen::ui {
 
-void BusyIndicator::readProperties(PropertyReader& reader) {
-    reader.read("size", Invalidation::kLayout, size, 4.0F, 1024.0F);
-    reader.read("color", Invalidation::kPaint, color);
+void BusyIndicator::describe(KindBuilder<BusyIndicator>& builder) {
+    builder.name("BusyIndicator");
+    builder.property<&BusyIndicator::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 4.0, .maximum = 1024.0, .flags = {.inspect = true}});
+    builder.property<&BusyIndicator::color>("color", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 math::Vec2 BusyIndicator::measureContent(Context&, float) {
@@ -21,7 +22,7 @@ void BusyIndicator::render(Context& context, const math::Rect& bounds) {
     Widgets::spinner(context, bounds.getCenter(), std::min(bounds.width, bounds.height) * 0.45F, context.getColor(color.value_or(Theme::Color::Accent)));
 }
 
-bool BusyIndicator::describe(Context&, platform::AccessibilityElement& element) const {
+bool BusyIndicator::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::ProgressBar;
     element.states = platform::AccessibilityElement::Busy;
     return true;

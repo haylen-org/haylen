@@ -15,18 +15,30 @@
 
 namespace haylen::ui {
 
-void Stepper::readProperties(PropertyReader& reader) {
-    double lowest = minimum;
-    double highest = maximum;
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
-    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest);
-    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest);
-    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, increment);
-    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
-    reader.read("wrap", Invalidation::kLayout, wrap);
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    if (lowest > highest) {
+void Stepper::describe(KindBuilder<Stepper>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("Stepper").parts({"surface", "arrow", "label"}).event<Changed>().event<Picked>();
+    builder.property<&Stepper::value>("value", {.invalidation = measured, .flags = animated, .player = true});
+    builder.property<&Stepper::minimum>("min", {.invalidation = measured, .flags = animated});
+    builder.property<&Stepper::maximum>("max", {.invalidation = measured, .flags = animated});
+    builder.property<&Stepper::increment>("step", {.invalidation = measured, .flags = animated});
+    builder.property<&Stepper::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+    builder.property<&Stepper::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.custom<&Stepper::readItems, &Stepper::writeItems>("items", {.invalidation = measured});
+    builder.property<&Stepper::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+}
+
+void Stepper::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json Stepper::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
+}
+
+void Stepper::completeProperties(const PropertyReader& reader) {
+    if (minimum > maximum) {
         reader.fail("min", "must not be greater than \"max\"");
     }
 
@@ -34,8 +46,6 @@ void Stepper::readProperties(PropertyReader& reader) {
         reader.fail("step", "must be greater than zero");
     }
 
-    minimum = lowest;
-    maximum = highest;
     value = std::clamp(value, minimum, maximum);
 
     // An option stepper always shows an option, the first one that can be picked unless another is selected.
@@ -152,7 +162,7 @@ void Stepper::step(Context& context, int direction) {
         if (next != value) {
             value = next;
             context.playSound(Theme::Sound::Step);
-            context.emit(*this, "change", {{"value", value}});
+            context.emit(*this, Changed{.value = value});
         }
 
         return;
@@ -170,13 +180,13 @@ void Stepper::step(Context& context, int direction) {
         if (item.enabled) {
             selected = item.id;
             context.playSound(Theme::Sound::Step);
-            context.emit(*this, "change", {{"value", selected}});
+            context.emit(*this, Picked{.value = selected});
             return;
         }
     }
 }
 
-bool Stepper::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Stepper::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
     if (items.empty()) {
         Typography::appendNumber(element.value, value, decimals);

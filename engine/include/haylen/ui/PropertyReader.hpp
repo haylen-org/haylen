@@ -23,7 +23,11 @@ namespace haylen::ui {
 // Reads the properties of one component and remembers the keys it used, so an unknown key or a value of the wrong type is reported with the component kind and the key. Every read names what a change of its property invalidates, and the reader gathers it for the properties it found, so a change marks only what it affects.
 class PropertyReader final {
   public:
+    // The kind name is a view of a name that outlives the reader, such as the name of a kind description.
     PropertyReader(const core::Json& values, std::string_view componentKind);
+
+    // A reader of one property that tools changed through the type registry, such as a tween, which takes no values and answers `has` for that property alone, so a node settles the change as it settles the properties of a set.
+    PropertyReader(std::string_view componentKind, std::string_view changedProperty) noexcept;
 
     // Lua turns an empty table into an empty JSON object, so a list property accepts an empty object as an empty list.
     [[nodiscard]] static bool isList(const core::Json& value) noexcept;
@@ -41,7 +45,9 @@ class PropertyReader final {
     void read(std::string_view key, Invalidation what, float& out, float minimum = std::numeric_limits<float>::lowest(), float maximum = std::numeric_limits<float>::max());
     void read(std::string_view key, Invalidation what, double& out, double minimum = std::numeric_limits<double>::lowest(), double maximum = std::numeric_limits<double>::max());
     void read(std::string_view key, Invalidation what, int& out, int minimum = std::numeric_limits<int>::min(), int maximum = std::numeric_limits<int>::max());
+    void read(std::string_view key, Invalidation what, std::optional<float>& out, float minimum = std::numeric_limits<float>::lowest(), float maximum = std::numeric_limits<float>::max());
     void read(std::string_view key, Invalidation what, math::Color& out);
+    void read(std::string_view key, Invalidation what, std::optional<math::Color>& out);
     void read(std::string_view key, Invalidation what, TextValue& out);
     void read(std::string_view key, Invalidation what, math::Insets& out);
     void read(std::string_view key, Invalidation what, std::optional<Theme::Color>& out);
@@ -65,13 +71,18 @@ class PropertyReader final {
             }
         }
 
-        std::string names;
-        for (std::size_t index = 0; index < choices.size(); ++index) {
-            names += index == 0 ? "" : (index + 1 == choices.size() ? " or " : ", ");
-            names += "\"" + std::string(choices[index].first) + "\"";
+        failChoice(key, choices);
+    }
+
+    // Reads a string that must be one of the names into an optional value, which a missing property leaves as it is.
+    template <typename T> void readChoice(std::string_view key, Invalidation what, std::optional<T>& out, std::span<const std::pair<std::string_view, T>> choices) {
+        if (!has(key)) {
+            return;
         }
 
-        fail(key, "must be " + names);
+        T value = choices.front().second;
+        readChoice<T>(key, what, value, choices);
+        out = value;
     }
 
     // A length is a non-negative number or `auto`, which lets the content decide.
@@ -81,6 +92,9 @@ class PropertyReader final {
     void finish() const;
 
     [[noreturn]] void fail(std::string_view key, std::string_view problem) const;
+
+    // Names the values a number may take, such as `must be from 0 to 1`, leaving out a maximum that only marks the limit of its type.
+    template <typename Number> [[nodiscard]] static std::string describeRange(Number minimum, Number maximum);
 
     // Names a property as `kind.key`, such as `list.items`, which `describeProperty` turns into the start of a message.
     [[nodiscard]] std::string getQualifiedName(std::string_view key) const;
@@ -92,13 +106,25 @@ class PropertyReader final {
     [[nodiscard]] static std::string describeKind(std::string_view componentKind);
 
   private:
-    template <typename Number> [[nodiscard]] static std::string describeRange(Number minimum, Number maximum);
+    template <typename T> [[noreturn]] void failChoice(std::string_view key, std::span<const std::pair<std::string_view, T>> choices) const {
+        std::string names;
+        for (std::size_t index = 0; index < choices.size(); ++index) {
+            names += index == 0 ? "" : (index + 1 == choices.size() ? " or " : ", ");
+            names += "\"" + std::string(choices[index].first) + "\"";
+        }
+
+        fail(key, "must be " + names);
+    }
+
+    // The values of a reader of one changed property, which holds none.
+    [[nodiscard]] static const core::Json& getNoValues() noexcept;
 
     // Keys the GUI reads itself, so components never see them as unknown properties.
     static constexpr std::array<std::string_view, 3> kStructuralKeys{"kind", "id", "children"};
 
     const core::Json& properties;
-    std::string kind;
+    std::string_view kind;
+    std::string_view changed;
     std::set<std::string, std::less<>> used;
     Invalidation invalidation;
 };

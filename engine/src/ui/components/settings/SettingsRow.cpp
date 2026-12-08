@@ -9,9 +9,11 @@
 
 namespace haylen::ui {
 
-void SettingsRow::readProperties(PropertyReader& reader) {
-    reader.read("label", Invalidation::kLayout | Invalidation::kAccessibility, label);
-    reader.read("caption", Invalidation::kLayout | Invalidation::kAccessibility, caption);
+void SettingsRow::describe(KindBuilder<SettingsRow>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("SettingsRow").parts({"label", "caption"});
+    builder.property<&SettingsRow::label>("label", {.invalidation = measured});
+    builder.property<&SettingsRow::caption>("caption", {.invalidation = measured});
 }
 
 // The label column takes at most half the row, so a row as wide as it measures is at least twice its label column and keeps the label as it measured it, with the control after the gap.

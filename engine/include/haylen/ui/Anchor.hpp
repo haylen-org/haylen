@@ -50,6 +50,9 @@ struct Anchor {
 
     [[nodiscard]] static std::optional<Anchor> fromName(std::string_view name) noexcept;
 
+    // The name of the preset that places a node as the anchor does.
+    [[nodiscard]] std::string_view getName() const noexcept;
+
     // Returns where a node of the measured size goes inside the area, taking the whole area along stretched axes.
     [[nodiscard]] math::Rect place(math::Vec2 size, const math::Rect& area) const noexcept;
 };

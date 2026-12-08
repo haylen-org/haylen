@@ -8,12 +8,17 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/NodeEvent.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
+#include "ui/components/buttons/Button.hpp"
 
 namespace haylen::lua::ui {
 
@@ -318,6 +323,47 @@ TEST_F(NodeEventTest, NamesTheEventsEveryKindReports) {
     }
 
     EXPECT_FALSE(haylen::ui::Component::noticeFromName("click").has_value());
+}
+
+// A click reaches a C++ listener by its type and a Lua handler as the table of its fields, and once both heard a few clicks, a click costs no allocation more than a click on an empty spot.
+TEST_F(NodeEventTest, DeliversAClickWithoutAllocating) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        clicks = 0
+        page = ui.mount(ui.column{padding = 40, ui.button{id = 'play', text = 'Play', width = 300, height = 120, onClick = function(event)
+            clicks = clicks + 1
+            last = event.id .. ':' .. event.name
+        end}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    std::size_t heard = 0;
+    const haylen::core::Connection typed = getUi().on<haylen::ui::Button::Clicked>([&heard](haylen::ui::Gui&, const haylen::ui::NodeEvent&, const haylen::ui::Button::Clicked&) { ++heard; });
+    frames(2);
+    stopRecording();
+
+    const haylen::math::Vec2 button = getEngine().getViewport().getVisibleRect().getMin() + haylen::math::Vec2{190.0F, 100.0F};
+    const haylen::math::Vec2 empty = button + haylen::math::Vec2{600.0F, 400.0F};
+    // clang-format off
+    const auto measure = [this](haylen::math::Vec2 point) {
+        for (int warm = 0; warm < 3; ++warm) {
+            click(point);
+        }
+
+        const test::AllocationTracker tracker;
+        for (int count = 0; count < 3; ++count) {
+            click(point);
+        }
+
+        return tracker.getTotal();
+    };
+    // clang-format on
+
+    const std::size_t idle = measure(empty);
+    const std::size_t clicking = measure(button);
+    EXPECT_EQ(heard, 6U);
+    EXPECT_EQ(getFixture().lua("return clicks .. ' ' .. last"), "6 play:click");
+    EXPECT_EQ(clicking, idle);
 }
 
 } // namespace haylen::lua::ui

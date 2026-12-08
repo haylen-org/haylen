@@ -6,6 +6,11 @@
 
 namespace haylen::ui {
 
+void FilterField::describe(KindBuilder<FilterField>& builder) {
+    builder.name("FilterField").parts({"surface", "text", "placeholder", "icon", "clear"}).event<TextEntry::Changed>().event<TextEntry::Submitted>();
+    describeTextEntry(builder);
+}
+
 void FilterField::render(Context& context, const math::Rect& bounds) {
     const float icon = bounds.height * 0.6F;
     drawEntry(context, bounds, platform::TextInput::Keyboard::Search, icon, value.empty() ? 0.0F : icon);
@@ -31,7 +36,7 @@ void FilterField::render(Context& context, const math::Rect& bounds) {
     if (state.clicked) {
         value.clear();
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, "change", {{"value", value}});
+        context.emit(*this, Changed{.value = value});
     }
 }
 

@@ -3,12 +3,18 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/PropertyTrack.hpp"
+#include "haylen/core/PropertyTween.hpp"
+#include "haylen/core/TweenManager.hpp"
+#include "haylen/core/TweenProperty.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
@@ -16,6 +22,8 @@
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
+#include "ui/components/inputs/Slider.hpp"
+#include "ui/components/text/Label.hpp"
 
 namespace haylen::ui {
 
@@ -40,7 +48,8 @@ class GuiTest : public ::testing::Test {
         return {};
     }
 
-    ComponentRegistry registry;
+    core::TypeRegistry types;
+    ComponentRegistry registry{types};
 };
 
 TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
@@ -53,10 +62,12 @@ TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
     EXPECT_EQ(menu.getRoot().getKind(), "column");
     EXPECT_EQ(test::UiFixture::getComponent(menu, "play").getKind(), "button");
     EXPECT_EQ(menu.find("missing"), nullptr);
-    const core::Json* title = menu.getProperties("title");
-    ASSERT_NE(title, nullptr);
-    EXPECT_EQ(*title, (core::Json{{"text", "Tiny Island"}, {"font", "title"}}));
-    EXPECT_EQ(menu.getProperties("missing"), nullptr);
+    const std::optional<core::Json> title = menu.getProperties("title");
+    ASSERT_TRUE(title.has_value());
+    EXPECT_EQ(title->at("text"), "Tiny Island");
+    EXPECT_EQ(title->at("font"), "title");
+    EXPECT_EQ(title->at("visible"), true);
+    EXPECT_FALSE(menu.getProperties("missing").has_value());
     EXPECT_EQ(menu.getPlacement(), Placement::Safe);
     EXPECT_TRUE(menu.isVisible());
     menu.setVisible(false);
@@ -89,16 +100,19 @@ TEST_F(GuiTest, PatchesPropertiesAtomically) {
     Gui form = gui(R"({"kind": "column", "children": [{"kind": "slider", "id": "volume", "min": 0, "max": 1, "value": 0.5}, {"kind": "touchButton", "id": "attack", "action": "attack"}]})");
 
     form.set("volume", core::Json{{"value", 0.25}, {"showValue", true}});
-    const core::Json* volume = form.getProperties("volume");
-    ASSERT_NE(volume, nullptr);
-    EXPECT_EQ(*volume, (core::Json{{"min", 0}, {"max", 1}, {"value", 0.25}, {"showValue", true}}));
+    const std::optional<core::Json> volume = form.getProperties("volume");
+    ASSERT_TRUE(volume.has_value());
+    EXPECT_EQ(volume->at("min"), 0.0);
+    EXPECT_EQ(volume->at("max"), 1.0);
+    EXPECT_EQ(volume->at("value"), 0.25);
+    EXPECT_EQ(volume->at("showValue"), true);
 
     // Checking the merged state lets a patch leave out required properties and still catches values that clash with earlier ones.
     form.set("attack", core::Json{{"size", 90}});
     EXPECT_NE(captureError([&] { form.set("volume", core::Json{{"min", 2}}); }).find("The property \"min\" of a \"slider\" must be smaller than \"max\"."), std::string::npos);
-    const core::Json* kept = form.getProperties("volume");
-    ASSERT_NE(kept, nullptr);
-    EXPECT_EQ(kept->at("min"), 0);
+    const std::optional<core::Json> kept = form.getProperties("volume");
+    ASSERT_TRUE(kept.has_value());
+    EXPECT_EQ(kept->at("min"), 0.0);
     EXPECT_NE(captureError([&] { form.set("volume", core::Json{{"value", "loud"}}); }).find("The property \"value\" of a \"slider\" must be a number."), std::string::npos);
     EXPECT_NE(captureError([&] { form.set("volume", core::Json{{"colour", "red"}}); }).find("The property \"colour\" of a \"slider\" does not exist."), std::string::npos);
     EXPECT_NE(captureError([&] { form.set("volume", core::Json{{"kind", "label"}}); }).find("without \"kind\", \"id\" or \"children\""), std::string::npos);
@@ -110,9 +124,9 @@ TEST_F(GuiTest, ReplacesChildrenAndTheirIds) {
     list.replaceChildren("list", core::Json::parse(R"([{"kind": "label", "id": "first"}, {"kind": "label", "id": "second", "text": "two"}])"));
     EXPECT_NE(list.find("second"), nullptr);
     EXPECT_EQ(list.find("keep"), nullptr);
-    EXPECT_EQ(list.getProperties("keep"), nullptr);
-    const core::Json* second = list.getProperties("second");
-    ASSERT_NE(second, nullptr);
+    EXPECT_FALSE(list.getProperties("keep").has_value());
+    const std::optional<core::Json> second = list.getProperties("second");
+    ASSERT_TRUE(second.has_value());
     EXPECT_EQ(second->at("text"), "two");
     EXPECT_EQ(list.getRoot().getChildren().size(), 2U);
 
@@ -240,7 +254,8 @@ TEST(GuiReplaceTest, DrawsReplacedChildrenInTheFrameTheyArrive) {
 }
 
 TEST(ComponentRegistryTest, CreatesRegisteredKinds) {
-    ComponentRegistry registry;
+    core::TypeRegistry types;
+    ComponentRegistry registry(types);
     BuiltInComponents::registerAll(registry);
     const std::vector<std::string> expected{
         "accordion", "alert", "avatar", "badge", "busyIndicator", "button", "card", "carousel", "checkbox", "chip", "circularProgress", "collection", "colorField", "column", "combo", "contextMenu", "dialog", "divider", "emptyState", "filterField", "formField", "grid", "icon", "image", "imageButton", "keyCapture", "label", "list", "menuButton", "numberField", "pageHeader", "panel", "playArea", "progress", "radioGroup", "rangeSlider", "richText", "row", "safeArea", "scroll", "secretField", "sectionTitle", "segmentedControl", "settingsActions", "settingsForm", "settingsRow", "slider", "slotGrid", "spacer", "splitter", "stack", "statusIndicator", "stepper", "table", "tabs", "textArea", "textField", "toggle", "touchButton", "touchStick", "tree", "window",
@@ -248,8 +263,35 @@ TEST(ComponentRegistryTest, CreatesRegisteredKinds) {
     EXPECT_EQ(registry.getKinds(), expected);
     EXPECT_TRUE(registry.contains("button"));
     EXPECT_EQ(registry.create("button")->getKind(), "button");
-    EXPECT_THROW(registry.add("button", [] { return std::unique_ptr<Component>(); }), std::invalid_argument);
-    EXPECT_THROW(registry.add("", {}), std::invalid_argument);
+    EXPECT_THROW(registry.add<Label>("button"), std::invalid_argument);
+    EXPECT_THROW(registry.add<Label>(""), std::invalid_argument);
+}
+
+// Every kind registers its C++ type, its events and its properties in the type registry, so tools find them by name.
+TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
+    core::TypeRegistry types;
+    ComponentRegistry registry(types);
+    BuiltInComponents::registerAll(registry);
+    for (const std::string& kind : registry.getKinds()) {
+        const KindDescriptor* descriptor = registry.findKind(kind);
+        ASSERT_NE(descriptor, nullptr);
+        EXPECT_EQ(descriptor->getBase(), &registry.getCommon());
+        EXPECT_EQ(types.find(descriptor->getType().getName()), &descriptor->getType());
+        EXPECT_EQ(registry.create(kind)->getKindDescriptor().getName(), kind);
+        for (const core::TypeDescriptor* event : descriptor->getEvents()) {
+            EXPECT_EQ(event->getCategory(), core::TypeDescriptor::Category::Event);
+        }
+    }
+
+    const KindDescriptor* slider = registry.findKind("slider");
+    ASSERT_NE(slider, nullptr);
+    EXPECT_EQ(std::vector<std::string>(slider->getParts().begin(), slider->getParts().end()), (std::vector<std::string>{"track", "fill", "knob"}));
+    const core::TypeDescriptor::Property* value = slider->getType().findProperty("value");
+    ASSERT_NE(value, nullptr);
+    EXPECT_TRUE(value->getFlags().animate);
+    const core::TypeDescriptor::Property* visible = slider->getType().findProperty("visible");
+    ASSERT_NE(visible, nullptr);
+    EXPECT_EQ(&visible->getOwner(), &registry.getCommon().getType());
 }
 
 TEST(UiPluginTest, RequiresAStartedEngine) {
@@ -279,6 +321,27 @@ TEST(UiPluginTest, UnmountsAGuiWhoseOwnerEndedAtTheNextUpdate) {
     fixture.frames(1);
     EXPECT_FALSE(plugin.isMounted(*owned));
     EXPECT_TRUE(plugin.isMounted(*kept));
+}
+
+// A tween reaches a property of a node by its name through the type registry, and the node takes the values as a change of its GUI, which keeps the value inside the range of the slider.
+TEST(ComponentTweenTest, AnimatesAPropertyOfANodeByItsName) {
+    test::UiFixture ui;
+    const std::shared_ptr<Gui> form = ui.mount(R"({"kind": "column", "children": [{"kind": "slider", "id": "volume", "min": 0, "max": 10, "value": 0}]})");
+    auto& slider = dynamic_cast<Slider&>(test::UiFixture::getComponent(*form, "volume"));
+    const core::TypeDescriptor& type = slider.getKindDescriptor().getType();
+
+    auto tween = std::make_shared<core::PropertyTween>(0.5F);
+    tween->addTrack(core::PropertyTrack::forProperty(type, &slider, "value", slider.getLifetime(), core::TweenProperty::to(core::Variant::fromNumber(8.0))));
+    ui.getEngine().getTweens().add(tween);
+    ui.frames(40);
+    EXPECT_EQ(form->getProperties("volume")->at("value"), 8.0);
+
+    const core::TypeDescriptor::Property* maximum = type.findProperty("max");
+    ASSERT_NE(maximum, nullptr);
+    EXPECT_THROW(maximum->write(&slider, core::Variant::fromNumber(-5.0)), std::invalid_argument);
+    EXPECT_EQ(form->getProperties("volume")->at("max"), 10.0);
+    maximum->write(&slider, core::Variant::fromNumber(4.0));
+    EXPECT_EQ(form->getProperties("volume")->at("value"), 4.0);
 }
 
 } // namespace haylen::ui

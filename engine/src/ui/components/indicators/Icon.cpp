@@ -7,10 +7,12 @@
 
 namespace haylen::ui {
 
-void Icon::readProperties(PropertyReader& reader) {
-    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
-    reader.read("size", Invalidation::kLayout, size, 0.0F, 1024.0F);
-    reader.read("color", Invalidation::kPaint, color);
+void Icon::describe(KindBuilder<Icon>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("Icon");
+    builder.property<&Icon::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
+    builder.property<&Icon::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = {.inspect = true}});
+    builder.property<&Icon::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
 math::Vec2 Icon::measureContent(Context& context, float) {
@@ -25,7 +27,7 @@ void Icon::render(Context& context, const math::Rect& bounds) {
 }
 
 // An icon is decorative until the app gives it a label.
-bool Icon::describe(Context&, platform::AccessibilityElement& element) const {
+bool Icon::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Image;
     return false;
 }

@@ -19,10 +19,12 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
+#include "support/RecordedEvent.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/TextSession.hpp"
 
@@ -36,9 +38,10 @@ class TextInputTest : public ::testing::Test {
     TextInputTest() {
         getInput().setNative(true);
         // clang-format off
-        connection = getUi().events.connect([this](haylen::ui::Gui&, const haylen::ui::Event& event) {
-            if (event.name != "focus" && event.name != "blur") {
-                events.push_back(event.id + ":" + event.name + " " + event.value.dump());
+        connection = getUi().events.connect([this](haylen::ui::Gui&, const haylen::ui::NodeEvent& event) {
+            const haylen::test::RecordedEvent recorded = haylen::test::RecordedEvent::record(event);
+            if (recorded.name != "focus" && recorded.name != "blur") {
+                events.push_back(recorded.id + ":" + recorded.name + " " + recorded.value.dump());
             }
         });
         // clang-format on

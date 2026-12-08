@@ -9,9 +9,10 @@
 
 namespace haylen::ui {
 
-void StatusIndicator::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
+void StatusIndicator::describe(KindBuilder<StatusIndicator>& builder) {
+    builder.name("StatusIndicator").parts({"dot", "label"});
+    builder.property<&StatusIndicator::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.choice<Widgets::kTones, &StatusIndicator::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 math::Vec2 StatusIndicator::measureContent(Context& context, float) {
@@ -31,7 +32,7 @@ float StatusIndicator::getDotSize(Context& context) {
     return Typography::getLineHeight(context, Theme::Font::Caption) * 0.5F;
 }
 
-bool StatusIndicator::describe(Context& context, platform::AccessibilityElement& element) const {
+bool StatusIndicator::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Text;
     element.label.assign(context.getText(text));
     return !element.label.empty();

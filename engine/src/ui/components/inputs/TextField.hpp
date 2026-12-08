@@ -6,6 +6,7 @@
 
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/inputs/TextEntry.hpp"
 
 namespace haylen::ui {
@@ -13,12 +14,9 @@ namespace haylen::ui {
 // A single line of text, typed with the on-screen keyboard its keyboard property names.
 class TextField final : public TextEntry {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "textField";
-    }
+    static void describe(KindBuilder<TextField>& builder);
 
   protected:
-    void readMore(PropertyReader& reader) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

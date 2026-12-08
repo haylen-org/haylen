@@ -7,13 +7,10 @@
 
 namespace haylen::ui {
 
-void Stack::readProperties(PropertyReader& reader) {
-    reader.read("padding", Invalidation::kLayout, padding);
-    if (reader.has("alignItems")) {
-        Alignment value = Alignment::Start;
-        reader.readChoice<Alignment>("alignItems", Invalidation::kLayout, value, Component::kAlignments);
-        alignItems = value;
-    }
+void Stack::describe(KindBuilder<Stack>& builder) {
+    builder.name("Stack");
+    builder.property<&Stack::padding>("padding", {.invalidation = Invalidation::kLayout});
+    builder.choice<Component::kAlignments, &Stack::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
 math::Vec2 Stack::measureContent(Context& context, float availableWidth) {

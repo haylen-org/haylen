@@ -11,10 +11,12 @@
 
 namespace haylen::ui {
 
-void Alert::readProperties(PropertyReader& reader) {
-    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
-    reader.read("title", Invalidation::kLayout | Invalidation::kAccessibility, title);
-    reader.read("message", Invalidation::kLayout | Invalidation::kAccessibility, message);
+void Alert::describe(KindBuilder<Alert>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Alert").parts({"surface", "bar", "title", "message"});
+    builder.choice<Widgets::kTones, &Alert::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+    builder.property<&Alert::title>("title", {.invalidation = measured});
+    builder.property<&Alert::message>("message", {.invalidation = measured});
 }
 
 math::Vec2 Alert::measureContent(Context& context, float availableWidth) {
@@ -56,7 +58,7 @@ void Alert::render(Context& context, const math::Rect& bounds) {
     Typography::drawParagraph(context, Theme::Font::Body, {inner.x, y, inner.width, inner.getBottom() - y}, context.getColor(Theme::Color::Text), context.getText(message), Alignment::Start);
 }
 
-bool Alert::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Alert::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Alert;
     AccessibilityTree::appendParts(element.label, {context.getText(title), context.getText(message)});
     return true;

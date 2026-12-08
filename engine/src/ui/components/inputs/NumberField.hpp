@@ -3,32 +3,41 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 
 namespace haylen::ui {
 
 // A number between a minimum and a maximum, changed with the minus and plus buttons or typed into the middle.
 class NumberField final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "numberField";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The number that the person stepped to or typed.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        double value = 0.0;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("NumberFieldChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    static void describe(KindBuilder<NumberField>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["value"] = value;
-    }
 
   private:
     // The arm of a sign as a share of the height of its button, and its weight as a multiple of the stroke width of the theme.

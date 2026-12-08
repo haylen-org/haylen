@@ -12,13 +12,11 @@
 
 namespace haylen::ui {
 
-void PlayArea::readProperties(PropertyReader& reader) {
-    reader.read("radius", Invalidation::kPaint, radius, 0.0F, 10000.0F);
-    if (reader.has("cornerColor")) {
-        math::Color color;
-        reader.read("cornerColor", Invalidation::kPaint, color);
-        cornerColor = color;
-    }
+void PlayArea::describe(KindBuilder<PlayArea>& builder) {
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("PlayArea");
+    builder.property<&PlayArea::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = kMaxRadius, .flags = animated});
+    builder.property<&PlayArea::cornerColor>("cornerColor", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 // A press on the area takes the focus when no control of the last frame lay under the pointer, such as touch controls drawn over the game.
@@ -51,7 +49,7 @@ void PlayArea::drawCorners(Context& context, const math::Rect& bounds) const {
     Context::popClip();
 }
 
-bool PlayArea::describe(Context&, platform::AccessibilityElement& element) const {
+bool PlayArea::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::PlayArea;
     element.actions = platform::AccessibilityElement::Activate;
     return true;

@@ -15,20 +15,30 @@
 
 namespace haylen::ui {
 
-// Literal markup is read at once, so malformed markup fails the change that brings it.
-void RichText::readProperties(PropertyReader& reader) {
+void RichText::describe(KindBuilder<RichText>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("RichText").event<LinkOpened>().event<LinkHovered>();
+    builder.property<&RichText::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.choice<Theme::kFontNames, &RichText::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&RichText::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.choice<text::Style::kAlignmentNames, &RichText::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&RichText::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&RichText::revealSpeed>("revealSpeed", {.invalidation = Invalidation::kNone, .minimum = 0.0, .flags = animated});
+    builder.property<&RichText::visibleCharacters>("visibleCharacters", {.invalidation = Invalidation::kPaint, .minimum = -1, .flags = animated});
+}
+
+// Literal markup is read at once, so malformed markup fails the change that brings it. A change of any property of the rich text applies its visible characters again at the next draw.
+void RichText::completeProperties(const PropertyReader& reader) {
     if (reader.has("text")) {
-        reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
         linked = text.key.empty() && !text::RichText::parse(text.literal).links.empty();
     }
 
-    reader.readChoice<Theme::Font>("font", Invalidation::kLayout, font, Theme::kFontNames);
-    reader.read("color", Invalidation::kPaint, color);
-    reader.readChoice<text::Alignment>("textAlign", Invalidation::kPaint, textAlign, text::Style::kAlignmentNames);
-    reader.read("wrap", Invalidation::kLayout, wrap);
-    reader.read("revealSpeed", Invalidation::kNone, revealSpeed, 0.0F);
-    reader.read("visibleCharacters", Invalidation::kPaint, visibleCharacters, -1);
-    changed = true;
+    for (const KindDescriptor::Property& property : getKindDescriptor().getProperties()) {
+        if (reader.has(property.getName())) {
+            changed = true;
+        }
+    }
 }
 
 // The theme gives the family, size, style, ligatures and color and the node its language and the side start and end name, so a change of them lays the text out again, which starts its reveal over. Text in the monospace role lays out as code. Paragraphs read in the direction of their first strong letter unless their markup sets one. The text takes the size of its role, so it lines up with labels in the same font. Fonts and images resolve through the context the options were made with.
@@ -152,7 +162,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         }
 
         if (state.clicked) {
-            context.emit(*this, "link", {{"link", links[area.index]}});
+            context.emit(*this, LinkOpened{.link = links[area.index]});
         }
     }
 
@@ -161,11 +171,11 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
     }
 
     if (hoveredLink) {
-        context.emit(*this, "linkHover", {{"link", links[*hoveredLink]}, {"hovered", false}});
+        context.emit(*this, LinkHovered{.link = links[*hoveredLink], .hovered = false});
     }
 
     if (pointed) {
-        context.emit(*this, "linkHover", {{"link", links[*pointed]}, {"hovered", true}});
+        context.emit(*this, LinkHovered{.link = links[*pointed], .hovered = true});
     }
 
     hoveredLink = pointed;
@@ -186,7 +196,7 @@ void RichText::showHint(Context&, math::Vec2 origin) {
 }
 
 // Screen readers read the text of the markup without its tags, where the escapes "[lb]" and "[rb]" read as brackets.
-bool RichText::describe(Context& context, platform::AccessibilityElement& element) const {
+bool RichText::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Text;
     const std::string_view markup = context.getText(text);
     for (std::size_t index = 0; index < markup.size(); ++index) {

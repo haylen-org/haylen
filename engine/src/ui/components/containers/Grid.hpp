@@ -7,31 +7,35 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 
 namespace haylen::ui {
 
 // Places children in cells of equal width, a number of columns or as many as fit at a minimum width, with each row as tall as its tallest child.
 class Grid final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "grid";
-    }
+    static void describe(KindBuilder<Grid>& builder);
+
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
         return kUnlimitedChildren;
     }
 
   protected:
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
     static constexpr int kMaxColumns = 64;
+    static constexpr double kMaxLength = 10000.0;
+
+    void readColumns(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeColumns(std::string_view name) const;
     [[nodiscard]] float getGap(Context& context) const;
     [[nodiscard]] float getRowGap(Context& context) const;
     [[nodiscard]] std::size_t countColumns(Context& context, float width) const;

@@ -17,9 +17,9 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
-#include "haylen/ui/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/RecordedEvent.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::test {
@@ -37,9 +37,9 @@ class ComponentFixture {
     explicit ComponentFixture(std::unique_ptr<EngineFixture> engineFixture) : fixture(std::move(engineFixture)) {
         // Clicks move the focus too, and the focus tests check its events, so these tests keep the events of the components alone.
         // clang-format off
-        connection = getUi().events.connect([this](ui::Gui&, const ui::Event& event) {
-            if (event.name != "focus" && event.name != "blur") {
-                events.push_back(event);
+        connection = getUi().events.connect([this](ui::Gui&, const ui::NodeEvent& event) {
+            if (event.getName() != "focus" && event.getName() != "blur") {
+                events.push_back(RecordedEvent::record(event));
             }
         });
         // clang-format on
@@ -118,14 +118,14 @@ class ComponentFixture {
 
     [[nodiscard]] std::vector<std::string> getEventNames() const {
         std::vector<std::string> list;
-        for (const ui::Event& event : events) {
+        for (const RecordedEvent& event : events) {
             list.push_back(event.id + ":" + event.name);
         }
 
         return list;
     }
 
-    [[nodiscard]] const ui::Event& getLastEvent() const {
+    [[nodiscard]] const RecordedEvent& getLastEvent() const {
         if (events.empty()) {
             throw std::runtime_error("No event was reported.");
         }
@@ -141,7 +141,7 @@ class ComponentFixture {
     }
 
     std::unique_ptr<test::EngineFixture> fixture;
-    std::vector<ui::Event> events;
+    std::vector<RecordedEvent> events;
     core::Connection connection;
 };
 

@@ -22,7 +22,8 @@
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Alignment.hpp"
-#include "haylen/ui/Event.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/TextValue.hpp"
@@ -277,7 +278,7 @@ class Context final {
     }
 
     // Events go to the queue of the GUI being drawn.
-    void setEventQueue(std::vector<Event>* value) noexcept {
+    void setEventQueue(EventQueue* value) noexcept {
         events = value;
     }
 
@@ -288,7 +289,21 @@ class Context final {
     void setDrawingNode(Component* value) noexcept {
         drawingNode = value;
     }
-    void emit(const Component& component, std::string name, core::Json value = core::Json::object());
+
+    // Reports an event of the node, such as `Button::Clicked`, which reaches the collection whose cell the node draws in as an event of the collection with the cell it came from.
+    template <typename T> void emit(const Component& component, const T& event) {
+        EventQueue& queue = requireEventQueue();
+        if (redirectCell == nullptr) {
+            queue.push(component.getId(), event);
+            return;
+        }
+
+        // The focus and a cancel change nothing of the item that the cell shows, so they reach the collection without writing the node back into it.
+        constexpr bool notice = T::kName == "focus" || T::kName == "blur" || T::kName == "cancel";
+        const NodeEvent::Cell& cell = describeCell(component, notice);
+        queue.push(getRedirectId(), event, &cell);
+    }
+
     void blockPointer(const math::Rect& area);
     void takePointer(const math::Rect& area);
 
@@ -340,6 +355,10 @@ class Context final {
     [[nodiscard]] float alignHorizontally(Alignment alignment, float start, float available, float size) const noexcept;
 
   private:
+    [[nodiscard]] EventQueue& requireEventQueue() const;
+    [[nodiscard]] const std::string& getRedirectId() const;
+    [[nodiscard]] const NodeEvent::Cell& describeCell(const Component& component, bool notice) const;
+
     // A theme or a style that a node pushed, of which the values of the style come first.
     struct Layer {
         const Theme* theme = nullptr;
@@ -385,7 +404,7 @@ class Context final {
 
     // The active theme at the bottom and the themes and styles the nodes being drawn push above it.
     std::vector<Layer> layers{Layer{}};
-    std::vector<Event>* events = nullptr;
+    EventQueue* events = nullptr;
     Component* drawingNode = nullptr;
     Collection* redirectCollection = nullptr;
     CollectionCell* redirectCell = nullptr;

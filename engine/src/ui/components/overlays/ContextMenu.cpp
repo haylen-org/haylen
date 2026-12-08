@@ -12,8 +12,17 @@
 
 namespace haylen::ui {
 
-void ContextMenu::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
+void ContextMenu::describe(KindBuilder<ContextMenu>& builder) {
+    builder.name("ContextMenu").parts({"menu", "item"}).states({"open"}).event<Selected>();
+    builder.custom<&ContextMenu::readItems, &ContextMenu::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+}
+
+void ContextMenu::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json ContextMenu::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 math::Vec2 ContextMenu::measureContent(Context& context, float availableWidth) {
@@ -46,7 +55,7 @@ void ContextMenu::render(Context& context, const math::Rect& bounds) {
 
     if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##context", items, {}, {openedAt.x, openedAt.y, 0.0F, 0.0F}, 0.0F)) {
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, "select", {{"item", *picked}});
+        context.emit(*this, Selected{.item = *picked});
     }
 }
 

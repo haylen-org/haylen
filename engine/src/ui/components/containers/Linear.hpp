@@ -8,11 +8,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 
 namespace haylen::ui {
 
@@ -26,8 +28,21 @@ class Linear : public Component {
     }
 
   protected:
-    void readProperties(PropertyReader& reader) override;
-    virtual void readMore(PropertyReader&) {}
+    // Describes the properties every line of children shares, which the description of each such kind adds first.
+    template <typename Kind> static void describeLinear(KindBuilder<Kind>& builder) {
+        const core::TypeDescriptor::Flags inspected{.inspect = true};
+        builder.template property<&Linear::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = {.inspect = true}});
+        builder.template property<&Linear::padding>("padding", {.invalidation = Invalidation::kLayout});
+        builder.template choice<kJustify, &Linear::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
+        builder.template choice<Component::kAlignments, &Linear::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    }
+
+    // Describes how a row wraps its children into lines, which only rows take, since a column has no height to wrap at until it is drawn.
+    template <typename Kind> static void describeWrapping(KindBuilder<Kind>& builder) {
+        builder.template property<&Linear::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+        builder.template property<&Linear::lineGap>("lineGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = {.inspect = true}});
+    }
+
     virtual void paint(Context&, const math::Rect&) {}
     [[nodiscard]] virtual math::Insets getPadding(Context&) const;
     [[nodiscard]] virtual bool clipsChildren() const noexcept {
@@ -38,6 +53,8 @@ class Linear : public Component {
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
+    static constexpr double kMaxGap = 10000.0;
+
     enum class Justify : std::uint8_t {
         Start,
         Center,

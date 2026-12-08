@@ -496,7 +496,7 @@ TEST_F(CollectionTest, SelectsItemsAsItsSelectionModeSays) {
     click(getItemBounds(list, 3).getCenter());
     click(getItemBounds(list, 5).getCenter());
     EXPECT_EQ(list.getSelected(), (std::vector<std::size_t>{5}));
-    const Event& selected = findLastEvent("select");
+    const test::RecordedEvent& selected = findLastEvent("select");
     EXPECT_EQ(selected.id, "list");
     EXPECT_EQ(selected.value.at("item"), "i6");
     EXPECT_EQ(selected.value.at("index"), 6);
@@ -521,7 +521,7 @@ TEST_F(CollectionTest, ResetsPlayerChangedPartsWhenACellIsReused) {
 
     // The value the player changed goes back to the item before the handlers hear it.
     click(getItemBounds(list, 0).getCenter());
-    const Event& changed = findLastEvent("change");
+    const test::RecordedEvent& changed = findLastEvent("change");
     EXPECT_EQ(changed.id, "list");
     EXPECT_EQ(changed.value.at("checked"), true);
     EXPECT_EQ(changed.value.at("part"), "switch");
@@ -667,7 +667,7 @@ TEST_F(CollectionTest, ReportsPartEventsWithTheirCell) {
     const Component* buy = cell->findPart("buy");
     ASSERT_NE(buy, nullptr);
     click(buy->getBounds().getCenter());
-    const Event& clicked = findLastEvent("click");
+    const test::RecordedEvent& clicked = findLastEvent("click");
     EXPECT_EQ(clicked.id, "list");
     EXPECT_EQ(clicked.value.at("part"), "buy");
     EXPECT_EQ(clicked.value.at("cell").at("item"), "i3");

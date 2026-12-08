@@ -336,7 +336,7 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
 
 void CellTemplate::writeBack(CollectionCell& cell, const Component& component, CollectionSource& source) const {
     core::Json changed = core::Json::object();
-    component.collectPlayerValues(changed);
+    component.getKindDescriptor().writePlayerValues(component, changed);
 
     if (changed.empty()) {
         return;

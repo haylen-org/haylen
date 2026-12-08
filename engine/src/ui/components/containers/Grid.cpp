@@ -4,34 +4,33 @@
 #include <cmath>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/PropertyWriter.hpp"
 
 namespace haylen::ui {
 
-void Grid::readProperties(PropertyReader& reader) {
-    if (reader.has("columns")) {
-        reader.read("columns", Invalidation::kLayout | Invalidation::kAccessibility, columns, 1, kMaxColumns);
-        columnsSet = true;
+void Grid::describe(KindBuilder<Grid>& builder) {
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("Grid");
+    builder.custom<&Grid::readColumns, &Grid::writeColumns>("columns", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&Grid::minColumnWidth>("minColumnWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = animated});
+    builder.property<&Grid::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
+    builder.property<&Grid::rowGap>("rowGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
+    builder.property<&Grid::padding>("padding", {.invalidation = Invalidation::kLayout});
+    builder.choice<Component::kAlignments, &Grid::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+}
+
+// Only columns that the app names bound the count that a minimum column width fits, so the property reads back only once the app named it.
+void Grid::readColumns(PropertyReader& reader, std::string_view name, Invalidation what) {
+    if (!reader.has(name)) {
+        return;
     }
 
-    reader.read("minColumnWidth", Invalidation::kLayout, minColumnWidth, 0.0F, 10000.0F);
-    if (reader.has("gap")) {
-        float value = 0.0F;
-        reader.read("gap", Invalidation::kLayout, value, 0.0F, 10000.0F);
-        gap = value;
-    }
+    reader.read(name, what, columns, 1, kMaxColumns);
+    columnsSet = true;
+}
 
-    if (reader.has("rowGap")) {
-        float value = 0.0F;
-        reader.read("rowGap", Invalidation::kLayout, value, 0.0F, 10000.0F);
-        rowGap = value;
-    }
-
-    reader.read("padding", Invalidation::kLayout, padding);
-    if (reader.has("alignItems")) {
-        Alignment value = Alignment::Start;
-        reader.readChoice<Alignment>("alignItems", Invalidation::kLayout, value, Component::kAlignments);
-        alignItems = value;
-    }
+core::Json Grid::writeColumns(std::string_view) const {
+    return columnsSet ? PropertyWriter::toJson(columns) : core::Json();
 }
 
 float Grid::getGap(Context& context) const {

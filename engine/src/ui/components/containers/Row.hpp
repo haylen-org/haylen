@@ -1,7 +1,7 @@
 #pragma once
 
-#include <string_view>
-
+#include "haylen/core/TypeBuilder.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/containers/Linear.hpp"
 
 namespace haylen::ui {
@@ -9,8 +9,11 @@ namespace haylen::ui {
 class Row final : public Linear {
   public:
     Row() : Linear(true) {}
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "row";
+
+    static void describe(KindBuilder<Row>& builder) {
+        builder.name("Row");
+        describeLinear(builder);
+        describeWrapping(builder);
     }
 };
 

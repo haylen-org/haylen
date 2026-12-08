@@ -10,6 +10,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -17,44 +18,45 @@
 
 namespace haylen::ui {
 
-void SlotGrid::readProperties(PropertyReader& reader) {
-    reader.read("columns", Invalidation::kLayout | Invalidation::kAccessibility, columns, 1, 64);
-    reader.read("slotSize", Invalidation::kLayout, slotSize, 0.0F, 1024.0F);
-    if (reader.has("gap")) {
-        float value = 0.0F;
-        reader.read("gap", Invalidation::kLayout, value, 0.0F, 1024.0F);
-        gap = value;
-    }
-
-    if (const core::Json* parsed = reader.take("slots", Invalidation::kLayout | Invalidation::kAccessibility)) {
-        slots = readSlots(reader, *parsed);
-    }
-
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    reader.read("draggable", Invalidation::kNone, draggable);
+void SlotGrid::describe(KindBuilder<SlotGrid>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("SlotGrid").parts({"item", "image", "count"});
+    builder.event<Selected>().event<DragStarted>().event<Dropped>();
+    builder.property<&SlotGrid::columns>("columns", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .minimum = 1, .maximum = 64, .flags = inspected});
+    builder.property<&SlotGrid::slotSize>("slotSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = animated});
+    builder.property<&SlotGrid::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = {.inspect = true}});
+    builder.custom<&SlotGrid::readSlots, &SlotGrid::writeSlots>("slots", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&SlotGrid::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected, .player = true});
+    builder.property<&SlotGrid::draggable>("draggable", {.flags = inspected});
 }
 
-std::vector<SlotGrid::Slot> SlotGrid::readSlots(PropertyReader& reader, const core::Json& value) {
-    if (!PropertyReader::isList(value)) {
-        reader.fail("slots", "must be a list");
+void SlotGrid::readSlots(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    if (!PropertyReader::isList(*value)) {
+        reader.fail(name, "must be a list");
     }
 
     std::vector<Slot> parsed;
     std::set<std::string, std::less<>> ids;
-    for (const core::Json& entry : value) {
+    for (const core::Json& entry : *value) {
         if (!entry.is_object() || !entry.contains("id") || !entry.at("id").is_string() || entry.at("id").get<std::string>().empty()) {
-            reader.fail("slots", "must hold objects with an id");
+            reader.fail(name, "must hold objects with an id");
         }
 
         core::JsonValidator::requireKnownKeys(entry, {"id", "image", "count", "enabled"}, "\"slotGrid.slots\"");
         Slot slot{.id = entry.at("id").get<std::string>()};
         if (!ids.insert(slot.id).second) {
-            reader.fail("slots", "uses the slot id \"" + slot.id + "\" more than once");
+            reader.fail(name, "uses the slot id \"" + slot.id + "\" more than once");
         }
 
         if (const auto image = entry.find("image"); image != entry.end()) {
             if (!image->is_string()) {
-                reader.fail("slots", "has an image that is not a path");
+                reader.fail(name, "has an image that is not a path");
             }
 
             slot.image = image->get<std::string>();
@@ -66,7 +68,7 @@ std::vector<SlotGrid::Slot> SlotGrid::readSlots(PropertyReader& reader, const co
 
         if (const auto enabled = entry.find("enabled"); enabled != entry.end()) {
             if (!enabled->is_boolean()) {
-                reader.fail("slots", "has an \"enabled\" that is not \"true\" or \"false\"");
+                reader.fail(name, "has an \"enabled\" that is not \"true\" or \"false\"");
             }
 
             slot.enabled = enabled->get<bool>();
@@ -75,7 +77,17 @@ std::vector<SlotGrid::Slot> SlotGrid::readSlots(PropertyReader& reader, const co
         parsed.push_back(std::move(slot));
     }
 
-    return parsed;
+    slots = std::move(parsed);
+}
+
+core::Json SlotGrid::writeSlots(std::string_view) const {
+    core::Json list = core::Json::array();
+    for (const Slot& slot : slots) {
+        core::Json entry{{"id", slot.id}, {"image", slot.image}, {"count", PropertyWriter::toJson(slot.count)}, {"enabled", slot.enabled}};
+        list.push_back(std::move(entry));
+    }
+
+    return list;
 }
 
 float SlotGrid::getSlotSize(Context& context) const {
@@ -143,17 +155,17 @@ void SlotGrid::drawSlot(Context& context, const Slot& slot, const math::Rect& ar
 
     if (moved.dragged && dragging != slot.id) {
         dragging = slot.id;
-        context.emit(*this, "dragStart", {{"item", slot.id}});
+        context.emit(*this, DragStarted{.item = slot.id});
     }
 
     if (moved.picked) {
-        context.emit(*this, "dragStart", {{"item", slot.id}});
+        context.emit(*this, DragStarted{.item = slot.id});
     } else if (moved.dropped) {
-        context.emit(*this, "drop", {{"item", slot.id}, {"source", moved.dropped->first}, {"sourceItem", moved.dropped->second}});
+        context.emit(*this, Dropped{.item = slot.id, .source = moved.dropped->first, .sourceItem = moved.dropped->second});
     } else if (state.clicked && !(draggable && activated)) {
         selected = slot.id;
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, "select", {{"item", slot.id}});
+        context.emit(*this, Selected{.item = slot.id});
     }
 }
 
@@ -190,7 +202,7 @@ void SlotGrid::drawingStopped(Context& context) {
     DragAndDrop::dropCarriedFrom(context, *this);
 }
 
-bool SlotGrid::describe(Context&, platform::AccessibilityElement& element) const {
+bool SlotGrid::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::List;
     element.value.assign(selected);
     return true;

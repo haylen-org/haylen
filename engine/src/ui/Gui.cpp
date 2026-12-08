@@ -20,7 +20,7 @@ debug::ObjectCounter& Gui::counter = *new debug::ObjectCounter("Gui", debug::Obj
 // Points the context at the event queue of the GUI while it draws, and away from it afterwards even when drawing fails.
 class Gui::EventScope final {
   public:
-    EventScope(Context& drawing, std::vector<Event>& queue) : context(drawing) {
+    EventScope(Context& drawing, EventQueue& queue) : context(drawing) {
         context.setEventQueue(&queue);
     }
 
@@ -53,12 +53,11 @@ class Gui::PreparingScope final {
     bool& preparing;
 };
 
-Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), placement(where) {
+Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Placement where) : registry(componentRegistry), events(componentRegistry.getTypes()), delivered(componentRegistry.getTypes()), placement(where) {
     std::size_t count = 0;
     Built built = build(tree, 0, count, NodeKey(), 0);
     root = std::move(built.component);
     ids = std::move(built.ids);
-    properties = std::move(built.properties);
     nodeCount = count;
     collectPreparations(*root, preparations);
     adopt(*root);
@@ -171,7 +170,7 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
         throw std::invalid_argument("A UI node needs a kind.");
     }
 
-    Built built{.component = registry.create(kind->get<std::string>()), .ids = {}, .properties = {}};
+    Built built{.component = registry.create(kind->get<std::string>()), .ids = {}};
     Component& component = *built.component;
     const std::string& kindName = kind->get_ref<const std::string&>();
     component.key = NodeKey::forPlace(parentKey, kindName, siblingIndex);
@@ -187,12 +186,6 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
         }
 
         built.ids.emplace(component.id, &component);
-
-        core::Json values = node;
-        values.erase("kind");
-        values.erase("id");
-        values.erase("children");
-        built.properties.emplace(component.id, std::move(values));
     }
 
     component.apply(node);
@@ -219,7 +212,6 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
             }
         }
 
-        built.properties.merge(nested.properties);
         component.children.push_back(std::move(nested.component));
     }
 
@@ -231,9 +223,13 @@ Component* Gui::find(std::string_view id) const {
     return found != ids.end() ? found->second : nullptr;
 }
 
-const core::Json* Gui::getProperties(std::string_view id) const {
-    const auto found = properties.find(id);
-    return found != properties.end() ? &found->second : nullptr;
+std::optional<core::Json> Gui::getProperties(std::string_view id) const {
+    const Component* component = find(id);
+    if (component == nullptr) {
+        return std::nullopt;
+    }
+
+    return component->getProperties();
 }
 
 Component& Gui::require(std::string_view id) const {
@@ -278,18 +274,16 @@ void Gui::set(std::string_view id, const core::Json& changes) {
         throw std::invalid_argument("The \"set\" method of a GUI changes properties only, so it takes an object without \"kind\", \"id\" or \"children\".");
     }
 
-    // A fresh component of the same kind checks the whole merged state first, so a bad value never leaves the node half updated.
-    core::Json merged = properties.at(std::string(id));
-    merged.update(changes);
+    // A fresh component of the same kind takes the current state and then the changes first, as the node will, so a bad value never leaves the node half updated.
     const std::unique_ptr<Component> checked = registry.create(component.getKind());
-    checked->apply(merged);
+    checked->apply(component.getProperties());
+    checked->apply(changes);
     checked->compile(registry);
     component.checkReplacement(*checked);
 
     const Invalidation changed = component.apply(changes);
     component.compile(registry);
     component.invalidate(changed);
-    properties.insert_or_assign(std::string(id), std::move(merged));
 }
 
 void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
@@ -313,10 +307,8 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     }
 
     std::map<std::string, Component*, std::less<>> remainingIds = ids;
-    std::map<std::string, core::Json, std::less<>> remainingProperties = properties;
     for (const std::string& gone : removed) {
         remainingIds.erase(gone);
-        remainingProperties.erase(gone);
     }
 
     std::vector<std::unique_ptr<Component>> built;
@@ -329,7 +321,6 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
             }
         }
 
-        remainingProperties.merge(nested.properties);
         built.push_back(std::move(nested.component));
     }
 
@@ -346,7 +337,6 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     states.clear();
     component.invalidate(Invalidation::kStructure | Invalidation::kAccessibility);
     ids = std::move(remainingIds);
-    properties = std::move(remainingProperties);
     nodeCount = count;
     preparations.clear();
     collectPreparations(*root, preparations);
@@ -356,7 +346,7 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     }
 
     arrived = true;
-    std::vector<Event> unmounts;
+    EventQueue unmounts(registry.getTypes());
     for (const auto& child : leaving) {
         collectUnmounts(*child, unmounts);
     }
@@ -373,8 +363,8 @@ void Gui::attach(Delivery handler) {
     arrived = true;
 }
 
-std::vector<Event> Gui::detach() {
-    std::vector<Event> unmounts;
+EventQueue Gui::detach() {
+    EventQueue unmounts(registry.getTypes());
     collectUnmounts(*root, unmounts);
     events.clear();
     delivery = nullptr;
@@ -383,9 +373,9 @@ std::vector<Event> Gui::detach() {
 }
 
 // A node reports its unmount only after it reported that it joined, and it reports joining again if its GUI mounts again.
-void Gui::collectUnmounts(Component& component, std::vector<Event>& found) {
+void Gui::collectUnmounts(Component& component, EventQueue& found) {
     if (std::exchange(component.mountReported, false) && component.isListening(Component::Notice::Unmount)) {
-        found.push_back({.id = component.getId(), .name = "unmount"});
+        found.push(component.getId(), Component::Unmounted{});
     }
 
     for (const auto& child : component.getChildren()) {
@@ -395,7 +385,7 @@ void Gui::collectUnmounts(Component& component, std::vector<Event>& found) {
 
 void Gui::reportMounts(Component& component) {
     if (!std::exchange(component.mountReported, true) && component.isListening(Component::Notice::Mount)) {
-        events.push_back({.id = component.getId(), .name = "mount"});
+        events.push(component.getId(), Component::Mounted{});
     }
 
     for (const auto& child : component.getChildren()) {
@@ -404,10 +394,10 @@ void Gui::reportMounts(Component& component) {
 }
 
 // A handler may detach the GUI, so the events go through a copy of the delivery.
-void Gui::deliver(const std::vector<Event>& found) {
+void Gui::deliver(const EventQueue& found) {
     const Delivery handler = delivery;
-    for (const Event& event : found) {
-        handler(*this, event);
+    for (std::size_t index = 0; index < found.size(); ++index) {
+        handler(*this, found[index]);
     }
 }
 
@@ -470,8 +460,10 @@ void Gui::skip(Context& context) {
     root->noticeStoppedDrawing(context);
 }
 
-std::vector<Event> Gui::takeEvents() {
-    return std::exchange(events, {});
+const EventQueue& Gui::takeEvents() {
+    delivered.clear();
+    delivered.swap(events);
+    return delivered;
 }
 
 } // namespace haylen::ui

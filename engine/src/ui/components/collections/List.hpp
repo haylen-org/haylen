@@ -7,9 +7,12 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -17,25 +20,57 @@ namespace haylen::ui {
 // Rows of items with an optional picture and caption, of which only the rows in view draw. A draggable list lets the pointer drag its rows to other lists and slot grids and the keyboard, gamepads and remotes choose and carry them.
 class List final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "list";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The row that the person chose.
+    struct Selected {
+        static constexpr std::string_view kName = "select";
+
+        std::string item;
+
+        static void describe(core::TypeBuilder<Selected>& type) {
+            type.name("ListSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+        }
+    };
+
+    // The row that the person started to drag or picked up to carry it.
+    struct DragStarted {
+        static constexpr std::string_view kName = "dragStart";
+
+        std::string item;
+
+        static void describe(core::TypeBuilder<DragStarted>& type) {
+            type.name("ListDragStarted").category(core::TypeDescriptor::Category::Event).field<&DragStarted::item>("item");
+        }
+    };
+
+    // An entry that the person dropped on a row: the row, the id of the list or slot grid that the entry came from and the entry there.
+    struct Dropped {
+        static constexpr std::string_view kName = "drop";
+
+        std::string item;
+        std::string source;
+        std::string sourceItem;
+
+        static void describe(core::TypeBuilder<Dropped>& type) {
+            type.name("ListDropped").category(core::TypeDescriptor::Category::Event).field<&Dropped::item>("item").field<&Dropped::source>("source").field<&Dropped::sourceItem>("sourceItem");
+        }
+    };
+
+    static void describe(KindBuilder<List>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["selected"] = selected;
-    }
     void drawingStopped(Context& context) override;
 
   private:
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] std::pair<std::size_t, std::size_t> findRowRange(const Context& context, const math::Rect& bounds, float height) const;
     void drawRow(Context& context, const math::Rect& bounds, float height, std::size_t index, std::string_view focused);
 

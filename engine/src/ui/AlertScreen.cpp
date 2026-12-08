@@ -9,6 +9,8 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Presentation.hpp"
+#include "ui/components/buttons/Button.hpp"
+#include "ui/components/overlays/Dialog.hpp"
 
 namespace haylen::ui {
 
@@ -106,15 +108,15 @@ std::shared_ptr<Gui> AlertScreen::build(core::Engine&, Placement placement) {
     std::shared_ptr<Gui> built = ui.createGui(tree, placement);
     const Gui* own = built.get();
     // clang-format off
-    events = core::ScopedConnection(ui.events.connect([this, own](Gui& source, const Event& event) {
+    events = core::ScopedConnection(ui.events.connect([this, own](Gui& source, const NodeEvent& event) {
         if (&source != own) {
             return;
         }
 
-        if (event.name == "answer") {
-            choose(event.value.at("button").get<std::string>());
-        } else if (event.name == "click") {
-            choose(event.id);
+        if (const Dialog::Answered* answered = event.as<Dialog::Answered>()) {
+            choose(answered->button);
+        } else if (event.is<Button::Clicked>()) {
+            choose(event.getId());
         }
     }));
     // clang-format on

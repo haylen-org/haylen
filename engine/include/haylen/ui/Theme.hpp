@@ -278,6 +278,7 @@ class Theme final {
     [[nodiscard]] static Cue readCue(const core::Json& value, const std::string& context);
 
     [[nodiscard]] static std::optional<Color> colorFromName(std::string_view value) noexcept;
+    [[nodiscard]] static std::string_view colorName(Color value) noexcept;
     [[nodiscard]] static std::optional<Metric> metricFromName(std::string_view value) noexcept;
     [[nodiscard]] static std::optional<Font> fontFromName(std::string_view value) noexcept;
     [[nodiscard]] static std::optional<Surface> surfaceFromName(std::string_view value) noexcept;

@@ -31,6 +31,7 @@
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -47,6 +48,7 @@
 #include "runtime/StackScope.hpp"
 #include "ui/CollectionBinding.hpp"
 #include "ui/NavigationBinding.hpp"
+#include "ui/NodeBinding.hpp"
 #include "ui/TransformBinding.hpp"
 
 namespace haylen::lua {
@@ -389,13 +391,17 @@ void UiBinding::listenToEvents(lua_State* L, haylen::ui::Gui& gui, std::string_v
     }
 }
 
-// Pushes the table listeners and handlers receive: the event values plus `id`, `name` and `gui`, which is `nil` for GUIs mounted from C++.
-void UiBinding::pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::Event& event) {
-    lua::JsonConverter::push(L, event.value.is_object() ? event.value : haylen::core::Json::object());
-    lua::Stack::push(L, event.id);
+// Pushes the table listeners and handlers receive: the registered fields of the event plus `id`, `name` and `gui`, which is `nil` for GUIs mounted from C++, and for an event of a node inside a collection cell the `part` and the `cell` it came from.
+void UiBinding::pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
+    lua::VariantConverter::pushFields(L, event.getType(), event.getValue());
+    lua::Stack::push(L, event.getId());
     lua_setfield(L, -2, "id");
-    lua::Stack::push(L, event.name);
+    lua::Stack::push(L, event.getName());
     lua_setfield(L, -2, "name");
+    if (const haylen::ui::NodeEvent::Cell* cell = event.getCell()) {
+        pushCell(L, *cell);
+    }
+
     pushRoot(L);
     if (lua_rawgetp(L, -1, &gui) == LUA_TTABLE) {
         lua_getfield(L, -1, "gui");
@@ -405,6 +411,23 @@ void UiBinding::pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const h
 
     lua_setfield(L, -4, "gui");
     lua_pop(L, 2);
+}
+
+// Sets the `part` of the event table at the top of the stack and its `cell`, whose `index` is `nil` for a cell without an item.
+void UiBinding::pushCell(lua_State* L, const haylen::ui::NodeEvent::Cell& cell) {
+    lua::Stack::push(L, cell.part);
+    lua_setfield(L, -2, "part");
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, cell.item);
+    lua_setfield(L, -2, "item");
+    if (cell.index) {
+        lua_pushinteger(L, static_cast<lua_Integer>(*cell.index));
+        lua_setfield(L, -2, "index");
+    }
+
+    lua::Stack::push(L, cell.type);
+    lua_setfield(L, -2, "type");
+    lua_setfield(L, -2, "cell");
 }
 
 haylen::ui::Gui& UiBinding::checkGui(lua_State* L) {
@@ -610,8 +633,8 @@ int UiBinding::guiRemoveHandler(lua_State* L) {
 }
 
 int UiBinding::guiGet(lua_State* L) {
-    const haylen::core::Json* properties = checkGui(L).getProperties(lua::Stack::read<std::string_view>(L, 2));
-    if (properties == nullptr) {
+    const std::optional<haylen::core::Json> properties = checkGui(L).getProperties(lua::Stack::read<std::string_view>(L, 2));
+    if (!properties) {
         lua_pushnil(L);
         return 1;
     }
@@ -714,6 +737,29 @@ int UiBinding::guiTransform(lua_State* L) {
 
     lua_pop(L, 1);
     TransformBinding::push(L, component->getTransform());
+    lua::Userdata::setField(L, 1, key.c_str(), -1);
+    return 1;
+}
+
+// Returns the handle of the node with the id, whose properties Lua reads and writes by name, the same one while the node exists.
+int UiBinding::guiNode(lua_State* L) {
+    const std::shared_ptr<haylen::ui::Gui>& gui = lua::Userdata::checkShared<haylen::ui::Gui>(L, 1);
+    const std::string id = lua::Stack::read<std::string>(L, 2);
+    const haylen::ui::Component* component = gui->find(id);
+    if (component == nullptr) {
+        return luaL_error(L, "The GUI has no node with the id \"%s\".", id.c_str());
+    }
+
+    // The GUI keeps one handle per node, so a tween, which holds its target weakly, runs for as long as the GUI does.
+    const std::string key = "node " + id;
+    lua::Userdata::pushField(L, 1, key.c_str());
+    const NodeBinding::Node* cached = lua::Userdata::test<NodeBinding::Node>(L, -1);
+    if (cached != nullptr && cached->handle == component->getHandle()) {
+        return 1;
+    }
+
+    lua_pop(L, 1);
+    NodeBinding::push(L, gui, *component);
     lua::Userdata::setField(L, 1, key.c_str(), -1);
     return 1;
 }
@@ -964,7 +1010,7 @@ int UiBinding::onEvent(lua_State* L) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    haylen::core::Signal<haylen::ui::Gui&, const haylen::ui::Event&>::Options options;
+    haylen::core::Signal<haylen::ui::Gui&, const haylen::ui::NodeEvent&>::Options options;
     if (owner != 0) {
         options.owner = lua::Owners::getLifetime(L, owner);
     }
@@ -973,7 +1019,7 @@ int UiBinding::onEvent(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
-    haylen::core::Connection connection = getPlugin(L).events.connect([function, main](haylen::ui::Gui& gui, const haylen::ui::Event& event) {
+    haylen::core::Connection connection = getPlugin(L).events.connect([function, main](haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
         callListener(main, *function, gui, event);
     }, std::move(options));
     // clang-format on
@@ -987,7 +1033,7 @@ int UiBinding::onEvent(lua_State* L) {
 }
 
 // A failure of the listener reaches the error screen instead of escaping into the signal that delivers the event.
-void UiBinding::callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::Event& event) {
+void UiBinding::callListener(lua_State* L, const lua::Owners::Function& listener, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
     // clang-format off
     lua::Runtime::runReporting(L, [&] {
         const lua::StackScope scope(L);
@@ -1217,6 +1263,7 @@ void UiBinding::install(lua_State* L) {
     lua::core::EventsBinding::addPayload<haylen::plugins::UiPlugin::GuiMounted>(&pushGuiEvent<haylen::plugins::UiPlugin::GuiMounted>);
     lua::core::EventsBinding::addPayload<haylen::plugins::UiPlugin::GuiUnmounted>(&pushGuiEvent<haylen::plugins::UiPlugin::GuiUnmounted>);
     TransformBinding::install(L);
+    NodeBinding::install(L);
     CollectionBinding::install(L);
     NavigationBinding::install(L);
     // clang-format off
@@ -1235,13 +1282,14 @@ void UiBinding::install(lua_State* L) {
         .property("mounted", &guiMounted)
         .property("placement", &guiPlacement)
         .function("transform", &lua::Binding::native<&guiTransform>)
+        .function("node", &lua::Binding::native<&guiNode>)
         .function("collection", &lua::Binding::native<&guiCollection>)
         .install();
     // clang-format on
     lua::Binding::preload(L, "haylen.ui", &open);
 }
 
-void UiBinding::deliverEvent(lua_State* L, haylen::ui::Gui& gui, const haylen::ui::Event& event) {
+void UiBinding::deliverEvent(lua_State* L, haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
     const lua::StackScope scope(L);
     pushRoot(L);
     lua_rawgetp(L, -1, &gui);
@@ -1250,7 +1298,13 @@ void UiBinding::deliverEvent(lua_State* L, haylen::ui::Gui& gui, const haylen::u
     }
 
     lua_getfield(L, -1, "handlers");
-    if (lua_getfield(L, -1, event.id.c_str()) != LUA_TTABLE || lua_getfield(L, -1, event.name.c_str()) != LUA_TFUNCTION) {
+    lua::Stack::push(L, event.getId());
+    if (lua_rawget(L, -2) != LUA_TTABLE) {
+        return;
+    }
+
+    lua::Stack::push(L, event.getName());
+    if (lua_rawget(L, -2) != LUA_TFUNCTION) {
         return;
     }
 

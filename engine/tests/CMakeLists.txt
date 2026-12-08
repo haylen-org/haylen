@@ -360,6 +360,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/TestPaths.cpp
   support/TestProgram.cpp
   support/TestShaders.cpp
+  support/RecordedEvent.cpp
   support/UiFixture.cpp
   support/ZipArchives.cpp
 )

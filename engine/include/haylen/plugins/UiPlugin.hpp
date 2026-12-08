@@ -23,11 +23,12 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/Event.hpp"
+#include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Placement.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
@@ -95,9 +96,8 @@ class UiPlugin final : public core::Plugin {
 
     // The stacks, tabs, splits, presentations and messages of the app.
     [[nodiscard]] ui::Navigation& getNavigation();
-    [[nodiscard]] ui::ComponentRegistry& getComponents() noexcept {
-        return components;
-    }
+    // The kinds of nodes, which a plugin adds its own kinds to once the UI started.
+    [[nodiscard]] ui::ComponentRegistry& getComponents() const;
 
     [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe) const;
 
@@ -113,7 +113,18 @@ class UiPlugin final : public core::Plugin {
     [[nodiscard]] std::shared_ptr<ui::Gui> findMounted(const ui::Gui* gui) const;
 
     // Hands out the events of every mounted GUI once per frame, before the app updates, to the listeners of the GUIs and then to the handlers of its nodes, which listen with the lowest priority.
-    core::Signal<ui::Gui&, const ui::Event&> events;
+    core::Signal<ui::Gui&, const ui::NodeEvent&> events;
+
+    // Calls the handler with every event of the type `T` that a node of a mounted GUI reports, such as `ui::Collection::Selected`, with the GUI, the event and its value.
+    template <typename T, typename Handler> [[nodiscard]] core::Connection on(Handler handler, core::Signal<ui::Gui&, const ui::NodeEvent&>::Options options = {}) {
+        // clang-format off
+        return events.connect([handler = std::move(handler)](ui::Gui& gui, const ui::NodeEvent& event) {
+            if (const T* value = event.as<T>()) {
+                handler(gui, event, *value);
+            }
+        }, options);
+        // clang-format on
+    }
 
     // Fires for every GUI that unmounted, once its last events reached the listeners, so what keeps state of the GUI lets go of it.
     core::Signal<const ui::Gui&> guiUnmounted;
@@ -241,8 +252,8 @@ class UiPlugin final : public core::Plugin {
 
     // Unmounts the GUIs whose owner ended.
     void unmountEnded();
-    void deliver(ui::Gui& gui, const ui::Event& event);
-    void deliverAtOnce(ui::Gui& gui, const ui::Event& event);
+    void deliver(ui::Gui& gui, const ui::NodeEvent& event);
+    void deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event);
     void prepareGuis();
     void beginWindow(const char* name, ImGuiWindowFlags flags);
     void drawGuis(std::size_t first, std::size_t last, bool inert);
@@ -268,7 +279,7 @@ class UiPlugin final : public core::Plugin {
     // Hands ImGui the fonts that changed, between its frames, and applies the theme again for the faces that took their place.
     void replaceChangedFonts();
 
-    ui::ComponentRegistry components;
+    std::unique_ptr<ui::ComponentRegistry> components;
     ui::FocusNavigator focus;
     ui::NavigationInput navigationInput;
     std::unique_ptr<ui::Navigation> navigation;

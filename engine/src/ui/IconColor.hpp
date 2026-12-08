@@ -17,6 +17,9 @@ class IconColor final {
     // Reads the value of the property at a path such as `button.iconColor` or `list.items.iconColor`, which starts its error.
     [[nodiscard]] static IconColor fromJson(const core::Json& value, std::string_view path);
 
+    // Writes the value as the property takes it, or null when nothing was set.
+    [[nodiscard]] core::Json toJson() const;
+
     // Returns the tint of the picture against the theme around it, or the fallback when nothing was set.
     [[nodiscard]] math::Color resolve(const Context& context, math::Color fallback) const noexcept;
 

@@ -69,8 +69,6 @@ void UiPlugin::define(core::PluginDefinition& definition) {
 }
 
 UiPlugin::UiPlugin() {
-    ui::BuiltInComponents::registerAll(components);
-
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast()}) {
         const std::string name = theme.getName();
         themes.emplace(name, std::move(theme));
@@ -79,9 +77,19 @@ UiPlugin::UiPlugin() {
 
 UiPlugin::~UiPlugin() = default;
 
+ui::ComponentRegistry& UiPlugin::getComponents() const {
+    if (!components) {
+        throw std::logic_error("The kinds of UI nodes exist once the UI plugin started.");
+    }
+
+    return *components;
+}
+
 void UiPlugin::start(core::Engine& engine) {
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
+    components = std::make_unique<ui::ComponentRegistry>(engine.getTypes());
+    ui::BuiltInComponents::registerAll(*components);
     owner = &engine;
     backend = std::make_unique<ui::Backend>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
 
@@ -359,24 +367,21 @@ void UiPlugin::deliverEvents() {
     delivering.assign(guis.begin(), guis.end());
     for (const Mounted& entry : delivering) {
         ui::Gui& gui = *entry.gui;
-        for (const ui::Event& event : gui.takeEvents()) {
-            if (!isMounted(gui)) {
-                break;
-            }
-
-            deliver(gui, event);
+        const ui::EventQueue& taken = gui.takeEvents();
+        for (std::size_t index = 0; index < taken.size() && isMounted(gui); ++index) {
+            deliver(gui, taken[index]);
         }
     }
 
     delivering.clear();
 }
 
-void UiPlugin::deliver(ui::Gui& gui, const ui::Event& event) {
+void UiPlugin::deliver(ui::Gui& gui, const ui::NodeEvent& event) {
     events.emit(gui, event);
 }
 
 // An event delivered at once runs inside whatever changed the GUI, so a failing handler goes to the error screen instead of stopping that change halfway.
-void UiPlugin::deliverAtOnce(ui::Gui& gui, const ui::Event& event) {
+void UiPlugin::deliverAtOnce(ui::Gui& gui, const ui::NodeEvent& event) {
     owner->runReporting([&] { deliver(gui, event); });
 }
 
@@ -851,7 +856,7 @@ void UiPlugin::drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, co
 }
 
 std::shared_ptr<ui::Gui> UiPlugin::createGui(const core::Json& tree, ui::Placement placement) const {
-    return std::make_shared<ui::Gui>(components, tree, placement);
+    return std::make_shared<ui::Gui>(getComponents(), tree, placement);
 }
 
 void UiPlugin::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene, core::Lifetime lifetime) {
@@ -922,7 +927,7 @@ void UiPlugin::add(Mounted entry) {
     // A GUI that comes or goes changes the screen, so an app that redraws on change draws the next frame.
     const std::shared_ptr<ui::Gui> gui = entry.gui;
     guis.push_back(std::move(entry));
-    gui->attach([this](ui::Gui& target, const ui::Event& event) { deliverAtOnce(target, event); });
+    gui->attach([this](ui::Gui& target, const ui::NodeEvent& event) { deliverAtOnce(target, event); });
     owner->requestRedraw();
     owner->getEvents().emit(GuiMounted{.gui = gui});
 }
@@ -939,8 +944,9 @@ bool UiPlugin::unmount(const ui::Gui& gui) {
     guis.erase(found);
     focus.forget(*unmounted);
 
-    for (const ui::Event& event : unmounted->detach()) {
-        deliverAtOnce(*unmounted, event);
+    const ui::EventQueue unmounts = unmounted->detach();
+    for (std::size_t index = 0; index < unmounts.size(); ++index) {
+        deliverAtOnce(*unmounted, unmounts[index]);
     }
 
     owner->requestRedraw();

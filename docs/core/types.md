@@ -133,6 +133,18 @@ engine.getEvents().emit(Scored{.points = 3});
 
 A field that holds what a variant cannot hold, such as a list, stays a plain member of the event, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
 
+## Types of the UI
+
+Every kind of UI node registers its C++ type when the UI plugin registers the kind, with the base type `Component`, which holds the properties every node shares, such as `visible`, `width` and `margin`. The type of a kind is named after its class, such as `Slider`, and holds its properties whose values a variant holds, so the inspector and a `core::PropertyTrack` reach `value` of a slider by its name. A write of a tool goes through the kind, which lays the node out again and puts the earlier value back when the node refuses the new one. The events of the nodes register as event types too, such as `ButtonClicked` and `SliderChanged`, with their fields, as the [UI guide](../ui/ui.md#properties-and-events-in-c) shows.
+
+```cpp
+haylen::ui::Component* slider = gui->find("volume");
+const haylen::core::TypeDescriptor& type = slider->getKindDescriptor().getType();
+auto tween = std::make_shared<haylen::core::PropertyTween>(0.5F);
+tween->addTrack(haylen::core::PropertyTrack::forProperty(type, slider, "value", slider->getLifetime(), haylen::core::TweenProperty::to(haylen::core::Variant::fromNumber(8.0))));
+engine.getTweens().add(tween);
+```
+
 ## Types without a C++ type
 
 A scripting layer registers a type that has no C++ type with `TypeRegistry::add` and a `TypeDescriptor::Definition` whose `type` is null, and gives its properties readers and writers of its own. Each reader, writer and method receives the `context` of its access first, so one function serves every property of such a type.

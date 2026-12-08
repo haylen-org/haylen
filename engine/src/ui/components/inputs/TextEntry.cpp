@@ -9,21 +9,6 @@
 
 namespace haylen::ui {
 
-void TextEntry::readProperties(PropertyReader& reader) {
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
-    reader.read("placeholder", Invalidation::kLayout | Invalidation::kAccessibility, placeholder);
-    reader.read("maxLength", Invalidation::kLayout, maxLength, 0, 1 << 20);
-    reader.readChoice<platform::TextInput::ReturnKey>("returnKey", Invalidation::kNone, returnKey, platform::TextInput::kReturnKeys);
-    reader.read("autocorrect", Invalidation::kNone, autocorrect);
-    if (reader.has("autocapitalize")) {
-        platform::TextInput::Capitalization mode = platform::TextInput::Capitalization::None;
-        reader.readChoice<platform::TextInput::Capitalization>("autocapitalize", Invalidation::kNone, mode, platform::TextInput::kCapitalizations);
-        capitalization = mode;
-    }
-
-    readMore(reader);
-}
-
 math::Vec2 TextEntry::measureContent(Context& context, float availableWidth) {
     return {std::min(availableWidth, 320.0F), context.getMetric(Theme::Metric::ControlHeight)};
 }
@@ -38,16 +23,16 @@ void TextEntry::drawEntry(Context& context, const math::Rect& bounds, platform::
     const TextEditor::Result result = TextEditor::draw(context, bounds, value, {.placeholder = hint, .input = getInputOptions(keyboard), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .scrolling = scrolling});
     if (result.changed) {
         context.playSound(Theme::Sound::Type);
-        context.emit(*this, "change", {{"value", value}});
+        context.emit(*this, Changed{.value = value});
     }
 
     if (result.submitted) {
-        context.emit(*this, "submit", {{"value", value}});
+        context.emit(*this, Submitted{.value = value});
     }
 }
 
 // A secret field reads one bullet for every character it holds, never the characters.
-bool TextEntry::describe(Context& context, platform::AccessibilityElement& element) const {
+bool TextEntry::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TextField;
     element.label.assign(context.getText(placeholder));
 

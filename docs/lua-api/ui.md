@@ -973,7 +973,7 @@ A range slider is a track with two knobs that pick a range, such as a price filt
 | `showValue` | boolean | `false` | Shows the range after the track. It takes the room of the wider of `min` and `max` at both ends, and at least the theme `sliderValueWidth`, so its track lines up with the tracks of the sliders of its column. |
 | `decimals` | integer from 0 to 6 | `2` | The decimals of the shown range. |
 
-A minimum that is not smaller than the maximum raises `The property "min" of a "rangeSlider" must be smaller than "max".`. An end of the track outside its range raises `The property "min" of a "rangeSlider" must be from -1e+15 to 1e+15.`, or the same error for `max`. A `low` above `high` raises `The property "low" of a "rangeSlider" must not be greater than "high".`. A `set` that moves one end past the other end, where the player left it, takes that other end along.
+A minimum that is not smaller than the maximum raises `The property "min" of a "rangeSlider" must be smaller than "max".`. An end of the track outside its range raises `The property "min" of a "rangeSlider" must be from -1e+15 to 1e+15.`, or the same error for `max`. A `low` above a `high` given in the same table raises `The property "low" of a "rangeSlider" must not be greater than "high".`. A `set` that gives one end past the other end, where the player or an earlier `set` left it, takes that other end along.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4744,6 +4744,18 @@ local menu = ui.mount(ui.column{ui.label{id = 'title', text = 'Tiny Island', fon
 menu:transform('title').offset = math2d.vec2(0, -40)
 ```
 
+### gui:node(id)
+
+Returns the [`UiNode`](#uinode) of the node `id`, whose properties a script reads and writes by name and a tween animates. The GUI keeps one handle per node, so every call returns the same one while the node exists. An unknown id raises `The GUI has no node with the id "<id>".`.
+
+```lua
+local tween = require('haylen.tween')
+local ui = require('haylen.ui')
+
+local mixer = ui.mount(ui.slider{id = 'volume', min = 0, max = 10, value = 0})
+tween.to(mixer:node('volume'), 0.5, {value = 8}, {ease = 'quadOut'})
+```
+
 ### gui:collection(id)
 
 Returns the [`UiCollection`](#uicollection) of the `collection` node `id`, the same object every time while the node exists. An unknown id raises `The GUI has no node with the id "<id>".`. A node of another kind raises `The node "<id>" is a "<kind>", not a "collection".`. An unmounted GUI raises `The GUI is not mounted.`.
@@ -4812,6 +4824,26 @@ local ui = require('haylen.ui')
 
 local hud = ui.mount(ui.label{text = 'HP 10'}, {placement = 'screen'})
 print(hud.placement)
+```
+
+## UiNode
+
+A `UiNode`, named `haylen.UiNode` in messages, is the handle of one node of a GUI that [`gui:node(id)`](#guinodeid) returns. Its fields are the properties of the kind of the node, the ones every node shares, such as `visible` and `width`, and those of its kind, such as `value` of a `slider`, with numbers, flags, texts, the names of choices and colors as their values. Writing a field changes the property as `gui:set` does, so the node lays out again and refuses what its kind refuses with the same message, keeping its earlier value. Lists and tables, such as the `items` of a `list`, change only through `gui:set`, and reading or writing one raises `The property "<name>" of a "<kind>" node holds a list or a table. Change it with "gui:set".`. A name that the kind does not have raises `A "<kind>" node has no property "<name>".`.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | The kind of the node, read-only. |
+| `id` | string | The id of the node, read-only. |
+
+A tween animates the fields through their names, so `tween.to(gui:node('volume'), 0.5, {value = 8})` moves a slider. Replacing the node with `replaceChildren` leaves its handle without a node. Reading or writing it then raises `The node of this handle left its GUI. Take the handle of the node that replaced it with "gui:node(id)".`, so a tween on it needs the owner of what replaces the node, and `gui:node` returns the handle of the new node.
+
+```lua
+local ui = require('haylen.ui')
+
+local form = ui.mount(ui.column{ui.slider{id = 'volume', min = 0, max = 10, value = 3}})
+local volume = form:node('volume')
+volume.max = 5
+print(volume.value, volume.enabled)
 ```
 
 ## UiTransform

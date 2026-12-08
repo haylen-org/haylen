@@ -137,7 +137,7 @@ TEST_F(GameComponentTest, DragsAndStepsBothEndsOfARange) {
     key(input::Key::Enter);
     key(input::Key::Left);
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"low", 10.0}, {"high", 60.0}}));
-    EXPECT_THROW(gui->set("price", {{"low", 90}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("price", {{"low", 90}, {"high", 80}}), std::invalid_argument);
     EXPECT_THROW(gui->set("price", {{"max", 1e300}}), std::invalid_argument);
 
     // An end set past the other end where the player left it takes that end along.

@@ -1,0 +1,147 @@
+#pragma once
+
+#include <deque>
+#include <limits>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/ui/Invalidation.hpp"
+
+namespace haylen::ui {
+
+class Component;
+class PropertyReader;
+
+// Describes one kind of node, such as `slider`: each property with how JSON and Lua tables set it, how it reads back and what a change of it invalidates, the parts that its style names, the states of its own and the events it reports. The descriptor of its C++ type in the type registry of the engine holds the properties whose values a variant holds, so the inspector and tweens reach them by name. `KindBuilder` writes it through the static method `describe` of the class of the kind.
+class KindDescriptor final {
+  public:
+    // How a property reads and what tools do with it.
+    struct Options {
+        // What a change of the property makes the GUI work out again.
+        Invalidation invalidation{};
+
+        // The values a number takes, where an infinite end leaves that side open.
+        double minimum = -std::numeric_limits<double>::infinity();
+        double maximum = std::numeric_limits<double>::infinity();
+
+        // The unit that people read next to the value, such as `seconds`.
+        std::string unit{};
+
+        // The marks of the property in the type registry: `inspect` shows it in the inspector and `animate` lets tweens animate it by name.
+        core::TypeDescriptor::Flags flags{};
+
+        // Whether the person changes the property by using the node, such as the value of a slider, which a collection cell keeps in the field of its item.
+        bool player = false;
+    };
+
+    class Property final {
+      public:
+        // Reads the property from the values of the reader into the node when the values hold it.
+        using Reader = void (*)(const Property& property, PropertyReader& reader, Component& component);
+
+        // Writes the current value of the property under its name, or leaves it out when the node holds no value for it.
+        using Writer = void (*)(const Property& property, const Component& component, core::Json& properties);
+
+        Property(std::string propertyName, Options propertyOptions, Reader propertyReader, Writer propertyWriter, const void* propertyContext);
+
+        [[nodiscard]] const std::string& getName() const noexcept {
+            return name;
+        }
+        [[nodiscard]] const Options& getOptions() const noexcept {
+            return options;
+        }
+        [[nodiscard]] Invalidation getInvalidation() const noexcept {
+            return options.invalidation;
+        }
+
+        // What the description of the property hands its reader and writer, such as the names of a choice.
+        [[nodiscard]] const void* getContext() const noexcept {
+            return context;
+        }
+
+        void read(PropertyReader& values, Component& component) const {
+            readValue(*this, values, component);
+        }
+        void write(const Component& component, core::Json& values) const {
+            writeValue(*this, component, values);
+        }
+
+      private:
+        std::string name;
+        Options options;
+        Reader readValue;
+        Writer writeValue;
+        const void* context;
+    };
+
+    // The base is the description of what every kind shares, which the description of `Component` holds, or null for that description itself.
+    KindDescriptor(std::string kindName, const KindDescriptor* baseKind);
+
+    KindDescriptor(const KindDescriptor&) = delete;
+    KindDescriptor& operator=(const KindDescriptor&) = delete;
+
+    // The name of the kind that trees name, such as `slider`.
+    [[nodiscard]] const std::string& getName() const noexcept {
+        return name;
+    }
+    [[nodiscard]] const KindDescriptor* getBase() const noexcept {
+        return base;
+    }
+
+    // The descriptor of the C++ type of the kind in the type registry, such as `Slider`.
+    [[nodiscard]] const core::TypeDescriptor& getType() const noexcept {
+        return *type;
+    }
+
+    // The properties that the kind declares itself, without those that every kind shares.
+    [[nodiscard]] const std::deque<Property>& getProperties() const noexcept {
+        return properties;
+    }
+
+    // The parts of the kind that a style names, such as the `track` and the `knob` of a slider, those of the base first.
+    [[nodiscard]] std::span<const std::string> getParts() const noexcept {
+        return parts;
+    }
+
+    // The states that the kind adds to those of every node.
+    [[nodiscard]] std::span<const std::string> getStates() const noexcept {
+        return states;
+    }
+
+    // The events the kind reports, each a type of the category `event` in the type registry.
+    [[nodiscard]] std::span<const core::TypeDescriptor* const> getEvents() const noexcept {
+        return events;
+    }
+
+    // Finds a property of the kind or of every kind, or returns null.
+    [[nodiscard]] const Property* findProperty(std::string_view propertyName) const noexcept;
+
+    // Reads every property that the values of the reader hold into the node, those of every kind first.
+    void read(PropertyReader& reader, Component& component) const;
+
+    // Writes the current value of every property of the node, which reads back into the same node.
+    [[nodiscard]] core::Json write(const Component& component) const;
+
+    // Writes the properties that the person changes by using the node, such as the `checked` of a toggle.
+    void writePlayerValues(const Component& component, core::Json& values) const;
+
+  private:
+    template <typename Kind> friend class KindBuilder;
+    friend class ComponentRegistry;
+
+    std::string name;
+    const KindDescriptor* base;
+    const core::TypeDescriptor* type = nullptr;
+
+    // A deque keeps the place of each property while the description grows, since the type registry refers to the properties it holds.
+    std::deque<Property> properties;
+    std::vector<std::string> parts;
+    std::vector<std::string> states;
+    std::vector<const core::TypeDescriptor*> events;
+};
+
+} // namespace haylen::ui

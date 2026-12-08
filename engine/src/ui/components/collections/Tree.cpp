@@ -17,20 +17,47 @@
 
 namespace haylen::ui {
 
-void Tree::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items, true);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    if (const core::Json* listed = reader.take("expanded", Invalidation::kLayout | Invalidation::kAccessibility)) {
-        expandedGiven = true;
-        if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, [](const core::Json& entry) { return entry.is_string(); })) {
-            reader.fail("expanded", "must be a list of item ids");
-        }
+void Tree::describe(KindBuilder<Tree>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Tree").parts({"item", "arrow", "icon", "label", "caption"});
+    builder.event<Selected>().event<Toggled>();
+    builder.custom<&Tree::readItems, &Tree::writeItems>("items", {.invalidation = measured});
+    builder.property<&Tree::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+    builder.custom<&Tree::readExpanded, &Tree::writeExpanded>("expanded", {.invalidation = measured, .player = true});
+}
 
-        expanded.clear();
-        for (const core::Json& entry : *listed) {
-            expanded.insert(entry.get<std::string>());
-        }
+void Tree::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items, true);
+}
+
+core::Json Tree::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
+}
+
+void Tree::readExpanded(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* listed = reader.take(name, what);
+    if (listed == nullptr) {
+        return;
     }
+
+    expandedGiven = true;
+    if (!PropertyReader::isList(*listed) || !std::ranges::all_of(*listed, &core::Json::is_string)) {
+        reader.fail(name, "must be a list of item ids");
+    }
+
+    expanded.clear();
+    for (const core::Json& entry : *listed) {
+        expanded.insert(entry.get<std::string>());
+    }
+}
+
+core::Json Tree::writeExpanded(std::string_view) const {
+    core::Json ids = core::Json::array();
+    for (const std::string& item : expanded) {
+        ids.push_back(item);
+    }
+
+    return ids;
 }
 
 // A tree fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row that shows.
@@ -133,7 +160,7 @@ void Tree::drawItems(Context& context, const math::Rect& bounds, const std::vect
         } else if (state.clicked) {
             selected = item.id;
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, "select", {{"item", item.id}});
+            context.emit(*this, Selected{.item = item.id});
         }
 
         if (open && !toggled) {
@@ -151,7 +178,7 @@ void Tree::toggle(Context& context, const ChoiceItem& item) {
     }
 
     context.playSound(Theme::Sound::Press);
-    context.emit(*this, "toggle", {{"item", item.id}, {"expanded", open}});
+    context.emit(*this, Toggled{.item = item.id, .expanded = open});
 }
 
 // Every row reads as an element of the tree, with its text and whether it is selected, open and disabled.
@@ -168,7 +195,7 @@ void Tree::addPart(Context& context, const ChoiceItem& item, const math::Rect& a
     context.getAccessibility().addPart(context, ImGui::GetItemID(), area, platform::AccessibilityElement::Role::Button, context.getText(item.text), states);
 }
 
-bool Tree::describe(Context&, platform::AccessibilityElement& element) const {
+bool Tree::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::List;
     return true;
 }

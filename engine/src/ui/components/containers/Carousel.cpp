@@ -15,12 +15,14 @@
 
 namespace haylen::ui {
 
-void Carousel::readProperties(PropertyReader& reader) {
-    reader.read("page", Invalidation::kLayout | Invalidation::kAccessibility, page, 1, 1 << 20);
-    reader.read("loop", Invalidation::kNone, loop);
-    reader.read("indicators", Invalidation::kLayout, indicators);
-    reader.read("arrows", Invalidation::kLayout, arrows);
-    reader.read("interval", Invalidation::kNone, interval, 0.0F, 3600.0F);
+void Carousel::describe(KindBuilder<Carousel>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("Carousel").parts({"page", "arrow", "indicator"}).event<Changed>();
+    builder.property<&Carousel::page>("page", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .minimum = 1, .maximum = kMaxPage, .flags = inspected, .player = true});
+    builder.property<&Carousel::loop>("loop", {.flags = inspected});
+    builder.property<&Carousel::indicators>("indicators", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Carousel::arrows>("arrows", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Carousel::interval>("interval", {.minimum = 0.0, .maximum = kMaxInterval, .unit = "seconds", .flags = inspected});
 }
 
 float Carousel::getIndicatorHeight(Context& context) const {
@@ -220,7 +222,7 @@ void Carousel::turn(Context& context, int target, std::size_t count) {
 
     page = next;
     waited = 0.0F;
-    context.emit(*this, "change", {{"page", page}});
+    context.emit(*this, Changed{.page = page});
 }
 
 } // namespace haylen::ui

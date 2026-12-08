@@ -10,35 +10,6 @@
 
 namespace haylen::ui {
 
-void Linear::readProperties(PropertyReader& reader) {
-    if (reader.has("gap")) {
-        float value = 0.0F;
-        reader.read("gap", Invalidation::kLayout, value, 0.0F, 10000.0F);
-        gap = value;
-    }
-
-    reader.read("padding", Invalidation::kLayout, padding);
-    reader.readChoice<Justify>("justify", Invalidation::kLayout, justify, kJustify);
-
-    if (reader.has("alignItems")) {
-        Alignment value = Alignment::Start;
-        reader.readChoice<Alignment>("alignItems", Invalidation::kLayout, value, Component::kAlignments);
-        alignItems = value;
-    }
-
-    // Only rows wrap, since a column has no height to wrap at until it is drawn.
-    if (horizontal) {
-        reader.read("wrap", Invalidation::kLayout, wrap);
-        if (reader.has("lineGap")) {
-            float value = 0.0F;
-            reader.read("lineGap", Invalidation::kLayout, value, 0.0F, 10000.0F);
-            lineGap = value;
-        }
-    }
-
-    readMore(reader);
-}
-
 math::Insets Linear::getPadding(Context&) const {
     return padding;
 }

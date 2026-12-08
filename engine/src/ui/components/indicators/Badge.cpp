@@ -10,10 +10,12 @@
 
 namespace haylen::ui {
 
-void Badge::readProperties(PropertyReader& reader) {
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
-    reader.read("solid", Invalidation::kPaint, solid);
+void Badge::describe(KindBuilder<Badge>& builder) {
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    builder.name("Badge").parts({"surface", "label"});
+    builder.property<&Badge::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.choice<Widgets::kTones, &Badge::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&Badge::solid>("solid", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
 // A badge is never narrower than it is tall, so a short count sits in a circle.
@@ -30,7 +32,7 @@ void Badge::render(Context& context, const math::Rect& bounds) {
     Typography::drawAligned(context, Theme::Font::Caption, bounds.inset(Surfaces::getPadding(context, Theme::Surface::Badge)), context.getColor(solid ? colors.ink : colors.text), context.getText(text), Alignment::Center);
 }
 
-bool Badge::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Badge::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Text;
     element.label.assign(context.getText(text));
     return !element.label.empty();

@@ -4,12 +4,15 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -17,10 +20,20 @@ namespace haylen::ui {
 // A row of joined segments of which one is selected, such as a filter between views. A click or tap picks a segment, left and right move the selection while it has the focus, and accept moves it to the next segment.
 class SegmentedControl final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "segmentedControl";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The id of the segment that the person picked.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        std::string value;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("SegmentedControlChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    static void describe(KindBuilder<SegmentedControl>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
@@ -30,17 +43,15 @@ class SegmentedControl final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["selected"] = selected;
-    }
 
   private:
     // Labels too wide for their segments draw smaller, down to this share of the size of their font, and wrap onto more lines below it.
     static constexpr float kMinLabelScale = 0.75F;
 
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] math::Insets getPadding(Context& context) const;
     [[nodiscard]] float layOut(Context& context, float width);
     [[nodiscard]] static float getLongestWord(Context& context, std::string_view label);

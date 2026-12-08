@@ -7,11 +7,13 @@
 
 namespace haylen::ui {
 
-void FormField::readProperties(PropertyReader& reader) {
-    reader.read("label", Invalidation::kLayout | Invalidation::kAccessibility, label);
-    reader.read("help", Invalidation::kLayout | Invalidation::kAccessibility, help);
-    reader.read("error", Invalidation::kLayout | Invalidation::kAccessibility, error);
-    reader.read("required", Invalidation::kLayout | Invalidation::kAccessibility, required);
+void FormField::describe(KindBuilder<FormField>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("FormField").parts({"label", "help", "error"});
+    builder.property<&FormField::label>("label", {.invalidation = measured});
+    builder.property<&FormField::help>("help", {.invalidation = measured});
+    builder.property<&FormField::error>("error", {.invalidation = measured});
+    builder.property<&FormField::required>("required", {.invalidation = measured, .flags = {.inspect = true}});
 }
 
 math::Vec2 FormField::measureContent(Context& context, float availableWidth) {

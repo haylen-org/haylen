@@ -5,9 +5,10 @@
 
 namespace haylen::ui {
 
-void Divider::readProperties(PropertyReader& reader) {
-    reader.read("vertical", Invalidation::kLayout, vertical);
-    reader.read("color", Invalidation::kPaint, color);
+void Divider::describe(KindBuilder<Divider>& builder) {
+    builder.name("Divider").parts({"line"});
+    builder.property<&Divider::vertical>("vertical", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.property<&Divider::color>("color", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
 math::Vec2 Divider::measureContent(Context& context, float) {

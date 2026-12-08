@@ -13,10 +13,12 @@
 
 namespace haylen::ui {
 
-void Avatar::readProperties(PropertyReader& reader) {
-    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
-    reader.read("name", Invalidation::kLayout | Invalidation::kAccessibility, name);
-    reader.read("size", Invalidation::kLayout, size, 8.0F, 1024.0F);
+void Avatar::describe(KindBuilder<Avatar>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("Avatar").parts({"surface", "image", "label"});
+    builder.property<&Avatar::image>("image", {.invalidation = measured, .flags = {.inspect = true}});
+    builder.property<&Avatar::name>("name", {.invalidation = measured});
+    builder.property<&Avatar::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 8.0, .maximum = 1024.0, .flags = {.inspect = true}});
 }
 
 math::Vec2 Avatar::measureContent(Context&, float) {
@@ -54,7 +56,7 @@ std::string Avatar::getInitials(std::string_view fullName) {
     return letters;
 }
 
-bool Avatar::describe(Context& context, platform::AccessibilityElement& element) const {
+bool Avatar::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Image;
     element.label.assign(context.getText(name));
     return !element.label.empty();

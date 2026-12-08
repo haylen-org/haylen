@@ -12,10 +12,20 @@
 
 namespace haylen::ui {
 
-void RadioGroup::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
-    reader.read("horizontal", Invalidation::kLayout, horizontal);
+void RadioGroup::describe(KindBuilder<RadioGroup>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    builder.name("RadioGroup").parts({"option", "label"}).event<Changed>();
+    builder.custom<&RadioGroup::readItems, &RadioGroup::writeItems>("items", {.invalidation = measured});
+    builder.property<&RadioGroup::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+    builder.property<&RadioGroup::horizontal>("horizontal", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+}
+
+void RadioGroup::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json RadioGroup::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 // The options of a vertical group wrap their labels at the width of the group, and the options of a horizontal group keep their labels on one line side by side.
@@ -59,7 +69,7 @@ void RadioGroup::render(Context& context, const math::Rect& bounds) {
         if (picked && item.id != selected) {
             selected = item.id;
             context.playSound(Theme::Sound::Toggle);
-            context.emit(*this, "change", {{"value", item.id}});
+            context.emit(*this, Changed{.value = item.id});
         }
 
         cursor = horizontal ? math::Vec2{cursor.x + size.x + spacing, cursor.y} : math::Vec2{cursor.x, cursor.y + size.y};
@@ -75,7 +85,7 @@ std::string RadioGroup::getFocusTarget() const {
     return enabled != items.end() ? enabled->id : std::string();
 }
 
-bool RadioGroup::describe(Context&, platform::AccessibilityElement& element) const {
+bool RadioGroup::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::RadioGroup;
     return true;
 }

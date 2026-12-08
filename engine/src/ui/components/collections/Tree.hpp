@@ -7,9 +7,12 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -17,10 +20,32 @@ namespace haylen::ui {
 // Nested items that open and close. The open items start from the `expanded` property and then follow the player. Every row takes the focus, and right opens and left closes the focused item.
 class Tree final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "tree";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The item that the person chose.
+    struct Selected {
+        static constexpr std::string_view kName = "select";
+
+        std::string item;
+
+        static void describe(core::TypeBuilder<Selected>& type) {
+            type.name("TreeSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+        }
+    };
+
+    // The item that the person opened or closed, with whether it is open now.
+    struct Toggled {
+        static constexpr std::string_view kName = "toggle";
+
+        std::string item;
+        bool expanded = false;
+
+        static void describe(core::TypeBuilder<Toggled>& type) {
+            type.name("TreeToggled").category(core::TypeDescriptor::Category::Event).field<&Toggled::item>("item").field<&Toggled::expanded>("expanded");
+        }
+    };
+
+    static void describe(KindBuilder<Tree>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
@@ -30,19 +55,18 @@ class Tree final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["selected"] = selected;
-        values["expanded"] = expanded;
-    }
     void saveKeptState(NodeStateStore::State& state) const override {
         state.expanded = expanded;
     }
     void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
+    void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeItems(std::string_view name) const;
+    void readExpanded(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeExpanded(std::string_view name) const;
     [[nodiscard]] float measureWidth(Context& context, const std::vector<ChoiceItem>& branch, int depth) const;
 
     // Returns the first item that shows and can take the focus, the one with the id when an id is given.

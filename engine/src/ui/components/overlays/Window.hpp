@@ -4,9 +4,11 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "ui/components/containers/Linear.hpp"
 
@@ -15,19 +17,39 @@ namespace haylen::ui {
 // A floating window with a title bar the pointer drags around, holding a column of children, such as an inventory or a map over the game. It keeps the focus inside while it has it, and cancel closes it when it is closable.
 class Window final : public Linear {
   public:
+    // The place in design units that the person dragged the window to, reported once the pointer lets go of the title bar.
+    struct Moved {
+        static constexpr std::string_view kName = "move";
+
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(core::TypeBuilder<Moved>& type) {
+            type.name("UiWindowMoved").category(core::TypeDescriptor::Category::Event).field<&Moved::x>("x").field<&Moved::y>("y");
+        }
+    };
+
+    // The close of the window by its close button or by cancel.
+    struct Closed {
+        static constexpr std::string_view kName = "close";
+
+        static void describe(core::TypeBuilder<Closed>& type) {
+            type.name("UiWindowClosed").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
     Window() : Linear(false) {}
 
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "window";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    static void describe(KindBuilder<Window>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
     [[nodiscard]] bool isFloating() const noexcept override {
         return true;
     }
 
-    void readMore(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Insets getPadding(Context& context) const override;
     [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
     void render(Context& context, const math::Rect&) override;

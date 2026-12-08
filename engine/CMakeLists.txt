@@ -857,6 +857,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/CollectionIds.cpp
   src/ui/CollectionItems.cpp
   src/ui/Context.cpp
+  src/ui/EventQueue.cpp
   src/ui/FocusNavigator.cpp
   src/ui/FocusSearch.cpp
   src/ui/IconColor.cpp
@@ -864,6 +865,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ImGuiConverter.cpp
   src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp
+  src/ui/KindDescriptor.cpp
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
   src/ui/MessageView.cpp
@@ -882,6 +884,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/Presentation.cpp
   src/ui/PresentationView.cpp
   src/ui/PropertyReader.cpp
+  src/ui/PropertyWriter.cpp
   src/ui/Router.cpp
   src/ui/Scaling.cpp
   src/ui/Screen.cpp

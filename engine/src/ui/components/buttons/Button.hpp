@@ -9,13 +9,20 @@ namespace haylen::ui {
 
 class Button final : public ButtonBase {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "button";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The press of the button, which the person finished over it.
+    struct Clicked {
+        static constexpr std::string_view kName = "click";
+
+        static void describe(core::TypeBuilder<Clicked>& type) {
+            type.name("ButtonClicked").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+
+    static void describe(KindBuilder<Button>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
   protected:
-    void readMore(PropertyReader& reader) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

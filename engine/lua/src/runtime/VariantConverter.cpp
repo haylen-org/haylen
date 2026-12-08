@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <cstdint>
 #include <stdexcept>
+#include <string>
 
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
@@ -56,6 +58,42 @@ void VariantConverter::pushProperty(lua_State* L, const haylen::core::TypeDescri
     }
 
     push(L, value);
+}
+
+haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::core::Variant::Kind kind) {
+    if (lua_isnil(L, index)) {
+        return {};
+    }
+
+    switch (kind) {
+    case haylen::core::Variant::Kind::Vec2:
+        return haylen::core::Variant::fromVec2(lua::Stack::read<haylen::math::Vec2>(L, index));
+    case haylen::core::Variant::Kind::Vec3:
+        return haylen::core::Variant::fromVec3(lua::Stack::read<haylen::math::Vec3>(L, index));
+    case haylen::core::Variant::Kind::Vec4:
+        return haylen::core::Variant::fromVec4(lua::Stack::read<haylen::math::Vec4>(L, index));
+    case haylen::core::Variant::Kind::Quat:
+        return haylen::core::Variant::fromQuat(lua::Stack::read<haylen::math::Quat>(L, index));
+    case haylen::core::Variant::Kind::Color:
+        return haylen::core::Variant::fromColor(lua::Stack::read<haylen::math::Color>(L, index));
+    default:
+        break;
+    }
+
+    switch (lua_type(L, index)) {
+    case LUA_TBOOLEAN:
+        return haylen::core::Variant::fromBool(lua_toboolean(L, index) != 0);
+    case LUA_TNUMBER:
+        if (lua_isinteger(L, index) != 0) {
+            return haylen::core::Variant::fromInteger(static_cast<std::int64_t>(lua_tointeger(L, index)));
+        }
+        return haylen::core::Variant::fromNumber(static_cast<double>(lua_tonumber(L, index)));
+    case LUA_TSTRING:
+        return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
+    default:
+        luaL_error(L, "Expected a boolean, a number or a string, got a %s.", luaL_typename(L, index));
+        return {};
+    }
 }
 
 void VariantConverter::pushFields(lua_State* L, const haylen::core::TypeDescriptor& type, const void* object) {

@@ -14,10 +14,10 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
-#include "haylen/ui/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/RecordedEvent.hpp"
 
 struct ImDrawData;
 struct ImDrawList;
@@ -88,8 +88,13 @@ class UiFixture {
     // The id of the collection item that holds the focus, empty outside collections.
     [[nodiscard]] std::string getFocusedItem();
     [[nodiscard]] std::vector<std::string> getEventNames() const;
-    [[nodiscard]] const ui::Event& getLastEvent() const;
-    [[nodiscard]] const ui::Event& findLastEvent(std::string_view name) const;
+    [[nodiscard]] const RecordedEvent& getLastEvent() const;
+    [[nodiscard]] const RecordedEvent& findLastEvent(std::string_view name) const;
+    // Stops copying the events, for a test that measures what delivering them costs.
+    void stopRecording() {
+        connection.disconnect();
+    }
+
     void clearEvents() noexcept {
         events.clear();
     }
@@ -100,7 +105,7 @@ class UiFixture {
 
   private:
     std::unique_ptr<EngineFixture> fixture;
-    std::vector<ui::Event> events;
+    std::vector<RecordedEvent> events;
     core::Connection connection;
 };
 

@@ -10,21 +10,23 @@
 
 namespace haylen::ui {
 
-void Slider::readProperties(PropertyReader& reader) {
-    double lowest = minimum;
-    double highest = maximum;
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value);
-    reader.read("min", Invalidation::kLayout | Invalidation::kAccessibility, lowest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("max", Invalidation::kLayout | Invalidation::kAccessibility, highest, -Widgets::kSliderLimit, Widgets::kSliderLimit);
-    reader.read("step", Invalidation::kLayout | Invalidation::kAccessibility, step, 0.0);
-    reader.read("showValue", Invalidation::kLayout, showValue);
-    reader.read("decimals", Invalidation::kLayout | Invalidation::kAccessibility, decimals, 0, Typography::kMaxDecimals);
-    if (lowest >= highest) {
+void Slider::describe(KindBuilder<Slider>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("Slider").parts({"track", "fill", "knob"}).event<Changed>();
+    builder.property<&Slider::value>("value", {.invalidation = measured, .flags = animated, .player = true});
+    builder.property<&Slider::minimum>("min", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&Slider::maximum>("max", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&Slider::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
+    builder.property<&Slider::showValue>("showValue", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
+    builder.property<&Slider::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+}
+
+void Slider::completeProperties(const PropertyReader& reader) {
+    if (minimum >= maximum) {
         reader.fail("min", "must be smaller than \"max\"");
     }
 
-    minimum = lowest;
-    maximum = highest;
     value = std::clamp(value, minimum, maximum);
 }
 
@@ -56,7 +58,7 @@ void Slider::render(Context& context, const math::Rect& bounds) {
 
     if (changed) {
         context.playSound(Theme::Sound::Step);
-        context.emit(*this, "change", {{"value", value}});
+        context.emit(*this, Changed{.value = value});
     }
 
     if (takeFocusRequest()) {
@@ -70,7 +72,7 @@ void Slider::render(Context& context, const math::Rect& bounds) {
     }
 }
 
-bool Slider::describe(Context&, platform::AccessibilityElement& element) const {
+bool Slider::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::Slider;
     Typography::appendNumber(element.value, value, decimals);
     element.actions = platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;

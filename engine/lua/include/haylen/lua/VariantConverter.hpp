@@ -18,6 +18,9 @@ class VariantConverter final {
     static void push(lua_State* L, const haylen::core::Variant& value);
     static void pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property, const haylen::core::Variant& value);
 
+    // Reads the Lua value at the index as a value for a property of the kind: nil, a boolean, a number, a string, which names the value of an enum or the color of a color property, or the userdata of a vector, rotation or color. Raises a Lua error for a value of another type.
+    [[nodiscard]] static haylen::core::Variant read(lua_State* L, int index, haylen::core::Variant::Kind kind);
+
     // Pushes a table with every property of the object, including those of the bases of its type, and leaves out the properties that hold nil.
     static void pushFields(lua_State* L, const haylen::core::TypeDescriptor& type, const void* object);
 

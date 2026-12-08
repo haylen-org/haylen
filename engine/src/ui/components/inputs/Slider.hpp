@@ -2,18 +2,30 @@
 
 #include <string_view>
 
+#include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/KindBuilder.hpp"
 
 namespace haylen::ui {
 
 class Slider final : public Component {
   public:
-    [[nodiscard]] std::string_view getKind() const noexcept override {
-        return "slider";
-    }
-    [[nodiscard]] bool describe(Context& context, platform::AccessibilityElement& element) const override;
+    // The value that the person moved the slider to.
+    struct Changed {
+        static constexpr std::string_view kName = "change";
+
+        double value = 0.0;
+
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("SliderChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+        }
+    };
+
+    static void describe(KindBuilder<Slider>& builder);
+
+    [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
     [[nodiscard]] bool usesFocusDirection(FocusDirection direction) const noexcept override {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
@@ -23,12 +35,9 @@ class Slider final : public Component {
         return true;
     }
 
-    void readProperties(PropertyReader& reader) override;
+    void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
     void render(Context& context, const math::Rect& bounds) override;
-    void collectPlayerValues(core::Json& values) const override {
-        values["value"] = value;
-    }
 
   private:
     // Left and right move a slider without a step by a twentieth of its range.

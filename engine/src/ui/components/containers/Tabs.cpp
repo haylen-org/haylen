@@ -13,9 +13,18 @@
 
 namespace haylen::ui {
 
-void Tabs::readProperties(PropertyReader& reader) {
-    ChoiceItem::readList(reader, "items", Invalidation::kLayout | Invalidation::kAccessibility, items);
-    reader.read("selected", Invalidation::kPaint | Invalidation::kAccessibility, selected);
+void Tabs::describe(KindBuilder<Tabs>& builder) {
+    builder.name("Tabs").parts({"tab", "indicator"}).event<Selected>();
+    builder.custom<&Tabs::readItems, &Tabs::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
+    builder.property<&Tabs::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+}
+
+void Tabs::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
+    ChoiceItem::readList(reader, name, what, items);
+}
+
+core::Json Tabs::writeItems(std::string_view) const {
+    return ChoiceItem::writeList(items);
 }
 
 math::Vec2 Tabs::measureContent(Context& context, float availableWidth) {
@@ -67,7 +76,7 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
         if (state.clicked && !current) {
             selected = item.id;
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, "select", {{"item", item.id}});
+            context.emit(*this, Selected{.item = item.id});
         }
     }
 
@@ -91,7 +100,7 @@ Component* Tabs::getSelectedChild() const {
     return index >= 0 && static_cast<std::size_t>(index) < getChildren().size() ? getChildren()[static_cast<std::size_t>(index)].get() : nullptr;
 }
 
-bool Tabs::describe(Context&, platform::AccessibilityElement& element) const {
+bool Tabs::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::TabList;
     return true;
 }

@@ -19,7 +19,8 @@ class NodeTableTest : public ::testing::Test {
         }
     }
 
-    ComponentRegistry registry;
+    core::TypeRegistry types;
+    ComponentRegistry registry{types};
     std::vector<std::unique_ptr<Component>> labels;
 };
 

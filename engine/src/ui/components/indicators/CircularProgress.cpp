@@ -12,14 +12,18 @@
 
 namespace haylen::ui {
 
-void CircularProgress::readProperties(PropertyReader& reader) {
-    reader.read("value", Invalidation::kLayout | Invalidation::kAccessibility, value, 0.0F, 1.0F);
-    reader.read("size", Invalidation::kLayout, size, 0.0F, 2048.0F);
-    reader.read("thickness", Invalidation::kLayout, thickness, 0.0F, 512.0F);
-    reader.readChoice<Variant>("variant", Invalidation::kLayout, variant, kVariants);
-    reader.readChoice<Widgets::Tone>("tone", Invalidation::kPaint, tone, Widgets::kTones);
-    reader.read("text", Invalidation::kLayout | Invalidation::kAccessibility, text);
-    reader.read("image", Invalidation::kLayout | Invalidation::kAccessibility, image);
+void CircularProgress::describe(KindBuilder<CircularProgress>& builder) {
+    const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
+    const core::TypeDescriptor::Flags inspected{.inspect = true};
+    const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
+    builder.name("CircularProgress").parts({"track", "fill", "image", "label"});
+    builder.property<&CircularProgress::value>("value", {.invalidation = measured, .minimum = 0.0, .maximum = 1.0, .flags = animated});
+    builder.property<&CircularProgress::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 2048.0, .flags = {.inspect = true}});
+    builder.property<&CircularProgress::thickness>("thickness", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 512.0, .flags = animated});
+    builder.choice<kVariants, &CircularProgress::variant>("variant", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<Widgets::kTones, &CircularProgress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&CircularProgress::text>("text", {.invalidation = measured});
+    builder.property<&CircularProgress::image>("image", {.invalidation = measured, .flags = inspected});
 }
 
 math::Vec2 CircularProgress::measureContent(Context& context, float) {
@@ -86,7 +90,7 @@ void CircularProgress::drawCooldown(Context& context, math::Vec2 center, float r
     Surfaces::drawShape(context, {.bounds = square, .radii = {radius, radius, radius, radius}, .startAngle = start, .sweep = kTwoPi * value, .color = context.getColor(Theme::Color::Overlay)});
 }
 
-bool CircularProgress::describe(Context& context, platform::AccessibilityElement& element) const {
+bool CircularProgress::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::ProgressBar;
     element.label.assign(context.getText(text));
     Typography::appendNumber(element.value, static_cast<double>(value) * 100.0, 0);
