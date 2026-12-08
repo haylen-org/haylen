@@ -173,7 +173,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Service | Quota (family and region) | Current limit | Needed by the plan | Request filed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | All Standard Spot Instance Requests, us-east-1 | 64 vCPU | 128 vCPU, the four code lines of 2026-12-08 at once, so the lines past the second run on-demand until it grows | 2026-11-27, granted for 64 |
+| 🟡 | 🔶 AWS EC2 | All Standard Spot Instance Requests, us-east-1 | 64 vCPU | 128 vCPU, the four code lines of 2026-12-08 at once, so the lines past the second run on-demand until it grows | 2026-11-27, granted for 64, and 2026-12-08 for 128, pending
 | 🟢 | 🔶 AWS EC2 | Running On-Demand Standard instances, us-east-1 | 1848 vCPU | 32 vCPU | |
 | 🟢 | 🔶 AWS EC2 | Mac dedicated hosts, mac-m4, us-east-1 | 1 host | 1 host, one day a month | 2026-11-26, granted |
 | 🟢 | 🔷 Azure | StandardNGADSV620v1Family, eastus2 | 8 vCPU | 8 vCPU, one VM | |
