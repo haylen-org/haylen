@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | world3d, one on-demand Linux machine | US$48.90 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | world3d on demand and demos3d on spot, two Linux machines | US$48.90 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the second launch of world3d
+Last updated: 2026-12-08, at the second launch of demos3d
 
 ## 🏃 Running Now
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-08, at the second launch of world3d
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | world3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back the spot machine | us-east-1 | 2026-12-08 13:30 | A terminating timer 6 hours after the start | The gates of the world 3D block, the golden hash of the deterministic physics on Android on KVM and each commit alone | About US$0.85 an hour | Running |
+| 🟢 | demos3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1 | 2026-12-08 14:10 | A terminating timer 4 hours after the start | Round 2 of the 3D demos line: its seven commits each alone with clang, and the tip with GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, the Android GPU tests and the test project in three shards | About US$0.60 an hour | Running |
 
 ### 🟣 Scaleway
 
