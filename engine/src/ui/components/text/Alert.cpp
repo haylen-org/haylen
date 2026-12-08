@@ -8,6 +8,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -45,27 +47,31 @@ math::Vec2 Alert::measureContent(LayoutContext& layout, const Constraints& const
     return {size.x + padding * 2.0F + context.getMetric(Theme::Metric::ToneBarWidth), size.y + top * 2.0F};
 }
 
-void Alert::render(Context& context, const math::Rect& bounds) {
+void Alert::render(Context&, const math::Rect&) {}
+
+void Alert::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const Widgets::ToneColors colors = Widgets::getToneColors(tone);
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    Surfaces::fill(context, bounds, context.getColor(colors.background), radius);
+    Surfaces::fill(painter, bounds, context.getColor(colors.background), radius);
     // The bar of the tone marks the side the UI starts, clipped from the whole shape so it follows its rounded corners.
     const float barWidth = context.getMetric(Theme::Metric::ToneBarWidth);
     const math::Rect bar = context.mirror({bounds.x, bounds.y, barWidth, bounds.height}, bounds);
-    context.pushClip(bar);
-    Surfaces::fill(context, bounds, context.getColor(colors.fill), radius);
-    Context::popClip();
+    painter.pushClip(bar);
+    Surfaces::fill(painter, bounds, context.getColor(colors.fill), radius);
+    painter.popClip();
 
     const float padding = context.getMetric(Theme::Metric::ControlPaddingX);
     const math::Rect inner = context.mirror(math::Rect::fromMinMax({bounds.x + barWidth + padding, bounds.y + context.getMetric(Theme::Metric::ControlPaddingY)}, {bounds.getRight() - padding, bounds.getBottom()}), bounds);
     float y = inner.y;
     if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
         const float height = Typography::measureParagraph(context, Theme::Font::Button, titleText, inner.width).y;
-        Typography::drawParagraph(context, Theme::Font::Button, {inner.x, y, inner.width, height}, context.getColor(colors.text), titleText, Alignment::Start);
+        Typography::drawParagraph(painter, context, Theme::Font::Button, {inner.x, y, inner.width, height}, context.getColor(colors.text), titleText, Alignment::Start);
         y += height;
     }
 
-    Typography::drawParagraph(context, Theme::Font::Body, {inner.x, y, inner.width, inner.getBottom() - y}, context.getColor(Theme::Color::Text), context.getText(message), Alignment::Start);
+    Typography::drawParagraph(painter, context, Theme::Font::Body, {inner.x, y, inner.width, inner.getBottom() - y}, context.getColor(Theme::Color::Text), context.getText(message), Alignment::Start);
 }
 
 bool Alert::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

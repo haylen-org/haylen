@@ -11,6 +11,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -47,12 +48,17 @@ class Dialog final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // An answer keeps where it lay from the corner of the card and the state of the pointer over it when the card last drew, which the paint of the card reads.
     struct Answer {
         std::string id;
         TextValue text{};
         Widgets::ButtonVariant variant = Widgets::ButtonVariant::Default;
+        math::Rect place{};
+        InteractionState state{};
     };
 
     void readButtons(PropertyReader& reader, std::string_view name, Invalidation what);

@@ -153,7 +153,8 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfAStepperAsChevrons) {
     frames(2);
     const math::Color muted = getUi().getTheme().getColor(Theme::Color::TextMuted);
     std::vector<graphics2d::Shape> arms;
-    for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    for (const graphics2d::Shape& shape : painted.shapes) {
         if (shape.color == muted) {
             arms.push_back(shape);
         }
@@ -181,7 +182,8 @@ TEST_F(GameComponentTest, LinesUpTheTrackOfARangeWithTheTrackOfASlider) {
     frames(2);
     const math::Color groove = getUi().getTheme().getColor(Theme::Color::BorderStrong);
     std::vector<math::Rect> tracks;
-    for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    for (const graphics2d::Shape& shape : painted.shapes) {
         if (shape.color == groove && shape.bounds.height == getMetric(Theme::Metric::SliderTrackHeight)) {
             tracks.push_back(shape.bounds);
         }
@@ -345,7 +347,8 @@ TEST_F(GameComponentTest, LightsTheDotOfTheShownPage) {
     // clang-format off
     const auto litDot = [&]() -> std::optional<std::size_t> {
         std::vector<std::pair<float, bool>> dots;
-        for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+        const DrawListPlayer::Drawn painted = inspect(getUi());
+        for (const graphics2d::Shape& shape : painted.shapes) {
             if (shape.bounds.width == size && shape.bounds.height == size) {
                 dots.emplace_back(shape.bounds.x, shape.color == accent);
             }
@@ -633,10 +636,10 @@ TEST_F(GameComponentTest, FitsTheLabelOfATouchButtonInsideItsRing) {
     ]})");
     // clang-format on
     frames(2);
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn painted = inspect(getUi());
     const float spacing = getUi().getTheme().getMetric(Theme::Metric::ContentSpacing);
-    for (const Backend::Text& text : backend.getTexts()) {
-        const std::string_view content = backend.getContent(text);
+    for (const DrawListPlayer::DrawnText& text : painted.texts) {
+        const std::string_view content = text.content;
         const math::Rect button = getBounds(*gui, content == "Go" ? "go" : "attack");
         const std::shared_ptr<const text::Layout> laid = text.family->layout(content, text.style);
         ASSERT_EQ(laid->lines.size(), 1U) << content;
@@ -650,15 +653,15 @@ TEST_F(GameComponentTest, FitsTheLabelOfATouchButtonInsideItsRing) {
 TEST_F(GameComponentTest, KeepsAPaddingAroundTheLabelsOfSegments) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "segmentedControl", "id": "mode", "width": 440, "selected": "floating", "items": [{"id": "fixed", "text": "Fixed"}, {"id": "floating", "text": "Floating"}, {"id": "following", "text": "Following"}]}]})");
     frames(2);
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn painted = inspect(getUi());
     const float spacing = getUi().getTheme().getMetric(Theme::Metric::ContentSpacing);
     const math::Rect control = getBounds(*gui, "mode");
     std::vector<math::Rect> boxes;
-    for (const Backend::Text& text : backend.getTexts()) {
-        const std::shared_ptr<const text::Layout> laid = text.family->layout(backend.getContent(text), text.style);
-        ASSERT_FALSE(laid->lines.empty()) << backend.getContent(text);
+    for (const DrawListPlayer::DrawnText& text : painted.texts) {
+        const std::shared_ptr<const text::Layout> laid = text.family->layout(text.content, text.style);
+        ASSERT_FALSE(laid->lines.empty()) << text.content;
         boxes.push_back(laid->lines.front().box.translated(text.origin));
-        EXPECT_EQ(backend.getContent(text).find("\xE2\x80\xA6"), std::string_view::npos);
+        EXPECT_EQ(text.content.find("\xE2\x80\xA6"), std::string_view::npos);
     }
 
     ASSERT_EQ(boxes.size(), 3U);
@@ -671,7 +674,7 @@ TEST_F(GameComponentTest, KeepsAPaddingAroundTheLabelsOfSegments) {
     const Theme& theme = getUi().getTheme();
     const float border = theme.getMetric(Theme::Metric::BorderWidth);
     bool picked = false;
-    for (const graphics2d::Shape& shape : backend.getShapes()) {
+    for (const graphics2d::Shape& shape : painted.shapes) {
         if (shape.color == theme.getColor(Theme::Color::Accent)) {
             picked = true;
             EXPECT_GE(shape.bounds.y, control.y + border);
@@ -686,13 +689,13 @@ TEST_F(GameComponentTest, KeepsAPaddingAroundTheLabelsOfSegments) {
 TEST_F(GameComponentTest, ShrinksTheLabelsOfACrampedSegmentedControl) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "segmentedControl", "id": "tint", "width": 300, "selected": "gold", "items": [{"id": "off", "text": "Off"}, {"id": "red", "text": "Red"}, {"id": "gold", "text": "Gold"}, {"id": "ghost", "text": "Ghost"}, {"id": "blue", "text": "Blue"}]}]})");
     frames(2);
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn painted = inspect(getUi());
     const math::Rect control = getBounds(*gui, "tint");
     EXPECT_EQ(control.height, getMetric(Theme::Metric::ControlHeight));
-    ASSERT_EQ(backend.getTexts().size(), 5U);
+    ASSERT_EQ(painted.texts.size(), 5U);
     float right = control.x;
-    for (const Backend::Text& text : backend.getTexts()) {
-        const std::string_view content = backend.getContent(text);
+    for (const DrawListPlayer::DrawnText& text : painted.texts) {
+        const std::string_view content = text.content;
         EXPECT_EQ(content.find("\xE2\x80\xA6"), std::string_view::npos) << content;
         const std::shared_ptr<const text::Layout> laid = text.family->layout(content, text.style);
         ASSERT_EQ(laid->lines.size(), 1U) << content;
@@ -708,13 +711,13 @@ TEST_F(GameComponentTest, ShrinksTheLabelsOfACrampedSegmentedControl) {
 TEST_F(GameComponentTest, WrapsTheLabelsOfAVeryNarrowSegmentedControl) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "segmentedControl", "id": "light", "width": 260, "items": [{"id": "dawn", "text": "Early dawn"}, {"id": "noon", "text": "High noon"}, {"id": "dusk", "text": "Late dusk"}]}]})");
     frames(2);
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn painted = inspect(getUi());
     const math::Rect control = getBounds(*gui, "light");
     EXPECT_GT(control.height, getMetric(Theme::Metric::ControlHeight));
-    ASSERT_EQ(backend.getTexts().size(), 3U);
+    ASSERT_EQ(painted.texts.size(), 3U);
 
-    for (const Backend::Text& text : backend.getTexts()) {
-        const std::string_view content = backend.getContent(text);
+    for (const DrawListPlayer::DrawnText& text : painted.texts) {
+        const std::string_view content = text.content;
         EXPECT_EQ(content.find("\xE2\x80\xA6"), std::string_view::npos) << content;
         const std::shared_ptr<const text::Layout> laid = text.family->layout(content, text.style);
         ASSERT_EQ(laid->lines.size(), 2U) << content;
@@ -735,7 +738,8 @@ TEST_F(GameComponentTest, RoundsChipsWithTheChipRadius) {
     const math::Rect pill = getBounds(*gui, "pill");
     const math::Rect tag = getBounds(*gui, "tag");
     std::vector<float> radii;
-    for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    for (const graphics2d::Shape& shape : painted.shapes) {
         if (shape.bounds == pill || shape.bounds == tag) {
             radii.push_back(shape.radii[0]);
         }
@@ -753,7 +757,8 @@ TEST_F(GameComponentTest, ShowsTheHoverOfAChip) {
     const math::Rect pill = getBounds(*gui, "pill");
     // clang-format off
     const auto fillOf = [this, pill] {
-        for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+        const DrawListPlayer::Drawn painted = inspect(getUi());
+        for (const graphics2d::Shape& shape : painted.shapes) {
             if (shape.bounds == pill) {
                 return shape.color;
             }
@@ -785,8 +790,9 @@ TEST_F(GameComponentTest, KeepsTheLabelsOfSnugSegmentsWhole) {
         auto gui = mount(std::format(R"({{"kind": "column", "padding": {}, "children": [{{"kind": "segmentedControl", "width": {}, "selected": "floating", "items": [{{"id": "fixed", "text": "Fixed"}}, {{"id": "floating", "text": "Floating"}}, {{"id": "following", "text": "Following"}}]}}]}})", 20.0F + offset, width));
         frames(2);
 
-        for (const Backend::Text& text : getUi().getBackend().getTexts()) {
-            EXPECT_EQ(getUi().getBackend().getContent(text).find("\xE2\x80\xA6"), std::string_view::npos) << width;
+        const DrawListPlayer::Drawn painted = inspect(getUi());
+        for (const DrawListPlayer::DrawnText& text : painted.texts) {
+            EXPECT_EQ(text.content.find("\xE2\x80\xA6"), std::string_view::npos) << width;
         }
     }
 }
@@ -799,7 +805,8 @@ TEST_F(GameComponentTest, DrawsTheArrowsOfACarouselAsButtonsOfTheTheme) {
     const math::Rect pages = getBounds(*gui, "pages");
     const float side = theme.getMetric(Theme::Metric::ControlHeight) * 0.8F;
     std::size_t arrows = 0;
-    for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    for (const graphics2d::Shape& shape : painted.shapes) {
         const bool button = std::fabs(shape.bounds.width - side) < 0.01F && std::fabs(shape.bounds.height - side) < 0.01F && pages.contains(shape.bounds);
         if (button && shape.color == theme.getColor(Theme::Color::Raised) && shape.borderColor == theme.getColor(Theme::Color::Border)) {
             ++arrows;
@@ -814,9 +821,9 @@ TEST_F(GameComponentTest, CentersTheValueOfANumberField) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "count", "width": 600, "value": 42}]})");
     frames(2);
     const math::Rect field = getBounds(*gui, "count");
-    const Backend& backend = getUi().getBackend();
-    const std::span<const Backend::Text> texts = backend.getTexts();
-    const auto value = std::ranges::find_if(texts, [&backend](const Backend::Text& text) { return backend.getContent(text) == "42"; });
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    const std::vector<DrawListPlayer::DrawnText>& texts = painted.texts;
+    const auto value = std::ranges::find_if(texts, [](const DrawListPlayer::DrawnText& text) { return text.content == "42"; });
     ASSERT_NE(value, texts.end());
     const float width = Typography::measure(getUi().getContext(), Theme::Font::Body, "42").x;
     EXPECT_NEAR(value->origin.x + width * 0.5F, field.getCenter().x, 1.0F);
@@ -832,9 +839,9 @@ TEST_F(GameComponentTest, KeepsTheHeightOfAButtonWhoseLabelFitsInsideTheContentS
     frames(2);
     const math::Rect button = getBounds(*gui, "remove");
     EXPECT_EQ(button.height, theme.getMetric(Theme::Metric::ControlHeight));
-    const Backend& backend = getUi().getBackend();
-    const std::span<const Backend::Text> texts = backend.getTexts();
-    const auto drawn = std::ranges::find_if(texts, [&backend](const Backend::Text& text) { return backend.getContent(text) == "Remove 1,000"; });
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    const std::vector<DrawListPlayer::DrawnText>& texts = painted.texts;
+    const auto drawn = std::ranges::find_if(texts, [](const DrawListPlayer::DrawnText& text) { return text.content == "Remove 1,000"; });
     ASSERT_NE(drawn, texts.end());
     EXPECT_GE(drawn->origin.x, button.x + spacing);
 }
@@ -844,8 +851,9 @@ TEST_F(GameComponentTest, WritesTheOpacityOfAColorOnlyWhenTheFieldHasOne) {
     mount(R"({"kind": "column", "children": [{"kind": "colorField", "value": "#802E7D32"}, {"kind": "colorField", "value": "#FF2E7D32", "alpha": false}]})");
     frames(2);
     std::vector<std::string> texts;
-    for (const Backend::Text& text : getUi().getBackend().getTexts()) {
-        texts.emplace_back(getUi().getBackend().getContent(text));
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    for (const DrawListPlayer::DrawnText& text : painted.texts) {
+        texts.emplace_back(text.content);
     }
 
     EXPECT_NE(std::ranges::find(texts, "#802E7D32"), texts.end());

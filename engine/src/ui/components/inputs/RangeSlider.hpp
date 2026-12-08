@@ -41,15 +41,25 @@ class RangeSlider final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The part of the bounds that the knobs move in, the track between the centers of its end knobs and the width of the shown range.
+    struct Parts {
+        math::Rect area;
+        math::Rect track;
+        float label = 0.0F;
+    };
+
     // Left and right move a range without a step by a twentieth of its span.
     static constexpr double kFocusSteps = 20.0;
 
+    [[nodiscard]] Parts place(Context& context, const math::Rect& bounds) const;
     [[nodiscard]] float measureLabel(Context& context) const;
     [[nodiscard]] float toPosition(const Context& context, double amount, const math::Rect& track) const noexcept;
     [[nodiscard]] bool follow(Context& context, const math::Rect& bounds, const math::Rect& track);
-    void drawKnob(Context& context, const math::Rect& bounds, float x, bool active, bool pressed) const;
+    static void paintKnob(Painter& painter, Context& context, const math::Rect& bounds, float x, bool active, bool pressed);
 
     double low = 0.0;
     double high = 1.0;
@@ -59,6 +69,8 @@ class RangeSlider final : public Component {
     bool showValue = false;
     int decimals = 2;
     bool highActive = false;
+    bool ringShown = false;
+    bool held = false;
 };
 
 } // namespace haylen::ui

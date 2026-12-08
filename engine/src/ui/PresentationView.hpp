@@ -14,6 +14,7 @@ namespace haylen::ui {
 class Backend;
 class Context;
 class Gui;
+class Painter;
 
 // Draws what a presentation shows around its screen and answers the gestures on it: the backdrop that dims what lies under a modal presentation, the surface with its shadow, the arrow of a popover and the grabber of a sheet, a drag that moves a sheet between its detents or a drawer and a card out, and a tap on the backdrop. What the person asked for that runs code of the app, such as a dismissal or another detent, waits for the next update, which takes it.
 class PresentationView final {
@@ -50,9 +51,9 @@ class PresentationView final {
     // How long a motion of the pointer counts toward the speed of a drag, in seconds.
     static constexpr float kSpeedWindow = 0.08F;
 
-    void drawBackdrop(float shown);
-    void drawSurface(const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset);
-    void drawArrow(const Presentation::Layout& layout, math::Color color, float alpha);
+    void paintBackdrop(Painter& painter, float shown);
+    void paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset);
+    static void paintArrow(Painter& painter, const Presentation::Layout& layout, math::Color color);
     void followDrag(Presentation& presentation, ImGuiID item);
     void followBackdrop(Presentation& presentation, const math::Rect& surface, const Navigation::Look& look);
 

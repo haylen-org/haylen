@@ -2,21 +2,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
+#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/LuaUiFixture.hpp"
 
 namespace haylen::lua::ui {
@@ -37,44 +40,52 @@ class ImageLibraryTest : public ::testing::Test, public test::LuaUiFixture {
         return size * getUi().getBackend().getDensity();
     }
 
-    // Tells whether a vertex the GUIs drew in the last frame has the color.
-    [[nodiscard]] bool drawsColor(ImU32 color) {
-        const ImVector<ImDrawVert>& vertices = getGuiDrawList(getUi()).VtxBuffer;
-        return std::any_of(vertices.begin(), vertices.end(), [color](const ImDrawVert& vertex) { return vertex.col == color; });
+    // Tells whether a shape, a text or a picture the GUIs drew in the last frame has the color.
+    [[nodiscard]] bool drawsColor(haylen::math::Color color) {
+        const std::uint32_t packed = color.toRgba8();
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        const bool shape = std::ranges::any_of(drawn.shapes, [packed](const haylen::graphics2d::Shape& candidate) { return candidate.color.toRgba8() == packed; });
+        const bool text = std::ranges::any_of(drawn.texts, [packed](const haylen::ui::DrawListPlayer::DrawnText& candidate) { return candidate.style.color.toRgba8() == packed; });
+        const bool image = std::ranges::any_of(drawn.images, [packed](const haylen::ui::DrawList::Image& candidate) { return candidate.tint.toRgba8() == packed; });
+        return shape || text || image;
     }
 
-    // Returns the box the vertices of a color the GUIs drew in the last frame cover, in UI units.
-    [[nodiscard]] haylen::math::Rect findColorBox(ImU32 color) {
-        const ImVector<ImDrawVert>& vertices = getGuiDrawList(getUi()).VtxBuffer;
+    // Returns the box the pictures of a tint the GUIs drew in the last frame cover, in UI units.
+    [[nodiscard]] haylen::math::Rect findColorBox(haylen::math::Color color) {
+        const std::uint32_t packed = color.toRgba8();
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
         haylen::math::Vec2 minimum{1e9F, 1e9F};
         haylen::math::Vec2 maximum{-1e9F, -1e9F};
-        for (const ImDrawVert& vertex : vertices) {
-            if (vertex.col == color) {
-                minimum = {std::min(minimum.x, vertex.pos.x), std::min(minimum.y, vertex.pos.y)};
-                maximum = {std::max(maximum.x, vertex.pos.x), std::max(maximum.y, vertex.pos.y)};
+        for (const haylen::ui::DrawList::Image& image : drawn.images) {
+            if (image.tint.toRgba8() == packed) {
+                minimum = haylen::math::Vec2::min(minimum, image.area.getMin());
+                maximum = haylen::math::Vec2::max(maximum, image.area.getMax());
             }
         }
 
         return haylen::math::Rect::fromMinMax(minimum, maximum);
     }
 
-    // Returns the color of the first picture the GUIs drew from the texture in the last frame, or zero when none drew.
-    [[nodiscard]] ImU32 findTextureColor(const haylen::graphics::Texture& texture) {
-        getUi().getBackend().makeCurrent();
-        const ImTextureID id = getContext().getTextureReference(texture).GetTexID();
-        const ImDrawList& list = getGuiDrawList(getUi());
-        for (const ImDrawCmd& command : list.CmdBuffer) {
-            if (command.TexRef._TexID == id && command.ElemCount > 0) {
-                return list.VtxBuffer[static_cast<int>(command.VtxOffset + list.IdxBuffer[static_cast<int>(command.IdxOffset)])].col;
-            }
+    // Returns the tint of the first picture the GUIs drew from the texture in the last frame, or nothing when none drew.
+    [[nodiscard]] std::optional<std::uint32_t> findTextureColor(const haylen::graphics::Texture& texture) {
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        const auto image = std::ranges::find_if(drawn.images, [&texture](const haylen::ui::DrawList::Image& candidate) { return candidate.texture == texture; });
+        if (image == drawn.images.end()) {
+            return std::nullopt;
         }
 
-        return 0;
+        return image->tint.toRgba8();
     }
 
-    // Counts the vertices the GUIs drew in the last frame.
-    [[nodiscard]] int countVertices() {
-        return getGuiDrawList(getUi()).VtxBuffer.Size;
+    // Tells whether a list paints rounded corners of the radius, as a rounded shape or a rounded clip.
+    [[nodiscard]] static bool roundsCorners(const haylen::ui::DrawList& list, float radius) {
+        // clang-format off
+        return std::ranges::any_of(list.getCommands(), [radius](const haylen::ui::DrawList::Command& command) {
+            const auto* const clip = std::get_if<haylen::ui::DrawList::PushClip>(&command);
+            const auto* const shape = std::get_if<haylen::ui::DrawList::Shape>(&command);
+            return (clip != nullptr && clip->radius == radius) || (shape != nullptr && shape->shape.radii[0] == radius);
+        });
+        // clang-format on
     }
 };
 
@@ -149,10 +160,10 @@ TEST_F(ImageLibraryTest, RoundsTheCornersOfImages) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "photo", "image": "icons/square.svg", "width": 200, "height": 120, "fit": "cover"}]})");
     ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/square.svg", {200.0F, 200.0F}).isValid(); }));
     frames(2);
-    const int square = countVertices();
+    EXPECT_FALSE(roundsCorners(getComponent(*gui, "photo").getPaint(), 24.0F));
     gui->set("photo", {{"radius", 24}});
     frames(2);
-    EXPECT_GT(countVertices(), square);
+    EXPECT_TRUE(roundsCorners(getComponent(*gui, "photo").getPaint(), 24.0F));
 
     EXPECT_THROW(gui->set("photo", {{"radius", -1}}), std::invalid_argument);
     EXPECT_EQ(getEngine().getError(), nullptr);
@@ -161,7 +172,7 @@ TEST_F(ImageLibraryTest, RoundsTheCornersOfImages) {
 TEST_F(ImageLibraryTest, TintsTheIconOfAButtonWithItsIconColor) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "help", "text": "Help", "icon": "icons/badge.svg"}]})");
     ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/badge.svg", {24.0F, 24.0F}).isValid(); }));
-    const ImU32 danger = haylen::ui::ImGuiConverter::toImU32(getUi().getTheme().getColor(haylen::ui::Theme::Color::Danger));
+    const haylen::math::Color danger = getUi().getTheme().getColor(haylen::ui::Theme::Color::Danger);
     frames(2);
     EXPECT_FALSE(drawsColor(danger));
 
@@ -177,11 +188,11 @@ TEST_F(ImageLibraryTest, TintsTheIconOfAButtonLikeItsTextUnlessItsIconColorIsFal
     ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImage("icons/badge.svg", {iconSize, iconSize}).isValid(); }));
     frames(2);
     const haylen::graphics::Texture icon = getContext().getImage("icons/badge.svg", {iconSize, iconSize});
-    EXPECT_EQ(findTextureColor(icon), haylen::ui::ImGuiConverter::toImU32(getUi().getTheme().getColor(haylen::ui::Theme::Color::Text)));
+    EXPECT_EQ(findTextureColor(icon), getUi().getTheme().getColor(haylen::ui::Theme::Color::Text).toRgba8());
 
     getFixture().runLua("gui:set('tool', {iconColor = false})");
     frames(2);
-    EXPECT_EQ(findTextureColor(icon), haylen::ui::ImGuiConverter::toImU32(haylen::math::Color::white()));
+    EXPECT_EQ(findTextureColor(icon), haylen::math::Color::white().toRgba8());
     EXPECT_NE(getFixture().lua("gui:set('tool', {iconColor = true})").find(R"(The property "iconColor" of a "button" must name a theme color such as "accent" or "textMuted", or be "false".)"), std::string::npos);
 }
 
@@ -201,7 +212,7 @@ TEST_F(ImageLibraryTest, TintsThePicturesOfItemsLikeTheirText) {
     const auto square = [&] { return getContext().getImage("icons/square.svg", {iconSize, iconSize}); };
     ASSERT_TRUE(getFixture().frameUntil([&] { return badge().isValid() && square().isValid(); }));
     frames(2);
-    const auto text = [&] { return haylen::ui::ImGuiConverter::toImU32(getUi().getTheme().getColor(haylen::ui::Theme::Color::Text)); };
+    const auto text = [&] { return getUi().getTheme().getColor(haylen::ui::Theme::Color::Text).toRgba8(); };
     EXPECT_EQ(findTextureColor(badge()), text());
     EXPECT_EQ(findTextureColor(square()), text());
 
@@ -213,8 +224,8 @@ TEST_F(ImageLibraryTest, TintsThePicturesOfItemsLikeTheirText) {
     getFixture().runLua("gui:set('list', {items = {{id = 'one', text = 'One', image = 'icons/badge.svg', iconColor = 'danger'}}})");
     getFixture().runLua("gui:set('tree', {items = {{id = 'two', text = 'Two', image = 'icons/square.svg', iconColor = false}}})");
     frames(2);
-    EXPECT_EQ(findTextureColor(badge()), haylen::ui::ImGuiConverter::toImU32(getUi().getTheme().getColor(haylen::ui::Theme::Color::Danger)));
-    EXPECT_EQ(findTextureColor(square()), haylen::ui::ImGuiConverter::toImU32(haylen::math::Color::white()));
+    EXPECT_EQ(findTextureColor(badge()), getUi().getTheme().getColor(haylen::ui::Theme::Color::Danger).toRgba8());
+    EXPECT_EQ(findTextureColor(square()), haylen::math::Color::white().toRgba8());
 
     EXPECT_NE(getFixture().lua("gui:set('list', {items = {{id = 'one', iconColor = 'crimson'}}})").find(R"(The property "items.iconColor" of a "list" must name a theme color such as "accent" or "textMuted", or be "false".)"), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
@@ -234,7 +245,7 @@ TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTh
 
     // The icon stands above the label, in the middle of a button taller than a control.
     const haylen::math::Rect tab = getBounds(*gui, "tab");
-    const haylen::math::Rect tabIcon = findColorBox(haylen::ui::ImGuiConverter::toImU32(theme.getColor(haylen::ui::Theme::Color::Danger)));
+    const haylen::math::Rect tabIcon = findColorBox(theme.getColor(haylen::ui::Theme::Color::Danger));
     EXPECT_GT(tab.height, theme.getMetric(haylen::ui::Theme::Metric::ControlHeight));
     EXPECT_NEAR(tabIcon.getCenter().x, tab.getCenter().x, 1.0F);
     EXPECT_LT(tabIcon.y, tab.getCenter().y - iconSize * 0.5F);
@@ -242,13 +253,13 @@ TEST_F(ImageLibraryTest, PlacesTheIconOfAButtonAboveItsLabelOrWithTheContentAtTh
 
     // The content of the search bar starts after the padding of the control.
     const haylen::math::Rect search = getBounds(*gui, "search");
-    const haylen::math::Rect searchIcon = findColorBox(haylen::ui::ImGuiConverter::toImU32(theme.getColor(haylen::ui::Theme::Color::Success)));
+    const haylen::math::Rect searchIcon = findColorBox(theme.getColor(haylen::ui::Theme::Color::Success));
     EXPECT_NEAR(searchIcon.x, search.x + theme.getMetric(haylen::ui::Theme::Metric::ControlPaddingX), 1.0F);
     EXPECT_NEAR(searchIcon.getCenter().y, search.getCenter().y, 1.0F);
 
     gui->set("search", {{"justify", "end"}});
     frames(2);
-    EXPECT_GT(findColorBox(haylen::ui::ImGuiConverter::toImU32(theme.getColor(haylen::ui::Theme::Color::Success))).x, search.getCenter().x);
+    EXPECT_GT(findColorBox(theme.getColor(haylen::ui::Theme::Color::Success)).x, search.getCenter().x);
     EXPECT_THROW(gui->set("tab", {{"iconPlacement", "bottom"}}), std::invalid_argument);
     EXPECT_THROW(gui->set("tab", {{"justify", "spaceBetween"}}), std::invalid_argument);
     EXPECT_EQ(getEngine().getError(), nullptr);
@@ -262,10 +273,9 @@ TEST_F(ImageLibraryTest, PaintsThemeSurfacesWithSvgDocuments) {
     const float pixels = 2.0F * getUi().getBackend().getDensity().x;
     ASSERT_TRUE(getFixture().frameUntil([&] { return getContext().getImageAtScale("icons/square.svg", pixels).isValid(); }));
     frames(2);
-    getUi().getBackend().makeCurrent();
-    const ImTextureID raster = getContext().getTextureReference(getContext().getImageAtScale("icons/square.svg", pixels)).GetTexID();
-    const ImVector<ImDrawCmd>& commands = getGuiDrawList(getUi()).CmdBuffer;
-    EXPECT_TRUE(std::any_of(commands.begin(), commands.end(), [raster](const ImDrawCmd& command) { return command.TexRef._TexID == raster; }));
+    const haylen::graphics::Texture raster = getContext().getImageAtScale("icons/square.svg", pixels);
+    const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+    EXPECT_TRUE(std::ranges::any_of(drawn.nineSlices, [&raster](const haylen::ui::DrawList::NineSlice& slice) { return slice.slice.texture == raster; }));
     EXPECT_GE(getBounds(*gui, "inside").x - getBounds(*gui, "box").x, 8.0F);
     EXPECT_EQ(getFixture().lua("local panel = require('haylen.ui').themeSurface('panel') return panel.vector .. ' ' .. tostring(panel.slice ~= nil) .. ' ' .. string.format('%.2f', panel.scale * panel.slice.texture.width / 100)"), "icons/square.svg true 2.00");
     EXPECT_EQ(getEngine().getError(), nullptr);
@@ -344,7 +354,7 @@ TEST_F(ImageLibraryTest, ShowsTexturesRenderTargetsAndImagesMadeAtRunTime) {
     EXPECT_EQ(getBounds(*gui, "map").getSize(), haylen::math::Vec2(64.0F, 32.0F));
     EXPECT_EQ(getBounds(*gui, "stamp").getSize(), haylen::math::Vec2(10.0F, 6.0F));
     EXPECT_EQ(getBounds(*gui, "badge").getSize(), haylen::math::Vec2(48.0F, 24.0F));
-    EXPECT_TRUE(drawsColor(IM_COL32(255, 255, 255, 255)));
+    EXPECT_TRUE(drawsColor(haylen::math::Color::white()));
 
     haylen::ui::ImageLibrary& library = getUi().getImages();
     EXPECT_EQ(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F).getSize(), haylen::math::Vec2(8.0F, 8.0F));

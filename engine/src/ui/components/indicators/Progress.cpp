@@ -4,11 +4,11 @@
 #include <string>
 #include <utility>
 
-#include <imgui.h>
-
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -29,8 +29,12 @@ math::Vec2 Progress::measureContent(LayoutContext& layout, const Constraints& co
 }
 
 // The label draws twice, cut where the fill ends across the bar: in the ink of the tone over the fill and in the text color over the empty track, so every letter keeps its contrast. The fill grows from the side the UI starts.
-void Progress::render(Context& context, const math::Rect& bounds) {
-    const math::Rect filled = Widgets::progress(context, bounds, value, tone);
+void Progress::render(Context&, const math::Rect&) {}
+
+void Progress::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect filled = Widgets::paintProgress(painter, context, bounds, value, tone);
     const std::string_view shown = context.getText(text);
     if (shown.empty()) {
         return;
@@ -55,9 +59,9 @@ void Progress::render(Context& context, const math::Rect& bounds) {
             continue;
         }
 
-        context.pushClip(part);
-        Typography::drawParagraph(context, Theme::Font::Caption, line, color, shown, Alignment::Center);
-        Context::popClip();
+        painter.pushClip(part);
+        Typography::drawParagraph(painter, context, Theme::Font::Caption, line, color, shown, Alignment::Center);
+        painter.popClip();
     }
 }
 

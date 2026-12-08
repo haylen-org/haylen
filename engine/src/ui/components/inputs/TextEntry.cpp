@@ -6,6 +6,9 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/TextEditor.hpp"
 
 namespace haylen::ui {
@@ -24,7 +27,25 @@ platform::TextInput::Options TextEntry::getInputOptions(platform::TextInput::Key
 
 void TextEntry::drawEntry(Context& context, const math::Rect& bounds, float reserveStart, float reserveEnd, TextEditor::Scrolling* scrolling) {
     const std::string_view hint = context.getText(placeholder);
-    const TextEditor::Result result = TextEditor::draw(context, bounds, value, {.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .scrolling = scrolling});
+    const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
+    const TextEditor::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .scrolling = scrolling};
+    const TextEditor::Result result = TextEditor::update(context, bounds, offset, value, options, look);
+    if (result.fieldChanged) {
+        invalidatePaint();
+    }
+
+    if (result.barChanged) {
+        invalidateHighlight();
+    }
+
+    if (result.selectionChanged) {
+        recordSelection(context);
+    }
+
+    if (result.caretChanged) {
+        recordCaret(context);
+    }
+
     if (result.changed) {
         context.playSound(Theme::Sound::Type);
         context.emit(*this, Changed{.value = value});
@@ -33,6 +54,25 @@ void TextEntry::drawEntry(Context& context, const math::Rect& bounds, float rese
     if (result.submitted) {
         context.emit(*this, Submitted{.value = value});
     }
+}
+
+// The layers of the selection and the caret record again with the paint, so they take the colors of a theme that changed.
+void TextEntry::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    TextEditor::paint(painter, context, look);
+    painter.drawLayer(PaintLayer::Highlight);
+    recordSelection(context);
+    recordCaret(context);
+}
+
+void TextEntry::recordSelection(Context& context) {
+    Painter painter(beginLayer(PaintLayer::Selection));
+    TextEditor::paintSelection(painter, context, look);
+}
+
+void TextEntry::recordCaret(Context& context) {
+    Painter painter(beginLayer(PaintLayer::Caret));
+    TextEditor::paintCaret(painter, context, look);
 }
 
 // A secret field reads one bullet for every character it holds, never the characters.

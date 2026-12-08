@@ -14,6 +14,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -161,7 +162,8 @@ TEST_F(AnchorTest, KeepsWindowsInsideTheSafeAreaOnADeepShadow) {
 
     const float shadow = getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ShadowSize);
     float deepest = 0.0F;
-    for (const haylen::graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
         deepest = std::max(deepest, shape.softness);
     }
 

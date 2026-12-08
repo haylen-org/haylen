@@ -25,6 +25,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaComponentFixture.hpp"
@@ -444,10 +445,10 @@ TEST_F(ComponentTest, MeasuresSplitterChildrenAtTheirShares) {
 TEST_F(ComponentTest, ShowsEveryDigitOfAHugeNumber) {
     mount(R"({"kind": "column", "children": [{"kind": "numberField", "id": "big", "value": 1e80, "max": 1e81, "width": 900}]})");
     frames();
-    const haylen::ui::Backend& backend = getUi().getBackend();
-    const auto found = std::ranges::find_if(backend.getTexts(), [&backend](const haylen::ui::Backend::Text& text) { return backend.getContent(text).starts_with("1000"); });
-    ASSERT_NE(found, backend.getTexts().end());
-    EXPECT_EQ(std::stod(std::string(backend.getContent(*found))), 1e80);
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+    const auto found = std::ranges::find_if(drawn.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content.starts_with("1000"); });
+    ASSERT_NE(found, drawn.texts.end());
+    EXPECT_EQ(std::stod(found->content), 1e80);
 }
 
 // A text area wraps a line longer than its width between its words, and every line draws inside the field.
@@ -455,16 +456,16 @@ TEST_F(ComponentTest, WrapsTheLinesOfATextArea) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": "The tide rose over the harbor wall and the boats drifted toward the lighthouse at dusk."}]})");
     frames();
     const haylen::math::Rect field = getBounds(*gui, "notes");
-    haylen::ui::Backend& backend = getUi().getBackend();
+    const haylen::ui::DrawListPlayer::Drawn painted = test::UiFixture::inspect(getUi());
     bool drawn = false;
-    for (const haylen::ui::Backend::Text& text : backend.getTexts()) {
-        const std::string_view content = backend.getContent(text);
-        if (!content.starts_with("The tide")) {
+    for (const haylen::ui::DrawListPlayer::DrawnText& text : painted.texts) {
+        if (!text.content.starts_with("The tide")) {
             continue;
         }
 
         drawn = true;
-        const std::shared_ptr<const haylen::text::Layout> laid = text.family->layout(content, text.style);
+        ASSERT_NE(text.family, nullptr);
+        const std::shared_ptr<const haylen::text::Layout> laid = text.family->layout(text.content, text.style);
         EXPECT_GT(laid->lines.size(), 2U);
 
         for (const haylen::text::Layout::Line& line : laid->lines) {
@@ -540,7 +541,8 @@ TEST_F(ComponentTest, DrawsAFlatStickWithARaisedKnob) {
     const haylen::ui::Theme& theme = getUi().getTheme();
     int rims = 0;
     int rings = 0;
-    for (const haylen::graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
         rims += shape.borderColor == theme.getColor(haylen::ui::Theme::Color::Accent) && shape.bounds.width == 90.0F ? 1 : 0;
         rings += shape.borderWidth > 0.0F && shape.bounds.width == 110.0F ? 1 : 0;
     }
@@ -882,9 +884,9 @@ TEST_F(ComponentTest, OpensTheListOfAComboAboveTheKeyboard) {
     click(anchor.getCenter());
     frames(2);
 
-    const haylen::ui::Backend& backend = getUi().getBackend();
-    const auto drawn = std::ranges::find_if(backend.getTexts(), [&backend](const haylen::ui::Backend::Text& text) { return backend.getContent(text) == "Large"; });
-    ASSERT_NE(drawn, backend.getTexts().end()) << "The list of the combo does not open.";
+    const haylen::ui::DrawListPlayer::Drawn painted = test::UiFixture::inspect(getUi());
+    const auto drawn = std::ranges::find_if(painted.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Large"; });
+    ASSERT_NE(drawn, painted.texts.end()) << "The list of the combo does not open.";
     EXPECT_LT(drawn->origin.y, anchor.y) << "The list opens below its anchor, under the keyboard.";
 }
 

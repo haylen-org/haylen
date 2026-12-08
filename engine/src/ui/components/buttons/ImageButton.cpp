@@ -4,8 +4,9 @@
 #include <string_view>
 
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -42,21 +43,28 @@ void ImageButton::render(Context& context, const math::Rect& bounds) {
         Widgets::focusItem(context);
     }
 
-    const std::string& releasedImage = state.isHovered() && !hoverImage.empty() ? hoverImage : image;
-    const std::string& path = state.isPressed() && !pressedImage.empty() ? pressedImage : releasedImage;
-    const bool dimmed = state.isHovered() && hoverImage.empty() && !(state.isPressed() && !pressedImage.empty());
-    const math::Color shade = dimmed ? math::Color{tint.r * 0.9F, tint.g * 0.9F, tint.b * 0.9F, tint.a} : tint;
-    const float pressed = state.isPressed() && pressedImage.empty() ? 2.0F : 0.0F;
-    const math::Rect area = bounds.translated({0.0F, pressed});
-    Surfaces::drawImage(context, context.getImage(path, area.getSize()), area, shade);
-
-    if (const std::string_view shown = context.getText(text); !shown.empty()) {
-        Typography::drawAligned(context, Theme::Font::Button, area, context.getColor(Theme::Color::OnAccent), shown, Alignment::Center);
-    }
-
     if (state.clicked) {
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Clicked{});
+    }
+}
+
+// The image and the label over it follow the pointer and the presses, which pick the image, shade it and push it down, so the whole button paints as its highlight.
+void ImageButton::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const InteractionState& state = getInteraction();
+    const bool hovering = state.has(InteractionState::State::Hovered);
+    const bool held = state.has(InteractionState::State::Pressed);
+    const std::string& releasedImage = hovering && !hoverImage.empty() ? hoverImage : image;
+    const std::string& path = held && !pressedImage.empty() ? pressedImage : releasedImage;
+    const bool dimmed = hovering && hoverImage.empty() && !(held && !pressedImage.empty());
+    const math::Color shade = dimmed ? math::Color{tint.r * 0.9F, tint.g * 0.9F, tint.b * 0.9F, tint.a} : tint;
+    const float pressed = held && pressedImage.empty() ? 2.0F : 0.0F;
+    const math::Rect area = paintContext.getBounds().translated({0.0F, pressed});
+    painter.drawImage(context.getImage(path, area.getSize()), area, shade);
+
+    if (const std::string_view shown = context.getText(text); !shown.empty()) {
+        Typography::drawAligned(painter, context, Theme::Font::Button, area, context.getColor(Theme::Color::OnAccent), shown, Alignment::Center);
     }
 }
 

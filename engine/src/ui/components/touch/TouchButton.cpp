@@ -9,6 +9,8 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -41,7 +43,14 @@ void TouchButton::render(Context& context, const math::Rect& bounds) {
         context.addTouchControl(bounds);
     }
 
-    if (touchOnly && context.getInput().getLastDevice() != input::InputDevice::Touch) {
+    // A button that shows only to touch paints nothing while the person plays with another device.
+    const bool shown = !touchOnly || context.getInput().getLastDevice() == input::InputDevice::Touch;
+    if (shown != showing) {
+        showing = shown;
+        invalidatePaint();
+    }
+
+    if (!shown) {
         drawingStopped(context);
         return;
     }
@@ -60,30 +69,41 @@ void TouchButton::render(Context& context, const math::Rect& bounds) {
 
     if (pressed != down) {
         down = pressed;
+        invalidatePaint();
         if (pressed) {
             context.emit(*this, Pressed{});
         } else {
             context.emit(*this, Released{});
         }
     }
+}
 
+// The button sinks while it is pressed, so its whole paint follows the press, which changes only when a finger lands or lifts.
+void TouchButton::paint(PaintContext& paintContext, Painter& painter) {
+    if (!showing) {
+        return;
+    }
+
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const bool pressed = down;
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
     const math::Rect circle{bounds.getCenter().x - radius, bounds.getCenter().y - radius, radius * 2.0F, radius * 2.0F};
     const math::Color fill = context.getColor(pressed ? Theme::Color::Accent : Theme::Color::Overlay).withAlpha(pressed ? 0.8F : 0.45F);
-    Surfaces::draw(context, pressed ? Theme::Surface::TouchButtonPressed : Theme::Surface::TouchButton, circle, fill, context.getColor(Theme::Color::BorderStrong), radius);
+    Surfaces::draw(painter, context, pressed ? Theme::Surface::TouchButtonPressed : Theme::Surface::TouchButton, circle, fill, context.getColor(Theme::Color::BorderStrong), radius);
     const math::Rect content = circle.translated({0.0F, pressed ? 2.0F : 0.0F});
     if (!image.empty()) {
         const float icon = radius;
-        Surfaces::drawImage(context, context.getImage(image, {icon, icon}), {content.getCenter().x - icon * 0.5F, content.getCenter().y - icon * 0.5F, icon, icon});
+        painter.drawImage(context.getImage(image, {icon, icon}), {content.getCenter().x - icon * 0.5F, content.getCenter().y - icon * 0.5F, icon, icon});
     }
 
     if (const std::string_view shown = context.getText(text); !shown.empty()) {
-        drawLabel(context, content, shown);
+        paintLabel(painter, context, content, shown);
     }
 }
 
 // The label keeps a margin inside the ring along the chord at the top and bottom of its line, and a label wider than that draws smaller, down to half its size, and ends with an ellipsis when it still does not fit.
-void TouchButton::drawLabel(Context& context, const math::Rect& circle, std::string_view shown) {
+void TouchButton::paintLabel(Painter& painter, Context& context, const math::Rect& circle, std::string_view shown) {
     const float radius = circle.width * 0.5F;
     const float lineHeight = Typography::getLineHeight(context, Theme::Font::Button);
     const float half = std::min(lineHeight * 0.5F, radius);
@@ -93,7 +113,7 @@ void TouchButton::drawLabel(Context& context, const math::Rect& circle, std::str
     const std::string_view fitted = natural * scale > room ? Typography::elide(context, Theme::Font::Button, shown, room / scale) : shown;
     const float height = lineHeight * scale;
     const math::Rect line{circle.x, std::floor(circle.getCenter().y - height * 0.5F), circle.width, height};
-    Typography::drawParagraph(context, Theme::Font::Button, line, context.getColor(Theme::Color::OnAccent), fitted, Alignment::Center, {}, scale);
+    Typography::drawParagraph(painter, context, Theme::Font::Button, line, context.getColor(Theme::Color::OnAccent), fitted, Alignment::Center, {}, scale);
 }
 
 void TouchButton::drawingStopped(Context& context) {

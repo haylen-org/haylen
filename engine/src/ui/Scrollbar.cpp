@@ -10,6 +10,7 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
@@ -113,27 +114,31 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     return (reversed ? 1.0 - ratio : ratio) * maximum;
 }
 
-void Scrollbar::draw(Context& context, float alpha) const {
-    if (alpha <= 0.0F || thumb.isEmpty()) {
+Scrollbar::Look Scrollbar::getLook(math::Vec2 drawOffset, float alpha) const noexcept {
+    return {.track = track.translated(math::Vec2{} - drawOffset), .thumb = thumb.translated(math::Vec2{} - drawOffset), .active = hovered || held, .alpha = alpha};
+}
+
+void Scrollbar::paintLook(Painter& painter, Context& context, const Look& look) {
+    if (look.alpha <= 0.0F || look.thumb.isEmpty()) {
         return;
     }
 
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * alpha);
-    paint(context, track, thumb, hovered || held);
-    ImGui::PopStyleVar();
+    painter.pushOpacity(look.alpha);
+    paintThumb(painter, context, look.track, look.thumb, look.active);
+    painter.popOpacity();
 }
 
 // The thumb runs in a groove as wide as itself with the same round ends, painted by the image of the track surface or by the track color. A hovered or held thumb takes the hover surface, or the normal one when the theme has no hover image.
-void Scrollbar::paint(Context& context, const math::Rect& groove, const math::Rect& handle, bool active) {
+void Scrollbar::paintThumb(Painter& painter, Context& context, const math::Rect& groove, const math::Rect& handle, bool active) {
     const float radius = std::min(handle.width, handle.height) * 0.5F;
     if (const Theme::Image* image = context.getSurface(Theme::Surface::ScrollbarTrack)) {
-        Surfaces::drawNineSlice(context, *image, groove, context.getColor(Theme::Color::Track));
+        Surfaces::drawNineSlice(painter, context, *image, groove, context.getColor(Theme::Color::Track));
     } else if (const math::Color color = context.getColor(Theme::Color::ScrollbarTrack); color.a > 0.0F) {
-        Surfaces::fill(context, groove, color, radius);
+        Surfaces::fill(painter, groove, color, radius);
     }
 
     const Theme::Surface surface = active && context.getSurface(Theme::Surface::ScrollbarHover) != nullptr ? Theme::Surface::ScrollbarHover : Theme::Surface::Scrollbar;
-    Surfaces::draw(context, surface, handle, context.getColor(active ? Theme::Color::ScrollbarHover : Theme::Color::Scrollbar), std::nullopt, radius);
+    Surfaces::draw(painter, context, surface, handle, context.getColor(active ? Theme::Color::ScrollbarHover : Theme::Color::Scrollbar), std::nullopt, radius);
 }
 
 } // namespace haylen::ui

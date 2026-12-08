@@ -26,7 +26,7 @@ class Surfaced : public Linear {
     [[nodiscard]] bool clipsChildren() const noexcept override {
         return true;
     }
-    void paint(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

@@ -35,6 +35,10 @@ class Scroll final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+
+    // The bar paints over the content as the highlight of the node, so a bar that moves with the content or lights under the pointer records nothing else.
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void saveKeptState(NodeStateStore::State& state) const override {
         state.scrollOffset = scroller.getOffset();
     }
@@ -101,6 +105,7 @@ class Scroll final : public Component {
     std::vector<float> points;
     std::optional<Request> request;
     Scrollbar scrollbar;
+    Scrollbar::Look barLook{.alpha = 0.0F};
 };
 
 } // namespace haylen::ui

@@ -28,6 +28,7 @@ class Avatar final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // Takes the first letter of the first two words.

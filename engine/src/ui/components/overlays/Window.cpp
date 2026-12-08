@@ -13,6 +13,9 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -110,14 +113,10 @@ void Window::render(Context& context, const math::Rect&) {
     ImGui::PopStyleVar(2);
 
     if (shown) {
+        // The paint of the window plays inside its own window under its children, and what its painter places after them plays over them.
         context.pushPlainReshape();
+        playPaint(context, true);
         const math::Rect frame{placed.x, placed.y, size.x, size.y};
-
-        // An image of the title bar caps the window, so the body starts behind the middle of the bar and no corner of it shows around the ends of the bar.
-        const float cap = context.getSurface(Theme::Surface::TitleBar) != nullptr ? std::min(header * 0.5F, frame.height) : 0.0F;
-        const math::Rect body{frame.x, frame.y + cap, frame.width, frame.height - cap};
-        Surfaces::drawShadow(context, frame, context.getMetric(Theme::Metric::PanelRadius), kShadowLift);
-        Surfaces::draw(context, Theme::Surface::Window, body, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), context.getMetric(Theme::Metric::PanelRadius));
         drawTitle(context, {frame.x, frame.y, frame.width, header});
 
         // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
@@ -129,51 +128,91 @@ void Window::render(Context& context, const math::Rect&) {
             close(context);
         }
 
+        playPaint(context, false);
         context.popReshape();
     }
 
     ImGui::End();
 }
 
-// The close button stands at the end of the bar inside the padding of the image of the title bar, so it keeps clear of the rounded end of the bar.
-void Window::drawTitle(Context& context, const math::Rect& bar) {
-    const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    const math::Insets barPadding = Surfaces::getPadding(context, Theme::Surface::TitleBar);
-    const math::Rect inside = bar.inset(barPadding);
-    const float side = closable ? inside.height : 0.0F;
-    const float end = closable ? side + barPadding.right : 0.0F;
-    const math::Rect grip = context.mirror({bar.x, bar.y, bar.width - end, bar.height}, bar);
+// An image of the title bar caps the window, so the body starts behind the middle of the bar and no corner of it shows around the ends of the bar.
+void Window::paint(PaintContext& paintContext, Painter& painter) {
+    if (!open) {
+        return;
+    }
 
-    // An image of the title bar covers the whole bar, and the flat bar fills the top of the window inside its border, with its top corners parallel to the corners of the window.
+    Context& context = paintContext.getContext();
+    const math::Rect& frame = paintContext.getBounds();
+    const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
+    const float radius = context.getMetric(Theme::Metric::PanelRadius);
+    const float cap = context.getSurface(Theme::Surface::TitleBar) != nullptr ? std::min(header * 0.5F, frame.height) : 0.0F;
+    const math::Rect body{frame.x, frame.y + cap, frame.width, frame.height - cap};
+    Surfaces::drawShadow(painter, context, frame, radius, kShadowLift);
+    Surfaces::draw(painter, context, Theme::Surface::Window, body, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), radius);
+    paintTitle(painter, context, {frame.x, frame.y, frame.width, header});
+}
+
+// The close button follows the pointer over the bar, and a theme without an image of it gets a cross on a fill that shows under the pointer.
+void Window::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    if (!open || !closable) {
+        return;
+    }
+
+    Context& context = paintContext.getContext();
+    const math::Rect& frame = paintContext.getBounds();
+    const math::Rect cross = getCloseArea(context, {frame.x, frame.y, frame.width, context.getMetric(Theme::Metric::WindowTitleHeight)});
+    if (Widgets::closeImage(painter, context, cross, closeState)) {
+        return;
+    }
+
+    const bool hovering = closeState.has(InteractionState::State::Hovered);
+    if (hovering) {
+        Surfaces::fill(painter, cross, context.getColor(Theme::Color::Hover), context.getMetric(Theme::Metric::ControlRadius));
+    }
+
+    Widgets::cross(painter, cross.getCenter(), cross.width * 0.2F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(hovering ? Theme::Color::DangerText : Theme::Color::TextMuted));
+}
+
+// The close button stands at the end of the bar inside the padding of the image of the title bar, so it keeps clear of the rounded end of the bar.
+math::Rect Window::getCloseArea(Context& context, const math::Rect& bar) const {
+    const math::Rect inside = bar.inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
+    const float side = closable ? inside.height : 0.0F;
+    return context.mirror({inside.getRight() - side, inside.y, side, side}, bar).expanded(-side * 0.15F);
+}
+
+math::Rect Window::getGrip(Context& context, const math::Rect& bar) const {
+    const math::Insets barPadding = Surfaces::getPadding(context, Theme::Surface::TitleBar);
+    const float end = closable ? bar.inset(barPadding).height + barPadding.right : 0.0F;
+    return context.mirror({bar.x, bar.y, bar.width - end, bar.height}, bar);
+}
+
+// An image of the title bar covers the whole bar, and the flat bar fills the top of the window inside its border, with its top corners parallel to the corners of the window. The close button, which follows the pointer, lies over the bar.
+void Window::paintTitle(Painter& painter, Context& context, const math::Rect& bar) const {
     if (const Theme::Image* image = context.getSurface(Theme::Surface::TitleBar)) {
-        Surfaces::drawNineSlice(context, *image, bar, context.getColor(Theme::Color::Raised));
+        Surfaces::drawNineSlice(painter, context, *image, bar, context.getColor(Theme::Color::Raised));
     } else {
         const float border = context.getMetric(Theme::Metric::BorderWidth);
         const math::Rect fill = math::Rect::fromMinMax({bar.x + border, bar.y + border}, {bar.getRight() - border, bar.getBottom()});
-        Surfaces::fill(context, fill, context.getColor(Theme::Color::Raised), Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), border), ImDrawFlags_RoundTop);
-        Widgets::line(context, {bar.x, bar.getBottom()}, {bar.getRight(), bar.getBottom()}, border, context.getColor(Theme::Color::Border));
+        Surfaces::fill(painter, fill, context.getColor(Theme::Color::Raised), Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), border), ImDrawFlags_RoundTop);
+        Widgets::line(painter, {bar.x, bar.getBottom()}, {bar.getRight(), bar.getBottom()}, border, context.getColor(Theme::Color::Border));
     }
 
-    const math::Rect text = grip.inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
+    const math::Rect text = getGrip(context, bar).inset(Surfaces::getPadding(context, Theme::Surface::TitleBar));
     const float inset = context.getMetric(Theme::Metric::ControlPaddingX);
-    Typography::drawAligned(context, Theme::Font::Button, {text.x + inset, text.y, std::max(0.0F, text.width - inset * 2.0F), text.height}, context.getColor(Theme::Color::Text), context.getText(title), Alignment::Start);
+    Typography::drawAligned(painter, context, Theme::Font::Button, {text.x + inset, text.y, std::max(0.0F, text.width - inset * 2.0F), text.height}, context.getColor(Theme::Color::Text), context.getText(title), Alignment::Start);
+    painter.drawLayer(PaintLayer::Highlight);
+}
 
+void Window::drawTitle(Context& context, const math::Rect& bar) {
     if (closable) {
-        const math::Rect cross = context.mirror({inside.getRight() - side, inside.y, side, side}, bar).expanded(-side * 0.15F);
-        const Widgets::Interaction state = Widgets::interact(context, cross, radius, "##close");
-        if (!Widgets::closeImage(context, cross, state)) {
-            if (state.isHovered()) {
-                Surfaces::fill(context, cross, context.getColor(Theme::Color::Hover), radius);
-            }
-
-            Widgets::cross(context, cross.getCenter(), cross.width * 0.2F, context.getMetric(Theme::Metric::StrokeWidth), context.getColor(state.isHovered() ? Theme::Color::DangerText : Theme::Color::TextMuted));
-        }
-
+        const Widgets::Interaction state = Widgets::interact(context, getCloseArea(context, bar), context.getMetric(Theme::Metric::ControlRadius), "##close");
+        closeState = state.state;
         if (state.clicked) {
             close(context);
         }
     }
 
+    const math::Rect grip = getGrip(context, bar);
     if (!movable) {
         return;
     }
@@ -197,6 +236,7 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
 
 void Window::close(Context& context) {
     open = false;
+    invalidatePaint();
     context.emit(*this, Closed{});
 }
 

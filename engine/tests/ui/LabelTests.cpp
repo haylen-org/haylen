@@ -141,10 +141,10 @@ TEST_F(LabelTest, WrapsTheLabelsOfChoicesAndButtons) {
         EXPECT_LE(getBounds(*gui, id).width, 420.0F) << id;
     }
 
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn frame = inspect(getUi());
     int whole = 0;
-    for (const Backend::Text& drawn : backend.getTexts()) {
-        whole += backend.getContent(drawn) == text ? 1 : 0;
+    for (const DrawListPlayer::DrawnText& drawn : frame.texts) {
+        whole += drawn.content == text ? 1 : 0;
     }
 
     EXPECT_EQ(whole, 4);
@@ -160,18 +160,34 @@ TEST_F(LabelTest, KeepsTheLettersOfCodeAndNamesApart) {
     ]})");
     // clang-format on
     frames(2);
-    Backend& backend = getUi().getBackend();
-    const std::span<const Backend::Text> texts = backend.getTexts();
+    const DrawListPlayer::Drawn frame = inspect(getUi());
+    const std::vector<DrawListPlayer::DrawnText>& texts = frame.texts;
     ASSERT_EQ(texts.size(), 3U);
     std::vector<std::size_t> glyphs;
-    for (const Backend::Text& drawn : texts) {
-        glyphs.push_back(drawn.family->layout(backend.getContent(drawn), drawn.style)->glyphs.size());
+    for (const DrawListPlayer::DrawnText& drawn : texts) {
+        ASSERT_NE(drawn.family, nullptr);
+        glyphs.push_back(drawn.family->layout(drawn.content, drawn.style)->glyphs.size());
     }
 
     EXPECT_LT(glyphs[0], 3U);
     EXPECT_EQ(glyphs[1], 3U);
     EXPECT_EQ(glyphs[2], 3U);
     EXPECT_FALSE(texts[1].style.ligatures);
+}
+
+// A label at a place between whole units keeps that place in its draw list, which may replay at any offset and scale, and its text snaps to the pixels of the screen as it draws, so its strokes stay as crisp as those of a label on whole units.
+TEST_F(LabelTest, SnapsItsTextToThePixelsOfTheScreenWhereverItSits) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 10.4, "children": [
+        {"kind": "label", "id": "title", "text": "Bag"}
+    ]})");
+    // clang-format on
+    frames(2);
+    const DrawListPlayer::Drawn frame = inspect(getUi());
+    ASSERT_EQ(frame.texts.size(), 1U);
+    const DrawListPlayer::DrawnText& drawn = frame.texts.front();
+    EXPECT_TRUE(drawn.style.pixelSnap);
+    EXPECT_NEAR(drawn.origin.x, getBounds(*gui, "title").x, 0.001F);
 }
 
 } // namespace haylen::ui

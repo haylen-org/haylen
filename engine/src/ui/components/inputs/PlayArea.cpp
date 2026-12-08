@@ -7,7 +7,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
-#include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -33,20 +34,22 @@ void PlayArea::render(Context& context, const math::Rect& bounds) {
         Widgets::focusItem(context);
     }
 
-    if (radius > 0.0F) {
-        drawCorners(context, bounds);
-    }
-
-    Widgets::drawFocusRing(context, bounds, itemId, radius);
+    Widgets::showFocusRing(context, bounds, itemId, radius);
 }
 
 // A border as wide as the radius runs around the area with its inner edge on the rounded corners of the area, clipped to the area, so it covers the corners of the game and nothing past the edges.
-void PlayArea::drawCorners(Context& context, const math::Rect& bounds) const {
-    const float corner = std::min(radius, std::min(bounds.width, bounds.height) * 0.5F);
+void PlayArea::paint(PaintContext& paintContext, Painter& painter) {
+    if (radius <= 0.0F) {
+        return;
+    }
+
+    const math::Rect& area = paintContext.getBounds();
+    const float corner = std::min(radius, std::min(area.width, area.height) * 0.5F);
     const float reach = corner * 2.0F;
-    context.pushClip(bounds);
-    Surfaces::drawShape(context, {.bounds = bounds.inset(math::Insets::uniform(-corner)), .radii = {reach, reach, reach, reach}, .color = math::Color::transparent(), .borderWidth = corner, .borderColor = cornerColor.value_or(context.getColor(Theme::Color::Background))});
-    Context::popClip();
+    const math::Color color = cornerColor.value_or(paintContext.getContext().getColor(Theme::Color::Background));
+    painter.pushClip(area);
+    painter.drawShape({.bounds = area.inset(math::Insets::uniform(-corner)), .radii = {reach, reach, reach, reach}, .color = math::Color::transparent(), .borderWidth = corner, .borderColor = color});
+    painter.popClip();
 }
 
 bool PlayArea::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

@@ -26,6 +26,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Scrollbar.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::lua::ui {
 
@@ -88,7 +90,10 @@ void ImGuiBinding::paintBars(lua_State* L, bool visible) {
         const float start = groove.Min[along] + progress * (length - thumb);
         const haylen::math::Rect handle = axis == ImGuiAxis_X ? haylen::math::Rect{start, groove.Min.y, thumb, groove.GetHeight()} : haylen::math::Rect{groove.Min.x, start, groove.GetWidth(), thumb};
         const ImGuiID id = ImGui::GetWindowScrollbarID(&window, axis);
-        haylen::ui::Scrollbar::paint(context, haylen::ui::ImGuiConverter::toRect(groove), handle, state.HoveredId == id || state.ActiveId == id);
+        haylen::ui::DrawList& list = context.getFrameDrawList();
+        haylen::ui::Painter painter(list);
+        haylen::ui::Scrollbar::paintThumb(painter, context, haylen::ui::ImGuiConverter::toRect(groove), handle, state.HoveredId == id || state.ActiveId == id);
+        context.play(list);
     }
 
     window.DrawList->PopClipRect();

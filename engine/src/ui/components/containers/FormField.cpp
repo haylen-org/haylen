@@ -6,6 +6,8 @@
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -68,7 +70,14 @@ void FormField::arrangeContent(LayoutContext& layout, const math::Rect& bounds) 
     noteHeight = note.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, note, bounds.width).y;
 }
 
-void FormField::render(Context& context, const math::Rect& bounds) {
+void FormField::render(Context& context, const math::Rect&) {
+    drawChildren(context);
+}
+
+// The label paints above the control and the note below it, around the place of the children.
+void FormField::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     if (!label.isEmpty()) {
         std::string& labelText = context.getFrameText();
         labelText.append(context.getText(label));
@@ -76,13 +85,13 @@ void FormField::render(Context& context, const math::Rect& bounds) {
             labelText.append(" *");
         }
 
-        Typography::drawAligned(context, Theme::Font::Caption, {bounds.x, bounds.y, bounds.width, Typography::getLineHeight(context, Theme::Font::Caption)}, context.getColor(Theme::Color::TextMuted), labelText, Alignment::Start);
+        Typography::drawAligned(painter, context, Theme::Font::Caption, {bounds.x, bounds.y, bounds.width, Typography::getLineHeight(context, Theme::Font::Caption)}, context.getColor(Theme::Color::TextMuted), labelText, Alignment::Start);
     }
 
-    drawChildren(context);
+    painter.drawChildren();
 
     if (const std::string_view note = getNoteText(context); !note.empty()) {
-        Typography::drawParagraph(context, Theme::Font::Caption, {bounds.x, bounds.y + noteTop, bounds.width, noteHeight}, context.getColor(error.isEmpty() ? Theme::Color::TextMuted : Theme::Color::DangerText), note, Alignment::Start);
+        Typography::drawParagraph(painter, context, Theme::Font::Caption, {bounds.x, bounds.y + noteTop, bounds.width, noteHeight}, context.getColor(error.isEmpty() ? Theme::Color::TextMuted : Theme::Color::DangerText), note, Alignment::Start);
     }
 }
 

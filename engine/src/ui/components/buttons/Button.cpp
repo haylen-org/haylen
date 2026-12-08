@@ -11,7 +11,7 @@ void Button::describe(KindBuilder<Button>& builder) {
 }
 
 void Button::render(Context& context, const math::Rect& bounds) {
-    if (drawButton(context, bounds, checked)) {
+    if (pressButton(context, bounds)) {
         context.emit(*this, Clicked{});
     }
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <set>
 #include <string>
@@ -10,6 +11,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -45,16 +47,20 @@ class Accordion final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void saveKeptState(NodeStateStore::State& state) const override {
         state.expanded = expanded;
     }
     void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
-    // Where the header of an item lies from the top of the accordion, and whether the layout placed its section under it.
+    // Where the header of an item lies from the top of the accordion, whether the layout placed its section under it, and the state and the corners of its background.
     struct Row {
         float top = 0.0F;
         bool open = false;
+        InteractionState state{};
+        std::array<float, 4> radii{};
     };
 
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);

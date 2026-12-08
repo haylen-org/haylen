@@ -29,6 +29,7 @@
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -106,33 +107,20 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         click(point * getUi().getBackend().getScale());
     }
 
-    // The box of the vertices ImGui drew and the shapes the UI drew in a color inside an area in the last frame.
+    // The box of the shapes the UI drew in a color inside an area in the last frame.
     [[nodiscard]] std::optional<haylen::math::Rect> findDrawn(std::uint32_t color, const haylen::math::Rect& area) {
         haylen::math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
         haylen::math::Vec2 high{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
         bool found = false;
         const haylen::math::Rect reach = area.expanded(1.0F);
-        // clang-format off
-        const auto add = [&](haylen::math::Vec2 from, haylen::math::Vec2 to) {
-            low = haylen::math::Vec2::min(low, from);
-            high = haylen::math::Vec2::max(high, to);
-            found = true;
-        };
-        // clang-format on
-        for (const ImDrawList* list : getDrawData(getUi()).CmdLists) {
-            for (const ImDrawVert& vertex : list->VtxBuffer) {
-                const haylen::math::Vec2 point{vertex.pos.x, vertex.pos.y};
-                if ((vertex.col & 0x00FFFFFFU) == color && (vertex.col >> 24U) != 0 && reach.contains(point)) {
-                    add(point, point);
-                }
-            }
-        }
-
-        for (const haylen::graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
             const std::uint32_t packed = shape.color.toRgba8();
             const haylen::math::Rect inside = shape.bounds.intersection(reach);
             if ((packed & 0x00FFFFFFU) == color && (packed >> 24U) != 0 && inside.width > 0.0F && inside.height > 0.0F) {
-                add(inside.getMin(), inside.getMax());
+                low = haylen::math::Vec2::min(low, inside.getMin());
+                high = haylen::math::Vec2::max(high, inside.getMax());
+                found = true;
             }
         }
 
@@ -200,16 +188,13 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
 
     // The clip of the text a field draws, which is where its text may show.
     [[nodiscard]] haylen::math::Rect findTextClip(const haylen::math::Rect& field) {
-        for (const ImDrawList* list : getDrawData(getUi()).CmdLists) {
-            for (const ImDrawCmd& command : list->CmdBuffer) {
-                const haylen::math::Rect clip = haylen::math::Rect::fromMinMax({command.ClipRect.x, command.ClipRect.y}, {command.ClipRect.z, command.ClipRect.w});
-                if (command.UserCallback != nullptr && command.UserCallback != ImGui::GetPlatformIO().DrawCallback_ResetRenderState && field.contains(clip)) {
-                    return clip;
-                }
-            }
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        const auto clip = std::ranges::find_if(drawn.clips, [&field](const haylen::math::Rect& candidate) { return field.contains(candidate); });
+        if (clip == drawn.clips.end()) {
+            throw std::logic_error("The field drew no text.");
         }
 
-        throw std::logic_error("The field drew no text.");
+        return *clip;
     }
 };
 
@@ -454,16 +439,17 @@ TEST_F(ScrollbarTest, FadesTheTextOfATextAreaWhereItContinues) {
     frames(2);
     const haylen::math::Rect field = getBounds(*gui, "notes");
     const haylen::math::Rect clip = findTextClip(field);
-    ASSERT_EQ(getUi().getBackend().getFades().size(), 1U);
-    const haylen::ui::Backend::Fade below = getUi().getBackend().getFades().front();
-    EXPECT_EQ(below.area, clip);
-    EXPECT_EQ(below.edges.top, 0.0F);
-    EXPECT_EQ(below.edges.bottom, 1.0F);
+    const std::vector<haylen::ui::DrawListPlayer::DrawnFade> before = inspect(getUi()).fades;
+    ASSERT_EQ(before.size(), 1U);
+    EXPECT_EQ(before.front().area, clip);
+    EXPECT_EQ(before.front().edges.top, 0.0F);
+    EXPECT_EQ(before.front().edges.bottom, 1.0F);
 
     wheel(field.getCenter(), -40.0F);
     frames(60);
-    ASSERT_EQ(getUi().getBackend().getFades().size(), 1U);
-    EXPECT_EQ(getUi().getBackend().getFades().front().edges.top, 1.0F);
+    const std::vector<haylen::ui::DrawListPlayer::DrawnFade> after = inspect(getUi()).fades;
+    ASSERT_EQ(after.size(), 1U);
+    EXPECT_EQ(after.front().edges.top, 1.0F);
 }
 
 // A text area has no motion of its own, so the momentum that the system adds to a trackpad once its fingers left keeps scrolling its text.

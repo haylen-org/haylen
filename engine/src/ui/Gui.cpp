@@ -437,12 +437,9 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
 
     const math::Rect placed = root->getArrangedRect();
     const Transform faded{.opacity = opacity};
-    const int firstVertex = ImGui::GetCurrentWindow()->DrawList->VtxBuffer.Size;
-    const int firstWindow = GImGui->WindowsActiveCount;
     context.pushReshape(faded, placed.getCenter());
     root->draw(context);
     context.popReshape();
-    Component::reshapeSince(firstVertex, firstWindow, faded, placed.getCenter());
     root->noticeStoppedDrawing(context);
 }
 

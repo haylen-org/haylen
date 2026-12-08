@@ -27,9 +27,9 @@ class SmoothEdgeTest : public ::testing::Test, public test::UiFixture {
   protected:
     // The last shape of the frame that matches, or nothing.
     template <typename Match> [[nodiscard]] std::optional<graphics2d::Shape> findShape(Match&& match) {
-        const std::span<const graphics2d::Shape> shapes = getUi().getBackend().getShapes();
-        const auto found = std::find_if(shapes.rbegin(), shapes.rend(), match);
-        return found != shapes.rend() ? std::optional(*found) : std::nullopt;
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        const auto found = std::find_if(drawn.shapes.rbegin(), drawn.shapes.rend(), match);
+        return found != drawn.shapes.rend() ? std::optional(*found) : std::nullopt;
     }
 
     [[nodiscard]] math::Color getColor(Theme::Color role) {
@@ -51,14 +51,8 @@ TEST_F(SmoothEdgeTest, ClipsTheFocusRingOfAScaledControlAroundItsShape) {
     const math::Color focus = getColor(Theme::Color::Focus);
     const std::optional<graphics2d::Shape> ring = findShape([&focus](const graphics2d::Shape& shape) { return shape.borderColor == focus; });
     ASSERT_TRUE(ring.has_value());
-    bool clippedAround = false;
-    for (const ImDrawList* list : getDrawData(getUi()).CmdLists) {
-        for (const ImDrawCmd& command : list->CmdBuffer) {
-            const math::Rect clip = math::Rect::fromMinMax({command.ClipRect.x, command.ClipRect.y}, {command.ClipRect.z, command.ClipRect.w});
-            clippedAround = clippedAround || (command.UserCallback != nullptr && clip.contains(ring->bounds));
-        }
-    }
-
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    const bool clippedAround = std::ranges::any_of(drawn.clips, [&ring](const math::Rect& clip) { return clip.contains(ring->bounds); });
     EXPECT_TRUE(clippedAround);
 }
 
@@ -168,7 +162,7 @@ TEST_F(SmoothEdgeTest, DrawsTheCurvesOfControlsAsShapes) {
     // clang-format on
     frames(2);
     EXPECT_EQ(getEngine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().getStats().vertices, 0U);
-    EXPECT_GE(getUi().getBackend().getShapes().size(), 25U);
+    EXPECT_GE(inspect(getUi()).shapes.size(), 25U);
 }
 
 // A surface fills and borders one shape, so its border follows its corners on the same edge, without a seam between the fill and the border.

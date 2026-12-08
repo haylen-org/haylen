@@ -8,6 +8,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
@@ -55,6 +56,11 @@ class Window final : public Linear {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect&) override;
     void render(Context& context, const math::Rect&) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
+    [[nodiscard]] bool playsOwnPaint() const noexcept override {
+        return true;
+    }
 
   private:
     // A window floats above the interface, so its shadow is larger and darker than the shadow of a card.
@@ -64,7 +70,10 @@ class Window final : public Linear {
     static constexpr std::size_t kNameSize = 24;
 
     [[nodiscard]] math::Vec2 getSize(LayoutContext& layout);
+    [[nodiscard]] math::Rect getCloseArea(Context& context, const math::Rect& bar) const;
+    [[nodiscard]] math::Rect getGrip(Context& context, const math::Rect& bar) const;
     void drawTitle(Context& context, const math::Rect& bar);
+    void paintTitle(Painter& painter, Context& context, const math::Rect& bar) const;
     void close(Context& context);
 
     TextValue title;
@@ -76,6 +85,9 @@ class Window final : public Linear {
     std::optional<math::Vec2> position;
     std::optional<math::Vec2> designPosition;
     bool dragging = false;
+
+    // The state of the pointer over the close button when the window last drew, which its highlight paints.
+    InteractionState closeState;
 
     // Whether a forced pass of the layout reached the window since it last laid its children out, which it does while it renders.
     bool forcedLayout = false;

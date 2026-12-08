@@ -41,6 +41,8 @@
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 #include "haylen/ui/layout/LayoutCache.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
 
 namespace haylen::ui {
 
@@ -48,6 +50,8 @@ class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
 class LayoutContext;
+class PaintContext;
+class Painter;
 
 // A node of a retained tree. Its kind describes its properties, which arrive as JSON or Lua tables and which the inspector and tweens reach by name. The layout measures the node under the constraints its parent gives it and arranges it in a rectangle, both answered from a cache the node keeps until something in it changes, and the node then draws in that rectangle and reports its events on its own. Sizes are in design units.
 class Component {
@@ -324,6 +328,17 @@ class Component {
         pendingInteraction.set(state, true);
     }
 
+    // Folds the state of a part of the node into what decides its highlight, such as the hovered arrow of a stepper, so a change of the state of any part records the highlight again.
+    void addPartState(ImGuiID item, const InteractionState& state) noexcept;
+
+    // Keeps the focus ring the node shows this frame around an item, in UI coordinates, with the corner radius of the item and whether the clip of its window cuts it, which the node paints into its focus layer once it moves or changes.
+    void setFocusRing(const math::Rect& ring, float radius, bool clipped) noexcept;
+
+    // A kind whose paint follows the pointer and the presses, such as a link whose label changes color under the pointer, records its whole paint again when they change.
+    [[nodiscard]] virtual bool isPaintInteractive() const noexcept {
+        return false;
+    }
+
     // What changed in the node since its GUI last drew it.
     [[nodiscard]] Invalidation getInvalidation() const noexcept {
         return invalidation;
@@ -368,6 +383,19 @@ class Component {
     // The rectangle the component was last drawn in, in UI coordinates.
     [[nodiscard]] const math::Rect& getBounds() const noexcept {
         return drawnBounds;
+    }
+
+    // What the node paints, in the coordinates of its layout, and how many times it recorded it, which a frame that paints what the frame before painted leaves as it is.
+    [[nodiscard]] const DrawList& getPaint() const noexcept {
+        return paintStore->content;
+    }
+    [[nodiscard]] std::uint64_t getPaintRecords() const noexcept {
+        return paintRecords;
+    }
+
+    // What a layer of the node paints, such as the caret of a field, which is empty for a node that never painted the layer.
+    [[nodiscard]] const DrawList& getLayer(PaintLayer layer) const noexcept {
+        return paintStore->layers[static_cast<std::size_t>(layer)];
     }
 
     // The rectangle the layout last arranged the node in without its margin, and the one its parent gave it with the margin, in the coordinates of the layout, which scrolls move away from when they draw.
@@ -422,14 +450,8 @@ class Component {
     }
     void setListening(Notice notice, bool value) noexcept;
 
-    // Reshapes the vertices that the window being drawn took since the vertex count, and every child window that began inside it since the window count, such as scroll areas, or the GUIs behind a sheet.
-    static void reshapeSince(int firstVertex, int firstWindow, const Transform& shape, math::Vec2 center);
-
   protected:
     Component() = default;
-
-    // Scales the vertices drawn into the list since the first one around the center and multiplies their colors by the tint and the opacity, and scales the clip rectangles of its commands too for the list of a child window, which the node drew whole.
-    static void reshape(ImDrawList& list, int firstVertex, const Transform& shape, math::Vec2 center, bool clips);
 
     [[nodiscard]] virtual Alignment getDefaultAlignment() const noexcept {
         return Alignment::Stretch;
@@ -455,11 +477,34 @@ class Component {
     // Places the children of the node inside its bounds, which leave its margin out. A leaf has nothing to place.
     virtual void arrangeContent(LayoutContext&, const math::Rect&) {}
 
-    // Draws the node in the bounds it was arranged in, with `drawChildren` where its children go, and measures nothing.
+    // Runs the items of the node in the bounds it was arranged in, which take the pointer, the keyboard and the focus, with `drawChildren` where its children go, and measures and paints nothing.
     virtual void render(Context& context, const math::Rect& bounds) = 0;
 
     // Draws the children of the flow in the order of their z-index, and in their order among siblings of the same z-index.
     void drawChildren(Context& context);
+
+    // Records what the node paints into its draw list in the bounds of the paint context, which its children draw over unless the painter places them. The node records again only in a frame its paint changed, such as a property, its layout, the theme or a call of `invalidatePaint`.
+    virtual void paint(PaintContext&, Painter&) {}
+
+    // Records what the node paints under its paint that follows the pointer and the presses on the node and its parts, such as the fill of a hovered button, which the node records again alone when they change, so a hover records no text.
+    virtual void paintHighlight(PaintContext&, Painter&) {}
+
+    // Records the paint, or the highlight, again at the end of the frame, for a change its properties do not tell, such as a knob that slides or a spinner that turns.
+    void invalidatePaint() noexcept {
+        paintDirty = true;
+    }
+    void invalidateHighlight() noexcept {
+        highlightDirty = true;
+    }
+
+    // Clears a layer of the node, such as the caret of a field, and returns it for a painter that records it again, which the node replays where its paint places the layer.
+    [[nodiscard]] DrawList& beginLayer(PaintLayer layer);
+
+    // A node that begins a window of its own, such as a dialog, replays its paint itself inside that window with `playPaint`, under its children and then over them, once it placed itself.
+    [[nodiscard]] virtual bool playsOwnPaint() const noexcept {
+        return false;
+    }
+    void playPaint(Context& context, bool beforeChildren);
 
     // Tells the layout where the first baseline of the text of the node lies, from the top of the size `measureContent` returns.
     void reportBaseline(float value) noexcept {
@@ -585,8 +630,15 @@ class Component {
     void reportFocus(Context& context, FocusNavigator::Notice notice);
     void drawTooltip(Context& context, const math::Rect& bounds);
 
-    void renderReshaped(Context& context, const math::Rect& bounds);
+    void renderPainted(Context& context, const math::Rect& bounds);
     void noticeStoppedDrawing(Context& context);
+    void recordPaint(Context& context);
+    [[nodiscard]] math::Rect getPaintArea() const noexcept;
+    [[nodiscard]] bool isRepaintDue(const Context& context) const noexcept;
+    void recordFocusRing(Context& context, bool repainting);
+
+    // The states that only the highlight and the focus ring of a node show.
+    [[nodiscard]] static InteractionState getSteadyState(InteractionState state) noexcept;
     void requestFocus(Context& context);
     void commitInteraction(Context& context, std::size_t firstTarget);
 
@@ -623,6 +675,42 @@ class Component {
     Invalidation invalidation;
     InteractionState interaction;
     InteractionState pendingInteraction;
+
+    // The focus ring of the node in the coordinates of its layout.
+    struct FocusRing {
+        math::Rect bounds;
+        float radius = 0.0F;
+        bool clipped = false;
+
+        friend bool operator==(const FocusRing&, const FocusRing&) = default;
+    };
+
+    static constexpr std::size_t kPaintLayerCount = 4;
+    static constexpr std::uint64_t kSignaturePrime = 1099511628211U;
+
+    // What the node paints and its layers, which the frame that replays them keeps alive, so a node that goes away before the frame renders, such as one whose GUI a script unmounts while it draws, leaves its paint to that frame.
+    struct PaintStore {
+        DrawList content;
+        std::array<DrawList, kPaintLayerCount> layers;
+    };
+
+    std::shared_ptr<PaintStore> paintStore = std::make_shared<PaintStore>();
+
+    // The rectangle in the coordinates of the layout that the paint of the node records in, which starts at the place of its layout and takes the size the node drew in, and the paint revision of the context it recorded at.
+    math::Rect paintBounds;
+    std::uint64_t paintRevision = 0;
+    std::uint64_t paintRecords = 0;
+
+    // The magnitude of the scale of the transforms the node last drew at and of those it recorded its paint at, which its pictures rasterize for when they read it.
+    math::Vec2 drawnScale{1.0F, 1.0F};
+    math::Vec2 paintedScale{1.0F, 1.0F};
+    bool paintReadsScale = false;
+    std::uint64_t partSignature = 0;
+    std::uint64_t pendingPartSignature = 0;
+    std::optional<FocusRing> focusRing;
+    std::optional<FocusRing> pendingFocusRing;
+    bool paintDirty = true;
+    bool highlightDirty = true;
 
     // The place of the node in the template of a collection cell.
     int identity = -1;

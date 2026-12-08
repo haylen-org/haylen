@@ -3,8 +3,9 @@
 #include <algorithm>
 
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
@@ -23,14 +24,18 @@ math::Vec2 Image::measureContent(LayoutContext& layout, const Constraints&) {
     return context.getImageSize(image) * scale;
 }
 
-void Image::render(Context& context, const math::Rect& bounds) {
+void Image::render(Context&, const math::Rect&) {}
+
+void Image::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const math::Vec2 natural = context.getImageSize(image);
     if (natural.x <= 0.0F || natural.y <= 0.0F || bounds.width <= 0.0F || bounds.height <= 0.0F) {
         return;
     }
 
     if (fit == Fit::Fill) {
-        Surfaces::drawImage(context, context.getImage(image, bounds.getSize()), bounds, tint, {}, radius);
+        painter.drawImage(context.getImage(image, bounds.getSize()), bounds, tint, {}, radius);
         return;
     }
 
@@ -39,7 +44,7 @@ void Image::render(Context& context, const math::Rect& bounds) {
     const math::Vec2 shown = natural * factor;
     const graphics::Texture texture = context.getImage(image, shown);
     if (fit == Fit::Contain) {
-        Surfaces::drawImage(context, texture, {bounds.getCenter().x - shown.x * 0.5F, bounds.getCenter().y - shown.y * 0.5F, shown.x, shown.y}, tint, {}, radius);
+        painter.drawImage(texture, {bounds.getCenter().x - shown.x * 0.5F, bounds.getCenter().y - shown.y * 0.5F, shown.x, shown.y}, tint, {}, radius);
         return;
     }
 
@@ -49,7 +54,7 @@ void Image::render(Context& context, const math::Rect& bounds) {
 
     const math::Vec2 pixels{texture.getSize().x / natural.x, texture.getSize().y / natural.y};
     const math::Vec2 visible{bounds.width / factor, bounds.height / factor};
-    Surfaces::drawImage(context, texture, bounds, tint, {(natural.x - visible.x) * 0.5F * pixels.x, (natural.y - visible.y) * 0.5F * pixels.y, visible.x * pixels.x, visible.y * pixels.y}, radius);
+    painter.drawImage(texture, bounds, tint, {(natural.x - visible.x) * 0.5F * pixels.x, (natural.y - visible.y) * 0.5F * pixels.y, visible.x * pixels.x, visible.y * pixels.y}, radius);
 }
 
 // An image is decorative until the app gives it a label.

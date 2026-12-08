@@ -48,6 +48,7 @@ class TouchButton final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
     [[nodiscard]] bool reportsPresses() const noexcept override {
         return true;
@@ -56,7 +57,7 @@ class TouchButton final : public Component {
   private:
     static constexpr float kMinLabelScale = 0.5F;
 
-    void drawLabel(Context& context, const math::Rect& circle, std::string_view shown);
+    void paintLabel(Painter& painter, Context& context, const math::Rect& circle, std::string_view shown);
 
     std::string action;
     TextValue text;
@@ -65,6 +66,7 @@ class TouchButton final : public Component {
     bool touchOnly = false;
     bool slideIn = false;
     bool down = false;
+    bool showing = true;
     PointerTracker tracker;
 };
 

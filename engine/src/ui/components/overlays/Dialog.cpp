@@ -20,6 +20,10 @@
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -73,18 +77,39 @@ void Dialog::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
 }
 
 void Dialog::render(Context& context, const math::Rect& bounds) {
-    const math::Insets padding = getContentPadding(context);
+    drawContent(context, bounds, getContentPadding(context));
+}
 
-    // Glass shows what lies behind it, which a shadow under it would darken.
+// Glass shows what lies behind it, which a shadow under it would darken. The surfaces of the answers, which follow the pointer, lie between the card and their labels, and only a link paints its label in the state of the pointer.
+void Dialog::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
     if (glass) {
-        Surfaces::drawGlass(context, bounds, context.getColor(Theme::Color::Border), radius);
+        Surfaces::drawGlass(painter, context, bounds, context.getColor(Theme::Color::Border), radius);
     } else {
-        Surfaces::drawShadow(context, bounds, radius);
-        Surfaces::draw(context, Theme::Surface::Dialog, bounds, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), radius);
+        Surfaces::drawShadow(painter, context, bounds, radius);
+        Surfaces::draw(painter, context, Theme::Surface::Dialog, bounds, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), radius);
     }
 
-    drawContent(context, bounds, padding);
+    painter.drawLayer(PaintLayer::Highlight);
+    for (const Answer& button : buttons) {
+        if (button.variant != Widgets::ButtonVariant::Link) {
+            Widgets::paintButtonLabel(painter, context, button.place.translated(bounds.getMin()), context.getText(button.text), nullptr, button.variant, {}, {}, button.state);
+        }
+    }
+}
+
+void Dialog::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Vec2 corner = paintContext.getBounds().getMin();
+    for (const Answer& button : buttons) {
+        const math::Rect place = button.place.translated(corner);
+        Widgets::paintButtonSurface(painter, context, place, button.variant, false, button.state);
+        if (button.variant == Widgets::ButtonVariant::Link) {
+            Widgets::paintButtonLabel(painter, context, place, context.getText(button.text), nullptr, button.variant, {}, {}, button.state);
+        }
+    }
 }
 
 void Dialog::readButtons(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -259,7 +284,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
     float y = inner.getBottom() - buttonsHeight;
     for (std::size_t order = 0; order < count; ++order) {
         const std::size_t index = stacked ? count - 1 - order : order;
-        const Answer& button = buttons[index];
+        Answer& button = buttons[index];
         const std::string_view text = context.getText(button.text);
         math::Rect place;
         if (stacked) {
@@ -272,8 +297,12 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
             x += width + spacing;
         }
 
+        // The place of an answer moves only with the layout of the card, which records its paint again.
+        button.place = place.translated(-frame.getMin());
+
         ImGui::PushID(button.id.c_str());
-        const bool pressed = Widgets::button(context, place, text, nullptr, button.variant, false, {}, {});
+        const Widgets::Interaction press = Widgets::interact(context, place, context.getMetric(Theme::Metric::ControlRadius));
+        button.state = press.state;
         context.getAccessibility().addPart(context, ImGui::GetItemID(), place, platform::AccessibilityElement::Role::Button, text, 0);
 
         if (index == focus && !focused) {
@@ -283,7 +312,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
 
         ImGui::PopID();
 
-        if (pressed) {
+        if (press.clicked) {
             context.playSound(Theme::Sound::Press);
             context.emit(*this, Answered{.button = button.id});
         }
@@ -303,23 +332,29 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
     const bool faded = overflowing && ScrollFade::begin(context, body, false, shown, rest);
     const ImVec2 start = ImGui::GetCursorScreenPos();
     float y = start.y;
+
+    // The title and the message move with the scroll of the body, so they record into a list of the frame that plays inside it.
+    DrawList& texts = context.getFrameDrawList();
+    Painter painter(texts);
     if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
         const math::Insets bar = Surfaces::getPadding(context, Theme::Surface::TitleBar);
         const float height = getTitleHeight(context, column.width);
         const math::Rect band{column.x, y, column.width, height};
         if (const Theme::Image* image = context.getSurface(Theme::Surface::TitleBar)) {
-            Surfaces::drawNineSlice(context, *image, band, context.getColor(Theme::Color::Raised));
+            Surfaces::drawNineSlice(painter, context, *image, band, context.getColor(Theme::Color::Raised));
         }
 
-        Typography::drawParagraph(context, Theme::Font::Heading, band.inset(bar), context.getColor(Theme::Color::Text), titleText, Alignment::Start);
+        Typography::drawParagraph(painter, context, Theme::Font::Heading, band.inset(bar), context.getColor(Theme::Color::Text), titleText, Alignment::Start);
         y += height + spacing;
     }
 
     if (const std::string_view messageText = context.getText(message); !messageText.empty()) {
         const float height = getMessageHeight(context, column.width);
-        Typography::drawParagraph(context, Theme::Font::Body, {column.x, y, column.width, height}, context.getColor(Theme::Color::TextMuted), messageText, Alignment::Start);
+        Typography::drawParagraph(painter, context, Theme::Font::Body, {column.x, y, column.width, height}, context.getColor(Theme::Color::TextMuted), messageText, Alignment::Start);
         y += height + spacing;
     }
+
+    context.play(texts);
 
     // The children were arranged from the top of the body in the layout, and the cursor of the body lies where its scroll moved that top to.
     context.pushTranslation({0.0F, start.y - body.y});

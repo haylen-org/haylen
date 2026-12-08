@@ -8,7 +8,8 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
-#include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
@@ -29,10 +30,16 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
             ImGui::SetDragDropPayload(kPayload, nullptr, 0, ImGuiCond_Once);
         }
 
+        // The picture draws in the window of the drag, which keeps its look whatever the transforms of the nodes around the entry.
         const float side = std::min(bounds.width, bounds.height);
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         if (!image.empty()) {
-            Surfaces::drawImage(context, context.getImage(image, {side, side}), {origin.x, origin.y, side, side});
+            DrawList& list = context.getFrameDrawList();
+            Painter painter(list);
+            painter.drawImage(context.getImage(image, {side, side}), {origin.x, origin.y, side, side});
+            context.pushPlainReshape();
+            context.play(list);
+            context.popReshape();
         }
 
         ImGui::Dummy({side, side});
@@ -81,7 +88,10 @@ void DragAndDrop::drawCarried(Context& context, ImGuiID item, const math::Rect& 
     }
 
     const float side = std::min(bounds.width, bounds.height) * 0.6F;
-    Surfaces::drawImage(context, context.getImage(carried->image, {side, side}), {bounds.getRight() - side * 0.75F, bounds.y - side * 0.25F, side, side}, math::Color::white().withAlpha(0.85F));
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    painter.drawImage(context.getImage(carried->image, {side, side}), {bounds.getRight() - side * 0.75F, bounds.y - side * 0.25F, side, side}, math::Color::white().withAlpha(0.85F));
+    context.play(list);
 }
 
 void DragAndDrop::dropCarriedFrom(Context& context, const Component& component) {

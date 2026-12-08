@@ -5,6 +5,8 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -31,10 +33,8 @@ math::Vec2 ButtonBase::measureContent(LayoutContext& layout, const Constraints& 
     return size;
 }
 
-bool ButtonBase::drawButton(Context& context, const math::Rect& bounds, bool checked) {
-    const float iconSize = context.getMetric(Theme::Metric::IconSize);
-    const graphics::Texture iconTexture = icon.empty() ? graphics::Texture{} : context.getImage(icon, {iconSize, iconSize});
-    const bool clicked = Widgets::button(context, bounds, context.getText(text), icon.empty() ? nullptr : &iconTexture, variant, checked, iconColor, content);
+bool ButtonBase::pressButton(Context& context, const math::Rect& bounds) {
+    const bool clicked = Widgets::interact(context, bounds, context.getMetric(Theme::Metric::ControlRadius)).clicked;
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
@@ -45,6 +45,17 @@ bool ButtonBase::drawButton(Context& context, const math::Rect& bounds, bool che
     }
 
     return clicked;
+}
+
+void ButtonBase::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const float iconSize = context.getMetric(Theme::Metric::IconSize);
+    const graphics::Texture iconTexture = icon.empty() ? graphics::Texture{} : context.getImage(icon, {iconSize, iconSize});
+    Widgets::paintButtonLabel(painter, context, paintContext.getBounds(), context.getText(text), icon.empty() ? nullptr : &iconTexture, variant, iconColor, content, getInteraction());
+}
+
+void ButtonBase::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Widgets::paintButtonSurface(painter, paintContext.getContext(), paintContext.getBounds(), variant, isButtonChecked(), getInteraction());
 }
 
 bool ButtonBase::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

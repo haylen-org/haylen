@@ -11,6 +11,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
 
 namespace haylen::ui {
@@ -51,8 +53,11 @@ std::optional<math::Rect> Popup::begin(Context& context, const char* name, ImGui
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
     const math::Rect frame{window.Pos.x, window.Pos.y, window.Size.x, window.Size.y};
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
-    Surfaces::drawShadow(context, frame, radius);
-    Surfaces::draw(context, Theme::Surface::Menu, frame, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border), radius);
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    Surfaces::drawShadow(painter, context, frame, radius);
+    Surfaces::draw(painter, context, Theme::Surface::Menu, frame, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border), radius);
+    context.play(list);
     const ImVec2 start = ImGui::GetCursorScreenPos();
     box = {start.x, start.y, content.x, content.y};
 

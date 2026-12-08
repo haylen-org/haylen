@@ -16,6 +16,8 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
 
 namespace haylen::ui {
@@ -271,12 +273,23 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
             context.requestFrame();
         }
 
-        if (overflowing) {
-            scrollbar.draw(context, 1.0F);
+        const Scrollbar::Look look = overflowing ? scrollbar.getLook(bounds.getMin() - getLayoutBounds().getMin(), 1.0F) : Scrollbar::Look{.alpha = 0.0F};
+        if (look != barLook) {
+            barLook = look;
+            invalidateHighlight();
         }
     }
 
     ImGui::EndChild();
+}
+
+void Scroll::paint(PaintContext&, Painter& painter) {
+    painter.drawChildren();
+    painter.drawLayer(PaintLayer::Highlight);
+}
+
+void Scroll::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Scrollbar::paintLook(painter, paintContext.getContext(), barLook);
 }
 
 // The child spans the scrolling axis at its measured length, or at least the length of the area when the scroll fills, and stretches across the other axis within its size bounds, or sits there at the alignment it sets.

@@ -6,12 +6,11 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
-
-#include <imgui.h>
-#include <imgui_internal.h>
 
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -25,7 +24,9 @@
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ComponentFixture.hpp"
@@ -137,22 +138,20 @@ TEST_F(ComponentAssetTest, PressesImageButtons) {
 }
 
 TEST_F(ComponentAssetTest, DrawsCarouselArrowsAbovePagesThatFillIt) {
-    mount(R"({"kind": "carousel", "height": 300, "arrows": true, "indicators": false, "children": [{"kind": "image", "image": "ui/icon.png", "fit": "cover"}, {"kind": "label", "text": "Two"}]})");
+    auto gui = mount(R"({"kind": "carousel", "id": "pages", "height": 300, "arrows": true, "indicators": false, "children": [{"kind": "image", "image": "ui/icon.png", "fit": "cover"}, {"kind": "label", "text": "Two"}]})");
+    ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/icon.png"); }));
 
-    // The arrows draw as shapes from callbacks of the draw list and the page as a mesh of its image, so the last command of each kind tells which is on top.
+    // The arrows are shapes of the highlight layer, which the carousel plays after the place of its children, so the replay draws them over the pages.
+    const Component& pages = test::UiFixture::getComponent(*gui, "pages");
+    const DrawList& paint = pages.getPaint();
+    const std::span<const DrawList::Command> over = paint.getCommands().subspan(paint.findChildren());
     // clang-format off
-    const auto last = [this](bool shapes) {
-        const ImVector<ImDrawCmd>& commands = test::UiFixture::getGuiDrawList(getUi()).CmdBuffer;
-        int found = -1;
-        for (int index = 0; index < commands.Size; ++index) {
-            found = (shapes ? commands[index].UserCallback != nullptr : commands[index].ElemCount > 0) ? index : found;
-        }
-
-        return found;
-    };
+    EXPECT_TRUE(std::ranges::any_of(over, [](const DrawList::Command& command) {
+        const auto* layer = std::get_if<DrawList::Layer>(&command);
+        return layer != nullptr && layer->layer == PaintLayer::Highlight;
+    }));
     // clang-format on
-    ASSERT_TRUE(fixture->frameUntil([&] { return last(false) >= 0; }));
-    EXPECT_GT(last(true), last(false));
+    EXPECT_GT(pages.getLayer(PaintLayer::Highlight).count<DrawList::Shape>(), 0U);
 }
 
 // Once a GUI has drawn, its frames allocate nothing more than frames without it: the texts, rich texts, shapes, nine-slices and fades of the frame live in storage that frames reuse, and literal texts reach the draws without copies.
@@ -214,25 +213,18 @@ TEST_F(ComponentAssetTest, DrawsFramesWithoutAllocating) {
 TEST_F(ComponentAssetTest, DrawsTogglesInTheirTrackInEveryState) {
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "toggle", "id": "sound", "checked": true}]})");
-    const ImTextureID track = getUi().getContext().getTextureReference(getEngine().getAssets().texture("ui/panel.png")).GetTexID();
-    const ImTextureID fill = getUi().getContext().getTextureReference(getEngine().getAssets().texture("ui/fill.png")).GetTexID();
-    // clang-format off
-    const auto drawn = [this](ImTextureID texture) {
-        const ImVector<ImDrawCmd>& commands = test::UiFixture::getGuiDrawList(getUi()).CmdBuffer;
-        return std::any_of(commands.begin(), commands.end(), [texture](const ImDrawCmd& command) { return (command.ElemCount > 0 || command.UserCallback != nullptr) && command.TexRef._TexID == texture; });
-    };
-    // clang-format on
 
     // A switch that is on fills the groove of its track, whose frame stays around the fill.
-    ASSERT_TRUE(fixture->frameUntil([&] { return drawn(fill); }));
-    EXPECT_TRUE(drawn(track));
+    ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/fill.png"); }));
+    EXPECT_TRUE(drawFrame().contains("ui/panel.png"));
 
     // A switch that is off keeps the same track, with an empty groove.
     click(*gui, "sound");
     frames(30);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"sound:change"}));
-    EXPECT_TRUE(drawn(track));
-    EXPECT_FALSE(drawn(fill));
+    const auto off = drawFrame();
+    EXPECT_TRUE(off.contains("ui/panel.png"));
+    EXPECT_FALSE(off.contains("ui/fill.png"));
 }
 
 // The track of a switch keeps its place and its size while the switch turns, and the fill of the on state covers the same groove in every frame of the animation instead of growing or shrinking across it.
@@ -267,15 +259,12 @@ TEST_F(ComponentAssetTest, KeepsTheTrackOfASwitchStillWhileItTurns) {
 TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {
     getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "label", "id": "hint", "text": "Axe", "tooltip": "Chops trees", "align": "start"}]})");
+    EXPECT_FALSE(drawFrame().contains("ui/panel.png"));
+
+    // Only the tooltip draws with the surface, so the surface shows once the tooltip opens over the label.
     pointer(platform::Event::Type::MouseMove, getBounds(*gui, "hint").getCenter());
     frames(45);
-
-    getUi().getBackend().makeCurrent();
-    const ImGuiWindow* tooltip = ImGui::FindWindowByName("##Tooltip_00");
-    ASSERT_NE(tooltip, nullptr);
-    const ImTextureID panel = getUi().getContext().getTextureReference(getEngine().getAssets().texture("ui/panel.png")).GetTexID();
-    const ImVector<ImDrawCmd>& commands = tooltip->DrawList->CmdBuffer;
-    EXPECT_TRUE(std::any_of(commands.begin(), commands.end(), [panel](const ImDrawCmd& command) { return command.TexRef._TexID == panel; }));
+    EXPECT_TRUE(drawFrame().contains("ui/panel.png"));
 }
 
 TEST_F(ComponentAssetTest, DrawsRadioMarksWithTheirSurfaces) {

@@ -12,6 +12,8 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -37,21 +39,6 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
         Widgets::focusItem(context);
     }
 
-    Surfaces::draw(context, Theme::Surface::Field, bounds, context.getColor(state.isHovered() ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(Theme::Color::Border));
-
-    const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
-    const math::Rect swatch = context.mirror({bounds.x + padding, bounds.y + padding, bounds.height - padding * 2.0F, bounds.height - padding * 2.0F}, bounds);
-    const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
-    Surfaces::drawShape(context, {.bounds = swatch, .radii = {radius, radius, radius, radius}, .color = value, .borderWidth = 1.0F, .borderColor = context.getColor(Theme::Color::BorderStrong)});
-    // A field without opacity writes the color as "#RRGGBB", since its opacity is always full.
-    std::string& text = context.getFrameText();
-    text = value.toHex();
-    if (!alpha) {
-        text.erase(1, 2);
-    }
-
-    Typography::drawAligned(context, Theme::Font::Monospace, context.mirror(math::Rect::fromMinMax({bounds.x + bounds.height, bounds.y}, {bounds.getRight() - padding, bounds.getBottom()}), bounds), context.getColor(Theme::Color::Text), text, Alignment::Start);
-
     if (state.clicked) {
         ImGui::OpenPopup("##picker");
     }
@@ -68,6 +55,7 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
 
         if (ImGui::ColorPicker4("##pick", channels.data(), flags)) {
             value = {channels[0], channels[1], channels[2], alpha ? channels[3] : 1.0F};
+            invalidatePaint();
             context.emit(*this, Changed{.value = value.toHex()});
         }
 
@@ -79,6 +67,32 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
 
         popup.end(context);
     }
+}
+
+// The swatch and the color in text paint over the field, whose fill follows the pointer and paints as the highlight.
+void ColorField::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
+    const math::Rect swatch = context.mirror({bounds.x + padding, bounds.y + padding, bounds.height - padding * 2.0F, bounds.height - padding * 2.0F}, bounds);
+    const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
+    painter.drawShape({.bounds = swatch, .radii = {radius, radius, radius, radius}, .color = value, .borderWidth = 1.0F, .borderColor = context.getColor(Theme::Color::BorderStrong)});
+
+    // A field without opacity writes the color as "#RRGGBB", since its opacity is always full.
+    std::string& text = context.getFrameText();
+    text = value.toHex();
+    if (!alpha) {
+        text.erase(1, 2);
+    }
+
+    const math::Rect textBounds = context.mirror(math::Rect::fromMinMax({bounds.x + bounds.height, bounds.y}, {bounds.getRight() - padding, bounds.getBottom()}), bounds);
+    Typography::drawAligned(painter, context, Theme::Font::Monospace, textBounds, context.getColor(Theme::Color::Text), text, Alignment::Start);
+}
+
+void ColorField::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const bool hovering = getInteraction().has(InteractionState::State::Hovered);
+    Surfaces::draw(painter, context, Theme::Surface::Field, paintContext.getBounds(), context.getColor(hovering ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(Theme::Color::Border));
 }
 
 bool ColorField::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

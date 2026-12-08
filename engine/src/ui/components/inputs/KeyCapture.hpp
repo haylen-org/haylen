@@ -58,6 +58,8 @@ class KeyCapture final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context&) override;
 
   private:
@@ -88,8 +90,8 @@ class KeyCapture final : public Component {
     void start(const input::Input& devices, std::uint64_t frame);
     void finish(Context& context, const std::string& binding);
 
-    // The text of the binding, which the field writes again only when the binding or the labels of the gamepad change.
-    [[nodiscard]] const std::string& getBindingText(const input::Input& devices);
+    // Writes the text of the binding again when the binding or the labels of the gamepad changed, and returns whether it did.
+    [[nodiscard]] bool refreshBindingText(const input::Input& devices);
 
     std::string value;
     TextValue placeholder;

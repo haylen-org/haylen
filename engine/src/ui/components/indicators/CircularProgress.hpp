@@ -36,6 +36,7 @@ class CircularProgress final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     static constexpr std::array<std::pair<std::string_view, Variant>, 2> kVariants{{
@@ -43,8 +44,8 @@ class CircularProgress final : public Component {
         {"cooldown", Variant::Cooldown},
     }};
 
-    void drawRing(Context& context, math::Vec2 center, float radius) const;
-    void drawCooldown(Context& context, math::Vec2 center, float radius) const;
+    void paintRing(Painter& painter, Context& context, math::Vec2 center, float radius) const;
+    void paintCooldown(Painter& painter, Context& context, math::Vec2 center, float radius) const;
 
     float value = 0.0F;
     float size = 0.0F;

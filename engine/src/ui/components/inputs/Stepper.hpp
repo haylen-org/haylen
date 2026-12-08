@@ -54,10 +54,20 @@ class Stepper final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
+    // The squares of the arrows at the start and the end of the control.
+    struct Arrows {
+        math::Rect previous;
+        math::Rect next;
+    };
+
+    [[nodiscard]] static Arrows placeArrows(const Context& context, const math::Rect& bounds);
+
     [[nodiscard]] std::string_view getShownText(Context& context) const;
     [[nodiscard]] bool canStep(int direction) const;
     void step(Context& context, int direction);
@@ -70,6 +80,8 @@ class Stepper final : public Component {
     bool wrap = false;
     std::vector<ChoiceItem> items;
     std::string selected;
+    InteractionState previousState;
+    InteractionState nextState;
 };
 
 } // namespace haylen::ui

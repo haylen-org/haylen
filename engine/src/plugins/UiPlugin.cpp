@@ -681,8 +681,6 @@ void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
     const float scale = presentationView->getBehindScale(top, navigation->getLook(*top.getScreen()));
     const ui::Transform shrunk{.scale = {scale, scale}};
     const math::Vec2 middle = backend->getLiftedDisplayRect().getCenter();
-    const int firstVertex = ImGui::GetCurrentWindow()->DrawList->VtxBuffer.Size;
-    const int firstWindow = GImGui->WindowsActiveCount;
     if (shrunk.isReshaping()) {
         context->pushReshape(shrunk, middle);
     }
@@ -693,7 +691,6 @@ void UiPlugin::drawUnder(core::Engine& engine, std::size_t count) {
     tree.endHidden();
     if (shrunk.isReshaping()) {
         context->popReshape();
-        ui::Component::reshapeSince(firstVertex, firstWindow, shrunk, middle);
     }
 
     const ImGuiWindow& window = *ImGui::GetCurrentWindow();
@@ -1013,7 +1010,7 @@ void UiPlugin::setTheme(std::string_view name) {
 }
 
 void UiPlugin::noticeLayoutSources() {
-    std::uint64_t sources = images->getRevision();
+    std::uint64_t sources = images->getRevision() + images->getArrivals();
     for (const auto& [name, family] : fontFamilies) {
         sources += family->getRevision();
     }

@@ -31,6 +31,7 @@ namespace haylen::ui {
 class CellTypes;
 class CollectionCell;
 class CollectionLayout;
+class Painter;
 class Scrollbar;
 class Scroller;
 class SizeCache;
@@ -399,8 +400,8 @@ class Collection final : public Component {
     [[nodiscard]] bool takeCarry(Context& context, const CollectionCell& cell);
     [[nodiscard]] std::optional<std::size_t> findCellIndex(std::string_view item) const;
     bool drawLifted(Context& context, ImGuiID reveal);
-    void drawDropMark(Context& context, const math::Rect& target, bool before) const;
-    void drawCarryMarks(Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const;
+    void paintDropMark(Painter& painter, Context& context, const math::Rect& target, bool before) const;
+    void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const;
     void takePaging(Context& context);
     void requestScroll(std::size_t index, ScrollRequest request);
     void checkFinite(double value, std::string_view what) const;

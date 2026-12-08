@@ -9,6 +9,9 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/TextEditor.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -50,38 +53,89 @@ math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
+NumberField::Parts NumberField::getParts(const Context& context, const math::Rect& bounds) {
+    const float side = bounds.height;
+    return {
+        .minus = context.mirror({bounds.x, bounds.y, side, side}, bounds),
+        .plus = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds),
+        .middle = math::Rect::fromMinMax({bounds.x + side + 4.0F, bounds.y}, {bounds.getRight() - side - 4.0F, bounds.getBottom()}),
+    };
+}
+
 // The signs of the buttons are strokes of one weight, so the minus is as long and as thick as the bar of the plus, which the hyphen of a font is not.
-void NumberField::drawSign(Context& context, const math::Rect& button, bool plus) {
+void NumberField::paintSign(Painter& painter, Context& context, const math::Rect& button, bool plus) {
     const math::Vec2 center = button.getCenter();
     const float arm = std::round(button.height * kSignArm);
     const float width = std::round(context.getMetric(Theme::Metric::StrokeWidth) * kSignWeight);
     const math::Color color = context.getColor(Theme::Color::Text);
-    Widgets::line(context, {center.x - arm, center.y - width * 0.5F}, {center.x + arm, center.y - width * 0.5F}, width, color);
+    Widgets::line(painter, {center.x - arm, center.y - width * 0.5F}, {center.x + arm, center.y - width * 0.5F}, width, color);
 
     if (plus) {
-        Widgets::line(context, {center.x - width * 0.5F, center.y - arm}, {center.x - width * 0.5F, center.y + arm}, width, color);
+        Widgets::line(painter, {center.x - width * 0.5F, center.y - arm}, {center.x - width * 0.5F, center.y + arm}, width, color);
     }
 }
 
+// The surfaces of the buttons follow the pointer and paint as the highlight under the signs, and the editor paints its field between them.
+void NumberField::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const Parts parts = getParts(context, paintContext.getBounds());
+    paintSign(painter, context, parts.minus, false);
+    paintSign(painter, context, parts.plus, true);
+    TextEditor::paint(painter, context, look);
+    recordSelection(context);
+    recordCaret(context);
+}
+
+void NumberField::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const Parts parts = getParts(context, paintContext.getBounds());
+    Widgets::paintButtonSurface(painter, context, parts.minus, Widgets::ButtonVariant::Default, false, minusState);
+    Widgets::paintButtonSurface(painter, context, parts.plus, Widgets::ButtonVariant::Default, false, plusState);
+}
+
+void NumberField::recordSelection(Context& context) {
+    Painter painter(beginLayer(PaintLayer::Selection));
+    TextEditor::paintSelection(painter, context, look);
+}
+
+void NumberField::recordCaret(Context& context) {
+    Painter painter(beginLayer(PaintLayer::Caret));
+    TextEditor::paintCaret(painter, context, look);
+}
+
 void NumberField::render(Context& context, const math::Rect& bounds) {
-    const float side = bounds.height;
-    const math::Rect minus = context.mirror({bounds.x, bounds.y, side, side}, bounds);
-    const math::Rect plus = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds);
-    const math::Rect middle = math::Rect::fromMinMax({bounds.x + side + 4.0F, bounds.y}, {bounds.getRight() - side - 4.0F, bounds.getBottom()});
+    const Parts parts = getParts(context, bounds);
+    const float radius = context.getMetric(Theme::Metric::ControlRadius);
 
     ImGui::PushID("minus");
-    const bool lower = Widgets::button(context, minus, {}, nullptr, Widgets::ButtonVariant::Default, false, {}, {});
-    drawSign(context, minus, false);
+    const Widgets::Interaction lowered = Widgets::interact(context, parts.minus, radius);
+    minusState = lowered.state;
     ImGui::PopID();
     ImGui::PushID("plus");
-    const bool raise = Widgets::button(context, plus, {}, nullptr, Widgets::ButtonVariant::Default, false, {}, {});
-    drawSign(context, plus, true);
+    const Widgets::Interaction raised = Widgets::interact(context, parts.plus, radius);
+    plusState = raised.state;
     ImGui::PopID();
+    const bool lower = lowered.clicked;
+    const bool raise = raised.clicked;
 
     // Numeric keypads have no minus sign, so a field that takes negative numbers types on the text keyboard.
     const platform::TextInput::Keyboard keypad = decimals > 0 ? platform::TextInput::Keyboard::Decimal : platform::TextInput::Keyboard::Number;
     const platform::TextInput::Keyboard keyboard = minimum < 0.0 ? platform::TextInput::Keyboard::Text : keypad;
-    const TextEditor::Result typed = TextEditor::draw(context, middle, text, {.input = {.keyboard = keyboard, .returnKey = returnKey, .capitalization = platform::TextInput::Capitalization::None}, .focus = takeFocusRequest(), .centered = true});
+    const TextEditor::Options options{.input = {.keyboard = keyboard, .returnKey = returnKey, .capitalization = platform::TextInput::Capitalization::None}, .focus = takeFocusRequest(), .centered = true};
+    const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
+    const TextEditor::Result typed = TextEditor::update(context, parts.middle, offset, text, options, look);
+    if (typed.fieldChanged) {
+        invalidatePaint();
+    }
+
+    if (typed.selectionChanged) {
+        recordSelection(context);
+    }
+
+    if (typed.caretChanged) {
+        recordCaret(context);
+    }
+
     if (typed.changed) {
         context.playSound(Theme::Sound::Type);
     }

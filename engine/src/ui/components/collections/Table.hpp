@@ -14,6 +14,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/components/collections/ShownRows.hpp"
 
 namespace haylen::ui {
 
@@ -39,6 +40,8 @@ class Table final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     struct Column {
@@ -64,6 +67,7 @@ class Table final : public Component {
     std::vector<Column> columns;
     std::vector<Row> rows;
     std::string selected;
+    ShownRows shown;
 };
 
 } // namespace haylen::ui

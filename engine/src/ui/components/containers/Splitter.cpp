@@ -10,6 +10,8 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -101,11 +103,18 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
         invalidateLayout();
     }
 
+    drawChildren(context);
+}
+
+// The line of the handle lights while the person drags it, so it paints as the highlight of the node.
+void Splitter::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect divider = getDivider(context, bounds, getFirstLength(context, bounds));
     const float thickness = context.getMetric(Theme::Metric::BorderWidth);
     const math::Vec2 start = divider.getCenter() - math::Vec2{thickness * 0.5F, thickness * 0.5F};
-    const math::Color color = context.getColor(state.isPressed() ? Theme::Color::Accent : Theme::Color::BorderStrong);
-    Widgets::line(context, vertical ? math::Vec2{divider.x, start.y} : math::Vec2{start.x, divider.y}, vertical ? math::Vec2{divider.getRight(), start.y} : math::Vec2{start.x, divider.getBottom()}, thickness, color);
-    drawChildren(context);
+    const math::Color color = context.getColor(getInteraction().has(InteractionState::State::Pressed) ? Theme::Color::Accent : Theme::Color::BorderStrong);
+    Widgets::line(painter, vertical ? math::Vec2{divider.x, start.y} : math::Vec2{start.x, divider.y}, vertical ? math::Vec2{divider.getRight(), start.y} : math::Vec2{start.x, divider.getBottom()}, thickness, color);
 }
 
 } // namespace haylen::ui

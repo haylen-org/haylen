@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -13,6 +12,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -265,7 +265,8 @@ TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
     ASSERT_TRUE(parsed.has_value());
     const haylen::math::Color corner = *parsed;
     bool covered = false;
-    for (const haylen::graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
         if (shape.borderColor == corner) {
             covered = true;
             const haylen::math::Rect inner = shape.bounds.inset(haylen::math::Insets::uniform(shape.borderWidth));
@@ -289,8 +290,8 @@ TEST_F(PlayAreaTest, CoversTheCornersWithTheBackgroundOfTheTheme) {
     const std::optional<haylen::math::Color> parsed = haylen::math::Color::parse("#FFE9DCC0");
     ASSERT_TRUE(parsed.has_value());
     const haylen::math::Color background = *parsed;
-    const std::span<const haylen::graphics2d::Shape> shapes = getUi().getBackend().getShapes();
-    EXPECT_TRUE(std::ranges::any_of(shapes, [&background](const haylen::graphics2d::Shape& shape) { return shape.borderColor == background && shape.borderWidth == 16.0F; }));
+    const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+    EXPECT_TRUE(std::ranges::any_of(drawn.shapes, [&background](const haylen::graphics2d::Shape& shape) { return shape.borderColor == background && shape.borderWidth == 16.0F; }));
 }
 
 } // namespace haylen::lua::ui

@@ -40,10 +40,15 @@ class Toggle final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     TextValue text;
     bool checked = false;
+
+    // Where the knob stands between off at 0 and on at 1, eased, as the switch last painted it.
+    float eased = -1.0F;
 };
 
 } // namespace haylen::ui

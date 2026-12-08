@@ -1,0 +1,109 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string_view>
+
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/Style.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+
+namespace haylen::text {
+class FontFamily;
+class RichText;
+} // namespace haylen::text
+
+namespace haylen::ui {
+
+// Records what a node paints into a draw list, in the coordinates of its layout, with methods named after what they draw. The transforms and tints of the nodes apply when the list replays, so the same recording serves every frame until the paint of the node changes.
+class Painter final {
+  public:
+    // A soft shadow of a box, moved by its offset, whose edge fades over twice its size centered on the edge of the box.
+    struct Shadow {
+        math::Vec2 offset{};
+        float size = 0.0F;
+        math::Color color = math::Color::black();
+    };
+
+    // How a clip meets the clips around it: inside them, or in their place, such as a shadow or a focus ring that reaches past the area of the window it draws in.
+    enum class ClipMode : std::uint8_t {
+        Intersect,
+        Replace,
+    };
+
+    explicit Painter(DrawList& target) noexcept : list(target) {}
+
+    Painter(const Painter&) = delete;
+    Painter& operator=(const Painter&) = delete;
+
+    // Multiplies the alpha of every draw recorded until `popOpacity` by the opacity, after those pushed before it, such as a part that fades in. Throws `std::length_error` past `kMaxOpacities` levels.
+    void pushOpacity(float opacity);
+    void popOpacity();
+    [[nodiscard]] float getOpacity() const noexcept {
+        return opacity;
+    }
+
+    void drawShape(const graphics2d::Shape& shape);
+    void drawGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass);
+
+    // Draws a box with its background, border, corners, shadows and outline through the box program of the renderer.
+    void drawBox(const math::Rect& rect, const graphics2d::Box2D& box);
+
+    // Draws the shadows of a box whose corners round by the radius under it, each clipped to its reach alone, so it shows past the clip of the window it draws in, as the shadow of a dialog does.
+    void drawShadows(const math::Rect& bounds, float radius, std::span<const Shadow> shadows);
+
+    // Draws a border of the width inside a rectangle whose corners round by the radius.
+    void drawOutline(const math::Rect& bounds, float radius, float width, math::Color color);
+
+    // Draws a text that a family laid out in the style, with the top left of its block at the position.
+    void drawText(std::shared_ptr<const text::Layout> layout, std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style);
+    void drawRichText(std::shared_ptr<text::RichText> richText, math::Vec2 position, math::Color tint = math::Color::white());
+
+    // Draws a part of a texture, the source in its pixels or the whole texture when empty, over the area, with corners that round by the radius.
+    void drawImage(const graphics::Texture& texture, const math::Rect& area, math::Color tint = math::Color::white(), math::Rect source = {}, float radius = 0.0F);
+    void drawNineSlice(const graphics2d::NineSlice& slice, const math::Rect& area, math::Color color, float borderScale);
+
+    // Clips what follows until `popClip`, through a mask of its shape when its corners round. A clip that replaces the clips around it needs no clip of the list open around it, and the list closes every clip and fade it opens before its children draw.
+    void pushClip(const math::Rect& rect, float radius = 0.0F, ClipMode mode = ClipMode::Intersect);
+    void popClip();
+
+    // Fades the alpha of what follows until `popFade` out toward the edges of the rectangle.
+    void pushFade(const math::Rect& rect, const graphics2d::Renderer2D::Fade& edges);
+    void popFade();
+
+    // Marks where the children of the node draw. Throws `std::logic_error` while a clip or a fade of the list is open or when the children already have their place.
+    void drawChildren();
+
+    // Marks where a layer of the node draws. Without a mark, the highlight draws under the paint of the node, and the selection, the caret and the focus ring over it, before its children.
+    void drawLayer(PaintLayer layer);
+
+  private:
+    static constexpr std::size_t kMaxOpacities = 8;
+
+    [[nodiscard]] math::Color applyOpacity(math::Color color) const noexcept {
+        return color.withAlpha(color.a * opacity);
+    }
+
+    DrawList& list;
+    std::array<float, kMaxOpacities> opacities{};
+    std::size_t opacityDepth = 0;
+    float opacity = 1.0F;
+    std::size_t openClips = 0;
+    std::size_t openFades = 0;
+    bool childrenPlaced = false;
+};
+
+} // namespace haylen::ui

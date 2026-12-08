@@ -6,6 +6,8 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -36,21 +38,11 @@ math::Vec2 Slider::measureContent(LayoutContext& layout, const Constraints& cons
     return {std::min(constraints.getAvailableWidth(), 360.0F), context.getMetric(Theme::Metric::ControlHeight)};
 }
 
-// The shown value takes the room of the wider end of the track, so the track keeps its length while the value changes, and at least the value width of the theme, so the tracks of the sliders of a column line up whatever their ends.
 void Slider::render(Context& context, const math::Rect& bounds) {
-    float label = 0.0F;
-    if (showValue) {
-        std::string& lowest = context.getFrameText();
-        Typography::appendNumber(lowest, minimum, decimals);
-        std::string& highest = context.getFrameText();
-        Typography::appendNumber(highest, maximum, decimals);
+    const Widgets::SliderInteraction sliding = Widgets::slider(context, getTrack(context, bounds), value, minimum, maximum, step);
+    bool changed = sliding.changed;
+    knobState = sliding.state;
 
-        const float widest = std::max(Typography::measure(context, Theme::Font::Body, lowest).x, Typography::measure(context, Theme::Font::Body, highest).x);
-        label = std::max(widest, context.getMetric(Theme::Metric::SliderValueWidth)) + context.getMetric(Theme::Metric::ItemSpacing);
-    }
-
-    const math::Rect track = context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
-    bool changed = Widgets::slider(context, track, value, minimum, maximum, step);
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
         const double amount = step > 0.0 ? step : (maximum - minimum) / kFocusSteps;
         const double moved = Widgets::snap(value + amount * Widgets::getStep(context, *direction), minimum, maximum, step);
@@ -58,20 +50,58 @@ void Slider::render(Context& context, const math::Rect& bounds) {
         value = moved;
     }
 
+    // The knob moves in the highlight, and the shown value is part of the paint.
     if (changed) {
         context.playSound(Theme::Sound::Step);
         context.emit(*this, Changed{.value = value});
+        if (showValue) {
+            invalidatePaint();
+        } else {
+            invalidateHighlight();
+        }
     }
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
     }
+}
 
-    if (showValue) {
-        std::string& shown = context.getFrameText();
-        Typography::appendNumber(shown, value, decimals);
-        Typography::drawAligned(context, Theme::Font::Body, context.mirror({bounds.getRight() - label, bounds.y, label, bounds.height}, bounds), context.getColor(Theme::Color::TextMuted), shown, Alignment::End);
+void Slider::paint(PaintContext& paintContext, Painter& painter) {
+    if (!showValue) {
+        return;
     }
+
+    Context& context = paintContext.getContext();
+    const math::Rect& area = paintContext.getBounds();
+    const float label = getValueWidth(context);
+    std::string& shown = context.getFrameText();
+    Typography::appendNumber(shown, value, decimals);
+    Typography::drawAligned(painter, context, Theme::Font::Body, context.mirror({area.getRight() - label, area.y, label, area.height}, area), context.getColor(Theme::Color::TextMuted), shown, Alignment::End);
+}
+
+void Slider::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    Widgets::paintSlider(painter, context, getTrack(context, paintContext.getBounds()), value, minimum, maximum, knobState);
+}
+
+// The shown value takes the room of the wider end of the track, so the track keeps its length while the value changes, and at least the value width of the theme, so the tracks of the sliders of a column line up whatever their ends.
+float Slider::getValueWidth(Context& context) const {
+    if (!showValue) {
+        return 0.0F;
+    }
+
+    std::string& lowest = context.getFrameText();
+    Typography::appendNumber(lowest, minimum, decimals);
+    std::string& highest = context.getFrameText();
+    Typography::appendNumber(highest, maximum, decimals);
+
+    const float widest = std::max(Typography::measure(context, Theme::Font::Body, lowest).x, Typography::measure(context, Theme::Font::Body, highest).x);
+    return std::max(widest, context.getMetric(Theme::Metric::SliderValueWidth)) + context.getMetric(Theme::Metric::ItemSpacing);
+}
+
+math::Rect Slider::getTrack(Context& context, const math::Rect& bounds) const {
+    const float label = getValueWidth(context);
+    return context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
 }
 
 bool Slider::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

@@ -65,13 +65,20 @@ class TextEntry : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
 
-    // Draws the editor with the keyboard of the entry, space kept free for icons on either side and the scroll of an entry of many lines.
+    // Runs the editor with the keyboard of the entry, space kept free for icons on either side and the scroll of an entry of many lines, and records the layers of its selection and caret again once they change.
     void drawEntry(Context& context, const math::Rect& bounds, float reserveStart = 0.0F, float reserveEnd = 0.0F, TextEditor::Scrolling* scrolling = nullptr);
 
+    // The field and its text paint with the node, its selection and caret in their layers, and the highlight of a kind, such as a scroll bar or a clear button, over the field.
+    void paint(PaintContext& paintContext, Painter& painter) override;
+
     std::string value;
+    TextEditor::Look look;
 
   private:
     static constexpr int kMaxLengthLimit = 1 << 20;
+
+    void recordSelection(Context& context);
+    void recordCaret(Context& context);
 
     // Prose keyboards capitalize by default, while addresses, numbers and passwords keep the text exactly as typed, and no keyboard corrects words unless the entry asks for it.
     [[nodiscard]] platform::TextInput::Options getInputOptions(platform::TextInput::Keyboard keyboard) const noexcept;

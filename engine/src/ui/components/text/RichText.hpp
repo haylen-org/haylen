@@ -20,7 +20,7 @@
 
 namespace haylen::ui {
 
-// Rich text markup in a theme font, drawn by the 2D renderer inside the clip of the UI in the language of the node, lined up with the side of the UI its alignment names. Links are focusable items that report `link` when activated and `linkHover` when the pointer enters or leaves them, hints show as tooltips, and images load through the UI.
+// Rich text markup in a theme font, painted by the 2D renderer inside the clip of the UI in the language of the node, lined up with the side of the UI its alignment names. Links are focusable items that report `link` when activated and `linkHover` when the pointer enters or leaves them, hints show as tooltips, and images load through the UI.
 class RichText final : public Component {
   public:
     // The link that the person activated, as the markup names it.
@@ -62,6 +62,7 @@ class RichText final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // Makes the rich text match the properties and the theme, keeping its effects and reveal while only the width changes.
@@ -79,6 +80,7 @@ class RichText final : public Component {
     bool changed = true;
     bool linked = false;
     std::shared_ptr<text::RichText> richText;
+    math::Vec2 paintOrigin;
     const Context* preparedFor = nullptr;
     std::uint64_t updatedFrame = 0;
     std::optional<std::size_t> hoveredLink;

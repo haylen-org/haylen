@@ -26,6 +26,7 @@ class FormField final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     [[nodiscard]] std::string_view getNoteText(Context& context) const;

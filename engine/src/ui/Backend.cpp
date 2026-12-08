@@ -245,41 +245,23 @@ math::Rect Backend::getClip(const ImDrawCmd& command) noexcept {
 // Every mesh carries its own render state, so a request to reset it needs no work.
 void Backend::resetRenderState(const ImDrawList*, const ImDrawCmd*) {}
 
-// Runs a render callback at its place among the meshes, inside the clip of its command. Its data lives in the draw list, where ImGui points the command only once the frame ends, so a window drawn before that finds it by its offset.
-void Backend::runRenderCall(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto call = readCall<RenderCall>(list, command);
-    Backend& owner = *call.owner;
-    const math::Rect clip = getClip(*command);
+// Replays a segment of a draw list at its place among the meshes, inside the clip of its command mapped where the transforms of the nodes around its window put it. Its data lives in the draw list, where ImGui points the command only once the frame ends, so a window drawn before that finds it by its offset.
+void Backend::runSegment(const ImDrawList* list, const ImDrawCmd* command) {
+    const auto call = readCall<SegmentCall>(list, command);
+    const Backend& owner = *call.owner;
+    const DrawListPlayer::Segment& segment = owner.player.getSegment(call.index);
+    const math::Rect clip = DrawListPlayer::mapClip(segment, getClip(*command));
     if (clip.isEmpty()) {
         return;
     }
 
-    owner.rendering->pushClip(clip);
-    owner.renderCalls[call.index](*owner.rendering);
-    owner.rendering->popClip();
+    owner.player.play(*owner.rendering, segment, clip);
 }
 
 // Draws a child window at its place among the meshes of its parent, before the lists of ImGui reach it.
 void Backend::runChildCall(const ImDrawList* list, const ImDrawCmd* command) {
     const auto call = readCall<ChildCall>(list, command);
     call.owner->drawWindow(*call.window);
-}
-
-// Draws a run of shapes, texts and nine-slices at its place among the meshes, inside the clip of its command.
-void Backend::runDraws(const ImDrawList* list, const ImDrawCmd* command) {
-    const auto run = readCall<DrawRun>(list, command);
-    Backend& owner = *run.owner;
-    const math::Rect clip = getClip(*command);
-    if (clip.isEmpty()) {
-        return;
-    }
-
-    owner.rendering->pushClip(clip);
-    for (std::size_t index = run.first; index < run.first + run.count; ++index) {
-        owner.runDraw(owner.draws[index]);
-    }
-
-    owner.rendering->popClip();
 }
 
 void Backend::runPushFade(const ImDrawList* list, const ImDrawCmd* command) {
@@ -291,32 +273,6 @@ void Backend::runPushFade(const ImDrawList* list, const ImDrawCmd* command) {
 void Backend::runPopFade(const ImDrawList* list, const ImDrawCmd* command) {
     const auto call = readCall<FadeCall>(list, command);
     call.owner->rendering->popFade();
-}
-
-void Backend::runDraw(const Draw& draw) {
-    switch (draw.kind) {
-    case Draw::Kind::Shape:
-        rendering->drawShape(shapes[draw.index]);
-        return;
-    case Draw::Kind::Glass:
-        rendering->drawGlass(glassSurfaces[draw.index].shape, glassSurfaces[draw.index].glass);
-        return;
-    case Draw::Kind::Text: {
-        const Text& drawn = texts[draw.index];
-        rendering->drawText(*drawn.family, getContent(drawn), drawn.origin, drawn.style);
-        return;
-    }
-    case Draw::Kind::RichText: {
-        const RichTextDraw& drawn = richTexts[draw.index];
-        rendering->drawRichText(*drawn.richText, drawn.origin, {}, drawn.scale, drawn.tint);
-        return;
-    }
-    case Draw::Kind::Sprites: {
-        const SpriteDraw& drawn = spriteDraws[draw.index];
-        rendering->drawBatch(drawn.texture, std::span(sprites).subspan(drawn.first, drawn.count));
-        return;
-    }
-    }
 }
 
 Backend::Backend(graphics::Device& graphicsDevice, platform::Window& hostWindow, platform::System& hostSystem, std::span<const std::uint8_t> defaultFontData, std::span<const std::uint8_t> monospaceFontData) : device(graphicsDevice), window(hostWindow), system(hostSystem), recovery(std::make_unique<Recovery>()), textSession(std::make_unique<TextSession>(hostWindow.getTextInput())), scrollArbiter(std::make_unique<ScrollArbiter>()) {
@@ -904,16 +860,8 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     mouseHeldPrevious = std::exchange(mouseHeld, false);
     requestedCursor.reset();
     frameTextures.clear();
-    renderCalls.clear();
-    draws.clear();
-    shapes.clear();
-    glassSurfaces.clear();
+    player.beginFrame();
     fades.clear();
-    texts.clear();
-    characters.clear();
-    richTexts.clear();
-    spriteDraws.clear();
-    sprites.clear();
     renderedLists.clear();
     deferredLists.clear();
     ImGui::NewFrame();
@@ -1174,10 +1122,14 @@ bool Backend::isUsingKeyboard() const {
     return imguiContext->IO.WantCaptureKeyboard;
 }
 
-void Backend::addRenderCallback(std::function<void(graphics2d::Renderer2D& renderer)> draw) {
-    renderCalls.push_back(std::move(draw));
-    RenderCall call{.owner = this, .index = renderCalls.size() - 1};
-    ImGui::GetWindowDrawList()->AddCallback(&runRenderCall, &call, sizeof(call));
+// The segment keeps the clip that its command takes, which tools read back with `inspect`.
+void Backend::addSegment(const DrawListPlayer::Segment& segment) {
+    ImDrawList& list = *ImGui::GetWindowDrawList();
+    DrawListPlayer::Segment placed = segment;
+    const ImVec4 clip = list._CmdHeader.ClipRect;
+    placed.placeClip = math::Rect::fromMinMax({clip.x, clip.y}, {clip.z, clip.w});
+    SegmentCall call{.owner = this, .index = player.add(placed)};
+    list.AddCallback(&runSegment, &call, sizeof(call));
 }
 
 bool Backend::beginChild(const char* id, math::Vec2 size, ImGuiChildFlags childFlags, ImGuiWindowFlags windowFlags) {
@@ -1211,64 +1163,6 @@ void Backend::pushFade(const Fade& fade) {
 void Backend::popFade() {
     FadeCall call{.owner = this};
     ImGui::GetWindowDrawList()->AddCallback(&runPopFade, &call, sizeof(call));
-}
-
-void Backend::addShape(const graphics2d::Shape& shape) {
-    shapes.push_back(shape);
-    addDraw(Draw::Kind::Shape, shapes.size() - 1);
-}
-
-void Backend::addGlass(const graphics2d::Shape& shape, const graphics2d::Glass& glass) {
-    glassSurfaces.push_back({.shape = shape, .glass = glass});
-    addDraw(Draw::Kind::Glass, glassSurfaces.size() - 1);
-}
-
-void Backend::addText(std::shared_ptr<text::FontFamily> family, std::string_view content, math::Vec2 position, const text::Style& style) {
-    texts.push_back({.family = std::move(family), .begin = characters.size(), .length = content.size(), .origin = position, .style = style});
-    characters.append(content);
-    addDraw(Draw::Kind::Text, texts.size() - 1);
-}
-
-void Backend::addRichText(std::shared_ptr<text::RichText> richText, math::Vec2 position, math::Vec2 textScale, math::Color tint) {
-    richTexts.push_back({.richText = std::move(richText), .origin = position, .scale = textScale, .tint = tint});
-    addDraw(Draw::Kind::RichText, richTexts.size() - 1);
-}
-
-void Backend::addNineSlice(const graphics2d::NineSlice& slice, const math::Rect& area, float borderScale, math::Vec2 areaScale, math::Vec2 offset, math::Color color) {
-    patches.clear();
-    slice.layout(area, borderScale, patches);
-    const std::size_t first = sprites.size();
-
-    for (const graphics2d::NineSlice::Patch& patch : patches) {
-        sprites.push_back({.position = patch.area.getMin() * areaScale + offset, .size = patch.area.getSize() * areaScale, .source = patch.source, .pivot = {}, .color = color});
-    }
-
-    spriteDraws.push_back({.texture = slice.texture, .first = first, .count = patches.size()});
-    addDraw(Draw::Kind::Sprites, spriteDraws.size() - 1);
-}
-
-// A draw that follows the run of the last callback command of the draw list, with nothing drawn and neither the clip nor the texture changed since, joins that run, so a command still tells which texture it shows, such as the image of a nine-slice.
-void Backend::addDraw(Draw::Kind kind, std::size_t index) {
-    ImDrawList& list = *ImGui::GetWindowDrawList();
-    draws.push_back({.kind = kind, .index = index});
-    if (list.CmdBuffer.Size >= 2) {
-        const ImDrawCmd& current = list.CmdBuffer.back();
-        const ImDrawCmd& previous = list.CmdBuffer[list.CmdBuffer.Size - 2];
-        const bool sameClip = previous.ClipRect.x == current.ClipRect.x && previous.ClipRect.y == current.ClipRect.y && previous.ClipRect.z == current.ClipRect.z && previous.ClipRect.w == current.ClipRect.w;
-        const bool sameTexture = previous.TexRef == current.TexRef;
-        if (current.ElemCount == 0 && previous.UserCallback == &runDraws && sameClip && sameTexture) {
-            DrawRun run;
-            std::memcpy(&run, list._CallbacksDataBuf.Data + previous.UserCallbackDataOffset, sizeof(run));
-            if (run.first + run.count == draws.size() - 1) {
-                ++run.count;
-                std::memcpy(list._CallbacksDataBuf.Data + previous.UserCallbackDataOffset, &run, sizeof(run));
-                return;
-            }
-        }
-    }
-
-    DrawRun run{.owner = this, .first = draws.size() - 1, .count = 1};
-    list.AddCallback(&runDraws, &run, sizeof(run));
 }
 
 ImTextureRef Backend::getTextureReference(const graphics::Texture& texture) {
@@ -1422,7 +1316,7 @@ void Backend::collectLists(const ImGuiWindow& window, std::vector<const ImDrawLi
 // A command whose texture never reached the GPU, such as an atlas that the frame creates and a window drawn before the frame ends uses, draws nothing.
 void Backend::drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists) {
     const bool empty = std::ranges::all_of(lists, [](const ImDrawList* list) { return list->VtxBuffer.Size == 0; });
-    if (empty && renderCalls.empty() && draws.empty()) {
+    if (empty && player.getSegments().empty()) {
         return;
     }
 

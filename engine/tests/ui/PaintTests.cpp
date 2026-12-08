@@ -1,0 +1,217 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/Transform.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class PaintTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    // The nodes of the GUI that `mountControls` mounts.
+    static constexpr std::array<std::string_view, 4> kControls{"title", "play", "sound", "loading"};
+
+    // Mounts a label, a button, a check box and a progress bar away from the corner the pointer rests in.
+    std::shared_ptr<Gui> mountControls() {
+        // clang-format off
+        return mount(R"({"kind": "column", "padding": 200, "gap": 20, "children": [
+            {"kind": "label", "id": "title", "text": "Harbor", "width": 400},
+            {"kind": "button", "id": "play", "text": "Play"},
+            {"kind": "checkbox", "id": "sound", "text": "Sound", "checked": true},
+            {"kind": "progress", "id": "loading", "value": 0.5, "width": 400}
+        ]})");
+        // clang-format on
+    }
+
+    // Runs frames and returns what they allocated.
+    [[nodiscard]] std::size_t trackFrames(int count) {
+        const test::AllocationTracker tracker;
+        frames(count);
+        return tracker.getTotal();
+    }
+
+    // How many times the controls of the GUI recorded their paint, all together.
+    [[nodiscard]] static std::uint64_t countRecords(const Gui& gui) {
+        std::uint64_t records = 0;
+        for (const std::string_view id : kControls) {
+            records += getComponent(gui, id).getPaintRecords();
+        }
+
+        return records;
+    }
+
+    // The colors of the shapes a list paints, in the order it paints them.
+    [[nodiscard]] static std::vector<std::uint32_t> getShapeColors(const DrawList& list) {
+        std::vector<std::uint32_t> colors;
+        for (const DrawList::Command& command : list.getCommands()) {
+            if (const auto* const shape = std::get_if<DrawList::Shape>(&command)) {
+                colors.push_back(shape->shape.color.toRgba8());
+            }
+        }
+
+        return colors;
+    }
+
+    // The characters of the first text a list paints, empty when it paints none.
+    [[nodiscard]] static std::string findPaintedText(const DrawList& list) {
+        for (const DrawList::Command& command : list.getCommands()) {
+            if (const auto* const text = std::get_if<DrawList::Text>(&command)) {
+                return text->content;
+            }
+        }
+
+        return {};
+    }
+};
+
+// A node whose properties stay the same keeps its paint list from frame to frame, and a property that changes records it again once.
+TEST_F(PaintTest, KeepsThePaintListOfANodeUntilAPropertyChanges) {
+    auto gui = mountControls();
+    frames(2);
+    const Component& title = getComponent(*gui, "title");
+    const std::uint64_t records = title.getPaintRecords();
+    const std::size_t size = title.getPaint().size();
+    const DrawList::Command* const storage = title.getPaint().getCommands().data();
+    ASSERT_GT(records, 0U);
+    ASSERT_EQ(findPaintedText(title.getPaint()), "Harbor");
+
+    frames(5);
+    EXPECT_EQ(title.getPaintRecords(), records);
+    EXPECT_EQ(title.getPaint().size(), size);
+    EXPECT_EQ(title.getPaint().getCommands().data(), storage);
+
+    gui->set("title", {{"text", "Lighthouse"}});
+    frames(5);
+    EXPECT_EQ(title.getPaintRecords(), records + 1U);
+    EXPECT_EQ(findPaintedText(title.getPaint()), "Lighthouse");
+}
+
+// A frame that draws what the frame before it drew records no paint and allocates nothing more than a frame without the GUI.
+TEST_F(PaintTest, RecordsAndAllocatesNothingInARepeatedFrame) {
+    frames(5);
+    const std::size_t empty = trackFrames(10);
+
+    auto gui = mountControls();
+    frames(5);
+    const std::uint64_t records = countRecords(*gui);
+    EXPECT_EQ(trackFrames(10), empty);
+    EXPECT_EQ(countRecords(*gui), records);
+}
+
+// The pointer over a default button records its highlight alone, so the label of the button never records its text again.
+TEST_F(PaintTest, RecordsOnlyTheHighlightOfAHoveredButton) {
+    auto gui = mountControls();
+    frames(2);
+    const Component& play = getComponent(*gui, "play");
+    const std::uint64_t records = play.getPaintRecords();
+    const std::vector<std::uint32_t> resting = getShapeColors(play.getLayer(PaintLayer::Highlight));
+    ASSERT_FALSE(resting.empty());
+
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "play").getCenter());
+    frames(getTransitionFrames());
+    EXPECT_EQ(play.getPaintRecords(), records);
+    EXPECT_NE(getShapeColors(play.getLayer(PaintLayer::Highlight)), resting);
+    EXPECT_EQ(play.getLayer(PaintLayer::Highlight).count<DrawList::Text>(), 0U);
+    EXPECT_EQ(findPaintedText(play.getPaint()), "Play");
+}
+
+// Once the pointer went over a button and away from it, the frames of every later hover allocate nothing more than frames without one.
+TEST_F(PaintTest, HoversWithoutAllocatingOnceWarmedUp) {
+    auto gui = mountControls();
+    frames(2);
+    const math::Vec2 over = getBounds(*gui, "play").getCenter();
+    const math::Vec2 away{20.0F, 20.0F};
+    for (int cycle = 0; cycle < 2; ++cycle) {
+        pointer(platform::Event::Type::MouseMove, over);
+        frames(getTransitionFrames());
+        pointer(platform::Event::Type::MouseMove, away);
+        frames(getTransitionFrames());
+    }
+
+    const int count = getTransitionFrames();
+    const std::size_t idle = trackFrames(count * 4);
+    const std::uint64_t records = countRecords(*gui);
+    std::size_t hovering = 0;
+    for (int cycle = 0; cycle < 2; ++cycle) {
+        pointer(platform::Event::Type::MouseMove, over);
+        hovering += trackFrames(count);
+        pointer(platform::Event::Type::MouseMove, away);
+        hovering += trackFrames(count);
+    }
+
+    EXPECT_EQ(hovering, idle);
+    EXPECT_EQ(countRecords(*gui), records);
+}
+
+// A scale that changes every frame, as a tween gives it, replays the paint of the node with a new transform, so it records nothing and allocates nothing more than still frames.
+TEST_F(PaintTest, ScalesANodeEveryFrameWithoutRecordingOrAllocating) {
+    auto gui = mountControls();
+    Transform& transform = *getComponent(*gui, "play").getTransform();
+    transform.scale = {1.05F, 1.05F};
+    frames(5);
+
+    constexpr int kFrames = 20;
+    const std::size_t idle = trackFrames(kFrames);
+    const std::uint64_t records = countRecords(*gui);
+    std::size_t scaling = 0;
+    for (int frame = 0; frame < kFrames; ++frame) {
+        const float scale = 1.0F + 0.05F * static_cast<float>(frame % 10);
+        transform.scale = {scale, scale};
+        scaling += trackFrames(1);
+    }
+
+    EXPECT_EQ(scaling, idle);
+    EXPECT_EQ(countRecords(*gui), records);
+}
+
+// The line under the header of a table lies inside the header, so the highlight of a selected first row, which paints under the content, shows whole and the line never cuts into it.
+TEST_F(PaintTest, KeepsTheHeaderLineOfATableOutOfItsRows) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [
+        {"kind": "table", "id": "scores", "width": 400, "columns": [{"text": "Captain"}], "rows": [{"id": "ana", "cells": ["Ana"]}], "selected": "ana"}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Rect table = getBounds(*gui, "scores");
+    const float rowTop = table.y + getMetric(Theme::Metric::ListRowHeight) * 0.75F;
+    const float border = getMetric(Theme::Metric::BorderWidth);
+    const DrawListPlayer::Drawn frame = inspect(getUi());
+    int lines = 0;
+    int highlights = 0;
+    for (const graphics2d::Shape& shape : frame.shapes) {
+        if (std::abs(shape.bounds.width - table.width) > 0.5F) {
+            continue;
+        }
+
+        if (std::abs(shape.bounds.height - border) < 0.01F) {
+            EXPECT_LE(shape.bounds.getBottom(), rowTop + 0.001F);
+            ++lines;
+        } else if (std::abs(shape.bounds.y - rowTop) < 0.01F) {
+            ++highlights;
+        }
+    }
+
+    EXPECT_EQ(lines, 1);
+    EXPECT_EQ(highlights, 1);
+}
+
+} // namespace haylen::ui

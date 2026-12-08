@@ -22,6 +22,7 @@ class PageHeader final : public Component {
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     [[nodiscard]] math::Insets getInsets(Context& context) const;

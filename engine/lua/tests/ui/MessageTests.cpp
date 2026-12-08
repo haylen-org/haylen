@@ -25,6 +25,7 @@
 #include "haylen/ui/Message.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -290,7 +291,8 @@ TEST_F(MessageTest, NestsTheIndicatorOfAToastInTheRoundEndOfItsPill) {
     const haylen::ui::Theme& theme = getUi().getTheme();
     std::optional<haylen::math::Rect> frame;
     std::optional<haylen::math::Rect> indicator;
-    for (const haylen::graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+    for (const haylen::graphics2d::Shape& shape : drawn.shapes) {
         const float area = shape.bounds.width * shape.bounds.height;
         if (shape.color == theme.getColor(haylen::ui::Theme::Color::Tooltip) && (!frame || area > frame->width * frame->height)) {
             frame = shape.bounds;

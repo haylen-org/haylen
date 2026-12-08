@@ -3,12 +3,11 @@
 #include <algorithm>
 #include <string>
 
-#include <imgui.h>
-
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -25,18 +24,21 @@ math::Vec2 Avatar::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 
-void Avatar::render(Context& context, const math::Rect& bounds) {
+void Avatar::render(Context&, const math::Rect&) {}
+
+void Avatar::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const float side = std::min(bounds.width, bounds.height);
     const math::Rect circle{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
-    ImDrawList& list = *ImGui::GetWindowDrawList();
     const graphics::Texture texture = image.empty() ? graphics::Texture{} : context.getImage(image, circle.getSize());
     if (texture.isValid()) {
-        list.AddImageRounded(context.getTextureReference(texture), ImGuiConverter::toImVec2(circle.getMin()), ImGuiConverter::toImVec2(circle.getMax()), {0.0F, 0.0F}, {1.0F, 1.0F}, ImGuiConverter::toImU32(math::Color::white()), side * 0.5F);
+        painter.drawImage(texture, circle, math::Color::white(), {}, side * 0.5F);
         return;
     }
 
-    Surfaces::fill(context, circle, context.getColor(Theme::Color::AccentBackground), side * 0.5F);
-    Typography::drawAligned(context, Theme::Font::Button, circle, context.getColor(Theme::Color::AccentText), getInitials(context.getText(name)), Alignment::Center);
+    Surfaces::fill(painter, circle, context.getColor(Theme::Color::AccentBackground), side * 0.5F);
+    Typography::drawAligned(painter, context, Theme::Font::Button, circle, context.getColor(Theme::Color::AccentText), getInitials(context.getText(name)), Alignment::Center);
 }
 
 std::string Avatar::getInitials(std::string_view fullName) {

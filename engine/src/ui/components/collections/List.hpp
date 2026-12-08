@@ -15,6 +15,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/ChoiceItem.hpp"
+#include "ui/components/collections/ShownRows.hpp"
 
 namespace haylen::ui {
 
@@ -67,6 +68,8 @@ class List final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
 
   private:
@@ -82,6 +85,7 @@ class List final : public Component {
 
     // The row that had the focus in the last frame, which draws even outside the view so the focus stays on it.
     std::optional<std::size_t> remembered;
+    ShownRows shown;
 };
 
 } // namespace haylen::ui

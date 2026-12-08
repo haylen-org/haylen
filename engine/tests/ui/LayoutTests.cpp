@@ -17,6 +17,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -293,10 +294,9 @@ TEST_F(LayoutTest, ClipsWhatOverflowsPanelsAndWrappedRows) {
     ]})");
     // clang-format on
     frames(2);
-    getUi().getBackend().makeCurrent();
     const float reach = getUi().getTheme().getMetric(Theme::Metric::FocusGap) + getUi().getTheme().getMetric(Theme::Metric::FocusWidth);
-    EXPECT_TRUE(hasClip(getBounds(*gui, "panel")));
-    EXPECT_TRUE(hasClip(getBounds(*gui, "row").expanded(reach)));
+    EXPECT_TRUE(hasClip(getUi(), getBounds(*gui, "panel")));
+    EXPECT_TRUE(hasClip(getUi(), getBounds(*gui, "row").expanded(reach)));
 }
 
 TEST_F(LayoutTest, PlacesGridCellsAndAlignsChildrenInBothDirections) {
@@ -509,10 +509,10 @@ TEST_F(LayoutTest, WrapsTheTextOfAnEmptyStateAtTheReadingWidth) {
     const float reading = getUi().getTheme().getMetric(Theme::Metric::ReadingWidth);
     const math::Rect bounds = getBounds(*gui, "empty");
     EXPECT_EQ(bounds.width, 1920.0F);
-    ui::Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
     bool found = false;
-    for (const ui::Backend::Text& text : backend.getTexts()) {
-        if (backend.getContent(text) == message) {
+    for (const DrawListPlayer::DrawnText& text : drawn.texts) {
+        if (text.content == message) {
             found = true;
             EXPECT_LE(text.style.maxWidth, reading);
             EXPECT_GE(text.origin.x, bounds.getCenter().x - reading * 0.5F - 1.0F);
@@ -534,7 +534,8 @@ TEST_F(LayoutTest, LinesUpTheTracksOfSlidersThatShowTheirValues) {
     frames(2);
     const Theme& theme = getUi().getTheme();
     std::vector<float> tracks;
-    for (const graphics2d::Shape& shape : getUi().getBackend().getShapes()) {
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    for (const graphics2d::Shape& shape : drawn.shapes) {
         if (shape.color == theme.getColor(Theme::Color::BorderStrong) && shape.bounds.height == theme.getMetric(Theme::Metric::SliderTrackHeight)) {
             tracks.push_back(shape.bounds.width);
         }
@@ -550,10 +551,10 @@ TEST_F(LayoutTest, DrawsTheLabelOfAProgressBarInTwoColorsAtTheEdgeOfItsFill) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "progress", "id": "bar", "width": 600, "value": 0.5, "tone": "success", "text": "Health 50"}]})");
     frames(2);
     const Theme& theme = getUi().getTheme();
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
     std::vector<math::Color> colors;
-    for (const Backend::Text& text : backend.getTexts()) {
-        if (backend.getContent(text) == "Health 50") {
+    for (const DrawListPlayer::DrawnText& text : drawn.texts) {
+        if (text.content == "Health 50") {
             colors.push_back(text.style.color);
         }
     }
@@ -561,10 +562,9 @@ TEST_F(LayoutTest, DrawsTheLabelOfAProgressBarInTwoColorsAtTheEdgeOfItsFill) {
     ASSERT_EQ(colors.size(), 2U);
     EXPECT_EQ(colors[0], theme.getColor(Theme::Color::OnSuccess));
     EXPECT_EQ(colors[1], theme.getColor(Theme::Color::Text));
-    getUi().getBackend().makeCurrent();
     const math::Rect bar = getBounds(*gui, "bar");
-    EXPECT_TRUE(hasClip(math::Rect::fromMinMax(bar.getMin(), {bar.getCenter().x, bar.getBottom()})));
-    EXPECT_TRUE(hasClip(math::Rect::fromMinMax({bar.getCenter().x, bar.y}, bar.getMax())));
+    EXPECT_TRUE(hasClip(getUi(), math::Rect::fromMinMax(bar.getMin(), {bar.getCenter().x, bar.getBottom()})));
+    EXPECT_TRUE(hasClip(getUi(), math::Rect::fromMinMax({bar.getCenter().x, bar.y}, bar.getMax())));
 }
 
 // A slider shows a value that rounds to zero without a sign, and a number field draws its minus and plus as strokes of one weight rather than the hyphen of a font.
@@ -576,10 +576,10 @@ TEST_F(LayoutTest, ShowsNumbersWithoutANegativeZeroAndDrawsTheSignsOfNumberField
     ]})");
     // clang-format on
     frames(2);
-    Backend& backend = getUi().getBackend();
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
     std::vector<std::string> texts;
-    for (const Backend::Text& text : backend.getTexts()) {
-        texts.emplace_back(backend.getContent(text));
+    for (const DrawListPlayer::DrawnText& text : drawn.texts) {
+        texts.emplace_back(text.content);
     }
 
     EXPECT_NE(std::ranges::find(texts, "0.00"), texts.end());
@@ -590,7 +590,7 @@ TEST_F(LayoutTest, ShowsNumbersWithoutANegativeZeroAndDrawsTheSignsOfNumberField
     const math::Rect field = getBounds(*gui, "count");
     const math::Color ink = getUi().getTheme().getColor(Theme::Color::Text);
     int strokes = 0;
-    for (const graphics2d::Shape& shape : backend.getShapes()) {
+    for (const graphics2d::Shape& shape : drawn.shapes) {
         strokes += shape.color == ink && field.contains(shape.bounds.getCenter()) ? 1 : 0;
     }
 

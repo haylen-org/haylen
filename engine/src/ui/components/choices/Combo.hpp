@@ -42,6 +42,8 @@ class Combo final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -51,6 +53,7 @@ class Combo final : public Component {
     std::string selected;
     TextValue placeholder;
     Popup popup;
+    bool listOpen = false;
 };
 
 } // namespace haylen::ui

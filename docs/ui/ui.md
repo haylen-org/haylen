@@ -227,7 +227,7 @@ ui.mount(ui.column{
 
 ### Text that fits
 
-Text measures in whole design units. So a label, a button or a choice placed at its measured size always shows its whole text, whatever the scaling of the screen. It ends with an ellipsis only when its space is really too small. A label with `minScale` draws smaller instead, which suits a translation that runs long. A button whose label is too wide wraps it and grows taller.
+Text measures in whole design units, and it draws with its lines on whole pixels of the screen, wherever its node sits and whatever the scale of the UI, so its strokes stay crisp. So a label, a button or a choice placed at its measured size always shows its whole text, whatever the scaling of the screen. It ends with an ellipsis only when its space is really too small. A label with `minScale` draws smaller instead, which suits a translation that runs long. A button whose label is too wide wraps it and grows taller.
 
 Cards and panels add padding from two places. Their own `padding` applies when it is set, and otherwise the theme metric `panelPadding` applies. The `padding` of their [theme surface](#surfaces) always adds on top, so the content clears thick frame borders.
 
@@ -392,6 +392,36 @@ ui.mount(ui.row{
     },
     ui.panel{width = 420, ui.button{text = 'Restart'}},
 })
+```
+
+### How the GUI paints
+
+Each node records what it paints into a draw list of its own: a short list of commands, such as a shape, a text, a picture, a nine-slice, a clip or a fade, in the coordinates of its layout. A node records its list only in a frame that changed its paint, such as a new property, a new layout, a new theme, a new density of the screen or a picture that arrived. Every other frame replays the list as it is through the 2D renderer, with the transform and the tint of the node and the scrolls around it. So a frame that shows what the frame before showed records nothing and allocates nothing, a scroll moves its content without recording it, and a node whose `scale` or `opacity` a tween animates keeps its list and changes only how it replays.
+
+The parts of a node that follow the player live in small lists of their own, its layers, which the node records apart from its paint:
+
+- The highlight holds what follows the pointer and the presses, such as the fill of a hovered button or the knob of a slider. A hover records the highlight alone, so it never records the text of the node.
+- The selection and the caret of a field record when they move or blink, and never the text of the field.
+- The focus ring records when the focus moves to the node or away from it.
+
+The highlight replays under the paint of the node, and the selection, the caret and the focus ring replay over it, under the children of the node. The function `Component::getPaintRecords` counts how many times a node recorded its paint, so a test or a tool can check that a frame records only what changed.
+
+A kind of C++ records its paint by overriding `paint` and, for what follows the player, `paintHighlight`. Both receive a `ui::PaintContext` with the bounds of the node and a `ui::Painter` that records into its list. The method `render` runs only the items of the node, which take the pointer, the keyboard and the focus, and calls `invalidatePaint` or `invalidateHighlight` when something that its properties do not tell changes what it paints, such as a value that a drag moves.
+
+```cpp
+// The gauge draws its children, such as a label, between its track and its frame. A change of its `value` property invalidates its paint, so the gauge records its list again in that frame alone.
+void Gauge::render(ui::Context& context, const math::Rect&) {
+    drawChildren(context);
+}
+
+void Gauge::paint(ui::PaintContext& paintContext, ui::Painter& painter) {
+    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect filled{bounds.x, bounds.y, bounds.width * value, bounds.height};
+    painter.drawShape({.bounds = bounds, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0x20242AFF)});
+    painter.drawShape({.bounds = filled, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0x4CAF50FF)});
+    painter.drawChildren();
+    painter.drawOutline(bounds, 8.0F, 2.0F, math::Color::white());
+}
 ```
 
 ### Layers and drawing order
@@ -1068,7 +1098,7 @@ end})
 
 ## Complex scripts and right-to-left interfaces
 
-ImGui lays out and draws the widgets, while the text layout of the engine sets their text. Every component measures its text with the shaped layout of the font family of its role. It draws the text through the 2D renderer, at its place among the ImGui draws and inside their clip, moved, scaled and tinted by the transforms around it. So labels, buttons, fields, lists, tables, tooltips, dialogs and rich text show Arabic, Hebrew, Persian, Urdu, Hindi, Thai and every other script that the fonts of the family cover. They join letters, build conjuncts, place marks and order mixed text in both directions, as the [text guide](../graphics/text.md#scripts-and-directions) describes. The UI caches layouts by text and style, so a label that stays the same shapes once. The fonts of ImGui itself only serve the text editing of fields, which draws nothing, and the windows of `haylen.imgui`.
+ImGui lays out and draws the widgets, while the text layout of the engine sets their text. Every component measures its text with the shaped layout of the font family of its role. It records the text into its draw list, which replays through the 2D renderer at its place among the ImGui draws and inside their clip, moved, scaled and tinted by the transforms around it. So labels, buttons, fields, lists, tables, tooltips, dialogs and rich text show Arabic, Hebrew, Persian, Urdu, Hindi, Thai and every other script that the fonts of the family cover. They join letters, build conjuncts, place marks and order mixed text in both directions, as the [text guide](../graphics/text.md#scripts-and-directions) describes. The UI caches layouts by text and style, so a label that stays the same shapes once. The fonts of ImGui itself only serve the text editing of fields, which draws nothing, and the windows of `haylen.imgui`.
 
 Every paragraph of the UI reads in the direction of its first strong letter. So an Arabic label reads from the right and an English one from the left, in any interface. The direction of the layout is separate, and it is left to right unless the app changes it. The call `ui.setDirection('rightToLeft')` mirrors every GUI. Rows start from the right, check boxes put their box on the right and sliders fill from the right. The arrow keys move sliders the way they point. A node with `direction = 'rightToLeft'` or `'leftToRight'` sets the direction of its own subtree. The property `language` sets the language that its text is shaped for, which is otherwise the current language. The reference lists [everything that mirrors](../lua-api/ui.md#right-to-left-interfaces).
 
@@ -1201,9 +1231,9 @@ Every curve of the components fades over one pixel of the screen, in both scale 
 - The focus ring is the border of a shape, `focusGap` away from its control, with corners that are concentric to the corners of the control.
 - The shadow of a floating surface is the shape of the surface, moved down by `shadowOffset`. Its edge fades over twice `shadowSize`, centered on the edge, as a blur does. So the shadow starts at half the `shadow` color along the edge of the surface, and clears `shadowSize` away from it. A message floats lower than dialogs, windows and popups. So its shadow is smaller, nearer and lighter, and the messages of a stack never darken each other.
 - The highlight of a selected, hovered or pressed row of a list or a collection inside a card or a panel rounds its corners to match. The corners that meet the corners of the card take the radius of the card less the space between them, and the other corners keep the radius of the rows.
-- The shapes reach the renderer at their place among the ImGui draws, through callbacks of the draw list, and so do the texts, rich texts and nine-slices of the components. Draws in a row in one window, under the same clip and texture, share one callback. The shapes of neighboring controls merge into one draw call, and each frame keeps every draw in storage that later frames reuse.
+- The draw list of each node replays at its place among the ImGui draws of its window, through a callback of the ImGui draw list, inside the clip of the items around it. The shapes of neighboring controls merge into one draw call, and each frame keeps its replays in storage that later frames reuse, as [how the GUI paints](#how-the-gui-paints) explains.
 
-The pictures of the components, such as the rounded portrait of an avatar, and the windows of `haylen.imgui` go through ImGui. ImGui tessellates and fades their curves in pixels of the screen, as [immediate mode UI](#immediate-mode-ui-with-haylenimgui) explains. The nine-slice images of a [theme surface](#surfaces) keep the edges of their art, sampled with the `filter` that the surface asks for, such as `linear` for painted art. The test `GUI-031` of the test project shows every curved component and shape at the design and physical scales, next to the pixels of their edges magnified.
+The rounded pictures of the components, such as the portrait of an avatar, draw as shapes that the picture fills, so their corners fade over one pixel too. The windows of `haylen.imgui` go through ImGui, which tessellates and fades their curves in pixels of the screen, as [immediate mode UI](#immediate-mode-ui-with-haylenimgui) explains. The nine-slice images of a [theme surface](#surfaces) keep the edges of their art, sampled with the `filter` that the surface asks for, such as `linear` for painted art. The test `GUI-031` of the test project shows every curved component and shape at the design and physical scales, next to the pixels of their edges magnified.
 
 ## Accessibility
 
@@ -1333,8 +1363,8 @@ C++ code reaches the same system through `haylen::plugins::UiPlugin` (`haylen/pl
 
 - GUIs: `createGui` builds a `haylen::ui::Gui` from JSON, and `mount` shows it and publishes `guiMounted` on the event bus of the engine. The method `unmount` publishes `guiUnmounted`. The plugin publishes every event of a GUI through its `events` signal as a `haylen::ui::NodeEvent`.
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The method `UiPlugin::addFontFamily` registers a `haylen::text::FontFamily` under a font name, which reaches the backend as `Backend::FontFiles`, its TrueType faces and fallbacks.
-- Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself and draws through the `haylen::ui::Context` it receives, as [Properties and events in C++](#properties-and-events-in-c) shows. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
-- Drawing: `UiPlugin::getBackend()` returns the `haylen::ui::Backend`, which owns the Dear ImGui context, for C++ code that draws immediate mode windows. Its `addRenderCallback` lets a component draw with the 2D renderer at its place among the ImGui draws. Its `addShape`, `addText`, `addRichText` and `addNineSlice` draw a `graphics2d::Shape`, a text, a `text::RichText` and a `graphics2d::NineSlice` there without a callback of their own. That is how the components draw their curves, texts and theme images. Its `beginChild` begins a child window that draws at its place among the draws of its parent, as `scroll` does, so the nodes after it cover it.
+- Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself, runs its items through the `haylen::ui::Context` it receives and records what it paints through a `haylen::ui::Painter`, as [Properties and events in C++](#properties-and-events-in-c) and [how the GUI paints](#how-the-gui-paints) show. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
+- Drawing: `UiPlugin::getBackend()` returns the `haylen::ui::Backend`, which owns the Dear ImGui context, for C++ code that draws immediate mode windows. A `haylen::ui::Painter` records shapes, glass, boxes, texts, rich texts, pictures, nine-slices, clips and fades into a `haylen::ui::DrawList`, and the `haylen::ui::DrawListPlayer` of the backend replays the lists through the 2D renderer at their place among the ImGui draws. A component replays its own list with each frame it draws, and chrome that changes every frame, such as the surface of a popup, records into `Context::getFrameDrawList` and replays with `Context::play`. The method `Backend::inspect` returns what the lists of the frame draw in UI coordinates, for tests and tools. Its `beginChild` begins a child window that draws at its place among the draws of its parent, as `scroll` does, so the nodes after it cover it.
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
 - Focus: `UiPlugin::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `UiPlugin::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an ImGui item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.
 - Screen: the methods `core::Engine::setSafeAreaSimulation`, `setFoldSimulation` and `setBackLeavesApp` are the C++ side of the safe area simulation, the [fold simulation](../lua-api/window.md#folds-and-dual-screens) and the back button. The methods `setScaling` and `setDesignSize` change the mapping of design space that the UI lays out in, while the app runs.

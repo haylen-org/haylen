@@ -20,6 +20,8 @@
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/Scroller.hpp"
@@ -1239,7 +1241,10 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
     if (barShown) {
         const bool touch = context.getInput().getLastDevice() == input::InputDevice::Touch;
         const float fading = std::clamp(1.0F - (idle - kScrollbarFadeDelay) / kScrollbarFade, 0.0F, 1.0F);
-        scrollbar->draw(context, touch ? fading : 1.0F);
+        DrawList& bar = context.getFrameDrawList();
+        Painter painter(bar);
+        Scrollbar::paintLook(painter, context, scrollbar->getLook({}, touch ? fading : 1.0F));
+        context.play(bar);
     }
 
     Context::popClip();
@@ -1463,9 +1468,11 @@ bool Collection::drawLifted(Context& context, ImGuiID reveal) {
         return false;
     }
 
+    DrawList& under = context.getFrameDrawList();
+    Painter underPainter(under);
     const ImVec2 pointer = ImGui::GetIO().MousePos;
     if (const std::optional<std::size_t> target = findItemAt({pointer.x, pointer.y}); target && *target != lift->index) {
-        drawDropMark(context, getItemRect(*target), *target < lift->index);
+        paintDropMark(underPainter, context, getItemRect(*target), *target < lift->index);
     }
 
     math::Rect rect = getItemRect(lift->index);
@@ -1478,34 +1485,39 @@ bool Collection::drawLifted(Context& context, ImGuiID reveal) {
     }
 
     const float radius = context.getMetric(Theme::Metric::CellRadius);
-    Surfaces::fill(context, rect, context.getColor(Theme::Color::Raised), radius);
+    Surfaces::fill(underPainter, rect, context.getColor(Theme::Color::Raised), radius);
+    context.play(under);
     const bool focused = drawCell(context, *cell, rect.translated(math::Vec2{} - cell->slide), reveal);
-    Surfaces::outline(context, rect, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
+
+    DrawList& over = context.getFrameDrawList();
+    Painter overPainter(over);
+    Surfaces::outline(overPainter, rect, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
+    context.play(over);
     return focused;
 }
 
 // The mark is a bar in the gap on the side of the target the item lands on: across the axis of a list, and along it between the lanes of a grid.
-void Collection::drawDropMark(Context& context, const math::Rect& target, bool before) const {
+void Collection::paintDropMark(Painter& painter, Context& context, const math::Rect& target, bool before) const {
     const float width = context.getMetric(Theme::Metric::FocusWidth);
     const float half = gapLength * 0.5F + width * 0.5F;
     const math::Color color = context.getColor(Theme::Color::Accent);
     const bool acrossAxis = arrangement == Arrangement::Linear;
     if (acrossAxis == isVertical()) {
         const float y = before ? target.y - half : target.getBottom() + half - width;
-        Surfaces::fill(context, {target.x, y, target.width, width}, color, width * 0.5F);
+        Surfaces::fill(painter, {target.x, y, target.width, width}, color, width * 0.5F);
         return;
     }
 
     const bool startSide = before != rightToLeft;
     const float x = startSide ? target.x - half : target.getRight() + half - width;
-    Surfaces::fill(context, {x, target.y, width, target.height}, color, width * 0.5F);
+    Surfaces::fill(painter, {x, target.y, width, target.height}, color, width * 0.5F);
 }
 
 // The carried item shows an outline, and the focused item a mark on the side the carried item would land on.
-void Collection::drawCarryMarks(Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const {
+void Collection::paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect& rect, ImGuiID item) const {
     const std::string& carried = context.getFocus().getCarried()->item;
     if (carried == cell.item) {
-        Surfaces::outline(context, rect, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::CellRadius), context.getMetric(Theme::Metric::FocusWidth));
+        Surfaces::outline(painter, rect, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::CellRadius), context.getMetric(Theme::Metric::FocusWidth));
         return;
     }
 
@@ -1514,7 +1526,7 @@ void Collection::drawCarryMarks(Context& context, const CollectionCell& cell, co
     }
 
     if (const std::optional<std::size_t> from = findCellIndex(carried)) {
-        drawDropMark(context, rect, cell.index < *from);
+        paintDropMark(painter, context, rect, cell.index < *from);
     }
 }
 
@@ -1795,18 +1807,22 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
     const ImGuiID item = ImGui::GetItemID();
     const bool chosen = selection != Selection::None && selected[cell.index] != 0;
 
+    // The surface of the cell follows the pointer, the selection and the carried item every frame, while the cell paints its parts over it.
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
     if (context.getSurface(Theme::Surface::Cell) != nullptr) {
-        Surfaces::draw(context, Theme::Surface::Cell, rect, context.getColor(Theme::Color::Raised), std::nullopt, radius);
+        Surfaces::draw(painter, context, Theme::Surface::Cell, rect, context.getColor(Theme::Color::Raised), std::nullopt, radius);
     }
 
-    ListRow::drawHighlight(context, rect, state, chosen, context.getInnerRadii(rect, radius));
+    ListRow::paintHighlight(painter, context, rect, state.state, chosen, context.getInnerRadii(rect, radius));
 
     const bool clicked = state.clicked && !(reorderable && GImGui->NavActivatePressedId == item && takeCarry(context, cell));
     const FocusNavigator& focus = context.getFocus();
     if (reorderable && focus.getCarried() && focus.getCarried()->source == getId()) {
-        drawCarryMarks(context, cell, rect, item);
+        paintCarryMarks(painter, context, cell, rect, item);
     }
 
+    context.play(list);
     return clicked;
 }
 
@@ -1876,12 +1892,9 @@ void Collection::drawFaded(Context& context, CollectionCell& cell, const math::R
 
     Transform faded;
     faded.opacity = cell.opacity;
-    ImDrawList& list = *ImGui::GetWindowDrawList();
-    const int firstVertex = list.VtxBuffer.Size;
     context.pushReshape(faded, rect.getCenter());
     cell.root->draw(context);
     context.popReshape();
-    Component::reshape(list, firstVertex, faded, rect.getCenter(), false);
 }
 
 // The cells of removed items draw where they were while they fade out, disabled, so they take neither input nor the focus.
@@ -1919,9 +1932,13 @@ void Collection::drawRefresh(Context& context) {
     const float reached = refreshing ? 1.0F : std::min(1.0F, static_cast<float>(pull) / std::max(1.0F, distance));
     const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.3F;
     const math::Vec2 center{viewport.getCenter().x, viewport.y + distance * 0.5F * reached};
-    Surfaces::fill(context, math::Rect::fromCenter(center, {radius * 3.2F, radius * 3.2F}), context.getColor(Theme::Color::Raised), radius * 1.6F);
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    Surfaces::fill(painter, math::Rect::fromCenter(center, {radius * 3.2F, radius * 3.2F}), context.getColor(Theme::Color::Raised), radius * 1.6F);
     const math::Color accent = context.getColor(Theme::Color::Accent);
-    Widgets::spinner(context, center, radius, accent.withAlpha(accent.a * reached));
+    Widgets::paintSpinner(painter, context, center, radius, accent.withAlpha(accent.a * reached));
+    context.play(list);
+    context.requestFrame();
 }
 
 // The visible range, the ends of the items and the end of a scroll are reported when they change, at most once per frame.

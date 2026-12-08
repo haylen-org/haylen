@@ -11,6 +11,9 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -78,24 +81,17 @@ math::Vec2 Stepper::measureContent(LayoutContext& layout, const Constraints& con
 
 void Stepper::render(Context& context, const math::Rect& bounds) {
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
-    const float side = bounds.height;
-    const math::Rect previous = context.mirror({bounds.x, bounds.y, side, side}, bounds);
-    const math::Rect next = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds);
-    Surfaces::draw(context, Theme::Surface::Field, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border));
+    const Arrows arrows = placeArrows(context, bounds);
 
     // The arrows come first, so they win the pointer over the value under them, even at the end of the range, and only the whole control takes the focus.
     int stepped = 0;
-    for (const auto& [area, direction] : {std::pair{previous, -1}, std::pair{next, 1}}) {
+    for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
         ImGui::PushID(direction);
-        const bool possible = canStep(direction);
         const Widgets::Interaction arrow = Widgets::interact(context, area, radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
-        if (arrow.isHovered() && possible) {
-            Surfaces::fill(context, area, context.getColor(arrow.isPressed() ? Theme::Color::Pressed : Theme::Color::Hover), radius);
-        }
-
-        Widgets::arrow(context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), context.getColor(possible ? Theme::Color::TextMuted : Theme::Color::TextDisabled));
         ImGui::PopID();
 
+        InteractionState& kept = direction < 0 ? previousState : nextState;
+        kept = arrow.state;
         if (arrow.clicked) {
             stepped = direction;
         }
@@ -106,8 +102,6 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
     }
-
-    Typography::drawAligned(context, Theme::Font::Body, {bounds.x + side, bounds.y, std::max(0.0F, bounds.width - side * 2.0F), bounds.height}, context.getColor(Theme::Color::Text), getShownText(context), Alignment::Center);
 
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
         stepped = Widgets::getStep(context, *direction);
@@ -121,6 +115,47 @@ void Stepper::render(Context& context, const math::Rect& bounds) {
         step(context, 1);
         wrap = wrapped;
     }
+}
+
+// The hover of the arrows lies between the surface and the arrows.
+void Stepper::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float side = bounds.height;
+    const Arrows arrows = placeArrows(context, bounds);
+    Surfaces::draw(painter, context, Theme::Surface::Field, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border));
+    painter.drawLayer(PaintLayer::Highlight);
+
+    for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
+        const math::Color color = context.getColor(canStep(direction) ? Theme::Color::TextMuted : Theme::Color::TextDisabled);
+        Widgets::arrow(painter, context, area.getCenter(), side * 0.28F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), color);
+    }
+
+    const math::Rect shownArea{bounds.x + side, bounds.y, std::max(0.0F, bounds.width - side * 2.0F), bounds.height};
+    Typography::drawAligned(painter, context, Theme::Font::Body, shownArea, context.getColor(Theme::Color::Text), getShownText(context), Alignment::Center);
+}
+
+// An arrow that can step fills under the pointer.
+void Stepper::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const float radius = context.getMetric(Theme::Metric::ControlRadius);
+    const Arrows arrows = placeArrows(context, paintContext.getBounds());
+    for (const auto& [area, direction] : {std::pair{arrows.previous, -1}, std::pair{arrows.next, 1}}) {
+        const InteractionState& state = direction < 0 ? previousState : nextState;
+        if (!state.has(InteractionState::State::Hovered) || !canStep(direction)) {
+            continue;
+        }
+
+        const bool pressed = state.has(InteractionState::State::Pressed);
+        Surfaces::fill(painter, area, context.getColor(pressed ? Theme::Color::Pressed : Theme::Color::Hover), radius);
+    }
+}
+
+Stepper::Arrows Stepper::placeArrows(const Context& context, const math::Rect& bounds) {
+    const float side = bounds.height;
+    const math::Rect previous = context.mirror({bounds.x, bounds.y, side, side}, bounds);
+    const math::Rect next = context.mirror({bounds.getRight() - side, bounds.y, side, side}, bounds);
+    return {.previous = previous, .next = next};
 }
 
 std::string_view Stepper::getShownText(Context& context) const {
@@ -164,6 +199,7 @@ void Stepper::step(Context& context, int direction) {
         next = std::clamp(next, minimum, maximum);
         if (next != value) {
             value = next;
+            invalidatePaint();
             context.playSound(Theme::Sound::Step);
             context.emit(*this, Changed{.value = value});
         }
@@ -182,6 +218,7 @@ void Stepper::step(Context& context, int direction) {
         const ChoiceItem& item = items[static_cast<std::size_t>((other % count + count) % count)];
         if (item.enabled) {
             selected = item.id;
+            invalidatePaint();
             context.playSound(Theme::Sound::Step);
             context.emit(*this, Picked{.value = selected});
             return;

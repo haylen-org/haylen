@@ -60,6 +60,11 @@ class ImageLibrary final {
         return revision;
     }
 
+    // Counts the pictures, documents and rasters that arrived or failed, so the GUIs record again what they painted while those loaded.
+    [[nodiscard]] std::uint64_t getArrivals() const noexcept {
+        return arrivals;
+    }
+
     // Counts the frames that tell which rasters were drawn lately, and releases the rasters drawn longest ago while the rasters pass the budget, keeping those of this frame and the one before.
     void beginFrame();
 
@@ -127,6 +132,7 @@ class ImageLibrary final {
     std::uint64_t waitedFrame = 0;
     std::uint64_t waits = 0;
     std::uint64_t revision = 0;
+    std::uint64_t arrivals = 0;
 };
 
 } // namespace haylen::ui

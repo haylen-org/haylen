@@ -9,10 +9,11 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -128,9 +129,16 @@ void RichText::render(Context& context, const math::Rect& bounds) {
     interactWithLinks(context, origin);
     showHint(context, origin);
 
-    // The transforms of the nodes around it scale and color the text the way they reshape the vertices of ImGui.
-    const Context::Reshape shape = context.getReshape();
-    context.getBackend().addRichText(richText, origin * shape.scale + shape.offset, shape.scale, shape.color);
+    // The text records where it starts in the coordinates the node paints in, and the draw list replays the rich text as it stands in each frame, so its effects and its reveal move without a new recording.
+    const math::Vec2 recorded = origin - (bounds.getMin() - getLayoutBounds().getMin());
+    if (recorded != paintOrigin) {
+        paintOrigin = recorded;
+        invalidatePaint();
+    }
+}
+
+void RichText::paint(PaintContext&, Painter& painter) {
+    painter.drawRichText(richText, paintOrigin);
 }
 
 // Every piece of a wrapped link reacts to the pointer, and only its first piece takes the focus, so the focus stops once per link.

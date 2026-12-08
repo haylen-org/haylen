@@ -93,9 +93,9 @@ class CollectionTest : public ::testing::Test, public test::UiFixture {
 
     // The opacity the last frame drew a text with, or -1 when it drew no such text.
     [[nodiscard]] float getTextAlpha(std::string_view content) {
-        const Backend& backend = getUi().getBackend();
-        for (const Backend::Text& text : backend.getTexts()) {
-            if (backend.getContent(text) == content) {
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        for (const DrawListPlayer::DrawnText& text : drawn.texts) {
+            if (text.content == content) {
                 return text.style.color.a;
             }
         }

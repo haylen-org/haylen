@@ -1,0 +1,150 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/NineSlice.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/Style.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+
+namespace haylen::text {
+class FontFamily;
+class RichText;
+} // namespace haylen::text
+
+namespace haylen::ui {
+
+// What a node paints, as a flat list of commands in the coordinates of its layout that a `ui::Painter` records and a `ui::DrawListPlayer` replays through the 2D renderer. Clearing the list keeps its storage and the storage inside each command, so a node that records the same paint again allocates nothing.
+class DrawList final {
+  public:
+    struct Shape {
+        graphics2d::Shape shape;
+    };
+
+    struct Glass {
+        graphics2d::Shape shape;
+        graphics2d::Glass glass;
+    };
+
+    struct Box {
+        math::Rect rect;
+        graphics2d::Box2D box;
+    };
+
+    // A text laid out once, drawn with the top left of its block at the position, with the characters it shows kept for tools that read what the UI drew.
+    struct Text {
+        std::shared_ptr<const text::Layout> layout;
+        std::shared_ptr<text::FontFamily> family;
+        std::string content;
+        math::Vec2 position;
+        text::Style style;
+    };
+
+    struct RichText {
+        std::shared_ptr<text::RichText> richText;
+        math::Vec2 position;
+        math::Vec2 scale{1.0F, 1.0F};
+        math::Color tint = math::Color::white();
+    };
+
+    struct NineSlice {
+        graphics2d::NineSlice slice;
+        math::Rect area;
+        math::Color color = math::Color::white();
+        float borderScale = 1.0F;
+    };
+
+    // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint.
+    struct Image {
+        graphics::Texture texture;
+        math::Rect area;
+        math::Rect source;
+        math::Color tint = math::Color::white();
+    };
+
+    // A clip with rounded corners clips through a mask of its shape, and a clip that replaces the clips around it shows what it holds past the clip of the window the list draws in.
+    struct PushClip {
+        math::Rect rect;
+        float radius = 0.0F;
+        bool replace = false;
+    };
+
+    struct PopClip {};
+
+    struct PushFade {
+        math::Rect rect;
+        graphics2d::Renderer2D::Fade fade;
+    };
+
+    struct PopFade {};
+
+    // Where the children of the node draw, between what the node paints under them and what it paints over them.
+    struct Children {};
+
+    // Where one of the layers of the node draws.
+    struct Layer {
+        PaintLayer layer = PaintLayer::Highlight;
+    };
+
+    using Command = std::variant<Shape, Glass, Box, Text, RichText, NineSlice, Image, PushClip, PopClip, PushFade, PopFade, Children, Layer>;
+
+    // Forgets the commands and keeps the storage they used.
+    void clear() noexcept {
+        used = 0;
+    }
+    [[nodiscard]] bool empty() const noexcept {
+        return used == 0;
+    }
+    [[nodiscard]] std::size_t size() const noexcept {
+        return used;
+    }
+    [[nodiscard]] std::span<const Command> getCommands() const noexcept {
+        return std::span(commands).first(used);
+    }
+
+    // Returns the place of the children marker, or the size of the list when it has none, so the children draw over everything the node paints.
+    [[nodiscard]] std::size_t findChildren() const noexcept;
+
+    // Returns whether the list places a layer itself.
+    [[nodiscard]] bool hasLayer(PaintLayer layer) const noexcept;
+
+    // Returns how many commands of a kind the list holds, such as the texts a node recorded.
+    template <typename Kind> [[nodiscard]] std::size_t count() const noexcept {
+        std::size_t found = 0;
+        for (const Command& command : getCommands()) {
+            found += std::holds_alternative<Kind>(command) ? 1U : 0U;
+        }
+
+        return found;
+    }
+
+    // Returns the next command as a command of the kind, which keeps the values and the storage a command of that kind left in its place, so the caller sets every field it records.
+    template <typename Kind> [[nodiscard]] Kind& add() {
+        if (used == commands.size()) {
+            commands.emplace_back(std::in_place_type<Kind>);
+        } else if (!std::holds_alternative<Kind>(commands[used])) {
+            commands[used].template emplace<Kind>();
+        }
+
+        return std::get<Kind>(commands[used++]);
+    }
+
+  private:
+    std::vector<Command> commands;
+    std::size_t used = 0;
+};
+
+} // namespace haylen::ui

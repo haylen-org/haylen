@@ -7,6 +7,8 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -37,10 +39,14 @@ math::Vec2 Label::measureContent(LayoutContext& layout, const Constraints& const
 }
 
 // Wrapped lines taller than the label draw smaller down to the smallest scale. Without wrapping every line of the text keeps its own line, a text wider than the label draws smaller down to the smallest scale, a line that still does not fit ends with an ellipsis, and the block of lines sits in the middle of the height.
-void Label::render(Context& context, const math::Rect& bounds) {
+void Label::render(Context&, const math::Rect&) {}
+
+void Label::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const std::string_view full = context.getText(text);
     if (wrap) {
-        Typography::drawParagraph(context, font, bounds, context.getColor(color.value_or(Theme::Color::Text)), full, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, 1.0F, minScale);
+        Typography::drawParagraph(painter, context, font, bounds, context.getColor(color.value_or(Theme::Color::Text)), full, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, 1.0F, minScale);
         return;
     }
 
@@ -66,7 +72,7 @@ void Label::render(Context& context, const math::Rect& bounds) {
 
     const float height = Typography::measureParagraph(context, font, shown, -1.0F).y * scale;
     const math::Rect block{bounds.x, std::floor(bounds.y + (bounds.height - height) * 0.5F), bounds.width, height};
-    Typography::drawParagraph(context, font, block, context.getColor(color.value_or(Theme::Color::Text)), shown, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, scale);
+    Typography::drawParagraph(painter, context, font, block, context.getColor(color.value_or(Theme::Color::Text)), shown, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, scale);
 }
 
 bool Label::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

@@ -19,6 +19,7 @@ class Divider final : public Component {
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints&) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     bool vertical = false;

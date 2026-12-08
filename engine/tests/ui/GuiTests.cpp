@@ -235,13 +235,14 @@ TEST(GuiReplaceTest, DrawsReplacedChildrenInTheFrameTheyArrive) {
     const ui::Backend& backend = ui.getUi().getBackend();
     // clang-format off
     const auto capture = [&backend] {
+        const ui::DrawListPlayer::Drawn frame = backend.inspect();
         std::vector<std::string> drawn;
-        for (const graphics2d::Shape& shape : backend.getShapes()) {
+        for (const graphics2d::Shape& shape : frame.shapes) {
             drawn.push_back("shape " + std::to_string(shape.bounds.x) + " " + std::to_string(shape.bounds.y) + " " + std::to_string(shape.bounds.width) + " " + std::to_string(shape.bounds.height) + " " + shape.color.toHex());
         }
 
-        for (const ui::Backend::Text& text : backend.getTexts()) {
-            drawn.push_back("text " + std::string(backend.getContent(text)) + " " + std::to_string(text.origin.x) + " " + std::to_string(text.origin.y));
+        for (const ui::DrawListPlayer::DrawnText& text : frame.texts) {
+            drawn.push_back("text " + text.content + " " + std::to_string(text.origin.x) + " " + std::to_string(text.origin.y));
         }
 
         return drawn;

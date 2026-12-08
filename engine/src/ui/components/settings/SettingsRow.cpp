@@ -8,6 +8,8 @@
 #include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -67,7 +69,13 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect& bounds
     }
 }
 
-void SettingsRow::render(Context& context, const math::Rect& bounds) {
+void SettingsRow::render(Context& context, const math::Rect&) {
+    drawChildren(context);
+}
+
+void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
     const math::Rect inner = bounds.inset({0.0F, padding, 0.0F, padding});
     const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), bounds.width * 0.5F);
@@ -75,13 +83,11 @@ void SettingsRow::render(Context& context, const math::Rect& bounds) {
     const float top = std::floor(inner.getCenter().y - (labelHeight + captionHeight) * 0.5F);
 
     // The label stands at the start of the row and the control at its end, which swap sides in a right-to-left UI.
-    Typography::drawParagraph(context, Theme::Font::Body, context.mirror({inner.x, top, labelWidth, labelHeight}, inner), context.getColor(Theme::Color::Text), context.getText(label), Alignment::Start);
+    Typography::drawParagraph(painter, context, Theme::Font::Body, context.mirror({inner.x, top, labelWidth, labelHeight}, inner), context.getColor(Theme::Color::Text), context.getText(label), Alignment::Start);
 
     if (!captionText.empty()) {
-        Typography::drawParagraph(context, Theme::Font::Caption, context.mirror({inner.x, top + labelHeight, labelWidth, captionHeight}, inner), context.getColor(Theme::Color::TextMuted), captionText, Alignment::Start);
+        Typography::drawParagraph(painter, context, Theme::Font::Caption, context.mirror({inner.x, top + labelHeight, labelWidth, captionHeight}, inner), context.getColor(Theme::Color::TextMuted), captionText, Alignment::Start);
     }
-
-    drawChildren(context);
 }
 
 } // namespace haylen::ui

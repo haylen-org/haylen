@@ -41,7 +41,21 @@ class ButtonBase : public Component {
     }
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
-    [[nodiscard]] bool drawButton(Context& context, const math::Rect& bounds, bool checked = false);
+
+    // Runs the item of the button and returns whether the person pressed it, which plays the press sound.
+    [[nodiscard]] bool pressButton(Context& context, const math::Rect& bounds);
+
+    // The label and the icon paint with the node, and the surface, which follows the pointer and the presses, paints as its highlight.
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
+    [[nodiscard]] bool isPaintInteractive() const noexcept override {
+        return variant == Widgets::ButtonVariant::Link;
+    }
+
+    // A kind that shows a checked state, such as a toggle button, paints its surface checked.
+    [[nodiscard]] virtual bool isButtonChecked() const noexcept {
+        return false;
+    }
 
   private:
     void readIconColor(PropertyReader& reader, std::string_view name, Invalidation what);

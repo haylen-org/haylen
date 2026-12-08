@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
@@ -30,6 +32,8 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 
 struct ImGuiWindow;
 
@@ -70,6 +74,10 @@ class Context final {
             const math::Vec2 second = rect.getMax() * scale + offset;
             return math::Rect::fromMinMax(math::Vec2::min(first, second), math::Vec2::max(first, second));
         }
+
+        [[nodiscard]] math::Transform2D toTransform() const noexcept {
+            return {.a = scale.x, .d = scale.y, .tx = offset.x, .ty = offset.y};
+        }
     };
 
     // How the wheel or the trackpad moves an area along its axis in a frame: the distance in UI units toward its top or left end, and how the area follows it. The steps of a wheel glide there, fingers on a trackpad that reports the phases of its gestures drag the content, stretching it past an end, and a precise device without phases moves the content within its range. Fingers that touch the trackpad over the area stop its motion, and fingers that leave it let the content go on by its own motion. The momentum that the system adds once they left arrives apart, for areas that have no motion of their own.
@@ -101,6 +109,28 @@ class Context final {
         Context& context;
         Collection* previousCollection;
         CollectionCell* previousCell;
+    };
+
+    // Sets the scale of the transforms that a node draws at while it records its paint, which the pictures it records rasterize for, and tells whether a picture read it, so the node records again only once that scale changes.
+    class PaintScale final {
+      public:
+        PaintScale(Context& painting, math::Vec2 value) noexcept;
+        ~PaintScale();
+
+        PaintScale(const PaintScale&) = delete;
+        PaintScale& operator=(const PaintScale&) = delete;
+
+        [[nodiscard]] bool isRead() const noexcept {
+            return read;
+        }
+
+      private:
+        friend class Context;
+
+        Context& context;
+        PaintScale* previous;
+        math::Vec2 scale;
+        bool read = false;
     };
 
     // Returns the texture of a UI image path drawn at a scale, in pixels per unit of its natural size, which image files ignore and SVG documents rasterize for, or an empty texture while it is still loading.
@@ -218,7 +248,7 @@ class Context final {
         return selectionBoxes;
     }
 
-    // Returns the texture that draws a picture over `size` UI units at the density of the screen, or an empty texture while it loads.
+    // Returns the texture that draws a picture over `size` UI units at the density of the screen and the scale of the transforms around it, or an empty texture while it loads.
     [[nodiscard]] graphics::Texture getImage(std::string_view path, math::Vec2 size) const;
 
     // Returns the texture of a picture at a scale in pixels per unit of its natural size, for draws that size it themselves, such as rich text.
@@ -323,6 +353,7 @@ class Context final {
     // The layout of the GUIs depends on what every node reads from around it, the theme, the fonts, the text scale, the direction of the UI and the images, so a change of any of them changes the revision, and every measure that the GUIs kept from an earlier revision is measured again.
     void changeLayoutEnvironment() noexcept {
         ++layoutRevision;
+        ++paintRevision;
     }
     [[nodiscard]] std::uint64_t getLayoutRevision() const noexcept {
         return layoutRevision;
@@ -330,6 +361,20 @@ class Context final {
 
     // The pixels and the points of the screen in each unit decide measures too, such as the gap of a scroll bar and the pixel grid the edges round to, so a change of either changes the revision.
     void noticeScreen(math::Vec2 density, float pointsPerUnit) noexcept;
+
+    // What the nodes paint depends on what their layout depends on and on the density of the screen, which rasterizes their pictures, so a change of either changes the revision and every node records its paint again.
+    [[nodiscard]] std::uint64_t getPaintRevision() const noexcept {
+        return paintRevision;
+    }
+
+    // Replays the part of the draw list of the node being drawn at this point of the window being built, with the transforms of the nodes around it and moved by the offset from the coordinates of its layout to those of its draw, such as the scrolls around it. The frame keeps the owner of the lists alive until it renders.
+    void playNode(std::shared_ptr<const void> owner, const DrawList& list, std::span<const DrawList> nodeLayers, DrawListPlayer::Part part, math::Vec2 offset);
+
+    // Returns an empty draw list that stays valid until the next frame begins, from lists that frames reuse, for paint that a component records again every frame it draws, such as the chrome of a popup or a tooltip.
+    [[nodiscard]] DrawList& getFrameDrawList();
+
+    // Replays a draw list at this point of the window being built, in the coordinates of the bounds the node being drawn draws in, with the transforms of the nodes around it. The list stays valid until the frame renders.
+    void play(const DrawList& list);
 
     // The counters of the layout of this frame, which the GUIs add to as they lay out, and those of the frame before, which the statistics show.
     [[nodiscard]] LayoutStats& getLayoutStats() noexcept {
@@ -422,8 +467,13 @@ class Context final {
     struct ReshapeLevel {
         Reshape whole{};
         Reshape inWindow{};
+        Reshape aroundWindow{};
         ImGuiID window = 0;
     };
+
+    // Returns the transforms of the nodes around the current window, which move the clips of its draw list onto the screen.
+    [[nodiscard]] Reshape getClipReshape() const noexcept;
+    [[nodiscard]] DrawListPlayer::Segment makeSegment(const DrawList& list, math::Vec2 offset) const;
 
     [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center) noexcept;
     [[nodiscard]] static ImGuiID getCurrentWindowId() noexcept;
@@ -459,6 +509,8 @@ class Context final {
     std::size_t frameTextCount = 0;
     std::deque<std::u32string> frameCodePoints;
     std::size_t frameCodePointCount = 0;
+    std::deque<DrawList> frameDrawLists;
+    std::size_t frameDrawListCount = 0;
     std::vector<math::Rect> selectionBoxes;
 
     // The direction and language in effect, from the whole UI at the bottom to the node being drawn at the top.
@@ -469,6 +521,9 @@ class Context final {
     std::uint64_t layoutRevision = 1;
     math::Vec2 screenDensity;
     float screenPointsPerUnit = 0.0F;
+    std::uint64_t paintRevision = 1;
+    math::Vec2 paintDensity{};
+    PaintScale* paintScale = nullptr;
     std::uint64_t frame = 0;
     double time = 0.0;
     float deltaSeconds = 0.0F;

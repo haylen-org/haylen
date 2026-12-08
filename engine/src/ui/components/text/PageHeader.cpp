@@ -9,6 +9,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -40,19 +42,23 @@ math::Vec2 PageHeader::measureContent(LayoutContext& layout, const Constraints& 
     return {size.x + padding.getHorizontal(), size.y + padding.getVertical()};
 }
 
-void PageHeader::render(Context& context, const math::Rect& bounds) {
+void PageHeader::render(Context&, const math::Rect&) {}
+
+void PageHeader::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     if (banner) {
-        Surfaces::draw(context, Theme::Surface::Banner, bounds, context.getColor(Theme::Color::Accent), std::nullopt);
+        Surfaces::draw(painter, context, Theme::Surface::Banner, bounds, context.getColor(Theme::Color::Accent), std::nullopt);
     }
 
     const math::Rect inner = bounds.inset(getInsets(context));
     const std::string_view titleText = context.getText(title);
     const float titleHeight = Typography::measureParagraph(context, Theme::Font::Title, titleText, inner.width).y;
-    Typography::drawParagraph(context, Theme::Font::Title, {inner.x, inner.y, inner.width, titleHeight}, context.getColor(banner ? Theme::Color::OnAccent : Theme::Color::Text), titleText, textAlign);
+    Typography::drawParagraph(painter, context, Theme::Font::Title, {inner.x, inner.y, inner.width, titleHeight}, context.getColor(banner ? Theme::Color::OnAccent : Theme::Color::Text), titleText, textAlign);
 
     if (const std::string_view captionText = context.getText(caption); !captionText.empty()) {
         const float top = inner.y + titleHeight + context.getMetric(Theme::Metric::ItemSpacing) * 0.25F;
-        Typography::drawParagraph(context, Theme::Font::Body, {inner.x, top, inner.width, inner.getBottom() - top}, context.getColor(banner ? Theme::Color::OnAccent : Theme::Color::TextMuted), captionText, textAlign);
+        Typography::drawParagraph(painter, context, Theme::Font::Body, {inner.x, top, inner.width, inner.getBottom() - top}, context.getColor(banner ? Theme::Color::OnAccent : Theme::Color::TextMuted), captionText, textAlign);
     }
 }
 

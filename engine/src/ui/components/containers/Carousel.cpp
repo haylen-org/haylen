@@ -12,6 +12,8 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -55,24 +57,23 @@ void Carousel::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
 }
 
 void Carousel::render(Context& context, const math::Rect& bounds) {
-    const auto count = static_cast<std::size_t>(std::ranges::distance(getLayoutChildren()));
+    const std::size_t count = countPages();
     if (count == 0) {
         return;
     }
 
-    page = std::clamp(page, 1, static_cast<int>(count));
-    const math::Rect area = getPageArea(context, bounds);
-
-    // The arrows come before the pages, so they win the pointer over the content under them, and they paint on a layer above the pages.
-    ImDrawList& list = *ImGui::GetWindowDrawList();
-    layers.Split(&list, 2);
-    layers.SetCurrentChannel(&list, 1);
-    int target = page;
-    if (arrows) {
-        target += drawArrows(context, area, count);
+    if (const int kept = std::clamp(page, 1, static_cast<int>(count)); kept != page) {
+        page = kept;
+        invalidateHighlight();
     }
 
-    layers.SetCurrentChannel(&list, 0);
+    const math::Rect area = getPageArea(context, bounds);
+
+    // The arrows come before the pages, so they win the pointer over the content under them, and they paint over the pages with the highlight.
+    int target = page;
+    if (arrows) {
+        target += interactArrows(context, area, count);
+    }
 
     const float goal = static_cast<float>(page - 1);
     const float duration = context.getMetric(Theme::Metric::TransitionDuration);
@@ -86,7 +87,6 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
     }
 
     drawPages(context, area);
-    layers.Merge(&list);
 
     // A drag over the pages follows the finger, and a release past a fifth of the width turns the page.
     ImGuiButtonFlags swiping = ImGuiButtonFlags_None;
@@ -114,7 +114,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
     }
 
     if (indicators) {
-        if (const int picked = drawIndicators(context, {bounds.x, area.getBottom(), bounds.width, getIndicatorHeight(context)}, count); picked > 0) {
+        if (const int picked = interactIndicators(context, bounds, count); picked > 0) {
             target = picked;
         }
     }
@@ -168,32 +168,48 @@ void Carousel::drawPages(Context& context, const math::Rect& area) {
     Context::popClip();
 }
 
-// The arrows are round buttons of the theme, raised and bordered like the other buttons, and lit and pressed the way they are.
-int Carousel::drawArrows(Context& context, const math::Rect& area, std::size_t count) {
+std::size_t Carousel::countPages() const {
+    return static_cast<std::size_t>(std::ranges::distance(getLayoutChildren()));
+}
+
+bool Carousel::hasArrow(int direction, std::size_t count) const noexcept {
+    const int next = page + direction;
+    return loop || (next >= 1 && next <= static_cast<int>(count));
+}
+
+math::Rect Carousel::getArrow(Context& context, const math::Rect& area, int direction) const {
     const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
     const float margin = context.getMetric(Theme::Metric::ItemSpacing);
+    const float x = direction < 0 ? area.x + margin + radius : area.getRight() - margin - radius;
+    return context.mirror({x - radius, area.getCenter().y - radius, radius * 2.0F, radius * 2.0F}, area);
+}
+
+math::Rect Carousel::getDots(Context& context, const math::Rect& bounds, std::size_t count) const {
+    const math::Rect row{bounds.x, getPageArea(context, bounds).getBottom(), bounds.width, getIndicatorHeight(context)};
+    const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
+    const float width = size * (static_cast<float>(count) * 2.0F - 1.0F);
+    return {std::floor(row.getCenter().x - width * 0.5F), std::floor(row.getCenter().y - size * 0.5F), width, size};
+}
+
+math::Rect Carousel::getDot(Context& context, const math::Rect& dots, std::size_t index) const {
+    const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
+    return context.mirror({dots.x + size * 2.0F * static_cast<float>(index), dots.y, size, size}, dots);
+}
+
+int Carousel::interactArrows(Context& context, const math::Rect& area, std::size_t count) {
+    const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
     int moved = 0;
     for (const int direction : {-1, 1}) {
-        const int next = page + direction;
-        if (!loop && (next < 1 || next > static_cast<int>(count))) {
+        InteractionState& kept = arrowStates[direction < 0 ? 0U : 1U];
+        kept.clear();
+        if (!hasArrow(direction, count)) {
             continue;
         }
 
-        const float x = direction < 0 ? area.x + margin + radius : area.getRight() - margin - radius;
-        const math::Rect button = context.mirror({x - radius, area.getCenter().y - radius, radius * 2.0F, radius * 2.0F}, area);
         ImGui::PushID(direction);
-        const Widgets::Interaction state = Widgets::interact(context, button, radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::interact(context, getArrow(context, area, direction), radius, "##arrow", ImGuiButtonFlags_NoNavFocus);
         ImGui::PopID();
-        const math::Color raised = context.getColor(Theme::Color::Raised);
-        math::Color fill = raised;
-        if (state.isPressed()) {
-            fill = Widgets::mix(raised, context.getColor(Theme::Color::Pressed));
-        } else if (state.isHovered()) {
-            fill = Widgets::mix(raised, context.getColor(Theme::Color::Hover));
-        }
-
-        Surfaces::draw(context, Theme::Surface::Button, button, fill, context.getColor(Theme::Color::Border), radius);
-        Widgets::arrow(context, button.getCenter(), radius * 0.7F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), context.getColor(Theme::Color::Text));
+        kept = state.state;
 
         if (state.clicked) {
             moved = direction;
@@ -203,19 +219,19 @@ int Carousel::drawArrows(Context& context, const math::Rect& area, std::size_t c
     return moved;
 }
 
-int Carousel::drawIndicators(Context& context, const math::Rect& row, std::size_t count) {
+int Carousel::interactIndicators(Context& context, const math::Rect& bounds, std::size_t count) {
     const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
-    const float width = size * (static_cast<float>(count) * 2.0F - 1.0F);
-    const math::Rect dots{std::floor(row.getCenter().x - width * 0.5F), std::floor(row.getCenter().y - size * 0.5F), width, size};
+    const math::Rect dots = getDots(context, bounds, count);
     int picked = 0;
+    hoveredDot = -1;
     for (std::size_t index = 0; index < count; ++index) {
-        const math::Rect dot = context.mirror({dots.x + size * 2.0F * static_cast<float>(index), dots.y, size, size}, dots);
         ImGui::PushID(static_cast<int>(index));
-        const Widgets::Interaction state = Widgets::interact(context, dot.expanded(size * 0.5F), size, "##dot", ImGuiButtonFlags_NoNavFocus);
+        const Widgets::Interaction state = Widgets::interact(context, getDot(context, dots, index).expanded(size * 0.5F), size, "##dot", ImGuiButtonFlags_NoNavFocus);
         ImGui::PopID();
-        const bool current = static_cast<int>(index) + 1 == page;
-        const Theme::Color otherPage = state.isHovered() ? Theme::Color::TextMuted : Theme::Color::BorderStrong;
-        Surfaces::fill(context, dot, context.getColor(current ? Theme::Color::Accent : otherPage), size * 0.5F);
+
+        if (state.isHovered()) {
+            hoveredDot = static_cast<int>(index);
+        }
 
         if (state.clicked) {
             picked = static_cast<int>(index) + 1;
@@ -232,6 +248,54 @@ int Carousel::drawIndicators(Context& context, const math::Rect& row, std::size_
     return picked;
 }
 
+void Carousel::paint(PaintContext&, Painter& painter) {
+    painter.drawChildren();
+    painter.drawLayer(PaintLayer::Highlight);
+}
+
+// The arrows are round buttons of the theme, raised and bordered like the other buttons, and lit and pressed the way they are.
+void Carousel::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    const std::size_t count = countPages();
+    if (count == 0) {
+        return;
+    }
+
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect area = getPageArea(context, bounds);
+    const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
+    for (const int direction : {-1, 1}) {
+        if (!arrows || !hasArrow(direction, count)) {
+            continue;
+        }
+
+        const InteractionState& state = arrowStates[direction < 0 ? 0U : 1U];
+        const math::Rect button = getArrow(context, area, direction);
+        const math::Color raised = context.getColor(Theme::Color::Raised);
+        math::Color fill = raised;
+        if (state.has(InteractionState::State::Pressed)) {
+            fill = Widgets::mix(raised, context.getColor(Theme::Color::Pressed));
+        } else if (state.has(InteractionState::State::Hovered)) {
+            fill = Widgets::mix(raised, context.getColor(Theme::Color::Hover));
+        }
+
+        Surfaces::draw(painter, context, Theme::Surface::Button, button, fill, context.getColor(Theme::Color::Border), radius);
+        Widgets::arrow(painter, context, button.getCenter(), radius * 0.7F, Widgets::mirror(context, direction < 0 ? ImGuiDir_Left : ImGuiDir_Right), context.getColor(Theme::Color::Text));
+    }
+
+    if (!indicators) {
+        return;
+    }
+
+    const float size = context.getMetric(Theme::Metric::PageIndicatorSize);
+    const math::Rect dots = getDots(context, bounds, count);
+    for (std::size_t index = 0; index < count; ++index) {
+        const bool current = static_cast<int>(index) + 1 == page;
+        const Theme::Color otherPage = static_cast<int>(index) == hoveredDot ? Theme::Color::TextMuted : Theme::Color::BorderStrong;
+        Surfaces::fill(painter, getDot(context, dots, index), context.getColor(current ? Theme::Color::Accent : otherPage), size * 0.5F);
+    }
+}
+
 void Carousel::turn(Context& context, int target, std::size_t count) {
     const auto pages = static_cast<int>(count);
     const int next = loop ? ((target - 1) % pages + pages) % pages + 1 : std::clamp(target, 1, pages);
@@ -241,6 +305,7 @@ void Carousel::turn(Context& context, int target, std::size_t count) {
 
     page = next;
     waited = 0.0F;
+    invalidateHighlight();
     context.emit(*this, Changed{.page = page});
 }
 

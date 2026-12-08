@@ -6,9 +6,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -25,9 +27,10 @@ struct ImGuiInputTextState;
 namespace haylen::ui {
 
 class Context;
+class Painter;
 class TextSession;
 
-// Draws a themed text editor of one line, or of many lines that wrap at its width, over Dear ImGui text input, with its own surface and focus ring. ImGui keeps the text, the undo history and the keys that edit it, while the editor draws the text shaped and ordered for display, its selection and its caret, and places the caret by the shaped text when the pointer or the arrow keys move it. The focused editor edits through the text session of the backend, so the native field of the platform types into it.
+// Runs a themed text editor of one line, or of many lines that wrap at its width, over Dear ImGui text input, and paints it with its own surface. ImGui keeps the text, the undo history and the keys that edit it, while the editor works out the text shaped and ordered for display, its selection and its caret, and places the caret by the shaped text when the pointer or the arrow keys move it. What the editor shows lands in a look that its node keeps and paints: the field and its text into the paint of the node, the selection and the caret into their layers and the scroll bar into its highlight, so a caret that blinks records only its layer. The focused editor edits through the text session of the backend, so the native field of the platform types into it.
 class TextEditor final {
   public:
     // The scroll of the lines of an editor of many lines, and its scroll bar, which shows while its text is taller than its area when the app asks for it.
@@ -51,12 +54,46 @@ class TextEditor final {
         Scrolling* scrolling = nullptr;
     };
 
+    // What an editor shows, in the coordinates its node paints in: the surface, the area that clips the text and fades it while lines continue past it, the text or the placeholder at its origin, the underlines of the text that an input method composes, the boxes of the selection and the caret while it shows. The offset moves those coordinates to the UI coordinates the editor ran in, where its scroll bar lies.
+    struct Look {
+        Theme::Surface surface = Theme::Surface::Field;
+        bool focused = false;
+        math::Rect bounds;
+        math::Rect inner;
+        std::optional<graphics2d::Renderer2D::Fade> fade;
+        text::Style style;
+        std::string text;
+        bool placeholder = false;
+        math::Vec2 origin;
+        std::vector<math::Rect> composition;
+        float compositionWidth = 0.0F;
+        bool barShown = false;
+        Scrollbar::Look bar;
+        std::vector<math::Rect> selection;
+        std::optional<math::Rect> caret;
+        math::Vec2 offset;
+    };
+
+    // What the person did to the editor in a frame, and which parts of its look changed: the field, which its node paints again, the scroll bar, which its highlight paints, and the selection and the caret, whose layers it records again.
     struct Result {
         bool changed = false;
         bool submitted = false;
+        bool fieldChanged = false;
+        bool barChanged = false;
+        bool selectionChanged = false;
+        bool caretChanged = false;
     };
 
-    static Result draw(Context& context, const math::Rect& bounds, std::string& value, const Options& options);
+    // Runs the editor in bounds in UI coordinates and keeps what it shows in the look, moved by the offset from the coordinates the node paints in to UI coordinates.
+    static Result update(Context& context, const math::Rect& bounds, math::Vec2 offset, std::string& value, const Options& options, Look& look);
+
+    // Paints the field of an editor with its text inside the clip and the fade of its area, with the selection layer of its node under the text and the caret layer over it.
+    static void paint(Painter& painter, Context& context, const Look& look);
+    static void paintSelection(Painter& painter, Context& context, const Look& look);
+    static void paintCaret(Painter& painter, Context& context, const Look& look);
+
+    // Paints the scroll bar of an editor of many lines while it shows.
+    static void paintBar(Painter& painter, Context& context, const Look& look);
 
     // Returns the distance from the top of an editor of the size to the baseline of its first line, which follows the font and not the text, so the baseline stays while the person types.
     [[nodiscard]] static float getBaseline(Context& context, math::Vec2 size, const Options& options);
@@ -83,6 +120,12 @@ class TextEditor final {
 
         // Where a finger tapped the field that the tap began to edit, which places the caret once the field edits.
         std::optional<math::Vec2> tap{};
+    };
+
+    // Where the text of a frame lies and how it reads, in UI coordinates: its origin, and the edge where the placeholder of an empty field starts reading.
+    struct Placed {
+        math::Vec2 origin;
+        std::optional<float> placeholderEdge{};
     };
 
     // Where the parts of a field lie inside its bounds: the frame of its surface and the area of its scroll bar inside it, the box of the ImGui field, which leaves the lane of the bar, the area its text lays out in, and the padding and the font size of the ImGui field.
@@ -113,9 +156,11 @@ class TextEditor final {
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a focused field and the scroll bar.
     [[nodiscard]] static math::Vec2 scrollText(const Editing& editing, const Options& options, const Geometry& geometry, const TextFieldLayout* field, std::optional<std::size_t> caret, ImGuiID id, float overflow, bool barShown);
 
-    [[nodiscard]] static std::optional<float> drawValue(const Editing& editing, std::string_view shown, std::string_view placeholder, math::Vec2 origin);
-    static void drawSelection(Context& context, std::string_view value, const ImGuiInputTextState& state, const TextFieldLayout& field, math::Vec2 origin);
-    static void drawCaret(const Editing& editing, const ImGuiInputTextState& state, const TextFieldLayout& field, std::size_t position, math::Vec2 origin, std::optional<float> placeholderEdge);
+    // Keeps the text or the placeholder that the field shows in the look and returns where it lies, and whether the look changed.
+    [[nodiscard]] static Placed placeValue(const Editing& editing, std::string_view shown, std::string_view placeholder, math::Vec2 origin, math::Vec2 offset, Look& look, bool& changed);
+    [[nodiscard]] static bool keepSelection(Context& context, std::string_view value, const ImGuiInputTextState* state, const TextFieldLayout* field, math::Vec2 origin, Look& look);
+    [[nodiscard]] static bool keepCaret(const Editing& editing, const ImGuiInputTextState* state, const TextFieldLayout* field, std::optional<std::size_t> position, const Placed& placed, math::Vec2 offset, Look& look);
+    [[nodiscard]] static bool isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept;
 
     static int callback(ImGuiInputTextCallbackData* data);
     static void placeCaret(ImGuiInputTextCallbackData& data, const Editing& editing);
@@ -133,8 +178,8 @@ class TextEditor final {
     // Moves the scroll so the caret stays inside the area, without leaving room at an end the text does not fill.
     static void follow(math::Vec2& scroll, const TextFieldLayout& field, const math::Rect& caret, const math::Rect& area, float cover, bool rightToLeft, bool multiline);
 
-    // Underlines the text the input method composes in the focused field.
-    static void drawComposition(Context& context, const TextSession& session, ImGuiID id, const TextFieldLayout& field, math::Vec2 origin);
+    // Keeps the underlines of the text the input method composes in the focused field, in the coordinates of the look, and returns whether they changed.
+    [[nodiscard]] static bool keepComposition(Context& context, const TextSession& session, ImGuiID id, const TextFieldLayout* field, math::Vec2 origin, Look& look);
 
     // Shortens a value to its most characters and tells whether it was longer.
     static bool limit(std::string& value, int maxLength);

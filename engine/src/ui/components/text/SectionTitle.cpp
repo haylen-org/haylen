@@ -4,6 +4,8 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -23,8 +25,12 @@ math::Vec2 SectionTitle::measureContent(LayoutContext& layout, const Constraints
     return {size.x, size.y + context.getMetric(Theme::Metric::ItemSpacing) * 0.5F};
 }
 
-void SectionTitle::render(Context& context, const math::Rect& bounds) {
-    Typography::drawParagraph(context, Theme::Font::Heading, bounds, context.getColor(Theme::Color::Text), context.getText(text), Alignment::Start);
+void SectionTitle::render(Context&, const math::Rect&) {}
+
+void SectionTitle::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    Typography::drawParagraph(painter, context, Theme::Font::Heading, bounds, context.getColor(Theme::Color::Text), context.getText(text), Alignment::Start);
 }
 
 bool SectionTitle::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

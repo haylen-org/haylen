@@ -17,6 +17,16 @@ class FilterField final : public TextEntry {
         return platform::TextInput::Keyboard::Search;
     }
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
+
+  private:
+    // The magnifier and the clear button take a square of this share of the height of the field.
+    [[nodiscard]] static float getIconSize(const math::Rect& bounds) noexcept {
+        return bounds.height * 0.6F;
+    }
+
+    InteractionState clearState;
 };
 
 } // namespace haylen::ui

@@ -14,6 +14,8 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -57,13 +59,8 @@ math::Vec2 RangeSlider::measureContent(LayoutContext& layout, const Constraints&
 }
 
 void RangeSlider::render(Context& context, const math::Rect& bounds) {
-    const float label = showValue ? measureLabel(context) : 0.0F;
-    const math::Rect area = context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
-    const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
-    const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
-    const math::Rect track{area.x + knob * 0.5F, std::floor(area.getCenter().y - trackHeight * 0.5F), std::max(0.0F, area.width - knob), trackHeight};
-
-    bool changed = follow(context, area, track);
+    const Parts parts = place(context, bounds);
+    bool changed = follow(context, parts.area, parts.track);
     const ImGuiID itemId = ImGui::GetItemID();
 
     if (takeFocusRequest()) {
@@ -72,6 +69,7 @@ void RangeSlider::render(Context& context, const math::Rect& bounds) {
 
     if (GImGui->NavActivatePressedId == itemId) {
         highActive = !highActive;
+        invalidateHighlight();
     }
 
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
@@ -82,32 +80,68 @@ void RangeSlider::render(Context& context, const math::Rect& bounds) {
         moved = next;
     }
 
-    const math::Rect groove = track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
-    Surfaces::draw(context, Theme::Surface::Track, track, context.getColor(Theme::Color::BorderStrong), std::nullopt, trackHeight * 0.5F);
-    const float from = toPosition(context, low, groove);
-    const float to = toPosition(context, high, groove);
-    Surfaces::draw(context, Theme::Surface::TrackFill, {std::min(from, to), groove.y, std::fabs(to - from), groove.height}, context.getColor(Theme::Color::Accent), std::nullopt, groove.height * 0.5F);
     const bool ring = context.getFocus().isRingShown(itemId);
     const bool pressed = GImGui->ActiveId == itemId;
     if (pressed) {
         context.keepDrag(itemId);
     }
 
-    drawKnob(context, area, toPosition(context, low, track), ring && !highActive, pressed && !highActive);
-    drawKnob(context, area, toPosition(context, high, track), ring && highActive, pressed && highActive);
-
-    if (showValue) {
-        std::string& range = context.getFrameText();
-        Typography::appendNumber(range, low, decimals);
-        range.append(" - ");
-        Typography::appendNumber(range, high, decimals);
-        Typography::drawAligned(context, Theme::Font::Body, context.mirror({bounds.getRight() - label, bounds.y, label, bounds.height}, bounds), context.getColor(Theme::Color::TextMuted), range, Alignment::End);
+    if (ring != ringShown || pressed != held) {
+        ringShown = ring;
+        held = pressed;
+        invalidateHighlight();
     }
 
+    // The knobs move in the highlight, and the shown range is part of the paint.
     if (changed) {
         context.playSound(Theme::Sound::Step);
         context.emit(*this, Changed{.low = low, .high = high});
+        if (showValue) {
+            invalidatePaint();
+        } else {
+            invalidateHighlight();
+        }
     }
+}
+
+void RangeSlider::paint(PaintContext& paintContext, Painter& painter) {
+    if (!showValue) {
+        return;
+    }
+
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const Parts parts = place(context, bounds);
+    std::string& range = context.getFrameText();
+    Typography::appendNumber(range, low, decimals);
+    range.append(" - ");
+    Typography::appendNumber(range, high, decimals);
+    Typography::drawAligned(painter, context, Theme::Font::Body, context.mirror({bounds.getRight() - parts.label, bounds.y, parts.label, bounds.height}, bounds), context.getColor(Theme::Color::TextMuted), range, Alignment::End);
+}
+
+void RangeSlider::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const Parts parts = place(context, paintContext.getBounds());
+    const float trackHeight = parts.track.height;
+    const math::Rect groove = parts.track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+    Surfaces::draw(painter, context, Theme::Surface::Track, parts.track, context.getColor(Theme::Color::BorderStrong), std::nullopt, trackHeight * 0.5F);
+
+    const float from = toPosition(context, low, groove);
+    const float to = toPosition(context, high, groove);
+    Surfaces::draw(painter, context, Theme::Surface::TrackFill, {std::min(from, to), groove.y, std::fabs(to - from), groove.height}, context.getColor(Theme::Color::Accent), std::nullopt, groove.height * 0.5F);
+
+    paintKnob(painter, context, parts.area, toPosition(context, low, parts.track), ringShown && !highActive, held && !highActive);
+    paintKnob(painter, context, parts.area, toPosition(context, high, parts.track), ringShown && highActive, held && highActive);
+}
+
+// The track runs between the centers of the knobs at the ends, beside the room of the shown range.
+RangeSlider::Parts RangeSlider::place(Context& context, const math::Rect& bounds) const {
+    const float label = showValue ? measureLabel(context) : 0.0F;
+    const math::Rect area = context.mirror({bounds.x, bounds.y, std::max(0.0F, bounds.width - label), bounds.height}, bounds);
+    const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
+    const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
+    const math::Rect track{area.x + knob * 0.5F, std::floor(area.getCenter().y - trackHeight * 0.5F), std::max(0.0F, area.width - knob), trackHeight};
+    return {.area = area, .track = track, .label = label};
 }
 
 // The shown range takes the room of its widest text, with both ends as wide as the wider end of the track, so the track keeps its length while the knobs move, and at least the value width of the theme, so its track lines up with the tracks of the sliders of its column.
@@ -160,7 +194,7 @@ bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math:
         highActive = toHigh < toLow || (toHigh == toLow && (context.isRightToLeft() ? pointer < highX : pointer > highX));
     }
 
-    Widgets::drawFocusRing(context, bounds, itemId, bounds.height * 0.5F);
+    Widgets::showFocusRing(context, bounds, itemId, bounds.height * 0.5F);
 
     if (state.ActiveId != itemId) {
         return false;
@@ -180,16 +214,16 @@ bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math:
     return changed;
 }
 
-void RangeSlider::drawKnob(Context& context, const math::Rect& bounds, float x, bool active, bool pressed) const {
+void RangeSlider::paintKnob(Painter& painter, Context& context, const math::Rect& bounds, float x, bool active, bool pressed) {
     const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
     const math::Rect area{x - knob * 0.5F, std::floor(bounds.getCenter().y - knob * 0.5F), knob, knob};
     const math::Color fill = context.getColor(Theme::Color::OnAccent);
-    Surfaces::draw(context, Theme::Surface::Knob, area, pressed ? math::Color{fill.r * 0.85F, fill.g * 0.85F, fill.b * 0.85F, fill.a} : fill, context.getColor(Theme::Color::Accent), knob * 0.5F);
+    Surfaces::draw(painter, context, Theme::Surface::Knob, area, pressed ? math::Color{fill.r * 0.85F, fill.g * 0.85F, fill.b * 0.85F, fill.a} : fill, context.getColor(Theme::Color::Accent), knob * 0.5F);
 
     if (active) {
         const float width = context.getMetric(Theme::Metric::FocusWidth);
         const float outer = knob * 0.5F + 4.0F + width * 0.5F;
-        Surfaces::outline(context, math::Rect::fromCenter(area.getCenter(), {outer * 2.0F, outer * 2.0F}), context.getColor(Theme::Color::Focus), outer, width);
+        Surfaces::outline(painter, math::Rect::fromCenter(area.getCenter(), {outer * 2.0F, outer * 2.0F}), context.getColor(Theme::Color::Focus), outer, width);
     }
 }
 

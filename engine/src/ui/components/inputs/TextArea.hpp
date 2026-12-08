@@ -20,6 +20,7 @@ class TextArea final : public TextEntry {
     }
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     int rows = 4;

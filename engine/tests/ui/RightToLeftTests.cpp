@@ -164,9 +164,9 @@ TEST_F(RightToLeftTest, RunsHorizontalRadioOptionsFromTheRight) {
 TEST_F(RightToLeftTest, PutsTheCountOfASlotInTheLeftCorner) {
     auto gui = ui.mount(R"({"kind": "column", "direction": "rightToLeft", "padding": 20, "children": [{"kind": "slotGrid", "id": "bag", "align": "start", "columns": 1, "slotSize": 100, "slots": [{"id": "potion", "count": 3}]}]})");
     ui.frames(2);
-    Backend& backend = ui.getUi().getBackend();
+    const DrawListPlayer::Drawn drawn = ui.getUi().getBackend().inspect();
     const Theme& theme = ui.getUi().getTheme();
-    const std::span<const graphics2d::Shape> shapes = backend.getShapes();
+    const std::vector<graphics2d::Shape>& shapes = drawn.shapes;
     const auto pill = std::ranges::find_if(shapes, [&theme](const graphics2d::Shape& shape) { return shape.color == theme.getColor(Theme::Color::Tooltip); });
     ASSERT_NE(pill, shapes.end());
     const math::Rect bag = ui.getBounds(*gui, "bag");
@@ -174,8 +174,8 @@ TEST_F(RightToLeftTest, PutsTheCountOfASlotInTheLeftCorner) {
     EXPECT_FLOAT_EQ(pill->bounds.x, bag.x + inset);
     EXPECT_FLOAT_EQ(pill->bounds.getBottom(), bag.getBottom() - inset);
 
-    const std::span<const Backend::Text> texts = backend.getTexts();
-    const auto count = std::ranges::find_if(texts, [&backend](const Backend::Text& drawn) { return backend.getContent(drawn) == "3"; });
+    const std::vector<DrawListPlayer::DrawnText>& texts = drawn.texts;
+    const auto count = std::ranges::find_if(texts, [](const DrawListPlayer::DrawnText& text) { return text.content == "3"; });
     ASSERT_NE(count, texts.end());
     EXPECT_GT(count->origin.x, pill->bounds.x);
     EXPECT_LT(count->origin.x, pill->bounds.getCenter().x);

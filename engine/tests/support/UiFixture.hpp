@@ -16,6 +16,7 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/RecordedEvent.hpp"
 
@@ -73,8 +74,14 @@ class UiFixture {
     // Labels of the text "Line 1" and on, as JSON nodes separated by commas.
     [[nodiscard]] static std::string labels(int count);
 
-    // Whether a draw of the last frame that goes around the ImGui vertices, such as a shape or a text, is cut to the area, within a distance.
-    [[nodiscard]] static bool hasClip(const math::Rect& area, float tolerance = 0.0F);
+    // What the draw lists of the GUIs drew in the last frame, in UI coordinates after the transforms and tints of their nodes.
+    [[nodiscard]] static ui::DrawListPlayer::Drawn inspect(plugins::UiPlugin& ui);
+
+    // Whether a draw list of the last frame replayed inside a clip cut to the area, within a distance, in UI coordinates.
+    [[nodiscard]] static bool hasClip(plugins::UiPlugin& ui, const math::Rect& area, float tolerance = 0.0F);
+
+    // The first text of the last frame whose characters are the content, which throws when none drew, so a test never reads a text that is missing.
+    [[nodiscard]] static ui::DrawListPlayer::DrawnText findDrawnText(plugins::UiPlugin& ui, std::string_view content);
 
     // The component of a GUI with an id, which throws when the GUI holds none, so a test never reads a component that is missing.
     [[nodiscard]] static ui::Component& getComponent(const ui::Gui& gui, std::string_view id);

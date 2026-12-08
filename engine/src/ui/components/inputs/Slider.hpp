@@ -39,10 +39,15 @@ class Slider final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // Left and right move a slider without a step by a twentieth of its range.
     static constexpr double kFocusSteps = 20.0;
+
+    [[nodiscard]] float getValueWidth(Context& context) const;
+    [[nodiscard]] math::Rect getTrack(Context& context, const math::Rect& bounds) const;
 
     double value = 0.0;
     double minimum = 0.0;
@@ -50,6 +55,7 @@ class Slider final : public Component {
     double step = 0.0;
     bool showValue = false;
     int decimals = 2;
+    InteractionState knobState;
 };
 
 } // namespace haylen::ui

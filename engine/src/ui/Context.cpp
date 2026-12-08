@@ -24,6 +24,14 @@
 
 namespace haylen::ui {
 
+Context::PaintScale::PaintScale(Context& painting, math::Vec2 value) noexcept : context(painting), previous(painting.paintScale), scale(value) {
+    context.paintScale = this;
+}
+
+Context::PaintScale::~PaintScale() {
+    context.paintScale = previous;
+}
+
 Context::EventRedirect::EventRedirect(Context& drawing, Collection& collection, CollectionCell& cell) noexcept : context(drawing), previousCollection(drawing.redirectCollection), previousCell(drawing.redirectCell) {
     context.redirectCollection = &collection;
     context.redirectCell = &cell;
@@ -273,15 +281,20 @@ std::string& Context::getFrameText() {
     return text;
 }
 
-// A picture rasterizes for the pixels it covers on the screen, which the transforms of the nodes around it scale too.
+// A picture rasterizes for the pixels its size covers at the density of the screen, so the paint of a node that a transform scales keeps its pictures.
 graphics::Texture Context::getImage(std::string_view path, math::Vec2 size) const {
     const math::Vec2 natural = getImageSize(path);
     if (natural.x <= 0.0F || natural.y <= 0.0F) {
         return {};
     }
 
+    math::Vec2 scale = getReshape().scale;
+    if (paintScale != nullptr) {
+        scale = paintScale->scale;
+        paintScale->read = true;
+    }
+
     const math::Vec2 density = backend.getDensity();
-    const math::Vec2 scale = getReshape().scale;
     const math::Vec2 shown{size.x * std::fabs(scale.x), size.y * std::fabs(scale.y)};
     return getImageAtScale(path, std::max(shown.x * density.x / natural.x, shown.y * density.y / natural.y));
 }
@@ -372,12 +385,19 @@ void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
     frameTextCount = 0;
     frameCodePointCount = 0;
+    frameDrawListCount = 0;
     for (auto& [name, held] : heldButtons) {
         held = false;
     }
 
     for (auto& [name, value] : sticks) {
         value.reset();
+    }
+
+    const math::Vec2 density = backend.getDensity();
+    if (density != paintDensity) {
+        paintDensity = density;
+        ++paintRevision;
     }
 
     reshapes.clear();
@@ -489,9 +509,11 @@ std::array<float, 4> Context::getInnerRadii(const math::Rect& bounds, float radi
 void Context::pushReshape(const Transform& shape, math::Vec2 center) {
     const ImGuiID window = getCurrentWindowId();
     const bool sameWindow = !reshapes.empty() && reshapes.back().window == window;
-    const Reshape whole = compose(getReshape(), shape, center);
+    const Reshape outer = getReshape();
+    const Reshape whole = compose(outer, shape, center);
     const Reshape inWindow = compose(sameWindow ? reshapes.back().inWindow : Reshape{}, shape, center);
-    reshapes.push_back({.whole = whole, .inWindow = inWindow, .window = window});
+    const Reshape aroundWindow = sameWindow ? reshapes.back().aroundWindow : outer;
+    reshapes.push_back({.whole = whole, .inWindow = inWindow, .aroundWindow = aroundWindow, .window = window});
 }
 
 // A node scales around its center, which maps a point `p` to `p * s + center * (1 - s)`, and the nodes around it apply their own mapping after it.
@@ -525,6 +547,46 @@ Context::Reshape Context::getWindowReshape() const {
     }
 
     return reshapes.back().inWindow;
+}
+
+// The clips of a window that began inside the nodes being drawn, before any of them pushed a transform in it, lie where the transforms of all of them put them.
+Context::Reshape Context::getClipReshape() const noexcept {
+    if (reshapes.empty()) {
+        return {};
+    }
+
+    const ReshapeLevel& level = reshapes.back();
+    return level.window == getCurrentWindowId() ? level.aroundWindow : level.whole;
+}
+
+DrawListPlayer::Segment Context::makeSegment(const DrawList& list, math::Vec2 offset) const {
+    const Reshape reshape = getReshape();
+    const math::Color tint = reshape.color.withAlpha(reshape.color.a * ImGui::GetStyle().Alpha);
+    return {.list = &list, .transform = reshape.toTransform() * math::Transform2D::translation(offset), .tint = tint, .clipMap = getClipReshape().toTransform()};
+}
+
+void Context::playNode(std::shared_ptr<const void> owner, const DrawList& list, std::span<const DrawList> nodeLayers, DrawListPlayer::Part part, math::Vec2 offset) {
+    DrawListPlayer::Segment segment = makeSegment(list, offset);
+    segment.owner = std::move(owner);
+    segment.layers = nodeLayers;
+    segment.part = part;
+    backend.addSegment(segment);
+}
+
+DrawList& Context::getFrameDrawList() {
+    if (frameDrawListCount == frameDrawLists.size()) {
+        frameDrawLists.emplace_back();
+    }
+
+    DrawList& list = frameDrawLists[frameDrawListCount++];
+    list.clear();
+    return list;
+}
+
+void Context::play(const DrawList& list) {
+    if (!list.empty()) {
+        backend.addSegment(makeSegment(list, {}));
+    }
 }
 
 std::optional<math::Rect> Context::getClip() const {

@@ -3,8 +3,9 @@
 #include <algorithm>
 
 #include "haylen/ui/Context.hpp"
-#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
@@ -22,10 +23,14 @@ math::Vec2 Icon::measureContent(LayoutContext& layout, const Constraints&) {
     return {side, side};
 }
 
-void Icon::render(Context& context, const math::Rect& bounds) {
+void Icon::render(Context&, const math::Rect&) {}
+
+void Icon::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const float side = std::min(bounds.width, bounds.height);
     const math::Rect square{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
-    Surfaces::drawImage(context, context.getImage(image, square.getSize()), square, color ? context.getColor(*color) : math::Color::white());
+    painter.drawImage(context.getImage(image, square.getSize()), square, color ? context.getColor(*color) : math::Color::white());
 }
 
 // An icon is decorative until the app gives it a label.

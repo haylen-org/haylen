@@ -40,16 +40,20 @@ class Tabs final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] float getTabWidth(Context& context, const ChoiceItem& item) const;
     [[nodiscard]] int getSelectedIndex() const;
+    [[nodiscard]] math::Rect getTab(Context& context, const math::Rect& bounds, std::size_t index) const;
     [[nodiscard]] Component* getSelectedChild() const;
 
     std::vector<ChoiceItem> items;
     std::string selected;
+    int hoveredTab = -1;
 };
 
 } // namespace haylen::ui

@@ -3,8 +3,12 @@
 #include <optional>
 #include <string_view>
 
+#include <imgui.h>
+
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -27,18 +31,37 @@ math::Vec2 Toggle::measureContent(LayoutContext& layout, const Constraints& cons
 }
 
 void Toggle::render(Context& context, const math::Rect& bounds) {
-    if (checked) {
-        addInteraction(InteractionState::State::Checked);
-    }
-
-    if (Widgets::toggle(context, bounds, checked, context.getText(text))) {
+    const Widgets::Interaction state = Widgets::interact(context, bounds, bounds.height * 0.5F);
+    if (state.clicked) {
+        checked = !checked;
         context.playSound(Theme::Sound::Toggle);
         context.emit(*this, Changed{.checked = checked});
+    }
+
+    // The knob slides over the frames after a change, and each step records the switch again.
+    const float slid = Widgets::slideToggle(context, ImGui::GetItemID(), checked);
+    if (slid != eased) {
+        eased = slid;
+        invalidateHighlight();
+    }
+
+    if (checked) {
+        addInteraction(InteractionState::State::Checked);
     }
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
     }
+}
+
+void Toggle::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    Widgets::paintChoiceLabel(painter, context, paintContext.getBounds(), context.getMetric(Theme::Metric::ToggleWidth), context.getText(text));
+}
+
+// The switch follows the pointer, the presses and the slide of its knob, so it paints as its highlight under the label.
+void Toggle::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Widgets::paintToggleMark(painter, paintContext.getContext(), paintContext.getBounds(), eased, getInteraction());
 }
 
 bool Toggle::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

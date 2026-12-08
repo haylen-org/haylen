@@ -43,13 +43,19 @@ class RadioGroup final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
+    void paintOptions(PaintContext& paintContext, Painter& painter, bool marks);
     [[nodiscard]] std::string getFocusTarget() const;
 
     std::vector<ChoiceItem> items;
+
+    // The state of the pointer over each option as it last drew.
+    std::vector<InteractionState> optionStates;
     std::string selected;
     bool horizontal = false;
 };

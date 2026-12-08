@@ -37,6 +37,7 @@ class TouchStick final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context&) override;
 
   private:
@@ -46,9 +47,22 @@ class TouchStick final : public Component {
         {"following", Mode::Following},
     }};
 
+    // The ring and the knob as the stick shows them, in the coordinates of its layout.
+    struct Pose {
+        math::Vec2 center;
+        math::Vec2 knob;
+        bool pressed = false;
+        bool showing = false;
+
+        friend bool operator==(const Pose&, const Pose&) = default;
+    };
+
+    static constexpr float kKnobScale = 0.45F;
+
     [[nodiscard]] math::Vec2 placeCenter(const math::Rect& bounds, math::Vec2 pointer);
-    void drawBase(Context& context, math::Vec2 center, bool pressed) const;
-    void drawKnob(Context& context, math::Vec2 center, float knob, bool pressed) const;
+    void show(const Pose& value);
+    void paintBase(Painter& painter, Context& context, math::Vec2 center, bool pressed) const;
+    void paintKnob(Painter& painter, Context& context, math::Vec2 center, float knob, bool pressed) const;
 
     std::string action;
     float radius = 110.0F;
@@ -59,6 +73,7 @@ class TouchStick final : public Component {
 
     // The center of the ring while a finger holds the stick.
     std::optional<math::Vec2> held;
+    Pose pose;
 };
 
 } // namespace haylen::ui

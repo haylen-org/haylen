@@ -187,6 +187,7 @@ ImageLibrary::File& ImageLibrary::requestFile(std::string_view path, graphics::T
         File& entry = files[static_cast<std::size_t>(filter)][key];
         entry.texture = std::move(texture);
         entry.error = std::move(error);
+        ++arrivals;
     }, {.filter = filter}, lifetime.getLifetime());
     // clang-format on
 
@@ -209,6 +210,7 @@ ImageLibrary::Vector& ImageLibrary::requestVector(std::string_view path) {
         Vector& entry = vectors[key];
         entry.image = asset ? graphics::VectorImage(std::static_pointer_cast<graphics::VectorImageResource>(asset)) : graphics::VectorImage{};
         entry.error = std::move(error);
+        ++arrivals;
     }, core::Json::object(), lifetime.getLifetime());
     // clang-format on
 
@@ -232,6 +234,7 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
         Vector& entry = found->second;
         entry.pending.erase(step);
 
+        ++arrivals;
         if (!result.isOk()) {
             entry.error = std::move(result.error);
             return;

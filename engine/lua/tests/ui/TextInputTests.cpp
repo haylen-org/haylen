@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -19,8 +19,12 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
@@ -896,7 +900,8 @@ TEST_F(TextInputTest, PaintsTheCaretWithTheThemeColor) {
     auto gui = mount(R"({"kind": "column", "style": {"colors": {"caret": "#FFFF0000"}}, "children": [{"kind": "textField", "id": "name"}]})");
     focus(*gui, "name");
     const haylen::math::Rect field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
-    const std::span<const haylen::graphics2d::Shape> shapes = getUi().getBackend().getShapes();
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+    const std::vector<haylen::graphics2d::Shape>& shapes = drawn.shapes;
     const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU) && field.contains(shape.bounds.getCenter()); });
     EXPECT_NE(caret, shapes.end());
 }
@@ -905,14 +910,38 @@ TEST_F(TextInputTest, PaintsTheCaretWithTheThemeColor) {
 TEST_F(TextInputTest, KeepsTheCaretOfAnEmptyFieldClearOfItsPlaceholder) {
     auto gui = mount(R"({"kind": "column", "style": {"colors": {"caret": "#FFFF0000"}}, "children": [{"kind": "textField", "id": "name", "placeholder": "Island name"}]})");
     focus(*gui, "name");
-    const haylen::ui::Backend& backend = getUi().getBackend();
-    const std::span<const haylen::graphics2d::Shape> shapes = backend.getShapes();
+    const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
+    const std::vector<haylen::graphics2d::Shape>& shapes = drawn.shapes;
     const auto caret = std::ranges::find_if(shapes, [](const haylen::graphics2d::Shape& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU); });
-    const std::span<const haylen::ui::Backend::Text> texts = backend.getTexts();
-    const auto placeholder = std::ranges::find_if(texts, [&backend](const haylen::ui::Backend::Text& text) { return backend.getContent(text) == "Island name"; });
+    const std::vector<haylen::ui::DrawListPlayer::DrawnText>& texts = drawn.texts;
+    const auto placeholder = std::ranges::find_if(texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Island name"; });
     ASSERT_NE(caret, shapes.end());
     ASSERT_NE(placeholder, texts.end());
     EXPECT_FLOAT_EQ(placeholder->origin.x - caret->bounds.getRight(), getUi().getTheme().getMetric(haylen::ui::Theme::Metric::CaretWidth));
+}
+
+// A caret that blinks records its own layer alone, so the text of the field never records again while the caret goes on and off.
+TEST_F(TextInputTest, BlinksTheCaretWithoutRecordingTheText) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "Harbor"}]})");
+    focus(*gui, "name");
+
+    // ImGui activates the field in the frame after the focus reaches it, and the field records its focused look then.
+    fixture.frames(1);
+    const haylen::ui::Component& field = test::LuaUiFixture::getComponent(*gui, "name");
+    const std::uint64_t records = field.getPaintRecords();
+    bool lit = false;
+    bool dark = false;
+    for (int frame = 0; frame < 30; ++frame) {
+        fixture.frames(1, 0.05);
+        const haylen::ui::DrawList& caret = field.getLayer(haylen::ui::PaintLayer::Caret);
+        EXPECT_EQ(caret.count<haylen::ui::DrawList::Text>(), 0U);
+        lit = lit || caret.count<haylen::ui::DrawList::Shape>() > 0U;
+        dark = dark || caret.count<haylen::ui::DrawList::Shape>() == 0U;
+    }
+
+    EXPECT_TRUE(lit);
+    EXPECT_TRUE(dark);
+    EXPECT_EQ(field.getPaintRecords(), records);
 }
 
 // An anchored bar moves up with every other GUI, so its field rises above the keyboard and the lift settles there instead of growing every frame.

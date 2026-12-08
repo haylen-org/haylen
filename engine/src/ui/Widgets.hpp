@@ -24,7 +24,9 @@ namespace haylen::ui {
 
 class Context;
 
-// The one implementation of every control the components draw, so each kind looks the same wherever it appears. Positions are UI coordinates, which are ImGui screen coordinates.
+class Painter;
+
+// The one implementation of every control the components draw, so each kind looks the same wherever it appears. The items of a control take the pointer, the keyboard and the focus in UI coordinates, which are ImGui screen coordinates, while the kind draws, and its paint records into the draw list of a painter in the coordinates its node paints in. A part whose look follows the pointer and the presses, such as the fill of a button, paints in the highlight of the node, so a hover records no text.
 class Widgets final {
   public:
     enum class ButtonVariant : std::uint8_t {
@@ -104,14 +106,17 @@ class Widgets final {
 
     [[nodiscard]] static ToneColors getToneColors(Tone tone) noexcept;
 
-    // Registers an interactive item for mouse and touch and as a focus target, and draws the focus ring around it while it has the visible focus. The radius is the corner radius of the control. Items outside the visible clip report nothing.
+    // Registers an interactive item for mouse and touch and as a focus target, folds its state into the highlight of the node being drawn and hands that node the focus ring around it while it has the visible focus. The radius is the corner radius of the control. Items outside the visible clip report nothing.
     [[nodiscard]] static Interaction interact(Context& context, const math::Rect& bounds, float radius, std::string_view label = "##item", ImGuiButtonFlags flags = ImGuiButtonFlags_None);
 
     // Whether any part of the bounds shows inside the clip of the window being drawn, where the transforms of the nodes around them move and scale them, so long collections skip drawing what is scrolled out of view.
     [[nodiscard]] static bool isVisible(const Context& context, const math::Rect& bounds);
 
-    // Draws the themed focus ring a small gap outside the bounds while the item has the visible focus, with corners concentric to the corners of the control.
-    static void drawFocusRing(Context& context, const math::Rect& bounds, ImGuiID id, float radius);
+    // Hands the node being drawn the themed focus ring a small gap outside the bounds while the item has the visible focus, with corners concentric to the corners of the control.
+    static void showFocusRing(Context& context, const math::Rect& bounds, ImGuiID id, float radius);
+
+    // Paints a focus ring around the ring rectangle with corners that round by the radius of its control and the gap, and a ring that the clip of its window cuts in the clip of its own, so an item at the edge of a scrolled area still shows it whole.
+    static void paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped);
 
     // Gives the focus to the last item, which lets a menu start with its first button selected. The ring keeps its visibility, and shows at once when the player last used a gamepad or has no pointer device.
     static void focusItem(Context& context);
@@ -122,8 +127,11 @@ class Widgets final {
     // Returns the distance from the top of a button of the size to the baseline of the first line of its label where `button` draws it, or nothing for a button without a label.
     [[nodiscard]] static std::optional<float> getButtonBaseline(Context& context, math::Vec2 size, std::string_view label, bool hasIcon, ButtonVariant variant, const ButtonContent& content);
 
-    // Draws a button with its label and icon, which takes the icon color when it sets one and otherwise the color of the label in toolbar and icon buttons and its own colors in the others.
-    [[nodiscard]] static bool button(Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, bool checked, const IconColor& iconColor, const ButtonContent& content);
+    // Paints the surface of a button in the state of the pointer and the press, which a button paints in its highlight. A link has no surface.
+    static void paintButtonSurface(Painter& painter, Context& context, const math::Rect& bounds, ButtonVariant variant, bool checked, const InteractionState& state);
+
+    // Paints the label and the icon of a button, which takes the icon color when it sets one and otherwise the color of the label in toolbar and icon buttons and its own colors in the others. Only a link paints them in the state of the pointer, with its underline while hovered.
+    static void paintButtonLabel(Painter& painter, Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state);
 
     // Check boxes, radio buttons and toggles take at least the height of a control, so their rows are touch targets as large as buttons, and a label wider than the room the width leaves wraps onto more lines, like a label.
     [[nodiscard]] static math::Vec2 measureChoice(Context& context, std::string_view label, float availableWidth = Constraints::kUnbounded);
@@ -131,35 +139,55 @@ class Widgets final {
     // Returns the distance from the top of a check box, a radio button or a toggle of the size to the baseline of the first line of its label, or nothing for one without a label.
     [[nodiscard]] static std::optional<float> getChoiceBaseline(Context& context, math::Vec2 size, std::string_view label);
     [[nodiscard]] static std::optional<float> getToggleBaseline(Context& context, math::Vec2 size, std::string_view label);
-    static bool checkbox(Context& context, const math::Rect& bounds, bool& value, std::string_view label);
-    static bool radio(Context& context, const math::Rect& bounds, bool selected, std::string_view label, std::string_view idLabel);
+
+    // Paints the box of a check box, the circle of a radio button or the switch of a toggle in the state of the pointer and the press, which a choice paints in its highlight, beside its label.
+    static void paintCheckMark(Painter& painter, Context& context, const math::Rect& bounds, bool value, const InteractionState& state);
+    static void paintRadioMark(Painter& painter, Context& context, const math::Rect& bounds, bool selected, const InteractionState& state);
+    static void paintToggleMark(Painter& painter, Context& context, const math::Rect& bounds, float eased, const InteractionState& state);
+
+    // Paints the label of a check box or a radio button, beside a mark of the width, which wraps like a label.
+    static void paintChoiceLabel(Painter& painter, Context& context, const math::Rect& bounds, float mark, std::string_view label);
 
     [[nodiscard]] static math::Vec2 measureToggle(Context& context, std::string_view label, float availableWidth = Constraints::kUnbounded);
-    static bool toggle(Context& context, const math::Rect& bounds, bool& value, std::string_view label);
 
-    static bool slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step);
+    // Moves the knob of a toggle toward the side of its value over the transition duration of the theme, kept in the ImGui storage of the item, and returns where it stands eased from 0 off to 1 on, asking for frames while it moves.
+    [[nodiscard]] static float slideToggle(Context& context, ImGuiID item, bool value);
+
+    // What a slider did in a frame: whether the value changed, and the state of its knob, which the pointer is over or drags.
+    struct SliderInteraction {
+        bool changed = false;
+        InteractionState state{};
+    };
+
+    // Runs the item of a slider, which the pointer drags and the focus moves, and folds the state of its knob into the highlight of the node being drawn.
+    static SliderInteraction slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step);
+
+    // Paints the track, the fill and the knob of a slider at the value, with the knob in the state of the pointer, which a slider paints in its highlight.
+    static void paintSlider(Painter& painter, Context& context, const math::Rect& bounds, double value, double minimum, double maximum, const InteractionState& state);
 
     // Returns the value inside the range, on the nearest multiple of the step from the minimum when the step is above zero.
     [[nodiscard]] static double snap(double value, double minimum, double maximum, double step) noexcept;
 
-    // Draws a bar filled up to the value and returns the part of the bounds the fill covers, empty while the value is 0.
-    static math::Rect progress(Context& context, const math::Rect& bounds, float value, Tone tone);
-    static void spinner(Context& context, math::Vec2 center, float radius, math::Color color);
+    // Paints a bar filled up to the value and returns the part of the bounds the fill covers, empty while the value is 0.
+    static math::Rect paintProgress(Painter& painter, Context& context, const math::Rect& bounds, float value, Tone tone);
 
-    // Draws the check mark of a check box inside a box of the size, with square ends and a sharp corner.
-    static void checkMark(Context& context, math::Vec2 origin, float size, math::Color color);
+    // Paints a spinner turned to the angle that the time gives, which a kind paints in its highlight again every frame it shows, asking for the frames with `Context::requestFrame`.
+    static void paintSpinner(Painter& painter, Context& context, math::Vec2 center, float radius, math::Color color);
 
-    // Draws a straight stroke with square ends, such as the handle of a magnifying glass, which covers its width to the right of and below its points.
-    static void line(Context& context, math::Vec2 from, math::Vec2 to, float width, math::Color color);
+    // Paints the check mark of a check box inside a box of the size, with square ends and a sharp corner.
+    static void checkMark(Painter& painter, math::Vec2 origin, float size, math::Color color);
 
-    // Draws a cross of two strokes through a point, each reaching the arm away from it along both axes, such as the close button of a chip or a window.
-    static void cross(Context& context, math::Vec2 center, float arm, float width, math::Color color);
+    // Paints a straight stroke with square ends, such as the handle of a magnifying glass, which covers its width to the right of and below its points.
+    static void line(Painter& painter, math::Vec2 from, math::Vec2 to, float width, math::Color color);
 
-    // Draws the close button of the theme over the area in the state of the press and returns whether the theme has one, so a theme without it gets the cross of the caller.
-    static bool closeImage(Context& context, const math::Rect& area, const Interaction& state);
+    // Paints a cross of two strokes through a point, each reaching the arm away from it along both axes, such as the close button of a chip or a window.
+    static void cross(Painter& painter, math::Vec2 center, float arm, float width, math::Color color);
 
-    // Draws a chevron of two strokes with round ends pointing in a direction, as long across as the size in design units and centered on a point.
-    static void arrow(Context& context, math::Vec2 center, float size, ImGuiDir direction, math::Color color);
+    // Paints the close button of the theme over the area in the state of the press and returns whether the theme has one, so a theme without it gets the cross of the caller.
+    static bool closeImage(Painter& painter, Context& context, const math::Rect& area, const InteractionState& state);
+
+    // Paints a chevron of two strokes with round ends pointing in a direction, as long across as the size in design units and centered on a point.
+    static void arrow(Painter& painter, Context& context, math::Vec2 center, float size, ImGuiDir direction, math::Color color);
 
     // Returns the direction an arrow points in the direction of the UI, which swaps left and right in a right-to-left UI, so an arrow that means forward points the way the UI reads.
     [[nodiscard]] static ImGuiDir mirror(const Context& context, ImGuiDir direction) noexcept;
@@ -200,14 +228,13 @@ class Widgets final {
     [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
 
     // A theme may leave out the hover or pressed image of a surface, and then the normal image stands in for it.
-    [[nodiscard]] static const Theme::Image* getStateImage(Context& context, const SurfaceSet& set, const Interaction& state);
+    [[nodiscard]] static const Theme::Image* getStateImage(Context& context, const SurfaceSet& set, const InteractionState& state);
 
     // Measures the label of a choice beside a mark of the width, wrapped in the room the available width leaves, and the height of the row that holds them.
     [[nodiscard]] static math::Vec2 measureChoiceRow(Context& context, std::string_view label, float mark, float markHeight, float availableWidth);
 
     // Returns where the label of a choice lies in the bounds of its row beside a mark of the width, wrapped and centered across the height of the row, before the direction of the UI mirrors it.
     [[nodiscard]] static math::Rect placeChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label);
-    static void drawChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label);
     [[nodiscard]] static std::optional<float> getChoiceRowBaseline(Context& context, math::Vec2 size, float mark, std::string_view label);
 
     // Returns the room content keeps from each edge of a button whose surface leaves the inner width free.
@@ -216,8 +243,8 @@ class Widgets final {
     // Returns where the icon of the size and the label of a button lie inside the space its surface leaves free.
     [[nodiscard]] static ButtonParts placeButtonContent(Context& context, const math::Rect& inner, std::string_view label, float iconSize, const ButtonContent& content);
 
-    // Draws the icon and the label of a button inside the space its surface leaves free.
-    static void drawButtonContent(Context& context, const math::Rect& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content);
+    // Paints the icon and the label of a button inside the space its surface leaves free.
+    static void paintButtonContent(Painter& painter, Context& context, const math::Rect& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content);
 };
 
 } // namespace haylen::ui

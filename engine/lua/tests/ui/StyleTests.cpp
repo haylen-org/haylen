@@ -7,19 +7,18 @@
 #include <string_view>
 #include <vector>
 
-#include <imgui.h>
-#include <imgui_internal.h>
-
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
-#include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -33,11 +32,14 @@ class StyleTest : public ::testing::Test, public test::LuaUiFixture {
         return getUi().getTheme().getColor(role);
     }
 
-    // Tells whether a vertex the GUIs drew in the last frame has the color.
+    // Tells whether a shape, a text or an image the GUIs drew in the last frame has the color.
     [[nodiscard]] bool drawsColor(haylen::math::Color color) {
-        const ImU32 packed = haylen::ui::ImGuiConverter::toImU32(color);
-        const ImVector<ImDrawVert>& vertices = getGuiDrawList(getUi()).VtxBuffer;
-        return std::any_of(vertices.begin(), vertices.end(), [packed](const ImDrawVert& vertex) { return vertex.col == packed; });
+        const std::uint32_t packed = color.toRgba8();
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        const bool shape = std::ranges::any_of(drawn.shapes, [packed](const haylen::graphics2d::Shape& candidate) { return candidate.color.toRgba8() == packed; });
+        const bool text = std::ranges::any_of(drawn.texts, [packed](const haylen::ui::DrawListPlayer::DrawnText& candidate) { return candidate.style.color.toRgba8() == packed; });
+        const bool image = std::ranges::any_of(drawn.images, [packed](const haylen::ui::DrawList::Image& candidate) { return candidate.tint.toRgba8() == packed; });
+        return shape || text || image;
     }
 
     // Runs a frame and tells whether the renderer drew a quad of the texture.

@@ -1,7 +1,10 @@
 #include "ui/components/collections/SlotGrid.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include <imgui.h>
@@ -13,6 +16,9 @@
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/DragAndDrop.hpp"
@@ -120,21 +126,87 @@ void SlotGrid::render(Context& context, const math::Rect& bounds) {
     const auto focusedSlot = target != slots.end() ? target : first;
     const std::string focused = focusing && focusedSlot != slots.end() ? focusedSlot->id : std::string();
 
-    const float size = getSlotSize(context);
-    const float spacing = getGap(context);
+    shown.begin();
     for (std::size_t index = 0; index < slots.size(); ++index) {
-        const auto column = static_cast<float>(index % static_cast<std::size_t>(columns));
-        const auto row = static_cast<float>(index / static_cast<std::size_t>(columns));
-        const math::Rect area = context.mirror({bounds.x + (size + spacing) * column, bounds.y + (size + spacing) * row, size, size}, bounds);
-        drawSlot(context, slots[index], area, !focused.empty() && slots[index].id == focused);
+        drawSlot(context, index, getSlotArea(context, bounds, index), !focused.empty() && slots[index].id == focused);
+    }
+
+    // The picture of a slot whose item is on its way to another place fades, which changes the paint once a drag or a carry starts or ends.
+    std::string_view leaving = dragging;
+    const std::optional<FocusNavigator::Carry>& carried = context.getFocus().getCarried();
+    if (carried && carried->source == getId()) {
+        leaving = carried->item;
+    }
+
+    if (leaving != leavingSlot) {
+        leavingSlot.assign(leaving);
+        invalidatePaint();
     }
 }
 
-void SlotGrid::drawSlot(Context& context, const Slot& slot, const math::Rect& area, bool focusTarget) {
+math::Rect SlotGrid::getSlotArea(Context& context, const math::Rect& bounds, std::size_t index) const {
+    const float size = getSlotSize(context);
+    const float spacing = getGap(context);
+    const auto column = static_cast<float>(index % static_cast<std::size_t>(columns));
+    const auto row = static_cast<float>(index / static_cast<std::size_t>(columns));
+    return context.mirror({bounds.x + (size + spacing) * column, bounds.y + (size + spacing) * row, size, size}, bounds);
+}
+
+// The picture and the count of each slot paint with the node, and a disabled slot fades as the items of a disabled node do.
+void SlotGrid::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    for (std::size_t index = 0; index < slots.size(); ++index) {
+        const Slot& slot = slots[index];
+        const math::Rect area = getSlotArea(context, paintContext.getBounds(), index);
+        if (!slot.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        if (!slot.image.empty()) {
+            const math::Rect picture = area.expanded(-area.width * 0.12F);
+            painter.drawImage(context.getImage(slot.image, picture.getSize()), picture, math::Color::white().withAlpha(slot.id == leavingSlot ? 0.35F : 1.0F));
+        }
+
+        if (const std::string_view count = context.getText(slot.count); !count.empty()) {
+            paintCount(painter, context, count, area);
+        }
+
+        if (!slot.enabled) {
+            painter.popOpacity();
+        }
+    }
+}
+
+// The surface of a slot follows the pointer, and the chosen slot keeps the selection.
+void SlotGrid::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    for (std::size_t index = 0; index < slots.size(); ++index) {
+        const Slot& slot = slots[index];
+        const math::Rect area = getSlotArea(context, paintContext.getBounds(), index);
+        const bool chosen = slot.id == selected;
+        const bool slotHovered = shown.getState(index).has(InteractionState::State::Hovered);
+        const Theme::Surface surface = chosen || slotHovered ? Theme::Surface::SlotHighlighted : Theme::Surface::Slot;
+        const Theme::Color hoverFill = slotHovered ? Theme::Color::BorderStrong : Theme::Color::Raised;
+        const Theme::Color fill = chosen ? Theme::Color::Selection : hoverFill;
+        if (!slot.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        Surfaces::draw(painter, context, surface, area, context.getColor(fill), context.getColor(chosen ? Theme::Color::Accent : Theme::Color::Border), context.getMetric(Theme::Metric::ControlRadius));
+
+        if (!slot.enabled) {
+            painter.popOpacity();
+        }
+    }
+}
+
+void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect& area, bool focusTarget) {
+    const Slot& slot = slots[index];
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     ImGui::PushID(slot.id.c_str());
     ImGui::BeginDisabled(!slot.enabled);
     const Widgets::Interaction state = Widgets::interact(context, area, radius, "##slot");
+    shown.show(index, state);
     const ImGuiID item = ImGui::GetItemID();
     const bool activated = GImGui->NavActivatePressedId == item;
 
@@ -142,13 +214,12 @@ void SlotGrid::drawSlot(Context& context, const Slot& slot, const math::Rect& ar
         Widgets::focusItem(context);
     }
 
-    if (Widgets::isVisible(context, area)) {
-        drawContent(context, slot, area, state.isHovered());
-    }
-
     const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, slot.id, slot.image, area) : DragAndDrop::Result{};
     if (moved.hovering) {
-        Surfaces::outline(context, area, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
+        DrawList& list = context.getFrameDrawList();
+        Painter painter(list);
+        Surfaces::outline(painter, area, context.getColor(Theme::Color::Accent), radius, context.getMetric(Theme::Metric::FocusWidth));
+        context.play(list);
     }
 
     DragAndDrop::drawCarried(context, item, area);
@@ -166,38 +237,22 @@ void SlotGrid::drawSlot(Context& context, const Slot& slot, const math::Rect& ar
         context.emit(*this, Dropped{.item = slot.id, .source = moved.dropped->first, .sourceItem = moved.dropped->second});
     } else if (state.clicked && !(draggable && activated)) {
         selected = slot.id;
+        invalidatePaint();
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = slot.id});
     }
 }
 
-void SlotGrid::drawContent(Context& context, const Slot& slot, const math::Rect& area, bool slotHovered) const {
-    const bool chosen = slot.id == selected;
-    const Theme::Surface surface = chosen || slotHovered ? Theme::Surface::SlotHighlighted : Theme::Surface::Slot;
-    const Theme::Color hoverFill = slotHovered ? Theme::Color::BorderStrong : Theme::Color::Raised;
-    const Theme::Color fill = chosen ? Theme::Color::Selection : hoverFill;
-    Surfaces::draw(context, surface, area, context.getColor(fill), context.getColor(chosen ? Theme::Color::Accent : Theme::Color::Border), context.getMetric(Theme::Metric::ControlRadius));
-    const bool leaving = dragging == slot.id || (context.getFocus().getCarried() && context.getFocus().getCarried()->source == getId() && context.getFocus().getCarried()->item == slot.id);
-    if (!slot.image.empty()) {
-        const math::Rect picture = area.expanded(-area.width * 0.12F);
-        Surfaces::drawImage(context, context.getImage(slot.image, picture.getSize()), picture, math::Color::white().withAlpha(leaving ? 0.35F : 1.0F));
-    }
-
-    if (const std::string_view count = context.getText(slot.count); !count.empty()) {
-        drawCount(context, count, area);
-    }
-}
-
 // The count sits on a dark pill in the end corner at the bottom of the slot, which keeps it readable over any picture, in the colors of tooltips, dark in every theme.
-void SlotGrid::drawCount(Context& context, std::string_view count, const math::Rect& area) {
+void SlotGrid::paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect& area) {
     const float inset = context.getMetric(Theme::Metric::BorderWidth) * 2.0F;
     const float paddingX = context.getMetric(Theme::Metric::BadgePaddingX) * 0.5F;
     const math::Vec2 text = Typography::measure(context, Theme::Font::Caption, count);
     const float height = text.y + context.getMetric(Theme::Metric::BadgePaddingY) * 2.0F;
     const float width = std::max(height, text.x + paddingX * 2.0F);
     const math::Rect pill = context.mirror({area.getRight() - inset - width, area.getBottom() - inset - height, width, height}, area);
-    Surfaces::fill(context, pill, context.getColor(Theme::Color::Tooltip), height * 0.5F);
-    Typography::drawAligned(context, Theme::Font::Caption, pill, context.getColor(Theme::Color::OnTooltip), count, Alignment::Center);
+    Surfaces::fill(painter, pill, context.getColor(Theme::Color::Tooltip), height * 0.5F);
+    Typography::drawAligned(painter, context, Theme::Font::Caption, pill, context.getColor(Theme::Color::OnTooltip), count, Alignment::Center);
 }
 
 void SlotGrid::drawingStopped(Context& context) {

@@ -1,11 +1,14 @@
 #include "ui/components/PopupList.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include <imgui.h>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Popup.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
@@ -27,20 +30,34 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
         return std::nullopt;
     }
 
+    // The rows record again every frame the menu shows, in the coordinates of the menu, and a disabled row fades as a disabled item does.
     const float rowRadius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::PanelRadius), padding);
+    const std::array<float, 4> radii = Surfaces::getRadii(rowRadius, ImDrawFlags_RoundAll);
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
     std::optional<std::string> picked;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
         const math::Rect row{box->x, box->y + height * static_cast<float>(index), box->width, height};
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
-        const Widgets::Interaction state = ListRow::draw(context, row, item.id == current, rowRadius);
+        const Widgets::Interaction state = ListRow::interact(context, row, rowRadius);
 
         if (item.id == current && ImGui::IsWindowAppearing()) {
             Widgets::focusItem(context);
         }
 
-        ListRow::drawContent(context, row, item);
+        if (!item.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        ListRow::paintHighlight(painter, context, row, state.state, item.id == current, radii);
+        ListRow::paintContent(painter, context, row, item);
+
+        if (!item.enabled) {
+            painter.popOpacity();
+        }
+
         ImGui::EndDisabled();
         ImGui::PopID();
 
@@ -48,6 +65,8 @@ std::optional<std::string> PopupList::draw(Context& context, Popup& popup, std::
             picked = item.id;
         }
     }
+
+    context.play(list);
 
     if (picked) {
         ImGui::CloseCurrentPopup();

@@ -1,6 +1,7 @@
 #include "ui/components/collections/List.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 
@@ -13,6 +14,9 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
 #include "ui/components/DragAndDrop.hpp"
@@ -71,6 +75,7 @@ void List::render(Context& context, const math::Rect& bounds) {
     const auto [from, to] = findRowRange(context, bounds, height);
     const auto extra = focusedIndex != items.end() ? std::optional(static_cast<std::size_t>(focusedIndex - items.begin())) : remembered;
     remembered.reset();
+    shown.begin();
 
     if (extra && *extra < items.size() && (*extra < from || *extra >= to)) {
         drawRow(context, bounds, height, *extra, focused);
@@ -78,6 +83,40 @@ void List::render(Context& context, const math::Rect& bounds) {
 
     for (std::size_t index = from; index < to; ++index) {
         drawRow(context, bounds, height, index, focused);
+    }
+
+    if (shown.commit()) {
+        invalidatePaint();
+    }
+}
+
+// The paint holds the rows the list shows, and a disabled row fades as the items of a disabled node do.
+void List::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    for (const std::size_t index : shown.getRows()) {
+        const ChoiceItem& item = items[index];
+        if (!item.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        ListRow::paintContent(painter, context, {bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height}, item);
+
+        if (!item.enabled) {
+            painter.popOpacity();
+        }
+    }
+}
+
+void List::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    for (const std::size_t index : shown.getRows()) {
+        const math::Rect area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
+        const std::array<float, 4> radii = ListRow::getRadii(context, area.translated(paintContext.getOffset()));
+        ListRow::paintHighlight(painter, context, area, shown.getState(index), items[index].id == selected, radii);
     }
 }
 
@@ -100,7 +139,8 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
     const math::Rect area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};
     ImGui::PushID(item.id.c_str());
     ImGui::BeginDisabled(!item.enabled);
-    const Widgets::Interaction state = ListRow::draw(context, area, item.id == selected);
+    const Widgets::Interaction state = ListRow::interact(context, area);
+    shown.show(index, state);
     const ImGuiID row = ImGui::GetItemID();
     context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), (item.id == selected ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
     const bool activated = GImGui->NavActivatePressedId == row;
@@ -114,10 +154,12 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
         remembered = index;
     }
 
-    ListRow::drawContent(context, area, item);
     const DragAndDrop::Result moved = draggable ? DragAndDrop::handle(context, *this, item.id, item.image, area, !choosing) : DragAndDrop::Result{};
     if (moved.hovering) {
-        Surfaces::outline(context, area, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, context.getMetric(Theme::Metric::FocusWidth));
+        DrawList& list = context.getFrameDrawList();
+        Painter painter(list);
+        Surfaces::outline(painter, area, context.getColor(Theme::Color::Accent), context.getMetric(Theme::Metric::ControlRadius) * 0.5F, context.getMetric(Theme::Metric::FocusWidth));
+        context.play(list);
     }
 
     DragAndDrop::drawCarried(context, row, area);
@@ -135,6 +177,7 @@ void List::drawRow(Context& context, const math::Rect& bounds, float height, std
         context.emit(*this, Dropped{.item = item.id, .source = moved.dropped->first, .sourceItem = moved.dropped->second});
     } else if (state.clicked && (!draggable || !activated || choosing)) {
         selected = item.id;
+        invalidatePaint();
         context.playSound(Theme::Sound::Press);
         context.emit(*this, Selected{.item = item.id});
     }

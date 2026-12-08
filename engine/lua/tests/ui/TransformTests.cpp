@@ -1,20 +1,23 @@
 #include <gtest/gtest.h>
 
-#include <imgui.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
-#include "haylen/ui/Backend.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -22,7 +25,7 @@ namespace haylen::lua::ui {
 
 class UiTransformTest : public ::testing::Test {
   protected:
-    // What the GUIs drew in the last frame: the box around every vertex and shape and the strongest value of two color channels.
+    // What the GUIs drew in the last frame: the box around every shape, text and image and the strongest value of two color channels.
     struct Drawn {
         haylen::math::Rect box;
         std::uint32_t alpha = 0;
@@ -30,28 +33,40 @@ class UiTransformTest : public ::testing::Test {
     };
 
     [[nodiscard]] static Drawn getDrawn(haylen::plugins::UiPlugin& plugin) {
-        const ImDrawData& data = test::LuaUiFixture::getDrawData(plugin);
+        const haylen::ui::DrawListPlayer::Drawn painted = test::LuaUiFixture::inspect(plugin);
         haylen::math::Vec2 lowest{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
         haylen::math::Vec2 highest{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
         Drawn drawn;
         // clang-format off
-        const auto add = [&](haylen::math::Vec2 low, haylen::math::Vec2 high, std::uint32_t color) {
-            lowest = haylen::math::Vec2::min(lowest, low);
-            highest = haylen::math::Vec2::max(highest, high);
-            drawn.alpha = std::max(drawn.alpha, (color >> IM_COL32_A_SHIFT) & 0xFFU);
-            drawn.green = std::max(drawn.green, (color >> IM_COL32_G_SHIFT) & 0xFFU);
+        const auto add = [&](const haylen::math::Rect& area, haylen::math::Color color) {
+            lowest = haylen::math::Vec2::min(lowest, area.getMin());
+            highest = haylen::math::Vec2::max(highest, area.getMax());
+            const std::uint32_t packed = color.toRgba8();
+            drawn.alpha = std::max(drawn.alpha, packed >> 24U);
+            drawn.green = std::max(drawn.green, (packed >> 8U) & 0xFFU);
         };
         // clang-format on
-        for (const ImDrawList* list : data.CmdLists) {
-            for (const ImDrawVert& vertex : list->VtxBuffer) {
-                add({vertex.pos.x, vertex.pos.y}, {vertex.pos.x, vertex.pos.y}, vertex.col);
+        for (const haylen::graphics2d::Shape& shape : painted.shapes) {
+            for (const haylen::math::Color color : {shape.color, shape.borderColor}) {
+                add(shape.bounds, color);
             }
         }
 
-        for (const haylen::graphics2d::Shape& shape : plugin.getBackend().getShapes()) {
-            for (const haylen::math::Color color : {shape.color, shape.borderColor}) {
-                add(shape.bounds.getMin(), shape.bounds.getMax(), color.toRgba8());
+        for (const haylen::ui::DrawListPlayer::DrawnText& text : painted.texts) {
+            if (text.family == nullptr) {
+                throw std::logic_error("The UI drew a text without a font.");
             }
+
+            const std::shared_ptr<const haylen::text::Layout> laid = text.family->layout(text.content, text.style);
+            for (const haylen::text::Layout::Line& line : laid->lines) {
+                const haylen::math::Vec2 first = text.origin + line.box.getMin() * text.axes;
+                const haylen::math::Vec2 second = text.origin + line.box.getMax() * text.axes;
+                add(haylen::math::Rect::fromMinMax(haylen::math::Vec2::min(first, second), haylen::math::Vec2::max(first, second)), text.style.color);
+            }
+        }
+
+        for (const haylen::ui::DrawList::Image& image : painted.images) {
+            add(image.area, image.tint);
         }
 
         drawn.box = haylen::math::Rect::fromMinMax(lowest, highest);
@@ -123,15 +138,13 @@ TEST_F(UiTransformTest, ScalesTheClipsOfTheNodesInsideItOnce) {
     const haylen::math::Rect panel = gui->find("panel")->getBounds();
     const haylen::math::Rect outside = gui->find("outside")->getBounds();
     const haylen::math::Rect inside = gui->find("inside")->getBounds();
-    plugin.getBackend().makeCurrent();
-    ASSERT_TRUE(test::LuaUiFixture::hasClip(outside));
-    ASSERT_TRUE(test::LuaUiFixture::hasClip(inside));
+    ASSERT_TRUE(test::LuaUiFixture::hasClip(plugin, outside));
+    ASSERT_TRUE(test::LuaUiFixture::hasClip(plugin, inside));
 
     gui->find("panel")->getTransform()->scale = {0.75F, 0.75F};
     fixture.frames(2);
-    plugin.getBackend().makeCurrent();
-    EXPECT_TRUE(test::LuaUiFixture::hasClip(scaleAround(outside, panel.getCenter(), 0.75F), 1.0F));
-    EXPECT_TRUE(test::LuaUiFixture::hasClip(scaleAround(inside, panel.getCenter(), 0.75F), 1.0F));
+    EXPECT_TRUE(test::LuaUiFixture::hasClip(plugin, scaleAround(outside, panel.getCenter(), 0.75F), 1.0F));
+    EXPECT_TRUE(test::LuaUiFixture::hasClip(plugin, scaleAround(inside, panel.getCenter(), 0.75F), 1.0F));
 }
 
 // A negative scale mirrors the node, and its corners and borders keep the size of the magnitude of the scale.
@@ -146,8 +159,9 @@ TEST_F(UiTransformTest, MirrorsANodeWithANegativeScale) {
     test::LuaUiFixture::getComponent(*gui, "title").getTransform()->scale = {-1.0F, 1.0F};
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    ASSERT_FALSE(plugin.getBackend().getShapes().empty());
-    for (const haylen::graphics2d::Shape& shape : plugin.getBackend().getShapes()) {
+    const haylen::ui::DrawListPlayer::Drawn painted = test::LuaUiFixture::inspect(plugin);
+    ASSERT_FALSE(painted.shapes.empty());
+    for (const haylen::graphics2d::Shape& shape : painted.shapes) {
         EXPECT_TRUE(std::ranges::all_of(shape.radii, [](float radius) { return radius >= 0.0F; }));
     }
 

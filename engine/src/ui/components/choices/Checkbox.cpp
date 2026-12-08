@@ -5,6 +5,8 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -27,18 +29,31 @@ math::Vec2 Checkbox::measureContent(LayoutContext& layout, const Constraints& co
 }
 
 void Checkbox::render(Context& context, const math::Rect& bounds) {
-    if (checked) {
-        addInteraction(InteractionState::State::Checked);
-    }
-
-    if (Widgets::checkbox(context, bounds, checked, context.getText(text))) {
+    const Widgets::Interaction state = Widgets::interact(context, bounds, context.getMetric(Theme::Metric::ControlRadius));
+    if (state.clicked) {
+        checked = !checked;
+        invalidateHighlight();
         context.playSound(Theme::Sound::Toggle);
         context.emit(*this, Changed{.checked = checked});
+    }
+
+    if (checked) {
+        addInteraction(InteractionState::State::Checked);
     }
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
     }
+}
+
+void Checkbox::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    Widgets::paintChoiceLabel(painter, context, paintContext.getBounds(), context.getMetric(Theme::Metric::ChoiceSize), context.getText(text));
+}
+
+// The box follows the pointer over the check box, so it paints as its highlight under the label.
+void Checkbox::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Widgets::paintCheckMark(painter, paintContext.getContext(), paintContext.getBounds(), checked, getInteraction());
 }
 
 bool Checkbox::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

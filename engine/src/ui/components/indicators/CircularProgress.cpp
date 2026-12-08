@@ -9,6 +9,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -33,13 +35,17 @@ math::Vec2 CircularProgress::measureContent(LayoutContext& layout, const Constra
     return {side, side};
 }
 
-void CircularProgress::render(Context& context, const math::Rect& bounds) {
+void CircularProgress::render(Context&, const math::Rect&) {}
+
+void CircularProgress::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const float radius = std::min(bounds.width, bounds.height) * 0.5F;
     const math::Vec2 center = bounds.getCenter();
     if (variant == Variant::Ring) {
-        drawRing(context, center, radius);
+        paintRing(painter, context, center, radius);
     } else {
-        drawCooldown(context, center, radius);
+        paintCooldown(painter, context, center, radius);
     }
 
     const std::string_view shown = context.getText(text);
@@ -51,18 +57,18 @@ void CircularProgress::render(Context& context, const math::Rect& bounds) {
     const float line = Typography::getLineHeight(context, font);
     const math::Rect label{center.x - radius, center.y - line * 0.5F, radius * 2.0F, line};
     if (variant == Variant::Ring) {
-        Typography::drawAligned(context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center);
+        Typography::drawAligned(painter, context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center);
     } else {
-        Typography::drawParagraph(context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center, {.outline = context.getColor(Theme::Color::Window)});
+        Typography::drawParagraph(painter, context, font, label, context.getColor(Theme::Color::Text), shown, Alignment::Center, {.outline = context.getColor(Theme::Color::Window)});
     }
 }
 
 // The track and the fill are bands along the edge of the circle, the fill cut to the share of the value.
-void CircularProgress::drawRing(Context& context, math::Vec2 center, float radius) const {
+void CircularProgress::paintRing(Painter& painter, Context& context, math::Vec2 center, float radius) const {
     const float width = thickness > 0.0F ? thickness : context.getMetric(Theme::Metric::CircularProgressThickness);
     const math::Rect circle = math::Rect::fromCenter(center, {radius * 2.0F, radius * 2.0F});
     const std::array<float, 4> round{radius, radius, radius, radius};
-    Surfaces::drawShape(context, {.bounds = circle, .radii = round, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Theme::Color::Border)});
+    painter.drawShape({.bounds = circle, .radii = round, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Theme::Color::Border)});
 
     if (value <= 0.0F) {
         return;
@@ -71,15 +77,15 @@ void CircularProgress::drawRing(Context& context, math::Vec2 center, float radiu
     // The fill starts at the top and runs clockwise, which is the direction screen angles grow in.
     constexpr float kTop = -std::numbers::pi_v<float> * 0.5F;
     const Widgets::Tone fillTone = tone == Widgets::Tone::Neutral ? Widgets::Tone::Accent : tone;
-    Surfaces::drawShape(context, {.bounds = circle, .radii = round, .startAngle = kTop, .sweep = std::numbers::pi_v<float> * 2.0F * value, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Widgets::getToneColors(fillTone).fill)});
+    painter.drawShape({.bounds = circle, .radii = round, .startAngle = kTop, .sweep = std::numbers::pi_v<float> * 2.0F * value, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Widgets::getToneColors(fillTone).fill)});
 }
 
-void CircularProgress::drawCooldown(Context& context, math::Vec2 center, float radius) const {
+void CircularProgress::paintCooldown(Painter& painter, Context& context, math::Vec2 center, float radius) const {
     const math::Rect square{center.x - radius, center.y - radius, radius * 2.0F, radius * 2.0F};
     if (!image.empty()) {
-        Surfaces::drawImage(context, context.getImage(image, square.getSize()), square);
+        painter.drawImage(context.getImage(image, square.getSize()), square);
     } else {
-        Surfaces::draw(context, Theme::Surface::Badge, square, context.getColor(Widgets::getToneColors(tone).background), std::nullopt, radius);
+        Surfaces::draw(painter, context, Theme::Surface::Badge, square, context.getColor(Widgets::getToneColors(tone).background), std::nullopt, radius);
     }
 
     if (value <= 0.0F) {
@@ -89,7 +95,7 @@ void CircularProgress::drawCooldown(Context& context, math::Vec2 center, float r
     // The shade covers the sector of the circle still waiting and uncovers the picture clockwise from the top as the value falls.
     constexpr float kTwoPi = std::numbers::pi_v<float> * 2.0F;
     const float start = -std::numbers::pi_v<float> * 0.5F + kTwoPi * (1.0F - value);
-    Surfaces::drawShape(context, {.bounds = square, .radii = {radius, radius, radius, radius}, .startAngle = start, .sweep = kTwoPi * value, .color = context.getColor(Theme::Color::Overlay)});
+    painter.drawShape({.bounds = square, .radii = {radius, radius, radius, radius}, .startAngle = start, .sweep = kTwoPi * value, .color = context.getColor(Theme::Color::Overlay)});
 }
 
 bool CircularProgress::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

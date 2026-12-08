@@ -18,6 +18,8 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/TextSession.hpp"
 #include "ui/Typography.hpp"
@@ -295,67 +297,97 @@ math::Vec2 TextEditor::scrollText(const Editing& editing, const Options& options
     return scroll;
 }
 
-// An empty field shows its placeholder where its text would start, and returns the edge where the placeholder starts reading.
-std::optional<float> TextEditor::drawValue(const Editing& editing, std::string_view shown, std::string_view placeholder, math::Vec2 origin) {
+// An empty field shows its placeholder where its text would start, which reads from the edge it returns.
+TextEditor::Placed TextEditor::placeValue(const Editing& editing, std::string_view shown, std::string_view placeholder, math::Vec2 origin, math::Vec2 offset, Look& look, bool& changed) {
     Context& context = *editing.context;
-    text::Style ink = editing.style;
-    if (!shown.empty()) {
-        ink.color = context.getColor(Theme::Color::Text);
-        Typography::drawLayout(context, Theme::Font::Body, shown, ink, origin);
-        return std::nullopt;
+    Placed placed{.origin = origin};
+    const bool empty = shown.empty();
+    std::string_view text = shown;
+    if (empty) {
+        text::Style ink = editing.style;
+        ink.color = context.getColor(Theme::Color::TextMuted);
+        const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, placeholder, ink);
+        const math::Vec2 placeholderOrigin = getOrigin(*laid, editing.area, {}, editing.rightToLeft, editing.multiline, editing.centered);
+        placed.origin = {std::floor(placeholderOrigin.x), placeholderOrigin.y};
+        text = placeholder;
+        if (!placeholder.empty()) {
+            placed.placeholderEdge = editing.rightToLeft ? placed.origin.x + laid->size.x : placed.origin.x;
+        }
     }
 
-    ink.color = context.getColor(Theme::Color::TextMuted);
-    const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, placeholder, ink);
-    const math::Vec2 placeholderOrigin = getOrigin(*laid, editing.area, {}, editing.rightToLeft, editing.multiline, editing.centered);
-    const math::Vec2 start{std::floor(placeholderOrigin.x), placeholderOrigin.y};
-    Typography::drawLayout(context, Theme::Font::Body, placeholder, ink, start);
-
-    if (placeholder.empty()) {
-        return std::nullopt;
+    const math::Vec2 recorded = placed.origin - offset;
+    if (look.text != text || look.placeholder != empty || look.origin != recorded) {
+        look.text.assign(text);
+        look.placeholder = empty;
+        look.origin = recorded;
+        changed = true;
     }
 
-    return editing.rightToLeft ? start.x + laid->size.x : start.x;
+    return placed;
 }
 
-void TextEditor::drawSelection(Context& context, std::string_view value, const ImGuiInputTextState& state, const TextFieldLayout& field, math::Vec2 origin) {
-    if (!state.HasSelection()) {
-        return;
+bool TextEditor::keepSelection(Context& context, std::string_view value, const ImGuiInputTextState* state, const TextFieldLayout* field, math::Vec2 origin, Look& look) {
+    std::vector<math::Rect>& boxes = context.getSelectionBoxes();
+    boxes.clear();
+    if (state != nullptr && field != nullptr && state->HasSelection()) {
+        const std::size_t first = toPosition(value, std::min(state->GetSelectionStart(), state->GetSelectionEnd()));
+        const std::size_t last = toPosition(value, std::max(state->GetSelectionStart(), state->GetSelectionEnd()));
+        field->getSelection(first, last, boxes);
+        for (math::Rect& box : boxes) {
+            box = box.translated(origin);
+        }
     }
 
-    const std::size_t first = toPosition(value, std::min(state.GetSelectionStart(), state.GetSelectionEnd()));
-    const std::size_t last = toPosition(value, std::max(state.GetSelectionStart(), state.GetSelectionEnd()));
-    std::vector<math::Rect>& boxes = context.getSelectionBoxes();
-    field.getSelection(first, last, boxes);
-    for (const math::Rect& box : boxes) {
-        Surfaces::fill(context, box.translated(origin), context.getColor(Theme::Color::Selection), 0.0F);
+    if (boxes == look.selection) {
+        return false;
     }
+
+    look.selection.assign(boxes.begin(), boxes.end());
+    return true;
 }
 
 // The caret blinks like the one of ImGui, and the platform shows its input method at it. The caret of an empty field stands before its placeholder with a caret width of room between them, so it never touches the first letter.
-void TextEditor::drawCaret(const Editing& editing, const ImGuiInputTextState& state, const TextFieldLayout& field, std::size_t position, math::Vec2 origin, std::optional<float> placeholderEdge) {
-    Context& context = *editing.context;
-    const float width = context.getMetric(Theme::Metric::CaretWidth);
-    math::Rect caret = field.getCaret(position).translated(origin);
-    if (placeholderEdge) {
-        caret.x = *placeholderEdge + (editing.rightToLeft ? width * 1.5F : -width * 1.5F);
+bool TextEditor::keepCaret(const Editing& editing, const ImGuiInputTextState* state, const TextFieldLayout* field, std::optional<std::size_t> position, const Placed& placed, math::Vec2 offset, Look& look) {
+    std::optional<math::Rect> shown;
+    if (state != nullptr && field != nullptr && position) {
+        Context& context = *editing.context;
+        const float width = context.getMetric(Theme::Metric::CaretWidth);
+        math::Rect caret = field->getCaret(*position).translated(placed.origin);
+        if (placed.placeholderEdge) {
+            caret.x = *placed.placeholderEdge + (editing.rightToLeft ? width * 1.5F : -width * 1.5F);
+        }
+
+        // The blink counts the time of the frames, which keep coming while the caret shows.
+        const bool blinking = ImGui::GetIO().ConfigInputTextCursorBlink;
+        if (blinking) {
+            context.requestFrame();
+        }
+
+        const bool lit = !blinking || state->CursorAnim <= 0.0F || std::fmod(state->CursorAnim, 1.20F) <= 0.80F;
+        if (lit) {
+            shown = math::Rect{caret.x - width * 0.5F, caret.y, width, caret.height}.translated(math::Vec2{} - offset);
+        }
+
+        editing.session->setCaret({caret.x, caret.y, 1.0F, caret.height});
     }
 
-    // The blink counts the time of the frames, which keep coming while the caret shows.
-    const bool blinking = ImGui::GetIO().ConfigInputTextCursorBlink;
-    if (blinking) {
-        context.requestFrame();
+    if (shown == look.caret) {
+        return false;
     }
 
-    const bool lit = !blinking || state.CursorAnim <= 0.0F || std::fmod(state.CursorAnim, 1.20F) <= 0.80F;
-    if (lit) {
-        Surfaces::fill(context, {caret.x - width * 0.5F, caret.y, width, caret.height}, context.getColor(Theme::Color::Caret), 0.0F);
-    }
-
-    editing.session->setCaret({caret.x, caret.y, 1.0F, caret.height});
+    look.caret = shown;
+    return true;
 }
 
-TextEditor::Result TextEditor::draw(Context& context, const math::Rect& bounds, std::string& value, const Options& options) {
+bool TextEditor::isSameFade(const std::optional<graphics2d::Renderer2D::Fade>& first, const std::optional<graphics2d::Renderer2D::Fade>& second) noexcept {
+    if (!first || !second) {
+        return first.has_value() == second.has_value();
+    }
+
+    return first->length == second->length && first->left == second->left && first->top == second->top && first->right == second->right && first->bottom == second->bottom;
+}
+
+TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds, math::Vec2 offset, std::string& value, const Options& options, Look& look) {
     const ImGuiID id = ImGui::GetID("##field");
     const bool focused = ImGui::GetActiveID() == id;
     const bool password = options.input.keyboard == platform::TextInput::Keyboard::Password;
@@ -363,10 +395,8 @@ TextEditor::Result TextEditor::draw(Context& context, const math::Rect& bounds, 
     TextSession& session = context.getBackend().getTextSession();
     session.addField(id, bounds, options.input);
 
-    const Theme::Surface surface = focused ? Theme::Surface::FieldFocused : Theme::Surface::Field;
-    Surfaces::draw(context, surface, bounds, context.getColor(Theme::Color::Raised), context.getColor(focused ? Theme::Color::Focus : Theme::Color::Border));
-
     // The horizontal scroll of the text lives with the field, and so does whether its text was taller than its area in the last frame, which shows the scroll bar that an editor of many lines asks for from the frame after the text grew, so the area never changes while the text lays out.
+    const Theme::Surface surface = focused ? Theme::Surface::FieldFocused : Theme::Surface::Field;
     ImGuiStorage& storage = *ImGui::GetStateStorage();
     const ImGuiID scrollX = ImGui::GetID("##scrollX");
     const ImGuiID overflowed = ImGui::GetID("##overflowed");
@@ -389,7 +419,7 @@ TextEditor::Result TextEditor::draw(Context& context, const math::Rect& bounds, 
     const Input input = edit(context, value, options, geometry, editing, id, focused);
     const bool shortened = limit(value, options.input.maxLength);
 
-    // The field draws its text from the shaped layout, scrolled so the caret stays in view, and a focused field also its selection and caret from the code points of the text.
+    // The field shows its text from the shaped layout, scrolled so the caret stays in view, and a focused field also its selection and caret from the code points of the text.
     const std::string_view shown = password ? writeBullets(value, context.getFrameText()) : std::string_view(value);
     const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, shown, style);
     const ImGuiInputTextState* state = ImGui::GetActiveID() == id ? ImGui::GetInputTextState(id) : nullptr;
@@ -410,40 +440,87 @@ TextEditor::Result TextEditor::draw(Context& context, const math::Rect& bounds, 
 
     // Lines that continue past the area fade out along its edges, as the content of the other areas that scroll does.
     const math::Vec2 origin = getOrigin(*laid, geometry.area, scroll, editing.rightToLeft, multiline, options.centered);
-    context.pushClip(geometry.inner);
-    const bool faded = multiline && ScrollFade::begin(context, geometry.inner, false, scroll.y, overflow - scroll.y);
+    const math::Vec2 back = math::Vec2{} - offset;
+    const std::optional<graphics2d::Renderer2D::Fade> fade = multiline ? ScrollFade::getEdges(context, geometry.inner, false, scroll.y, overflow - scroll.y) : std::nullopt;
+    const math::Rect painted = bounds.translated(back);
+    const math::Rect inner = geometry.inner.translated(back);
 
-    if (state != nullptr) {
-        drawSelection(context, value, *state, *field, origin);
+    Result result{.changed = input.edited || shortened, .submitted = input.submitted};
+    if (look.surface != surface || look.focused != focused || look.bounds != painted || look.inner != inner || look.barShown != barShown || !isSameFade(look.fade, fade)) {
+        look.surface = surface;
+        look.focused = focused;
+        look.bounds = painted;
+        look.inner = inner;
+        look.barShown = barShown;
+        look.fade = fade;
+        result.fieldChanged = true;
     }
 
-    const std::optional<float> placeholderEdge = drawValue(editing, shown, options.placeholder, origin);
-
-    if (state != nullptr) {
-        drawCaret(editing, *state, *field, *caret, origin, placeholderEdge);
+    const Scrollbar::Look bar = barShown ? options.scrolling->bar.getLook(offset, 1.0F) : Scrollbar::Look{.alpha = 0.0F};
+    if (look.bar != bar) {
+        look.bar = bar;
+        result.barChanged = true;
     }
 
-    if (state != nullptr && !password) {
-        drawComposition(context, session, id, *field, origin);
-    }
-
-    if (faded) {
-        ScrollFade::end(context);
-    }
-
-    Context::popClip();
-
-    if (barShown) {
-        options.scrolling->bar.draw(context, 1.0F);
-    }
+    look.style = style;
+    look.offset = offset;
+    const Placed placed = placeValue(editing, shown, options.placeholder, origin, offset, look, result.fieldChanged);
+    const TextFieldLayout* laidField = field ? &*field : nullptr;
+    const bool composed = keepComposition(context, session, id, password ? nullptr : laidField, origin - offset, look);
+    result.fieldChanged = result.fieldChanged || composed;
+    result.selectionChanged = keepSelection(context, value, state, laidField, origin - offset, look);
+    result.caretChanged = keepCaret(editing, state, laidField, caret, placed, offset, look);
 
     context.takePointer(bounds);
     context.getFocus().addTarget(id, bounds);
-    Widgets::drawFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
-    return {.changed = input.edited || shortened, .submitted = input.submitted};
+    Widgets::showFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
+    return result;
 }
 
-// The editor measures a line of its font where `draw` places its text in bounds of the size, without a scroll bar and before the text scrolls.
+// The selection lies under the text and the caret over it, and the lines that continue past the area fade out along its edges.
+void TextEditor::paint(Painter& painter, Context& context, const Look& look) {
+    Surfaces::draw(painter, context, look.surface, look.bounds, context.getColor(Theme::Color::Raised), context.getColor(look.focused ? Theme::Color::Focus : Theme::Color::Border));
+    painter.pushClip(look.inner);
+    if (look.fade) {
+        painter.pushFade(look.inner, *look.fade);
+    }
+
+    painter.drawLayer(PaintLayer::Selection);
+    text::Style ink = look.style;
+    ink.color = context.getColor(look.placeholder ? Theme::Color::TextMuted : Theme::Color::Text);
+    Typography::drawLayout(painter, context, Theme::Font::Body, look.text, ink, look.origin);
+    painter.drawLayer(PaintLayer::Caret);
+
+    const math::Color underline = context.getColor(Theme::Color::Text);
+    for (const math::Rect& box : look.composition) {
+        Widgets::line(painter, {box.x, box.getBottom() - 1.0F}, {box.getRight(), box.getBottom() - 1.0F}, look.compositionWidth, underline);
+    }
+
+    if (look.fade) {
+        painter.popFade();
+    }
+
+    painter.popClip();
+}
+
+void TextEditor::paintSelection(Painter& painter, Context& context, const Look& look) {
+    const math::Color color = context.getColor(Theme::Color::Selection);
+    for (const math::Rect& box : look.selection) {
+        Surfaces::fill(painter, box, color, 0.0F);
+    }
+}
+
+void TextEditor::paintCaret(Painter& painter, Context& context, const Look& look) {
+    if (look.caret) {
+        Surfaces::fill(painter, *look.caret, context.getColor(Theme::Color::Caret), 0.0F);
+    }
+}
+
+void TextEditor::paintBar(Painter& painter, Context& context, const Look& look) {
+    Scrollbar::paintLook(painter, context, look.bar);
+}
+
+// The editor measures a line of its font where `update` places its text in bounds of the size, without a scroll bar and before the text scrolls.
 float TextEditor::getBaseline(Context& context, math::Vec2 size, const Options& options) {
     const bool multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
     const Geometry geometry = place(context, {0.0F, 0.0F, size.x, size.y}, Theme::Surface::Field, options, multiline, false);
@@ -451,19 +528,25 @@ float TextEditor::getBaseline(Context& context, math::Vec2 size, const Options& 
     return getTop(lineHeight, geometry.area, multiline) + Widgets::getAscent(context, Theme::Font::Body);
 }
 
-void TextEditor::drawComposition(Context& context, const TextSession& session, ImGuiID id, const TextFieldLayout& field, math::Vec2 origin) {
-    const std::optional<std::pair<int, int>> composition = session.getComposition(id);
-    if (!composition) {
-        return;
+bool TextEditor::keepComposition(Context& context, const TextSession& session, ImGuiID id, const TextFieldLayout* field, math::Vec2 origin, Look& look) {
+    std::vector<math::Rect>& boxes = context.getSelectionBoxes();
+    boxes.clear();
+    const std::optional<std::pair<int, int>> composition = field != nullptr ? session.getComposition(id) : std::nullopt;
+    if (composition) {
+        field->getSelection(static_cast<std::size_t>(composition->first), static_cast<std::size_t>(composition->second), boxes);
+        for (math::Rect& box : boxes) {
+            box = box.translated(origin);
+        }
     }
 
     const float thickness = std::max(1.0F, ImGui::GetFontSize() / 14.0F);
-    std::vector<math::Rect>& boxes = context.getSelectionBoxes();
-    field.getSelection(static_cast<std::size_t>(composition->first), static_cast<std::size_t>(composition->second), boxes);
-    for (const math::Rect& box : boxes) {
-        const math::Rect placed = box.translated(origin);
-        Widgets::line(context, {placed.x, placed.getBottom() - 1.0F}, {placed.getRight(), placed.getBottom() - 1.0F}, thickness, context.getColor(Theme::Color::Text));
+    if (boxes == look.composition && thickness == look.compositionWidth) {
+        return false;
     }
+
+    look.composition.assign(boxes.begin(), boxes.end());
+    look.compositionWidth = thickness;
+    return true;
 }
 
 // A length limit counts code points and never cuts a character in half.

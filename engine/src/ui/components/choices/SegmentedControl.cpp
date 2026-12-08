@@ -14,6 +14,9 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -45,11 +48,11 @@ math::Vec2 SegmentedControl::measureContent(LayoutContext& layout, const Constra
     const math::Insets padding = getPadding(context);
     const float segment = widest + context.getMetric(Theme::Metric::TabPaddingX) * 2.0F;
     const float width = std::min(constraints.getAvailableWidth(), segment * static_cast<float>(items.size()) + padding.getHorizontal());
-    const float labelPadding = layOut(context, std::max(0.0F, width - padding.getHorizontal()));
+    const float labelInset = layOut(context, std::max(0.0F, width - padding.getHorizontal()));
     float tallest = 0.0F;
     std::shared_ptr<const text::Layout> firstLabel;
     for (std::size_t index = 0; index < items.size(); ++index) {
-        const float room = std::max(1.0F, widths[index] - labelPadding * 2.0F);
+        const float room = std::max(1.0F, widths[index] - labelInset * 2.0F);
         std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Button, context.getText(items[index].text), getLabelStyle(context, room));
         tallest = std::max(tallest, laid->size.y);
         if (index == 0) {
@@ -154,42 +157,27 @@ text::Style SegmentedControl::getLabelStyle(Context& context, float width) const
 
 void SegmentedControl::render(Context& context, const math::Rect& bounds) {
     const float outer = context.getMetric(Theme::Metric::ControlRadius);
-    Surfaces::draw(context, Theme::Surface::Segment, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border), outer);
-
+    segmentStates.resize(items.size());
     if (items.empty()) {
         return;
     }
 
-    // Segments share the width as `layOut` divides it, each picks itself on a click, and the whole control takes the focus on top of them. The picked and the hovered segments are pills inside the padding of the control, rounded on every corner with the curve of the control inside that padding, so they never cover its rim and their corners stay concentric with its corners.
+    // Segments share the width as `layOut` divides it, each picks itself on a click, and the whole control takes the focus on top of them.
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
     const math::Rect inner = bounds.inset(padding);
     const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
-    const float labelPadding = layOut(context, inner.width);
+    labelPadding = layOut(context, inner.width);
     std::optional<int> clicked;
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
-        const float width = widths[index];
-        const math::Rect segment = context.mirror({std::floor(inner.x + offset), inner.y, std::floor(inner.x + offset + width) - std::floor(inner.x + offset), inner.height}, inner);
-        offset += width;
-        const bool chosen = static_cast<int>(index) == current;
+        const math::Rect segment = getSegment(context, inner, offset, widths[index]);
+        offset += widths[index];
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", ImGuiButtonFlags_NoNavFocus);
-        if (chosen) {
-            Surfaces::draw(context, Theme::Surface::SegmentSelected, segment, context.getColor(Theme::Color::Accent), std::nullopt, radius);
-        } else if (state.isHovered()) {
-            Surfaces::fill(context, segment, context.getColor(state.isPressed() ? Theme::Color::Pressed : Theme::Color::Hover), radius);
-        }
-
-        if (index > 0 && !chosen && static_cast<int>(index) != current + 1) {
-            const float thickness = context.getMetric(Theme::Metric::BorderWidth);
-            const float edge = (context.isRightToLeft() ? segment.getRight() : segment.x) - thickness * 0.5F;
-            Widgets::line(context, {edge, segment.y + segment.height * 0.25F}, {edge, segment.getBottom() - segment.height * 0.25F}, thickness, context.getColor(Theme::Color::Border));
-        }
-
-        drawLabel(context, segment.inset({labelPadding, 0.0F, labelPadding, 0.0F}), context.getText(item.text), context.getColor(chosen ? Theme::Color::OnAccent : Theme::Color::Text));
+        segmentStates[index] = state.state;
         ImGui::EndDisabled();
         ImGui::PopID();
 
@@ -213,13 +201,92 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
     }
 }
 
+math::Rect SegmentedControl::getSegment(const Context& context, const math::Rect& inner, float offset, float width) {
+    return context.mirror({std::floor(inner.x + offset), inner.y, std::floor(inner.x + offset + width) - std::floor(inner.x + offset), inner.height}, inner);
+}
+
+// The picked segment is a pill inside the padding of the control, rounded on every corner with the curve of the control inside that padding, so it never covers its rim and its corners stay concentric with its corners. The hovered segments paint as the highlight between the control and the pill.
+void SegmentedControl::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float outer = context.getMetric(Theme::Metric::ControlRadius);
+    Surfaces::draw(painter, context, Theme::Surface::Segment, bounds, context.getColor(Theme::Color::Raised), context.getColor(Theme::Color::Border), outer);
+    painter.drawLayer(PaintLayer::Highlight);
+    if (items.empty() || widths.size() != items.size()) {
+        return;
+    }
+
+    const int current = ChoiceItem::indexOf(items, selected);
+    const math::Insets padding = getPadding(context);
+    const math::Rect inner = bounds.inset(padding);
+    const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
+    float offset = 0.0F;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const ChoiceItem& item = items[index];
+        const math::Rect segment = getSegment(context, inner, offset, widths[index]);
+        offset += widths[index];
+        const bool chosen = static_cast<int>(index) == current;
+        if (!item.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        if (chosen) {
+            Surfaces::draw(painter, context, Theme::Surface::SegmentSelected, segment, context.getColor(Theme::Color::Accent), std::nullopt, radius);
+        }
+
+        if (index > 0 && !chosen && static_cast<int>(index) != current + 1) {
+            const float thickness = context.getMetric(Theme::Metric::BorderWidth);
+            const float edge = (context.isRightToLeft() ? segment.getRight() : segment.x) - thickness * 0.5F;
+            Widgets::line(painter, {edge, segment.y + segment.height * 0.25F}, {edge, segment.getBottom() - segment.height * 0.25F}, thickness, context.getColor(Theme::Color::Border));
+        }
+
+        paintLabel(painter, context, segment.inset({labelPadding, 0.0F, labelPadding, 0.0F}), context.getText(item.text), context.getColor(chosen ? Theme::Color::OnAccent : Theme::Color::Text));
+
+        if (!item.enabled) {
+            painter.popOpacity();
+        }
+    }
+}
+
+void SegmentedControl::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    if (items.empty() || widths.size() != items.size() || segmentStates.size() != items.size()) {
+        return;
+    }
+
+    const int current = ChoiceItem::indexOf(items, selected);
+    const math::Insets padding = getPadding(context);
+    const math::Rect inner = paintContext.getBounds().inset(padding);
+    const float radius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::ControlRadius), std::max(padding.left, padding.top));
+    float offset = 0.0F;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const math::Rect segment = getSegment(context, inner, offset, widths[index]);
+        offset += widths[index];
+        const InteractionState& state = segmentStates[index];
+        if (static_cast<int>(index) == current || !state.has(InteractionState::State::Hovered)) {
+            continue;
+        }
+
+        const bool disabled = !items[index].enabled;
+        if (disabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        Surfaces::fill(painter, segment, context.getColor(state.has(InteractionState::State::Pressed) ? Theme::Color::Pressed : Theme::Color::Hover), radius);
+
+        if (disabled) {
+            painter.popOpacity();
+        }
+    }
+}
+
 // Wrapped lines center themselves in the room of the label, and a single line centers as a whole.
-void SegmentedControl::drawLabel(Context& context, const math::Rect& area, std::string_view label, math::Color color) const {
+void SegmentedControl::paintLabel(Painter& painter, Context& context, const math::Rect& area, std::string_view label, math::Color color) const {
     text::Style style = getLabelStyle(context, std::max(1.0F, area.width));
     style.color = color;
     const math::Vec2 size = Typography::layout(context, Theme::Font::Button, label, style)->size;
     const float x = style.maxWidth > 0.0F ? area.x : area.x + (area.width - size.x) * 0.5F;
-    Typography::drawLayout(context, Theme::Font::Button, label, style, {x, area.y + (area.height - size.y) * 0.5F});
+    Typography::drawLayout(painter, context, Theme::Font::Button, label, style, {x, area.y + (area.height - size.y) * 0.5F});
 }
 
 // Without a selection the search starts just outside the end it moves away from, so it can reach every segment.
@@ -248,6 +315,7 @@ void SegmentedControl::select(Context& context, int index) {
     }
 
     selected = items[static_cast<std::size_t>(index)].id;
+    invalidatePaint();
     context.playSound(Theme::Sound::Toggle);
     context.emit(*this, Changed{.value = selected});
 }

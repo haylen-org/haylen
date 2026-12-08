@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/components/collections/ShownRows.hpp"
 
 namespace haylen::ui {
 
@@ -65,6 +67,8 @@ class SlotGrid final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void drawingStopped(Context& context) override;
 
   private:
@@ -79,11 +83,9 @@ class SlotGrid final : public Component {
     [[nodiscard]] core::Json writeSlots(std::string_view name) const;
     [[nodiscard]] float getSlotSize(Context& context) const;
     [[nodiscard]] float getGap(Context& context) const;
-    void drawSlot(Context& context, const Slot& slot, const math::Rect& area, bool focusTarget);
-
-    // Paints the surface, the picture and the count of a slot in view.
-    void drawContent(Context& context, const Slot& slot, const math::Rect& area, bool slotHovered) const;
-    static void drawCount(Context& context, std::string_view count, const math::Rect& area);
+    [[nodiscard]] math::Rect getSlotArea(Context& context, const math::Rect& bounds, std::size_t index) const;
+    void drawSlot(Context& context, std::size_t index, const math::Rect& area, bool focusTarget);
+    static void paintCount(Painter& painter, Context& context, std::string_view count, const math::Rect& area);
 
     std::vector<Slot> slots;
     std::string selected;
@@ -92,6 +94,10 @@ class SlotGrid final : public Component {
     std::optional<float> gap;
     bool draggable = true;
     std::string dragging;
+
+    // The slot whose item a drag or a carry takes away, whose picture fades.
+    std::string leavingSlot;
+    ShownRows shown;
 };
 
 } // namespace haylen::ui

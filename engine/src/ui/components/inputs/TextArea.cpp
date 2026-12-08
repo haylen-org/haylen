@@ -4,6 +4,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -26,6 +27,11 @@ math::Vec2 TextArea::measureContent(LayoutContext& layout, const Constraints& co
 
 void TextArea::render(Context& context, const math::Rect& bounds) {
     drawEntry(context, bounds, 0.0F, 0.0F, &scrolling);
+}
+
+// The scroll bar follows the pointer, so it paints as the highlight, which the field places over its text.
+void TextArea::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    TextEditor::paintBar(painter, paintContext.getContext(), look);
 }
 
 } // namespace haylen::ui

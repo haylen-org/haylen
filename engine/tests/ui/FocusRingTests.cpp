@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -15,22 +16,29 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
 
-// A UI with an image for the focus frame of a theme, whose ring the shapes of the backend show.
+// A UI with an image for the focus frame of a theme, whose ring the focus layer of the focused node paints.
 class FocusRingTest : public ::testing::Test, public test::UiFixture {
   protected:
     FocusRingTest() : UiFixture({{"content/ui/frame.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0xFFFFFFFFU))}}) {}
 
     [[nodiscard]] bool drawsRing() {
         const math::Color focus = getUi().getTheme().getColor(Theme::Color::Focus);
-        const std::span<const graphics2d::Shape> shapes = getUi().getBackend().getShapes();
-        return std::ranges::any_of(shapes, [focus](const graphics2d::Shape& shape) { return shape.borderColor == focus && shape.borderWidth > 0.0F; });
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        return std::ranges::any_of(drawn.shapes, [focus](const graphics2d::Shape& shape) { return shape.borderColor == focus && shape.borderWidth > 0.0F; });
+    }
+
+    [[nodiscard]] static bool paintsFocusLayer(const Gui& gui, std::string_view id) {
+        return !getComponent(gui, id).getLayer(PaintLayer::Focus).empty();
     }
 };
 
@@ -42,11 +50,15 @@ TEST_F(FocusRingTest, LeavesTheRingOutOfNodesThatDrawTheirOwnFocus) {
     key(input::Key::Up);
     frames(1);
     EXPECT_TRUE(drawsRing());
+    EXPECT_TRUE(paintsFocusLayer(*gui, "play"));
 
+    // The ring leaves the focus layer of the node the focus left.
     key(input::Key::Down);
     frames(2);
     EXPECT_TRUE(isFocused(*gui, "quit"));
     EXPECT_FALSE(drawsRing());
+    EXPECT_FALSE(paintsFocusLayer(*gui, "play"));
+    EXPECT_FALSE(paintsFocusLayer(*gui, "quit"));
 }
 
 // A theme with a focus ring surface frames the focused control with its image where the ring would run, instead of the line.

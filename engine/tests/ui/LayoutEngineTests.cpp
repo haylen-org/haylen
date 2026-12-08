@@ -51,10 +51,9 @@ class LayoutEngineTest : public ::testing::Test, public test::UiFixture {
 
     // The place of a text among the texts the last frame drew, or the count of the texts when the frame drew no such text.
     [[nodiscard]] std::size_t findText(std::string_view content) {
-        const Backend& backend = getUi().getBackend();
-        const std::span<const Backend::Text> texts = backend.getTexts();
-        const auto found = std::ranges::find_if(texts, [&backend, content](const Backend::Text& drawn) { return backend.getContent(drawn) == content; });
-        return static_cast<std::size_t>(found - texts.begin());
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        const auto found = std::ranges::find_if(drawn.texts, [content](const DrawListPlayer::DrawnText& text) { return text.content == content; });
+        return static_cast<std::size_t>(found - drawn.texts.begin());
     }
 };
 
@@ -221,7 +220,7 @@ TEST_F(LayoutEngineTest, DrawsSiblingsInTheOrderOfTheirZIndex) {
     frames(2);
     const std::size_t above = findText("Above");
     const std::size_t below = findText("Below");
-    const std::size_t drawn = getUi().getBackend().getTexts().size();
+    const std::size_t drawn = inspect(getUi()).texts.size();
     ASSERT_LT(above, drawn);
     ASSERT_LT(below, drawn);
     EXPECT_LT(below, above);

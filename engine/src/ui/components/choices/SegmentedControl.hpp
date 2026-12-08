@@ -46,6 +46,8 @@ class SegmentedControl final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     // Labels too wide for their segments draw smaller, down to this share of the size of their font, and wrap onto more lines below it.
@@ -57,7 +59,8 @@ class SegmentedControl final : public Component {
     [[nodiscard]] float layOut(Context& context, float width);
     [[nodiscard]] static float getLongestWord(Context& context, std::string_view label);
     [[nodiscard]] text::Style getLabelStyle(Context& context, float width) const;
-    void drawLabel(Context& context, const math::Rect& area, std::string_view label, math::Color color) const;
+    [[nodiscard]] static math::Rect getSegment(const Context& context, const math::Rect& inner, float offset, float width);
+    void paintLabel(Painter& painter, Context& context, const math::Rect& area, std::string_view label, math::Color color) const;
     // Returns the index of the next item that can be picked in a direction, or the current one when there is none.
     [[nodiscard]] int findNext(int from, int direction, bool wrap) const;
     void select(Context& context, int index);
@@ -70,6 +73,10 @@ class SegmentedControl final : public Component {
     std::vector<float> words;
     float labelScale = 1.0F;
     bool labelsWrap = false;
+
+    // The room each label keeps from the edges of its segment in the last layout, and the state of the pointer over each segment as it last drew.
+    float labelPadding = 0.0F;
+    std::vector<InteractionState> segmentStates;
 };
 
 } // namespace haylen::ui

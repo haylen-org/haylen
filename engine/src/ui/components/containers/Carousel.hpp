@@ -1,7 +1,6 @@
 #pragma once
 
-#include <imgui.h>
-
+#include <array>
 #include <cstddef>
 #include <string_view>
 
@@ -9,6 +8,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 
@@ -46,6 +46,10 @@ class Carousel final : public Component {
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
+    // The arrows and the page dots paint over the pages as the highlight of the node, so a page that slides records nothing and a hovered arrow records no page.
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
+
   private:
     // How much of the way to the page a slide covers per transition duration of the theme.
     static constexpr float kSlideRate = 1.5F;
@@ -55,9 +59,14 @@ class Carousel final : public Component {
 
     [[nodiscard]] float getIndicatorHeight(Context& context) const;
     [[nodiscard]] math::Rect getPageArea(Context& context, const math::Rect& bounds) const;
+    [[nodiscard]] std::size_t countPages() const;
+    [[nodiscard]] bool hasArrow(int direction, std::size_t count) const noexcept;
+    [[nodiscard]] math::Rect getArrow(Context& context, const math::Rect& area, int direction) const;
+    [[nodiscard]] math::Rect getDots(Context& context, const math::Rect& bounds, std::size_t count) const;
+    [[nodiscard]] math::Rect getDot(Context& context, const math::Rect& dots, std::size_t index) const;
     void drawPages(Context& context, const math::Rect& area);
-    [[nodiscard]] int drawArrows(Context& context, const math::Rect& area, std::size_t count);
-    [[nodiscard]] int drawIndicators(Context& context, const math::Rect& row, std::size_t count);
+    [[nodiscard]] int interactArrows(Context& context, const math::Rect& area, std::size_t count);
+    [[nodiscard]] int interactIndicators(Context& context, const math::Rect& bounds, std::size_t count);
     void turn(Context& context, int target, std::size_t count);
 
     int page = 1;
@@ -69,8 +78,9 @@ class Carousel final : public Component {
     float waited = 0.0F;
     float dragged = 0.0F;
 
-    // The layers of the arrows and the pages, which keep their storage from frame to frame.
-    ImDrawListSplitter layers;
+    // The states of the back and forward arrows and the dot under the pointer, which the highlight paints.
+    std::array<InteractionState, 2> arrowStates{};
+    int hoveredDot = -1;
 };
 
 } // namespace haylen::ui

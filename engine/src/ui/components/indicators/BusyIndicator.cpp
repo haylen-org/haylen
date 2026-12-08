@@ -3,6 +3,8 @@
 #include <algorithm>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -17,9 +19,17 @@ math::Vec2 BusyIndicator::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 
-void BusyIndicator::render(Context& context, const math::Rect& bounds) {
+// The spinner turns with the time, so it paints as the highlight again every frame it shows and keeps the frames coming.
+void BusyIndicator::render(Context& context, const math::Rect&) {
     addInteraction(InteractionState::State::Loading);
-    Widgets::spinner(context, bounds.getCenter(), std::min(bounds.width, bounds.height) * 0.45F, context.getColor(color.value_or(Theme::Color::Accent)));
+    invalidateHighlight();
+    context.requestFrame();
+}
+
+void BusyIndicator::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    Widgets::paintSpinner(painter, context, bounds.getCenter(), std::min(bounds.width, bounds.height) * 0.45F, context.getColor(color.value_or(Theme::Color::Accent)));
 }
 
 bool BusyIndicator::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

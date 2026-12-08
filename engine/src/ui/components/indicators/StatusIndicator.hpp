@@ -25,6 +25,7 @@ class StatusIndicator final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     [[nodiscard]] static float getDotSize(Context& context);

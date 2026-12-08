@@ -4,13 +4,12 @@
 #include <array>
 #include <charconv>
 #include <cmath>
-
-#include <imgui.h>
+#include <utility>
 
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/FontFamily.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 
 namespace haylen::ui {
 
@@ -50,21 +49,17 @@ math::Vec2 Typography::measure(Context& context, Theme::Font font, std::string_v
     return {std::ceil(width), laid->size.y};
 }
 
-// The text draws through the renderer once the frame renders, at its place among the ImGui draws of the window and inside their clip.
-void Typography::drawLayout(Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position) {
+// The transforms and the tint of the nodes around the text apply when its draw list replays, and its lines start on whole pixels of the screen there, wherever the node sits and whatever the scale of the UI, so their strokes stay crisp.
+void Typography::drawLayout(Painter& painter, Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position) {
     if (text.empty()) {
         return;
     }
 
-    // The text fades with the transforms around it and with the alpha of ImGui, which disabled nodes and fading overlays lower.
-    const Context::Reshape shape = context.getReshape();
-    const math::Color faded = shape.color.withAlpha(shape.color.a * ImGui::GetStyle().Alpha);
-    text::Style painted = style;
-    painted.color = style.color * faded;
-    painted.outlineColor = style.outlineColor * faded;
-    painted.scale = shape.scale;
-    const math::Vec2 origin = math::Vec2{std::floor(position.x), std::floor(position.y)} * shape.scale + shape.offset;
-    context.getBackend().addText(context.getFontFamily(font), text, origin, painted);
+    text::Style snapped = style;
+    snapped.pixelSnap = true;
+    std::shared_ptr<text::FontFamily> family = context.getFontFamily(font);
+    std::shared_ptr<const text::Layout> laid = family->layout(text, snapped);
+    painter.drawText(std::move(laid), std::move(family), text, position, snapped);
 }
 
 // The longest run of whole characters in reading order that fits with the ellipsis stays, and since shaping may change the width where the text is cut, the run shortens until the result fits.
@@ -100,11 +95,11 @@ math::Vec2 Typography::measureParagraph(Context& context, Theme::Font font, std:
     return measure(context, font, text, width);
 }
 
-void Typography::drawParagraph(Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal) {
-    drawParagraph(context, font, bounds, color, text, horizontal, Paint{});
+void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal) {
+    drawParagraph(painter, context, font, bounds, color, text, horizontal, Paint{});
 }
 
-void Typography::drawParagraph(Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale, float minScale) {
+void Typography::drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale, float minScale) {
     text::Alignment align = text::Alignment::Start;
     if (horizontal == Alignment::Center) {
         align = text::Alignment::Center;
@@ -126,16 +121,16 @@ void Typography::drawParagraph(Context& context, Theme::Font font, const math::R
     }
 
     style.gradient = paint.gradient;
-    drawLayout(context, font, text, style, bounds.getMin());
+    drawLayout(painter, context, font, text, style, bounds.getMin());
 }
 
-void Typography::drawAligned(Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal) {
+void Typography::drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal) {
     const std::string_view shown = elide(context, font, text, bounds.width);
     text::Style style = getStyle(context, font);
     style.color = color;
     const math::Vec2 size = layout(context, font, shown, style)->size;
     const math::Vec2 position{context.alignHorizontally(horizontal, bounds.x, bounds.width, size.x), bounds.y + (bounds.height - size.y) * 0.5F};
-    drawLayout(context, font, shown, style, position);
+    drawLayout(painter, context, font, shown, style, position);
 }
 
 // A value that rounds to zero shows without a sign, so a slider at a tiny negative value or at -0 reads "0.00" and never "-0.00".

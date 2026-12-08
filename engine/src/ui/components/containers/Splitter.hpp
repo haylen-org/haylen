@@ -39,6 +39,7 @@ class Splitter final : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
     static constexpr float kFocusStep = 0.05F;

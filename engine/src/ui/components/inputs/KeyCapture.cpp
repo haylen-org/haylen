@@ -13,6 +13,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -179,6 +181,7 @@ math::Vec2 KeyCapture::measureContent(LayoutContext& layout, const Constraints& 
 }
 
 void KeyCapture::render(Context& context, const math::Rect& bounds) {
+    const bool wasCapturing = capturing;
     const float radius = context.getMetric(Theme::Metric::ControlRadius);
     const Widgets::Interaction state = Widgets::interact(context, bounds, radius, "##capture");
     const ImGuiID itemId = ImGui::GetItemID();
@@ -207,20 +210,37 @@ void KeyCapture::render(Context& context, const math::Rect& bounds) {
         }
     }
 
-    Surfaces::draw(context, capturing ? Theme::Surface::FieldFocused : Theme::Surface::Field, bounds, context.getColor(state.isHovered() && !capturing ? Theme::Color::BorderStrong : Theme::Color::Raised), context.getColor(capturing ? Theme::Color::Focus : Theme::Color::Border));
-    const math::Rect inner = bounds.inset(Surfaces::getPadding(context, Theme::Surface::Field));
-    std::string_view shown = value.empty() ? context.getText(placeholder) : getBindingText(context.getInput());
+    // The field takes a value only as it stops listening, and the text of a binding changes with the labels of the gamepad.
+    const bool described = !value.empty() && refreshBindingText(context.getInput());
+    if (described || capturing != wasCapturing) {
+        invalidatePaint();
+    }
+}
+
+// The binding, the placeholder or the prompt paints over the field, whose look follows the pointer and the listening and paints as the highlight.
+void KeyCapture::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect inner = paintContext.getBounds().inset(Surfaces::getPadding(context, Theme::Surface::Field));
+    std::string_view shown = value.empty() ? context.getText(placeholder) : std::string_view(bindingText);
     if (capturing) {
         const std::string_view asked = context.getText(prompt);
         shown = asked.empty() ? kEllipsis : asked;
     }
 
     const bool muted = capturing || value.empty();
-    Typography::drawAligned(context, Theme::Font::Body, inner, context.getColor(muted ? Theme::Color::TextMuted : Theme::Color::Text), shown, Alignment::Center);
+    Typography::drawAligned(painter, context, Theme::Font::Body, inner, context.getColor(muted ? Theme::Color::TextMuted : Theme::Color::Text), shown, Alignment::Center);
+}
+
+void KeyCapture::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const bool hovering = getInteraction().has(InteractionState::State::Hovered);
+    const math::Color fill = context.getColor(hovering && !capturing ? Theme::Color::BorderStrong : Theme::Color::Raised);
+    Surfaces::draw(painter, context, capturing ? Theme::Surface::FieldFocused : Theme::Surface::Field, paintContext.getBounds(), fill, context.getColor(capturing ? Theme::Color::Focus : Theme::Color::Border));
 }
 
 void KeyCapture::drawingStopped(Context&) {
     capturing = false;
+    invalidatePaint();
 }
 
 bool KeyCapture::accepts(Source source) const {
@@ -291,15 +311,16 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
     context.emit(*this, Changed{.value = value});
 }
 
-const std::string& KeyCapture::getBindingText(const input::Input& devices) {
+bool KeyCapture::refreshBindingText(const input::Input& devices) {
     const input::GamepadLabels labels = getLabels(devices);
-    if (value != describedValue || labels != describedLabels) {
-        bindingText = describeBinding(value, labels);
-        describedValue = value;
-        describedLabels = labels;
+    if (value == describedValue && labels == describedLabels) {
+        return false;
     }
 
-    return bindingText;
+    bindingText = describeBinding(value, labels);
+    describedValue = value;
+    describedLabels = labels;
+    return true;
 }
 
 // The binding reads as the field shows it, which its last draw wrote.

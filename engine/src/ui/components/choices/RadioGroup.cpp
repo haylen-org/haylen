@@ -1,6 +1,7 @@
 #include "ui/components/choices/RadioGroup.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -10,6 +11,8 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
@@ -61,17 +64,20 @@ math::Vec2 RadioGroup::measureContent(LayoutContext& layout, const Constraints& 
 
 void RadioGroup::render(Context& context, const math::Rect& bounds) {
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    optionStates.resize(items.size());
 
     // The focus goes to the selected option, or to the first option that can be picked.
     const std::string focused = takeFocusRequest() ? getFocusTarget() : std::string();
     math::Vec2 cursor = bounds.getMin();
-    for (const ChoiceItem& item : items) {
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const ChoiceItem& item = items[index];
         const std::string_view text = context.getText(item.text);
         const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
         const math::Rect option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
-        const bool picked = Widgets::radio(context, option, item.id == selected, text, "##option");
+        const Widgets::Interaction state = Widgets::interact(context, option, context.getMetric(Theme::Metric::ControlRadius), "##option");
+        optionStates[index] = state.state;
         context.getAccessibility().addPart(context, ImGui::GetItemID(), option, platform::AccessibilityElement::Role::RadioButton, text, (item.id == selected ? platform::AccessibilityElement::Checked : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
         if (!focused.empty() && item.id == focused) {
@@ -81,10 +87,51 @@ void RadioGroup::render(Context& context, const math::Rect& bounds) {
         ImGui::EndDisabled();
         ImGui::PopID();
 
-        if (picked && item.id != selected) {
+        if (state.clicked && item.id != selected) {
             selected = item.id;
+            invalidateHighlight();
             context.playSound(Theme::Sound::Toggle);
             context.emit(*this, Changed{.value = item.id});
+        }
+
+        cursor = horizontal ? math::Vec2{cursor.x + size.x + spacing, cursor.y} : math::Vec2{cursor.x, cursor.y + size.y};
+    }
+}
+
+void RadioGroup::paint(PaintContext& paintContext, Painter& painter) {
+    paintOptions(paintContext, painter, false);
+}
+
+// The circles follow the pointer over each option, so they paint as the highlight under the labels.
+void RadioGroup::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    paintOptions(paintContext, painter, true);
+}
+
+// The options lie where `render` placed them, and an option that cannot be picked fades by the alpha that ImGui gives disabled items.
+void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool marks) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    const float mark = context.getMetric(Theme::Metric::ChoiceSize);
+    math::Vec2 cursor = bounds.getMin();
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const ChoiceItem& item = items[index];
+        const std::string_view text = context.getText(item.text);
+        const math::Vec2 size = Widgets::measureChoice(context, text, horizontal ? Constraints::kUnbounded : bounds.width);
+        const math::Rect option = context.mirror({cursor.x, cursor.y, horizontal ? size.x : bounds.width, size.y}, bounds);
+        if (!item.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        if (marks) {
+            const InteractionState state = index < optionStates.size() ? optionStates[index] : InteractionState{};
+            Widgets::paintRadioMark(painter, context, option, item.id == selected, state);
+        } else {
+            Widgets::paintChoiceLabel(painter, context, option, mark, text);
+        }
+
+        if (!item.enabled) {
+            painter.popOpacity();
         }
 
         cursor = horizontal ? math::Vec2{cursor.x + size.x + spacing, cursor.y} : math::Vec2{cursor.x, cursor.y + size.y};

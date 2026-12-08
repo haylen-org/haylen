@@ -22,8 +22,9 @@
 namespace haylen::ui {
 
 class Context;
+class Painter;
 
-// Measures, wraps, shortens and draws text in the font families of the theme, so every component sets text the same way. Text is shaped and ordered for display by the text layout of the engine in the language of the node, where every paragraph reads in the direction of its first strong letter and lines up with the side of the UI its alignment names. Layouts are cached by text and style, and text draws through the 2D renderer at its place among the ImGui draws, inside their clip.
+// Measures, wraps, shortens and draws text in the font families of the theme, so every component sets text the same way. Text is shaped and ordered for display by the text layout of the engine in the language of the node, where every paragraph reads in the direction of its first strong letter and lines up with the side of the UI its alignment names. Layouts are cached by text and style, and text records into the draw list of a painter.
 class Typography final {
   public:
     // The alignments a text property may name, which are those of nodes but the stretch.
@@ -33,7 +34,7 @@ class Typography final {
     [[nodiscard]] static math::Vec2 measure(Context& context, Theme::Font font, std::string_view text, float wrapWidth = -1.0F);
 
     // Draws one line centered vertically in the bounds, shortened with an ellipsis when it does not fit.
-    static void drawAligned(Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal);
+    static void drawAligned(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal);
 
     // Returns the text when it fits in the width, or else the longest start of it that fits with an ellipsis, which the context keeps until the next frame.
     [[nodiscard]] static std::string_view elide(Context& context, Theme::Font font, std::string_view text, float width);
@@ -48,15 +49,15 @@ class Typography final {
     };
 
     // Draws wrapped lines aligned inside the bounds, where start and end follow the direction of the UI. A scale below 1 draws the text smaller than its font, and a minimum scale below 1 draws lines taller than the bounds smaller, down to that share, until they fit.
-    static void drawParagraph(Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal);
-    static void drawParagraph(Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale = 1.0F, float minScale = 1.0F);
+    static void drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal);
+    static void drawParagraph(Painter& painter, Context& context, Theme::Font font, const math::Rect& bounds, math::Color color, std::string_view text, Alignment horizontal, const Paint& paint, float scale = 1.0F, float minScale = 1.0F);
 
     // Returns the style that lays text out in a font role of the theme in the language of the node being drawn, where start and end become the sides of the UI they name.
     [[nodiscard]] static text::Style getStyle(Context& context, Theme::Font font, float wrapWidth = -1.0F, text::Alignment align = text::Alignment::Start);
     [[nodiscard]] static std::shared_ptr<const text::Layout> layout(Context& context, Theme::Font font, std::string_view text, const text::Style& style);
 
     // Draws a layout of the text in the style at the position of the top-left of its block, moved, scaled and tinted by the transforms of the nodes around it.
-    static void drawLayout(Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position);
+    static void drawLayout(Painter& painter, Context& context, Theme::Font font, std::string_view text, const text::Style& style, math::Vec2 position);
 
     // Appends a number with a fixed count of decimals, from 0 to `kMaxDecimals`, to a text that keeps its storage, where a value that rounds to zero has no sign.
     static void appendNumber(std::string& text, double value, int decimals);

@@ -321,6 +321,7 @@ set(HAYLEN_TEST_SOURCES
   ui/NodeStateTests.cpp
   ui/NodeTableTests.cpp
   ui/OverlayTests.cpp
+  ui/PaintTests.cpp
   ui/RichTextComponentTests.cpp
   ui/RightToLeftTests.cpp
   ui/ScalingTests.cpp

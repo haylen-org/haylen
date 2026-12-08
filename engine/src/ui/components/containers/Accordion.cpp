@@ -1,12 +1,15 @@
 #include "ui/components/containers/Accordion.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include <imgui.h>
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
@@ -101,7 +104,6 @@ void Accordion::arrangeContent(LayoutContext& layout, const math::Rect& bounds) 
 // The headers and sections draw where the layout placed them, and a section that the person opens shows once the layout places it in the next frame, while one that closes stops drawing at once.
 void Accordion::render(Context& context, const math::Rect& bounds) {
     const float header = context.getMetric(Theme::Metric::ControlHeight);
-    const float arrow = context.getMetric(Theme::Metric::IconSize);
     // The focus goes to the first item that can open.
     const auto first = std::ranges::find_if(items, [](const ChoiceItem& item) { return item.enabled; });
     const std::string focused = takeFocusRequest() && first != items.end() ? first->id : std::string();
@@ -112,18 +114,24 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
 
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
-        const Widgets::Interaction state = ListRow::draw(context, row, false);
+        const Widgets::Interaction state = ListRow::interact(context, row);
         context.getAccessibility().addPart(context, ImGui::GetItemID(), row, platform::AccessibilityElement::Role::Button, context.getText(item.text), (open ? platform::AccessibilityElement::Expanded : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
         if (item.id == focused) {
             Widgets::focusItem(context);
         }
 
-        Widgets::arrow(context, context.mirror({row.x + context.getMetric(Theme::Metric::RowPadding), row.y, arrow, row.height}, row).getCenter(), arrow * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
-        Typography::drawAligned(context, Theme::Font::Button, context.mirror(math::Rect::fromMinMax({row.x + context.getMetric(Theme::Metric::RowPadding) * 2.0F + arrow, row.y}, row.getMax()), row), context.getColor(Theme::Color::Text), context.getText(item.text), Alignment::Start);
         ImGui::EndDisabled();
         ImGui::PopID();
-        Widgets::line(context, {row.x, row.getBottom()}, {row.getRight(), row.getBottom()}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
+
+        // The background of a row rounds with the surfaces around it, which lie in UI coordinates, so the row keeps its corners for its highlight.
+        const std::array<float, 4> radii = ListRow::getRadii(context, row);
+        if (radii != rows[index].radii) {
+            rows[index].radii = radii;
+            invalidateHighlight();
+        }
+
+        rows[index].state = state.state;
 
         if (state.clicked) {
             toggle(context, item);
@@ -133,6 +141,41 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
         if (section != nullptr && rows[index].open && expanded.contains(item.id)) {
             section->draw(context);
         }
+    }
+}
+
+// Each header paints its arrow, its label and the line under it, faded while its item is disabled.
+void Accordion::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float header = context.getMetric(Theme::Metric::ControlHeight);
+    const float arrow = context.getMetric(Theme::Metric::IconSize);
+    const float padding = context.getMetric(Theme::Metric::RowPadding);
+    for (std::size_t index = 0; index < items.size() && index < rows.size(); ++index) {
+        const ChoiceItem& item = items[index];
+        const bool open = expanded.contains(item.id);
+        const math::Rect row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
+        if (!item.enabled) {
+            painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
+        }
+
+        Widgets::arrow(painter, context, context.mirror({row.x + padding, row.y, arrow, row.height}, row).getCenter(), arrow * 0.4F, Widgets::mirror(context, open ? ImGuiDir_Down : ImGuiDir_Right), context.getColor(Theme::Color::TextMuted));
+        Typography::drawAligned(painter, context, Theme::Font::Button, context.mirror(math::Rect::fromMinMax({row.x + padding * 2.0F + arrow, row.y}, row.getMax()), row), context.getColor(Theme::Color::Text), context.getText(item.text), Alignment::Start);
+
+        if (!item.enabled) {
+            painter.popOpacity();
+        }
+
+        Widgets::line(painter, {row.x, row.getBottom()}, {row.getRight(), row.getBottom()}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
+    }
+}
+
+void Accordion::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float header = context.getMetric(Theme::Metric::ControlHeight);
+    for (const Row& row : rows) {
+        ListRow::paintHighlight(painter, context, {bounds.x, bounds.y + row.top, bounds.width, header}, row.state, false, row.radii);
     }
 }
 

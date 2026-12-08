@@ -45,7 +45,6 @@ class Linear : public Component {
         builder.template property<&Linear::lineGap>("lineGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = {.inspect = true}});
     }
 
-    virtual void paint(Context&, const math::Rect&) {}
     [[nodiscard]] virtual math::Insets getPadding(Context&) const;
     [[nodiscard]] virtual bool clipsChildren() const noexcept {
         return false;

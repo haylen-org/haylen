@@ -8,6 +8,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -61,7 +63,7 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     float x = bounds.x;
     const int chosen = getSelectedIndex();
-    Widgets::line(context, {bounds.x, bounds.y + height}, {bounds.getRight(), bounds.y + height}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
+    hoveredTab = -1;
 
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
@@ -75,19 +77,9 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
         ImGui::EndDisabled();
         ImGui::PopID();
 
-        const Theme::Surface surface = current ? Theme::Surface::TabSelected : Theme::Surface::Tab;
-        if (context.getSurface(surface) != nullptr) {
-            Surfaces::draw(context, surface, tab, math::Color::transparent());
-        } else if (state.isHovered()) {
-            Surfaces::fill(context, tab, context.getColor(Theme::Color::Hover), context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
+        if (state.isHovered()) {
+            hoveredTab = static_cast<int>(index);
         }
-
-        if (current && context.getSurface(surface) == nullptr) {
-            const float thickness = context.getMetric(Theme::Metric::FocusWidth);
-            Surfaces::fill(context, {tab.x, tab.getBottom() - thickness, tab.width, thickness}, context.getColor(Theme::Color::Accent), 0.0F);
-        }
-
-        Typography::drawAligned(context, Theme::Font::Button, tab, context.getColor(current ? Theme::Color::Text : Theme::Color::TextMuted), context.getText(item.text), Alignment::Center);
 
         if (state.clicked && !current) {
             selected = item.id;
@@ -99,6 +91,51 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
 
     if (placed != nullptr) {
         placed->draw(context);
+    }
+}
+
+math::Rect Tabs::getTab(Context& context, const math::Rect& bounds, std::size_t index) const {
+    float x = bounds.x;
+    for (std::size_t before = 0; before < index; ++before) {
+        x += getTabWidth(context, items[before]);
+    }
+
+    return context.mirror({x, bounds.y, getTabWidth(context, items[index]), context.getMetric(Theme::Metric::ControlHeight)}, bounds);
+}
+
+void Tabs::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float height = context.getMetric(Theme::Metric::ControlHeight);
+    const int chosen = getSelectedIndex();
+    Widgets::line(painter, {bounds.x, bounds.y + height}, {bounds.getRight(), bounds.y + height}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
+
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        const math::Rect tab = getTab(context, bounds, index);
+        const bool current = static_cast<int>(index) == chosen;
+        const Theme::Surface surface = current ? Theme::Surface::TabSelected : Theme::Surface::Tab;
+        if (context.getSurface(surface) != nullptr) {
+            Surfaces::draw(painter, context, surface, tab, math::Color::transparent());
+        } else if (current) {
+            const float thickness = context.getMetric(Theme::Metric::FocusWidth);
+            Surfaces::fill(painter, {tab.x, tab.getBottom() - thickness, tab.width, thickness}, context.getColor(Theme::Color::Accent), 0.0F);
+        }
+
+        Typography::drawAligned(painter, context, Theme::Font::Button, tab, context.getColor(current ? Theme::Color::Text : Theme::Color::TextMuted), context.getText(items[index].text), Alignment::Center);
+    }
+}
+
+// The tab under the pointer lights unless the theme paints its tabs with images.
+void Tabs::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    if (hoveredTab < 0 || static_cast<std::size_t>(hoveredTab) >= items.size()) {
+        return;
+    }
+
+    Context& context = paintContext.getContext();
+    const auto index = static_cast<std::size_t>(hoveredTab);
+    const Theme::Surface surface = static_cast<int>(index) == getSelectedIndex() ? Theme::Surface::TabSelected : Theme::Surface::Tab;
+    if (context.getSurface(surface) == nullptr) {
+        Surfaces::fill(painter, getTab(context, paintContext.getBounds(), index), context.getColor(Theme::Color::Hover), context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
     }
 }
 

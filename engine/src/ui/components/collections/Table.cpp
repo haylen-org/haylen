@@ -1,6 +1,8 @@
 #include "ui/components/collections/Table.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <string>
@@ -16,6 +18,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
@@ -50,42 +54,76 @@ math::Vec2 Table::measureContent(LayoutContext& layout, const Constraints& const
 void Table::render(Context& context, const math::Rect& bounds) {
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
-    const float flexible = getFlexibleWidth(bounds.width);
-
-    // Columns run from the right in a right-to-left UI.
-    float x = bounds.x;
-    for (std::size_t column = 0; column < columns.size(); ++column) {
-        const float width = columns[column].width.value_or(flexible);
-        const math::Rect cell = context.mirror({x + context.getMetric(Theme::Metric::RowPadding), bounds.y, width - context.getMetric(Theme::Metric::RowPadding) * 2.0F, header}, bounds);
-        Typography::drawAligned(context, Theme::Font::Caption, cell, context.getColor(Theme::Color::TextMuted), context.getText(columns[column].text), columns[column].align);
-        x += width;
-    }
-
-    Widgets::line(context, {bounds.x, bounds.y + header}, {bounds.getRight(), bounds.y + header}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
-
+    shown.begin();
     for (std::size_t index = 0; index < rows.size(); ++index) {
         const Row& entry = rows[index];
         const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
         ImGui::PushID(entry.id.c_str());
-        const Widgets::Interaction state = ListRow::draw(context, area, entry.id == selected);
+        const Widgets::Interaction state = ListRow::interact(context, area);
         addPart(context, entry, area);
         ImGui::PopID();
 
-        // A row scrolled out of view still takes the focus and the pointer, and only its cells are left undrawn.
-        const std::size_t shown = Widgets::isVisible(context, area) ? std::min(columns.size(), entry.cells.size()) : 0;
-        x = bounds.x;
-        for (std::size_t column = 0; column < shown; ++column) {
-            const float width = columns[column].width.value_or(flexible);
-            const math::Rect cell = context.mirror({x + context.getMetric(Theme::Metric::RowPadding), area.y, width - context.getMetric(Theme::Metric::RowPadding) * 2.0F, height}, area);
-            Typography::drawAligned(context, Theme::Font::Body, cell, context.getColor(Theme::Color::Text), context.getText(entry.cells[column]), columns[column].align);
-            x += width;
+        // A row scrolled out of view still takes the focus and the pointer, and only its cells are left unpainted.
+        if (Widgets::isVisible(context, area)) {
+            shown.show(index, state);
         }
 
         if (state.clicked) {
             selected = entry.id;
+            invalidatePaint();
             context.playSound(Theme::Sound::Press);
             context.emit(*this, Selected{.item = entry.id});
         }
+    }
+
+    if (shown.commit()) {
+        invalidatePaint();
+    }
+}
+
+// Columns run from the right in a right-to-left UI.
+void Table::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    const float header = height * 0.75F;
+    const float flexible = getFlexibleWidth(bounds.width);
+    const float padding = context.getMetric(Theme::Metric::RowPadding);
+    float x = bounds.x;
+    for (const Column& column : columns) {
+        const float width = column.width.value_or(flexible);
+        const math::Rect cell = context.mirror({x + padding, bounds.y, width - padding * 2.0F, header}, bounds);
+        Typography::drawAligned(painter, context, Theme::Font::Caption, cell, context.getColor(Theme::Color::TextMuted), context.getText(column.text), column.align);
+        x += width;
+    }
+
+    // The line lies inside the header, so the highlight of a selected first row shows whole under it.
+    const float border = context.getMetric(Theme::Metric::BorderWidth);
+    Widgets::line(painter, {bounds.x, bounds.y + header - border}, {bounds.getRight(), bounds.y + header - border}, border, context.getColor(Theme::Color::Border));
+
+    for (const std::size_t index : shown.getRows()) {
+        const Row& entry = rows[index];
+        const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
+        const std::size_t filled = std::min(columns.size(), entry.cells.size());
+        x = bounds.x;
+        for (std::size_t column = 0; column < filled; ++column) {
+            const float width = columns[column].width.value_or(flexible);
+            const math::Rect cell = context.mirror({x + padding, area.y, width - padding * 2.0F, height}, area);
+            Typography::drawAligned(painter, context, Theme::Font::Body, cell, context.getColor(Theme::Color::Text), context.getText(entry.cells[column]), columns[column].align);
+            x += width;
+        }
+    }
+}
+
+void Table::paintHighlight(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
+    const float height = context.getMetric(Theme::Metric::ListRowHeight);
+    const float header = height * 0.75F;
+    for (std::size_t index = 0; index < rows.size(); ++index) {
+        const math::Rect area{bounds.x, bounds.y + header + height * static_cast<float>(index), bounds.width, height};
+        const std::array<float, 4> radii = ListRow::getRadii(context, area.translated(paintContext.getOffset()));
+        ListRow::paintHighlight(painter, context, area, shown.getState(index), rows[index].id == selected, radii);
     }
 }
 

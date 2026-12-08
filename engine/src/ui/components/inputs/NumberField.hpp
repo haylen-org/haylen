@@ -10,6 +10,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "ui/TextEditor.hpp"
 
 namespace haylen::ui {
 
@@ -39,13 +40,25 @@ class NumberField final : public Component {
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The buttons at both ends of the field and the editor between them.
+    struct Parts {
+        math::Rect minus;
+        math::Rect plus;
+        math::Rect middle;
+    };
+
     // The arm of a sign as a share of the height of its button, and its weight as a multiple of the stroke width of the theme.
     static constexpr float kSignArm = 0.16F;
     static constexpr float kSignWeight = 1.5F;
 
-    void drawSign(Context& context, const math::Rect& button, bool plus);
+    [[nodiscard]] static Parts getParts(const Context& context, const math::Rect& bounds);
+    static void paintSign(Painter& painter, Context& context, const math::Rect& button, bool plus);
+    void recordSelection(Context& context);
+    void recordCaret(Context& context);
 
     double value = 0.0;
     double minimum = 0.0;
@@ -54,6 +67,9 @@ class NumberField final : public Component {
     int decimals = 0;
     platform::TextInput::ReturnKey returnKey = platform::TextInput::ReturnKey::Default;
     std::string text = "0";
+    TextEditor::Look look;
+    InteractionState minusState;
+    InteractionState plusState;
 };
 
 } // namespace haylen::ui

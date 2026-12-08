@@ -26,7 +26,7 @@ core::Json MenuButton::writeItems(std::string_view) const {
 }
 
 void MenuButton::render(Context& context, const math::Rect& bounds) {
-    if (drawButton(context, bounds)) {
+    if (pressButton(context, bounds)) {
         ImGui::OpenPopup("##menu");
     }
 

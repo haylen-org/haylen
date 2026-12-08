@@ -8,6 +8,8 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -45,14 +47,18 @@ math::Vec2 EmptyState::measureContent(LayoutContext& layout, const Constraints& 
     return size;
 }
 
-void EmptyState::render(Context& context, const math::Rect& bounds) {
+void EmptyState::render(Context&, const math::Rect&) {}
+
+void EmptyState::paint(PaintContext& paintContext, Painter& painter) {
+    Context& context = paintContext.getContext();
+    const math::Rect& bounds = paintContext.getBounds();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float width = std::min(bounds.width, context.getMetric(Theme::Metric::ReadingWidth));
     const math::Rect column{std::floor(bounds.getCenter().x - width * 0.5F), bounds.y, width, bounds.height};
     float y = bounds.y;
     float gap = 0.0F;
     if (!image.empty()) {
-        Surfaces::drawImage(context, context.getImage(image, {imageSize, imageSize}), {std::floor(bounds.getCenter().x - imageSize * 0.5F), y, imageSize, imageSize});
+        painter.drawImage(context.getImage(image, {imageSize, imageSize}), {std::floor(bounds.getCenter().x - imageSize * 0.5F), y, imageSize, imageSize});
         y += imageSize;
         gap = spacing;
     }
@@ -60,14 +66,14 @@ void EmptyState::render(Context& context, const math::Rect& bounds) {
     if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
         y += gap;
         const float titleHeight = Typography::measureParagraph(context, Theme::Font::Heading, titleText, column.width).y;
-        Typography::drawParagraph(context, Theme::Font::Heading, {column.x, y, column.width, titleHeight}, context.getColor(Theme::Color::Text), titleText, Alignment::Center);
+        Typography::drawParagraph(painter, context, Theme::Font::Heading, {column.x, y, column.width, titleHeight}, context.getColor(Theme::Color::Text), titleText, Alignment::Center);
         y += titleHeight;
         gap = spacing * 0.5F;
     }
 
     if (const std::string_view messageText = context.getText(message); !messageText.empty()) {
         y += gap;
-        Typography::drawParagraph(context, Theme::Font::Body, {column.x, y, column.width, bounds.getBottom() - y}, context.getColor(Theme::Color::TextMuted), messageText, Alignment::Center);
+        Typography::drawParagraph(painter, context, Theme::Font::Body, {column.x, y, column.width, bounds.getBottom() - y}, context.getColor(Theme::Color::TextMuted), messageText, Alignment::Center);
     }
 }
 

@@ -26,11 +26,10 @@ class PlayArea final : public Component {
         return {};
     }
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
 
   private:
     static constexpr float kMaxRadius = 10000.0F;
-
-    void drawCorners(Context& context, const math::Rect& bounds) const;
 
     float radius = 0.0F;
     std::optional<math::Color> cornerColor;

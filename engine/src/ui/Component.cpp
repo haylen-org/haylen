@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -18,7 +20,10 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "haylen/ui/paint/PaintContext.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -191,6 +196,10 @@ void Component::invalidate(Invalidation what) {
         return;
     }
 
+    if (what.has(Invalidation::kPaint)) {
+        paintDirty = true;
+    }
+
     if (invalidation.isEmpty() && changedNodes != nullptr) {
         changedNodes->push_back(handle);
     }
@@ -246,7 +255,7 @@ void Component::markLayout(bool fromParent) {
     }
 }
 
-// The states that the node and its parts gathered while it drew replace those of the last frame, and a difference marks the paint, and the style too, since a style may look different in each state.
+// The states that the node and its parts gathered while it drew replace those of the last frame. A change of the pointer, the presses or the focus records the highlight and the focus ring again, and a change of any other state, such as a check box that the person checked, records the whole paint.
 void Component::commitInteraction(Context& context, std::size_t firstTarget) {
     using State = InteractionState::State;
     FocusNavigator& focus = context.getFocus();
@@ -258,11 +267,117 @@ void Component::commitInteraction(Context& context, std::size_t firstTarget) {
     pendingInteraction.set(State::FocusVisible, focused && focus.isRingVisible());
 
     if (pendingInteraction != interaction) {
+        if (isPaintInteractive() || getSteadyState(pendingInteraction) != getSteadyState(interaction)) {
+            paintDirty = true;
+        }
+
         interaction = pendingInteraction;
-        invalidate(Invalidation::kPaint | Invalidation::kStyle);
+        highlightDirty = true;
+    }
+
+    if (pendingPartSignature != partSignature) {
+        partSignature = pendingPartSignature;
+        highlightDirty = true;
+        paintDirty = paintDirty || isPaintInteractive();
     }
 
     pendingInteraction.clear();
+    pendingPartSignature = 0;
+}
+
+InteractionState Component::getSteadyState(InteractionState state) noexcept {
+    using State = InteractionState::State;
+    for (const State moving : {State::Hovered, State::Pressed, State::Focused, State::FocusVisible, State::FocusWithin}) {
+        state.set(moving, false);
+    }
+
+    return state;
+}
+
+void Component::addPartState(ImGuiID item, const InteractionState& state) noexcept {
+    using State = InteractionState::State;
+    const std::uint64_t pressed = state.has(State::Pressed) ? 2U : 0U;
+    const std::uint64_t value = (std::uint64_t{item} << 2U) | pressed | (state.has(State::Hovered) ? 1U : 0U);
+    pendingPartSignature = (pendingPartSignature ^ value) * kSignaturePrime;
+}
+
+void Component::setFocusRing(const math::Rect& ring, float radius, bool clipped) noexcept {
+    pendingFocusRing = FocusRing{.bounds = ring, .radius = radius, .clipped = clipped};
+}
+
+DrawList& Component::beginLayer(PaintLayer layer) {
+    DrawList& list = paintStore->layers[static_cast<std::size_t>(layer)];
+    list.clear();
+    return list;
+}
+
+// The paint of the node replays where the node draws, moved from the place of its layout to the place it draws in, under its children with the layers that it does not place after them, and then over them.
+void Component::playPaint(Context& context, bool beforeChildren) {
+    const math::Vec2 offset = drawnBounds.getMin() - layoutBounds.getMin();
+    if (beforeChildren) {
+        context.playNode(paintStore, paintStore->content, paintStore->layers, DrawListPlayer::Part::BeforeChildren, offset);
+        return;
+    }
+
+    // A node that records its paint again at the end of this frame may paint over its children only then, and the frame replays the paint it records.
+    if (isRepaintDue(context) || paintStore->content.findChildren() < paintStore->content.size()) {
+        context.playNode(paintStore, paintStore->content, paintStore->layers, DrawListPlayer::Part::AfterChildren, offset);
+    }
+}
+
+math::Rect Component::getPaintArea() const noexcept {
+    return {layoutBounds.x, layoutBounds.y, drawnBounds.width, drawnBounds.height};
+}
+
+bool Component::isRepaintDue(const Context& context) const noexcept {
+    return paintDirty || getPaintArea() != paintBounds || context.getPaintRevision() != paintRevision || (paintReadsScale && drawnScale != paintedScale);
+}
+
+// The node records its paint at the end of the frame it drew in, once its parts told their states, and only what changed: its paint, its highlight or its focus ring.
+void Component::recordPaint(Context& context) {
+    const math::Rect area = getPaintArea();
+    const bool repainting = isRepaintDue(context);
+    if (repainting) {
+        paintDirty = false;
+        highlightDirty = true;
+        paintBounds = area;
+        paintRevision = context.getPaintRevision();
+        ++paintRecords;
+        paintStore->content.clear();
+        PaintContext paintContext(context, area, drawnBounds.getMin() - layoutBounds.getMin());
+        Painter painter(paintStore->content);
+        const Context::PaintScale scale(context, drawnScale);
+        paint(paintContext, painter);
+        paintedScale = drawnScale;
+        paintReadsScale = scale.isRead();
+    }
+
+    if (highlightDirty) {
+        highlightDirty = false;
+        PaintContext paintContext(context, area, drawnBounds.getMin() - layoutBounds.getMin());
+        Painter painter(beginLayer(PaintLayer::Highlight));
+        paintHighlight(paintContext, painter);
+    }
+
+    recordFocusRing(context, repainting);
+}
+
+// The ring lies in UI coordinates while the node draws and records in the coordinates of its layout, so a ring that only scrolls with its node records nothing, while a node that records its paint again records its ring too, which follows the theme.
+void Component::recordFocusRing(Context& context, bool repainting) {
+    std::optional<FocusRing> ring = std::exchange(pendingFocusRing, std::nullopt);
+    if (ring) {
+        ring->bounds = ring->bounds.translated(layoutBounds.getMin() - drawnBounds.getMin());
+    }
+
+    if (ring == focusRing && (!repainting || !ring)) {
+        return;
+    }
+
+    focusRing = ring;
+    Painter painter(beginLayer(PaintLayer::Focus));
+    if (focusRing) {
+        Widgets::paintFocusRing(painter, context, focusRing->bounds, focusRing->radius, focusRing->clipped);
+    }
 }
 
 float Component::getBoundedWidth(float width) const noexcept {
@@ -504,7 +619,7 @@ void Component::draw(Context& context) {
     const std::size_t firstTarget = focus.getTargetCount();
     context.setDrawingNode(this);
     context.pushTranslation(transform->offset);
-    renderReshaped(context, bounds);
+    renderPainted(context, bounds);
     drawInOrder(context, true);
     context.popTranslation();
     context.setDrawingNode(outer);
@@ -518,6 +633,7 @@ void Component::draw(Context& context) {
     }
 
     commitInteraction(context, firstTarget);
+    recordPaint(context);
 
     // A node that is disabled, itself or through a node around it, reports nothing of the pointer.
     if (isListeningToPointer() && (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0) {
@@ -546,31 +662,28 @@ void Component::draw(Context& context) {
     ImGui::PopID();
 }
 
-// The context carries the transform to the draws of the node that go around the ImGui vertices, such as rich text. The vertices the node draws in its window and in the child windows it begins, such as scroll areas, take the transform once it drew them, while popups, tooltips and the other windows of their own keep their look.
-void Component::renderReshaped(Context& context, const math::Rect& bounds) {
-    if (!transform->isReshaping()) {
-        render(context, bounds);
-        return;
+// The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it and the child windows it begins, such as scroll areas, take too, while popups, tooltips and the other windows of their own keep their look.
+void Component::renderPainted(Context& context, const math::Rect& bounds) {
+    const bool reshaping = transform->isReshaping();
+    if (reshaping) {
+        context.pushReshape(*transform, bounds.getCenter());
     }
 
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
-    const int firstVertex = window->DrawList->VtxBuffer.Size;
-    const int firstWindow = GImGui->WindowsActiveCount;
-    context.pushReshape(*transform, bounds.getCenter());
+    const math::Vec2 scale = context.getReshape().scale;
+    drawnScale = {std::fabs(scale.x), std::fabs(scale.y)};
+    const bool ownPaint = playsOwnPaint();
+    if (!ownPaint) {
+        playPaint(context, true);
+    }
+
     render(context, bounds);
-    context.popReshape();
 
-    reshapeSince(firstVertex, firstWindow, *transform, bounds.getCenter());
-}
+    if (!ownPaint) {
+        playPaint(context, false);
+    }
 
-void Component::reshapeSince(int firstVertex, int firstWindow, const Transform& shape, math::Vec2 center) {
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
-    reshape(*window->DrawList, firstVertex, shape, center, false);
-    for (ImGuiWindow* child : GImGui->Windows) {
-        const bool beganInside = child != window && child->RootWindow == window->RootWindow && child->BeginOrderWithinContext >= firstWindow;
-        if (beganInside && child->LastFrameActive == GImGui->FrameCount) {
-            reshape(*child->DrawList, 0, shape, center, true);
-        }
+    if (reshaping) {
+        context.popReshape();
     }
 }
 
@@ -584,38 +697,6 @@ math::Rect Component::getAnchoredBounds(LayoutContext& layout, const math::Rect&
     }
 
     return common.anchor.value_or(Anchor{}).place(measure(layout, Constraints::forWidth(area.width)), area);
-}
-
-void Component::reshape(ImDrawList& list, int firstVertex, const Transform& shape, math::Vec2 center, bool clips) {
-    const std::array<std::pair<unsigned, float>, 4> channels{{
-        {IM_COL32_R_SHIFT, shape.tint.r},
-        {IM_COL32_G_SHIFT, shape.tint.g},
-        {IM_COL32_B_SHIFT, shape.tint.b},
-        {IM_COL32_A_SHIFT, shape.tint.a * shape.opacity},
-    }};
-
-    for (int index = firstVertex; index < list.VtxBuffer.Size; ++index) {
-        ImDrawVert& vertex = list.VtxBuffer[index];
-        vertex.pos = {center.x + (vertex.pos.x - center.x) * shape.scale.x, center.y + (vertex.pos.y - center.y) * shape.scale.y};
-
-        ImU32 color = 0;
-        for (const auto& [shift, factor] : channels) {
-            const float value = static_cast<float>((vertex.col >> shift) & 0xFFU) * std::clamp(factor, 0.0F, 1.0F);
-            color |= static_cast<ImU32>(std::lround(value)) << shift;
-        }
-
-        vertex.col = color;
-    }
-
-    if (!clips) {
-        return;
-    }
-
-    for (ImDrawCmd& command : list.CmdBuffer) {
-        const ImVec2 first{center.x + (command.ClipRect.x - center.x) * shape.scale.x, center.y + (command.ClipRect.y - center.y) * shape.scale.y};
-        const ImVec2 second{center.x + (command.ClipRect.z - center.x) * shape.scale.x, center.y + (command.ClipRect.w - center.y) * shape.scale.y};
-        command.ClipRect = {std::min(first.x, second.x), std::min(first.y, second.y), std::max(first.x, second.x), std::max(first.y, second.y)};
-    }
 }
 
 void Component::drawChildren(Context& context) {
@@ -772,13 +853,16 @@ void Component::drawTooltip(Context& context, const math::Rect& bounds) {
         const ImVec2 position = ImGui::GetWindowPos();
         const ImVec2 size = ImGui::GetWindowSize();
         const math::Rect frame{position.x, position.y, size.x, size.y};
-        Surfaces::drawShadow(context, frame, context.getMetric(Theme::Metric::ControlRadius));
-        Surfaces::draw(context, Theme::Surface::Tooltip, frame, context.getColor(Theme::Color::Tooltip));
+        DrawList& list = context.getFrameDrawList();
+        Painter painter(list);
+        Surfaces::drawShadow(painter, context, frame, context.getMetric(Theme::Metric::ControlRadius));
+        Surfaces::draw(painter, context, Theme::Surface::Tooltip, frame, context.getColor(Theme::Color::Tooltip));
 
         const std::string_view text = context.getText(common.tooltip);
         const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
         const ImVec2 cursor = ImGui::GetCursorScreenPos();
-        Typography::drawParagraph(context, Theme::Font::Caption, {cursor.x, cursor.y, measured.x, measured.y}, context.getColor(Theme::Color::OnTooltip), text, Alignment::Start);
+        Typography::drawParagraph(painter, context, Theme::Font::Caption, {cursor.x, cursor.y, measured.x, measured.y}, context.getColor(Theme::Color::OnTooltip), text, Alignment::Start);
+        context.play(list);
         ImGui::Dummy(ImGuiConverter::toImVec2(measured));
 
         context.popReshape();

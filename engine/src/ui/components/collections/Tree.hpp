@@ -15,6 +15,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/ChoiceItem.hpp"
+#include "ui/components/collections/ShownRows.hpp"
 
 namespace haylen::ui {
 
@@ -58,6 +59,8 @@ class Tree final : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
+    void paint(PaintContext& paintContext, Painter& painter) override;
+    void paintHighlight(PaintContext& paintContext, Painter& painter) override;
     void saveKeptState(NodeStateStore::State& state) const override {
         state.expanded = expanded;
     }
@@ -73,7 +76,8 @@ class Tree final : public Component {
     // Returns the first item that shows and can take the focus, the one with the id when an id is given.
     [[nodiscard]] const ChoiceItem* findShown(const std::vector<ChoiceItem>& branch, std::string_view wanted) const;
     [[nodiscard]] std::size_t countVisible(const std::vector<ChoiceItem>& branch) const;
-    void drawItems(Context& context, const math::Rect& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y);
+    void drawItems(Context& context, const math::Rect& bounds, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row);
+    void paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight);
     void toggle(Context& context, const ChoiceItem& item);
     void addPart(Context& context, const ChoiceItem& item, const math::Rect& area, bool open) const;
 
@@ -85,6 +89,7 @@ class Tree final : public Component {
     bool expandedGiven = false;
     std::optional<FocusDirection> pressedDirection;
     std::string focused;
+    ShownRows shown;
 };
 
 } // namespace haylen::ui

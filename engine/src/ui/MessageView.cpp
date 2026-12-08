@@ -12,12 +12,13 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
-#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/MessageContent.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/Typography.hpp"
@@ -177,7 +178,6 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
     std::snprintf(name.data(), name.size(), "##haylen-message%zu", takeWindowSlot(message.key));
     ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(frame.getMin()));
     ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(frame.getSize()));
-    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * alpha);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
 
     // The message draws its own border, so its window keeps none, and the clip of the window, which screen readers read the message within, spans the whole frame.
@@ -199,20 +199,21 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
 
         context.pushPlainReshape();
 
-        // The edges of the message fade over a pixel that reaches past its window, so the drawing may cross the window by a little. A message behind the front of a deck draws at its full size and shrinks toward the edge of the stack with its vertices.
+        // The edges of the message fade over a pixel that reaches past its window, so the drawing may cross the window by a little. A message behind the front of a deck draws at its full size and shrinks toward the edge of the stack, which the reshape that its parts play in does.
         const math::Rect reach = frame.expanded(context.getMetric(Theme::Metric::BorderWidth) + 2.0F);
         window.DrawList->PushClipRect(ImGuiConverter::toImVec2(reach.getMin()), ImGuiConverter::toImVec2(reach.getMax()), false);
         const Transform look{.scale = {scale, scale}};
         const math::Vec2 anchor{frame.getCenter().x, bottom ? frame.getBottom() : frame.y};
-        const int firstVertex = window.DrawList->VtxBuffer.Size;
-        const int firstWindow = GImGui->WindowsActiveCount;
-        context.pushReshape(look, anchor);
-        drawParts(message, layout, frame.getMin());
-        context.popReshape();
 
-        if (look.isReshaping()) {
-            Component::reshapeSince(firstVertex, firstWindow, look, anchor);
-        }
+        // The message moves, fades and follows its presses every frame, so its parts record into a list of the frame that plays in its reshape.
+        context.pushReshape(look, anchor);
+        DrawList& parts = context.getFrameDrawList();
+        Painter painter(parts);
+        painter.pushOpacity(alpha);
+        drawParts(painter, message, layout, frame.getMin());
+        painter.popOpacity();
+        context.play(parts);
+        context.popReshape();
 
         context.popReshape();
         window.DrawList->PopClipRect();
@@ -225,7 +226,7 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
     }
 
     ImGui::End();
-    ImGui::PopStyleVar(3);
+    ImGui::PopStyleVar(2);
 }
 
 // The parts of a message line up along its middle, inside the padding of the image of a theme that paints messages with one: the picture or the indicator at the start, the title over the text, then the action and the close button at the end. A message that does not fill the width is as wide as its parts within it.
@@ -332,7 +333,7 @@ MessageView::Colors MessageView::getColors(const Message::Content& content) cons
 }
 
 // The whole message takes the press that taps or swipes it, and the action and the close button over it take theirs first, also from screen readers, which read them as buttons after the message. A press lets the message go at once, and the next update tells the app.
-void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 origin) {
+void MessageView::drawParts(Painter& painter, Message& message, const Layout& layout, math::Vec2 origin) {
     const Message::Content& content = *message.content;
     AccessibilityTree& tree = context.getAccessibility();
     const Colors colors = getColors(content);
@@ -343,8 +344,8 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
         return context.mirror(part.translated(origin), frame);
     };
     // clang-format on
-    Surfaces::drawShadow(context, frame, layout.radius, kShadowLift);
-    Surfaces::draw(context, Theme::Surface::Toast, frame, colors.fill, colors.border, layout.radius);
+    Surfaces::drawShadow(painter, context, frame, layout.radius, kShadowLift);
+    Surfaces::draw(painter, context, Theme::Surface::Toast, frame, colors.fill, colors.border, layout.radius);
 
     ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(frame.getMin()));
     ImGui::SetNextItemAllowOverlap();
@@ -356,11 +357,11 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
     followSwipe(message, frame.width);
 
     if (!layout.lead.isEmpty()) {
-        drawLead(content, colors, place(layout.lead));
+        paintLead(painter, content, colors, place(layout.lead));
     }
 
-    Typography::drawParagraph(context, Theme::Font::Button, place(layout.title), colors.ink, context.getText(content.title), Alignment::Start);
-    Typography::drawParagraph(context, Theme::Font::Body, place(layout.text), colors.ink, context.getText(content.text), Alignment::Start);
+    Typography::drawParagraph(painter, context, Theme::Font::Button, place(layout.title), colors.ink, context.getText(content.title), Alignment::Start);
+    Typography::drawParagraph(painter, context, Theme::Font::Body, place(layout.text), colors.ink, context.getText(content.text), Alignment::Start);
 
     if (!layout.action.isEmpty()) {
         const math::Rect area = place(layout.action);
@@ -370,10 +371,10 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
         const ImGuiID item = ImGui::GetItemID();
         tree.addButton(context, item, area, action);
         if (pressed.isHovered()) {
-            Surfaces::fill(context, area, colors.ink.withAlpha(colors.ink.a * (pressed.isPressed() ? 0.24F : 0.14F)), radius);
+            Surfaces::fill(painter, area, colors.ink.withAlpha(colors.ink.a * (pressed.isPressed() ? 0.24F : 0.14F)), radius);
         }
 
-        Typography::drawAligned(context, Theme::Font::Button, area, colors.ink, action, Alignment::Center);
+        Typography::drawAligned(painter, context, Theme::Font::Button, area, colors.ink, action, Alignment::Center);
 
         if ((pressed.clicked || tree.takePress(item)) && pressable) {
             context.playSound(Theme::Sound::Press);
@@ -389,14 +390,14 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
     if (!layout.action.isEmpty()) {
         const float gap = context.getMetric(Theme::Metric::ContentSpacing);
         const float divider = context.isRightToLeft() ? area.getRight() + gap * 0.5F : area.x - gap * 0.5F;
-        Widgets::line(context, {divider, area.y}, {divider, area.getBottom()}, context.getMetric(Theme::Metric::BorderWidth), colors.ink.withAlpha(colors.ink.a * 0.3F));
+        Widgets::line(painter, {divider, area.y}, {divider, area.getBottom()}, context.getMetric(Theme::Metric::BorderWidth), colors.ink.withAlpha(colors.ink.a * 0.3F));
     }
 
     const Widgets::Interaction pressed = Widgets::interact(context, area, area.height * 0.5F, "##close", ImGuiButtonFlags_NoNavFocus);
     const ImGuiID item = ImGui::GetItemID();
     tree.addButton(context, item, area, "Close");
-    if (!Widgets::closeImage(context, area, pressed)) {
-        Widgets::cross(context, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.isHovered() ? 1.0F : 0.75F)));
+    if (!Widgets::closeImage(painter, context, area, pressed.state)) {
+        Widgets::cross(painter, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.isHovered() ? 1.0F : 0.75F)));
     }
 
     if ((pressed.clicked || tree.takePress(item)) && pressable) {
@@ -405,39 +406,40 @@ void MessageView::drawParts(Message& message, const Layout& layout, math::Vec2 o
 }
 
 // The picture of a message is round, such as the avatar of whoever wrote, and the faint disc of the ink holds its place until the picture arrives.
-void MessageView::drawLead(const Message::Content& content, const Colors& colors, const math::Rect& area) {
+void MessageView::paintLead(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area) {
     if (content.icon.empty()) {
-        drawIndicator(content, colors, area);
+        paintIndicator(painter, content, colors, area);
         return;
     }
 
     const float radius = area.width * 0.5F;
     const graphics::Texture texture = context.getImage(content.icon, area.getSize());
     if (!texture.isValid()) {
-        Surfaces::fill(context, area, colors.ink.withAlpha(colors.ink.a * 0.2F), radius);
+        Surfaces::fill(painter, area, colors.ink.withAlpha(colors.ink.a * 0.2F), radius);
         return;
     }
 
-    ImGui::GetWindowDrawList()->AddImageRounded(context.getTextureReference(texture), ImGuiConverter::toImVec2(area.getMin()), ImGuiConverter::toImVec2(area.getMax()), {0.0F, 0.0F}, {1.0F, 1.0F}, ImGuiConverter::toImU32(math::Color::white()), radius);
+    painter.drawImage(texture, area, math::Color::white(), {}, radius);
 }
 
 // The symbol of a tone is a mark inside a disc: a check for success, a cross for danger, an exclamation mark for a warning and an "i" for the other tones.
-void MessageView::drawIndicator(const Message::Content& content, const Colors& colors, const math::Rect& area) {
+void MessageView::paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area) {
     const math::Vec2 center = area.getCenter();
     const float radius = area.width * 0.5F;
     const float stroke = std::max(context.getMetric(Theme::Metric::StrokeWidth), radius * 0.2F);
     const std::array<float, 4> round{radius, radius, radius, radius};
     switch (content.indicator) {
     case Message::Content::Indicator::Busy:
-        Widgets::spinner(context, center, radius * 0.85F, colors.accent);
+        Widgets::paintSpinner(painter, context, center, radius * 0.85F, colors.accent);
+        context.requestFrame();
         return;
     case Message::Content::Indicator::Progress: {
         constexpr float kTop = -std::numbers::pi_v<float> * 0.5F;
         const math::Rect ring = area.inset(math::Insets::uniform(stroke * 0.5F));
-        Surfaces::drawShape(context, {.bounds = ring, .radii = round, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = colors.accent.withAlpha(colors.accent.a * 0.3F)});
+        painter.drawShape({.bounds = ring, .radii = round, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = colors.accent.withAlpha(colors.accent.a * 0.3F)});
 
         if (content.progress > 0.0F) {
-            Surfaces::drawShape(context, {.bounds = ring, .radii = round, .startAngle = kTop, .sweep = std::numbers::pi_v<float> * 2.0F * content.progress, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = colors.accent});
+            painter.drawShape({.bounds = ring, .radii = round, .startAngle = kTop, .sweep = std::numbers::pi_v<float> * 2.0F * content.progress, .color = math::Color::transparent(), .borderWidth = stroke, .borderColor = colors.accent});
         }
 
         return;
@@ -447,20 +449,20 @@ void MessageView::drawIndicator(const Message::Content& content, const Colors& c
         break;
     }
 
-    Surfaces::fill(context, area, colors.accent, radius);
+    Surfaces::fill(painter, area, colors.accent, radius);
 
     switch (content.tone) {
     case Widgets::Tone::Success: {
         const float side = radius;
-        Widgets::checkMark(context, center - math::Vec2{side, side} * 0.5F, side, colors.accentInk);
+        Widgets::checkMark(painter, center - math::Vec2{side, side} * 0.5F, side, colors.accentInk);
         return;
     }
     case Widgets::Tone::Danger:
-        Widgets::cross(context, center, radius * 0.36F, stroke, colors.accentInk);
+        Widgets::cross(painter, center, radius * 0.36F, stroke, colors.accentInk);
         return;
     case Widgets::Tone::Warning:
-        Surfaces::fill(context, {center.x - stroke * 0.5F, center.y - radius * 0.5F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
-        Surfaces::fill(context, math::Rect::fromCenter({center.x, center.y + radius * 0.42F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
+        Surfaces::fill(painter, {center.x - stroke * 0.5F, center.y - radius * 0.5F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
+        Surfaces::fill(painter, math::Rect::fromCenter({center.x, center.y + radius * 0.42F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
         return;
     case Widgets::Tone::Neutral:
     case Widgets::Tone::Accent:
@@ -468,8 +470,8 @@ void MessageView::drawIndicator(const Message::Content& content, const Colors& c
         break;
     }
 
-    Surfaces::fill(context, math::Rect::fromCenter({center.x, center.y - radius * 0.44F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
-    Surfaces::fill(context, {center.x - stroke * 0.5F, center.y - radius * 0.14F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
+    Surfaces::fill(painter, math::Rect::fromCenter({center.x, center.y - radius * 0.44F}, {stroke * 1.2F, stroke * 1.2F}), colors.accentInk, stroke * 0.6F);
+    Surfaces::fill(painter, {center.x - stroke * 0.5F, center.y - radius * 0.14F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
 }
 
 // A press on the message that moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place.

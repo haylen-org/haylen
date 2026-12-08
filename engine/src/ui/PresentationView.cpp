@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <utility>
 
 #include <imgui_internal.h>
@@ -13,6 +14,8 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
@@ -66,11 +69,15 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
     const float shown = 1.0F - look.distance;
     const Presentation::Style style = presentation.getStyle();
     const bool floating = style == Presentation::Style::Popover && !layout.compact;
+    // The chrome moves and fades with the screen every frame, so it records into a list of the frame that plays under the screen.
+    DrawList& chrome = context.getFrameDrawList();
+    Painter painter(chrome);
     if (presentation.isModal() && style != Presentation::Style::FullScreen && !floating) {
-        drawBackdrop(shown);
+        paintBackdrop(painter, shown);
     }
 
-    drawSurface(presentation, layout, look, offset);
+    paintSurface(painter, presentation, layout, look, offset);
+    context.play(chrome);
     if (!interactive) {
         return;
     }
@@ -113,15 +120,14 @@ void PresentationView::drawChrome(Presentation& presentation, const Presentation
     followBackdrop(presentation, layout.surface.isEmpty() ? layout.surface : surface, look);
 }
 
-void PresentationView::drawBackdrop(float shown) {
+void PresentationView::paintBackdrop(Painter& painter, float shown) {
     const math::Rect display = backend.getLiftedDisplayRect();
     const math::Color dim = context.getColor(Theme::Color::Overlay);
-    ImDrawList& list = *ImGui::GetWindowDrawList();
-    list.AddRectFilled(ImGuiConverter::toImVec2(display.getMin()), ImGuiConverter::toImVec2(display.getMax()), ImGuiConverter::toImU32(dim.withAlpha(dim.a * shown)));
+    painter.drawShape({.bounds = display, .color = dim.withAlpha(dim.a * shown)});
 }
 
 // The surface moves and fades with its screen, a floating card or popover casts the shadow of the theme, and a sheet shows its grabber in the band along its top.
-void PresentationView::drawSurface(const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset) {
+void PresentationView::paintSurface(Painter& painter, const Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset) {
     if (layout.surface.isEmpty()) {
         return;
     }
@@ -132,34 +138,37 @@ void PresentationView::drawSurface(const Presentation& presentation, const Prese
     const float alpha = look.effect == NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
     const math::Rect surface = layout.surface.translated(offset);
     const bool card = presentation.isCard(*presentation.lastFrame);
+    painter.pushOpacity(alpha);
     if (card || (style == Presentation::Style::Popover && !layout.compact)) {
-        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * alpha);
-        Surfaces::drawShadow(context, surface, layout.radii[0]);
-        ImGui::PopStyleVar();
+        Surfaces::drawShadow(painter, context, surface, layout.radii[0]);
     }
 
-    backend.addShape({.bounds = surface, .radii = layout.radii, .color = color.withAlpha(color.a * alpha)});
+    painter.drawShape({.bounds = surface, .radii = layout.radii, .color = color});
     if (layout.arrow) {
         Presentation::Layout moved = layout;
         moved.arrow = *layout.arrow + offset;
-        drawArrow(moved, color, color.a * alpha);
+        paintArrow(painter, moved, color);
     }
 
     if (!layout.grabber.isEmpty()) {
         const math::Color ink = context.getColor(Theme::Color::TextMuted);
         const math::Rect grabber = layout.grabber.translated(offset);
-        Surfaces::fill(context, grabber, ink.withAlpha(ink.a * 0.5F * alpha), grabber.height * 0.5F);
+        Surfaces::fill(painter, grabber, ink.withAlpha(ink.a * 0.5F), grabber.height * 0.5F);
     }
+
+    painter.popOpacity();
 }
 
-// The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them.
-void PresentationView::drawArrow(const Presentation::Layout& layout, math::Color color, float alpha) {
+// The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them. Its sides meet at a right angle at the tip, so it is the half of a square turned by 45 degrees that the clip keeps between the tip and the base.
+void PresentationView::paintArrow(Painter& painter, const Presentation::Layout& layout, math::Color color) {
     const math::Vec2 tip = *layout.arrow;
-    const float size = Presentation::kArrowSize;
+    const float reach = Presentation::kArrowSize + 1.0F;
     const float toward = layout.arrowUp ? 1.0F : -1.0F;
-    const float base = tip.y + toward * (size + 1.0F);
-    ImDrawList& list = *ImGui::GetWindowDrawList();
-    list.AddTriangleFilled({tip.x - size - 1.0F, base}, {tip.x, tip.y}, {tip.x + size + 1.0F, base}, ImGuiConverter::toImU32(color.withAlpha(alpha)));
+    const math::Vec2 base{tip.x, tip.y + toward * reach};
+    const float side = reach * std::numbers::sqrt2_v<float>;
+    painter.pushClip(math::Rect::fromMinMax({tip.x - reach, std::min(tip.y, base.y)}, {tip.x + reach, std::max(tip.y, base.y)}));
+    painter.drawShape({.bounds = math::Rect::fromCenter(base, {side, side}), .rotation = std::numbers::pi_v<float> * 0.25F, .color = color});
+    painter.popClip();
 }
 
 float PresentationView::getDragDistance(const Presentation& presentation, const ImVec2& dragged) const {

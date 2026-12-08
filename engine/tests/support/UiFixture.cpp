@@ -57,23 +57,31 @@ std::string UiFixture::labels(int count) {
     return list;
 }
 
-bool UiFixture::hasClip(const math::Rect& area, float tolerance) {
-    const ImDrawData* data = ImGui::GetDrawData();
-    if (data == nullptr) {
-        throw std::logic_error("The UI drew no frame.");
-    }
+ui::DrawListPlayer::Drawn UiFixture::inspect(plugins::UiPlugin& ui) {
+    return ui.getBackend().inspect();
+}
 
-    for (const ImDrawList* list : data->CmdLists) {
-        for (const ImDrawCmd& command : list->CmdBuffer) {
-            const math::Rect clip = math::Rect::fromMinMax({command.ClipRect.x, command.ClipRect.y}, {command.ClipRect.z, command.ClipRect.w});
-            const bool near = std::fabs(clip.x - area.x) <= tolerance && std::fabs(clip.y - area.y) <= tolerance && std::fabs(clip.getRight() - area.getRight()) <= tolerance && std::fabs(clip.getBottom() - area.getBottom()) <= tolerance;
-            if (command.UserCallback != nullptr && near) {
-                return true;
-            }
+bool UiFixture::hasClip(plugins::UiPlugin& ui, const math::Rect& area, float tolerance) {
+    const ui::DrawListPlayer::Drawn drawn = inspect(ui);
+    for (const math::Rect& clip : drawn.clips) {
+        const bool near = std::fabs(clip.x - area.x) <= tolerance && std::fabs(clip.y - area.y) <= tolerance && std::fabs(clip.getRight() - area.getRight()) <= tolerance && std::fabs(clip.getBottom() - area.getBottom()) <= tolerance;
+        if (near) {
+            return true;
         }
     }
 
     return false;
+}
+
+ui::DrawListPlayer::DrawnText UiFixture::findDrawnText(plugins::UiPlugin& ui, std::string_view content) {
+    const ui::DrawListPlayer::Drawn drawn = inspect(ui);
+    for (const ui::DrawListPlayer::DrawnText& text : drawn.texts) {
+        if (text.content == content) {
+            return text;
+        }
+    }
+
+    throw std::logic_error("The UI drew no text with the content.");
 }
 
 void UiFixture::pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed) {
