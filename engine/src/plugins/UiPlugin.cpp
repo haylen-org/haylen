@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <format>
@@ -19,6 +20,7 @@
 #include <imgui_internal.h>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -67,6 +69,8 @@
 #include "ui/SoundLibrary.hpp"
 #include "ui/TextSession.hpp"
 #include "ui/components/BuiltInComponents.hpp"
+#include "ui/layers/DebugLayer.hpp"
+#include "ui/layers/ImGuiLayer.hpp"
 
 namespace haylen::plugins {
 
@@ -75,6 +79,7 @@ void UiPlugin::define(core::PluginDefinition& definition) {
     definition.setName("UI");
     definition.provide(*this);
     definition.hook<&UiPlugin::requestFrames>(core::Stages::kPlatform);
+    definition.hook<&UiPlugin::handleInput>(core::Stages::kInput);
     definition.hook<&UiPlugin::beginFrame>(core::Stages::kPreUpdate);
     definition.hook<&UiPlugin::update>(core::Stages::kUpdate);
     definition.hook<&UiPlugin::render>(core::Stages::kRender);
@@ -112,15 +117,23 @@ void UiPlugin::start(core::Engine& engine) {
     components = std::make_unique<ui::ComponentRegistry>(engine.getTypes());
     ui::BuiltInComponents::registerAll(*components);
     owner = &engine;
-    backend = std::make_unique<ui::Backend>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
+
+    // Dear ImGui hears input only through its layer, at the order of the GUIs of the app, and the debug tools draw on top of every layer.
+    imguiLayer = std::make_shared<ui::ImGuiLayer>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
+    imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
+    backend = &imguiLayer->getBackend();
+    debugLayer = std::make_shared<ui::DebugLayer>(*imguiLayer);
+    layers.add(imguiLayer);
+    layers.add(debugLayer);
+    router.setMapping(&engine.getViewport(), backend->getOrigin(), backend->getScale());
 
     // The UI follows the focus of the window and the on-screen keyboard before the listeners of the app hear of them.
     core::EventBus& bus = engine.getEvents();
     const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
-    listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { backend->setFocused(true); }, first));
-    listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { backend->setFocused(false); }, first));
-    listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { backend->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
-    listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
+    listeners.add(bus.on<core::Engine::WindowFocusGained>([this](const core::Engine::WindowFocusGained&, core::EventBus::Event&) { imguiLayer->setFocused(true); }, first));
+    listeners.add(bus.on<core::Engine::WindowFocusLost>([this](const core::Engine::WindowFocusLost&, core::EventBus::Event&) { imguiLayer->setFocused(false); }, first));
+    listeners.add(bus.on<core::Engine::KeyboardShown>([this](const core::Engine::KeyboardShown& keyboard, core::EventBus::Event&) { imguiLayer->setKeyboardArea({keyboard.x, keyboard.y, keyboard.width, keyboard.height}); }, first));
+    listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { imguiLayer->setKeyboardArea({}); }, first));
     listeners.add(bus.on<core::Engine::PackageChanged>([this, &engine](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(engine, changed.paths); }, first));
 
     // The UI takes the back before the app hears it, while a popup is open or the navigation can go back.
@@ -132,8 +145,8 @@ void UiPlugin::start(core::Engine& engine) {
     }, first));
     // clang-format on
 
-    // The UI hears the input of the player in the order of the plugins, before the scenes.
-    listeners.add(engine.getInput().listen([this, &engine](const platform::Event& event) { backend->handleEvent(event, engine.getViewport()); }, getLifetime()));
+    // The UI hears the input of the player in the order of the plugins, before the scenes, and the router hands it to the layers in the stage of the input.
+    listeners.add(engine.getInput().listen([this](const platform::Event& input) { event(input); }, getLifetime()));
 
     safeAreaVisible = engine.getConfig().debug.showSafeArea;
     scaling = engine.getConfig().uiScaling;
@@ -206,7 +219,11 @@ void UiPlugin::stop(core::Engine& engine) {
     guis.clear();
     events.clear();
     context.reset();
-    backend.reset();
+    router.reset();
+    layers.clear();
+    debugLayer.reset();
+    backend = nullptr;
+    imguiLayer.reset();
     engine.getAppTextField().setTakenOver(false);
     owner = nullptr;
 }
@@ -217,6 +234,50 @@ ui::Backend& UiPlugin::getBackend() {
     }
 
     return *backend;
+}
+
+void UiPlugin::addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetime) {
+    if (owner == nullptr) {
+        throw std::logic_error("The UI plugin has not started.");
+    }
+
+    layers.add(std::move(layer), std::move(lifetime));
+    owner->requestRedraw();
+}
+
+bool UiPlugin::removeLayer(const ui::Layer& layer) {
+    if (&layer == imguiLayer.get()) {
+        throw std::invalid_argument("The layer of the GUIs of the app stays in the layer stack while the UI runs.");
+    }
+
+    if (&layer == debugLayer.get()) {
+        throw std::invalid_argument("The layer of the debug tools stays in the layer stack while the UI runs.");
+    }
+
+    const bool removed = layers.remove(layer);
+    if (removed && owner != nullptr) {
+        owner->requestRedraw();
+    }
+
+    return removed;
+}
+
+ui::DebugLayer& UiPlugin::getDebugLayer() {
+    if (!debugLayer) {
+        throw std::logic_error("The UI plugin has not started.");
+    }
+
+    return *debugLayer;
+}
+
+void UiPlugin::event(const platform::Event& input) {
+    router.queue(input);
+}
+
+// The layers whose owner ended leave before the input reaches them, and the input of every frame reaches the layers, a frame that draws nothing included, as it reaches the game.
+void UiPlugin::handleInput(core::Engine&, const core::Plugin::StageContext&) {
+    layers.removeEnded();
+    router.handleQueued();
 }
 
 ui::Navigation& UiPlugin::getNavigation() {
@@ -270,8 +331,11 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     context->setTextScale(textScale ? platform::TextCurve::uniform(*textScale) : settings.textCurve);
     const ui::StyleKey forcing = shownForcedColors ? ui::StyleKey::of(ui::StyleKey::Condition::ForcedColors) : ui::StyleKey();
     context->setSystemConditions(getSystemConditions(engine) | forcing);
-    backend->beginFrame(delta, viewport, engine.getInput(), navigationInput);
+    router.handleActions(navigationInput);
+    imguiLayer->beginFrame(delta, viewport, engine.getInput(), navigationInput, router);
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
+    router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
+    router.setTime(elapsed);
 
     if (backend->getPointsPerUnit() != styledPoints) {
         styledPoints = backend->getPointsPerUnit();
@@ -419,7 +483,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     const core::SceneView& view = *stage.view;
     ui::Backend& drawing = getBackend();
     if (view.effect && !view.current) {
-        drawing.renderDeferred(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+        drawing.renderDeferred(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), this);
         return;
     }
     if (!drawing.isFrameActive()) {
@@ -730,7 +794,7 @@ void UiPlugin::drawLeaving(core::Engine& engine, const core::SceneView& view) {
 // The GUIs of no scene take no input and no focus during an effect that shows both scenes. They draw first, so the GUIs of their regions lay out in the areas of this frame, but they reach the screen only once the effect drew.
 void UiPlugin::drawAbove(core::Engine& engine, const core::SceneView& view) {
     ui::Backend& drawing = getBackend();
-    drawing.beginDeferring();
+    drawing.beginDeferring(this);
     beginWindow("##haylen-above", ImGuiWindowFlags_NoInputs);
     focus.suspendTargets(true);
     collectGuis(engine, view, false, true);
@@ -797,6 +861,9 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
     drawing.setTransparentWindow();
     drawGuis(under, drawnGuis.size(), false);
     messageView->draw(navigation->getMessages(), getMessageArea());
+    if (context->getAccessibility().isEnabled()) {
+        layers.describeAccessibility(context->getAccessibility(), *context);
+    }
 
     // The GUIs that no view shows, such as those of a covered scene, hear that they stopped drawing.
     for (const Mounted& entry : guis) {
@@ -813,7 +880,12 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
         drawSafeArea();
     }
 
-    drawing.render(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer());
+    // Every layer draws from the bottom, the layers of plugins under the GUIs first, the ImGui layer with the GUIs, the layers of plugins over them and the debug tools last.
+    graphics2d::Camera camera;
+    camera.anchor = graphics2d::Camera::Anchor::TopLeft;
+    camera.setZoom({drawing.getScale(), drawing.getScale()});
+    layers.removeEnded();
+    layers.draw({.renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), .camera = camera});
     engine.getAppTextField().setTakenOver(drawing.getTextSession().isActive());
     context->applyControls(engine.getVirtualInput());
 
@@ -839,35 +911,44 @@ input::ActionMap::Capture UiPlugin::getCapture() const {
         }
     }
 
-    const ui::FocusNavigator::Owner holder = focus.getOwner();
-    const bool control = holder == ui::FocusNavigator::Owner::Control;
-
-    if (holder != ui::FocusNavigator::Owner::None) {
+    if (focus.getOwner() != ui::FocusNavigator::Owner::None) {
         capture.keys.set(static_cast<std::size_t>(input::Key::Tab));
     }
 
-    const std::array<std::pair<Action, bool>, ui::NavigationInput::kActionCount> answers{{
-        {Action::Accept, focus.answersAccept()},
-        {Action::Cancel, focus.answersCancel() || navigation->canGoBack()},
-        {Action::Left, control},
-        {Action::Right, control},
-        {Action::Up, control},
-        {Action::Down, control},
-        {Action::Menu, control},
-        {Action::Focus, focus.answersFocus()},
-        {Action::PagePrevious, control},
-        {Action::PageNext, control},
-        {Action::First, control},
-        {Action::Last, control},
-    }};
-
-    for (const auto& [action, answered] : answers) {
-        if (answered) {
+    for (std::size_t index = 0; index < ui::NavigationInput::kActionCount; ++index) {
+        const auto action = static_cast<Action>(index);
+        if (answers(action)) {
             addCapture(capture, navigationInput.getBindings(action));
         }
     }
 
     return capture;
+}
+
+// A control with the focus answers every navigation action, and otherwise the focus answers the actions it acts on and the navigation the cancel that goes back.
+bool UiPlugin::answers(ui::NavigationInput::Action action) const {
+    using Action = ui::NavigationInput::Action;
+    const bool control = focus.getOwner() == ui::FocusNavigator::Owner::Control;
+    switch (action) {
+    case Action::Accept:
+        return focus.answersAccept();
+    case Action::Cancel:
+        return focus.answersCancel() || navigation->canGoBack();
+    case Action::Focus:
+        return focus.answersFocus();
+    case Action::Left:
+    case Action::Right:
+    case Action::Up:
+    case Action::Down:
+    case Action::Menu:
+    case Action::PagePrevious:
+    case Action::PageNext:
+    case Action::First:
+    case Action::Last:
+        return control;
+    }
+
+    return false;
 }
 
 void UiPlugin::addCapture(input::ActionMap::Capture& capture, const std::vector<input::ActionMap::Binding>& bindings) {
@@ -1485,7 +1566,7 @@ bool UiPlugin::isMoving() const {
         return false;
     }
 
-    if (context->isFrameRequested() || backRequested || navigation->isAnimating() || presentationView->hasRequests() || backend->isSettling()) {
+    if (context->isFrameRequested() || backRequested || navigation->isAnimating() || presentationView->hasRequests() || layers.isAnimating() || router.hasQueued()) {
         return true;
     }
 
@@ -1493,11 +1574,11 @@ bool UiPlugin::isMoving() const {
 }
 
 bool UiPlugin::isUsingPointer() const {
-    return backend && backend->isUsingPointer();
+    return backend != nullptr && router.isUsingPointer();
 }
 
 bool UiPlugin::isUsingKeyboard() const {
-    return backend && backend->isUsingKeyboard();
+    return backend != nullptr && router.isUsingKeyboard();
 }
 
 } // namespace haylen::plugins

@@ -26,10 +26,11 @@
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
-#include "haylen/platform/Event.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -56,11 +57,9 @@ class BackendTest : public ::testing::Test {
         getEngine().getFrameComposer().endFrame(fixture.host().isFrameTransparent());
     }
 
-    void send(platform::Event::Type type, math::Vec2 position = {}) {
-        platform::Event event;
-        event.type = type;
-        event.position = position;
-        backend.handleEvent(event, getEngine().getViewport());
+    // The viewport of the fixture maps framebuffer pixels onto design units one to one at the scale of 1, so a point is in the units of the UI and of the framebuffer alike.
+    void send(PointerEvent::Kind kind, math::Vec2 position = {}) {
+        backend.handlePointer({.kind = kind, .position = position, .framebufferPosition = position});
     }
 
     [[nodiscard]] static std::vector<std::uint8_t> readFont(const std::string& name) {
@@ -99,17 +98,17 @@ TEST_F(BackendTest, DrawsMeshesAndReportsClicks) {
     EXPECT_EQ(backend.getDisplayRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
     EXPECT_EQ(backend.getSafeRect(), (math::Rect{0.0F, 0.0F, 1920.0F, 1080.0F}));
 
-    send(platform::Event::Type::MouseMove, {150.0F, 130.0F});
+    send(PointerEvent::Kind::Move, {150.0F, 130.0F});
     frame(build);
     EXPECT_TRUE(backend.isUsingPointer());
-    send(platform::Event::Type::MouseDown, {150.0F, 130.0F});
+    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
     frame(build);
-    send(platform::Event::Type::MouseUp, {150.0F, 130.0F});
+    send(PointerEvent::Kind::Up, {150.0F, 130.0F});
     frame(build);
     frame(build);
     EXPECT_EQ(clicks, 1);
 
-    send(platform::Event::Type::MouseMove, {1500.0F, 900.0F});
+    send(PointerEvent::Kind::Move, {1500.0F, 900.0F});
     frame(build);
     frame(build);
     EXPECT_FALSE(backend.isUsingPointer());
@@ -173,10 +172,7 @@ TEST_F(BackendTest, TypesTextThroughKeyboardEvents) {
     frame(build);
 
     for (const char32_t character : std::u32string(U"Ana é")) {
-        platform::Event event;
-        event.type = platform::Event::Type::Character;
-        event.character = character;
-        backend.handleEvent(event, getEngine().getViewport());
+        backend.handleText({.kind = TextEvent::Kind::Character, .character = character});
         frame(build);
     }
 
@@ -198,17 +194,17 @@ TEST_F(BackendTest, PassesThePointerThroughTransparentWindows) {
     };
     // clang-format on
 
-    send(platform::Event::Type::MouseMove, {200.0F, 150.0F});
+    send(PointerEvent::Kind::Move, {200.0F, 150.0F});
     frame(build);
     frame(build);
     EXPECT_FALSE(backend.isUsingPointer());
 
-    send(platform::Event::Type::MouseMove, {40.0F, 40.0F});
+    send(PointerEvent::Kind::Move, {40.0F, 40.0F});
     frame(build);
     frame(build);
     EXPECT_TRUE(backend.isUsingPointer());
 
-    send(platform::Event::Type::MouseMove, {320.0F, 120.0F});
+    send(PointerEvent::Kind::Move, {320.0F, 120.0F});
     frame(build);
     frame(build);
     EXPECT_TRUE(backend.isUsingPointer());

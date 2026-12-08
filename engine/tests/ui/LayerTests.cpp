@@ -1,0 +1,222 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/input/InputRouter.hpp"
+#include "haylen/ui/layers/Layer.hpp"
+#include "haylen/ui/layers/LayerStack.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class LayerTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    // A layer of a plugin that covers an area, takes the pointer over it and the keys it is told to take, and writes down what it hears and when it draws.
+    class TestLayer final : public Layer {
+      public:
+        TestLayer(int layerOrder, const math::Rect& layerArea, std::string layerName, std::vector<std::string>& drawLog) : order(layerOrder), area(layerArea), name(std::move(layerName)), drawn(drawLog) {}
+
+        [[nodiscard]] int getOrder() const noexcept override {
+            return order;
+        }
+        [[nodiscard]] bool hitTest(math::Vec2 point) const override {
+            return area.contains(point);
+        }
+        bool handlePointer(const PointerEvent& event) override {
+            pointers.push_back(event.kind);
+            return Layer::handlePointer(event);
+        }
+        bool handleKey(const KeyEvent& event) override {
+            keys.push_back(event);
+            return event.key == takenKey;
+        }
+        void draw(const DrawContext&) override {
+            drawn.push_back(name);
+        }
+
+        void takeKey(input::Key key) noexcept {
+            takenKey = key;
+        }
+        [[nodiscard]] const std::vector<PointerEvent::Kind>& getPointers() const noexcept {
+            return pointers;
+        }
+        [[nodiscard]] const std::vector<KeyEvent>& getKeys() const noexcept {
+            return keys;
+        }
+        [[nodiscard]] bool heard(PointerEvent::Kind kind) const {
+            return std::ranges::find(pointers, kind) != pointers.end();
+        }
+        void forget() noexcept {
+            pointers.clear();
+            keys.clear();
+        }
+
+      private:
+        int order = 0;
+        math::Rect area;
+        std::string name;
+        std::vector<std::string>& drawn;
+        input::Key takenKey = input::Key::Unknown;
+        std::vector<PointerEvent::Kind> pointers;
+        std::vector<KeyEvent> keys;
+    };
+
+    std::shared_ptr<TestLayer> addLayer(int order, const math::Rect& area, std::string name) {
+        auto layer = std::make_shared<TestLayer>(order, area, std::move(name), drawn);
+        getUi().addLayer(layer, owner.getLifetime());
+        return layer;
+    }
+
+    // A button in the top left corner of the screen, with the rest of the screen empty.
+    std::shared_ptr<Gui> mountButton() {
+        return mount(R"({"kind": "stack", "children": [{"kind": "button", "id": "play", "text": "Play", "width": 300, "height": 120, "align": "start"}]})");
+    }
+
+    [[nodiscard]] int countClicks() const {
+        const std::vector<std::string> names = getEventNames();
+        return static_cast<int>(std::ranges::count(names, std::string("play:click")));
+    }
+
+    core::LifetimeSource owner;
+    std::vector<std::string> drawn;
+};
+
+TEST_F(LayerTest, OrdersLayersAroundTheGuisAndDrawsThemFromTheBottom) {
+    const auto over = addLayer(5, {}, "over");
+    const auto under = addLayer(-5, {}, "under");
+    const auto later = addLayer(5, {}, "later");
+    frames(2);
+
+    const std::span<const LayerStack::Entry> stack = getUi().getLayers().getLayers();
+    ASSERT_EQ(stack.size(), 5U);
+    EXPECT_EQ(stack[0].layer, under);
+    EXPECT_EQ(stack[1].order, Layer::kGuiOrder);
+    EXPECT_EQ(stack[2].layer, over);
+    EXPECT_EQ(stack[3].layer, later);
+    EXPECT_EQ(stack[4].order, Layer::kDebugOrder);
+    ASSERT_GE(drawn.size(), 3U);
+    EXPECT_EQ((std::vector<std::string>(drawn.end() - 3, drawn.end())), (std::vector<std::string>{"under", "over", "later"}));
+
+    EXPECT_THROW(getUi().addLayer(over, {}), std::invalid_argument);
+    EXPECT_THROW(getUi().addLayer(nullptr, {}), std::invalid_argument);
+    EXPECT_TRUE(getUi().removeLayer(*over));
+    EXPECT_FALSE(getUi().removeLayer(*over));
+
+    // A layer leaves the stack once its owner ends.
+    owner.end();
+    frames();
+    EXPECT_EQ(getUi().getLayers().getLayers().size(), 2U);
+}
+
+TEST_F(LayerTest, ALayerAboveTheGuisTakesThePointerFromAButton) {
+    auto gui = mountButton();
+    frames(2);
+    const math::Rect button = getBounds(*gui, "play");
+    const auto cover = addLayer(10, button, "cover");
+
+    click(button.getCenter());
+    EXPECT_EQ(countClicks(), 0);
+    EXPECT_TRUE(cover->heard(PointerEvent::Kind::Down));
+    EXPECT_TRUE(cover->heard(PointerEvent::Kind::Up));
+    EXPECT_TRUE(getUi().isUsingPointer());
+
+    // The router answers as the stage of the UI whether a layer took an event.
+    const math::Vec2 place = getEngine().getViewport().toFramebuffer(button.getCenter() + getEngine().getViewport().getVisibleRect().getMin());
+    EXPECT_TRUE(getUi().getInputRouter().handle(platform::Event{.type = platform::Event::Type::MouseDown, .position = place}));
+    EXPECT_TRUE(getUi().getInputRouter().handle(platform::Event{.type = platform::Event::Type::MouseUp, .position = place}));
+    EXPECT_FALSE(getUi().getInputRouter().handle(platform::Event{.type = platform::Event::Type::Resized}));
+
+    EXPECT_TRUE(getUi().removeLayer(*cover));
+    click(button.getCenter());
+    EXPECT_EQ(countClicks(), 1);
+}
+
+TEST_F(LayerTest, ALayerUnderTheGuisHearsOnlyWhatTheGuisLeave) {
+    auto gui = mountButton();
+    frames(2);
+    const math::Rect button = getBounds(*gui, "play");
+    const auto ground = addLayer(-10, {0.0F, 0.0F, 1920.0F, 1080.0F}, "ground");
+
+    click(button.getCenter());
+    EXPECT_EQ(countClicks(), 1);
+    EXPECT_FALSE(ground->heard(PointerEvent::Kind::Down));
+
+    // A press on empty space goes past the GUIs to the layer under them, which keeps it until it is released.
+    ground->forget();
+    click({1500.0F, 900.0F});
+    EXPECT_TRUE(ground->heard(PointerEvent::Kind::Down));
+    EXPECT_TRUE(ground->heard(PointerEvent::Kind::Up));
+    EXPECT_EQ(countClicks(), 1);
+    EXPECT_TRUE(getUi().isUsingPointer());
+
+    // The GUIs let go of the press that the layer under them took, so the button still clicks after it.
+    click(button.getCenter());
+    EXPECT_EQ(countClicks(), 2);
+}
+
+TEST_F(LayerTest, ALayerThatLetsAPressPassHearsItCancelled) {
+    auto gui = mountButton();
+    frames(2);
+    const auto above = addLayer(10, {}, "above");
+    const auto ground = addLayer(-10, {0.0F, 0.0F, 1920.0F, 1080.0F}, "ground");
+
+    click({1500.0F, 900.0F});
+    EXPECT_TRUE(above->heard(PointerEvent::Kind::Down));
+    EXPECT_TRUE(above->heard(PointerEvent::Kind::Cancel));
+    EXPECT_FALSE(above->heard(PointerEvent::Kind::Up));
+    EXPECT_TRUE(ground->heard(PointerEvent::Kind::Up));
+}
+
+TEST_F(LayerTest, AnswersWhetherTheUiUsesThePointerAndTheKeyboard) {
+    auto gui = mountButton();
+    frames(2);
+    const math::Rect button = getBounds(*gui, "play");
+    EXPECT_FALSE(getUi().isUsingPointer());
+    EXPECT_FALSE(getUi().isUsingKeyboard());
+
+    pointer(platform::Event::Type::MouseMove, button.getCenter());
+    frames(2);
+    EXPECT_TRUE(getUi().isUsingPointer());
+
+    pointer(platform::Event::Type::MouseMove, {1500.0F, 900.0F});
+    frames(2);
+    EXPECT_FALSE(getUi().isUsingPointer());
+
+    // A layer of a plugin uses the pointer over what it covers, and the keyboard while it holds a key it took.
+    const auto panel = addLayer(10, {1400.0F, 800.0F, 200.0F, 200.0F}, "panel");
+    frames();
+    EXPECT_TRUE(getUi().isUsingPointer());
+    panel->takeKey(input::Key::F2);
+
+    platform::Event down{.type = platform::Event::Type::KeyDown, .key = input::Key::F2};
+    getEngine().handleEvent(down);
+    frames();
+    EXPECT_TRUE(getUi().isUsingKeyboard());
+    ASSERT_FALSE(panel->getKeys().empty());
+    EXPECT_TRUE(panel->getKeys().back().down);
+
+    platform::Event up{.type = platform::Event::Type::KeyUp, .key = input::Key::F2};
+    getEngine().handleEvent(up);
+    frames();
+    EXPECT_FALSE(getUi().isUsingKeyboard());
+    EXPECT_FALSE(panel->getKeys().back().down);
+
+    pointer(platform::Event::Type::MouseLeave, {});
+    frames();
+    EXPECT_FALSE(getUi().isUsingPointer());
+}
+
+} // namespace haylen::ui

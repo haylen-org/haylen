@@ -34,6 +34,7 @@
 #include "haylen/storage/UserStorage.hpp"
 #include "platform/ConsoleRelay.hpp"
 #include "platform/CrashGuard.hpp"
+#include "ui/layers/DebugLayer.hpp"
 
 namespace haylen::plugins {
 
@@ -430,9 +431,12 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
         return;
     }
 
+    // The windows of the debug tools draw in the debug layer of the UI, on top of every other layer, which also hands them the input that lands on them.
     UiPlugin& uiPlugin = engine.getService<UiPlugin>();
     ui::Backend& backend = uiPlugin.getBackend();
+    ui::DebugLayer& layer = uiPlugin.getDebugLayer();
     backend.makeCurrent();
+    layer.beginWindows();
 
     if (surface) {
         selectionOverlay->draw(picker, *inspectorWindow, inspector, backend);
@@ -450,6 +454,8 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
     if (surface) {
         debug::SelectionOverlay::raise(kToolWindows);
     }
+
+    layer.endWindows();
 }
 
 void DebugPlugin::resolvePick() {

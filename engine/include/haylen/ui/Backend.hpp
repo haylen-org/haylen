@@ -11,6 +11,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include <bitset>
+
 #include <imgui.h>
 
 #include "haylen/2d/graphics/MeshVertex.hpp"
@@ -22,14 +24,17 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 
 struct ImGuiWindow;
 
 namespace haylen::platform {
 class System;
-struct Event;
-} // namespace haylen::platform
+}
 
 namespace haylen::graphics {
 class Device;
@@ -43,11 +48,10 @@ class Input;
 
 namespace haylen::ui {
 
-class NavigationInput;
 class ScrollArbiter;
 class TextSession;
 
-// Runs one Dear ImGui context in design coordinates. It feeds input, keeps the ImGui textures on the GPU and turns the draw lists into meshes of a screen canvas drawn over the app.
+// Runs one Dear ImGui context in design coordinates. It feeds input, keeps the ImGui textures on the GPU and turns the draw lists into meshes of a screen canvas drawn over the app. The ImGui layer of the UI owns it and hands it the input that the input router gives that layer, so ImGui hears input through that layer alone.
 class Backend final {
   public:
     // The names of the fonts the UI starts with: the default font of the engine and the monospace font that code and other text with columns draw with.
@@ -69,7 +73,13 @@ class Backend final {
     Backend(const Backend&) = delete;
     Backend& operator=(const Backend&) = delete;
 
-    void handleEvent(const platform::Event& event, const graphics::Viewport& viewport);
+    // Feed ImGui a pointer, a key or text that the input router handed the ImGui layer. The mouse and a pen drive the pointer of ImGui, and the first finger down drives it until it lifts.
+    void handlePointer(const PointerEvent& event);
+    void handleKey(const KeyEvent& event);
+    void handleText(const TextEvent& event);
+
+    // Whether what ImGui drew in the last frame takes the pointer at a point in UI units: a window above the window of app GUIs, a child window, or over the window of app GUIs an item or an area that a component took or blocked, or a touch control that holds the mouse.
+    [[nodiscard]] bool coversPoint(math::Vec2 point) const;
 
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
     void setFocused(bool value);
@@ -77,8 +87,8 @@ class Backend final {
     // Follows the area of the on-screen keyboard in design units, empty while it is hidden, which the engine publishes as `keyboardShown` and `keyboardHidden`.
     void setKeyboardArea(const math::Rect& designArea);
 
-    // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first.
-    void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation);
+    // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first. The navigation actions that another layer of the UI holds stay up for ImGui.
+    void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld = {});
 
     // Ends the frame and draws it with the renderer, leaving out the windows that `renderWindow` drew already.
     void render(graphics2d::Renderer2D& renderer);
@@ -86,10 +96,10 @@ class Backend final {
     // Draws a window that ended, with its child windows and its popups, before the frame ends, such as the GUIs of a scene that leaves through a transition into an image of its own.
     void renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root);
 
-    // Keeps every window that begins between the two calls out of `render`, with its child windows, popups and the windows of its components, so `renderDeferred` draws them once the frame ended, such as the GUIs of no scene, which reach the screen above a transition.
-    void beginDeferring();
+    // Keeps every window that begins between the two calls out of `render`, with its child windows, popups and the windows of its components, in a group that `renderDeferred` draws once the frame ended, such as the GUIs of no scene, which reach the screen above a transition, or the windows of the debug tools, which draw in the debug layer.
+    void beginDeferring(const void* group);
     void endDeferring();
-    void renderDeferred(graphics2d::Renderer2D& renderer);
+    void renderDeferred(graphics2d::Renderer2D& renderer, const void* group);
 
     [[nodiscard]] bool isFrameActive() const noexcept {
         return frameActive;
@@ -119,6 +129,11 @@ class Backend final {
     // The framebuffer pixels one UI unit covers in the current frame, which pictures rasterize for.
     [[nodiscard]] math::Vec2 getDensity() const noexcept {
         return density;
+    }
+
+    // The point of design space at the top left of the UI in the current frame.
+    [[nodiscard]] math::Vec2 getOrigin() const noexcept {
+        return origin;
     }
 
     // Converts between design coordinates and UI coordinates, whose origin is the top left of the visible area.
@@ -333,11 +348,12 @@ class Backend final {
 
     [[nodiscard]] Face addFace(const std::string& name, std::vector<std::uint8_t> bytes, std::span<const std::span<std::uint8_t>> fallbacks);
     [[nodiscard]] const Face& findFace(std::string_view name, bool bold, bool italic) const;
-    void handlePointer(const platform::Event& event, const graphics::Viewport& viewport);
+    void handleMouse(const PointerEvent& event);
+    void handleTouch(const PointerEvent& event);
     void addMouse(const MouseInput& input);
     static void feedMouse(const MouseInput& input);
-    void handleTextAction(const platform::Event& event);
-    void feedGamepad(const input::Input& input, const NavigationInput& navigation);
+    void handleTextAction(const TextEvent& event);
+    void feedGamepad(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld);
 
     // Closes every popup that no component drew in the last frame, such as the dialog of a node that was hidden or of a GUI that was unmounted, so it never keeps the pointer and cancel from the windows under it.
     static void closeAbandonedPopups();
@@ -371,7 +387,13 @@ class Backend final {
     std::vector<Fade> fades;
     std::vector<const ImDrawList*> renderedLists;
     std::vector<const ImDrawList*> drawnLists;
-    std::vector<const ImDrawList*> deferredLists;
+    // The lists of the windows that wait for `renderDeferred`, each with its group.
+    struct DeferredList {
+        const void* group = nullptr;
+        const ImDrawList* list = nullptr;
+    };
+    std::vector<DeferredList> deferredLists;
+    const void* deferringGroup = nullptr;
     int deferredFrom = 0;
     std::vector<graphics2d::MeshVertex> meshVertices;
     std::vector<std::uint32_t> meshIndices;
