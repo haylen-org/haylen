@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | world3d, one spot Linux machine | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | world3d, one on-demand Linux machine | US$48.90 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the launch of world3d
+Last updated: 2026-12-08, at the second launch of world3d
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-08, at the launch of world3d
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | world3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 10 hours after the start | The build and test round of the world 3D block, with the surface contract, instancing, terrain, vegetation, water, particles, trails, fracture and the state of physics, then each commit alone | About US$0.30 | Running |
+| 🟢 | world3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back the spot machine | us-east-1 | 2026-12-08 13:30 | A terminating timer 6 hours after the start | The gates of the world 3D block, the golden hash of the deterministic physics on Android on KVM and each commit alone | About US$0.85 an hour | Running |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-08 | world3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge spot | 140 min | US$0.70 (estimate) | ✅ the build and test rounds of the world 3D block, with the golden hash of the deterministic physics pinned on Linux x64 and the physics benchmark, ❌ AWS took the spot machine back before the last gates, which run again on an on-demand machine | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 10:52 | renderer3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 55 min | US$0.60 (estimate) | ✅ the 3D renderer block of camera controls, primitives, mesh tools, occluders, levels of detail, camera effects and picking with clang, GCC without a warning, AddressSanitizer, ThreadSanitizer after the fix of a race of the levels of detail, Vulkan, OpenGL, the test project in 16 shards, WebGPU and WebGL2 | 97.5 % | ✅ terminated, no volume, group, key or spot request left |
 | 🔴 | 2026-12-08 | demos3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 71 min | US$0.75 (estimate) | ✅ the first 5 commits of the 3D demos line each alone with clang, the tip with GCC, AddressSanitizer, ThreadSanitizer, Vulkan, OpenGL, WebGPU, WebGL2, the web checks and the Linux SDK, ❌ the test project in one run, which outgrew the bound of frames once the stress category joined it, so the batch runner now runs it in the shards of CI | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 | contract3 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge on-demand, since the spot quota was exceeded | 29 min | US$0.75 (estimate) | ✅ blocks 3 and 4 of the plugin contract after the rename of the shadowed member, each commit alone with clang (3988 and 4000 tests) and GCC without a warning | Not reported | ✅ terminated, no volume, group, key or spot request left |
