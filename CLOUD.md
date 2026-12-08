@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | renderer3d-dev on demand and gui3 on spot, two Linux machines | US$55.75 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d-dev and demos3d-diag2 on demand and gui3 on spot, three Linux machines | US$55.75 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the loss of demos3d-diag
+Last updated: 2026-12-08, at the launch of demos3d-diag2
 
 ## 🏃 Running Now
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-08, at the loss of demos3d-diag
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | renderer3d-dev | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 12:20 | A terminating timer 10 hours after the start | The shared build machine of the agents of the second 3D renderer block, one tree each, deleted after the gate of the block | About US$1.70 an hour | Running |
 | 🟢 | gui3 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot, after AWS took back gui2 | us-east-1 | 2026-12-08 | A terminating timer 6 hours after the start | The build and test rounds of GUI blocks 3 to 11 and 13 | About US$0.30 an hour | Running |
+| 🟢 | demos3d-diag2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back demos3d-diag | us-east-1 | 2026-12-08 17:10 | A terminating timer at 19:10 | The steps of each new commit of the 3D demos line alone: clang, Vulkan, OpenGL, WebGPU and WebGL2 | About US$0.85 an hour | Running |
 
 ### 🟣 Scaleway
 
