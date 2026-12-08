@@ -1726,6 +1726,25 @@ TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocati
     EXPECT_EQ(getRenderer().getStats().effects, 5U);
 }
 
+// A still view with the ambient occlusion of horizons settles once their history gathered the plain average of 9 frames, as the default history of 0.9 keeps, so a tile of a capture waits for 9 frames instead of the frames that a first frame took to fade below a 255th.
+TEST_F(Renderer3DTest, SettlesTheHistoryOfTheAmbientOcclusionOnceItGatheredItsFrames) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    camera.effects = {"ambientOcclusion"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_TRUE(getRenderer().isSettling());
+
+    int frames = 1;
+    while (getRenderer().isSettling() && frames < Renderer3D::kMaxTileFrames) {
+        fixture.frames(1);
+        ++frames;
+    }
+
+    EXPECT_FALSE(getRenderer().isSettling());
+    EXPECT_GE(frames, 9);
+    EXPECT_LE(frames, 11);
+}
+
 // An instance draws only between its least and most distance from the camera, and the instances past them count as culled by distance.
 TEST_F(Renderer3DTest, SkipsInstancesOutsideTheirDrawDistance) {
     const Material3D material = Material3D::create();
