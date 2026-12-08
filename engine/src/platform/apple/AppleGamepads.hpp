@@ -1,6 +1,11 @@
 #pragma once
 
+#include <TargetConditionals.h>
+
 #import <GameController/GameController.h>
+#if !TARGET_OS_TV && !TARGET_OS_OSX
+#import <UIKit/UIKit.h>
+#endif
 
 #include <span>
 #include <vector>
@@ -21,6 +26,11 @@ class AppleGamepads final {
 
     // Runs the motion sensors of the controllers that have them while the set holds any, which also reaches the controllers that connect later.
     static void setMotion(input::GamepadMotion::Sensors sensors);
+
+#if !TARGET_OS_TV && !TARGET_OS_OSX
+    // Hands the buttons of every controller to GameController alone while the view or one of its subviews is the first responder, so UIKit turns none of them into a press, such as B into the Menu press that the app would hear as escape. It adds the `GCEventInteraction` of gamepads to the view from iOS, iPadOS and Mac Catalyst 18 and visionOS 2, the systems that have it.
+    static void claim(UIView* view);
+#endif
 
   private:
     static GamepadSlots slots;

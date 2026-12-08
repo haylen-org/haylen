@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS)
-// INP-015: the virtual controller of GameController drives a gamepad of the app through the same reading of controllers as the Apple TV. Its stick moves the focus of a compass up, down, left and right, a push up with a little sideways lean moves it up, and its south button presses the focused button. The controller connects again in the gamepad it had, and a gamepad that the simulator connects of its own stays still while the virtual one acts. iOS lets an app connect one virtual controller at a time, so the virtual controllers of SDL in the engine tests check several gamepads at once, and tvOS has no virtual controller, so the remote and the engine tests of the focus cover it there.
+// INP-015: the virtual controller of GameController drives a gamepad of the app through the same reading of controllers as the Apple TV. Its stick moves the focus of a compass up, down, left and right, a push up with a little sideways lean moves it up, and its south button presses the focused button. The controller connects again in the gamepad it had, a gamepad that the simulator connects of its own stays still while the virtual one acts, and the view of the app hands the buttons of controllers to GameController alone, so UIKit turns B into no escape. The virtual controller sends UIKit no presses on a simulator, so the test reads that setup of the view instead of pressing B. iOS lets an app connect one virtual controller at a time, so the virtual controllers of SDL in the engine tests check several gamepads at once, and tvOS has no virtual controller, so the remote and the engine tests of the focus cover it there.
 class StickFocusTests: TestProjectCase {
     // How far a push leans the stick, past the press threshold of the focus, and how long it holds there.
     static let lean: CGFloat = 0.8
@@ -30,6 +30,12 @@ class StickFocusTests: TestProjectCase {
         waitFor(element("The focus rests on Middle."))
         waitFor(element("virtual-south")).press(forDuration: Self.hold)
         waitFor(element("The south button pressed Middle."), timeout: 10)
+    }
+
+    // The engine adds to the view of the app the interaction that keeps the buttons of controllers away from UIKit, which would turn B into the Menu press that the app hears as escape, next to the east button.
+    func testTheButtonsOfControllersReachGameControllerAlone() throws {
+        waitFor(element(startingWith: "The virtual controller \""))
+        waitFor(element("The view of the app hands the buttons of controllers to GameController alone."))
     }
 
     // The engine keeps the gamepad of a controller while it stays connected and gives it the first free one when it connects, so the virtual controller that leaves and connects again takes the gamepad it had, beside a gamepad of the simulator that stays where it was.

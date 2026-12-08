@@ -5,13 +5,14 @@ import GameController
 import UIKit
 #endif
 
-// The virtual controller of GameController on an iPhone or an iPad, with a left stick and the south button, which the app reads as one more gamepad. The plugin draws the stick and the button over the app and hands their touches to the controller, as GameController asks of an app that draws its own controls, so the UI tests of the test project find them by their identifiers and drive a gamepad on a simulator. The system lets an app connect one virtual controller at a time, and Mac Catalyst, tvOS, visionOS and the Mac have none.
+// The virtual controller of GameController on an iPhone or an iPad, with a left stick and the south button, which the app reads as one more gamepad. The plugin draws the stick and the button over the app and hands their touches to the controller, as GameController asks of an app that draws its own controls, so the UI tests of the test project find them by their identifiers and drive a gamepad on a simulator. It also tells whether the view of the app hands the buttons of controllers to GameController alone, which UIKit then turns into no press of a key. The system lets an app connect one virtual controller at a time, and Mac Catalyst, tvOS, visionOS and the Mac have none.
 @MainActor
 final class NativeDemoGamepad {
     struct Shown: Encodable {
         let name: String
         let elements: [String]
         let language: String
+        let gameControllerAlone: Bool
     }
 
     static let unsupported = "Only iPhones and iPads with iOS 17 or later connect the virtual controller of GameController."
@@ -23,7 +24,7 @@ final class NativeDemoGamepad {
 
     func register(_ context: HaylenPluginContext, language: String) {
         context.register("showVirtualController") { [unowned self] (_: NativeDemoPlugin.Empty) async throws -> Shown in
-            try await self.show(overlay: context.overlay, language: language)
+            try await self.show(context, language: language)
         }
 
         context.register("hideVirtualController") { [unowned self] (_: NativeDemoPlugin.Empty) async throws -> NativeDemoPlugin.Empty in
@@ -43,7 +44,7 @@ final class NativeDemoGamepad {
         #endif
     }
 
-    private func show(overlay: HaylenOverlay, language: String) async throws -> Shown {
+    private func show(_ context: HaylenPluginContext, language: String) async throws -> Shown {
         #if os(iOS) && !targetEnvironment(macCatalyst)
         guard #available(iOS 17.0, *) else {
             throw HaylenFailure(Self.unsupported, code: "unsupported")
@@ -60,14 +61,30 @@ final class NativeDemoGamepad {
 
         let stick = Stick { position in virtual.setPosition(position, forDirectionPadElement: GCInputLeftThumbstick) }
         let button = Button { value in virtual.setValue(value, forButtonElement: GCInputButtonA) }
-        items = [overlay.add(stick, placement: Self.placement(.left, size: Stick.size)), overlay.add(button, placement: Self.placement(.right, size: Button.size))]
-        return Shown(name: virtual.controller?.vendorName ?? "Virtual controller", elements: elements, language: language)
+        items = [context.overlay.add(stick, placement: Self.placement(.left, size: Stick.size)), context.overlay.add(button, placement: Self.placement(.right, size: Button.size))]
+        let alone = Self.isGameControllerAlone(context.viewController?.view)
+        return Shown(name: virtual.controller?.vendorName ?? "Virtual controller", elements: elements, language: language, gameControllerAlone: alone)
         #else
         throw HaylenFailure(Self.unsupported, code: "unsupported")
         #endif
     }
 
     #if os(iOS) && !targetEnvironment(macCatalyst)
+    // Whether the view holds a `GCEventInteraction` that takes the events of gamepads, which systems before iOS 18 lack.
+    private static func isGameControllerAlone(_ view: UIView?) -> Bool {
+        guard #available(iOS 18.0, *), let view else {
+            return false
+        }
+
+        return view.interactions.contains { interaction in
+            guard let events = interaction as? GCEventInteraction else {
+                return false
+            }
+
+            return events.handledEventTypes.contains(.gamepad)
+        }
+    }
+
     private static func placement(_ anchor: HaylenPlacement.Anchor, size: CGFloat) -> HaylenPlacement {
         let placement = HaylenPlacement(anchor: anchor)
         placement.margin = 24

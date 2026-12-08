@@ -123,7 +123,7 @@ function demo.videoStream()
     return handle:videoStream('island')
 end
 
--- Connects the virtual controller of GameController with a left stick and the south button, which the plugin draws over the app and the app reads as one more gamepad, and answers with `{name, elements, language}`. Only iPhones and iPads with iOS 17 or later have it, and the others fail with the code `unsupported`.
+-- Connects the virtual controller of GameController with a left stick and the south button, which the plugin draws over the app and the app reads as one more gamepad, and answers with `{name, elements, language, gameControllerAlone}`, the last telling whether the view of the app hands the buttons of controllers to GameController alone. Only iPhones and iPads with iOS 17 or later have it, and the others fail with the code `unsupported`.
 function demo.showVirtualController()
     return handle:call('showVirtualController')
 end

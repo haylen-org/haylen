@@ -37,6 +37,16 @@ input::GamepadMotion::Sensors AppleGamepads::motion;
 char AppleGamepads::engineKey = 0;
 char AppleGamepads::playerKey = 0;
 
+#if !TARGET_OS_TV && !TARGET_OS_OSX
+void AppleGamepads::claim(UIView* view) {
+    if (@available(iOS 18.0, visionOS 2.0, *)) {
+        GCEventInteraction* interaction = [GCEventInteraction new];
+        interaction.handledEventTypes = GCUIEventTypeGamepad;
+        [view addInteraction:interaction];
+    }
+}
+#endif
+
 // GameController lists the connected controllers in no lasting order, so every controller stays in the slot it took when it connected. The list of the connected ones keeps its memory from frame to frame.
 void AppleGamepads::poll(std::span<input::GamepadState> states) {
     NSArray<GCController*>* controllers = GCController.controllers;

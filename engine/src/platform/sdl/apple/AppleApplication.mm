@@ -15,6 +15,7 @@
 
 #include <SDL3/SDL_hints.h>
 
+#import "platform/apple/AppleGamepads.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/AppleSplash.hpp"
 #import "platform/apple/AppleTheme.hpp"
@@ -62,7 +63,7 @@ void AppleApplication::prepareWindow([[maybe_unused]] const core::AppConfig& con
 #endif
 }
 
-// The view of the app holds the overlay of the plugins and the elements of screen readers, and above them the launch screen until the splash ends, and reads the scrolls of a pointer. The view controller of SDL answers UIKit with the status bar and the orientations of the app, and the plugins hear the scene connect once the window of the app is in it.
+// The view of the app holds the overlay of the plugins and the elements of screen readers, and above them the launch screen until the splash ends, reads the scrolls of a pointer and, outside tvOS, hands the buttons of controllers to GameController alone. The view controller of SDL answers UIKit with the status bar and the orientations of the app, and the plugins hear the scene connect once the window of the app is in it.
 void AppleApplication::finishLaunching([[maybe_unused]] Runtime& runtime) {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
 #if (TARGET_OS_IOS && !TARGET_OS_MACCATALYST) || TARGET_OS_VISION
@@ -76,6 +77,7 @@ void AppleApplication::finishLaunching([[maybe_unused]] Runtime& runtime) {
 #if !TARGET_OS_TV
     HaylenScrollGesture* scrolls = [[HaylenScrollGesture alloc] initWithDelivery:[&runtime](const Event& event) { runtime.post(event); }];
     [content addGestureRecognizer:scrolls];
+    AppleGamepads::claim(content);
 #endif
     [static_cast<HaylenSceneDelegate*>(window.windowScene.delegate) connectPlugins];
 }

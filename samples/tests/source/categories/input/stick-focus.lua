@@ -1,4 +1,4 @@
--- Stick focus: a compass of five buttons whose focus the left stick of a gamepad moves up, down, left and right, a push up with a little sideways lean moving it up, and the south button pressing the focused one. The focus goes back to the middle once every stick rests, so each push starts from there, and a line tells the last move. The virtual controller connects again in the gamepad it had, and every other gamepad, such as the one that a simulator connects, stays still while the virtual one acts. On iPhones and iPads the plugin "native-demo" draws the stick and the south button of a virtual controller of GameController, which the UI tests drive on a simulator, and every other platform takes the gamepads that connect.
+-- Stick focus: a compass of five buttons whose focus the left stick of a gamepad moves up, down, left and right, a push up with a little sideways lean moving it up, and the south button pressing the focused one. The focus goes back to the middle once every stick rests, so each push starts from there, and a line tells the last move. The virtual controller connects again in the gamepad it had, and every other gamepad, such as the one that a simulator connects, stays still while the virtual one acts. A line tells whether the view of the app hands the buttons of controllers to GameController alone, so UIKit turns B into no escape that would cancel the test. On iPhones and iPads the plugin "native-demo" draws the stick and the south button of a virtual controller of GameController, which the UI tests drive on a simulator, and every other platform takes the gamepads that connect.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local ui = require('haylen.ui')
@@ -46,6 +46,7 @@ function StickFocus:enter()
                     ui.label{id = 'move', text = 'The stick has not moved the focus yet.'},
                     ui.label{id = 'pressed', text = 'The south button has pressed nothing yet.', color = 'textMuted'},
                     ui.label{id = 'controller', text = 'The virtual controller is not connected.', color = 'textMuted'},
+                    ui.label{id = 'events', text = 'The buttons of controllers reach the app as the platform hands them.', color = 'textMuted'},
                     ui.label{id = 'slot', text = 'The virtual controller has taken no gamepad yet.', color = 'textMuted'},
                     ui.label{id = 'others', text = 'No other gamepad is connected.', color = 'textMuted'},
                     ui.button{id = 'reconnect', text = 'Connect the controller again', onClick = function() self:spawn(function() self:reconnect() end) end},
@@ -76,6 +77,8 @@ function StickFocus:showController()
         self.connected = true
         self.name = shown.name
         self:set('controller', {text = string.format('The virtual controller "%s" shows its stick and its south button.', shown.name)})
+        local events = shown.gameControllerAlone and 'The view of the app hands the buttons of controllers to GameController alone.' or 'This system also hands the buttons of controllers to UIKit.'
+        self:set('events', {text = events})
     else
         self:set('controller', {text = err.message .. ' The gamepads that connect move the focus.'})
     end
