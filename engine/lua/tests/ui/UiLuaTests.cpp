@@ -11,12 +11,17 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
+#include "haylen/ui/layers/Layer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TestFiles.hpp"
@@ -59,6 +64,25 @@ class UiLuaTest : public ::testing::Test {
             fixture.frames(1);
         }
     }
+
+    // A layer of a plugin above the GUIs that covers an area and takes the key F2.
+    class PanelLayer final : public haylen::ui::Layer {
+      public:
+        explicit PanelLayer(const haylen::math::Rect& panelArea) : area(panelArea) {}
+
+        [[nodiscard]] int getOrder() const noexcept override {
+            return 10;
+        }
+        [[nodiscard]] bool hitTest(haylen::math::Vec2 point) const override {
+            return area.contains(point);
+        }
+        bool handleKey(const haylen::ui::KeyEvent& event) override {
+            return event.key == haylen::input::Key::F2;
+        }
+
+      private:
+        haylen::math::Rect area;
+    };
 
     test::LuaFixture fixture;
 };
@@ -379,6 +403,33 @@ TEST_F(UiLuaTest, SwitchesThemesAndReadsInputCapture) {
     EXPECT_EQ(fixture.lua("local kinds = ui.kinds() return #kinds .. ' ' .. kinds[1]"), "62 accordion");
     EXPECT_NE(fixture.lua("ui.loadTheme('themes/none.json')").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("ui.addFont('pixel', 'fonts/none.ttf')").find("error: "), std::string::npos);
+}
+
+// The functions of Lua answer from the router of input, so a layer that a plugin puts above the GUIs uses the pointer and the keyboard as a GUI does.
+TEST_F(UiLuaTest, AnswersWhetherALayerOfAPluginUsesThePointerAndTheKeyboard) {
+    fixture.runLua("ui = require('haylen.ui')");
+    haylen::core::LifetimeSource owner;
+    getEngine().getService<haylen::plugins::UiPlugin>().addLayer(std::make_shared<PanelLayer>(haylen::math::Rect{1400.0F, 800.0F, 200.0F, 200.0F}), owner.getLifetime());
+    pointer(haylen::platform::Event::Type::MouseMove, {200.0F, 200.0F});
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
+
+    pointer(haylen::platform::Event::Type::MouseMove, {1500.0F, 900.0F});
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer())"), "true");
+
+    for (const haylen::platform::Event::Type type : {haylen::platform::Event::Type::KeyDown, haylen::platform::Event::Type::KeyUp}) {
+        haylen::platform::Event event;
+        event.type = type;
+        event.key = haylen::input::Key::F2;
+        getEngine().handleEvent(event);
+        fixture.frames(1);
+        EXPECT_EQ(fixture.lua("return tostring(ui.usingKeyboard())"), type == haylen::platform::Event::Type::KeyDown ? "true" : "false");
+    }
+
+    owner.end();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer())"), "false");
 }
 
 TEST_F(UiLuaTest, HandsTheEventsOfEveryKindToTheHandlersThatAnswerThem) {

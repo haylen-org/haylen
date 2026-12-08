@@ -811,7 +811,7 @@ Players reach your interface with a mouse, a finger, a keyboard, a gamepad or a 
 
 ### The pointer
 
-A click or a tap presses the control under it and moves the focus there. The function `ui.usingPointer()` returns `true` while the pointer is over something the interface owns. That is a control, an open dialog or menu, an ImGui window, or a card, panel or touch control. Empty space inside columns, rows and stacks lets the pointer through to the game. So gameplay that reacts to raw clicks checks `ui.usingPointer()` first. The function `ui.usingKeyboard()` returns `true` while a text field has the focus, so gameplay checks it before it reads raw keys.
+A click or a tap presses the control under it and moves the focus there. The function `ui.usingPointer()` returns `true` while the pointer is over something the interface owns. That is a control, an open dialog or menu, an ImGui window, or a card, panel or touch control. Empty space inside columns, rows and stacks lets the pointer through to the game. So gameplay that reacts to raw clicks checks `ui.usingPointer()` first. The function `ui.usingKeyboard()` returns `true` while a text field has the focus, so gameplay checks it before it reads raw keys. A [layer](#layers-and-the-input-router) that a plugin adds to the interface counts as well: it uses the pointer over what it covers and while it holds a press, and the keyboard while it holds a key it took.
 
 ```lua
 local input = require('haylen.input')
@@ -878,6 +878,20 @@ The focused control shows a ring in the `focus` color of the theme. It follows t
 ### Who gets a press
 
 The keyboard and gamepads drive both the interface and the game, so the focus decides who hears each press. A press that the interface answers never reaches the actions of the app, like a click on a button. While a control has the focus, every navigation key and button and the left stick belong to the interface. A key that closes a popup, a dialog or a carried item stays with the interface too. So an action bound to the same key, such as a `pause` bound to Escape, fires only when the interface answers nothing. The keys and buttons of the interface are those of the navigation actions, remapped or built in. While a text field edits, every key belongs to the field, as the [text input guide](text-input.md#how-a-field-edits) explains. The [input guide](../input/input.md#who-owns-the-keyboard-and-the-gamepad) describes the whole model.
+
+### Layers and the input router
+
+The interface is a stack of layers, and the input of the player reaches them through one router. The GUIs of the app make one layer in the middle of the stack. The debug windows of the engine make the layer on top. A plugin adds layers of its own above or below the GUIs, such as a drawing canvas under the menus or a tool panel over them.
+
+The router hears every event of the window as it arrives and keeps it until the next frame. At the start of the frame, before the scenes update, it hands the events to the layers from the top down:
+
+- A press of the pointer, a finger, a key or a navigation action goes down the stack until a layer takes it. That layer keeps the press, so every later move and the release reach it alone. The layers above it that let the press pass hear it cancelled.
+- A press that no layer takes belongs to the game. Its later moves and its release reach every layer, and their answers change nothing.
+- A move of the pointer without a press, a wheel and typed text go to the first layer that takes them. A layer that the pointer leaves for a layer above it hears that the pointer left.
+
+The GUIs take what lands on a control, a card, a panel or an open popup, and let empty space through, as [the pointer](#the-pointer) explains. So a layer under the GUIs hears what lands between the controls, and a layer over them takes what it covers before any control sees it. The functions `ui.usingPointer()` and `ui.usingKeyboard()` answer for the whole stack.
+
+Layers are a C++ extension point, as [layers of the UI](../core/architecture.md#layers-of-the-ui) in the architecture guide describes.
 
 ### TV remotes
 
@@ -1393,6 +1407,7 @@ C++ code reaches the same system through `haylen::plugins::UiPlugin` (`haylen/pl
 - Themes: the plugin loads and switches themes, `haylen::ui::Theme` in `haylen/ui/Theme.hpp`. The method `UiPlugin::addFontFamily` registers a `haylen::text::FontFamily` under a font name, which reaches the backend as `Backend::FontFiles`, its TrueType faces and fallbacks.
 - Components: `UiPlugin::getComponents()` returns the `haylen::ui::ComponentRegistry`, where a C++ plugin registers its own component kinds once the UI started. A kind is a subclass of `haylen::ui::Component` that describes itself, runs its items through the `haylen::ui::Context` it receives and records what it paints through a `haylen::ui::Painter`, as [Properties and events in C++](#properties-and-events-in-c) and [how the GUI paints](#how-the-gui-paints) show. Lua then builds it with `ui.<kind>{...}`, like the built-in kinds.
 - Drawing: `UiPlugin::getBackend()` returns the `haylen::ui::Backend`, which owns the Dear ImGui context, for C++ code that draws immediate mode windows. A `haylen::ui::Painter` records shapes, glass, boxes, texts, rich texts, pictures, nine-slices, clips and fades into a `haylen::ui::DrawList`, and the `haylen::ui::DrawListPlayer` of the backend replays the lists through the 2D renderer at their place among the ImGui draws. A component replays its own list with each frame it draws, and chrome that changes every frame, such as the surface of a popup, records into `Context::getFrameDrawList` and replays with `Context::play`. The method `Backend::inspect` returns what the lists of the frame draw in UI coordinates, for tests and tools. Its `beginChild` begins a child window that draws at its place among the draws of its parent, as `scroll` does, so the nodes after it cover it.
+- Layers: `UiPlugin::addLayer` puts a `haylen::ui::Layer` of a plugin above or below the GUIs, and `UiPlugin::getInputRouter()` returns the `haylen::ui::InputRouter` that hands the input to the layers, as [layers of the UI](../core/architecture.md#layers-of-the-ui) describes.
 - Long lists: a `haylen::ui::Collection` node (`haylen/ui/Collection.hpp`) is what `Gui::getCollection(id)` finds. A C++ app gives it items through a `haylen::ui::CollectionSource`, such as the ready `haylen::ui::CollectionItems`. It binds cells with `Collection::setBinder` and a `haylen::ui::CollectionCell`, and the `layout` property of the collection places the items as a list or a grid.
 - Focus: `UiPlugin::getFocus()` returns the `haylen::ui::FocusNavigator`, which tells which GUI and node hold the focus and whether the ring shows. `Gui::setSharedFocus` joins a GUI to the navigation space of the GUIs that share the focus. `UiPlugin::getNavigationInput()` returns the `haylen::ui::NavigationInput` with the navigation actions. A C++ component makes an ImGui item a focus target with `FocusNavigator::addTarget` while it draws, and keeps a direction for itself by overriding `Component::usesFocusDirection`.
 - Screen: the methods `core::Engine::setSafeAreaSimulation`, `setFoldSimulation` and `setBackLeavesApp` are the C++ side of the safe area simulation, the [fold simulation](../lua-api/window.md#folds-and-dual-screens) and the back button. The methods `setScaling` and `setDesignSize` change the mapping of design space that the UI lays out in, while the app runs.

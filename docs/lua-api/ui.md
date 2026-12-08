@@ -2833,7 +2833,7 @@ end
 
 ### ui.usingPointer()
 
-Returns `true` while the pointer is over something the interface owns. That is an interactive component, an open dialog, menu or picker, a [`haylen.imgui`](imgui.md) window, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. Check it before you treat a raw click or tap as an action in the world. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
+Returns `true` while the pointer is over something the interface owns. That is an interactive component, an open dialog, menu or picker, a [`haylen.imgui`](imgui.md) window, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. A [layer of a plugin](../ui/ui.md#layers-and-the-input-router) counts too, over what it covers and while it holds a press. Check it before you treat a raw click or tap as an action in the world. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
 
 ```lua
 local input = require('haylen.input')
@@ -2851,7 +2851,7 @@ scene.push({
 
 ### ui.usingKeyboard()
 
-Returns `true` while the interface uses the keyboard, such as while a text field has the focus. Check it before you treat key presses as gameplay input.
+Returns `true` while the interface uses the keyboard, such as while a text field has the focus or a [layer of a plugin](../ui/ui.md#layers-and-the-input-router) holds a key it took. Check it before you treat key presses as gameplay input.
 
 ```lua
 local input = require('haylen.input')

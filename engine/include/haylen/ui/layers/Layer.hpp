@@ -1,0 +1,66 @@
+#pragma once
+
+#include <limits>
+
+#include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/input/ActionEvent.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/TextEvent.hpp"
+
+namespace haylen::graphics2d {
+class Renderer2D;
+}
+
+namespace haylen::ui {
+
+class AccessibilityTree;
+class Context;
+
+// A layer of the UI that draws in the order of the layer stack and hears the input that the layers above it leave, such as the GUIs of the app, the debug tools or an immediate-mode GUI that a plugin brings. The input router hands every event to the layers from the top, and the first layer that takes an event ends its way down. A layer that takes a press keeps every later event of that pointer, key or action until it is released, and the layers above it that heard the press and let it pass hear a cancel.
+class Layer {
+  public:
+    // The order of the GUIs of the app, which a layer of a lower order draws under and a layer of a higher order draws over, and the order of the debug tools, above every other layer.
+    static constexpr int kGuiOrder = 0;
+    static constexpr int kDebugOrder = std::numeric_limits<int>::max();
+
+    // The renderer a layer draws with in its turn, and a camera that maps UI units onto the visible area at the scale of the UI, which a layer begins its canvas with to draw in UI units.
+    struct DrawContext {
+        graphics2d::Renderer2D& renderer;
+        graphics2d::Camera camera;
+    };
+
+    Layer() = default;
+    virtual ~Layer() = default;
+
+    Layer(const Layer&) = delete;
+    Layer& operator=(const Layer&) = delete;
+
+    // The place of the layer in the stack, which the stack reads once when the layer is added. Layers of the same order draw in the order they were added.
+    [[nodiscard]] virtual int getOrder() const noexcept = 0;
+
+    // Whether what the layer drew in the last frame covers a point in UI units, which is what the person saw.
+    [[nodiscard]] virtual bool hitTest(math::Vec2 point) const;
+
+    // Each handler returns whether the layer takes the event. A layer that lets a press pass vetoes its capture, so the press goes on to the layers below. The default pointer handler takes the pointer where the hit test covers it, and the others take nothing.
+    virtual bool handlePointer(const PointerEvent& event);
+    virtual bool handleKey(const KeyEvent& event);
+    virtual bool handleText(const TextEvent& event);
+    virtual bool handleAction(const ActionEvent& event);
+
+    // Whether the layer uses the pointer or the keyboard in this frame, which gameplay input then leaves alone. The router passes whether the layer holds a press or covers the pointer by its hit test, or holds a key, which the default answers take, and a layer that keeps the pointer or the keyboard by rules of its own answers by them.
+    [[nodiscard]] virtual bool isUsingPointer(bool held) const;
+    [[nodiscard]] virtual bool isUsingKeyboard(bool held) const;
+
+    // Draws the layer in its turn, after the layers under it.
+    virtual void draw(const DrawContext& context);
+
+    // Whether what the layer shows still moves, so an app that redraws on change keeps drawing frames.
+    [[nodiscard]] virtual bool isAnimating() const;
+
+    // Adds the elements that screen readers read for what the layer shows, in UI units, while the platform or the app wants the tree.
+    virtual void describeAccessibility(AccessibilityTree& tree, const Context& context);
+};
+
+} // namespace haylen::ui

@@ -35,6 +35,9 @@
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/input/InputRouter.hpp"
+#include "haylen/ui/layers/Layer.hpp"
+#include "haylen/ui/layers/LayerStack.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 
 namespace haylen::core {
@@ -43,6 +46,8 @@ struct SceneView;
 } // namespace haylen::core
 
 namespace haylen::ui {
+class DebugLayer;
+class ImGuiLayer;
 class ImageLibrary;
 class MessageView;
 class PresentationView;
@@ -51,7 +56,7 @@ class SoundLibrary;
 
 namespace haylen::plugins {
 
-// Runs the app UI: Dear ImGui over the app, the themes, the component kinds and the GUIs the app mounts.
+// Runs the app UI: the layer stack with the GUIs the app mounts, which Dear ImGui still draws in the ImGui layer, the layers of plugins and the debug tools on top, the input router that hands them the input of the player, the themes and the component kinds.
 class UiPlugin final : public core::Plugin {
   public:
     // A GUI that mounted or unmounted, which the plugin registers when it starts.
@@ -78,6 +83,12 @@ class UiPlugin final : public core::Plugin {
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
     void stop(core::Engine& engine) override;
+
+    // Keeps an input of the player for the input router, which the UI hears in the order of the plugins, before the scenes.
+    void event(const platform::Event& input);
+
+    // Hands the input of the frame to the layers in the stage `haylen.stage.input`, from the top, in the order it arrived.
+    void handleInput(core::Engine& engine, const core::Plugin::StageContext& stage);
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& stage);
     void update(core::Engine& engine, const core::Plugin::StageContext& stage);
     void render(core::Engine& engine, const core::Plugin::StageContext& stage);
@@ -89,6 +100,21 @@ class UiPlugin final : public core::Plugin {
 
     [[nodiscard]] ui::Backend& getBackend();
     [[nodiscard]] ui::Context& getContext();
+
+    // Adds a layer above or below the GUIs of the app by its order, which draws in its turn and hears the input that the layers above it leave, until its owner ends or it is removed, such as an immediate-mode GUI that a plugin brings. Throws `std::invalid_argument` for a missing layer or a layer the stack holds already.
+    void addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetime);
+    bool removeLayer(const ui::Layer& layer);
+    [[nodiscard]] const ui::LayerStack& getLayers() const noexcept {
+        return layers;
+    }
+
+    // The router that hands the input of the player to the layers, which is the stage of the UI in the input order of the engine.
+    [[nodiscard]] ui::InputRouter& getInputRouter() noexcept {
+        return router;
+    }
+
+    // The layer of the debug tools, whose windows begin between its calls.
+    [[nodiscard]] ui::DebugLayer& getDebugLayer();
     [[nodiscard]] ui::ImageLibrary& getImages();
     [[nodiscard]] ui::FocusNavigator& getFocus() noexcept {
         return focus;
@@ -211,7 +237,7 @@ class UiPlugin final : public core::Plugin {
         return safeAreaVisible;
     }
 
-    // Tell whether the interface uses the pointer or the keyboard this frame, which gameplay input then leaves alone.
+    // Tell whether a layer of the interface uses the pointer or the keyboard, as the input router answers, which gameplay input then leaves alone.
     [[nodiscard]] bool isUsingPointer() const;
     [[nodiscard]] bool isUsingKeyboard() const;
 
@@ -313,6 +339,9 @@ class UiPlugin final : public core::Plugin {
     void drawSafeArea();
     static void drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color);
     [[nodiscard]] input::ActionMap::Capture getCapture() const;
+
+    // Whether the focus or the navigation answers a press of a navigation action itself.
+    [[nodiscard]] bool answers(ui::NavigationInput::Action action) const;
     static void addCapture(input::ActionMap::Capture& capture, const std::vector<input::ActionMap::Binding>& bindings);
 
     // Returns the file of a TrueType face, or nothing for a bitmap face or a style the family has no face for.
@@ -336,7 +365,13 @@ class UiPlugin final : public core::Plugin {
     bool backRequested = false;
     std::unique_ptr<ui::PresentationView> presentationView;
     std::unique_ptr<ui::MessageView> messageView;
-    std::unique_ptr<ui::Backend> backend;
+    ui::LayerStack layers;
+    ui::InputRouter router{layers};
+    std::shared_ptr<ui::ImGuiLayer> imguiLayer;
+    std::shared_ptr<ui::DebugLayer> debugLayer;
+
+    // The backend of the ImGui layer, while the plugin runs.
+    ui::Backend* backend = nullptr;
     std::unique_ptr<ui::Context> context;
     std::map<std::string, ui::Theme, std::less<>> themes;
     std::string themeName = "dark";

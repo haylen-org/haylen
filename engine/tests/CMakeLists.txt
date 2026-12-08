@@ -333,6 +333,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GuiAnchorTests.cpp
   ui/GuiTests.cpp
   ui/LabelTests.cpp
+  ui/LayerTests.cpp
   ui/LayoutEngineTests.cpp
   ui/LayoutTests.cpp
   ui/MessageStackTests.cpp

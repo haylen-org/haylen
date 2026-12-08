@@ -893,7 +893,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ImGuiConverter.cpp
   src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp
+  src/ui/input/InputRouter.cpp
   src/ui/KindDescriptor.cpp
+  src/ui/layers/DebugLayer.cpp
+  src/ui/layers/ImGuiLayer.cpp
+  src/ui/layers/Layer.cpp
+  src/ui/layers/LayerStack.cpp
   src/ui/layout/Constraints.cpp
   src/ui/layout/DirectionalInsets.cpp
   src/ui/layout/LayoutCache.cpp

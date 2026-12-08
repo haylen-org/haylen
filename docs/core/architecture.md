@@ -158,11 +158,11 @@ The class `plugins::BuiltInPlugins` in `engine/src/plugins/BuiltInPlugins.cpp` a
 | `localization` | Loads the languages of `haylen.json` on start, follows the languages of the system at the start of every frame and publishes `languageChanged`, and rebuilds the texts of a changed folder in development. |
 | `conversation` | Registers the asset type `conversation`. |
 | `storage` | Loads the preferences on start, and writes them on suspend and stop. |
-| `debug` | Draws the compact statistics with the renderer and the full debug overlay with ImGui, which F3 cycles by default. It runs the debug drawings over every canvas through a canvas overlay of the renderer, which F4 switches by default. It samples monitors and publishes object events. Plugins add drawings with `DebugPlugin::addDrawer`, whose drawers draw into a `debug::DebugDraw`, the debug drawing of the open canvas or view that knows no dimension, with lines, polylines, circles and rings in its own coordinates, as the `physics2d` plugin does for its worlds. A renderer implements it for what it draws into, such as `graphics2d::DebugDraw2D` for the canvases of 2D. |
+| `debug` | Draws the compact statistics with the renderer and the full debug overlay with ImGui in the debug layer of the UI, which F3 cycles by default. It runs the debug drawings over every canvas through a canvas overlay of the renderer, which F4 switches by default. It samples monitors and publishes object events. Plugins add drawings with `DebugPlugin::addDrawer`, whose drawers draw into a `debug::DebugDraw`, the debug drawing of the open canvas or view that knows no dimension, with lines, polylines, circles and rings in its own coordinates, as the `physics2d` plugin does for its worlds. A renderer implements it for what it draws into, such as `graphics2d::DebugDraw2D` for the canvases of 2D. |
 | `hotReload` | Applies the changes of an app in development, as [development and hot reload](#development-and-hot-reload) describes. |
 | `physics2d` | Keeps the worlds of the app and steps the helpers that act on them. |
 | `physics3d` | Reads the `physics3d` section of `haylen.json`, holds the backends of 3D physics with the built-in `jolt` selected, which the backend of a plugin registers next to and selects in its own `start`, and makes the worlds and the shapes that Lua asks for, the heavy shapes on the task pool. The backend of Jolt in `engine/src/3d/physics/jolt/` is the only code of the engine that includes the headers of Jolt, whose inline functions use the SIMD instructions Jolt compiles with, and its header `Backend.hpp`, which the plugin includes, holds nothing of Jolt. |
-| `ui` | Starts the ImGui frame in `haylen.stage.preUpdate`. At the start of the first hook of `haylen.stage.ui` of a frame, before any GUI draws, it lets the collections of mounted GUIs bind their cells and run their binders. It draws mounted GUIs in `haylen.stage.ui`: the GUIs of the scenes of each view into the image of the view, a leaving view in an ImGui window of its own that draws before the frame ends and takes no input, and the GUIs of no scene with the current view, or during an effect that shows both scenes in an ImGui window of their own that takes no input and reaches the screen after the effect. The GUI of a screen of the navigation lays out in the area of a node of another GUI and draws right after it, where the look of its screen moves and fades it during a transition, and the GUIs under the topmost presentation draw in an ImGui window of their own that takes no input. In `haylen.stage.update` it hands out the events of the GUIs, moves the transitions of the navigation on and runs the update hooks of the screens that draw, and in `haylen.stage.render` their render hooks. |
+| `ui` | Holds the [layers of the UI](#layers-of-the-ui), and in `haylen.stage.input` hands them the input of the player that arrived since the last frame through its input router. Starts the ImGui frame in `haylen.stage.preUpdate`. At the start of the first hook of `haylen.stage.ui` of a frame, before any GUI draws, it lets the collections of mounted GUIs bind their cells and run their binders. It draws mounted GUIs in `haylen.stage.ui`: the GUIs of the scenes of each view into the image of the view, a leaving view in an ImGui window of its own that draws before the frame ends and takes no input, and the GUIs of no scene with the current view, or during an effect that shows both scenes in an ImGui window of their own that takes no input and reaches the screen after the effect. The GUI of a screen of the navigation lays out in the area of a node of another GUI and draws right after it, where the look of its screen moves and fades it during a transition, and the GUIs under the topmost presentation draw in an ImGui window of their own that takes no input. In `haylen.stage.update` it hands out the events of the GUIs, moves the transitions of the navigation on and runs the update hooks of the screens that draw, and in `haylen.stage.render` their render hooks. |
 | `returnHold` | Leaves an app that another app launched once the person holds Escape, play and pause of a TV remote, Menu and Options of a gamepad together, or three still fingers, and draws the progress of the hold over the app, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) lists. A back button alone never fills it, so the escape that the back button of the platform presses carries `fromBackButton` of `platform::Event`. No single press ends a launched app, which hears the back button of the platform as that escape. |
 | `net` | Delivers WebSocket events in `haylen.stage.preUpdate`. |
 | `platform` | Connects the bridge relay of native code to the running app. Keeps the textures of the video streams that the app draws current at the start of every frame. |
@@ -214,6 +214,72 @@ Code finds a plugin by the source-only service of its class in two ways:
 - `engine.findService<ScorePlugin>()` returns a null pointer when no plugin provides it.
 
 A Lua binding reaches the engine of its state through `lua::Runtime::getEngine(L)`, and finds a plugin from there. Plugins talk to each other only through their services, never through the internals of another plugin. The [Lua guide](lua.md#extending-the-engine-from-c) shows a complete plugin with a Lua module of its own, and the [plugins guide](plugins.md) shows plugins of C, wrappers, the replacement of a built-in and the plugins of the process.
+
+### Layers of the UI
+
+The `ui` plugin draws and hears the interface as a stack of layers, `ui::LayerStack` in `haylen/ui/layers/LayerStack.hpp`. A layer derives from `ui::Layer` in `haylen/ui/layers/Layer.hpp`:
+
+- `getOrder` places it in the stack. The GUIs of the app make the internal layer of Dear ImGui at `Layer::kGuiOrder`, which is `0`, and the debug windows make the debug layer at `Layer::kDebugOrder`, the top. A negative order puts a layer under the GUIs and a positive one over them, and layers of the same order keep the order they were added in.
+- `hitTest` tells whether a point of UI space lies on the layer, and the default `handlePointer` takes a pointer event exactly there.
+- `handlePointer`, `handleKey`, `handleText` and `handleAction` hear a `ui::PointerEvent`, a `ui::KeyEvent`, a `ui::TextEvent` and a `ui::ActionEvent` of `haylen/ui/input/` and return whether the layer took them. A pointer event carries the device, the position in UI units and in pixels of the framebuffer, the button, the wheel, and the pressure, tilt, rotation and hover of a pen.
+- `isUsingPointer` and `isUsingKeyboard` answer whether the layer uses the device, and by default it does while it holds a press or covers the pointer.
+- `draw` draws the layer through the 2D renderer and the camera of UI space in `Layer::DrawContext`, from the bottom of the stack to the top, after the GUIs laid out. `isAnimating` keeps the frames coming while the layer moves by itself, and `describeAccessibility` adds its elements to the tree of screen readers.
+
+`UiPlugin::addLayer(layer, lifetime)` adds a layer once the UI started, and the layer leaves the stack when the lifetime of its owner ends or `UiPlugin::removeLayer` removes it. The `ui::InputRouter` of `UiPlugin::getInputRouter` queues the events of the platform that `UiPlugin::event` receives and hands them to the layers in `haylen.stage.input`, from the top, as [the UI guide](../ui/ui.md#layers-and-the-input-router) describes, and its `handle(const platform::Event&)` answers whether the UI took an event. `UiPlugin::isUsingPointer` and `isUsingKeyboard`, which `ui.usingPointer()` and `ui.usingKeyboard()` return, ask the layers through the router. Dear ImGui hears the input only through its layer.
+
+```cpp
+#include <vector>
+
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/layers/Layer.hpp"
+
+// A canvas under the GUIs of the app that the person paints on where no control lies, with dots as large as the pressure of a pen.
+class PaintLayer final : public haylen::ui::Layer {
+  public:
+    [[nodiscard]] int getOrder() const noexcept override {
+        return -10;
+    }
+    [[nodiscard]] bool hitTest(haylen::math::Vec2) const override {
+        return true;
+    }
+    bool handlePointer(const haylen::ui::PointerEvent& event) override {
+        using Kind = haylen::ui::PointerEvent::Kind;
+        if (event.kind == Kind::Down) {
+            pressed = true;
+        }
+        if (event.kind == Kind::Up || event.kind == Kind::Cancel) {
+            pressed = false;
+        }
+
+        if (pressed) {
+            const float pressure = event.device == haylen::ui::PointerEvent::Device::Pen ? event.pressure : 0.5F;
+            dots.push_back({.center = event.position, .radius = 1.0F + pressure * 8.0F});
+        }
+        return true;
+    }
+    void draw(const DrawContext& context) override {
+        context.renderer.beginWorld(context.camera);
+        for (const Dot& dot : dots) {
+            context.renderer.drawCircle(dot.center, dot.radius, haylen::math::Color::black());
+        }
+    }
+
+  private:
+    struct Dot {
+        haylen::math::Vec2 center;
+        float radius = 0.0F;
+    };
+
+    std::vector<Dot> dots;
+    bool pressed = false;
+};
+
+void PaintPlugin::start(haylen::core::Engine& engine) {
+    engine.getService<haylen::plugins::UiPlugin>().addLayer(std::make_shared<PaintLayer>(), getLifetime());
+}
+```
 
 ## The host boundary
 
