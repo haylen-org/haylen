@@ -8,7 +8,7 @@
 
 namespace haylen::gpu::metal {
 
-ImageReadback::ImageReadback(id<MTLCommandQueue> queue, id<MTLTexture> texture, gpu::Device::PixelFormat pixelFormat, int imageWidth, int imageHeight) : copy(queue, ImageInfo::getRowBytes(pixelFormat, imageWidth) * static_cast<std::size_t>(imageHeight)), format(pixelFormat), width(imageWidth), height(imageHeight) {
+ImageReadback::ImageReadback(id<MTLCommandQueue> queue, id<MTLTexture> texture, gpu::Device::PixelFormat pixelFormat, gpu::Device::ReadbackLayout pixelLayout, int imageWidth, int imageHeight) : copy(queue, ImageInfo::getRowBytes(pixelFormat, imageWidth) * static_cast<std::size_t>(imageHeight)), format(pixelFormat), layout(pixelLayout), width(imageWidth), height(imageHeight) {
     const NSUInteger rowBytes = ImageInfo::getRowBytes(format, width);
     const NSUInteger imageBytes = rowBytes * static_cast<NSUInteger>(height);
     const MTLSize size = MTLSizeMake(static_cast<NSUInteger>(width), static_cast<NSUInteger>(height), 1);
@@ -23,10 +23,10 @@ std::optional<std::vector<std::uint8_t>> ImageReadback::poll() {
     }
 
     const std::size_t rowBytes = ImageInfo::getRowBytes(format, width);
-    const std::size_t pixelRow = static_cast<std::size_t>(width) * 4U;
+    const std::size_t pixelRow = static_cast<std::size_t>(width) * PixelConverter::getPixelBytes(layout);
     std::vector<std::uint8_t> pixels(pixelRow * static_cast<std::size_t>(height));
     for (std::size_t row = 0; row < static_cast<std::size_t>(height); ++row) {
-        PixelConverter::convertRow(format, bytes->subspan(row * rowBytes, rowBytes), std::span(pixels).subspan(row * pixelRow, pixelRow));
+        PixelConverter::convertRow(format, layout, bytes->subspan(row * rowBytes, rowBytes), std::span(pixels).subspan(row * pixelRow, pixelRow));
     }
 
     return pixels;

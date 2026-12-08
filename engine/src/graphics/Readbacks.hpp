@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <string>
+#include <variant>
 #include <vector>
 
 #include "haylen/gpu/Device.hpp"
@@ -15,13 +18,16 @@ class JobSystem;
 
 namespace haylen::graphics {
 
-// The pixels of render targets and the bytes of buffers that callers asked for, which copy once the frame that asked was submitted and reach their callbacks on the frame thread in a later frame.
+// The pixels and the light of render targets and the bytes of buffers that callers asked for, which copy once the frame that asked was submitted and reach their callbacks on the frame thread in a later frame.
 class Readbacks final {
   public:
-    void readTarget(const RenderTarget& target, Device::ReadCallback done);
+    // What receives the read of a target: its pixels as an image or its light as floats.
+    using TargetCallback = std::variant<Device::ReadCallback, Device::LightReadCallback>;
+
+    void readTarget(const RenderTarget& target, TargetCallback done);
     void readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, Device::BufferReadCallback done);
 
-    // Starts the copies of the reads that the last frame asked for and hands over the finished ones, the pixels of targets through the task pool, which turns them into straight colors.
+    // Starts the copies of the reads that the last frame asked for and hands over the finished ones through the task pool, which turns pixels into straight colors with the top row first and puts the top row of light first.
     void process(gpu::Device& gpu, core::JobSystem& jobs);
 
     // Drops every read that has not reached its callback, which never runs.
@@ -34,7 +40,7 @@ class Readbacks final {
   private:
     struct PendingRead {
         RenderTarget target;
-        Device::ReadCallback done;
+        TargetCallback done;
         std::unique_ptr<gpu::Device::Readback> copy{};
     };
 
@@ -47,6 +53,10 @@ class Readbacks final {
     };
 
     void processBufferReads(gpu::Device& gpu);
+    [[nodiscard]] static gpu::Device::ReadbackLayout getLayout(const TargetCallback& done) noexcept;
+    static void deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, bool flipped, TargetCallback done);
+    [[nodiscard]] static Device::TargetLight makeLight(const std::vector<std::uint8_t>& copied, int width, int height, bool flipped);
+    static void fail(TargetCallback& done, const std::string& error);
 
     std::vector<PendingRead> reads;
     std::vector<PendingBufferRead> bufferReads;

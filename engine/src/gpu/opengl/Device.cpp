@@ -1562,11 +1562,11 @@ void Device::attachSurface(const Surface& surface) {
     surfaceVsync = surface.vsync;
 }
 
-std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height) {
+std::unique_ptr<Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
     const Gl::Uint framebuffer = getSingleFramebuffer(image, 0, 0, "haylen-readback");
-    return std::make_unique<PixelReadback>(context, framebuffer, width, height, record.pixel.floating || record.pixel.halfFloating || record.pixel.packedFloating);
+    return std::make_unique<PixelReadback>(context, framebuffer, width, height, record.pixel.floating || record.pixel.halfFloating || record.pixel.packedFloating, layout);
 }
 
 // The copy takes its place in the command stream after the frames that the device committed, so it reads what they left in the buffer.

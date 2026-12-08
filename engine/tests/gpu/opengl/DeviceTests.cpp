@@ -210,7 +210,7 @@ TEST_P(OpenGlDeviceTest, DrawsThroughAContextThatIsLostWhenTheGpuResets) {
 TEST_P(OpenGlDeviceTest, FailsAReadbackWhoseBufferTheContextCannotHandOver) {
     const auto opened = std::make_shared<Context>();
     opened->gl.load(*context, GetParam());
-    PixelReadback readback(opened, 0, 4, 4, false);
+    PixelReadback readback(opened, 0, 4, 4, false, Device::ReadbackLayout::Rgba8);
     opened->gl.getBufferSubData = nullptr;
     opened->gl.mapBufferRange = &refuseMap;
     finishCopiesLate(opened->gl);
@@ -233,7 +233,7 @@ TEST_P(OpenGlDeviceTest, FailsAReadbackWhoseBufferTheContextCannotHandOver) {
 TEST_P(OpenGlDeviceTest, EndsAReadbackOnceTheDeviceFindsTheContextLost) {
     const auto opened = std::make_shared<Context>();
     opened->gl.load(*context, GetParam());
-    PixelReadback readback(opened, 0, 4, 4, false);
+    PixelReadback readback(opened, 0, 4, 4, false, Device::ReadbackLayout::Rgba8);
     opened->lost = true;
 
     try {

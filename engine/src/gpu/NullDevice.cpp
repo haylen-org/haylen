@@ -8,6 +8,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/PassRules.hpp"
+#include "gpu/PixelConverter.hpp"
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "haylen/gpu/ContractError.hpp"
@@ -942,10 +943,10 @@ void NullDevice::removeSurface(int surface) {
     }
 }
 
-std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height) {
+std::unique_ptr<Device::Readback> NullDevice::readImage(Image image, int width, int height, ReadbackLayout layout) {
     requireNoPass();
     ImageRules::checkReadback(getImage(image), width, height);
-    return std::make_unique<NullReadback>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
+    return std::make_unique<NullReadback>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * PixelConverter::getPixelBytes(layout));
 }
 
 std::unique_ptr<Device::Readback> NullDevice::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {

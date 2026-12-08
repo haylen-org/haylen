@@ -1481,10 +1481,10 @@ void Device::removeSurface(int surface) {
     requireAddedSurface(surface).reset();
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
-    return std::make_unique<ImageReadback>(device, queue, record.texture, record.description.format, width, height);
+    return std::make_unique<ImageReadback>(device, queue, record.texture, record.description.format, layout, width, height);
 }
 
 std::unique_ptr<gpu::Device::Readback> Device::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {

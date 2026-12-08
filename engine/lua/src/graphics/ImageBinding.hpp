@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
@@ -71,6 +72,9 @@ class ImageBinding final {
     static int readTarget(lua_State* L);
     static int captureScreen(lua_State* L);
 
+    // Reads the light of a render target as its format holds it with `graphics.readTargetLight(target)`, which returns a promise of a table of its `width`, its `height` and a float buffer of four floats a pixel in `light`.
+    static int readTargetLight(lua_State* L);
+
   private:
     static constexpr std::array<std::string_view, 2> kBlitFields{"source", "blend"};
 
@@ -98,6 +102,10 @@ class ImageBinding final {
 
     // Returns the callback of a read that settles the promise with the image or the failure.
     [[nodiscard]] static haylen::graphics::Device::ReadCallback settle(const std::shared_ptr<varn::async::Promise>& promise);
+
+    // Returns the callback of a read of light that settles the promise with the table of the light or the failure.
+    [[nodiscard]] static haylen::graphics::Device::LightReadCallback settleLight(const std::shared_ptr<varn::async::Promise>& promise);
+    static void pushLight(lua_State* L, int width, int height, const std::shared_ptr<haylen::core::FloatBuffer>& light);
     static int pixel(lua_State* L);
     static int setPixel(lua_State* L);
     static int fill(lua_State* L);

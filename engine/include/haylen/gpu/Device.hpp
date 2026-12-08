@@ -817,7 +817,13 @@ class Device {
         std::string missing{};
     };
 
-    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. The pixels of a render target come as RGBA8 whatever the format of the image, four bytes a pixel from the first row the device stores, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
+    // The layout of the pixels that the copy of a render target hands over, whatever the format of the image: four bytes a pixel, which clamp each channel to the range from 0 to 1, or four floats of 32 bits a pixel in the byte order of the machine, which keep each channel as the format stores it, above 1, below 0, infinite or not a number. Both give red, green, blue and alpha in that order, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
+    enum class ReadbackLayout : std::uint8_t {
+        Rgba8,
+        RgbaFloat,
+    };
+
+    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. The pixels of a render target come in the `ReadbackLayout` that the read names, from the first row the device stores, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
     class Readback {
       public:
         virtual ~Readback() = default;
@@ -931,8 +937,8 @@ class Device {
     // Lets go of a surface that `addSurface` made, whose objects the frames in flight still draw into wait for them.
     virtual void removeSurface(int surface) = 0;
 
-    // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its first row and column, which must come after the frame that renders it was committed.
-    [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height) = 0;
+    // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its first row and column, in the layout that names how the copy hands them over, which must come after the frame that renders it was committed.
+    [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height, ReadbackLayout layout) = 0;
 
     // Starts copying a range of a buffer that is a copy source, at an offset and of a size that are multiples of 4, outside a pass. The copy reads what the committed frames left in the buffer, so it comes after the frame that wrote it was committed.
     [[nodiscard]] virtual std::unique_ptr<Readback> readBuffer(Buffer buffer, std::size_t offset, std::size_t size) = 0;

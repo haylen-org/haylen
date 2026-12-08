@@ -9,7 +9,7 @@
 
 namespace haylen::gpu::webgpu {
 
-ImageReadback::ImageReadback(WGPUDevice device, WGPUQueue queue, WGPUTexture texture, Device::PixelFormat pixelFormat, int pixelsWide, int pixelsHigh) : format(pixelFormat), width(pixelsWide), height(pixelsHigh), rowBytes(measureRow(pixelFormat, pixelsWide)), copy(device, static_cast<std::uint64_t>(rowBytes) * static_cast<std::uint64_t>(pixelsHigh), "haylen-readback") {
+ImageReadback::ImageReadback(WGPUDevice device, WGPUQueue queue, WGPUTexture texture, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int pixelsWide, int pixelsHigh) : format(pixelFormat), layout(pixelLayout), width(pixelsWide), height(pixelsHigh), rowBytes(measureRow(pixelFormat, pixelsWide)), copy(device, static_cast<std::uint64_t>(rowBytes) * static_cast<std::uint64_t>(pixelsHigh), "haylen-readback") {
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
     WGPUTexelCopyTextureInfo from = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
     from.texture = texture;
@@ -37,11 +37,11 @@ std::optional<std::vector<std::uint8_t>> ImageReadback::poll() {
         return std::nullopt;
     }
 
-    const auto targetRow = static_cast<std::size_t>(width) * 4U;
+    const std::size_t targetRow = static_cast<std::size_t>(width) * PixelConverter::getPixelBytes(layout);
     std::vector<std::uint8_t> pixels(targetRow * static_cast<std::size_t>(height));
     for (int row = 0; row < height; ++row) {
         const std::span<const std::byte> source = mapped->subspan(static_cast<std::size_t>(row) * rowBytes, rowBytes);
-        PixelConverter::convertRow(format, source, std::span<std::uint8_t>(pixels).subspan(static_cast<std::size_t>(row) * targetRow, targetRow));
+        PixelConverter::convertRow(format, layout, source, std::span<std::uint8_t>(pixels).subspan(static_cast<std::size_t>(row) * targetRow, targetRow));
     }
 
     copy.deliver();

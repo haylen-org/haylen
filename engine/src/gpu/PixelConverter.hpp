@@ -9,10 +9,11 @@
 
 namespace haylen::gpu {
 
-// Turns the rows that the readback of every device copies out of a render target into the four bytes a pixel that `Device::Readback` hands over, red, green, blue and alpha in that order. Floating point channels clamp to the range of a byte, and a channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
+// Turns the rows that the readback of every device copies out of a render target into the pixels that `Device::Readback` hands over in the layout that the read names, red, green, blue and alpha in that order: four bytes, where floating point channels clamp to the range of a byte, or four floats of 32 bits, which keep each channel as the format stores it, not a number included. A channel the format lacks reads as a sampler reads it, zero for color and one for alpha.
 class PixelConverter final {
   public:
-    static void convertRow(Device::PixelFormat format, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept;
+    [[nodiscard]] static std::size_t getPixelBytes(Device::ReadbackLayout layout) noexcept;
+    static void convertRow(Device::PixelFormat format, Device::ReadbackLayout layout, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept;
 
   private:
     using Channels = std::array<float, 4>;

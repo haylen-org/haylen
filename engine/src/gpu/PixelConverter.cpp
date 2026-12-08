@@ -10,18 +10,30 @@
 
 namespace haylen::gpu {
 
-void PixelConverter::convertRow(Device::PixelFormat format, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept {
-    const std::size_t size = ImageInfo::getRowBytes(format, 1);
-    const std::size_t count = std::min(row.size() / size, pixels.size() / 4);
+std::size_t PixelConverter::getPixelBytes(Device::ReadbackLayout layout) noexcept {
+    return layout == Device::ReadbackLayout::RgbaFloat ? sizeof(Channels) : 4;
+}
 
-    // The formats of 8-bit channels in the order of the result copy whole rows.
-    if (format == Device::PixelFormat::Rgba8 || format == Device::PixelFormat::Rgba8Srgb) {
-        std::memcpy(pixels.data(), row.data(), count * 4);
+void PixelConverter::convertRow(Device::PixelFormat format, Device::ReadbackLayout layout, std::span<const std::byte> row, std::span<std::uint8_t> pixels) noexcept {
+    const std::size_t size = ImageInfo::getRowBytes(format, 1);
+    const std::size_t pixelBytes = getPixelBytes(layout);
+    const std::size_t count = std::min(row.size() / size, pixels.size() / pixelBytes);
+
+    // The formats whose channels already lie in the order and the size of the result copy whole rows.
+    const bool bytesAsTheyAre = layout == Device::ReadbackLayout::Rgba8 && (format == Device::PixelFormat::Rgba8 || format == Device::PixelFormat::Rgba8Srgb);
+    const bool floatsAsTheyAre = layout == Device::ReadbackLayout::RgbaFloat && format == Device::PixelFormat::Rgba32Float;
+    if (bytesAsTheyAre || floatsAsTheyAre) {
+        std::memcpy(pixels.data(), row.data(), count * pixelBytes);
         return;
     }
 
     for (std::size_t index = 0; index < count; ++index) {
         const Channels channels = read(format, row.data() + index * size);
+        if (layout == Device::ReadbackLayout::RgbaFloat) {
+            std::memcpy(pixels.data() + index * pixelBytes, channels.data(), pixelBytes);
+            continue;
+        }
+
         for (std::size_t channel = 0; channel < 4; ++channel) {
             pixels[index * 4 + channel] = toByte(channels[channel]);
         }

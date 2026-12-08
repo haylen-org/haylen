@@ -158,7 +158,7 @@ void GpuFixture::drawPlane(math::Color color, float depth) {
 }
 
 GpuFixture::Pixels GpuFixture::read(gpu::Device::Image image, int width, int height) {
-    const std::unique_ptr<gpu::Device::Readback> copy = made->readImage(image, width, height);
+    const std::unique_ptr<gpu::Device::Readback> copy = made->readImage(image, width, height, gpu::Device::ReadbackLayout::Rgba8);
     Pixels read{.width = width, .height = height, .bytes = finishCopy(*copy)};
 
     // A device whose render targets start at their bottom row hands that row first.

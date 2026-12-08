@@ -452,6 +452,21 @@ TEST(DeviceTest, ReadsRenderTargetsAndCapturesTheScreenInLaterFrames) {
     EXPECT_EQ(device.getPendingReadCount(), 0U);
 }
 
+// A read of the light of a render target of half floats reaches its callback in a later frame with four floats a pixel, which the headless device hands over as zeros, and a read of no target fails at once.
+TEST(DeviceTest, ReadsTheLightOfRenderTargetsAsFloatsInLaterFrames) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::RenderTarget target = device.createRenderTarget(8, 4, {}, {.colors = {gpu::Device::PixelFormat::Rgba16Float}});
+    std::optional<graphics::Device::TargetLight> read;
+    device.readTargetLight(target, [&read](std::optional<graphics::Device::TargetLight> light, const std::string&) { read = std::move(light); });
+    EXPECT_EQ(device.getPendingReadCount(), 1U);
+    ASSERT_TRUE(fixture.frameUntil([&read] { return read.has_value(); }));
+    EXPECT_EQ(read->width, 8);
+    EXPECT_EQ(read->height, 4);
+    EXPECT_EQ(read->values, std::vector<float>(8U * 4U * 4U, 0.0F));
+    EXPECT_THROW(device.readTargetLight({}, [](std::optional<graphics::Device::TargetLight>, const std::string&) {}), std::invalid_argument);
+}
+
 // A compressed format that the device does not sample makes no texture, and the sentence names the format and the graphics API, while a format it samples reaches the GPU device as its levels are.
 TEST(DeviceTest, RefusesATextureInAFormatThatTheDeviceDoesNotSample) {
     gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();

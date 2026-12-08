@@ -1,10 +1,12 @@
 #include "graphics/Readbacks.hpp"
 
 #include <cstddef>
+#include <cstring>
 #include <exception>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "haylen/core/JobSystem.hpp"
@@ -13,7 +15,7 @@
 
 namespace haylen::graphics {
 
-void Readbacks::readTarget(const RenderTarget& target, Device::ReadCallback done) {
+void Readbacks::readTarget(const RenderTarget& target, TargetCallback done) {
     reads.push_back({.target = target, .done = std::move(done)});
 }
 
@@ -21,15 +23,15 @@ void Readbacks::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t
     bufferReads.push_back({.buffer = buffer, .offset = offset, .size = size, .done = std::move(done)});
 }
 
-// A read starts its copy at the first call after the frame that asked for it, and hands its pixels to the task pool once the copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read.
+// A read starts its copy at the first call after the frame that asked for it, and hands what it copied to the task pool once the copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read.
 void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
-    std::vector<std::pair<Device::ReadCallback, std::string>> failed;
+    std::vector<std::pair<TargetCallback, std::string>> failed;
     for (std::size_t index = 0; index < reads.size();) {
         PendingRead& read = reads[index];
         const TextureResource& resource = *read.target.getTexture().getResource();
         if (!read.copy) {
             try {
-                read.copy = gpu.readImage(resource.getImage(), resource.getWidth(), resource.getHeight());
+                read.copy = gpu.readImage(resource.getImage(), resource.getWidth(), resource.getHeight(), getLayout(read.done));
             } catch (const std::exception& error) {
                 failed.emplace_back(std::move(read.done), error.what());
                 reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
@@ -40,16 +42,16 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
             continue;
         }
 
-        std::optional<std::vector<std::uint8_t>> pixels;
+        std::optional<std::vector<std::uint8_t>> copied;
         try {
-            pixels = read.copy->poll();
+            copied = read.copy->poll();
         } catch (const std::exception& error) {
             failed.emplace_back(std::move(read.done), error.what());
             reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
             continue;
         }
 
-        if (!pixels) {
+        if (!copied) {
             ++index;
             continue;
         }
@@ -57,22 +59,57 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
         const int width = resource.getWidth();
         const int height = resource.getHeight();
         const bool flipped = resource.isFlipped();
-        Device::ReadCallback done = std::move(read.done);
+        TargetCallback done = std::move(read.done);
         reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
-        // clang-format off
-        jobs.run([copied = std::move(*pixels), width, height, flipped]() mutable {
-            return Image::fromRendered(std::move(copied), width, height, flipped);
-        }, [done = std::move(done)](core::JobSystem::Result<Image> result) {
-            done(std::move(result.value), result.error);
-        });
-        // clang-format on
+        deliver(jobs, std::move(*copied), width, height, flipped, std::move(done));
     }
 
     for (auto& [done, error] : failed) {
-        done(std::nullopt, error);
+        fail(done, error);
     }
 
     processBufferReads(gpu);
+}
+
+gpu::Device::ReadbackLayout Readbacks::getLayout(const TargetCallback& done) noexcept {
+    return std::holds_alternative<Device::LightReadCallback>(done) ? gpu::Device::ReadbackLayout::RgbaFloat : gpu::Device::ReadbackLayout::Rgba8;
+}
+
+// Pixels become an image of straight colors, and light keeps its floats as they are, each with its top row first.
+void Readbacks::deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, bool flipped, TargetCallback done) {
+    if (Device::ReadCallback* imageDone = std::get_if<Device::ReadCallback>(&done)) {
+        // clang-format off
+        jobs.run([pixels = std::move(copied), width, height, flipped]() mutable {
+            return Image::fromRendered(std::move(pixels), width, height, flipped);
+        }, [callback = std::move(*imageDone)](core::JobSystem::Result<Image> result) {
+            callback(std::move(result.value), result.error);
+        });
+        // clang-format on
+        return;
+    }
+
+    // clang-format off
+    jobs.run([floats = std::move(copied), width, height, flipped] {
+        return makeLight(floats, width, height, flipped);
+    }, [callback = std::get<Device::LightReadCallback>(std::move(done))](core::JobSystem::Result<Device::TargetLight> result) {
+        callback(std::move(result.value), result.error);
+    });
+    // clang-format on
+}
+
+Device::TargetLight Readbacks::makeLight(const std::vector<std::uint8_t>& copied, int width, int height, bool flipped) {
+    const std::size_t rowValues = static_cast<std::size_t>(width) * 4;
+    Device::TargetLight light{.width = width, .height = height, .values = std::vector<float>(rowValues * static_cast<std::size_t>(height))};
+    for (int row = 0; row < height; ++row) {
+        const int source = flipped ? height - 1 - row : row;
+        std::memcpy(light.values.data() + static_cast<std::size_t>(row) * rowValues, copied.data() + static_cast<std::size_t>(source) * rowValues * sizeof(float), rowValues * sizeof(float));
+    }
+
+    return light;
+}
+
+void Readbacks::fail(TargetCallback& done, const std::string& error) {
+    std::visit([&error](auto& callback) { callback(std::nullopt, error); }, done);
 }
 
 void Readbacks::cancel() noexcept {

@@ -698,26 +698,32 @@ TEST_F(NullDeviceTest, RefusesToKeepTheColorOfAMultisampledWindowAcrossAnOffscre
     device.commit();
 }
 
-// A read copies a region of a render target of one sample from its first row and column, within the target, between passes, and hands its pixels over once.
+// A read copies a region of a render target of one sample from its first row and column, within the target, between passes, and hands its pixels over once, four bytes or four floats a pixel.
 TEST_F(NullDeviceTest, ReadsRegionsOfRenderTargetsOfOneSample) {
     NullDevice device;
     const Device::Image target = device.makeImage({.width = 4, .height = 2, .kind = Device::ImageKind::RenderTarget, .label = "target"});
     const Device::Image samples = device.makeImage({.width = 4, .height = 2, .sampleCount = 4, .kind = Device::ImageKind::RenderTarget, .label = "samples"});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(samples, 4, 2); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(target, 5, 2); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(target, 0, 2); }), gpu::ContractError::Rule::Readback);
-    const std::unique_ptr<Device::Readback> region = device.readImage(target, 2, 1);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(samples, 4, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(target, 5, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(target, 0, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    const std::unique_ptr<Device::Readback> region = device.readImage(target, 2, 1, Device::ReadbackLayout::Rgba8);
     EXPECT_FALSE(region->poll().has_value());
     const std::optional<std::vector<std::uint8_t>> regionRead = region->poll();
     ASSERT_TRUE(regionRead.has_value());
     EXPECT_EQ(regionRead->size(), 2U * 1U * 4U);
 
-    const std::unique_ptr<Device::Readback> copy = device.readImage(target, 4, 2);
+    const std::unique_ptr<Device::Readback> copy = device.readImage(target, 4, 2, Device::ReadbackLayout::Rgba8);
     EXPECT_FALSE(copy->poll().has_value());
     const std::optional<std::vector<std::uint8_t>> read = copy->poll();
     ASSERT_TRUE(read.has_value());
     EXPECT_EQ(read->size(), 4U * 2U * 4U);
     EXPECT_FALSE(copy->poll().has_value());
+
+    const std::unique_ptr<Device::Readback> floats = device.readImage(target, 4, 2, Device::ReadbackLayout::RgbaFloat);
+    EXPECT_FALSE(floats->poll().has_value());
+    const std::optional<std::vector<std::uint8_t>> light = floats->poll();
+    ASSERT_TRUE(light.has_value());
+    EXPECT_EQ(light->size(), 4U * 2U * 16U);
 }
 
 // A read of a volume render target copies a region of its first slice by the rule of every render target, and its slices never widen the region, as on every device.
@@ -725,11 +731,11 @@ TEST_F(NullDeviceTest, ReadsTheFirstSliceOfAVolumeRenderTarget) {
     NullDevice device;
     const Device::Image volume = device.makeImage({.type = Device::TextureType::Volume, .width = 4, .height = 2, .layers = 3, .kind = Device::ImageKind::RenderTarget, .label = "volume"});
     const Device::Image slices = device.makeView({.image = volume, .type = Device::TextureType::Volume, .layers = 3});
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 5, 2); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 4, 3); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(slices, 4, 2); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 5, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(volume, 4, 3, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(slices, 4, 2, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
 
-    const std::unique_ptr<Device::Readback> copy = device.readImage(volume, 4, 2);
+    const std::unique_ptr<Device::Readback> copy = device.readImage(volume, 4, 2, Device::ReadbackLayout::Rgba8);
     EXPECT_FALSE(copy->poll().has_value());
     const std::optional<std::vector<std::uint8_t>> read = copy->poll();
     ASSERT_TRUE(read.has_value());
@@ -1006,7 +1012,7 @@ TEST_F(NullDeviceTest, KeepsNothingOfTransientImagesPastTheirPass) {
     EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({.colors = intoTransient}); }), gpu::ContractError::Rule::PassAttachments);
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeView({.image = scratch}); }), gpu::ContractError::Rule::View);
     device.commit();
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(scratch, 4, 4); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device.readImage(scratch, 4, 4, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
 
     const std::array<Device::TextureBinding, 1> slots{{{.slot = 0}}};
     const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0}}};

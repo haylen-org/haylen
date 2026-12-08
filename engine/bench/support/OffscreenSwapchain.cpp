@@ -228,8 +228,8 @@ void OffscreenSwapchain::removeSurface(int surface) {
     device->removeSurface(surface);
 }
 
-std::unique_ptr<gpu::Device::Readback> OffscreenSwapchain::readImage(Image image, int width, int height) {
-    return device->readImage(image, width, height);
+std::unique_ptr<gpu::Device::Readback> OffscreenSwapchain::readImage(Image image, int width, int height, ReadbackLayout layout) {
+    return device->readImage(image, width, height, layout);
 }
 
 std::unique_ptr<gpu::Device::Readback> OffscreenSwapchain::readBuffer(Buffer buffer, std::size_t offset, std::size_t size) {

@@ -1828,10 +1828,10 @@ void Device::removeSurface(int surface) {
     native->requireAddedSurface(surface).reset();
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
     const Native::ImageEntry& entry = native->requireImage(image);
     ImageRules::checkReadback(entry.description, width, height);
-    return std::make_unique<ImageReadback>(native->queue, entry.texture, entry.description.format, width, height);
+    return std::make_unique<ImageReadback>(native->queue, entry.texture, entry.description.format, layout, width, height);
 }
 
 // A stream buffer is never a copy source, so the buffer holds its bytes from its start.

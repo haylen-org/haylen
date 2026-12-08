@@ -11,10 +11,10 @@
 
 namespace haylen::gpu::webgpu {
 
-// A copy of a render target into a buffer that the CPU maps once the GPU finished it, without waiting for it. The rows of the copy are as wide as WebGPU aligns them, and the pixels come out as four bytes of red, green, blue and alpha whatever the format of the image, with no channel the format lacks but alpha, which is full.
+// A copy of a render target into a buffer that the CPU maps once the GPU finished it, without waiting for it. The rows of the copy are as wide as WebGPU aligns them, and the pixels come out in the layout of the read, red, green, blue and alpha whatever the format of the image, with no channel the format lacks but alpha, which is full.
 class ImageReadback final : public Device::Readback {
   public:
-    ImageReadback(WGPUDevice device, WGPUQueue queue, WGPUTexture texture, Device::PixelFormat pixelFormat, int pixelsWide, int pixelsHigh);
+    ImageReadback(WGPUDevice device, WGPUQueue queue, WGPUTexture texture, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int pixelsWide, int pixelsHigh);
 
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> poll() override;
 
@@ -25,6 +25,7 @@ class ImageReadback final : public Device::Readback {
     [[nodiscard]] static std::uint32_t measureRow(Device::PixelFormat format, int width);
 
     Device::PixelFormat format;
+    Device::ReadbackLayout layout;
     int width;
     int height;
     std::uint32_t rowBytes;

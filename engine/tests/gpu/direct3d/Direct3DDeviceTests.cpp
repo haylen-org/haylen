@@ -176,7 +176,7 @@ float4 main() : SV_Target0 { return color; }
     }
 
     [[nodiscard]] std::vector<std::uint8_t> read(Image image) {
-        const std::unique_ptr<Device::Readback> readback = device->readImage(image, kSize, kSize);
+        const std::unique_ptr<Device::Readback> readback = device->readImage(image, kSize, kSize, Device::ReadbackLayout::Rgba8);
         for (int frame = 0; frame < 600; ++frame) {
             if (std::optional<std::vector<std::uint8_t>> pixels = readback->poll()) {
                 return *pixels;

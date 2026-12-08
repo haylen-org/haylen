@@ -1,36 +1,33 @@
 #include "gpu/opengl/PixelReadback.hpp"
 
-#include <algorithm>
-#include <cmath>
-#include <cstring>
+#include <span>
+
+#include "gpu/ImageInfo.hpp"
+#include "gpu/PixelConverter.hpp"
 
 namespace haylen::gpu::opengl {
 
-PixelReadback::PixelReadback(const std::shared_ptr<Context>& owner, Gl::Uint framebuffer, int width, int height, bool floats) : copy(owner, Gl::kPixelPackBuffer, getBytes(width, height, floats)), pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height)), floating(floats) {
+PixelReadback::PixelReadback(const std::shared_ptr<Context>& owner, Gl::Uint framebuffer, int width, int height, bool floats, Device::ReadbackLayout pixelLayout) : copy(owner, Gl::kPixelPackBuffer, ImageInfo::getRegionBytes(getReadFormat(floats), width, height)), pixels(static_cast<std::size_t>(width) * static_cast<std::size_t>(height)), readFormat(getReadFormat(floats)), layout(pixelLayout) {
     StateCache& state = owner->state;
     state.bindReadFramebuffer(framebuffer);
-    owner->gl.readPixels(0, 0, width, height, Gl::kRgba, floating ? Gl::kFloat : Gl::kUnsignedByte, nullptr);
+    owner->gl.readPixels(0, 0, width, height, Gl::kRgba, floats ? Gl::kFloat : Gl::kUnsignedByte, nullptr);
     state.bindBuffer(Gl::kPixelPackBuffer, 0);
     copy.fence(*owner, kSubject);
 }
 
-std::size_t PixelReadback::getBytes(int width, int height, bool floats) noexcept {
-    return static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * (floats ? 16 : 4);
+Device::PixelFormat PixelReadback::getReadFormat(bool floats) noexcept {
+    return floats ? Device::PixelFormat::Rgba32Float : Device::PixelFormat::Rgba8;
 }
 
+// The rows of the copy lie one after the other without padding, so the whole copy converts as one row.
 std::optional<std::vector<std::uint8_t>> PixelReadback::poll() {
-    std::optional<std::vector<std::uint8_t>> read = copy.poll(kSubject);
-    if (!read || !floating) {
-        return read;
+    const std::optional<std::vector<std::uint8_t>> read = copy.poll(kSubject);
+    if (!read) {
+        return std::nullopt;
     }
 
-    std::vector<std::uint8_t> result(pixels * 4);
-    for (std::size_t index = 0; index < result.size(); ++index) {
-        float value = 0.0F;
-        std::memcpy(&value, read->data() + index * sizeof(float), sizeof(float));
-        result[index] = static_cast<std::uint8_t>(std::lround(std::clamp(value, 0.0F, 1.0F) * 255.0F));
-    }
-
+    std::vector<std::uint8_t> result(pixels * PixelConverter::getPixelBytes(layout));
+    PixelConverter::convertRow(readFormat, layout, std::as_bytes(std::span(*read)), result);
     return result;
 }
 

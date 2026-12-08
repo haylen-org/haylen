@@ -104,7 +104,7 @@ TEST_P(GpuLifetimeTest, LetsGoOfReadbacksBeforeTheirCopiesRan) {
         device().endPass();
         device().commit();
 
-        std::unique_ptr<Device::Readback> image = device().readImage(target, kSize, kSize);
+        std::unique_ptr<Device::Readback> image = device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8);
         std::unique_ptr<Device::Readback> range = device().readBuffer(buffer, 0, bytes.size());
         image.reset();
         range.reset();

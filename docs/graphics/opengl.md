@@ -80,7 +80,7 @@ Every call that changes OpenGL state goes through a state cache. The cache knows
 
 ## Reading pixels back
 
-`readBuffer` copies a range of a buffer into another buffer behind a fence, which the device polls the same way, and hands the bytes over with `glGetBufferSubData` or, on OpenGL ES, through a map. A device that finds its context lost ends every pending copy with an error. `readImage` copies a render target into a pixel buffer object with `glReadPixels` and places a fence after it. `Readback::poll` checks the fence without waiting, which WebGL2 allows on the main thread, and copies the pixels out once the GPU passed it. The rows come from the bottom row up, since the first row of an OpenGL render target is its bottom row. Float targets come back as bytes from 0 to 255.
+`readBuffer` copies a range of a buffer into another buffer behind a fence, which the device polls the same way, and hands the bytes over with `glGetBufferSubData` or, on OpenGL ES, through a map. A device that finds its context lost ends every pending copy with an error. `readImage` copies a render target into a pixel buffer object with `glReadPixels` and places a fence after it. `Readback::poll` checks the fence without waiting, which WebGL2 allows on the main thread, and copies the pixels out once the GPU passed it. The rows come from the bottom row up, since the first row of an OpenGL render target is its bottom row. A float target reads as floats and an 8-bit target as bytes, and the pixels then take the layout that the read names, four bytes from 0 to 255 or four floats as the target holds them.
 
 ## Capabilities
 

@@ -656,11 +656,20 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
 
 void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {
     done = owner.guard(std::move(done));
+    validateReadTarget(target);
+    state->readbacks.readTarget(target, std::move(done));
+}
+
+void Device::readTargetLight(const RenderTarget& target, LightReadCallback done, core::Lifetime owner) {
+    done = owner.guard(std::move(done));
+    validateReadTarget(target);
+    state->readbacks.readTarget(target, std::move(done));
+}
+
+void Device::validateReadTarget(const RenderTarget& target) {
     if (!target.isValid()) {
         throw std::invalid_argument("A read needs a valid render target.");
     }
-
-    state->readbacks.readTarget(target, std::move(done));
 }
 
 void Device::processReads(core::JobSystem& jobs) {

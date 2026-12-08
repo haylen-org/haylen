@@ -17,14 +17,15 @@ namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The copies of render targets and of ranges of buffers into memory the CPU reads. Each copy goes to the queue in a command buffer of its own with a fence, right after the frames that wrote what it reads, and the CPU takes its bytes once the fence signals, converting the pixels of a render target to four bytes, so no frame waits for it. Copies that nobody polls any more go once they finish, and the copies still running when the device goes finish first.
+// The copies of render targets and of ranges of buffers into memory the CPU reads. Each copy goes to the queue in a command buffer of its own with a fence, right after the frames that wrote what it reads, and the CPU takes its bytes once the fence signals, converting the pixels of a render target to the layout of its read, so no frame waits for it. Copies that nobody polls any more go once they finish, and the copies still running when the device goes finish first.
 class ReadbackQueue final {
   public:
-    // The size and format of the pixels that the copy of a render target holds, which the CPU converts to four bytes a pixel.
+    // The size and format of the pixels that the copy of a render target holds, and the layout that the CPU converts them to.
     struct Pixels {
         int width = 0;
         int height = 0;
         Device::PixelFormat format = Device::PixelFormat::Rgba8;
+        Device::ReadbackLayout pixelLayout = Device::ReadbackLayout::Rgba8;
     };
 
     // A copy as its readback sees it, which outlives the queue: the queue is null once the copy finished or the device went. The copy of a buffer has no pixels and hands its bytes over as they are.
@@ -41,7 +42,7 @@ class ReadbackQueue final {
         std::string failure{};
     };
 
-    // What the copy of a render target reads: the image, the layout it rests in between passes and its size and format.
+    // What the copy of a render target reads, the image, the layout it rests in between passes and its size and format, and the layout of the pixels that the read hands over.
     struct ImageSource {
         VkImage image = VK_NULL_HANDLE;
         Device::TextureType type = Device::TextureType::Flat;
@@ -49,6 +50,7 @@ class ReadbackQueue final {
         int width = 0;
         int height = 0;
         Device::PixelFormat format = Device::PixelFormat::Rgba8;
+        Device::ReadbackLayout pixelLayout = Device::ReadbackLayout::Rgba8;
     };
 
     // What the copy of a buffer reads: a range of the buffer.

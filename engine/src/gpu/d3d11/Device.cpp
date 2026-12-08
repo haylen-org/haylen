@@ -1411,7 +1411,7 @@ void Device::attachSurface(const Surface& target) {
 }
 
 // A copy keeps the dimension of its source, so the first slice of a volume reaches a staging volume of one slice.
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
@@ -1447,7 +1447,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     const D3D11_BOX box{.left = 0, .top = 0, .front = 0, .right = static_cast<UINT>(width), .bottom = static_cast<UINT>(height), .back = 1};
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, record.resource.Get(), 0, &box);
-    return std::make_unique<ImageReadback>(StagingCopy(*device.Get(), context, std::move(staging)), description.format, width, height);
+    return std::make_unique<ImageReadback>(StagingCopy(*device.Get(), context, std::move(staging)), description.format, layout, width, height);
 }
 
 // The copy follows the commands that the context holds, which hold the frames committed before it.

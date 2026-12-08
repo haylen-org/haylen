@@ -778,6 +778,7 @@ int GraphicsBinding::open(lua_State* L) {
         {"decodePlaceholder", &lua::Binding::native<&ImageBinding::decodePlaceholder>},
         {"readTarget", &lua::Binding::native<&ImageBinding::readTarget>},
         {"captureScreen", &lua::Binding::native<&ImageBinding::captureScreen>},
+        {"readTargetLight", &lua::Binding::native<&ImageBinding::readTargetLight>},
         {"beginCapture", &lua::Binding::native<&beginCapture>},
         {"endCapture", &lua::Binding::native<&endCapture>},
         {"capturing", &capturing},

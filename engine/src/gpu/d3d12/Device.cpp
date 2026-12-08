@@ -1790,7 +1790,7 @@ void Device::attachSurface(const Surface& target) {
     }
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
     const ImageRecord& record = images.get(image.id);
     const ImageRules::Description& description = record.description;
     ImageRules::checkReadback(description, width, height);
@@ -1811,7 +1811,7 @@ std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width,
 
     // The copy runs with the frame that the next commit submits, which signals the next fence value, and the device keeps the buffer until that frame finished, so a readback that goes before it reads leaves the copy its buffer.
     retire(buffer);
-    return std::make_unique<ImageReadback>(ReadbackCopy(std::move(buffer), fence, fenceValue + 1), pitch, description.format, width, height);
+    return std::make_unique<ImageReadback>(ReadbackCopy(std::move(buffer), fence, fenceValue + 1), pitch, description.format, layout, width, height);
 }
 
 // The copy runs in the transfer list of the frame that the next commit submits, before its passes, so it reads what the committed frames left in the buffer, and the device keeps the copy until that frame finished, as it does for the copy of an image.

@@ -41,6 +41,16 @@ class Device final {
     // Receives the pixels of a render target, or the reason they could not be read.
     using ReadCallback = std::function<void(std::optional<Image> image, const std::string& error)>;
 
+    // The light of a render target as its format holds it, four floats a pixel, red, green, blue and alpha, with the top row first.
+    struct TargetLight {
+        int width = 0;
+        int height = 0;
+        std::vector<float> values{};
+    };
+
+    // Receives the light of a render target, or the reason it could not be read.
+    using LightReadCallback = std::function<void(std::optional<TargetLight> light, const std::string& error)>;
+
     // Receives the bytes of a range of a buffer, or the reason they could not be read.
     using BufferReadCallback = std::function<void(std::optional<std::vector<std::uint8_t>> bytes, const std::string& error)>;
 
@@ -186,6 +196,9 @@ class Device final {
     // Reads the pixels of a render target as the frame that asks for them renders it, with straight colors and the top row first. The copy starts once that frame is submitted and the GPU finishes it without the frame thread waiting, where the graphics API allows, and the callback receives the image on the frame thread in a later frame, after the task pool turned the copy into straight colors. A read whose owner ended by then never calls back, and so does a capture.
     void readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner = {});
 
+    // Reads the light of a render target the way `readTarget` reads its pixels, with every channel as the format of the target holds it, above 1, below 0, infinite or not a number, premultiplied by its alpha as the target holds it, such as the light of a 3D view in a target of half floats before any tone mapping. A target of 8 bits gives its bytes over 255. A read whose owner ended by then never calls back.
+    void readTargetLight(const RenderTarget& target, LightReadCallback done, core::Lifetime owner = {});
+
     // Starts the copies the frame asked for and hands over the finished ones. The engine calls it once per frame, after the frame was submitted.
     void processReads(core::JobSystem& jobs);
 
@@ -236,6 +249,7 @@ class Device final {
     void prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode);
 
     static void validateSize(int width, int height, int limit);
+    static void validateReadTarget(const RenderTarget& target);
     void validateBuffer(std::size_t size, bool data, const Buffer::Options& options) const;
     static void validateRange(const Buffer& buffer, std::size_t offset, std::size_t size, std::string_view action, bool wholeWords);
     static void validateDistances(int width, int height, std::span<const std::uint16_t> distances, int limit);

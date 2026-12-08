@@ -698,6 +698,23 @@ scene.push({
 })
 ```
 
+### graphics.readTargetLight(target)
+
+Returns a promise of the light of the render target `target` as the current frame renders it, a table with its `width`, its `height` and its `light`, a [`FloatBuffer`](collections.md#floatbuffer) of four floats a pixel, red, green, blue and alpha, with the top row first. The floats keep each channel as the format of the target stores it, so a target of `'rgba16Float'` gives colors brighter than white, negative values and values that are not numbers as they are, while `graphics.readTarget` clamps each channel to a byte. A channel that the format lacks reads as zero, and alpha as one. The GPU copies the light the same way as `graphics.readTarget`, so the promise settles a frame or more later. A target that is not valid raises `A read needs a valid render target.`, and a target whose light holds more floats than a float buffer takes raises `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.`.
+
+```lua
+local async = require('async')
+local graphics = require('haylen.graphics')
+
+local hdr = graphics.newRenderTarget(64, 64, {colors = {'rgba16Float'}})
+
+async.spawn(function()
+    local read = graphics.readTargetLight(hdr):await()
+    local center = ((32 * read.width) + 32) * 4
+    print(read.light[center + 1], read.light[center + 2], read.light[center + 3])
+end)
+```
+
 ### graphics.captureScreen()
 
 Returns a promise of an `Image` of everything the screen shows in the next frame the app renders, the interface and the debug overlay included. It reads the pixels back the same way as `graphics.readTarget`. Save the image as a PNG file with `image:encodePngAsync()` and [`storage.writeTextAsync`](storage.md).
@@ -1607,7 +1624,8 @@ These messages come from the functions and methods of the module.
 | `The image of <width> by <height> pixels has no pixels to decode.` | The header of the bytes of `graphics.decodeImage` or `graphics.decodeImageAsync` declares a side of no pixels. |
 | `The image of <count> bytes is too large to decode. An encoded image holds at most 2147483647 bytes.` | The bytes of `graphics.decodeImage` or `graphics.decodeImageAsync` are longer than a decoder reads. |
 | `The option "maxSize" of a decode is from 1 to 16384 pixels.` | The option `maxSize` of `graphics.decodeImage` or `graphics.decodeImageAsync` is out of range. |
-| `A read needs a valid render target.` | The target of `graphics.readTarget` is not valid. |
+| `A read needs a valid render target.` | The target of `graphics.readTarget` or `graphics.readTargetLight` is not valid. |
+| `The light of a render target of <width> by <height> pixels holds more floats than a float buffer takes. Read a smaller render target.` | The render target of `graphics.readTargetLight` holds more than 67108864 floats. |
 | `The area <x>, <y>, <w> by <h> is not inside the image of <w> by <h> pixels.` | The area of `image:crop` lies outside the image. |
 | `The corner and the size of an area of an image are numbers of pixels from -1073741824 to 1073741824.` | An area of `image:fill`, `image:fillGradient`, `image:blit`, `image:crop` or another method of an image is not finite or lies farther away. |
 | `An empty image has no PNG file.` | The image of `image:encodePng` has no pixels. |

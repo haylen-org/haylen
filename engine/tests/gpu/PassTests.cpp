@@ -3,9 +3,12 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
 #include "support/ContractRule.hpp"
@@ -460,17 +463,51 @@ TEST_P(GpuPassTest, OpensNoPassWhenAPassFailsToBegin) {
 // A readback copies only a region inside its render target, and hands its pixels over once.
 TEST_P(GpuPassTest, ReadsBackRegionsOfTheTargetOnce) {
     const Device::Image target = makeTarget(kSize, kSize);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readImage(target, kSize + 1, kSize); }), gpu::ContractError::Rule::Readback);
-    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readImage(target, kSize, 0); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readImage(target, kSize + 1, kSize, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device().readImage(target, kSize, 0, Device::ReadbackLayout::Rgba8); }), gpu::ContractError::Rule::Readback);
 
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::white()}}};
     device().beginPass({.colors = colors});
     device().endPass();
     device().commit();
-    const std::unique_ptr<Device::Readback> copy = device().readImage(target, kSize, kSize);
+    const std::unique_ptr<Device::Readback> copy = device().readImage(target, kSize, kSize, Device::ReadbackLayout::Rgba8);
     EXPECT_EQ(finishCopy(*copy).size(), static_cast<std::size_t>(kSize * kSize * 4));
     device().commit();
     EXPECT_FALSE(copy->poll().has_value());
+}
+
+// A readback of floats hands over the light of a float render target as the target holds it, above 1 and below 0, four floats a pixel, while a readback of bytes clamps the same pixels to the range of a byte.
+TEST_P(GpuPassTest, ReadsTheLightOfAFloatTargetAsItIs) {
+    if (!device().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float).render) {
+        GTEST_SKIP() << "The device draws into no render targets of half floats.";
+    }
+
+    const Device::Image target = makeTarget(4, 2, Device::PixelFormat::Rgba16Float);
+    const math::Color light{2.5F, -0.5F, 0.25F, 1.0F};
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = light}}};
+    device().beginPass({.colors = colors});
+    device().endPass();
+    device().commit();
+
+    const std::unique_ptr<Device::Readback> floats = device().readImage(target, 4, 2, Device::ReadbackLayout::RgbaFloat);
+    const std::vector<std::uint8_t> read = finishCopy(*floats);
+    ASSERT_EQ(read.size(), std::size_t{4 * 2 * 16});
+    std::array<float, 4 * 2 * 4> values{};
+    std::memcpy(values.data(), read.data(), read.size());
+    for (std::size_t pixel = 0; pixel < 4 * 2; ++pixel) {
+        EXPECT_EQ(values[pixel * 4], 2.5F) << pixel;
+        EXPECT_EQ(values[pixel * 4 + 1], -0.5F) << pixel;
+        EXPECT_EQ(values[pixel * 4 + 2], 0.25F) << pixel;
+        EXPECT_EQ(values[pixel * 4 + 3], 1.0F) << pixel;
+    }
+
+    const std::unique_ptr<Device::Readback> bytes = device().readImage(target, 4, 2, Device::ReadbackLayout::Rgba8);
+    const std::vector<std::uint8_t> clamped = finishCopy(*bytes);
+    ASSERT_EQ(clamped.size(), std::size_t{4 * 2 * 4});
+    EXPECT_EQ(clamped[0], 255);
+    EXPECT_EQ(clamped[1], 0);
+    EXPECT_EQ(clamped[2], 64);
+    EXPECT_EQ(clamped[3], 255);
 }
 
 // The platform waits for the display outside a pass, after the readbacks that it starts once a frame committed and the objects with contents that a frame which draws nothing makes, which some devices record into the next frame.
@@ -481,7 +518,7 @@ TEST_P(GpuPassTest, WaitsForTheDisplayOutsidePassesAfterReadbacksAndUploads) {
     EXPECT_EQ(test::ContractRule::of([&] { device().waitForDisplay(); }), gpu::ContractError::Rule::PassOrder);
     device().endPass();
     device().commit();
-    const std::unique_ptr<Device::Readback> copy = device().readImage(target, 4, 4);
+    const std::unique_ptr<Device::Readback> copy = device().readImage(target, 4, 4, Device::ReadbackLayout::Rgba8);
     device().waitForDisplay();
 
     const std::array<std::byte, 16> pixels{};

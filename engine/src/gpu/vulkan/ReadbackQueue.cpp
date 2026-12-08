@@ -41,7 +41,7 @@ std::shared_ptr<ReadbackQueue::Copy> ReadbackQueue::start(const ImageSource& sou
 
     const auto size = static_cast<VkDeviceSize>(ImageInfo::getRegionBytes(source.format, source.width, source.height));
     std::shared_ptr<Copy> copy = open(size);
-    copy->pixels = Pixels{.width = source.width, .height = source.height, .format = source.format};
+    copy->pixels = Pixels{.width = source.width, .height = source.height, .format = source.format, .pixelLayout = source.pixelLayout};
     recordImage(copy->commands, source, copy->buffer);
     submit(copy);
     return copy;
@@ -197,10 +197,10 @@ void ReadbackQueue::release(Copy& copy) const {
 
 std::vector<std::uint8_t> ReadbackQueue::convert(const std::byte* data, const Pixels& pixels) {
     const std::size_t rowBytes = ImageInfo::getRowBytes(pixels.format, pixels.width);
-    const std::size_t pixelRow = static_cast<std::size_t>(pixels.width) * 4;
+    const std::size_t pixelRow = static_cast<std::size_t>(pixels.width) * PixelConverter::getPixelBytes(pixels.pixelLayout);
     std::vector<std::uint8_t> converted(pixelRow * static_cast<std::size_t>(pixels.height));
     for (std::size_t row = 0; row < static_cast<std::size_t>(pixels.height); ++row) {
-        PixelConverter::convertRow(pixels.format, {data + row * rowBytes, rowBytes}, std::span(converted).subspan(row * pixelRow, pixelRow));
+        PixelConverter::convertRow(pixels.format, pixels.pixelLayout, {data + row * rowBytes, rowBytes}, std::span(converted).subspan(row * pixelRow, pixelRow));
     }
 
     return converted;

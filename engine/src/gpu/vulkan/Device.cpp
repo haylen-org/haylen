@@ -2490,14 +2490,14 @@ void Device::popDebugGroup() {
     vkCmdEndDebugUtilsLabelEXT(frames[frameIndex].graphics);
 }
 
-std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height) {
+std::unique_ptr<gpu::Device::Readback> Device::readImage(Image image, int width, int height, ReadbackLayout layout) {
     if (lost) {
         throw std::runtime_error("The Vulkan device stopped working, so it reads back no image.");
     }
 
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkReadback(record.description, width, height);
-    return std::make_unique<CopyReadback>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .type = record.description.type, .layout = record.restLayout, .width = width, .height = height, .format = record.description.format}));
+    return std::make_unique<CopyReadback>(readbacks.start(ReadbackQueue::ImageSource{.image = record.image, .type = record.description.type, .layout = record.restLayout, .width = width, .height = height, .format = record.description.format, .pixelLayout = layout}));
 }
 
 // The copy goes to the queue after the frames that the device committed, so it reads what they left in the buffer.

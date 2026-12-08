@@ -43,7 +43,7 @@ class VulkanDeviceTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::vector<std::uint8_t> read(gpu::Device::Image image) {
-        const std::unique_ptr<gpu::Device::Readback> copy = device->readImage(image, kSize, kSize);
+        const std::unique_ptr<gpu::Device::Readback> copy = device->readImage(image, kSize, kSize, gpu::Device::ReadbackLayout::Rgba8);
         const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
         while (std::chrono::steady_clock::now() < deadline) {
             if (std::optional<std::vector<std::uint8_t>> pixels = copy->poll()) {

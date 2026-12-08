@@ -9,7 +9,7 @@
 
 namespace haylen::gpu::d3d12 {
 
-ImageReadback::ImageReadback(ReadbackCopy copy, UINT pitch, Device::PixelFormat pixelFormat, int imageWidth, int imageHeight) : readback(std::move(copy)), rowPitch(pitch), format(pixelFormat), width(imageWidth), height(imageHeight) {}
+ImageReadback::ImageReadback(ReadbackCopy copy, UINT pitch, Device::PixelFormat pixelFormat, Device::ReadbackLayout pixelLayout, int imageWidth, int imageHeight) : readback(std::move(copy)), rowPitch(pitch), format(pixelFormat), layout(pixelLayout), width(imageWidth), height(imageHeight) {}
 
 std::optional<std::vector<std::uint8_t>> ImageReadback::poll() {
     if (delivered) {
@@ -22,11 +22,11 @@ std::optional<std::vector<std::uint8_t>> ImageReadback::poll() {
     }
 
     const std::size_t rowBytes = ImageInfo::getRowBytes(format, width);
-    const std::size_t pixelRow = static_cast<std::size_t>(width) * 4;
+    const std::size_t pixelRow = static_cast<std::size_t>(width) * PixelConverter::getPixelBytes(layout);
     std::vector<std::uint8_t> pixels(pixelRow * static_cast<std::size_t>(height));
     for (int row = 0; row < height; ++row) {
         const std::span<const std::byte> source = mapped->subspan(static_cast<std::size_t>(row) * rowPitch, rowBytes);
-        PixelConverter::convertRow(format, source, std::span(pixels).subspan(static_cast<std::size_t>(row) * pixelRow, pixelRow));
+        PixelConverter::convertRow(format, layout, source, std::span(pixels).subspan(static_cast<std::size_t>(row) * pixelRow, pixelRow));
     }
 
     readback.unmap();

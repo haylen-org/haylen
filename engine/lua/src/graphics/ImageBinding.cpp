@@ -12,7 +12,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/FloatBufferBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/FloatBuffer.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ImagePalette.hpp"
@@ -333,6 +335,21 @@ int ImageBinding::readTarget(lua_State* L) {
     return 1;
 }
 
+// The light reaches Lua as a float buffer, so a target whose light holds more floats than a buffer takes refuses the read at once.
+int ImageBinding::readTargetLight(lua_State* L) {
+    const haylen::graphics::RenderTarget target = lua::Userdata::check<haylen::graphics::RenderTarget>(L, 1);
+    const std::size_t values = static_cast<std::size_t>(target.getWidth()) * static_cast<std::size_t>(target.getHeight()) * 4;
+    if (values > haylen::core::FloatBuffer::kMaxSize) {
+        throw std::invalid_argument("The light of a render target of " + std::to_string(target.getWidth()) + " by " + std::to_string(target.getHeight()) + " pixels holds more floats than a float buffer takes. Read a smaller render target.");
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    engine.getGraphics().readTargetLight(target, settleLight(promise));
+    varn::async::Promise::push(L, promise);
+    return 1;
+}
+
 int ImageBinding::captureScreen(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
@@ -353,6 +370,31 @@ haylen::graphics::Device::ReadCallback ImageBinding::settle(const std::shared_pt
         promise->resolveCustom([shared](lua_State* state) { lua::Userdata::emplace<haylen::graphics::Image>(state, shared); });
     };
     // clang-format on
+}
+
+haylen::graphics::Device::LightReadCallback ImageBinding::settleLight(const std::shared_ptr<varn::async::Promise>& promise) {
+    // clang-format off
+    return [promise](std::optional<haylen::graphics::Device::TargetLight> light, const std::string& error) {
+        if (!light) {
+            promise->reject(error);
+            return;
+        }
+
+        auto values = std::make_shared<haylen::core::FloatBuffer>(light->values.size());
+        values->set(0, light->values);
+        promise->resolveCustom([values, width = light->width, height = light->height](lua_State* state) { pushLight(state, width, height, values); });
+    };
+    // clang-format on
+}
+
+void ImageBinding::pushLight(lua_State* L, int width, int height, const std::shared_ptr<haylen::core::FloatBuffer>& light) {
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, width);
+    lua_setfield(L, -2, "width");
+    lua::Stack::push(L, height);
+    lua_setfield(L, -2, "height");
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, light);
+    lua_setfield(L, -2, "light");
 }
 
 int ImageBinding::palette(lua_State* L) {
