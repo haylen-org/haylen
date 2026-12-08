@@ -6,6 +6,8 @@ local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
 local Drive = require('drive')
+local Guidance = require('guidance')
+local Map = require('map')
 
 local Tour = {}
 
@@ -38,6 +40,75 @@ function Tour.checkRoutes()
     end
     assert(drive.arrived and drive.speed == 0, 'The car should stop at the destination.')
     assert(math.abs(drive.consumption) < math.huge, 'The energy chart must stay finite on arrival.')
+end
+
+function Tour.recordingCar()
+    local car = {calls = {}, listeners = {}}
+    function car.available() return true end
+    function car.setTrips(trips) car.calls[#car.calls + 1] = {name = 'setTrips', trips = trips} end
+    function car.startGuidance(guidance) car.calls[#car.calls + 1] = {name = 'startGuidance', guidance = guidance} end
+    function car.updateGuidance(progress) car.calls[#car.calls + 1] = {name = 'updateGuidance', progress = progress} end
+    function car.endGuidance(arrived) car.calls[#car.calls + 1] = {name = 'endGuidance', arrived = arrived} end
+    function car.onTripStarted(listener) car.listeners.tripStarted = listener end
+    function car.onZoom(listener) car.listeners.zoom = listener end
+    function car.onGuidanceEnded(listener) car.listeners.guidanceEnded = listener end
+    return car
+end
+
+function Tour.checkGuidance(cockpit)
+    local drive = Drive.new()
+    local trip = Guidance.trip(drive, 1)
+    assert(trip.id == 1 and trip.name == 'Downtown' and trip.distance == 12000, 'The trip must cover the whole route.')
+    assert(trip.summary == 'Via Nations Avenue and Lake Drive' and trip.details == '4 turns')
+    assert(math.abs(trip.seconds - drive:minutesToDestination() * 60) < 60, 'The trip time must match the time of the panel.')
+    assert(trip.latitude > 0 and trip.longitude < 0, 'Downtown lies north of the start and a little to its west.')
+
+    local maneuvers = Guidance.maneuvers(drive, 1)
+    assert(#maneuvers == 5, 'Every turn and the arrival must be a maneuver.')
+    local first, second, last = maneuvers[1], maneuvers[2], maneuvers[5]
+    assert(first.kind == 'right' and first.instruction == 'Turn right onto Lake Drive' and first.distance == 800)
+    assert(first.lanes[3].highlighted == 90 and first.lanes[3].preferred and not first.lanes[1].preferred)
+    assert(second.kind == 'left' and second.road == 'Horizon Avenue' and second.lanes[1].highlighted == -90)
+    assert(last.kind == 'arrive' and last.instruction == 'Arrive at Downtown' and last.distance == 3200 and not last.lanes)
+
+    drive:advance(810)
+    local progress = Guidance.progress(drive)
+    assert(progress.maneuver == 2 and progress.distance == 2790 and progress.tripDistance == 11190)
+
+    drive = Drive.new()
+    local map = {zoom = 1}
+    function map:changeZoom(delta) self.zoom = self.zoom * delta end
+    local car = Tour.recordingCar()
+    local guidance = Guidance.new(cockpit, drive, map, car)
+    assert(#car.calls == 1 and #car.calls[1].trips == #Drive.routes, 'The car display must receive every trip and no guidance yet.')
+    guidance:update(0.1)
+    assert(#car.calls == 1, 'The route of the start must not start a guidance.')
+
+    car.listeners.tripStarted({trip = 2})
+    guidance:update(0.1)
+    local started, updated = car.calls[2], car.calls[3]
+    assert(started.name == 'startGuidance' and started.guidance.trip == 2 and #started.guidance.maneuvers == 4)
+    assert(updated.name == 'updateGuidance' and updated.progress.maneuver == 1 and drive.routeIndex == 2)
+    guidance:update(0.5)
+    assert(#car.calls == 3, 'The progress must wait for its interval.')
+    guidance:update(0.6)
+    assert(#car.calls == 4, 'The progress must follow every interval.')
+    drive:advance(drive:distanceToTurn())
+    guidance:update(0.01)
+    assert(#car.calls == 5 and car.calls[5].progress.maneuver == 2, 'A new maneuver must reach the car display at once.')
+
+    car.listeners.zoom({direction = 'in'})
+    assert(math.abs(map.zoom - Map.zoomStep) < 1e-9, 'The zoom of the car display must zoom the map.')
+    car.listeners.guidanceEnded({})
+    guidance:update(2)
+    assert(#car.calls == 5, 'An ended guidance must send nothing.')
+
+    drive:startRoute(3)
+    guidance:update(0.1)
+    drive:advance(drive:distanceToDestination())
+    guidance:update(0.1)
+    local ended = car.calls[#car.calls]
+    assert(car.calls[6].guidance.trip == 3 and ended.name == 'endGuidance' and ended.arrived, 'The arrival must end the guidance.')
 end
 
 function Tour.waitFor(check, message)
@@ -150,6 +221,7 @@ function Tour.start(cockpit)
         local enabled = accessibility.treeEnabled()
         accessibility.setTreeEnabled(true)
         Tour.checkRoutes()
+        Tour.checkGuidance(cockpit)
         Tour.checkControls(cockpit)
         log.info('Dashboard tour verified driving, map and climate.')
         Tour.checkMedia(cockpit)

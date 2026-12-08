@@ -2,6 +2,7 @@ local graphics2d = require('haylen.graphics2d')
 local ui = require('haylen.ui')
 
 local Console = require('console')
+local Map = require('map')
 local Style = require('style')
 local Text = require('text')
 
@@ -106,8 +107,8 @@ function Controls:build(layout)
     local mapX, mapY = nav.x + nav.width - 66, nav.y + 149
     local mapActions = {
         {id = 'search', label = 'Choose destination', run = function() self:select('navigation') end},
-        {id = 'plus', label = 'Zoom in', run = function() self.map:changeZoom(1.3) end},
-        {id = 'minus', label = 'Zoom out', run = function() self.map:changeZoom(1 / 1.3) end},
+        {id = 'plus', label = 'Zoom in', run = function() self.map:changeZoom(Map.zoomStep) end},
+        {id = 'minus', label = 'Zoom out', run = function() self.map:changeZoom(1 / Map.zoomStep) end},
         {id = 'compass', label = 'Change map orientation', run = function()
             self.map.northUp = not self.map.northUp
             self.gui:set('map-compass', {accessibilityHint = self.map.northUp and 'North up' or 'Heading up'})
