@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | renderer3d, one spot Linux machine | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d and world3d, two spot Linux machines | US$47.60 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08 10:52 UTC, at the launch of renderer3d
+Last updated: 2026-12-08, at the launch of world3d
 
 ## 🏃 Running Now
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-08 10:52 UTC, at the launch of renderer3d
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | renderer3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1 | 2026-12-08 10:52 | A terminating timer 240 minutes after the start, extended for each chunk of work | The build and test round of the 3D renderer block: clang, Vulkan and OpenGL, WebGPU and WebGL2, the test project, GCC and both sanitizers | About US$0.60 | Running |
+| 🟢 | world3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 10 hours after the start | The build and test round of the world 3D block, with the surface contract, instancing, terrain, vegetation, water, particles, trails, fracture and the state of physics, then each commit alone | About US$0.30 | Running |
 
 ### 🟣 Scaleway
 
