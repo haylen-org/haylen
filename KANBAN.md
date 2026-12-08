@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (377 tasks) | DOING (51 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (53 tasks) | DONE (114 tasks, 30 days) |
+| TODO (378 tasks) | DOING (51 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (53 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -122,6 +122,7 @@
 | **[KB-585 · Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binári…](#kb-585)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o…](#kb-586)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o…](#kb-588)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
+| **[KB-604 · Builds do Windows com o MSVC em outro idioma guardam as dependências dos headers](#kb-604)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -16777,6 +16778,28 @@ Etapa: renderizador 3D, base do KB-589 e do KB-596. Hoje a linguagem de shader d
 
 - None
 
+### KB-604
+
+- **Title:** Builds do Windows com o MSVC em outro idioma guardam as dependências dos headers
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+
+#### Description
+
+No notebook Windows do dono, o MSVC em português escreve a linha das dependências dos headers (`/showIncludes`) numa codificação diferente do prefixo que o Ninja procura. Por isso o Ninja não guarda nenhuma dependência de header, e um build incremental liga objetos velhos depois que um header muda. Isso atinge todo desenvolvedor Windows com o MSVC num idioma que não é o inglês, nos builds do SDK, do engine e dos apps. A correção trata a causa: o prefixo e a codificação que o CMake e o Ninja usam batem com a saída do MSVC instalado, seja qual for o idioma, do jeito que a Microsoft documenta. Não vale apagar a pasta do build nem forçar builds completos.
+
+#### Acceptance criteria
+
+- [ ] Um build incremental com o MSVC em português recompila os objetos que incluem um header alterado.
+- [ ] Um teste da ferramenta confere o prefixo das dependências com uma saída localizada do MSVC.
+- [ ] A página do build documenta o comportamento com o MSVC em outros idiomas.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -16799,7 +16822,7 @@ Etapa: renderizador 3D, base do KB-589 e do KB-596. Hoje a linguagem de shader d
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-604. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-605. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
