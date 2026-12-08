@@ -148,6 +148,11 @@ void Scroll::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
     child->arrange(layout, place(context, *child, size, contentBox));
 }
 
+GestureInterest Scroll::getGestureInterest(const PointerEvent&) const {
+    const bool scrolls = scroller.getMaximum() > 0.0;
+    return {.scrollsHorizontally = horizontal && scrolls, .scrollsVertically = !horizontal && scrolls, .gliding = scroller.isGliding()};
+}
+
 void Scroll::render(Context& context, const math::Rect& bounds) {
     // ImGui gives a child without a width or a height the rest of its window, so an empty scroll draws nothing instead.
     if (bounds.isEmpty()) {
@@ -233,7 +238,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
                 ScrollFade::end(context);
             }
 
-            Context::popClip();
+            context.popClip();
             ImGui::SetCursorScreenPos(start);
             const math::Vec2 extent = math::Vec2::max(arranged.getMax() + math::Vec2{0.0F, cover}, contentBox.getMax()) - getLayoutBounds().inset(getStylePadding()).getMin();
             ImGui::Dummy(ImGuiConverter::toImVec2(extent));

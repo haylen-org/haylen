@@ -899,9 +899,6 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     std::swap(blockedPrevious, blocked);
     blocked.clear();
     touchControls.clear();
-    std::swap(heldFingersPrevious, heldFingers);
-    heldFingers.clear();
-    mouseHeldPrevious = std::exchange(mouseHeld, false);
     requestedCursor.reset();
     frameTextures.clear();
     player.beginFrame();
@@ -1119,15 +1116,6 @@ void Backend::addTouchControl(const math::Rect& area) {
     touchControls.push_back(math::Rect::fromMinMax(toDesign(area.getMin()), toDesign(area.getMax())));
 }
 
-void Backend::holdFinger(std::uint64_t id) {
-    heldFingers.push_back(id);
-}
-
-// A finger held in the last frame counts too, since the control that holds it may draw after the one that asks in this frame.
-bool Backend::isFingerHeld(std::uint64_t id) const noexcept {
-    return std::ranges::find(heldFingers, id) != heldFingers.end() || std::ranges::find(heldFingersPrevious, id) != heldFingersPrevious.end();
-}
-
 bool Backend::isSettling() const {
     const ImGuiContext& state = *imguiContext;
     if (!state.InputEventsQueue.empty() || !heldMouse.empty() || state.NavMoveSubmitted || state.NavMoveScoringItems || state.NavInitRequest) {
@@ -1143,10 +1131,6 @@ bool Backend::isSettling() const {
 }
 
 bool Backend::isUsingPointer() const {
-    if (mouseHeld || mouseHeldPrevious) {
-        return true;
-    }
-
     const ImGuiContext& state = *imguiContext;
     if (!state.IO.WantCaptureMouse) {
         return false;
@@ -1165,10 +1149,6 @@ bool Backend::isUsingPointer() const {
 
 // The router asks between frames of ImGui, where the windows that are active and the areas that the components took are those of the last frame, which is what the person saw. The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through.
 bool Backend::coversPoint(math::Vec2 point) const {
-    if (mouseHeld || mouseHeldPrevious) {
-        return true;
-    }
-
     const ImVec2 place{point.x, point.y};
     const ImGuiWindow* hovered = nullptr;
     for (int index = imguiContext->Windows.Size - 1; index >= 0; --index) {

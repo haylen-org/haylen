@@ -5,6 +5,7 @@
 #include <charconv>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -45,6 +46,9 @@
 #include "haylen/ui/MountLink.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/ScriptedScene.hpp"
@@ -672,6 +676,24 @@ int UiBinding::guiBounds(lua_State* L) {
     return 1;
 }
 
+// Returns the topmost node at a point in design units that takes the pointer as the GUI drew it in its last frame, as `{id = "save", kind = "button"}`, or `nil` where every node lets the point through.
+int UiBinding::guiHitTest(lua_State* L) {
+    const haylen::ui::Gui& self = checkGui(L);
+    const haylen::math::Vec2 point{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
+    const haylen::ui::Component* node = self.hitTest(getPlugin(L).getContext().toUi(point));
+    if (node == nullptr) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, std::string_view(node->getId()));
+    lua_setfield(L, -2, "id");
+    lua::Stack::push(L, std::string_view(node->getKindDescriptor().getName()));
+    lua_setfield(L, -2, "kind");
+    return 1;
+}
+
 // The states of a node as it last drew, as a set of their names, such as `{hovered = true, focused = true}`.
 int UiBinding::guiStates(lua_State* L) {
     const std::string_view id = lua::Stack::read<std::string_view>(L, 2);
@@ -1270,6 +1292,41 @@ int UiBinding::usingPointer(lua_State* L) {
     return 1;
 }
 
+// Returns how the gesture arenas of the last pointers on the GUIs ended, the oldest first, each as `{pointer, device, reason, time}` with the `gesture` that won and the `id` and `kind` of its node, which are absent when no gesture won.
+int UiBinding::gestureDecisions(lua_State* L) {
+    const std::span<const haylen::ui::GuiLayer::Decision> decisions = getPlugin(L).getGuiLayer().getDecisions();
+    lua_createtable(L, static_cast<int>(decisions.size()), 0);
+    lua_Integer index = 0;
+    for (const haylen::ui::GuiLayer::Decision& decision : decisions) {
+        lua_createtable(L, 0, 7);
+        lua_pushinteger(L, static_cast<lua_Integer>(decision.arena.pointer));
+        lua_setfield(L, -2, "pointer");
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::PointerEvent::Device>::name(decision.arena.device));
+        lua_setfield(L, -2, "device");
+        lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::GestureArena::Reason>::name(decision.arena.reason));
+        lua_setfield(L, -2, "reason");
+        lua::Stack::push(L, decision.time);
+        lua_setfield(L, -2, "time");
+        if (decision.arena.winner) {
+            lua::Stack::push(L, haylen::core::EnumNames<haylen::ui::GestureArena::Gesture>::name(decision.arena.gesture));
+            lua_setfield(L, -2, "gesture");
+        }
+
+        const std::shared_ptr<haylen::ui::Gui> gui = decision.gui.lock();
+        const haylen::ui::Component* node = gui ? gui->findNode(decision.node) : nullptr;
+        if (node != nullptr) {
+            lua::Stack::push(L, std::string_view(node->getId()));
+            lua_setfield(L, -2, "id");
+            lua::Stack::push(L, std::string_view(node->getKindDescriptor().getName()));
+            lua_setfield(L, -2, "kind");
+        }
+
+        lua_rawseti(L, -2, ++index);
+    }
+
+    return 1;
+}
+
 int UiBinding::usingKeyboard(lua_State* L) {
     lua::Stack::push(L, getPlugin(L).isUsingKeyboard());
     return 1;
@@ -1463,6 +1520,7 @@ int UiBinding::open(lua_State* L) {
         {"removeImage", &lua::Binding::native<&removeImage>},
         {"addFont", &lua::Binding::native<&addFont>},
         {"usingPointer", &lua::Binding::native<&usingPointer>},
+        {"gestureDecisions", &lua::Binding::native<&gestureDecisions>},
         {"usingKeyboard", &lua::Binding::native<&usingKeyboard>},
         {"focused", &lua::Binding::native<&focused>},
         {"focusOwner", &lua::Binding::native<&focusOwner>},
@@ -1510,6 +1568,7 @@ void UiBinding::install(lua_State* L) {
         .function("get", &lua::Binding::native<&guiGet>)
         .function("has", &lua::Binding::native<&guiHas>)
         .function("bounds", &lua::Binding::native<&guiBounds>)
+        .function("hitTest", &lua::Binding::native<&guiHitTest>)
         .function("states", &lua::Binding::native<&guiStates>)
         .function("command", &lua::Binding::native<&guiCommand>)
         .function("removeHandler", &lua::Binding::native<&guiRemoveHandler>)

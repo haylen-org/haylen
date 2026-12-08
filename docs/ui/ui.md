@@ -881,7 +881,7 @@ The keyboard and gamepads drive both the interface and the game, so the focus de
 
 ### Layers and the input router
 
-The interface is a stack of layers, and the input of the player reaches them through one router. The GUIs of the app make one layer in the middle of the stack. The debug windows of the engine make the layer on top. A plugin adds layers of its own above or below the GUIs, such as a drawing canvas under the menus or a tool panel over them.
+The interface is a stack of layers, and the input of the player reaches them through one router. The GUIs of the app make two layers in the middle of the stack, as [hit tests and gestures](#hit-tests-and-gestures) explains. The debug windows of the engine make the layer on top. A plugin adds layers of its own above or below the GUIs, such as a drawing canvas under the menus or a tool panel over them.
 
 The router hears every event of the window as it arrives and keeps it until the next frame. At the start of the frame, before the scenes update, it hands the events to the layers from the top down:
 
@@ -892,6 +892,22 @@ The router hears every event of the window as it arrives and keeps it until the 
 The GUIs take what lands on a control, a card, a panel or an open popup, and let empty space through, as [the pointer](#the-pointer) explains. So a layer under the GUIs hears what lands between the controls, and a layer over them takes what it covers before any control sees it. The functions `ui.usingPointer()` and `ui.usingKeyboard()` answer for the whole stack.
 
 Layers are a C++ extension point, as [layers of the UI](../core/architecture.md#layers-of-the-ui) in the architecture guide describes.
+
+### Hit tests and gestures
+
+The GUIs of the app make two layers: the layer of the GUIs, which hit tests the nodes as each GUI drew them in its last frame, and under it the layer of Dear ImGui, whose items the controls press. A pointer that goes down on a GUI opens a gesture arena, where the tap of a control, a long press, a drag and the scroll of the areas around it compete for the pointer. So a drag that starts on a button scrolls its list, a finger on a list that glides stops it without pressing anything, and a second finger cancels the presses of the first. A touch control claims its finger at once, so the finger stays with it until it lifts. Set `pointer = 'none'` on a node to let the pointer through it, and call `gui:hitTest(x, y)` to ask which node lies at a point. The [pointer and gestures guide](pointer.md) explains each rule.
+
+```lua
+local ui = require('haylen.ui')
+
+local hud = ui.mount(ui.stack{
+    ui.image{image = 'ui/vignette.png', pointer = 'none'},
+    ui.button{id = 'pause', text = 'Pause', align = 'end'},
+}, {placement = 'screen'})
+
+local node = hud:hitTest(960, 540)
+print(node and node.id or 'The game hears the pointer here.')
+```
 
 ### TV remotes
 

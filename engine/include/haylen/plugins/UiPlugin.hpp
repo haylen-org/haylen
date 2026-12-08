@@ -47,6 +47,7 @@ struct SceneView;
 
 namespace haylen::ui {
 class DebugLayer;
+class GuiLayer;
 class ImGuiLayer;
 class ImageLibrary;
 class MessageView;
@@ -115,6 +116,9 @@ class UiPlugin final : public core::Plugin {
 
     // The layer of the debug tools, whose windows begin between its calls.
     [[nodiscard]] ui::DebugLayer& getDebugLayer();
+
+    // The layer of the GUIs of the app, which hit tests them and runs the gesture arenas of their pointers.
+    [[nodiscard]] const ui::GuiLayer& getGuiLayer() const;
     [[nodiscard]] ui::ImageLibrary& getImages();
     [[nodiscard]] ui::FocusNavigator& getFocus() noexcept {
         return focus;
@@ -368,6 +372,7 @@ class UiPlugin final : public core::Plugin {
     ui::LayerStack layers;
     ui::InputRouter router{layers};
     std::shared_ptr<ui::ImGuiLayer> imguiLayer;
+    std::shared_ptr<ui::GuiLayer> guiLayer;
     std::shared_ptr<ui::DebugLayer> debugLayer;
 
     // The backend of the ImGui layer, while the plugin runs.

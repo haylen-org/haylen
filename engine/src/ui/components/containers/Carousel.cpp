@@ -165,7 +165,7 @@ void Carousel::drawPages(Context& context, const math::Rect& area) {
         context.getFocus().suspendTargets(outside);
     }
 
-    Context::popClip();
+    context.popClip();
 }
 
 std::size_t Carousel::countPages() const {

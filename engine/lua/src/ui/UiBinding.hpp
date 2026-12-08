@@ -88,6 +88,7 @@ class UiBinding final {
     static int guiRemoveHandler(lua_State* L);
     static int guiGet(lua_State* L);
     static int guiBounds(lua_State* L);
+    static int guiHitTest(lua_State* L);
     static int guiStates(lua_State* L);
     static int guiHas(lua_State* L);
     static int guiCommand(lua_State* L);
@@ -135,6 +136,7 @@ class UiBinding final {
     static int onEvent(lua_State* L);
     static int addFont(lua_State* L);
     static int usingPointer(lua_State* L);
+    static int gestureDecisions(lua_State* L);
     static int usingKeyboard(lua_State* L);
     static int focused(lua_State* L);
     static int focusOwner(lua_State* L);

@@ -348,7 +348,7 @@ void Linear::drawClipped(Context& context, const math::Rect& clip) {
     drawChildren(context);
 
     if (clipped) {
-        Context::popClip();
+        context.popClip();
     }
 }
 

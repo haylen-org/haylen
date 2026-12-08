@@ -21,6 +21,7 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
+#include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "ui/ScrollArbiter.hpp"
 
@@ -477,6 +478,7 @@ void Context::releaseControls(input::VirtualInput& controls) {
 
 void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
+    ignoringPointer = 0;
     frameTextCount = 0;
     frameCodePointCount = 0;
     frameDrawListCount = 0;
@@ -530,11 +532,15 @@ const NodeEvent::Cell& Context::describeCell(const Component& component, bool no
 }
 
 void Context::blockPointer(const math::Rect& area) {
-    backend.blockPointer(area);
+    if (ignoringPointer == 0) {
+        backend.blockPointer(area);
+    }
 }
 
 void Context::takePointer(const math::Rect& area) {
-    backend.takePointer(area);
+    if (ignoringPointer == 0) {
+        backend.takePointer(area);
+    }
 }
 
 void Context::beginPointerLayer(const void* layer) {
@@ -557,18 +563,6 @@ void Context::popTranslation() {
 
 void Context::addTouchControl(const math::Rect& area) {
     backend.addTouchControl(area);
-}
-
-void Context::holdFinger(std::uint64_t id) {
-    backend.holdFinger(id);
-}
-
-bool Context::isFingerHeld(std::uint64_t id) const noexcept {
-    return backend.isFingerHeld(id);
-}
-
-void Context::holdMouse() noexcept {
-    backend.holdMouse();
 }
 
 void Context::pushEnclosure(const math::Rect& bounds, float radius) {
@@ -698,10 +692,16 @@ std::optional<math::Rect> Context::getClip() const {
 void Context::pushClip(const math::Rect& bounds) const {
     const math::Rect clip = getWindowReshape().apply(bounds);
     ImGui::PushClipRect(ImGuiConverter::toImVec2(clip.getMin()), ImGuiConverter::toImVec2(clip.getMax()), true);
+    if (displayList != nullptr) {
+        displayList->pushClip(bounds);
+    }
 }
 
-void Context::popClip() {
+void Context::popClip() const {
     ImGui::PopClipRect();
+    if (displayList != nullptr) {
+        displayList->popClip();
+    }
 }
 
 // Nodes drawn in a new frame start from the writing of the whole UI, even when a failed script left some pushed.

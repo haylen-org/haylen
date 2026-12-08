@@ -31,6 +31,12 @@ class Scroll final : public Component {
     }
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
+    // The area keeps the pointer from what lies under it, and a finger drags its content along its axis while its content is longer than the area.
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Block;
+    }
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
   protected:
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;

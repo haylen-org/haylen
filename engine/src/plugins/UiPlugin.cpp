@@ -56,6 +56,7 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/BorderSide.hpp"
 #include "haylen/ui/style/BoxStyle.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -122,8 +123,10 @@ void UiPlugin::start(core::Engine& engine) {
     imguiLayer = std::make_shared<ui::ImGuiLayer>(engine.getGraphics(), engine.getWindow(), engine.getSystem(), core::EmbeddedFiles::getDefaultFont(), core::EmbeddedFiles::getMonospaceFont());
     imguiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     backend = &imguiLayer->getBackend();
+    guiLayer = std::make_shared<ui::GuiLayer>(*imguiLayer);
     debugLayer = std::make_shared<ui::DebugLayer>(*imguiLayer);
     layers.add(imguiLayer);
+    layers.add(guiLayer);
     layers.add(debugLayer);
     router.setMapping(&engine.getViewport(), backend->getOrigin(), backend->getScale());
 
@@ -222,6 +225,7 @@ void UiPlugin::stop(core::Engine& engine) {
     router.reset();
     layers.clear();
     debugLayer.reset();
+    guiLayer.reset();
     backend = nullptr;
     imguiLayer.reset();
     engine.getAppTextField().setTakenOver(false);
@@ -246,8 +250,8 @@ void UiPlugin::addLayer(std::shared_ptr<ui::Layer> layer, core::Lifetime lifetim
 }
 
 bool UiPlugin::removeLayer(const ui::Layer& layer) {
-    if (&layer == imguiLayer.get()) {
-        throw std::invalid_argument("The layer of the GUIs of the app stays in the layer stack while the UI runs.");
+    if (&layer == imguiLayer.get() || &layer == guiLayer.get()) {
+        throw std::invalid_argument("The layers of the GUIs of the app stay in the layer stack while the UI runs.");
     }
 
     if (&layer == debugLayer.get()) {
@@ -260,6 +264,14 @@ bool UiPlugin::removeLayer(const ui::Layer& layer) {
     }
 
     return removed;
+}
+
+const ui::GuiLayer& UiPlugin::getGuiLayer() const {
+    if (!guiLayer) {
+        throw std::logic_error("The UI plugin has not started.");
+    }
+
+    return *guiLayer;
 }
 
 ui::DebugLayer& UiPlugin::getDebugLayer() {
@@ -278,6 +290,7 @@ void UiPlugin::event(const platform::Event& input) {
 void UiPlugin::handleInput(core::Engine&, const core::Plugin::StageContext&) {
     layers.removeEnded();
     router.handleQueued();
+    guiLayer->advance(elapsed);
 }
 
 ui::Navigation& UiPlugin::getNavigation() {
@@ -337,6 +350,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);
 
+    guiLayer->configure(backend->getPointsPerUnit(), getTheme().getMetric(ui::Theme::Metric::LongPressDuration));
     if (backend->getPointsPerUnit() != styledPoints) {
         styledPoints = backend->getPointsPerUnit();
         getTheme().applyTo(ImGui::GetStyle(), styledPoints);
@@ -493,6 +507,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     if (!drawBegun) {
         drawBegun = true;
         shownGuis.clear();
+        guiLayer->beginShowing();
         waitingGuis.clear();
         prepareGuis();
         focus.beginDraw();
@@ -756,6 +771,7 @@ void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& l
     }
 
     shownGuis.push_back(entry.gui.get());
+    guiLayer->show(entry.gui, clip, still);
 }
 
 bool UiPlugin::isComplete(const ui::Gui& gui) const {
@@ -874,6 +890,7 @@ void UiPlugin::drawCurrent(core::Engine& engine, const core::SceneView& view) {
 
     ImGui::End();
     focus.endDraw();
+    guiLayer->endShowing(context->getFrame());
     currentDrawn = true;
 
     if (safeAreaVisible) {

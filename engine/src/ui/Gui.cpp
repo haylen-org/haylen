@@ -1,8 +1,10 @@
 #include "haylen/ui/Gui.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -38,6 +40,26 @@ class Gui::EventScope final {
 
   private:
     Context& context;
+};
+
+// Records the nodes of the GUI into its display list while it lives, and gives the context back the list it recorded into before.
+class Gui::RecordingScope final {
+  public:
+    RecordingScope(Context& drawing, DisplayList& list) : context(drawing), outer(drawing.getDisplayList()) {
+        list.begin();
+        context.setDisplayList(&list);
+    }
+
+    ~RecordingScope() {
+        context.setDisplayList(outer);
+    }
+
+    RecordingScope(const RecordingScope&) = delete;
+    RecordingScope& operator=(const RecordingScope&) = delete;
+
+  private:
+    Context& context;
+    DisplayList* outer;
 };
 
 // Marks the GUI as preparing while it lives, also when a binder fails.
@@ -469,6 +491,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
 
     clearChanges();
     const EventScope scope(context, events);
+    const RecordingScope recording(context, displayList);
     context.getFocus().beginGui(*this);
     motions->advance(context);
 
@@ -625,6 +648,7 @@ void Gui::skip(Context& context) {
     }
 
     const EventScope scope(context, events);
+    displayList.clear();
     root->noticeStoppedDrawing(context);
 }
 
@@ -652,6 +676,19 @@ void Gui::shareFrom(Component& node, const math::Rect& source, float share) {
 
 void Gui::setSharedHidden(Component& node, bool hidden) {
     motions->setHidden(node, hidden);
+}
+
+// A node that belongs to no GUI, such as a node of a collection cell, answers as the nearest node around it that does.
+Component* Gui::hitTest(math::Vec2 point) const noexcept {
+    const std::optional<std::size_t> hit = displayList.hitTest(point);
+    const std::span<const DisplayList::Entry> entries = displayList.getEntries();
+    for (std::int32_t index = hit ? static_cast<std::int32_t>(*hit) : DisplayList::kNone; index != DisplayList::kNone; index = entries[static_cast<std::size_t>(index)].parent) {
+        if (Component* node = nodes.find(entries[static_cast<std::size_t>(index)].node)) {
+            return node;
+        }
+    }
+
+    return nullptr;
 }
 
 const EventQueue& Gui::takeEvents() {

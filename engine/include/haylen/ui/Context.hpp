@@ -63,6 +63,7 @@ class Collection;
 class CollectionCell;
 class Component;
 class ComponentRegistry;
+class DisplayList;
 class FocusNavigator;
 
 // Everything a component reads while it measures and draws, so no component reaches a global or another component.
@@ -435,8 +436,25 @@ class Context final {
         queue.push(getRedirectId(), event, &cell);
     }
 
+    // A node keeps the pointer from the app or from the GUIs under it over an area, unless it draws inside a node that lets the pointer through.
     void blockPointer(const math::Rect& area);
     void takePointer(const math::Rect& area);
+
+    // A node whose `pointer` is `none` draws itself and the nodes inside it between these calls, so the areas they block or take keep no pointer.
+    void beginIgnoringPointer() noexcept {
+        ++ignoringPointer;
+    }
+    void endIgnoringPointer() noexcept {
+        --ignoringPointer;
+    }
+
+    // The display list of the GUI being drawn, which the nodes enter as they draw, or null outside the drawing of a GUI.
+    void setDisplayList(DisplayList* value) noexcept {
+        displayList = value;
+    }
+    [[nodiscard]] DisplayList* getDisplayList() const noexcept {
+        return displayList;
+    }
 
     // A node that lies over its siblings, such as one with a z-index or an absolute position, draws between these calls, so the areas it takes keep the pointer from the nodes under it, as the GUIs drawn over others do.
     void beginPointerLayer(const void* layer);
@@ -483,11 +501,8 @@ class Context final {
         return translations.back();
     }
 
-    // A touch control marks its area every frame it draws, so a finger that lands on it belongs to the touch controls until it lifts, and holds the finger or the mouse that it follows, as `Backend` describes.
+    // A touch control marks its area every frame it draws, so a finger that lands on it belongs to the touch controls until it lifts, as `Backend` describes.
     void addTouchControl(const math::Rect& area);
-    void holdFinger(std::uint64_t id);
-    [[nodiscard]] bool isFingerHeld(std::uint64_t id) const noexcept;
-    void holdMouse() noexcept;
 
     // A rounded surface pushes its area and corner radius around the drawing of the nodes inside it, so their highlights round concentric with its corners. Popups, dialogs and the other windows of their own never take the corners of a surface around them.
     void pushEnclosure(const math::Rect& bounds, float radius);
@@ -510,9 +525,9 @@ class Context final {
     // Returns the clip of the current window in the units of the nodes being drawn, which is the part of the screen where they show, or nothing while the transforms drawn in the window scale them to nothing.
     [[nodiscard]] std::optional<math::Rect> getClip() const;
 
-    // Clips what the node draws next to a rectangle in its units until `popClip`.
+    // Clips what the node draws next to a rectangle in its units until `popClip`, which the display list of the GUI being drawn records too.
     void pushClip(const math::Rect& bounds) const;
-    static void popClip();
+    void popClip() const;
 
     // The direction and language of the whole UI, which nodes change for themselves and their children by pushing their own around their measuring and drawing. The direction is left to right or right to left, and the language is a BCP 47 tag or empty.
     void setBaseWriting(text::Direction direction, std::string language);
@@ -595,6 +610,8 @@ class Context final {
     StyleKey systemConditions;
     StyleKey areaConditions;
     EventQueue* events = nullptr;
+    DisplayList* displayList = nullptr;
+    int ignoringPointer = 0;
     Component* drawingNode = nullptr;
     Collection* redirectCollection = nullptr;
     CollectionCell* redirectCell = nullptr;

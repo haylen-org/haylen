@@ -101,12 +101,13 @@ TEST_F(LayerTest, OrdersLayersAroundTheGuisAndDrawsThemFromTheBottom) {
     frames(2);
 
     const std::span<const LayerStack::Entry> stack = getUi().getLayers().getLayers();
-    ASSERT_EQ(stack.size(), 5U);
+    ASSERT_EQ(stack.size(), 6U);
     EXPECT_EQ(stack[0].layer, under);
     EXPECT_EQ(stack[1].order, Layer::kGuiOrder);
-    EXPECT_EQ(stack[2].layer, over);
-    EXPECT_EQ(stack[3].layer, later);
-    EXPECT_EQ(stack[4].order, Layer::kDebugOrder);
+    EXPECT_EQ(stack[2].order, Layer::kGuiOrder);
+    EXPECT_EQ(stack[3].layer, over);
+    EXPECT_EQ(stack[4].layer, later);
+    EXPECT_EQ(stack[5].order, Layer::kDebugOrder);
     ASSERT_GE(drawn.size(), 3U);
     EXPECT_EQ((std::vector<std::string>(drawn.end() - 3, drawn.end())), (std::vector<std::string>{"under", "over", "later"}));
 
@@ -118,7 +119,7 @@ TEST_F(LayerTest, OrdersLayersAroundTheGuisAndDrawsThemFromTheBottom) {
     // A layer leaves the stack once its owner ends.
     owner.end();
     frames();
-    EXPECT_EQ(getUi().getLayers().getLayers().size(), 2U);
+    EXPECT_EQ(getUi().getLayers().getLayers().size(), 3U);
 }
 
 TEST_F(LayerTest, ALayerAboveTheGuisTakesThePointerFromAButton) {

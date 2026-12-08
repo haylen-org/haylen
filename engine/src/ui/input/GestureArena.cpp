@@ -1,0 +1,259 @@
+#include "haylen/ui/input/GestureArena.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+
+namespace haylen::ui {
+
+void GestureArena::setPointsPerUnit(float value) noexcept {
+    if (value > 0.0F) {
+        pointsPerUnit = value;
+    }
+}
+
+GestureArena::Arena* GestureArena::find(PointerEvent::Device device, std::uint64_t pointer) noexcept {
+    const auto found = std::ranges::find_if(arenas, [device, pointer](const Arena& arena) { return arena.open && arena.device == device && arena.pointer == pointer; });
+    return found != arenas.end() ? &*found : nullptr;
+}
+
+const GestureArena::Arena* GestureArena::find(PointerEvent::Device device, std::uint64_t pointer) const noexcept {
+    const auto found = std::ranges::find_if(arenas, [device, pointer](const Arena& arena) { return arena.open && arena.device == device && arena.pointer == pointer; });
+    return found != arenas.end() ? &*found : nullptr;
+}
+
+std::optional<std::size_t> GestureArena::findAlive(const Arena& arena, std::initializer_list<Gesture> gestures) noexcept {
+    for (std::size_t index = 0; index < arena.count; ++index) {
+        if (arena.alive[index] && std::ranges::find(gestures, arena.members[index].gesture) != gestures.end()) {
+            return index;
+        }
+    }
+
+    return std::nullopt;
+}
+
+// The travel goes along the axis of an area once it reaches the slop along that axis and goes farther along it than across it.
+std::optional<std::size_t> GestureArena::findScroll(const Arena& arena, math::Vec2 travel) const noexcept {
+    const float slop = getSlop();
+    for (std::size_t index = 0; index < arena.count; ++index) {
+        const Gesture gesture = arena.members[index].gesture;
+        if (!arena.alive[index] || (gesture != Gesture::ScrollHorizontal && gesture != Gesture::ScrollVertical)) {
+            continue;
+        }
+
+        const bool horizontal = gesture == Gesture::ScrollHorizontal;
+        const float along = std::fabs(horizontal ? travel.x : travel.y);
+        const float across = std::fabs(horizontal ? travel.y : travel.x);
+        if (along >= slop && along > across) {
+            return index;
+        }
+    }
+
+    return std::nullopt;
+}
+
+bool GestureArena::isPress(Gesture gesture) noexcept {
+    return gesture == Gesture::Tap || gesture == Gesture::LongPress || gesture == Gesture::DragSource;
+}
+
+void GestureArena::cancelPresses(Arena& arena) {
+    for (std::size_t index = 0; index < arena.count; ++index) {
+        if (isPress(arena.members[index].gesture)) {
+            arena.alive[index] = false;
+        }
+    }
+
+    if (!std::ranges::any_of(std::span(arena.alive.data(), arena.count), std::identity{})) {
+        decide(arena, std::nullopt, Reason::Cancelled);
+    }
+}
+
+void GestureArena::decide(Arena& arena, std::optional<std::size_t> winner, Reason reason) {
+    arena.decided = true;
+    arena.winner = winner;
+    std::ranges::fill(arena.alive, false);
+    if (winner) {
+        arena.alive[*winner] = true;
+    }
+
+    // One call ends at most one arena of each pointer, so the decisions of a call always fit.
+    if (decisionCount == decisions.size()) {
+        return;
+    }
+
+    decisions[decisionCount++] = {.pointer = arena.pointer, .device = arena.device, .winner = winner, .gesture = winner ? arena.members[*winner].gesture : Gesture::Tap, .reason = reason};
+}
+
+// A finger shares the screen with every other finger whose arena is open and was not won by a claim, since a control that claims its finger leaves the screen to the others.
+void GestureArena::shareFingers() {
+    std::size_t sharing = 0;
+    for (const Arena& arena : arenas) {
+        const bool claimed = arena.decided && arena.winner && arena.members[*arena.winner].gesture == Gesture::Claim;
+        if (arena.open && arena.device == PointerEvent::Device::Touch && !claimed) {
+            ++sharing;
+        }
+    }
+
+    if (sharing < 2) {
+        return;
+    }
+
+    for (Arena& arena : arenas) {
+        if (arena.open && arena.device == PointerEvent::Device::Touch && !arena.decided) {
+            cancelPresses(arena);
+        }
+    }
+}
+
+void GestureArena::open(const PointerEvent& down, std::span<const Member> members) {
+    if (Arena* stale = find(down.device, down.id)) {
+        stale->open = false;
+    }
+
+    const auto free = std::ranges::find_if(arenas, [](const Arena& arena) { return !arena.open; });
+    if (free == arenas.end()) {
+        return;
+    }
+
+    // Only a finger drags the content of an area, so the areas are out of the arena of the mouse and a pen from the start, and every member keeps its place among the members the arena opened with.
+    Arena& arena = *free;
+    arena = Arena{.open = true, .pointer = down.id, .device = down.device, .start = down.position, .started = down.time};
+    const bool touch = down.device == PointerEvent::Device::Touch;
+    for (const Member& member : members.first(std::min(members.size(), kMaxMembers))) {
+        const bool scroll = member.gesture == Gesture::ScrollHorizontal || member.gesture == Gesture::ScrollVertical;
+        arena.members[arena.count] = member;
+        arena.alive[arena.count] = touch || !scroll;
+        ++arena.count;
+    }
+
+    // A control that claims the finger takes it before it shares the screen with the others, so it never cancels their presses.
+    if (const std::optional<std::size_t> claim = findAlive(arena, {Gesture::Claim})) {
+        decide(arena, claim, Reason::Claimed);
+        return;
+    }
+
+    if (touch) {
+        shareFingers();
+    }
+
+    if (arena.decided) {
+        return;
+    }
+
+    for (std::size_t index = 0; touch && index < arena.count; ++index) {
+        if (arena.alive[index] && arena.members[index].gliding) {
+            decide(arena, index, Reason::Caught);
+            return;
+        }
+    }
+
+    if (!std::ranges::any_of(std::span(arena.alive.data(), arena.count), std::identity{})) {
+        decide(arena, std::nullopt, Reason::Unwanted);
+    }
+}
+
+void GestureArena::move(const PointerEvent& event) {
+    Arena* arena = find(event.device, event.id);
+    if (arena == nullptr || arena->decided) {
+        return;
+    }
+
+    const math::Vec2 travel = event.position - arena->start;
+    const float slop = getSlop();
+    arena->travelled = arena->travelled || travel.getLengthSquared() >= slop * slop;
+    if (const std::optional<std::size_t> scroll = findScroll(*arena, travel)) {
+        decide(*arena, scroll, Reason::Slop);
+        return;
+    }
+
+    if (!arena->travelled) {
+        return;
+    }
+
+    const bool touch = arena->device == PointerEvent::Device::Touch;
+    if (const std::optional<std::size_t> source = findAlive(*arena, {Gesture::DragSource}); source && !touch) {
+        decide(*arena, source, Reason::Slop);
+        return;
+    }
+
+    // A finger that travels presses nothing, while the mouse keeps its press, so a release back over the control still taps it. Nothing that travelled is a long press.
+    for (std::size_t index = 0; index < arena->count; ++index) {
+        const Gesture gesture = arena->members[index].gesture;
+        if (gesture == Gesture::LongPress || (touch && isPress(gesture))) {
+            arena->alive[index] = false;
+        }
+    }
+
+    if (!std::ranges::any_of(std::span(arena->alive.data(), arena->count), std::identity{})) {
+        decide(*arena, std::nullopt, Reason::Cancelled);
+    }
+}
+
+void GestureArena::close(const PointerEvent& event) {
+    Arena* arena = find(event.device, event.id);
+    if (arena == nullptr) {
+        return;
+    }
+
+    if (!arena->decided && event.kind != PointerEvent::Kind::Up) {
+        decide(*arena, std::nullopt, Reason::Cancelled);
+    } else if (!arena->decided) {
+        // A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
+        const std::optional<std::size_t> scroll = findScroll(*arena, event.position - arena->start);
+        const std::optional<std::size_t> tap = findAlive(*arena, {Gesture::Tap});
+        if (scroll) {
+            decide(*arena, scroll, Reason::Slop);
+        } else {
+            decide(*arena, tap, Reason::Released);
+        }
+    }
+
+    arena->open = false;
+}
+
+void GestureArena::advance(double seconds) {
+    for (Arena& arena : arenas) {
+        if (!arena.open || arena.decided || arena.travelled || seconds - arena.started < static_cast<double>(longPressDuration)) {
+            continue;
+        }
+
+        const bool touch = arena.device == PointerEvent::Device::Touch;
+        const std::optional<std::size_t> held = touch ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
+        if (held) {
+            decide(arena, held, Reason::LongPress);
+        }
+    }
+}
+
+bool GestureArena::isUndecided(PointerEvent::Device device, std::uint64_t pointer) const noexcept {
+    const Arena* arena = find(device, pointer);
+    return arena != nullptr && !arena->decided;
+}
+
+std::optional<std::size_t> GestureArena::getWinner(PointerEvent::Device device, std::uint64_t pointer) const noexcept {
+    const Arena* arena = find(device, pointer);
+    return arena != nullptr ? arena->winner : std::nullopt;
+}
+
+bool GestureArena::isWaiting() const noexcept {
+    for (const Arena& arena : arenas) {
+        if (!arena.open || arena.decided || arena.travelled) {
+            continue;
+        }
+
+        const bool touch = arena.device == PointerEvent::Device::Touch;
+        const std::optional<std::size_t> held = touch ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
+        if (held) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void GestureArena::reset() noexcept {
+    std::ranges::fill(arenas, Arena{});
+    decisionCount = 0;
+}
+
+} // namespace haylen::ui

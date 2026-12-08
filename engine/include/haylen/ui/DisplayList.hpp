@@ -1,0 +1,75 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/NodeHandle.hpp"
+#include "haylen/ui/input/PointerCoverage.hpp"
+
+namespace haylen::ui {
+
+// The nodes that a GUI drew in its last frame, in the order it painted them, each with the rectangle it drew at in UI units, the clip that cut it, how it takes a pointer and the node it lies in. The GUI records it as it draws, into storage that the next frame reuses, so a frame that draws what the frame before it drew allocates nothing, and a hit test reads what the person saw.
+class DisplayList final {
+  public:
+    static constexpr std::int32_t kNone = -1;
+
+    // A node as it was drawn. A node with a null handle, such as the cell of a collection, takes no pointer itself, and one that ignores the pointer or is disabled passes that on to every node inside it.
+    struct Entry {
+        NodeHandle node;
+        std::int32_t parent = kNone;
+        std::int32_t clip = kNone;
+        math::Rect rect;
+        PointerCoverage coverage = PointerCoverage::Pass;
+        bool ignoresPointer = false;
+        bool enabled = true;
+    };
+
+    // What a node is drawn with as it enters the list.
+    struct Node {
+        NodeHandle handle{};
+        math::Rect rect;
+        PointerCoverage coverage = PointerCoverage::Pass;
+        bool ignoresPointer = false;
+        bool enabled = true;
+    };
+
+    // Starts the list of a frame, keeping the storage of the last one.
+    void begin() noexcept;
+
+    // A node enters before it draws what lies inside it and leaves after, so the nodes it draws in between lie in it.
+    void enter(const Node& node);
+    void leave() noexcept;
+
+    // Cuts the nodes that enter until `popClip` to a rectangle in UI units, inside the clips around it.
+    void pushClip(const math::Rect& rect);
+    void popClip() noexcept;
+
+    // Forgets every node, such as when the GUI stops drawing.
+    void clear() noexcept;
+
+    // Returns the place of the topmost node that takes a point in UI units: a node of the last frame that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
+    [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const noexcept;
+
+    // Whether a point in UI units lies inside the clips of an entry.
+    [[nodiscard]] bool isInsideClip(const Entry& entry, math::Vec2 point) const noexcept;
+
+    [[nodiscard]] std::span<const Entry> getEntries() const noexcept {
+        return entries;
+    }
+    [[nodiscard]] bool isEmpty() const noexcept {
+        return entries.empty();
+    }
+
+  private:
+    std::vector<Entry> entries;
+    std::vector<math::Rect> clips;
+    std::vector<std::int32_t> openEntries;
+    std::vector<std::int32_t> openClips;
+};
+
+} // namespace haylen::ui

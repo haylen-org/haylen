@@ -40,6 +40,13 @@ class TouchButton final : public Component {
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
+    // The button claims a finger that lands on it at once, and the mouse or a pen unless it shows only to touch. A button that takes sliding fingers also takes a pressed pointer that slides onto it and lets it go when it slides off.
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Take;
+    }
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& pointer) const override;
+    void handlePointer(InputContext& input, const PointerEvent& event) override;
+
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Start;
