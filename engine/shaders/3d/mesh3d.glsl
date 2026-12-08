@@ -56,6 +56,7 @@ out vec4 vertex_color;
 #endif
 out float view_depth;
 #ifdef HAYLEN_MOTION
+out vec4 current_clip;
 out vec4 previous_clip;
 out float previous_distance;
 flat out vec4 motion_pixels;
@@ -95,6 +96,7 @@ void main() {
 #endif
 #ifdef HAYLEN_MOTION
     vec4 previous_world = previous_model * vec4(position, 1.0);
+    current_clip = gl_Position;
     previous_clip = previous_view_projection * previous_world;
     previous_distance = dot(previous_depth_row, previous_world);
     motion_pixels = view_pixels;
@@ -216,6 +218,7 @@ in vec3 world_position;
 #endif
 in float view_depth;
 #ifdef HAYLEN_MOTION
+in vec4 current_clip;
 in vec4 previous_clip;
 in float previous_distance;
 flat in vec4 motion_pixels;
@@ -732,13 +735,10 @@ void main() {
     // The G-buffer keeps the normal of the surface without its normal texture, and the roughness of its material.
     frag_color = vec4(haylen_fold_normal(n), surface.y, 1.0);
 #ifdef HAYLEN_MOTION
-    // The pixel where the point of the surface lay in the frame before, through the matrices of the instance and of the view in that frame, and its distance along the camera then.
-    vec2 device = previous_clip.xy / previous_clip.w;
-    if (motion_pixels.z < 0.5) {
-        device.y = -device.y;
-    }
-    vec2 previous_pixel = (device * 0.5 + 0.5) * motion_pixels.xy;
-    frag_motion = vec4(gl_FragCoord.xy - previous_pixel, previous_distance, 1.0);
+    // The pixels that the point of the surface moved by since the frame before, through the matrices of the instance and of the view in each frame, and its distance along the camera then. Both clip positions reach the fragment through the same interpolation, so a point that stays keeps no motion where a GPU snaps the corners of a triangle to its grid of subpixels, which moves the pixel of the fragment from the point.
+    vec2 flip = vec2(1.0, motion_pixels.z < 0.5 ? -1.0 : 1.0);
+    vec2 moved = (current_clip.xy / current_clip.w - previous_clip.xy / previous_clip.w) * flip * 0.5;
+    frag_motion = vec4(moved * motion_pixels.xy, previous_distance, 1.0);
 #endif
 #else
 #ifdef HAYLEN_LIT

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <functional>
 #include <map>
@@ -30,6 +31,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
@@ -88,6 +90,32 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // The base color of the lit surfaces, an sRGB gray of 0.5, which is about 0.214 in linear light, so no lit pixel reaches the top of the range.
     static constexpr math::Color kGray{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F};
+
+    // An effect of the lens that keeps the light of the view as it is and keeps the motion image of the G-buffer that the view drew last, which a test reads once the frame that drew it was committed.
+    class MotionProbe final : public graphics3d::PostEffect3D {
+      public:
+        [[nodiscard]] Support getSupport(graphics3d::Tier3D, const Device::Capabilities&) const override {
+            return {};
+        }
+        [[nodiscard]] Needs getNeeds(graphics3d::Tier3D, const Device::Capabilities&) const override {
+            return {.motion = true};
+        }
+
+        Result render(const Frame& frame) override {
+            motion = frame.motion;
+            width = frame.width;
+            height = frame.height;
+            return {.light = frame.light, .settling = false};
+        }
+
+        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+            return {};
+        }
+
+        Device::Image motion;
+        int width = 0;
+        int height = 0;
+    };
 
     void SetUp() override {
         if (GetParam() == Device::Api::None) {
@@ -1188,6 +1216,74 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindASurfaceThatMovesUnderTemporalAntia
     expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
     const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.4F}, destination);
     expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
+}
+
+// A triangle that holds still under temporal antialiasing moves by no pixel in the motion image of the G-buffer, exactly, in every pixel it covers and in every frame of the jitter. Its corners lie off the grid of subpixels of every GPU, which snaps them to that grid as it rasterizes, so a motion measured from the pixel of each fragment would hold that snap, up to a thirty-second of a pixel on a GPU with the 4 bits of subpixels that Vulkan allows.
+TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsItsCorners) {
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(graphics3d::ViewEffect3D::kMotionFormat).render) {
+        GTEST_SKIP() << "The device draws no half floats, which the motion image of the G-buffer holds.";
+    }
+
+    const auto probe = std::make_shared<MotionProbe>();
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const core::Connection probing = renderer.addPostEffect("motionProbe", probe);
+    graphics3d::MeshData3D data;
+    data.positions = {{-1.7319F, -1.4137F, 0.0F}, {1.9031F, -0.8713F, 0.0F}, {-0.2287F, 1.6459F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {white}}));
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+    camera.postEffects = {"motionProbe"};
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &renderer](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        renderer.render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+
+    // Each frame of the jitter places the corners at other subpixels, so every one of them reads its motion image.
+    constexpr int kJitterFrames = 8;
+    for (int frame = 0; frame < kJitterFrames; ++frame) {
+        fixture->frames(1);
+        ASSERT_TRUE(probe->motion.isValid()) << "The view kept no motion image for its effects.";
+        const std::unique_ptr<Device::Readback> copy = fixture->engine().getGraphics().getGpu().readImage(probe->motion, probe->width, probe->height, Device::ReadbackLayout::RgbaFloat);
+        std::optional<std::vector<std::uint8_t>> bytes;
+        // clang-format off
+        ASSERT_TRUE(fixture->frameUntil([&copy, &bytes] {
+            bytes = copy->poll();
+            return bytes.has_value();
+        })) << "The read of the motion image never finished.";
+        // clang-format on
+        ASSERT_EQ(bytes->size(), static_cast<std::size_t>(probe->width * probe->height) * 4 * sizeof(float));
+
+        // The blue channel holds the distance of the surface along the camera, about 4 meters, and stays 0 where no surface drew.
+        std::vector<float> pixels(bytes->size() / sizeof(float));
+        std::memcpy(pixels.data(), bytes->data(), bytes->size());
+        int covered = 0;
+        int moved = 0;
+        std::string first;
+        for (std::size_t pixel = 0; pixel < pixels.size(); pixel += 4) {
+            if (pixels[pixel + 2] <= 0.0F) {
+                continue;
+            }
+
+            ++covered;
+            if (pixels[pixel] == 0.0F && pixels[pixel + 1] == 0.0F) {
+                continue;
+            }
+
+            if (moved == 0) {
+                first = std::format("pixel {} moved by ({}, {}) pixels", pixel / 4, pixels[pixel], pixels[pixel + 1]);
+            }
+
+            ++moved;
+        }
+
+        EXPECT_GT(covered, kSize * kSize / 8) << "Frame " << frame + 1 << " drew the triangle into too few pixels of the motion image.";
+        ASSERT_EQ(moved, 0) << "Frame " << frame + 1 << " moved " << moved << " of the " << covered << " pixels of the still triangle, where the " << first << ".";
+    }
 }
 
 // A small square that glows at 50 times white on black, through a view without a curve, spreads a glow around itself with the bloom of the camera, which fades with the distance from the square and leaves the far corners dark, while without the bloom the black around it stays black. A threshold above the light of the square keeps it from glowing.
