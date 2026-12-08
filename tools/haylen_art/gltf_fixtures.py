@@ -1,6 +1,6 @@
 """Writes the glTF files that the tests of the reader of the engine read, in `engine/tests/data/gltf/content/`, and checks that the files there are the ones it writes.
 
-The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
+The files are made for the project: a cube, a cylinder and an icosphere, a hierarchy with a mirrored node and instances of one mesh, a skinned character, skins whose inverse bind matrices flatten an axis, a mesh with morph targets, a mesh whose morph targets share a name, cameras with a light, a grid of 7 by 7 materials, a cube with a base color, a metal and roughness and a normal texture, scaled nodes and a mesh of points for collision shapes, the bodies, colliders, triggers and joints of glTF physics, one file for each part of the core of glTF 2.0 and a texture of the extension of WebP images, each as a GLB file, a `.gltf` file with files beside it or a `.gltf` file with `data:` URIs, and the broken files under `invalid/` that the reader must refuse. Run it with `uv run python -m haylen_art.gltf_fixtures` to write them, and with `--check` to list the files that differ, which fails when one does.
 """
 
 import base64
@@ -36,6 +36,59 @@ class GltfFixtures:
         """Returns a JPEG file of 16 by 16 pixels in four blocks of 8 by 8, light and dark."""
         grays = bytes(192 if (x // 8 + y // 8) % 2 == 0 else 64 for y in range(16) for x in range(16))
         return JpegImage(16, 16, grays).encode()
+
+    @staticmethod
+    def color_grid() -> bytes:
+        """Returns a PNG file of 64 by 64 pixels in a grid of 4 by 4 cells of distinct colors, so a test sees where each part of the texture lands."""
+        colors = [
+            (220, 60, 50),
+            (240, 150, 40),
+            (245, 215, 70),
+            (120, 190, 70),
+            (40, 150, 110),
+            (50, 180, 200),
+            (60, 110, 220),
+            (110, 70, 200),
+            (190, 70, 170),
+            (240, 130, 160),
+            (150, 100, 60),
+            (240, 240, 240),
+            (160, 160, 160),
+            (80, 80, 80),
+            (20, 20, 20),
+            (200, 230, 120),
+        ]
+        image = Image.blank(64, 64)
+        for y in range(64):
+            for x in range(64):
+                image.pixels[(y * 64 + x) * 4 : (y * 64 + x) * 4 + 4] = bytes((*colors[(y // 16) * 4 + x // 16], 255))
+        return image.encode(0)
+
+    @staticmethod
+    def metal_roughness() -> bytes:
+        """Returns a PNG file of 64 by 64 pixels whose green roughness grows in four bands from left to right and whose blue metalness grows in four bands from top to bottom, with red at one as glTF leaves it unused."""
+        image = Image.blank(64, 64)
+        for y in range(64):
+            for x in range(64):
+                roughness = 40 + (x // 16) * 70
+                metalness = (y // 16) * 85
+                image.pixels[(y * 64 + x) * 4 : (y * 64 + x) * 4 + 4] = bytes((255, roughness, metalness, 255))
+        return image.encode(0)
+
+    @staticmethod
+    def bump_normals() -> bytes:
+        """Returns a PNG file of 64 by 64 pixels of a normal map in tangent space with a dome in each cell of 16 by 16 pixels, with x to the right and y up in the image as glTF defines it, and flat between the domes."""
+        image = Image.blank(64, 64)
+        radius = 6.0
+        for y in range(64):
+            for x in range(64):
+                offset_x = (x % 16 + 0.5 - 8) / radius
+                offset_y = (y % 16 + 0.5 - 8) / radius
+                distance = offset_x * offset_x + offset_y * offset_y
+                normal = (offset_x, -offset_y, math.sqrt(1 - distance)) if distance < 1 else (0.0, 0.0, 1.0)
+                encoded = tuple(round((component * 0.5 + 0.5) * 255) for component in normal)
+                image.pixels[(y * 64 + x) * 4 : (y * 64 + x) * 4 + 4] = bytes((*encoded, 255))
+        return image.encode(0)
 
     @staticmethod
     def normalize(vector: tuple) -> tuple:
@@ -402,6 +455,28 @@ class GltfFixtures:
         files["material-grid.glb"] = builder.glb()
 
     @staticmethod
+    def textured_materials_file(files: dict) -> None:
+        """Adds the cube with a base color texture of a grid of colors, a metal and roughness texture in bands and a normal map of domes, which the GLB file carries in its binary chunk, so it reads alone."""
+        textures = (GltfFixtures.color_grid(), GltfFixtures.metal_roughness(), GltfFixtures.bump_normals())
+        builder = GltfBuilder()
+        builder.document["asset"]["copyright"] = "Made for the tests of Haylen."
+        sampler = builder.add("samplers", {"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497})
+        color, metal_roughness, normal = (builder.add("textures", {"sampler": sampler, "source": builder.image(data, "image/png")}) for data in textures)
+        material = builder.add(
+            "materials",
+            {
+                "name": "Textured",
+                "normalTexture": {"index": normal, "scale": 1.0},
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": color}, "metallicRoughnessTexture": {"index": metal_roughness}, "metallicFactor": 1.0, "roughnessFactor": 1.0},
+            },
+        )
+        mesh = GltfFixtures.add_mesh(builder, GltfFixtures.cube(), material, "unsignedShort")
+        builder.add("nodes", {"name": "Cube", "mesh": mesh})
+        builder.add("scenes", {"name": "Scene", "nodes": [0]})
+        builder.document["scene"] = 0
+        files["textured-materials.glb"] = builder.glb()
+
+    @staticmethod
     def scaled_nodes_file(files: dict) -> None:
         """Adds a cube under a scaled parent with a mirrored and stretched scale of its own, and a mesh of points alone, for the collision shapes that nodes give."""
         builder = GltfBuilder()
@@ -632,6 +707,7 @@ class GltfFixtures:
         GltfFixtures.duplicate_target_names_file(files)
         GltfFixtures.camera_file(files)
         GltfFixtures.material_grid_file(files)
+        GltfFixtures.textured_materials_file(files)
         GltfFixtures.primitive_modes_file(files)
         GltfFixtures.scaled_nodes_file(files)
         GltfFixtures.physics_file(files)
