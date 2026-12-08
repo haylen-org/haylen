@@ -24,12 +24,14 @@ from tests.platforms.apple.apple_fixture import AppleFixture
 class AppleBuildTest:
     """What the Apple backend reads of built apps and of this Mac: the verification of an app bundle against what the engine and its plugins need, the registry of static native libraries, the simulators and devices, and the lines of the launcher of simulators."""
 
+    CAR_ROLE = "CPTemplateApplicationSceneSessionRoleApplication"
     LISTING = "\n".join(
         [
             "App.app/App (architecture x86_64):",
             "Contents of (__TEXT,__objc_classname) section",
             "000000010128a820  StorePlugin",
             "000000010128a837  _TtC9HaylenApp9AppBridge",
+            "000000010128a841  StoreSceneDelegate",
             "000000010128a84d  ",
             "App.app/App (architecture arm64):",
             "Contents of (__TEXT,__objc_classname) section",
@@ -42,12 +44,13 @@ class AppleBuildTest:
         return AppleFixture(tmp_path, monkeypatch)
 
     def test_release_builds_find_plugin_classes_by_their_runtime_names(self):
-        assert AppBundle.class_names(AppleBuildTest.LISTING) == {"StorePlugin", "_TtC9HaylenApp9AppBridge"}
+        assert AppBundle.class_names(AppleBuildTest.LISTING) == {"StorePlugin", "StoreSceneDelegate", "_TtC9HaylenApp9AppBridge"}
 
     def built(self, apple: AppleFixture, info: dict, linked: str, classes: str) -> BuildProduct:
         app = apple.app({"plugins": {"store": {}}})
         contributions = [
             {"type": "appleClass", "platforms": ["ios"], "name": "StorePlugin"},
+            {"type": "appleScene", "platforms": ["ios"], "role": AppleBuildTest.CAR_ROLE, "delegateClass": "StoreSceneDelegate", "sceneClass": "CPTemplateApplicationScene"},
             {"type": "framework", "platforms": ["ios"], "name": "StoreKit.framework"},
             {"type": "infoPlist", "platforms": ["ios"], "values": {"NSCameraUsageDescription": "Scans codes.", "Store": "$(HAYLEN_BUNDLE_IDENTIFIER)"}},
         ]
@@ -66,7 +69,12 @@ class AppleBuildTest:
 
     def complete(self, apple: AppleFixture) -> BuildProduct:
         info = {
-            "UIApplicationSceneManifest": {},
+            "UIApplicationSceneManifest": {
+                "UIApplicationSupportsMultipleScenes": True,
+                "UISceneConfigurations": {
+                    AppleBuildTest.CAR_ROLE: [{"UISceneConfigurationName": "store", "UISceneDelegateClassName": "StoreSceneDelegate", "UISceneClassName": "CPTemplateApplicationScene"}]
+                },
+            },
             "UISupportedInterfaceOrientations": list(InfoPlistKeys.PHONE_ORIENTATIONS["landscape"]),
             "UISupportedInterfaceOrientations~ipad": list(InfoPlistKeys.PAD_ORIENTATIONS),
             "CADisableMinimumFrameDurationOnPhone": True,
@@ -97,6 +105,7 @@ class AppleBuildTest:
         failed = {check.name: check.detail for check in report.checks if check.outcome is VerificationCheck.Outcome.FAILED}
         assert '"StoreKit.framework" of the plugin "store"' in failed["frameworks"]
         assert '"StorePlugin" of the plugin "store"' in failed["classes"]
+        assert '"StoreSceneDelegate" of the plugin "store"' in failed["scenes"]
         assert '"NSCameraUsageDescription"' in failed["infoPlist"]
         assert '"UIApplicationSceneManifest"' in failed["infoPlist"]
 

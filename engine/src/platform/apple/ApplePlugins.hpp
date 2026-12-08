@@ -2,11 +2,13 @@
 
 #import "haylen/platform/apple/HaylenPlugin.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "platform/PluginManifest.hpp"
 
 namespace haylen::platform {
 
@@ -18,7 +20,7 @@ class ApplePlugins final {
     using Ask = void (^)(id<HaylenPlugin> plugin, Answer answer);
     using Done = void (^)(NSUInteger answers);
 
-    // Creates the class of every plugin of the bundled package whose native part runs on this destination, from the `appleClass` contribution of its `plugin.json` that lists the destination, with the parameters of the plugin, and loads it with its context. A plugin without such a class runs without a native class there, such as one for iOS alone on Mac Catalyst, while a class that the app lacks is logged with what the project lacks.
+    // Creates the class of every plugin of the bundled package whose native part runs on this destination, from the `appleClass` contribution of its `plugin.json` that lists the destination, with the parameters of the plugin, and loads it with its context. A plugin without such a class runs without a native class there, such as one for iOS alone on Mac Catalyst, while a class that the app lacks is logged with what the project lacks. The scenes that the `appleScene` contributions of the plugins declare for the destination join the scenes that UIKit connects.
     static void load();
 
     // The ids of the loaded plugins, which run their native part.
@@ -37,14 +39,15 @@ class ApplePlugins final {
     static void closeCovers() noexcept;
 
   private:
-    // What `plugin.json` and `haylen.json` say about a plugin with a class.
+    // What `plugin.json` and `haylen.json` say about a plugin with a class or scenes.
     struct Declaration {
         std::string identifier;
-        std::string className;
+        std::optional<std::string> className;
+        std::vector<PluginManifest::AppleScene> scenes;
         core::Json config;
     };
 
-    // The plugins of `haylen.json` whose `plugin.json` names a class for this destination, in load order, or none when the bundle holds no package, as the desktop player, which runs the package that its command line names. Throws when the bundled package, its `haylen.json` or a `plugin.json` cannot be read.
+    // The plugins of `haylen.json` whose `plugin.json` names a class or scenes for this destination, in load order, or none when the bundle holds no package, as the desktop player, which runs the package that its command line names. Throws when the bundled package, its `haylen.json` or a `plugin.json` cannot be read.
     [[nodiscard]] static std::vector<Declaration> readDeclarations();
 
     // The destination this build runs on, as `plugin.json` names platforms.

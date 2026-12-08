@@ -23,6 +23,7 @@ TEST(PluginManifestTest, ReadsWhatTheRuntimeNeeds) {
         "contributions": [
             {"type": "appleClass", "platforms": ["ios"], "name": "CameraPlugin"},
             {"type": "appleClass", "platforms": ["catalyst"], "name": "CameraDesktopPlugin"},
+            {"type": "appleScene", "platforms": ["ios", "tvos"], "role": "CPTemplateApplicationSceneSessionRoleApplication", "delegateClass": "CameraCarSceneDelegate", "sceneClass": "CPTemplateApplicationScene"},
             {"type": "framework", "platforms": ["ios", "catalyst"], "name": "AVFoundation.framework"},
             {"type": "gradleModule", "platforms": ["android"], "path": "android"}
         ]
@@ -42,6 +43,15 @@ TEST(PluginManifestTest, ReadsWhatTheRuntimeNeeds) {
     EXPECT_EQ(manifest.findAppleClass("catalyst"), std::optional<std::string>("CameraDesktopPlugin"));
     EXPECT_EQ(manifest.findAppleClass("tvos"), std::nullopt);
     EXPECT_EQ(manifest.findAppleClass("macos"), std::nullopt);
+
+    // The scenes follow the platforms of their contribution where the plugin has a native part.
+    const std::vector<PluginManifest::AppleScene> scenes = manifest.findAppleScenes("ios");
+    ASSERT_EQ(scenes.size(), 1U);
+    EXPECT_EQ(scenes[0].role, "CPTemplateApplicationSceneSessionRoleApplication");
+    EXPECT_EQ(scenes[0].delegateClass, "CameraCarSceneDelegate");
+    EXPECT_EQ(scenes[0].sceneClass, "CPTemplateApplicationScene");
+    EXPECT_TRUE(manifest.findAppleScenes("catalyst").empty());
+    EXPECT_TRUE(manifest.findAppleScenes("tvos").empty());
 }
 
 TEST(PluginManifestTest, RefusesWhatTheSchemaRefuses) {
@@ -68,6 +78,7 @@ TEST(PluginManifestTest, RefusesWhatTheSchemaRefuses) {
     EXPECT_EQ(failure(R"({"version": "1", "implementations": {"ios": "lua"}, "parameters": {"usage": "text"}})"), "The parameter \"usage\" of \"plugins/kit/plugin.json\" in the package is not an object with its \"type\" and \"description\".");
     EXPECT_EQ(failure(R"({"version": "1", "implementations": {"ios": "native"}, "contributions": [{"type": "appleClass", "platforms": ["ios"]}]})"), "The \"appleClass\" contribution of \"plugins/kit/plugin.json\" in the package needs the \"name\" of the Objective-C class of the plugin.");
     EXPECT_EQ(failure(R"({"version": "1", "implementations": {"ios": "native"}, "contributions": [{"type": "appleClass", "name": "KitPlugin"}]})"), "A contribution of \"plugins/kit/plugin.json\" in the package needs \"platforms\", the list of the platforms it applies to, such as [\"ios\"].");
+    EXPECT_EQ(failure(R"({"version": "1", "implementations": {"ios": "native"}, "contributions": [{"type": "appleScene", "platforms": ["ios"], "role": "CPTemplateApplicationSceneSessionRoleApplication", "sceneClass": "CPTemplateApplicationScene"}]})"), "The \"appleScene\" contribution of \"plugins/kit/plugin.json\" in the package needs its \"delegateClass\", the role of the scene with the Objective-C classes of its delegate and of its scene.");
     EXPECT_EQ(failure(R"({"version": "1", "implementations": {"ios": "native"}, "contributions": [3]})"), "A contribution of \"plugins/kit/plugin.json\" in the package is not an object with its \"type\" and \"platforms\".");
 }
 
