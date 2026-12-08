@@ -11,7 +11,7 @@
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the launch of demos3d
+Last updated: 2026-12-08, at the relaunch of contract3
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-08, at the launch of demos3d
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | contract3 | 🐧 Linux | c8i.8xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 4 hours after the start, and the batch script deletes it when its jobs end | Blocks 3 and 4 of the plugin contract, each commit with clang and with GCC, AddressSanitizer, ThreadSanitizer, the test project, the web checks and the Android libraries | About US$0.60 | Running |
+| 🟢 | contract3 | 🐧 Linux | c8i.8xlarge | On-demand, since the spot quota was exceeded | us-east-1 | 2026-12-08 | A terminating timer 2 hours after the start | The GCC check of blocks 3 and 4 of the plugin contract after the fix of a shadowed member | About US$1.50 | Running |
 | 🟢 | demos3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | Spot | us-east-1c | 2026-12-08 | A terminating timer 4 hours after the start, and the batch script deletes it when its jobs end | The 3D demos, the stress category and the fixes of their line, each of the 5 commits alone with clang, and the tip with the test project, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, GCC, AddressSanitizer, ThreadSanitizer and the Linux SDK | About US$0.60 | Running |
 
 ### 🟣 Scaleway
@@ -103,6 +103,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-08 | contract3 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge spot | 49 min | US$0.50 (estimate) | ✅ blocks 3 and 4 of the plugin contract with clang, AddressSanitizer, ThreadSanitizer, the test project, the web checks and the Android libraries, ❌ GCC on both commits, since a new member of the plugin class shadowed parameters of two plugins, fixed in the line, which runs GCC again on a new machine | Not reported | ✅ terminated, no volume, group, key or spot request left |
 | 🟢 | 2026-12-07 20:21 | gui1 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 175 min | US$1.75 (estimate) | ✅ GUI blocks 1, 2 and 12 with the fixes of the masks of world canvases and the Metal libraries of the simulators, each commit alone, GCC, AddressSanitizer, ThreadSanitizer, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, the test project, the Android GPU tests and the text benchmark | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-07 20:45 | contract2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge on-demand, since the spot quota was held by the machines of the batch and gui1 | 97 min | US$2.45 (estimate) | ✅ block 2 of the plugin contract with clang (3922 tests), GCC, AddressSanitizer and ThreadSanitizer, the test project on the headless player, the web checks and the Android libraries with their GPU tests on the emulator, after fixes for a warning of the Clang of Linux, a shadowed member under GCC and a test that compared printed lines | 56.4 % | ✅ terminated, no volume, group, key or spot request left |
 | 🔴 | 2026-12-07 20:16 | contract2 | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge spot, then a second launch stopped during setup | 11 min and 1 min | US$0.15 (estimate) | ❌ every job of block 2 of the plugin contract stopped at the build on a warning that only the Clang of Linux raises, fixed in the line, which runs again on a new machine | | ✅ terminated, no volume, group or key left |
@@ -167,7 +168,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Service | Quota (family and region) | Current limit | Needed by the plan | Request filed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | All Standard Spot Instance Requests, us-east-1 | 64 vCPU | 64 vCPU, two batch machines at once | 2026-11-27, granted |
+| 🟢 | 🔶 AWS EC2 | All Standard Spot Instance Requests, us-east-1 | 64 vCPU | 128 vCPU, the four code lines of 2026-12-08 at once, so the lines past the second run on-demand until it grows | 2026-11-27, granted for 64 |
 | 🟢 | 🔶 AWS EC2 | Running On-Demand Standard instances, us-east-1 | 1848 vCPU | 32 vCPU | |
 | 🟢 | 🔶 AWS EC2 | Mac dedicated hosts, mac-m4, us-east-1 | 1 host | 1 host, one day a month | 2026-11-26, granted |
 | 🟢 | 🔷 Azure | StandardNGADSV620v1Family, eastus2 | 8 vCPU | 8 vCPU, one VM | |
