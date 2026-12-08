@@ -324,11 +324,13 @@ void ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, con
 
         const Mesh3D& mesh = instances.meshes[place];
         const std::vector<Material3D>& materials = instances.materials[place];
-        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
+        // A caster casts with the level of detail that the views drew it with last, so its shadow matches its surface.
+        const std::uint32_t level = world.getLodLevels()[place];
+        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = materials[std::min<std::size_t>(submeshes[submesh].material, materials.size() - 1)];
             if (casts(material)) {
-                tile.casters.push_back({.key = makeKey(getCasterBits(mesh, material), mesh, material), .place = place, .submesh = submesh});
+                tile.casters.push_back({.key = makeKey(getCasterBits(mesh, material), mesh, material), .place = place, .submesh = submesh, .level = level});
             }
         }
     }

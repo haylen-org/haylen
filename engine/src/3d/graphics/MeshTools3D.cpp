@@ -1,0 +1,1602 @@
+#include "haylen/3d/graphics/MeshTools3D.hpp"
+
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <format>
+#include <map>
+#include <memory>
+#include <numeric>
+#include <stdexcept>
+#include <unordered_map>
+
+#include <meshoptimizer.h>
+#include <xatlas.h>
+
+#include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/animation/Skinning3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Random.hpp"
+
+namespace haylen::graphics3d {
+
+// The triangles of a mesh over its positions: the vertices of one position share an id, so a seam of texture coordinates or of hard normals stays one surface.
+class MeshTools3D::Topology final {
+  public:
+    // The triangles around an edge between two positions, the first two of them and how many there are.
+    struct Edge {
+        std::array<std::uint32_t, 2> triangles{};
+        std::uint32_t count = 0;
+    };
+
+    std::vector<std::uint32_t> positionIds{};
+    std::vector<math::Vec3> positions{};
+    std::vector<std::array<std::uint32_t, 3>> triangles{};
+    std::unordered_map<std::uint64_t, Edge> edges{};
+    std::vector<std::vector<std::uint32_t>> neighbors{};
+
+    Topology(const MeshData3D& mesh, std::span<const std::uint32_t> corners) {
+        std::unordered_map<std::uint64_t, std::uint32_t> ids{};
+        positionIds.reserve(mesh.positions.size());
+        for (const math::Vec3 position : mesh.positions) {
+            const auto [found, added] = ids.try_emplace(getPositionKey(position), static_cast<std::uint32_t>(positions.size()));
+            if (added) {
+                positions.push_back(position);
+            }
+            positionIds.push_back(found->second);
+        }
+
+        neighbors.resize(positions.size());
+        triangles.reserve(corners.size() / 3);
+        for (std::size_t corner = 0; corner + 2 < corners.size(); corner += 3) {
+            const auto triangle = static_cast<std::uint32_t>(triangles.size());
+            triangles.push_back({corners[corner], corners[corner + 1], corners[corner + 2]});
+            for (std::size_t side = 0; side < 3; ++side) {
+                const std::uint32_t from = positionIds[corners[corner + side]];
+                const std::uint32_t to = positionIds[corners[corner + (side + 1) % 3]];
+                if (from == to) {
+                    continue;
+                }
+
+                Edge& edge = edges[getEdgeKey(from, to)];
+                if (edge.count < 2) {
+                    edge.triangles[edge.count] = triangle;
+                }
+                ++edge.count;
+                addNeighbor(from, to);
+                addNeighbor(to, from);
+            }
+        }
+    }
+
+    [[nodiscard]] static std::uint64_t getEdgeKey(std::uint32_t lhs, std::uint32_t rhs) noexcept {
+        return (static_cast<std::uint64_t>(std::min(lhs, rhs)) << 32U) | std::max(lhs, rhs);
+    }
+
+    [[nodiscard]] const Edge& getEdge(std::uint32_t from, std::uint32_t to) const {
+        return edges.at(getEdgeKey(from, to));
+    }
+
+    // The position of the triangle that lies across the edge from the triangle.
+    [[nodiscard]] std::uint32_t getOpposite(std::uint32_t triangle, std::uint32_t from, std::uint32_t to) const noexcept {
+        for (const std::uint32_t vertex : triangles[triangle]) {
+            const std::uint32_t position = positionIds[vertex];
+            if (position != from && position != to) {
+                return position;
+            }
+        }
+        return from;
+    }
+
+    // The neighbors of the position along edges that only one triangle holds.
+    [[nodiscard]] std::vector<std::uint32_t> getBorderNeighbors(std::uint32_t position) const {
+        std::vector<std::uint32_t> border{};
+        for (const std::uint32_t neighbor : neighbors[position]) {
+            if (getEdge(position, neighbor).count != 2) {
+                border.push_back(neighbor);
+            }
+        }
+        return border;
+    }
+
+  private:
+    [[nodiscard]] static std::uint64_t getPositionKey(math::Vec3 position) noexcept {
+        // Positions that are the same bits share a key, and the rare keys that collide still meet as one position, which the weld of exact positions accepts.
+        const std::uint64_t x = std::bit_cast<std::uint32_t>(position.x);
+        const std::uint64_t y = std::bit_cast<std::uint32_t>(position.y);
+        const std::uint64_t z = std::bit_cast<std::uint32_t>(position.z);
+        return (x * 0x9E3779B97F4A7C15ULL) ^ (y * 0xC2B2AE3D27D4EB4FULL) ^ (z * 0x165667B19E3779F9ULL) ^ (z << 32U);
+    }
+
+    void addNeighbor(std::uint32_t position, std::uint32_t neighbor) {
+        std::vector<std::uint32_t>& list = neighbors[position];
+        if (std::ranges::find(list, neighbor) == list.end()) {
+            list.push_back(neighbor);
+        }
+    }
+};
+
+void MeshTools3D::checkCount(std::size_t vertices, const char* what) {
+    if (vertices > kMaxVertices) {
+        throw std::invalid_argument(std::format("The {} would make {} vertices, past the most of {} that a mesh tool makes.", what, vertices, kMaxVertices));
+    }
+}
+
+bool MeshTools3D::anyHas(std::span<const MeshData3D> meshes, MeshData3D::Semantic semantic) noexcept {
+    for (const MeshData3D& mesh : meshes) {
+        if (mesh.has(semantic)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::vector<std::uint32_t> MeshTools3D::getIndices(const MeshData3D& mesh) {
+    if (!mesh.indices.empty()) {
+        return mesh.indices;
+    }
+
+    std::vector<std::uint32_t> indices(mesh.positions.size());
+    std::iota(indices.begin(), indices.end(), 0U);
+    return indices;
+}
+
+// The ranges of the first level and of every level of detail, once each, which the tools that reorder triangles keep whole.
+std::vector<MeshData3D::Submesh> MeshTools3D::getRanges(const MeshData3D& mesh) {
+    std::vector<MeshData3D::Submesh> ranges = mesh.getSubmeshes();
+    for (const MeshData3D::Lod& lod : mesh.lods) {
+        ranges.insert(ranges.end(), lod.submeshes.begin(), lod.submeshes.end());
+    }
+
+    std::ranges::sort(ranges, {}, [](const MeshData3D::Submesh& range) { return std::pair(range.firstIndex, range.indexCount); });
+    const auto [first, last] = std::ranges::unique(ranges, [](const MeshData3D::Submesh& lhs, const MeshData3D::Submesh& rhs) { return lhs.firstIndex == rhs.firstIndex && lhs.indexCount == rhs.indexCount; });
+    ranges.erase(first, last);
+
+    for (std::size_t range = 1; range < ranges.size(); ++range) {
+        if (ranges[range].firstIndex < ranges[range - 1].firstIndex + ranges[range - 1].indexCount) {
+            throw std::invalid_argument("The submeshes of a mesh overlap, so its triangles cannot be reordered. Give each submesh and level of detail a range of indices of its own.");
+        }
+    }
+    return ranges;
+}
+
+void MeshTools3D::copyVertex(const MeshData3D& from, std::uint32_t vertex, MeshData3D& to) {
+    // clang-format off
+    const auto copy = [vertex](const auto& source, auto& target) {
+        if (!source.empty()) {
+            target.push_back(source[vertex]);
+        }
+    };
+    // clang-format on
+
+    copy(from.positions, to.positions);
+    copy(from.normals, to.normals);
+    copy(from.tangents, to.tangents);
+    copy(from.uv0, to.uv0);
+    copy(from.uv1, to.uv1);
+    copy(from.colors, to.colors);
+    copy(from.joints, to.joints);
+    copy(from.weights, to.weights);
+    for (std::size_t target = 0; target < from.morphTargets.size(); ++target) {
+        copy(from.morphTargets[target].positions, to.morphTargets[target].positions);
+        copy(from.morphTargets[target].normals, to.morphTargets[target].normals);
+        copy(from.morphTargets[target].tangents, to.morphTargets[target].tangents);
+    }
+}
+
+// Appends a vertex whose attributes blend the vertices of the parts by their weights at the position, where the skin and the sign of the tangent come from the heaviest part, since joints do not blend.
+void MeshTools3D::blendVertex(MeshData3D& mesh, std::span<const std::pair<std::uint32_t, float>> parts, math::Vec3 position) {
+    // clang-format off
+    const auto blend = [parts](auto& values) {
+        if (values.empty()) {
+            return;
+        }
+        auto sum = values[parts.front().first] * 0.0F;
+        for (const auto& [vertex, weight] : parts) {
+            sum = sum + values[vertex] * weight;
+        }
+        values.push_back(sum);
+    };
+    // clang-format on
+
+    const auto heaviest = std::ranges::max_element(parts, {}, &std::pair<std::uint32_t, float>::second)->first;
+    mesh.positions.push_back(position);
+    blend(mesh.normals);
+    if (!mesh.normals.empty()) {
+        mesh.normals.back() = mesh.normals.back().isZero() ? mesh.normals[heaviest] : mesh.normals.back().getNormalized();
+    }
+
+    if (!mesh.tangents.empty()) {
+        math::Vec3 direction{};
+        for (const auto& [vertex, weight] : parts) {
+            direction = direction + mesh.tangents[vertex].getXyz() * weight;
+        }
+        const math::Vec4 source = mesh.tangents[heaviest];
+        direction = direction.isZero() ? source.getXyz() : direction.getNormalized();
+        mesh.tangents.push_back(math::Vec4::fromVec3(direction, source.w));
+    }
+
+    blend(mesh.uv0);
+    blend(mesh.uv1);
+    if (!mesh.colors.empty()) {
+        math::Color sum{0.0F, 0.0F, 0.0F, 0.0F};
+        for (const auto& [vertex, weight] : parts) {
+            const math::Color color = mesh.colors[vertex];
+            sum = {sum.r + color.r * weight, sum.g + color.g * weight, sum.b + color.b * weight, sum.a + color.a * weight};
+        }
+        mesh.colors.push_back(sum);
+    }
+
+    if (!mesh.joints.empty()) {
+        mesh.joints.push_back(mesh.joints[heaviest]);
+        mesh.weights.push_back(mesh.weights[heaviest]);
+    }
+
+    for (MeshData3D::MorphTarget& target : mesh.morphTargets) {
+        blend(target.positions);
+        blend(target.normals);
+        blend(target.tangents);
+    }
+}
+
+MeshData3D MeshTools3D::gather(const MeshData3D& mesh, std::span<const std::uint32_t> vertices) {
+    MeshData3D result{};
+    result.morphTargets.resize(mesh.morphTargets.size());
+    for (std::size_t target = 0; target < mesh.morphTargets.size(); ++target) {
+        result.morphTargets[target].name = mesh.morphTargets[target].name;
+    }
+
+    result.positions.reserve(vertices.size());
+    for (const std::uint32_t vertex : vertices) {
+        copyVertex(mesh, vertex, result);
+    }
+    return result;
+}
+
+bool MeshTools3D::attributesMatch(const MeshData3D& mesh, std::uint32_t lhs, std::uint32_t rhs, float tolerance) noexcept {
+    // clang-format off
+    const auto near = [tolerance](const auto& values, std::uint32_t first, std::uint32_t second) {
+        if (values.empty()) {
+            return true;
+        }
+        const auto difference = values[first] - values[second];
+        return difference.getLengthSquared() <= tolerance * tolerance;
+    };
+    // clang-format on
+
+    if (!near(mesh.normals, lhs, rhs) || !near(mesh.tangents, lhs, rhs) || !near(mesh.uv0, lhs, rhs) || !near(mesh.uv1, lhs, rhs) || !near(mesh.weights, lhs, rhs)) {
+        return false;
+    }
+
+    if (!mesh.colors.empty()) {
+        const math::Color first = mesh.colors[lhs];
+        const math::Color second = mesh.colors[rhs];
+        const math::Vec4 difference{first.r - second.r, first.g - second.g, first.b - second.b, first.a - second.a};
+        if (difference.getLengthSquared() > tolerance * tolerance) {
+            return false;
+        }
+    }
+
+    if (!mesh.joints.empty() && mesh.joints[lhs] != mesh.joints[rhs]) {
+        return false;
+    }
+
+    for (const MeshData3D::MorphTarget& target : mesh.morphTargets) {
+        if (!near(target.positions, lhs, rhs) || !near(target.normals, lhs, rhs) || !near(target.tangents, lhs, rhs)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+MeshData3D MeshTools3D::merge(std::span<const MeshData3D> meshes, std::span<const math::Mat4> transforms) {
+    if (meshes.empty()) {
+        throw std::invalid_argument("Merging needs one mesh or more.");
+    }
+    if (transforms.size() > meshes.size()) {
+        throw std::invalid_argument(std::format("Merging takes at most one transform for each mesh, but it has {} transforms for {} meshes.", transforms.size(), meshes.size()));
+    }
+
+    std::size_t vertexCount = 0;
+    for (const MeshData3D& mesh : meshes) {
+        mesh.validate();
+        vertexCount += mesh.getVertexCount();
+        if (mesh.joints.empty() != meshes.front().joints.empty()) {
+            throw std::invalid_argument("Merging needs every mesh to have joints and weights, or none of them, since a skin cannot join a mesh without one.");
+        }
+    }
+    checkCount(vertexCount, "merge");
+
+    MeshData3D result{};
+    const bool normals = anyHas(meshes, MeshData3D::Semantic::Normal);
+    const bool tangents = anyHas(meshes, MeshData3D::Semantic::Tangent);
+    const bool uv0 = anyHas(meshes, MeshData3D::Semantic::Uv0);
+    const bool uv1 = anyHas(meshes, MeshData3D::Semantic::Uv1);
+    const bool colors = anyHas(meshes, MeshData3D::Semantic::Color);
+    std::uint32_t materialBase = 0;
+    for (std::size_t index = 0; index < meshes.size(); ++index) {
+        const MeshData3D& mesh = meshes[index];
+        const math::Mat4 transform = index < transforms.size() ? transforms[index] : math::Mat4::identity();
+        const math::Mat3 normalMatrix = transform.getNormalMatrix();
+        const bool mirrored = transform.getDeterminant() < 0.0F;
+        const auto base = static_cast<std::uint32_t>(result.positions.size());
+        const std::size_t count = mesh.getVertexCount();
+
+        for (std::size_t vertex = 0; vertex < count; ++vertex) {
+            result.positions.push_back(transform.apply(mesh.positions[vertex]));
+            if (normals) {
+                const math::Vec3 normal = mesh.normals.empty() ? math::Vec3::up() : mesh.normals[vertex];
+                const math::Vec3 turned = normalMatrix * normal;
+                result.normals.push_back(turned.isZero() ? turned : turned.getNormalized());
+            }
+            if (tangents) {
+                const math::Vec4 tangent = mesh.tangents.empty() ? math::Vec4{1.0F, 0.0F, 0.0F, 1.0F} : mesh.tangents[vertex];
+                const math::Vec3 turned = transform.applyVector(tangent.getXyz());
+                result.tangents.push_back(math::Vec4::fromVec3(turned.isZero() ? turned : turned.getNormalized(), mirrored ? -tangent.w : tangent.w));
+            }
+            if (uv0) {
+                result.uv0.push_back(mesh.uv0.empty() ? math::Vec2{} : mesh.uv0[vertex]);
+            }
+            if (uv1) {
+                result.uv1.push_back(mesh.uv1.empty() ? math::Vec2{} : mesh.uv1[vertex]);
+            }
+            if (colors) {
+                result.colors.push_back(mesh.colors.empty() ? math::Color{} : mesh.colors[vertex]);
+            }
+            if (!mesh.joints.empty()) {
+                result.joints.push_back(mesh.joints[vertex]);
+                result.weights.push_back(mesh.weights[vertex]);
+            }
+        }
+
+        std::uint32_t materials = 0;
+        for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
+            const auto firstIndex = static_cast<std::uint32_t>(result.indices.size());
+            for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3) {
+                const std::uint32_t a = base + mesh.getCorner(submesh.firstIndex + corner);
+                const std::uint32_t b = base + mesh.getCorner(submesh.firstIndex + corner + 1);
+                const std::uint32_t c = base + mesh.getCorner(submesh.firstIndex + corner + 2);
+                result.indices.insert(result.indices.end(), {a, mirrored ? c : b, mirrored ? b : c});
+            }
+            result.submeshes.push_back({firstIndex, submesh.indexCount, materialBase + submesh.material});
+            materials = std::max(materials, submesh.material + 1);
+        }
+        materialBase += materials;
+    }
+
+    result.recomputeBounds();
+    return result;
+}
+
+MeshData3D MeshTools3D::weld(const MeshData3D& mesh, const WeldOptions& options) {
+    mesh.validate();
+    if (!(std::isfinite(options.tolerance) && options.tolerance >= 0.0F)) {
+        throw std::invalid_argument("The tolerance of a weld must be a finite number of 0 or more.");
+    }
+    if (!(std::isfinite(options.attributeTolerance) && options.attributeTolerance >= 0.0F)) {
+        throw std::invalid_argument("The attribute tolerance of a weld must be a finite number of 0 or more.");
+    }
+
+    // Each vertex looks for an earlier vertex to join in the cells of a grid around it, whose cells are as wide as the tolerance.
+    const float cell = std::max(options.tolerance, std::numeric_limits<float>::min());
+    // clang-format off
+    const auto cellOf = [cell](math::Vec3 position) {
+        return std::array<std::int64_t, 3>{static_cast<std::int64_t>(std::floor(position.x / cell)), static_cast<std::int64_t>(std::floor(position.y / cell)), static_cast<std::int64_t>(std::floor(position.z / cell))};
+    };
+    const auto keyOf = [](const std::array<std::int64_t, 3>& place) {
+        return static_cast<std::uint64_t>(place[0]) * 73856093ULL ^ static_cast<std::uint64_t>(place[1]) * 19349663ULL ^ static_cast<std::uint64_t>(place[2]) * 83492791ULL;
+    };
+    // clang-format on
+
+    const std::size_t count = mesh.getVertexCount();
+    std::unordered_multimap<std::uint64_t, std::uint32_t> grid{};
+    grid.reserve(count);
+    std::vector<std::uint32_t> remap(count);
+    std::vector<std::uint32_t> kept{};
+    for (std::uint32_t vertex = 0; vertex < count; ++vertex) {
+        const math::Vec3 position = mesh.positions[vertex];
+        const std::array<std::int64_t, 3> place = cellOf(position);
+        std::optional<std::uint32_t> match{};
+        for (std::int64_t x = -1; x <= 1 && !match; ++x) {
+            for (std::int64_t y = -1; y <= 1 && !match; ++y) {
+                for (std::int64_t z = -1; z <= 1 && !match; ++z) {
+                    const auto [first, last] = grid.equal_range(keyOf({place[0] + x, place[1] + y, place[2] + z}));
+                    for (auto entry = first; entry != last; ++entry) {
+                        const std::uint32_t other = entry->second;
+                        const bool close = math::Vec3::distanceSquared(mesh.positions[other], position) <= options.tolerance * options.tolerance;
+                        if (close && attributesMatch(mesh, other, vertex, options.attributeTolerance)) {
+                            match = other;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (match) {
+            remap[vertex] = remap[*match];
+            continue;
+        }
+
+        remap[vertex] = static_cast<std::uint32_t>(kept.size());
+        kept.push_back(vertex);
+        grid.emplace(keyOf(place), vertex);
+    }
+
+    MeshData3D result = gather(mesh, kept);
+    result.indices.reserve(mesh.getIndexCount());
+    for (std::size_t corner = 0; corner < mesh.getIndexCount(); ++corner) {
+        result.indices.push_back(remap[mesh.getCorner(corner)]);
+    }
+    result.submeshes = mesh.submeshes;
+    result.lods = mesh.lods;
+    result.removeDegenerateTriangles();
+    result.recomputeBounds();
+    return result;
+}
+
+MeshData3D MeshTools3D::deindex(const MeshData3D& mesh) {
+    mesh.validate();
+    const std::vector<std::uint32_t> corners = getIndices(mesh);
+    checkCount(corners.size(), "deindexed mesh");
+
+    MeshData3D result = gather(mesh, corners);
+    result.submeshes = mesh.submeshes;
+    result.lods = mesh.lods;
+    result.recomputeBounds();
+    return result;
+}
+
+// Writes every attribute and morph target of each vertex into bytes of one size, so vertices compare by their bytes.
+std::vector<std::byte> MeshTools3D::packVertices(const MeshData3D& mesh, std::size_t& stride) {
+    const std::size_t count = mesh.getVertexCount();
+    std::vector<std::span<const std::byte>> columns{};
+    // clang-format off
+    const auto add = [&columns](const auto& values) {
+        if (!values.empty()) {
+            columns.push_back(std::as_bytes(std::span(values)));
+        }
+    };
+    // clang-format on
+
+    add(mesh.positions);
+    add(mesh.normals);
+    add(mesh.tangents);
+    add(mesh.uv0);
+    add(mesh.uv1);
+    add(mesh.colors);
+    add(mesh.joints);
+    add(mesh.weights);
+    for (const MeshData3D::MorphTarget& target : mesh.morphTargets) {
+        add(target.positions);
+        add(target.normals);
+        add(target.tangents);
+    }
+
+    stride = 0;
+    for (const std::span<const std::byte> column : columns) {
+        stride += column.size() / count;
+    }
+
+    std::vector<std::byte> bytes(stride * count);
+    std::size_t offset = 0;
+    for (const std::span<const std::byte> column : columns) {
+        const std::size_t size = column.size() / count;
+        for (std::size_t vertex = 0; vertex < count; ++vertex) {
+            std::memcpy(bytes.data() + vertex * stride + offset, column.data() + vertex * size, size);
+        }
+        offset += size;
+    }
+    return bytes;
+}
+
+MeshData3D MeshTools3D::reindex(const MeshData3D& mesh) {
+    mesh.validate();
+    const std::vector<std::uint32_t> corners = getIndices(mesh);
+    std::size_t stride = 0;
+    const std::vector<std::byte> bytes = packVertices(mesh, stride);
+
+    std::vector<std::uint32_t> remap(mesh.getVertexCount());
+    const std::size_t unique = meshopt_generateVertexRemap(remap.data(), corners.data(), corners.size(), bytes.data(), mesh.getVertexCount(), stride);
+
+    std::vector<std::uint32_t> kept(unique);
+    for (std::uint32_t vertex = 0; vertex < remap.size(); ++vertex) {
+        if (remap[vertex] != std::numeric_limits<std::uint32_t>::max()) {
+            kept[remap[vertex]] = vertex;
+        }
+    }
+
+    MeshData3D result = gather(mesh, kept);
+    result.indices.resize(corners.size());
+    meshopt_remapIndexBuffer(result.indices.data(), corners.data(), corners.size(), remap.data());
+    result.submeshes = mesh.submeshes;
+    result.lods = mesh.lods;
+    result.recomputeBounds();
+    return result;
+}
+
+std::vector<MeshData3D> MeshTools3D::splitSubmeshes(const MeshData3D& mesh) {
+    mesh.validate();
+    std::vector<MeshData3D> parts{};
+    std::vector<std::uint32_t> remap(mesh.getVertexCount(), std::numeric_limits<std::uint32_t>::max());
+    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
+        std::vector<std::uint32_t> kept{};
+        std::vector<std::uint32_t> indices{};
+        indices.reserve(submesh.indexCount);
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
+            const std::uint32_t vertex = mesh.getCorner(submesh.firstIndex + corner);
+            if (remap[vertex] == std::numeric_limits<std::uint32_t>::max()) {
+                remap[vertex] = static_cast<std::uint32_t>(kept.size());
+                kept.push_back(vertex);
+            }
+            indices.push_back(remap[vertex]);
+        }
+
+        MeshData3D part = gather(mesh, kept);
+        part.indices = std::move(indices);
+        part.submeshes.push_back({0, submesh.indexCount, submesh.material});
+        part.recomputeBounds();
+        parts.push_back(std::move(part));
+        for (const std::uint32_t vertex : kept) {
+            remap[vertex] = std::numeric_limits<std::uint32_t>::max();
+        }
+    }
+    return parts;
+}
+
+std::vector<std::uint32_t> MeshTools3D::stripToList(std::span<const std::uint32_t> strip) {
+    if (strip.size() < 3) {
+        throw std::invalid_argument(std::format("A strip of triangles needs 3 indices or more, but it has {}.", strip.size()));
+    }
+
+    std::vector<std::uint32_t> list{};
+    list.reserve((strip.size() - 2) * 3);
+    for (std::size_t corner = 0; corner + 2 < strip.size(); ++corner) {
+        const std::uint32_t a = strip[corner];
+        const std::uint32_t b = strip[corner + 1];
+        const std::uint32_t c = strip[corner + 2];
+        if (a == b || b == c || a == c) {
+            continue;
+        }
+
+        // Every second triangle of a strip runs the other way, so it swaps its first two corners to face as the first one does.
+        if (corner % 2 == 0) {
+            list.insert(list.end(), {a, b, c});
+        } else {
+            list.insert(list.end(), {b, a, c});
+        }
+    }
+    return list;
+}
+
+MeshTools3D::Interleaved MeshTools3D::interleave(const MeshData3D& mesh, std::span<const MeshData3D::Semantic> semantics) {
+    mesh.validateVertices();
+    if (semantics.empty()) {
+        throw std::invalid_argument("Interleaving needs one attribute or more.");
+    }
+
+    Interleaved result{};
+    for (const MeshData3D::Semantic semantic : semantics) {
+        const std::string_view name = core::EnumNames<MeshData3D::Semantic>::name(semantic);
+        if (!mesh.has(semantic)) {
+            throw std::invalid_argument(std::format("The mesh has no attribute \"{}\" to interleave.", name));
+        }
+        if (std::ranges::any_of(result.streams, [semantic](const MeshData3D::VertexStream& stream) { return stream.semantic == semantic; })) {
+            throw std::invalid_argument(std::format("The attribute \"{}\" is named twice to interleave.", name));
+        }
+        result.streams.push_back({semantic, result.stride});
+        result.stride += MeshData3D::getValueSize(semantic);
+    }
+
+    const std::size_t count = mesh.getVertexCount();
+    result.bytes.resize(result.stride * count);
+    for (std::size_t vertex = 0; vertex < count; ++vertex) {
+        std::byte* target = result.bytes.data() + vertex * result.stride;
+        for (const MeshData3D::VertexStream& stream : result.streams) {
+            std::byte* place = target + stream.offset;
+            switch (stream.semantic) {
+            case MeshData3D::Semantic::Position:
+                std::memcpy(place, &mesh.positions[vertex], sizeof(math::Vec3));
+                break;
+            case MeshData3D::Semantic::Normal:
+                std::memcpy(place, &mesh.normals[vertex], sizeof(math::Vec3));
+                break;
+            case MeshData3D::Semantic::Tangent:
+                std::memcpy(place, &mesh.tangents[vertex], sizeof(math::Vec4));
+                break;
+            case MeshData3D::Semantic::Uv0:
+                std::memcpy(place, &mesh.uv0[vertex], sizeof(math::Vec2));
+                break;
+            case MeshData3D::Semantic::Uv1:
+                std::memcpy(place, &mesh.uv1[vertex], sizeof(math::Vec2));
+                break;
+            case MeshData3D::Semantic::Color: {
+                const math::Color color = mesh.colors[vertex];
+                const std::array<float, 4> channels{color.r, color.g, color.b, color.a};
+                std::memcpy(place, channels.data(), sizeof(channels));
+                break;
+            }
+            case MeshData3D::Semantic::Joints:
+                std::memcpy(place, mesh.joints[vertex].data(), sizeof(mesh.joints[vertex]));
+                break;
+            case MeshData3D::Semantic::Weights:
+                std::memcpy(place, &mesh.weights[vertex], sizeof(math::Vec4));
+                break;
+            }
+        }
+    }
+    return result;
+}
+
+MeshTools3D::Simplified MeshTools3D::simplify(const MeshData3D& mesh, const SimplifyOptions& options) {
+    mesh.validate();
+    if (!(options.ratio >= 0.0F && options.ratio <= 1.0F)) {
+        throw std::invalid_argument("The ratio of a simplification must be from 0 to 1.");
+    }
+    if (!(std::isfinite(options.maxError) && options.maxError >= 0.0F)) {
+        throw std::invalid_argument("The error of a simplification must be a finite number of 0 or more.");
+    }
+
+    unsigned int flags = options.lockBorder ? static_cast<unsigned int>(meshopt_SimplifyLockBorder) : 0U;
+    flags |= options.absoluteError ? static_cast<unsigned int>(meshopt_SimplifyErrorAbsolute) : 0U;
+    const auto* positions = reinterpret_cast<const float*>(mesh.positions.data());
+    const std::vector<std::uint32_t> corners = getIndices(mesh);
+
+    // Each submesh simplifies alone, so no triangle moves to another material.
+    Simplified result{};
+    std::vector<std::uint32_t> indices{};
+    std::vector<MeshData3D::Submesh> submeshes{};
+    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
+        const std::uint32_t* source = corners.data() + submesh.firstIndex;
+        const std::size_t target = static_cast<std::size_t>(static_cast<float>(submesh.indexCount / 3) * options.ratio) * 3;
+        std::vector<std::uint32_t> simplified(submesh.indexCount);
+        float error = 0.0F;
+        const std::size_t count = meshopt_simplify(simplified.data(), source, submesh.indexCount, positions, mesh.getVertexCount(), sizeof(math::Vec3), target, options.maxError, flags, &error);
+        result.error = std::max(result.error, error);
+        submeshes.push_back({static_cast<std::uint32_t>(indices.size()), static_cast<std::uint32_t>(count), submesh.material});
+        indices.insert(indices.end(), simplified.begin(), simplified.begin() + static_cast<std::ptrdiff_t>(count));
+    }
+
+    // The simplified triangles keep only the vertices they name, in the order they first name them.
+    std::vector<std::uint32_t> remap(mesh.getVertexCount(), std::numeric_limits<std::uint32_t>::max());
+    std::vector<std::uint32_t> kept{};
+    for (std::uint32_t& index : indices) {
+        if (remap[index] == std::numeric_limits<std::uint32_t>::max()) {
+            remap[index] = static_cast<std::uint32_t>(kept.size());
+            kept.push_back(index);
+        }
+        index = remap[index];
+    }
+
+    if (kept.empty()) {
+        throw std::invalid_argument("The simplification left no triangles. Ask for a larger ratio.");
+    }
+
+    result.mesh = gather(mesh, kept);
+    result.mesh.indices = std::move(indices);
+    result.mesh.submeshes = std::move(submeshes);
+    result.mesh.recomputeBounds();
+    return result;
+}
+
+MeshData3D MeshTools3D::generateLods(const MeshData3D& mesh, const LodOptions& options) {
+    mesh.validate();
+    if (options.levels < 1 || options.levels > 8) {
+        throw std::invalid_argument(std::format("A mesh takes 1 to 8 levels of detail, but {} were asked for.", options.levels));
+    }
+    if (!(options.ratio > 0.0F && options.ratio < 1.0F)) {
+        throw std::invalid_argument("The ratio of the levels of detail must lie between 0 and 1.");
+    }
+    if (!(options.screenSize > 0.0F && options.screenSize < 1.0F)) {
+        throw std::invalid_argument("The screen size of the first level of detail must lie between 0 and 1.");
+    }
+    if (!(std::isfinite(options.maxError) && options.maxError >= 0.0F)) {
+        throw std::invalid_argument("The error of the levels of detail must be a finite number of 0 or more.");
+    }
+
+    MeshData3D result = mesh;
+    result.indices = getIndices(mesh);
+    result.submeshes = mesh.getSubmeshes();
+    result.lods.clear();
+    const unsigned int flags = options.lockBorder ? static_cast<unsigned int>(meshopt_SimplifyLockBorder) : 0U;
+    const auto* positions = reinterpret_cast<const float*>(mesh.positions.data());
+
+    // Each level simplifies the level before it, so the levels nest and every level keeps the seams of the one before.
+    std::vector<MeshData3D::Submesh> previous = result.submeshes;
+    float screenSize = options.screenSize;
+    for (int level = 0; level < options.levels; ++level) {
+        MeshData3D::Lod lod{screenSize, {}};
+        bool simpler = false;
+        for (const MeshData3D::Submesh& submesh : previous) {
+            const auto first = result.indices.begin() + static_cast<std::ptrdiff_t>(submesh.firstIndex);
+            const std::vector<std::uint32_t> source(first, first + static_cast<std::ptrdiff_t>(submesh.indexCount));
+            const std::size_t target = static_cast<std::size_t>(static_cast<float>(submesh.indexCount / 3) * options.ratio) * 3;
+            std::vector<std::uint32_t> simplified(submesh.indexCount);
+            const std::size_t count = meshopt_simplify(simplified.data(), source.data(), source.size(), positions, mesh.getVertexCount(), sizeof(math::Vec3), target, options.maxError, flags, nullptr);
+            simpler = simpler || count < submesh.indexCount;
+            lod.submeshes.push_back({static_cast<std::uint32_t>(result.indices.size()), static_cast<std::uint32_t>(count), submesh.material});
+            result.indices.insert(result.indices.end(), simplified.begin(), simplified.begin() + static_cast<std::ptrdiff_t>(count));
+        }
+
+        if (!simpler) {
+            result.indices.resize(lod.submeshes.front().firstIndex);
+            break;
+        }
+
+        previous = lod.submeshes;
+        result.lods.push_back(std::move(lod));
+        screenSize *= 0.5F;
+    }
+    return result;
+}
+
+MeshData3D MeshTools3D::optimize(const MeshData3D& mesh) {
+    mesh.validate();
+    const std::vector<MeshData3D::Submesh> ranges = getRanges(mesh);
+    std::vector<std::uint32_t> indices = getIndices(mesh);
+    const auto* positions = reinterpret_cast<const float*>(mesh.positions.data());
+    const std::size_t count = mesh.getVertexCount();
+
+    std::vector<std::uint32_t> ordered{};
+    for (const MeshData3D::Submesh& range : ranges) {
+        const std::span<std::uint32_t> part(indices.data() + range.firstIndex, range.indexCount);
+        ordered.resize(part.size());
+        meshopt_optimizeVertexCache(ordered.data(), part.data(), part.size(), count);
+        meshopt_optimizeOverdraw(part.data(), ordered.data(), part.size(), positions, count, sizeof(math::Vec3), 1.05F);
+    }
+
+    std::vector<std::uint32_t> remap(count);
+    const std::size_t used = meshopt_optimizeVertexFetchRemap(remap.data(), indices.data(), indices.size(), count);
+    std::vector<std::uint32_t> kept(used);
+    for (std::uint32_t vertex = 0; vertex < count; ++vertex) {
+        if (remap[vertex] != std::numeric_limits<std::uint32_t>::max()) {
+            kept[remap[vertex]] = vertex;
+        }
+    }
+
+    MeshData3D result = gather(mesh, kept);
+    result.indices.resize(indices.size());
+    meshopt_remapIndexBuffer(result.indices.data(), indices.data(), indices.size(), remap.data());
+    result.submeshes = mesh.submeshes;
+    result.lods = mesh.lods;
+    result.recomputeBounds();
+    return result;
+}
+
+MeshTools3D::Meshlets MeshTools3D::buildMeshlets(const MeshData3D& mesh, std::size_t maxVertices, std::size_t maxTriangles, float coneWeight) {
+    mesh.validate();
+    if (maxVertices <= 3 || maxVertices > 256 || maxTriangles < 1 || maxTriangles > 512) {
+        throw std::invalid_argument(std::format("A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but {} vertices and {} triangles were asked for.", maxVertices, maxTriangles));
+    }
+    if (!(coneWeight >= 0.0F && coneWeight <= 1.0F)) {
+        throw std::invalid_argument("The cone weight of meshlets must be from 0 to 1.");
+    }
+
+    const std::vector<std::uint32_t> corners = getIndices(mesh);
+    const std::vector<MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
+    const std::size_t first = submeshes.front().firstIndex;
+    const std::size_t last = submeshes.back().firstIndex + submeshes.back().indexCount;
+    const std::span<const std::uint32_t> level(corners.data() + first, last - first);
+    const auto* positions = reinterpret_cast<const float*>(mesh.positions.data());
+
+    const std::size_t bound = meshopt_buildMeshletsBound(level.size(), maxVertices, maxTriangles);
+    std::vector<meshopt_Meshlet> built(bound);
+    Meshlets result{};
+    result.vertices.resize(bound * maxVertices);
+    result.triangles.resize(bound * maxTriangles * 3);
+    const std::size_t count = meshopt_buildMeshlets(built.data(), result.vertices.data(), reinterpret_cast<unsigned char*>(result.triangles.data()), level.data(), level.size(), positions, mesh.getVertexCount(), sizeof(math::Vec3), maxVertices, maxTriangles, coneWeight);
+    built.resize(count);
+
+    result.meshlets.reserve(count);
+    for (const meshopt_Meshlet& meshlet : built) {
+        const meshopt_Bounds bounds = meshopt_computeMeshletBounds(&result.vertices[meshlet.vertex_offset], reinterpret_cast<const unsigned char*>(&result.triangles[meshlet.triangle_offset]), meshlet.triangle_count, positions, mesh.getVertexCount(), sizeof(math::Vec3));
+        Meshlet entry{};
+        entry.vertexOffset = meshlet.vertex_offset;
+        entry.triangleOffset = meshlet.triangle_offset;
+        entry.vertexCount = meshlet.vertex_count;
+        entry.triangleCount = meshlet.triangle_count;
+        entry.bounds = {{bounds.center[0], bounds.center[1], bounds.center[2]}, bounds.radius};
+        entry.coneAxis = {bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2]};
+        entry.coneCutoff = bounds.cone_cutoff;
+        result.meshlets.push_back(entry);
+    }
+
+    if (!built.empty()) {
+        const meshopt_Meshlet& tail = built.back();
+        result.vertices.resize(tail.vertex_offset + tail.vertex_count);
+        result.triangles.resize(tail.triangle_offset + static_cast<std::size_t>(tail.triangle_count) * 3);
+    } else {
+        result.vertices.clear();
+        result.triangles.clear();
+    }
+    return result;
+}
+
+void MeshTools3D::refreshNormals(MeshData3D& mesh, bool tangents) {
+    if (!mesh.normals.empty()) {
+        mesh.generateNormals(math::Math::kPi);
+    }
+    if (tangents && !mesh.normals.empty() && !mesh.uv0.empty()) {
+        mesh.generateTangents();
+    }
+    mesh.recomputeBounds();
+}
+
+MeshData3D MeshTools3D::subdivideOnce(const MeshData3D& mesh, Subdivision scheme) {
+    const std::vector<MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
+    std::vector<std::uint32_t> corners{};
+    for (const MeshData3D::Submesh& submesh : submeshes) {
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
+            corners.push_back(mesh.getCorner(submesh.firstIndex + corner));
+        }
+    }
+
+    const Topology topology(mesh, corners);
+    const std::size_t triangleCount = topology.triangles.size();
+    const std::size_t edgeCount = topology.edges.size();
+    const bool loop = scheme == Subdivision::Loop;
+    checkCount(mesh.getVertexCount() + 3 * triangleCount + (loop ? 0 : triangleCount) + edgeCount, "subdivision");
+
+    // The face points of Catmull-Clark: the middle of each triangle.
+    std::vector<math::Vec3> facePoints{};
+    if (!loop) {
+        facePoints.reserve(triangleCount);
+        for (const std::array<std::uint32_t, 3>& triangle : topology.triangles) {
+            facePoints.push_back((mesh.positions[triangle[0]] + mesh.positions[triangle[1]] + mesh.positions[triangle[2]]) * (1.0F / 3.0F));
+        }
+    }
+
+    // The face points around each position, which the positions of Catmull-Clark move toward.
+    std::vector<math::Vec3> faceSums(loop ? 0 : topology.positions.size());
+    std::vector<float> faceCounts(loop ? 0 : topology.positions.size(), 0.0F);
+    for (std::size_t triangle = 0; triangle < facePoints.size(); ++triangle) {
+        const std::array<std::uint32_t, 3>& corners3 = topology.triangles[triangle];
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            const std::uint32_t position = topology.positionIds[corners3[corner]];
+            const bool repeated = (corner > 0 && topology.positionIds[corners3[0]] == position) || (corner > 1 && topology.positionIds[corners3[1]] == position);
+            if (!repeated) {
+                faceSums[position] = faceSums[position] + facePoints[triangle];
+                faceCounts[position] += 1.0F;
+            }
+        }
+    }
+
+    // Each position moves by the rule of its scheme, along its border when it lies on one.
+    std::vector<math::Vec3> moved(topology.positions.size());
+    for (std::uint32_t position = 0; position < topology.positions.size(); ++position) {
+        const math::Vec3 point = topology.positions[position];
+        const std::vector<std::uint32_t>& neighbors = topology.neighbors[position];
+        const std::vector<std::uint32_t> border = topology.getBorderNeighbors(position);
+        if (!border.empty() || neighbors.size() < 3) {
+            moved[position] = border.size() == 2 ? point * 0.75F + (topology.positions[border[0]] + topology.positions[border[1]]) * 0.125F : point;
+            continue;
+        }
+
+        const auto valence = static_cast<float>(neighbors.size());
+        math::Vec3 around{};
+        for (const std::uint32_t neighbor : neighbors) {
+            around = around + topology.positions[neighbor];
+        }
+
+        if (loop) {
+            const float beta = neighbors.size() == 3 ? 3.0F / 16.0F : 3.0F / (8.0F * valence);
+            moved[position] = point * (1.0F - valence * beta) + around * beta;
+            continue;
+        }
+
+        const math::Vec3 averageFace = faceSums[position] * (1.0F / faceCounts[position]);
+        const math::Vec3 averageEdge = (point * valence + around) * (0.5F / valence);
+        moved[position] = (averageFace + averageEdge * 2.0F + point * (valence - 3.0F)) * (1.0F / valence);
+    }
+
+    MeshData3D result = mesh;
+    result.indices.clear();
+    result.submeshes.clear();
+    result.lods.clear();
+    for (std::uint32_t vertex = 0; vertex < result.positions.size(); ++vertex) {
+        result.positions[vertex] = moved[topology.positionIds[vertex]];
+    }
+
+    // Each edge between two vertices takes one new vertex, which the triangles on both sides share, while a seam keeps a vertex on each side at the same position.
+    std::unordered_map<std::uint64_t, std::uint32_t> edgeVertices{};
+    // clang-format off
+    const auto edgeVertex = [&](std::uint32_t a, std::uint32_t b) {
+        const auto [found, added] = edgeVertices.try_emplace(Topology::getEdgeKey(a, b), static_cast<std::uint32_t>(result.positions.size()));
+        if (!added) {
+            return found->second;
+        }
+
+        const std::uint32_t from = topology.positionIds[a];
+        const std::uint32_t to = topology.positionIds[b];
+        const Topology::Edge& edge = topology.getEdge(from, to);
+        const math::Vec3 middle = (topology.positions[from] + topology.positions[to]) * 0.5F;
+        math::Vec3 position = middle;
+        if (edge.count == 2 && loop) {
+            const std::uint32_t left = topology.getOpposite(edge.triangles[0], from, to);
+            const std::uint32_t right = topology.getOpposite(edge.triangles[1], from, to);
+            position = middle * 0.75F + (topology.positions[left] + topology.positions[right]) * 0.125F;
+        } else if (edge.count == 2) {
+            position = (middle * 2.0F + facePoints[edge.triangles[0]] + facePoints[edge.triangles[1]]) * 0.25F;
+        }
+
+        const std::array<std::pair<std::uint32_t, float>, 2> parts{{{a, 0.5F}, {b, 0.5F}}};
+        blendVertex(result, parts, position);
+        return found->second;
+    };
+    // clang-format on
+
+    std::size_t triangle = 0;
+    for (const MeshData3D::Submesh& submesh : submeshes) {
+        const auto firstIndex = static_cast<std::uint32_t>(result.indices.size());
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3, ++triangle) {
+            const std::uint32_t a = topology.triangles[triangle][0];
+            const std::uint32_t b = topology.triangles[triangle][1];
+            const std::uint32_t c = topology.triangles[triangle][2];
+            const std::uint32_t ab = edgeVertex(a, b);
+            const std::uint32_t bc = edgeVertex(b, c);
+            const std::uint32_t ca = edgeVertex(c, a);
+            if (loop) {
+                result.indices.insert(result.indices.end(), {a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca});
+                continue;
+            }
+
+            const std::array<std::pair<std::uint32_t, float>, 3> parts{{{a, 1.0F / 3.0F}, {b, 1.0F / 3.0F}, {c, 1.0F / 3.0F}}};
+            const auto face = static_cast<std::uint32_t>(result.positions.size());
+            blendVertex(result, parts, facePoints[triangle]);
+            result.indices.insert(result.indices.end(), {a, ab, face, a, face, ca, b, bc, face, b, face, ab, c, ca, face, c, face, bc});
+        }
+        result.submeshes.push_back({firstIndex, static_cast<std::uint32_t>(result.indices.size()) - firstIndex, submesh.material});
+    }
+    return result;
+}
+
+MeshData3D MeshTools3D::subdivide(const MeshData3D& mesh, Subdivision scheme, int iterations) {
+    mesh.validate();
+    if (iterations < 1 || iterations > 6) {
+        throw std::invalid_argument(std::format("Subdivision takes 1 to 6 iterations, but {} were asked for.", iterations));
+    }
+
+    MeshData3D result = subdivideOnce(mesh, scheme);
+    for (int iteration = 1; iteration < iterations; ++iteration) {
+        result = subdivideOnce(result, scheme);
+    }
+    refreshNormals(result, !mesh.tangents.empty());
+    return result;
+}
+
+MeshData3D MeshTools3D::tessellate(const MeshData3D& mesh, float maxEdgeLength) {
+    mesh.validate();
+    if (!(std::isfinite(maxEdgeLength) && maxEdgeLength > 0.0F)) {
+        throw std::invalid_argument("The longest edge of a tessellation must be a finite number above 0.");
+    }
+
+    MeshData3D result = mesh;
+    result.indices.clear();
+    result.submeshes.clear();
+    result.lods.clear();
+    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
+        const auto firstIndex = static_cast<std::uint32_t>(result.indices.size());
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; ++corner) {
+            result.indices.push_back(mesh.getCorner(submesh.firstIndex + corner));
+        }
+        result.submeshes.push_back({firstIndex, submesh.indexCount, submesh.material});
+    }
+
+    // Each pass splits every long edge at its middle, the same on both sides of the edge since only its length decides, until no edge is long.
+    const float limit = maxEdgeLength * maxEdgeLength;
+    std::unordered_map<std::uint64_t, std::uint32_t> middles{};
+    std::vector<std::uint32_t> indices{};
+    std::vector<MeshData3D::Submesh> submeshes{};
+    bool split = true;
+    while (split) {
+        split = false;
+        middles.clear();
+        indices.clear();
+        submeshes.clear();
+
+        // clang-format off
+        const auto middleOf = [&](std::uint32_t a, std::uint32_t b) -> std::optional<std::uint32_t> {
+            if (math::Vec3::distanceSquared(result.positions[a], result.positions[b]) <= limit) {
+                return std::nullopt;
+            }
+            const auto [found, added] = middles.try_emplace(Topology::getEdgeKey(a, b), static_cast<std::uint32_t>(result.positions.size()));
+            if (added) {
+                checkCount(result.positions.size() + 1, "tessellation");
+                const std::array<std::pair<std::uint32_t, float>, 2> parts{{{a, 0.5F}, {b, 0.5F}}};
+                blendVertex(result, parts, (result.positions[a] + result.positions[b]) * 0.5F);
+            }
+            return found->second;
+        };
+        // clang-format on
+
+        for (const MeshData3D::Submesh& submesh : result.submeshes) {
+            const auto firstIndex = static_cast<std::uint32_t>(indices.size());
+            for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3) {
+                std::array<std::uint32_t, 3> v{result.indices[submesh.firstIndex + corner], result.indices[submesh.firstIndex + corner + 1], result.indices[submesh.firstIndex + corner + 2]};
+                std::array<std::optional<std::uint32_t>, 3> m{middleOf(v[0], v[1]), middleOf(v[1], v[2]), middleOf(v[2], v[0])};
+                const auto splits = std::ranges::count_if(m, [](const std::optional<std::uint32_t>& middle) { return middle.has_value(); });
+                split = split || splits > 0;
+
+                // The corners turn so the split edges come first, which leaves one pattern for each count of splits.
+                for (int turn = 0; turn < 3 && splits > 0 && splits < 3; ++turn) {
+                    const bool ready = splits == 1 ? m[0].has_value() : !m[2].has_value();
+                    if (ready) {
+                        break;
+                    }
+                    std::ranges::rotate(v, v.begin() + 1);
+                    std::ranges::rotate(m, m.begin() + 1);
+                }
+
+                if (splits == 0) {
+                    indices.insert(indices.end(), {v[0], v[1], v[2]});
+                } else if (splits == 1) {
+                    indices.insert(indices.end(), {v[0], *m[0], v[2], *m[0], v[1], v[2]});
+                } else if (splits == 2) {
+                    indices.insert(indices.end(), {*m[0], v[1], *m[1], v[0], *m[0], *m[1], v[0], *m[1], v[2]});
+                } else {
+                    indices.insert(indices.end(), {v[0], *m[0], *m[2], *m[0], v[1], *m[1], *m[2], *m[1], v[2], *m[0], *m[1], *m[2]});
+                }
+            }
+            submeshes.push_back({firstIndex, static_cast<std::uint32_t>(indices.size()) - firstIndex, submesh.material});
+        }
+
+        result.indices.swap(indices);
+        result.submeshes.swap(submeshes);
+    }
+
+    result.recomputeBounds();
+    return result;
+}
+
+std::vector<MeshTools3D::Sample> MeshTools3D::samplePoints(const MeshData3D& mesh, const SampleOptions& options) {
+    mesh.validate();
+    if (options.count > kMaxVertices) {
+        throw std::invalid_argument(std::format("Sampling takes at most {} points, but {} were asked for.", kMaxVertices, options.count));
+    }
+    if (!options.weights.empty() && options.weights.size() != mesh.getVertexCount()) {
+        throw std::invalid_argument(std::format("Sampling takes one weight for each of the {} vertices, but it has {}.", mesh.getVertexCount(), options.weights.size()));
+    }
+    if (std::ranges::any_of(options.weights, [](float weight) { return !(std::isfinite(weight) && weight >= 0.0F); })) {
+        throw std::invalid_argument("The weights of sampling must be finite numbers of 0 or more.");
+    }
+
+    std::vector<std::array<std::uint32_t, 3>> triangles{};
+    std::vector<double> cumulative{};
+    double total = 0.0;
+    for (const MeshData3D::Submesh& submesh : mesh.getSubmeshes()) {
+        for (std::uint32_t corner = 0; corner < submesh.indexCount; corner += 3) {
+            const std::array<std::uint32_t, 3> triangle{mesh.getCorner(submesh.firstIndex + corner), mesh.getCorner(submesh.firstIndex + corner + 1), mesh.getCorner(submesh.firstIndex + corner + 2)};
+            const math::Vec3 a = mesh.positions[triangle[0]];
+            const math::Vec3 b = mesh.positions[triangle[1]];
+            const math::Vec3 c = mesh.positions[triangle[2]];
+            double weight = 0.5 * static_cast<double>(math::Vec3::cross(b - a, c - a).getLength());
+            if (!options.weights.empty()) {
+                weight *= static_cast<double>(options.weights[triangle[0]] + options.weights[triangle[1]] + options.weights[triangle[2]]) / 3.0;
+            }
+            total += weight;
+            triangles.push_back(triangle);
+            cumulative.push_back(total);
+        }
+    }
+
+    if (!(total > 0.0)) {
+        throw std::invalid_argument("Sampling needs a surface with area and weight to place points on.");
+    }
+
+    math::Random random(options.seed);
+    std::vector<Sample> samples{};
+    samples.reserve(options.count);
+    for (std::size_t point = 0; point < options.count; ++point) {
+        const double pick = static_cast<double>(random.nextFloat()) * total;
+        const auto found = std::ranges::upper_bound(cumulative, pick);
+        const auto triangle = static_cast<std::size_t>(std::min<std::ptrdiff_t>(found - cumulative.begin(), static_cast<std::ptrdiff_t>(triangles.size()) - 1));
+        const std::array<std::uint32_t, 3>& corners = triangles[triangle];
+
+        // The square root spreads the points evenly over the triangle instead of crowding its first corner.
+        const float root = std::sqrt(random.nextFloat());
+        const float second = random.nextFloat();
+        const float u = 1.0F - root;
+        const float v = root * (1.0F - second);
+        const float w = root * second;
+
+        Sample sample{};
+        sample.triangle = static_cast<std::uint32_t>(triangle);
+        sample.position = mesh.positions[corners[0]] * u + mesh.positions[corners[1]] * v + mesh.positions[corners[2]] * w;
+        const math::Vec3 face = math::Vec3::cross(mesh.positions[corners[1]] - mesh.positions[corners[0]], mesh.positions[corners[2]] - mesh.positions[corners[0]]);
+        const math::Vec3 normal = mesh.normals.empty() ? face : mesh.normals[corners[0]] * u + mesh.normals[corners[1]] * v + mesh.normals[corners[2]] * w;
+        sample.normal = normal.isZero() ? face.getNormalized() : normal.getNormalized();
+        if (!mesh.uv0.empty()) {
+            sample.uv = mesh.uv0[corners[0]] * u + mesh.uv0[corners[1]] * v + mesh.uv0[corners[2]] * w;
+        }
+        samples.push_back(sample);
+    }
+    return samples;
+}
+
+MeshData3D MeshTools3D::convexHull(std::span<const math::Vec3> points) {
+    if (points.size() < 4) {
+        throw std::invalid_argument(std::format("A convex hull needs 4 points or more that do not lie on one plane, but it has {}.", points.size()));
+    }
+    if (std::ranges::any_of(points, [](math::Vec3 point) { return !point.isFinite(); })) {
+        throw std::invalid_argument("The points of a convex hull must be finite.");
+    }
+    checkCount(points.size(), "convex hull");
+
+    const auto [box, sphere] = MeshData3D::computeBounds(points);
+    const float epsilon = std::max(sphere.radius, 1e-6F) * 1e-5F;
+
+    // The first tetrahedron takes the two points farthest apart along x, the point farthest from their line and the point farthest from their plane.
+    // clang-format off
+    const auto farthest = [points](const auto& distance) {
+        std::size_t best = 0;
+        for (std::size_t point = 1; point < points.size(); ++point) {
+            if (distance(points[point]) > distance(points[best])) {
+                best = point;
+            }
+        }
+        return best;
+    };
+    // clang-format on
+
+    const std::size_t a = farthest([](math::Vec3 point) { return -point.x; });
+    const std::size_t b = farthest([&](math::Vec3 point) { return math::Vec3::distanceSquared(point, points[a]); });
+    const math::Vec3 line = points[b] - points[a];
+    const std::size_t c = farthest([&](math::Vec3 point) { return math::Vec3::cross(line, point - points[a]).getLengthSquared(); });
+    const math::Vec3 planeNormal = math::Vec3::cross(line, points[c] - points[a]);
+    const std::size_t d = farthest([&](math::Vec3 point) { return std::abs(math::Vec3::dot(planeNormal, point - points[a])); });
+    if (planeNormal.isZero() || std::abs(math::Vec3::dot(planeNormal.getNormalized(), points[d] - points[a])) <= epsilon) {
+        throw std::invalid_argument("The points of a convex hull lie on one plane, so they wrap no solid.");
+    }
+
+    struct Face {
+        std::array<std::uint32_t, 3> corners{};
+        math::Vec3 normal{};
+        float offset = 0.0F;
+        bool alive = true;
+    };
+
+    const math::Vec3 inside = (points[a] + points[b] + points[c] + points[d]) * 0.25F;
+    std::vector<Face> faces{};
+    // clang-format off
+    const auto addFace = [&](std::uint32_t first, std::uint32_t second, std::uint32_t third) {
+        math::Vec3 normal = math::Vec3::cross(points[second] - points[first], points[third] - points[first]);
+        if (math::Vec3::dot(normal, inside - points[first]) > 0.0F) {
+            std::swap(second, third);
+            normal = normal * -1.0F;
+        }
+        normal = normal.getNormalized();
+        faces.push_back({{first, second, third}, normal, math::Vec3::dot(normal, points[first]), true});
+    };
+    // clang-format on
+
+    const auto ia = static_cast<std::uint32_t>(a);
+    const auto ib = static_cast<std::uint32_t>(b);
+    const auto ic = static_cast<std::uint32_t>(c);
+    const auto id = static_cast<std::uint32_t>(d);
+    addFace(ia, ib, ic);
+    addFace(ia, ib, id);
+    addFace(ia, ic, id);
+    addFace(ib, ic, id);
+
+    // Each point outside the hull removes the faces it sees and joins the edges of the hole they leave.
+    std::map<std::pair<std::uint32_t, std::uint32_t>, int> seen{};
+    for (std::uint32_t point = 0; point < points.size(); ++point) {
+        seen.clear();
+        bool outside = false;
+        for (Face& face : faces) {
+            if (!face.alive || math::Vec3::dot(face.normal, points[point]) - face.offset <= epsilon) {
+                continue;
+            }
+            outside = true;
+            face.alive = false;
+            for (std::size_t side = 0; side < 3; ++side) {
+                ++seen[{face.corners[side], face.corners[(side + 1) % 3]}];
+            }
+        }
+
+        if (!outside) {
+            continue;
+        }
+
+        for (const auto& [edge, count] : seen) {
+            if (!seen.contains({edge.second, edge.first})) {
+                const math::Vec3 normal = math::Vec3::cross(points[edge.second] - points[edge.first], points[point] - points[edge.first]);
+                if (normal.isZero()) {
+                    continue;
+                }
+                const math::Vec3 unit = normal.getNormalized();
+                faces.push_back({{edge.first, edge.second, point}, unit, math::Vec3::dot(unit, points[edge.first]), true});
+            }
+        }
+        std::erase_if(faces, [](const Face& face) { return !face.alive; });
+    }
+
+    MeshData3D result{};
+    for (const Face& face : faces) {
+        for (const std::uint32_t corner : face.corners) {
+            result.positions.push_back(points[corner]);
+            result.normals.push_back(face.normal);
+        }
+    }
+    result.recomputeBounds();
+    return result;
+}
+
+MeshData3D MeshTools3D::bend(const MeshData3D& mesh, const math::Spline3D& curve, const BendOptions& options) {
+    mesh.validate();
+    if (!std::isfinite(options.offset)) {
+        throw std::invalid_argument("The offset of a bend must be finite.");
+    }
+
+    const float length = curve.getLength();
+    const std::size_t frameCount = std::clamp<std::size_t>(static_cast<std::size_t>(length * 32.0F), 64, 4096);
+    const std::vector<math::CurveFrame> frames = curve.getFrames(frameCount);
+    const float step = length / static_cast<float>(frameCount - 1);
+    const float front = mesh.box.max.z;
+    const float depth = std::max(mesh.box.max.z - mesh.box.min.z, std::numeric_limits<float>::min());
+
+    MeshData3D result = mesh;
+    for (std::size_t vertex = 0; vertex < mesh.getVertexCount(); ++vertex) {
+        const math::Vec3 local = mesh.positions[vertex];
+        float distance = options.offset + (options.stretch ? (front - local.z) / depth * (length - options.offset) : -local.z);
+        if (curve.isClosed()) {
+            distance = std::fmod(distance, length);
+            distance = distance < 0.0F ? distance + length : distance;
+        }
+
+        // Past the ends of an open curve the mesh goes on along the tangent of the end.
+        const float clamped = std::clamp(distance, 0.0F, length);
+        const float place = clamped / step;
+        const auto index = std::min(static_cast<std::size_t>(place), frameCount - 2);
+        const float blend = place - static_cast<float>(index);
+        const math::CurveFrame& first = frames[index];
+        const math::CurveFrame& second = frames[index + 1];
+        const math::Vec3 tangent = math::Vec3::lerp(first.tangent, second.tangent, blend).getNormalized();
+        const math::Vec3 normal = math::Vec3::lerp(first.normal, second.normal, blend).getNormalized();
+        const math::Vec3 binormal = math::Vec3::lerp(first.binormal, second.binormal, blend).getNormalized();
+        const math::Vec3 origin = math::Vec3::lerp(first.position, second.position, blend) + tangent * (distance - clamped);
+
+        result.positions[vertex] = origin + binormal * local.x + normal * local.y;
+        if (!result.normals.empty()) {
+            const math::Vec3 value = mesh.normals[vertex];
+            result.normals[vertex] = (binormal * value.x + normal * value.y - tangent * value.z).getNormalized();
+        }
+        if (!result.tangents.empty()) {
+            const math::Vec4 value = mesh.tangents[vertex];
+            result.tangents[vertex] = math::Vec4::fromVec3((binormal * value.x + normal * value.y - tangent * value.z).getNormalized(), value.w);
+        }
+    }
+    result.recomputeBounds();
+    return result;
+}
+
+MeshTools3D::SculptUndo MeshTools3D::sculpt(MeshData3D& mesh, const Stroke& stroke) {
+    mesh.validate();
+    if (!stroke.center.isFinite()) {
+        throw std::invalid_argument("The center of a stroke must be finite.");
+    }
+    if (!(std::isfinite(stroke.radius) && stroke.radius > 0.0F) || !(std::isfinite(stroke.strength) && stroke.strength > 0.0F)) {
+        throw std::invalid_argument("The radius and the strength of a stroke must be finite numbers above 0.");
+    }
+    if (stroke.direction && (!stroke.direction->isFinite() || stroke.direction->isZero())) {
+        throw std::invalid_argument("The direction of a stroke must be finite and longer than 0.");
+    }
+
+    const Topology topology(mesh, getIndices(mesh));
+    const std::size_t positionCount = topology.positions.size();
+
+    // The normal of each position adds the normals of the faces around it, weighted by their areas.
+    std::vector<math::Vec3> normals(positionCount);
+    for (const std::array<std::uint32_t, 3>& triangle : topology.triangles) {
+        const math::Vec3 face = math::Vec3::cross(mesh.positions[triangle[1]] - mesh.positions[triangle[0]], mesh.positions[triangle[2]] - mesh.positions[triangle[0]]);
+        for (const std::uint32_t vertex : triangle) {
+            normals[topology.positionIds[vertex]] = normals[topology.positionIds[vertex]] + face;
+        }
+    }
+
+    // The brush reaches the positions within its radius, with a falloff that eases to 0 at its edge.
+    std::vector<std::pair<std::uint32_t, float>> reached{};
+    math::Vec3 meanNormal{};
+    math::Vec3 meanPosition{};
+    float total = 0.0F;
+    for (std::uint32_t position = 0; position < positionCount; ++position) {
+        const float distance = math::Vec3::distance(topology.positions[position], stroke.center);
+        if (distance >= stroke.radius) {
+            continue;
+        }
+        const float ratio = distance / stroke.radius;
+        const float falloff = (1.0F - ratio * ratio) * (1.0F - ratio * ratio);
+        reached.emplace_back(position, falloff);
+        meanNormal = meanNormal + normals[position] * falloff;
+        meanPosition = meanPosition + topology.positions[position] * falloff;
+        total += falloff;
+    }
+
+    SculptUndo undo{};
+    if (reached.empty()) {
+        return undo;
+    }
+
+    meanPosition = meanPosition * (1.0F / total);
+    const math::Vec3 axis = meanNormal.isZero() ? math::Vec3::up() : meanNormal.getNormalized();
+    const math::Vec3 pull = stroke.direction ? stroke.direction->getNormalized() : axis;
+
+    // clang-format off
+    const auto toward = [](math::Vec3 from, math::Vec3 to, float travel) {
+        const math::Vec3 offset = to - from;
+        const float distance = offset.getLength();
+        return distance <= travel ? to : from + offset * (travel / distance);
+    };
+    // clang-format on
+
+    std::vector<math::Vec3> moved(topology.positions);
+    for (const auto& [position, falloff] : reached) {
+        const math::Vec3 point = topology.positions[position];
+        const float travel = stroke.strength * falloff;
+        switch (stroke.brush) {
+        case Brush::Pull:
+            moved[position] = point + pull * travel;
+            break;
+        case Brush::Inflate:
+            moved[position] = point + (normals[position].isZero() ? axis : normals[position].getNormalized()) * travel;
+            break;
+        case Brush::Smooth: {
+            math::Vec3 around{};
+            for (const std::uint32_t neighbor : topology.neighbors[position]) {
+                around = around + topology.positions[neighbor];
+            }
+            const auto count = static_cast<float>(topology.neighbors[position].size());
+            moved[position] = count > 0.0F ? toward(point, around * (1.0F / count), travel) : point;
+            break;
+        }
+        case Brush::Flatten:
+            moved[position] = toward(point, point - axis * math::Vec3::dot(point - meanPosition, axis), travel);
+            break;
+        case Brush::Pinch: {
+            const math::Vec3 center = stroke.center + axis * math::Vec3::dot(point - stroke.center, axis);
+            moved[position] = toward(point, center, travel);
+            break;
+        }
+        }
+    }
+
+    // Every vertex of a moved position moves, and the normals around it follow when the mesh has normals.
+    std::vector<bool> touched(positionCount, false);
+    for (const auto& [position, falloff] : reached) {
+        touched[position] = true;
+        for (const std::uint32_t neighbor : topology.neighbors[position]) {
+            touched[neighbor] = true;
+        }
+    }
+
+    std::vector<math::Vec3> newNormals(positionCount);
+    if (!mesh.normals.empty()) {
+        for (const std::array<std::uint32_t, 3>& triangle : topology.triangles) {
+            const std::array<std::uint32_t, 3> ids{topology.positionIds[triangle[0]], topology.positionIds[triangle[1]], topology.positionIds[triangle[2]]};
+            if (!touched[ids[0]] && !touched[ids[1]] && !touched[ids[2]]) {
+                continue;
+            }
+            const math::Vec3 face = math::Vec3::cross(moved[ids[1]] - moved[ids[0]], moved[ids[2]] - moved[ids[0]]);
+            for (const std::uint32_t id : ids) {
+                newNormals[id] = newNormals[id] + face;
+            }
+        }
+    }
+
+    for (std::uint32_t vertex = 0; vertex < mesh.getVertexCount(); ++vertex) {
+        const std::uint32_t position = topology.positionIds[vertex];
+        if (!touched[position]) {
+            continue;
+        }
+
+        undo.vertices.push_back(vertex);
+        undo.positions.push_back(mesh.positions[vertex]);
+        mesh.positions[vertex] = moved[position];
+        if (!mesh.normals.empty()) {
+            undo.normals.push_back(mesh.normals[vertex]);
+            if (!newNormals[position].isZero()) {
+                mesh.normals[vertex] = newNormals[position].getNormalized();
+            }
+        }
+        if (!mesh.tangents.empty()) {
+            const math::Vec4 tangent = mesh.tangents[vertex];
+            undo.tangents.push_back(tangent);
+            if (!mesh.normals.empty()) {
+                const math::Vec3 flat = math::Vec3::projectOnPlane(tangent.getXyz(), mesh.normals[vertex]);
+                mesh.tangents[vertex] = flat.isZero() ? tangent : math::Vec4::fromVec3(flat.getNormalized(), tangent.w);
+            }
+        }
+    }
+
+    mesh.recomputeBounds();
+    return undo;
+}
+
+void MeshTools3D::undo(MeshData3D& mesh, const SculptUndo& undo) {
+    const bool sized = undo.positions.size() == undo.vertices.size() && (undo.normals.empty() || undo.normals.size() == undo.vertices.size()) && (undo.tangents.empty() || undo.tangents.size() == undo.vertices.size());
+    const bool fits = std::ranges::all_of(undo.vertices, [&mesh](std::uint32_t vertex) { return vertex < mesh.getVertexCount(); });
+    if (!sized || !fits || (!undo.normals.empty() && mesh.normals.empty()) || (!undo.tangents.empty() && mesh.tangents.empty())) {
+        throw std::invalid_argument("The undo of a stroke belongs to another mesh, so it cannot put that mesh back.");
+    }
+
+    for (std::size_t entry = 0; entry < undo.vertices.size(); ++entry) {
+        const std::uint32_t vertex = undo.vertices[entry];
+        mesh.positions[vertex] = undo.positions[entry];
+        if (!undo.normals.empty()) {
+            mesh.normals[vertex] = undo.normals[entry];
+        }
+        if (!undo.tangents.empty()) {
+            mesh.tangents[vertex] = undo.tangents[entry];
+        }
+    }
+    mesh.recomputeBounds();
+}
+
+MeshData3D MeshTools3D::pose(const MeshData3D& mesh, std::span<const float> morphWeights, std::span<const math::Mat4> palette) {
+    mesh.validate();
+    if (morphWeights.size() != mesh.morphTargets.size()) {
+        throw std::invalid_argument(std::format("Posing takes one weight for each of the {} morph targets, but it has {}.", mesh.morphTargets.size(), morphWeights.size()));
+    }
+    if (!palette.empty() && mesh.joints.empty()) {
+        throw std::invalid_argument("Posing takes a palette only for a mesh with joints and weights.");
+    }
+
+    MeshData3D result = mesh;
+    result.morphTargets.clear();
+    result.joints.clear();
+    result.weights.clear();
+    const std::size_t count = mesh.getVertexCount();
+    for (std::size_t target = 0; target < mesh.morphTargets.size(); ++target) {
+        const MeshData3D::MorphTarget& morph = mesh.morphTargets[target];
+        const float weight = morphWeights[target];
+        for (std::size_t vertex = 0; vertex < count; ++vertex) {
+            if (!morph.positions.empty()) {
+                result.positions[vertex] = result.positions[vertex] + morph.positions[vertex] * weight;
+            }
+            if (!morph.normals.empty() && !result.normals.empty()) {
+                result.normals[vertex] = result.normals[vertex] + morph.normals[vertex] * weight;
+            }
+            if (!morph.tangents.empty() && !result.tangents.empty()) {
+                const math::Vec4 tangent = result.tangents[vertex];
+                result.tangents[vertex] = math::Vec4::fromVec3(tangent.getXyz() + morph.tangents[vertex] * weight, tangent.w);
+            }
+        }
+    }
+
+    for (math::Vec3& normal : result.normals) {
+        normal = normal.isZero() ? normal : normal.getNormalized();
+    }
+
+    if (!palette.empty()) {
+        std::vector<std::uint16_t> joints{};
+        std::vector<float> weights{};
+        joints.reserve(count * 4);
+        weights.reserve(count * 4);
+        for (std::size_t vertex = 0; vertex < count; ++vertex) {
+            const std::array<std::uint16_t, 4>& set = mesh.joints[vertex];
+            const math::Vec4 weight = mesh.weights[vertex];
+            if (std::ranges::any_of(set, [&palette](std::uint16_t joint) { return joint >= palette.size(); })) {
+                throw std::invalid_argument(std::format("Vertex {} of the mesh names a joint past the {} matrices of the palette.", vertex, palette.size()));
+            }
+            joints.insert(joints.end(), set.begin(), set.end());
+            const float sum = weight.x + weight.y + weight.z + weight.w;
+            const float scale = sum > 0.0F ? 1.0F / sum : 0.0F;
+            weights.insert(weights.end(), {weight.x * scale, weight.y * scale, weight.z * scale, weight.w * scale});
+        }
+
+        const animation3d::SkinWeights3D skin(4, std::move(joints), std::move(weights), palette.size());
+        const std::vector<math::Vec3> positions = result.positions;
+        const std::vector<math::Vec3> normals = result.normals;
+        animation3d::Skinning3D::applyLinear(skin, palette, {positions, normals, result.positions, result.normals});
+
+        // The tangents turn as normals do, through a second pass whose positions go to scratch.
+        if (!result.tangents.empty()) {
+            std::vector<math::Vec3> directions(count);
+            std::vector<math::Vec3> scratch(count);
+            for (std::size_t vertex = 0; vertex < count; ++vertex) {
+                directions[vertex] = result.tangents[vertex].getXyz();
+            }
+            animation3d::Skinning3D::applyLinear(skin, palette, {positions, directions, scratch, directions});
+            for (std::size_t vertex = 0; vertex < count; ++vertex) {
+                result.tangents[vertex] = math::Vec4::fromVec3(directions[vertex], result.tangents[vertex].w);
+            }
+        }
+    }
+
+    for (math::Vec4& tangent : result.tangents) {
+        const math::Vec3 direction = tangent.getXyz();
+        tangent = math::Vec4::fromVec3(direction.isZero() ? direction : direction.getNormalized(), tangent.w);
+    }
+    result.recomputeBounds();
+    return result;
+}
+
+MeshData3D MeshTools3D::unwrap(const MeshData3D& mesh, const UnwrapOptions& options) {
+    mesh.validate();
+    if (options.resolution < 64 || options.resolution > 8192) {
+        throw std::invalid_argument(std::format("The resolution of a lightmap must be from 64 to 8192, but it is {}.", options.resolution));
+    }
+    if (options.padding < 0 || options.padding > 64) {
+        throw std::invalid_argument(std::format("The padding of a lightmap must be from 0 to 64, but it is {}.", options.padding));
+    }
+
+    const std::vector<std::uint32_t> corners = getIndices(mesh);
+    const std::unique_ptr<xatlas::Atlas, decltype(&xatlas::Destroy)> atlas(xatlas::Create(), &xatlas::Destroy);
+    xatlas::MeshDecl declaration{};
+    declaration.vertexPositionData = mesh.positions.data();
+    declaration.vertexPositionStride = sizeof(math::Vec3);
+    declaration.vertexCount = static_cast<std::uint32_t>(mesh.getVertexCount());
+    if (!mesh.normals.empty()) {
+        declaration.vertexNormalData = mesh.normals.data();
+        declaration.vertexNormalStride = sizeof(math::Vec3);
+    }
+    if (!mesh.uv0.empty()) {
+        declaration.vertexUvData = mesh.uv0.data();
+        declaration.vertexUvStride = sizeof(math::Vec2);
+    }
+    declaration.indexData = corners.data();
+    declaration.indexCount = static_cast<std::uint32_t>(corners.size());
+    declaration.indexFormat = xatlas::IndexFormat::UInt32;
+
+    const xatlas::AddMeshError added = xatlas::AddMesh(atlas.get(), declaration);
+    if (added != xatlas::AddMeshError::Success) {
+        throw std::invalid_argument("The mesh cannot be unwrapped, since its triangles or indices are damaged.");
+    }
+
+    xatlas::PackOptions pack{};
+    pack.resolution = static_cast<std::uint32_t>(options.resolution);
+    pack.padding = static_cast<std::uint32_t>(options.padding);
+    pack.bilinear = true;
+    xatlas::Generate(atlas.get(), xatlas::ChartOptions{}, pack);
+    if (atlas->atlasCount > 1 || atlas->meshCount != 1 || atlas->width == 0 || atlas->height == 0) {
+        throw std::invalid_argument(std::format("The charts of the mesh do not fit one lightmap of {} texels. Ask for a larger resolution or less padding.", options.resolution));
+    }
+
+    const xatlas::Mesh& output = atlas->meshes[0];
+    std::vector<std::uint32_t> sources(output.vertexCount);
+    for (std::uint32_t vertex = 0; vertex < output.vertexCount; ++vertex) {
+        sources[vertex] = output.vertexArray[vertex].xref;
+    }
+
+    MeshData3D result = gather(mesh, sources);
+    result.uv1.resize(output.vertexCount);
+    const auto width = static_cast<float>(atlas->width);
+    const auto height = static_cast<float>(atlas->height);
+    for (std::uint32_t vertex = 0; vertex < output.vertexCount; ++vertex) {
+        result.uv1[vertex] = {output.vertexArray[vertex].uv[0] / width, output.vertexArray[vertex].uv[1] / height};
+    }
+    result.indices.assign(output.indexArray, output.indexArray + output.indexCount);
+    result.submeshes = mesh.submeshes;
+    result.lods = mesh.lods;
+    result.recomputeBounds();
+    return result;
+}
+
+MeshTools3D::ByteSize MeshTools3D::getByteSize(const MeshData3D& mesh) {
+    // clang-format off
+    const auto bytes = [](const auto& values) { return values.size() * sizeof(values.front()); };
+    // clang-format on
+
+    ByteSize size{};
+    size.cpu = bytes(mesh.positions) + bytes(mesh.normals) + bytes(mesh.tangents) + bytes(mesh.uv0) + bytes(mesh.uv1) + bytes(mesh.colors) + bytes(mesh.joints) + bytes(mesh.weights) + bytes(mesh.indices) + bytes(mesh.submeshes);
+    for (const MeshData3D::MorphTarget& target : mesh.morphTargets) {
+        size.cpu += bytes(target.positions) + bytes(target.normals) + bytes(target.tangents);
+    }
+    for (const MeshData3D::Lod& lod : mesh.lods) {
+        size.cpu += bytes(lod.submeshes);
+    }
+
+    // The GPU takes the attributes that the renderer reads and the indices in 16 bits while every vertex fits them.
+    for (const MeshData3D::Semantic semantic : Mesh3D::kAttributes) {
+        if (mesh.has(semantic)) {
+            size.gpu += MeshData3D::getValueSize(semantic) * mesh.getVertexCount();
+        }
+    }
+    const std::size_t indexSize = mesh.getVertexCount() <= std::numeric_limits<std::uint16_t>::max() ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
+    size.gpu += mesh.indices.size() * indexSize;
+    return size;
+}
+
+} // namespace haylen::graphics3d

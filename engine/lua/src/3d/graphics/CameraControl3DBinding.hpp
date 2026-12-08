@@ -1,0 +1,116 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "haylen/3d/graphics/CameraControl3D.hpp"
+#include "haylen/3d/graphics/CameraShake3D.hpp"
+#include "haylen/3d/graphics/CameraTransition3D.hpp"
+#include "haylen/lua/Type.hpp"
+#include "haylen/math/Ray3D.hpp"
+
+struct lua_State;
+
+namespace haylen::lua::graphics3d {
+
+// Installs the `CameraControl3D`, `CameraShake3D` and `CameraTransition3D` classes of `haylen.graphics3d`. A control moves the camera it was made for at every `update`, from the mouse, touch, keyboard and gamepad or from the input the app hands it, and keeps that camera and the object it follows in its user value.
+class CameraControl3DBinding final {
+  public:
+    enum class Kind : std::uint8_t {
+        Orbit,
+        Fly,
+        Follow,
+        Rail,
+    };
+
+    // The control of a Lua value, its kind, how it reads the devices, and the state and stack index of the control while its `update` runs, which the probe of a follow control calls into.
+    struct Control3D {
+        Kind kind = Kind::Orbit;
+        std::unique_ptr<haylen::graphics3d::CameraControl3D> control{};
+        haylen::graphics3d::CameraControl3D::ReadOptions read{};
+        lua_State* updating = nullptr;
+        int index = 0;
+    };
+
+    static void install(lua_State* L);
+
+    // Create the controls with `newOrbitControl(camera[, options])`, `newFlyControl(camera[, options])`, `newFollowControl(camera[, options])` and `newRailControl(camera, rail[, options])`.
+    static int createOrbit(lua_State* L);
+    static int createFly(lua_State* L);
+    static int createFollow(lua_State* L);
+    static int createRail(lua_State* L);
+
+    // Creates a shake with `newCameraShake([options])`.
+    static int createShake(lua_State* L);
+
+    // Creates a transition from the camera as it is now with `newCameraTransition(camera[, options])`.
+    static int createTransition(lua_State* L);
+
+    // Returns the distance at which the camera frames the sphere with `framingDistance(camera, sphere, aspect[, padding])`.
+    static int framingDistance(lua_State* L);
+
+  private:
+    static constexpr std::array<std::string_view, 4> kReadFields{"gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
+    static constexpr std::array<std::string_view, 19> kOrbitFields{"mode", "target", "follow", "distance", "minDistance", "maxDistance", "minPitch", "maxPitch", "rotateSpeed", "panSpeed", "moveSpeed", "zoomSpeed", "fastFactor", "smoothing", "inertia", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
+    static constexpr std::array<std::string_view, 12> kFlyFields{"mode", "speed", "fastFactor", "rotateSpeed", "minPitch", "maxPitch", "zoomSpeed", "smoothing", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
+    static constexpr std::array<std::string_view, 19> kFollowFields{"target", "follow", "pivot", "distance", "minDistance", "maxDistance", "minPitch", "maxPitch", "rotateSpeed", "zoomSpeed", "margin", "followSmoothing", "turnSmoothing", "armSmoothing", "probe", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
+    static constexpr std::array<std::string_view, 9> kRailFields{"distance", "speed", "target", "follow", "smoothing", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
+    static constexpr std::array<std::string_view, 5> kInputFields{"rotate", "pan", "zoom", "move", "fast"};
+    static constexpr std::array<std::string_view, 5> kShakeFields{"maxAngles", "maxOffset", "decay", "frequency", "seed"};
+    static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
+
+    [[nodiscard]] static bool takeOptions(lua_State* L, int index, std::span<const std::string_view> fields);
+    [[nodiscard]] static haylen::graphics3d::CameraControl3D::ReadOptions readRead(lua_State* L, int index);
+
+    // Pushes the control, keeps the camera at the index and the object to follow of the options in its user value and attaches it to the camera.
+    static Control3D& push(lua_State* L, Kind kind, int camera, int options);
+    [[nodiscard]] static Control3D& check(lua_State* L);
+    [[nodiscard]] static std::optional<float> probe(const Control3D& control, const haylen::math::Ray3D& ray);
+    [[nodiscard]] static haylen::graphics3d::CameraControl3D::Input readInput(lua_State* L, int index);
+
+    static int update(lua_State* L);
+    static int attach(lua_State* L);
+    static int getTarget(lua_State* L);
+    static int setTarget(lua_State* L);
+    static void assignTarget(lua_State* L, Control3D& control, int value);
+    static int getFollow(lua_State* L);
+    static int setFollow(lua_State* L);
+    static int getDistance(lua_State* L);
+    static int setDistance(lua_State* L);
+    static int getArmLength(lua_State* L);
+    static int getSpeed(lua_State* L);
+    static int getCamera(lua_State* L);
+
+    static int addTrauma(lua_State* L);
+    static int getTrauma(lua_State* L);
+    static int setTrauma(lua_State* L);
+    static int applyShake(lua_State* L);
+    static int applyTransition(lua_State* L);
+    static int getFinished(lua_State* L);
+    static int getProgress(lua_State* L);
+};
+
+} // namespace haylen::lua::graphics3d
+
+namespace haylen::lua {
+
+template <> struct Type<haylen::lua::graphics3d::CameraControl3DBinding::Control3D> {
+    static constexpr const char* name = "haylen.CameraControl3D";
+    using Storage = haylen::lua::graphics3d::CameraControl3DBinding::Control3D;
+};
+
+template <> struct Type<haylen::graphics3d::CameraShake3D> {
+    static constexpr const char* name = "haylen.CameraShake3D";
+    using Storage = haylen::graphics3d::CameraShake3D;
+};
+
+template <> struct Type<haylen::graphics3d::CameraTransition3D> {
+    static constexpr const char* name = "haylen.CameraTransition3D";
+    using Storage = haylen::graphics3d::CameraTransition3D;
+};
+
+} // namespace haylen::lua

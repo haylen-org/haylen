@@ -8,11 +8,14 @@
 
 #include "haylen/3d/gltf/AccessorReader.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/core/Json.hpp"
 
 namespace haylen::bench {
 
-// Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions.
+// Times the reading of a large glTF file on the CPU: a skinned grid of a million vertices with normals, tangents, texture coordinates, joints and weights and two million triangles in a GLB file in memory, through each step of the reader, with the pass of the rules of the data on its own, and the reading of its positions. Then it times the mesh tools on a sphere of about a quarter of a million triangles, as an app runs them on the meshes it loads or makes: welding, simplifying, the levels of detail, the order for the GPU, the meshlets, sampling points, and on smaller meshes the subdivision, the convex hull and the unwrap of a lightmap.
 class ModelBenchmark final {
   public:
     static int run() {
@@ -42,11 +45,31 @@ class ModelBenchmark final {
 
         std::printf("%-52s %12.2f %8d\n", "Rules of the data, one pass over 1M vertices", rules / kRuns, kRuns);
         measure("Read the positions as floats", 10, [&document] { (void)gltf::AccessorReader::readFloats(document, 0); });
+        measureMeshTools();
         return 0;
     }
 
   private:
     static constexpr std::uint32_t kSide = 1000;
+
+    static void measureMeshTools() {
+        using graphics3d::MeshTools3D;
+        using graphics3d::Primitives3D;
+        const graphics3d::MeshData3D sphere = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 512, .heightSegments = 256});
+        const graphics3d::MeshData3D small = Primitives3D::sphere({.radius = 1.0F, .widthSegments = 96, .heightSegments = 48});
+        std::printf("%-52s %12zu %8s\n", "Triangles of the sphere", sphere.getIndexCount() / 3, "-");
+        std::printf("%-52s %12zu %8s\n", "Triangles of the small sphere", small.getIndexCount() / 3, "-");
+
+        measure("Weld the vertices of the sphere", 5, [&sphere] { (void)MeshTools3D::weld(sphere, {}); });
+        measure("Simplify the sphere to a quarter", 5, [&sphere] { (void)MeshTools3D::simplify(sphere, {.ratio = 0.25F, .maxError = 0.01F}); });
+        measure("Generate 3 levels of detail of the sphere", 5, [&sphere] { (void)MeshTools3D::generateLods(sphere, {.levels = 3}); });
+        measure("Order the sphere for the GPU", 5, [&sphere] { (void)MeshTools3D::optimize(sphere); });
+        measure("Split the sphere into meshlets", 5, [&sphere] { (void)MeshTools3D::buildMeshlets(sphere); });
+        measure("Sample 100000 points on the sphere", 5, [&sphere] { (void)MeshTools3D::samplePoints(sphere, {.count = 100000}); });
+        measure("Subdivide the small sphere twice by Loop", 5, [&small] { (void)MeshTools3D::subdivide(small, MeshTools3D::Subdivision::Loop, 2); });
+        measure("Convex hull of the corners of the sphere", 5, [&sphere] { (void)MeshTools3D::convexHull(sphere.positions); });
+        measure("Unwrap a lightmap of the small sphere", 3, [&small] { (void)MeshTools3D::unwrap(small, {}); });
+    }
 
     static void measure(const char* name, int runs, const std::function<void()>& work) {
         work();

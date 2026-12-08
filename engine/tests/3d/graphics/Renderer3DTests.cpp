@@ -8,6 +8,7 @@
 #include <cstring>
 #include <format>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
@@ -1632,6 +1633,106 @@ TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocati
     // clang-format on
     EXPECT_EQ(drawn, empty);
     EXPECT_EQ(getRenderer().getStats().effects, 5U);
+}
+
+// An instance draws only between its least and most distance from the camera, and the instances past them count as culled by distance.
+TEST_F(Renderer3DTest, SkipsInstancesOutsideTheirDrawDistance) {
+    const Material3D material = Material3D::create();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    const MeshInstance3D near = addAt({0.5F, 0.0F, 0.0F}, material);
+    world->setDrawDistance(near, 0.0F, 5.0F);
+    const MeshInstance3D far = addAt({-0.5F, 0.0F, 0.0F}, material);
+    world->setDrawDistance(far, 20.0F, std::numeric_limits<float>::infinity());
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    const Renderer3D::Stats& stats = getRenderer().getStats();
+    EXPECT_EQ(stats.instances, 1U);
+    EXPECT_EQ(stats.distanceCulled, 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+}
+
+// An occluder between the camera and an instance hides it only while the whole sphere of the instance lies behind it, and only from the cameras that see its layers.
+TEST_F(Renderer3DTest, SkipsInstancesWhollyBehindAnOccluder) {
+    const Material3D material = Material3D::create();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    static_cast<void>(addAt({1.5F, 0.0F, 0.0F}, material));
+    static_cast<void>(addAt({3.9F, 0.0F, 0.0F}, material));
+    const OccluderInstance3D wall = world->addOccluder({.transform = placedAt({0.0F, 0.0F, 5.0F}), .size = {4.0F, 4.0F}});
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 2U);
+    EXPECT_EQ(getRenderer().getStats().instances, 1U);
+
+    world->setOccluder(wall, {.transform = placedAt({0.0F, 0.0F, 5.0F}), .size = {4.0F, 4.0F}, .layers = 2});
+    camera.layers = 1;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
+    EXPECT_EQ(getRenderer().getStats().instances, 3U);
+
+    world->removeOccluder(wall);
+    camera.layers = 0xFFFFFFFFU;
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().occlusionCulled, 0U);
+}
+
+// The level of detail follows the share of the view that the instance takes, scaled by its bias, and changes only once the share passes the screen size of the level by the margin around it.
+TEST_F(Renderer3DTest, PicksTheLevelOfDetailWithAMarginAroundEachScreenSize) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}};
+    const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
+    const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
+    renderWorldEachFrame();
+
+    world->setLodBias(instance, 0.25F / share);
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 1U);
+    EXPECT_EQ(getRenderer().getStats().lodDraws, 1U);
+
+    world->setLodBias(instance, 0.52F / share);
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 1U);
+
+    world->setLodBias(instance, 0.6F / share);
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 0U);
+    EXPECT_EQ(getRenderer().getStats().lodDraws, 0U);
+
+    world->setLodBias(instance, 0.48F / share);
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 0U);
+}
+
+// The camera effects draw their passes over the passes that the G-buffer they read takes: the lens one pass, the depth of field three, the motion blur and the radial blur one each, while reduced motion leaves the blurs that move without a pass.
+TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReducedMotion) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const core::Connection depthConnection = getRenderer().addPostEffect("readsDepth", std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{.depth = true}, false));
+    const core::Connection motionConnection = getRenderer().addPostEffect("readsMotion", std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{.motion = true}, false));
+    renderWorldEachFrame();
+    // clang-format off
+    const auto passesWith = [this](std::vector<std::string> names) {
+        camera.postEffects = std::move(names);
+        fixture.frames(1);
+        return getGpu().getLastFrame().passes.size();
+    };
+    // clang-format on
+
+    const std::size_t plain = passesWith({});
+    const std::size_t depth = passesWith({"readsDepth"});
+    const std::size_t motion = passesWith({"readsMotion"});
+    EXPECT_EQ(passesWith({"lens"}), plain + 1U);
+    EXPECT_EQ(passesWith({"depthOfField"}), depth + 3U);
+    EXPECT_EQ(passesWith({"radialBlur"}), plain + 1U);
+    EXPECT_EQ(passesWith({"motionBlur"}), motion + 1U);
+
+    fixture.host().setAccessibilitySettings({.reducedMotion = true});
+    EXPECT_EQ(passesWith({"motionBlur"}), motion);
+    EXPECT_EQ(passesWith({"radialBlur"}), plain);
+    EXPECT_EQ(passesWith({"lens"}), plain + 1U);
 }
 
 } // namespace haylen::graphics3d

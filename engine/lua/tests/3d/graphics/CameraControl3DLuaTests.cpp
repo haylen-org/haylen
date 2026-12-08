@@ -1,0 +1,63 @@
+#include <gtest/gtest.h>
+
+#include <string>
+
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::graphics3d {
+
+// Steers 3D cameras from Lua on the headless engine with the orbit, fly, follow and rail controls, the shake and the transition, through input tables of the app.
+class CameraControl3DLuaTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        fixture.runLua("m = require('haylen.math') graphics3d = require('haylen.graphics3d') camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})");
+    }
+
+    std::string lua(const std::string& source) {
+        return fixture.lua(source);
+    }
+
+    test::LuaFixture fixture;
+};
+
+TEST_F(CameraControl3DLuaTest, OrbitAndFlyMoveTheCameraFromInputTables) {
+    fixture.runLua("orbit = graphics3d.newOrbitControl(camera, {smoothing = 0}) orbit:update(1 / 60, {rotate = m.vec2(100, 0)})");
+    EXPECT_EQ(lua("return string.format('%.2f %s', camera.position:length(), tostring(math.abs(camera.position.x) > 0.1))"), "5.00 true");
+    EXPECT_EQ(lua("orbit:update(1 / 60, {zoom = 1}) return string.format('%.2f', orbit.distance)"), "4.50");
+    EXPECT_EQ(lua("orbit.distance = 3 orbit.target = m.vec3(1, 0, 0) orbit:update(1 / 60, {}) return string.format('%.2f %.2f', orbit.distance, orbit.target.x)"), "3.00 1.00");
+    EXPECT_EQ(lua("local near = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) local close = graphics3d.newOrbitControl(near, {distance = 2, smoothing = 0}) close:update(1 / 60, {}) return string.format('%.2f', near.position:length())"), "2.00");
+
+    fixture.runLua("camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)}) fly = graphics3d.newFlyControl(camera, {speed = 2, smoothing = 0})");
+    fixture.runLua("for _ = 1, 60 do fly:update(1 / 60, {move = m.vec3(0, 0, -1)}) end");
+    EXPECT_EQ(lua("return string.format('%.2f', camera.position.z)"), "3.00");
+}
+
+TEST_F(CameraControl3DLuaTest, FollowCallsItsProbeAndFollowsAnObject) {
+    // clang-format off
+    fixture.runLua(R"(
+        hero = {worldPosition = m.vec3(2, 0, 0)}
+        follow = graphics3d.newFollowControl(camera, {distance = 4, margin = 0.2, probe = function(ray) return 1.2 end})
+        follow.follow = hero
+        follow:update(1 / 60, {})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("return string.format('%.2f %.2f', follow.armLength, follow.target.x)"), "1.00 2.00");
+}
+
+TEST_F(CameraControl3DLuaTest, RailShakeAndTransitionMoveTheCamera) {
+    fixture.runLua("rail = graphics3d.newRailControl(camera, m.spline3d({m.vec3(0, 0, 0), m.vec3(0, 0, -5), m.vec3(0, 0, -10)}), {speed = 2})");
+    fixture.runLua("for _ = 1, 60 do rail:update(1 / 60, {move = m.vec3(0, 0, -1)}) end");
+    EXPECT_EQ(lua("return string.format('%.2f', rail.distance)"), "2.00");
+    EXPECT_EQ(lua("local watcher = graphics3d.newRailControl(graphics3d.newCamera(), m.spline3d({m.vec3(0, 0, 0), m.vec3(0, 0, -10)}), {follow = {worldPosition = m.vec3(3, 0, -4)}}) watcher:update(1 / 60, {}) return string.format('%.2f', watcher.target.x)"), "3.00");
+
+    fixture.runLua("shake = graphics3d.newCameraShake({decay = 2}) shake:addTrauma(0.5) shake:apply(camera, 0.1)");
+    EXPECT_EQ(lua("return string.format('%.2f', shake.trauma)"), "0.30");
+    EXPECT_EQ(lua("shake.trauma = 0.2 return string.format('%.2f', shake.trauma)"), "0.20");
+
+    fixture.runLua("transition = graphics3d.newCameraTransition(camera, {duration = 0.5}) for _ = 1, 40 do transition:apply(camera, 1 / 60) end");
+    EXPECT_EQ(lua("return tostring(transition.finished) .. ' ' .. transition.progress"), "true 1.0");
+    EXPECT_EQ(lua("return string.format('%.2f', graphics3d.framingDistance(camera, m.sphere(m.vec3(0, 0, 0), 1), 1, 0))"), "2.00");
+}
+
+} // namespace haylen::lua::graphics3d

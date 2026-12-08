@@ -449,7 +449,7 @@ end)
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light. The `postEffects` of a camera name the effects that its views run, in order, each on the light that the one before left. The automatic exposure of a view measures its light before them, so a glow never darkens the view.
+An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `postEffects` of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
 
 ### Bloom
 
@@ -508,9 +508,77 @@ camera.postEffects = {'goldenShafts'}
 
 The shafts draw into images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without them, which the log says once.
 
+### Depth of field
+
+A depth of field keeps sharp what lies at the distance of focus and blurs what lies in front of it and behind it, as a lens with a wide aperture does, so a portrait draws the eye to the subject. Its `mode` picks what decides the blur of each pixel:
+
+- `'distance'` keeps sharp a band of `focusRange` meters on each side of `focusDistance`, and the blur grows to `maxBlur` over `nearTransition` meters in front of the band and `farTransition` meters behind it, which is easy to tune for a game.
+- `'physical'` measures the blur from the lens, the aperture and the sensor of the [physical camera](cameras.md#physical-cameras) of the view focused at `focusDistance`, so a wide aperture blurs more and a long lens blurs more, as a real camera does.
+- `'tiltShift'` keeps sharp a band across the image and blurs above and below it, whatever the depth, which makes a city or a board look like a small model.
+
+The effect reads the depth of the view to find the blur of each pixel, gathers the light at half the size of the view and mixes it back over the light, so its cost follows the size of the view and never the amount of blur. A bright point out of focus spreads into a disc of light, or into the shape of an aperture of `blades` blades, as the bokeh of a real lens does. A sharp surface in front keeps its edge against a blurred background, and a blurred surface in front spreads over what lies behind it, so the edges of near objects never show a halo. To keep a subject in focus, set `focusDistance` to its distance from the camera in each frame.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local portrait = graphics3d.newDepthOfField({mode = 'physical', blades = 6})
+graphics3d.addPostEffect('portrait', portrait, {owner = self})
+camera.physical = {focalLength = 85, aperture = 1.8}
+camera.postEffects = {'portrait', 'bloom'}
+
+scene.push({
+    update = function(self, dt)
+        portrait.focusDistance = (subject.worldPosition - camera.position):length()
+    end,
+})
+```
+
+### Motion blur
+
+Motion blur spreads each pixel along the motion of what it shows since the frame before, as a camera whose shutter stays open while things move does, so fast motion reads as smooth instead of as a row of sharp copies. It reads the motion of each pixel from the G-buffer, which the renderer measures from the matrices of the camera and of each instance in both frames, so each object blurs by its own speed, a car blurs while the road under it stays sharp, and a turn of the camera blurs the whole view. The `intensity` is the share of a frame that the shutter stays open, and `maxLength` bounds how far a pixel blurs, so a very fast motion never smears a pixel across the view. A cut of the camera with `camera:cut()` drops the motion of the camera in the frame after it, so a jump of the camera to another shot never blurs the whole view.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+camera.postEffects = {'motionBlur', 'bloom'}
+```
+
+### Radial blur
+
+A radial blur blurs the image around a point without reading the depth or the motion. The mode `'zoom'` blurs toward the `center`, as a camera that rushes forward does, for a boost of speed or a jump into hyperspace, and `'spin'` blurs around it, for a spin or a dizzy hit. Its cost is one pass of `samples` lookups for each pixel, and a `strength` of 0 skips the pass, so an app keeps the effect named and raises the strength only while it wants the blur.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local spin = graphics3d.newRadialBlur({mode = 'spin', strength = 0})
+graphics3d.addPostEffect('spin', spin, {owner = self})
+camera.postEffects = {'spin'}
+
+local function hit()
+    spin.strength = 0.3
+end
+```
+
+### Lens
+
+The lens adds the marks that a real lens and film leave on the image, in one pass: `distortion` bends the image like a wide or a long lens, `chromaticAberration` splits the colors toward the corners, `sharpen` sharpens the edges that the antialiasing softened, a `vignette` darkens the corners with its `vignetteSmoothness` and `vignetteRoundness`, and `grain` adds the grain of film of `grainSize` pixels. The built-in `'lens'` changes nothing, so an app makes its own with `graphics3d.newLens`. The grain changes in every frame, so while it shows, the renderer keeps an app that redraws on change drawing.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local film = graphics3d.newLens({distortion = 0.1, chromaticAberration = 0.005, vignette = 0.5, vignetteRoundness = 1, grain = 0.1})
+graphics3d.addPostEffect('film', film, {owner = self})
+camera.postEffects = {'bloom', 'film'}
+```
+
+### Less motion
+
+While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur and the radial blur leave the light as it is and the grain of the lens holds still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image.
+
 ### Effects of the lens of plugins
 
-An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that the bloom, the lens flares and the light shafts implement. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it.
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that every built-in effect of the lens implements. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it. The frame also tells whether the person asked for less motion, which an effect that blurs or animates the image follows, and an effect that changes in every frame, such as grain, answers that it is settling, so an app that redraws on change keeps drawing.
 
 ## Effects of the screen
 
@@ -650,7 +718,7 @@ void MyScene::render(haylen::core::Engine& engine) {
 }
 ```
 
-The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view. The function `Renderer3D::capture` draws a capture with `Renderer3D::CaptureOptions` and hands a `Renderer3D::Capture` or the sentence of its failure to its callback on the frame thread, which a `core::Lifetime` of its owner guards.
+The function `Renderer3D::render` takes the world as a `std::shared_ptr`, which the view keeps until the frame ends. The function `Renderer3D::addEffect` adds an effect of the screen under a name with an optional `core::Lifetime` of its owner and returns its `core::Connection`, whose blocking keeps the views from running the effect. The function `Renderer3D::getStats` returns the views, passes, draw calls, effects run, instances, culled instances, instances past their draw distances, instances drawn at a coarser level of detail, lights taken and cut, shadow tiles, pipeline changes and uploaded bytes of the last frame, and `Renderer3D::kMaxViewLights` holds the most lights of one view. The function `Renderer3D::capture` draws a capture with `Renderer3D::CaptureOptions` and hands a `Renderer3D::Capture` or the sentence of its failure to its callback on the frame thread, which a `core::Lifetime` of its owner guards.
 
 ```cpp
 renderer.capture(world, camera, {.width = 7680, .height = 4320}, [](std::optional<haylen::graphics3d::Renderer3D::Capture> capture, const std::string& error) {

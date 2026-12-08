@@ -248,16 +248,31 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/AmbientOcclusion3D.cpp
   src/3d/graphics/Bloom3D.cpp
   src/3d/graphics/Camera3D.cpp
+  src/3d/graphics/CameraEffect3D.cpp
+  src/3d/graphics/CameraControl3D.cpp
+  src/3d/graphics/CameraShake3D.cpp
+  src/3d/graphics/CameraTransition3D.cpp
   src/3d/graphics/ContactShadows3D.cpp
+  src/3d/graphics/DepthOfField3D.cpp
   src/3d/graphics/Denoiser3D.cpp
   src/3d/graphics/Features3D.cpp
+  src/3d/graphics/FlyControl3D.cpp
+  src/3d/graphics/FollowControl3D.cpp
   src/3d/graphics/Fxaa3D.cpp
+  src/3d/graphics/Lens3D.cpp
   src/3d/graphics/LensFlares3D.cpp
   src/3d/graphics/LightClusters3D.cpp
   src/3d/graphics/LightShafts3D.cpp
   src/3d/graphics/Material3D.cpp
   src/3d/graphics/Mesh3D.cpp
   src/3d/graphics/MeshData3D.cpp
+  src/3d/graphics/MeshTools3D.cpp
+  src/3d/graphics/MotionBlur3D.cpp
+  src/3d/graphics/OcclusionVolume3D.cpp
+  src/3d/graphics/OrbitControl3D.cpp
+  src/3d/graphics/Primitives3D.cpp
+  src/3d/graphics/RadialBlur3D.cpp
+  src/3d/graphics/RailControl3D.cpp
   src/3d/graphics/Renderer3D.cpp
   src/3d/graphics/RenderWorld3D.cpp
   src/3d/graphics/ScreenGlobalIllumination3D.cpp
@@ -964,7 +979,7 @@ target_include_directories(haylen-engine
 
 target_link_libraries(haylen-engine
   PUBLIC nlohmann_json::nlohmann_json varn-runtime haylen-imgui
-  PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
+  PRIVATE box2d::box2d Jolt Clipper2 haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas msdfgen::msdfgen-core haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-miniaudio haylen-stb haylen-nanosvg haylen-fast-float haylen-monocypher libzip::zip ZLIB::ZLIB libzstd_static webpdecoder
 )
 
 if(TARGET Poco::NetSSL)
@@ -1023,6 +1038,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")
 get_target_property(haylen_shader_files haylen-engine HAYLEN_SHADER_FILES)
 add_custom_target(haylen-shaders ALL DEPENDS ${haylen_shader_files})
 add_dependencies(haylen-engine haylen-shaders)

@@ -74,6 +74,20 @@ TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. tostring(lamp.valid) .. ' ' .. tostring(world:containsLight(lamp))"), "1 false false");
 }
 
+TEST_F(RenderWorld3DLuaTest, OccludersReadAndWriteTheirWorld) {
+    fixture.runLua("wall = world:addOccluder({transform = m.compose({0, 2, -10}), size = m.vec2(20, 4)})");
+    EXPECT_EQ(lua("return world.occluderCount .. ' ' .. f(wall.size.x, wall.size.y, wall.transform:apply(m.vec3(0, 0, 0)).z) .. ' ' .. tostring(world:containsOccluder(wall))"), "1 20.00 4.00 -10.00 true");
+
+    fixture.runLua("wall.size = m.vec2(6, 3) wall.layers = 2");
+    EXPECT_EQ(lua("return f(wall.size.x, wall.size.y) .. ' ' .. wall.layers"), "6.00 3.00 2");
+    EXPECT_NE(lua("wall.size = m.vec2(0, 3)").find("The size of an occluder must have finite sides above 0."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newRenderWorld():removeOccluder(wall)").find("This occluder belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("world:addOccluder({depth = 1})").find("Unknown option \"depth\"."), std::string::npos);
+
+    fixture.runLua("world:removeOccluder(wall)");
+    EXPECT_EQ(lua("return world.occluderCount .. ' ' .. tostring(wall.valid)"), "0 false");
+}
+
 // A rectangle light takes its size and its width axis, which turns across its direction, and refuses shadows.
 TEST_F(RenderWorld3DLuaTest, RectangleLightsTakeTheirSizeAndWidthAxis) {
     fixture.runLua("panel = world:addLight({type = 'rectangle', intensity = 40, position = m.vec3(0, 3, 0), direction = m.vec3(0, -1, 0), size = m.vec2(2, 0.5), widthAxis = m.vec3(1, 1, 0)})");
@@ -123,6 +137,32 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("light = world:addLight() light.range = 0").find("The range of a light must be a finite number of meters above 0."), std::string::npos);
     EXPECT_NE(lua("world:removeLight(light) return light.color").find("The light is not in this render world, since it was removed or belongs to another world."), std::string::npos);
     EXPECT_NE(lua("world:remove(instance) return instance.transform").find("The mesh instance is not in this render world, since it was removed or belongs to another world."), std::string::npos);
+}
+
+// A ray finds the nearest instance of a pickable mesh that its options reach, and a pickable mesh answers rays in its own space.
+TEST_F(RenderWorld3DLuaTest, CastsRaysAgainstPickableMeshes) {
+    // clang-format off
+    fixture.runLua(R"(
+        pickable = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}, pickable = true})
+        far = world:add({mesh = pickable, materials = {material}, transform = m.compose({0, 0, -4})})
+        near = world:add({mesh = pickable, materials = {material}, transform = m.compose({0, 0, -2}), layers = 2})
+        ray = m.ray3d(m.vec3(0, 0, 1), m.vec3(0, 0, -1))
+    )");
+    // clang-format on
+
+    EXPECT_EQ(lua("local hit = world:raycast(ray) return tostring(hit.instance == near) .. ' ' .. f(hit.distance, hit.point.z) .. ' ' .. hit.triangle .. ' ' .. tostring(hit.front)"), "true 3.00 -2.00 1 true");
+    EXPECT_EQ(lua("return tostring(world:raycast(ray, {layers = 1}).instance == far)"), "true");
+    EXPECT_EQ(lua("near.visible = false return tostring(world:raycast(ray).instance == far) .. ' ' .. tostring(world:raycast(ray, {hidden = true}).instance == near)"), "true true");
+    EXPECT_EQ(lua("local hit = pickable:raycast(m.ray3d(m.vec3(0, 0, 2), m.vec3(0, 0, -1))) return f(hit.distance) .. ' ' .. tostring(pickable.pickable)"), "2.00 true");
+    EXPECT_NE(lua("mesh:raycast(ray)").find("The mesh is not pickable."), std::string::npos);
+}
+
+TEST_F(RenderWorld3DLuaTest, KeepsTheDrawDistancesAndTheBiasOfTheLevelsOfDetail) {
+    fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, minDistance = 1, maxDistance = 50, lodBias = 2})");
+
+    EXPECT_EQ(lua("return f(instance.minDistance, instance.maxDistance, instance.lodBias) .. ' ' .. instance.lodLevel"), "1.00 50.00 2.00 0");
+    EXPECT_EQ(lua("instance.maxDistance = math.huge return tostring(instance.maxDistance == math.huge)"), "true");
+    EXPECT_NE(lua("instance.lodBias = 0").find("bias"), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

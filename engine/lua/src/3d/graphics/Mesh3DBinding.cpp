@@ -25,33 +25,62 @@ using haylen::graphics3d::MeshData3D;
 
 // Reads the data, cleans and completes it as the options ask and makes the mesh on the GPU device of the app.
 int Mesh3DBinding::create(lua_State* L) {
+    if (const MeshData3D* data = lua::Userdata::test<MeshData3D>(L, 1)) {
+        if (lua_isnoneornil(L, 2)) {
+            lua_settop(L, 1);
+            lua_newtable(L);
+        }
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kOptionFields});
+        return push(L, *data, 2);
+    }
+
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kAttributeFields, kMeshFields});
+    lua::Table::checkFields(L, 1, {kAttributeFields, kDataFields, kOptionFields});
+    const MeshData3D data = readData(L, 1);
+    return push(L, data, 1);
+}
 
-    MeshData3D data;
-    readVertices(L, 1, data);
-
-    Mesh3D::Options options;
-    lua::Table::readField(L, 1, "dynamic", options.dynamic);
-    lua::Table::readField(L, 1, "layout", options.layout);
+int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
+    Mesh3D::Options settings;
+    lua::Table::readField(L, options, "dynamic", settings.dynamic);
+    lua::Table::readField(L, options, "pickable", settings.pickable);
+    lua::Table::readField(L, options, "layout", settings.layout);
     std::optional<gpu::Device::IndexType> indexType;
-    lua::Table::readField(L, 1, "indexType", indexType);
-    options.indexType = indexType;
+    lua::Table::readField(L, options, "indexType", indexType);
+    settings.indexType = indexType;
     std::string label;
-    lua::Table::readField(L, 1, "label", label);
-    options.label = label;
+    lua::Table::readField(L, options, "label", label);
+    settings.label = label;
 
-    lua_getfield(L, 1, "indices");
+    Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, settings);
+    lua_getfield(L, options, "drawRange");
+    if (!lua_isnil(L, -1)) {
+        mesh.setDrawRange(readDrawRange(L, lua_gettop(L)));
+    }
+
+    lua_pop(L, 1);
+    lua::Userdata::emplace<Mesh3D>(L, std::move(mesh));
+    return 1;
+}
+
+MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
+    MeshData3D data;
+    readVertices(L, index, data);
+    std::optional<gpu::Device::IndexType> indexType;
+    lua::Table::readField(L, index, "indexType", indexType);
+
+    lua_getfield(L, index, "indices");
     if (!lua_isnil(L, -1)) {
         data.indices = readIndices(L, lua_gettop(L), indexType.value_or(gpu::Device::IndexType::UInt32));
     }
 
-    lua_getfield(L, 1, "submeshes");
+    lua_getfield(L, index, "submeshes");
     if (!lua_isnil(L, -1)) {
         data.submeshes = readSubmeshes(L, lua_gettop(L));
     }
 
-    lua_getfield(L, 1, "lods");
+    lua_getfield(L, index, "lods");
     if (!lua_isnil(L, -1)) {
         luaL_checktype(L, -1, LUA_TTABLE);
         const int lods = lua_gettop(L);
@@ -71,32 +100,26 @@ int Mesh3DBinding::create(lua_State* L) {
     lua_pop(L, 3);
 
     bool removeDegenerate = false;
-    lua::Table::readField(L, 1, "removeDegenerateTriangles", removeDegenerate);
+    lua::Table::readField(L, index, "removeDegenerateTriangles", removeDegenerate);
     if (removeDegenerate) {
         data.removeDegenerateTriangles();
     }
 
     std::optional<float> smoothingAngle;
-    lua::Table::readField(L, 1, "generateNormals", smoothingAngle);
+    lua::Table::readField(L, index, "generateNormals", smoothingAngle);
     if (smoothingAngle) {
         data.generateNormals(*smoothingAngle);
     }
 
     bool tangents = false;
-    lua::Table::readField(L, 1, "generateTangents", tangents);
+    lua::Table::readField(L, index, "generateTangents", tangents);
     if (tangents) {
         data.generateTangents();
     }
 
-    Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, options);
-    lua_getfield(L, 1, "drawRange");
-    if (!lua_isnil(L, -1)) {
-        mesh.setDrawRange(readDrawRange(L, lua_gettop(L)));
-    }
-
-    lua_pop(L, 1);
-    lua::Userdata::emplace<Mesh3D>(L, std::move(mesh));
-    return 1;
+    data.validate();
+    data.recomputeBounds();
+    return data;
 }
 
 void Mesh3DBinding::readVertices(lua_State* L, int index, MeshData3D& data) {
@@ -334,8 +357,38 @@ int Mesh3DBinding::updateIndices(lua_State* L) {
     return 0;
 }
 
+// Returns a table of the nearest hit in the space of the mesh, with the submesh and the triangle counted from 1, or nil.
+int Mesh3DBinding::raycast(lua_State* L) {
+    const Mesh3D& mesh = lua::Userdata::check<Mesh3D>(L, 1);
+    const auto ray = lua::Stack::read<haylen::math::Ray3D>(L, 2);
+    const std::optional<Mesh3D::Hit> hit = mesh.raycast(ray);
+    if (!hit) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 8);
+    lua::Stack::push(L, hit->submesh + 1);
+    lua_setfield(L, -2, "submesh");
+    lua::Stack::push(L, hit->triangle + 1);
+    lua_setfield(L, -2, "triangle");
+    lua::Stack::push(L, hit->point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit->normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit->smoothNormal);
+    lua_setfield(L, -2, "smoothNormal");
+    lua::Stack::push(L, hit->uv);
+    lua_setfield(L, -2, "uv");
+    lua::Stack::push(L, hit->front);
+    lua_setfield(L, -2, "front");
+    lua::Stack::push(L, hit->distance);
+    lua_setfield(L, -2, "distance");
+    return 1;
+}
+
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
 }
 
 } // namespace haylen::lua::graphics3d

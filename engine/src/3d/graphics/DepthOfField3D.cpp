@@ -1,0 +1,212 @@
+#include "haylen/3d/graphics/DepthOfField3D.hpp"
+
+#include <array>
+#include <cmath>
+#include <format>
+#include <optional>
+#include <span>
+#include <stdexcept>
+
+#include "3d/graphics/CameraEffect3D.hpp"
+#include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
+
+namespace haylen::graphics3d {
+
+// The programs of the effect and the two images of half the size of a view that it keeps for each slot: the light with the blur of each pixel, and the gathered light with the share that covers the view.
+struct DepthOfField3D::State {
+    struct Images {
+        std::array<graphics::GpuObject<gpu::Device::Image>, 2> images{};
+        int width = 0;
+        int height = 0;
+    };
+
+    // The blocks of the programs, laid out under the std140 rules, whose rows `camera3d.glsl` describes.
+    struct BlurBlock {
+        CameraEffect3D::Rows rows;
+        std::array<float, 4> focus{};
+        std::array<float, 4> transitions{};
+        std::array<float, 4> lens{};
+        std::array<float, 4> band{};
+        ViewEffect3D::Reconstruction reconstruction;
+    };
+
+    struct GatherBlock {
+        std::array<float, 4> settings{};
+    };
+
+    struct CombineBlock {
+        CameraEffect3D::Rows rows;
+        std::array<float, 4> settings{};
+    };
+
+    // The images of half the size keep light far above white and the signed blur, so they take half floats.
+    static constexpr gpu::Device::PixelFormat kFormat = gpu::Device::PixelFormat::Rgba16Float;
+    static constexpr std::size_t kBlurImage = 0;
+    static constexpr std::size_t kGatherImage = 1;
+    static constexpr float kMillimeters = 0.001F;
+
+    State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
+
+    [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
+    [[nodiscard]] BlurBlock makeBlurBlock(const Frame& frame, float most) const;
+
+    graphics::Device& device;
+    std::optional<graphics::Shader> shader;
+    Options options;
+    std::vector<Images> images;
+};
+
+void DepthOfField3D::Options::check() const {
+    const bool distances = std::isfinite(focusDistance) && focusDistance > 0.0F && std::isfinite(nearTransition) && nearTransition > 0.0F && std::isfinite(farTransition) && farTransition > 0.0F;
+    if (!distances) {
+        throw std::invalid_argument("The focus distance and the transitions of a depth of field must be finite numbers of meters above 0.");
+    }
+
+    if (!(std::isfinite(focusRange) && focusRange >= 0.0F)) {
+        throw std::invalid_argument("The focus range of a depth of field must be a finite number of meters of at least 0.");
+    }
+
+    if (!(std::isfinite(maxBlur) && maxBlur >= 0.0F && maxBlur <= 0.05F)) {
+        throw std::invalid_argument("The most blur of a depth of field must be a share from 0 to 0.05 of the height of the image.");
+    }
+
+    if (blades != 0 && (blades < 3 || blades > 16)) {
+        throw std::invalid_argument("The blades of a depth of field must be 0 for a round aperture or from 3 to 16.");
+    }
+
+    const bool band = std::isfinite(bandCenter) && bandCenter >= 0.0F && bandCenter <= 1.0F && std::isfinite(bandWidth) && bandWidth >= 0.0F && bandWidth <= 1.0F && std::isfinite(bandTransition) && bandTransition > 0.0F && bandTransition <= 1.0F;
+    if (!band) {
+        throw std::invalid_argument("The band center and width of a depth of field must be shares from 0 to 1 of the height of the image, and its transition a share above 0 and of at most 1.");
+    }
+}
+
+// A slot keeps its images while the view keeps its size.
+DepthOfField3D::State::Images& DepthOfField3D::State::prepareImages(std::size_t view, int width, int height) {
+    if (view >= images.size()) {
+        images.resize(view + 1);
+    }
+
+    Images& kept = images[view];
+    if (kept.images[0].isValid() && kept.width == width && kept.height == height) {
+        return kept;
+    }
+
+    kept.width = width;
+    kept.height = height;
+    for (graphics::GpuObject<gpu::Device::Image>& image : kept.images) {
+        image = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-dof3d"}));
+    }
+
+    return kept;
+}
+
+// The physical mode measures the circle that a point blurs into on the sensor from the focal length and the width of the aperture, both in meters, and the height of the sensor.
+DepthOfField3D::State::BlurBlock DepthOfField3D::State::makeBlurBlock(const Frame& frame, float most) const {
+    BlurBlock block{.rows = CameraEffect3D::getRows(frame), .reconstruction = frame.reconstruction};
+    switch (options.mode) {
+    case Mode::Distance:
+        block.focus = {0.0F, options.focusDistance, options.focusRange, 0.0F};
+        block.transitions = {options.nearTransition, options.farTransition, most, 0.0F};
+        break;
+    case Mode::Physical: {
+        if (!frame.camera.physical) {
+            throw std::invalid_argument("A depth of field of the mode \"physical\" draws only through a camera with \"physical\" settings.");
+        }
+
+        const Camera3D::Physical& physical = *frame.camera.physical;
+        const float focalLength = physical.focalLength * kMillimeters;
+        block.focus = {1.0F, std::max(options.focusDistance, focalLength * 1.001F), 0.0F, 0.0F};
+        block.transitions = {0.0F, 0.0F, most, 0.0F};
+        block.lens = {focalLength, focalLength / physical.aperture, physical.sensor.y * kMillimeters, 0.0F};
+        break;
+    }
+    case Mode::TiltShift:
+        block.focus = {2.0F, 0.0F, options.bandWidth, 0.0F};
+        block.transitions = {options.bandTransition, 0.0F, most, 0.0F};
+        block.band = {options.bandCenter, 0.0F, 0.0F, 0.0F};
+        break;
+    }
+
+    return block;
+}
+
+DepthOfField3D::DepthOfField3D(graphics::Device& device) : DepthOfField3D(device, Options{}) {}
+
+DepthOfField3D::DepthOfField3D(graphics::Device& device, const Options& options) {
+    options.check();
+    state = std::make_unique<State>(device, options);
+}
+
+DepthOfField3D::~DepthOfField3D() = default;
+
+const DepthOfField3D::Options& DepthOfField3D::getOptions() const noexcept {
+    return state->options;
+}
+
+void DepthOfField3D::setOptions(const Options& value) {
+    value.check();
+    state->options = value;
+}
+
+PostEffect3D::Support DepthOfField3D::getSupport(Tier3D, const gpu::Device::Capabilities& capabilities) const {
+    const gpu::Device::FormatSupport& support = capabilities.getFormat(State::kFormat);
+    if (!(support.render && support.filter)) {
+        return {.state = Support::State::Unsupported, .reason = "This device draws or filters no images of half floats, which hold the light and the blur of a depth of field, so views show their light sharp."};
+    }
+
+    return {};
+}
+
+PostEffect3D::Needs DepthOfField3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) const {
+    return {.depth = true};
+}
+
+std::vector<std::string> DepthOfField3D::getTileChanges(int reach) const {
+    if (reach <= 0 || state->options.maxBlur == 0.0F) {
+        return {};
+    }
+
+    return {std::format("The depth of field blurs a pixel over at most {} pixels.", reach)};
+}
+
+// The blur of the pixels of the view gathers at half its size, where the most blur counts half the pixels, and mixes back over the light of the view.
+DepthOfField3D::Result DepthOfField3D::render(const Frame& frame) {
+    State& current = *state;
+    graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
+    const int halfWidth = std::max(1, (frame.width + 1) / 2);
+    const int halfHeight = std::max(1, (frame.height + 1) / 2);
+    State::Images& images = current.prepareImages(frame.view, halfWidth, halfHeight);
+    const float most = CameraEffect3D::bound(current.options.maxBlur * static_cast<float>(frame.tile.height), frame.tile.reach) * 0.5F;
+    const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+
+    const State::BlurBlock blur = current.makeBlurBlock(frame, most);
+    gpu::Device::Bindings measuring;
+    measuring.textures[0] = frame.light;
+    measuring.samplers[0] = linear;
+    measuring.textures[1] = frame.depth;
+    measuring.samplers[1] = nearest;
+    const gpu::Device::ColorAttachment blurred{.image = images.images[State::kBlurImage].get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, blurred, halfWidth, halfHeight, ScreenPass3D::getPipeline(current.device, shader, 1, "dof3d_coc", State::kFormat, gpu::Device::ColorMask::All), measuring, std::as_bytes(std::span(&blur, 1)), "haylen-dof3d-blur-pass");
+
+    const State::GatherBlock gather{.settings = {1.0F / static_cast<float>(halfWidth), 1.0F / static_cast<float>(halfHeight), most, static_cast<float>(current.options.blades)}};
+    gpu::Device::Bindings gathering;
+    gathering.textures[0] = images.images[State::kBlurImage].get();
+    gathering.samplers[0] = linear;
+    const gpu::Device::ColorAttachment gathered{.image = images.images[State::kGatherImage].get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, gathered, halfWidth, halfHeight, ScreenPass3D::getPipeline(current.device, shader, 2, "dof3d_gather", State::kFormat, gpu::Device::ColorMask::All), gathering, std::as_bytes(std::span(&gather, 1)), "haylen-dof3d-gather-pass");
+
+    const State::CombineBlock combine{.rows = CameraEffect3D::getRows(frame), .settings = {0.5F / static_cast<float>(halfWidth), 0.5F / static_cast<float>(halfHeight), 0.0F, 0.0F}};
+    gpu::Device::Bindings combining;
+    combining.textures[0] = frame.light;
+    combining.samplers[0] = nearest;
+    combining.textures[1] = images.images[State::kGatherImage].get();
+    combining.samplers[1] = linear;
+    const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, ScreenPass3D::getPipeline(current.device, shader, 3, "dof3d_combine", frame.format, gpu::Device::ColorMask::All), combining, std::as_bytes(std::span(&combine, 1)), "haylen-dof3d-combine-pass");
+    return {.light = frame.output, .settling = false};
+}
+
+} // namespace haylen::graphics3d

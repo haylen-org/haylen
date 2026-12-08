@@ -1,6 +1,6 @@
 # 🌍 3D render worlds
 
-This guide explains what the 3D renderer draws: render worlds, the mesh instances that place meshes in them, the materials that say how each surface draws and reflects light, the lights that light a world, how instances and lights keep their handles, how a world tells the renderer what changed and how to move many instances in one call. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewrenderworld) lists every function and property.
+This guide explains what the 3D renderer draws: render worlds, the mesh instances that place meshes in them, the materials that say how each surface draws and reflects light, the lights that light a world, how instances and lights keep their handles, how to find what lies under the pointer, how far an instance draws and which level of detail it draws with, how a world tells the renderer what changed and how to move many instances in one call. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewrenderworld) lists every function and property.
 
 ## What a render world is
 
@@ -164,6 +164,57 @@ The `castsShadows` of an instance, `true` by default, says whether it casts the 
 
 A light keeps its handle the same way: `world:removeLight` removes it, a removed light reads `valid` as `false`, and a later light never takes the handle of a removed one.
 
+## Picking
+
+Picking finds the instance under the pointer or along any ray, such as the object a person taps, the spot a tool paints on or the ground under a cursor. The function `world:raycast` returns the hit closest to the start of a `Ray3D`, or `nil`, and `camera:ray` makes the ray under a point of the screen. A hit tells the instance, the submesh and the triangle it hit, the point and the normal in the world, the smooth normal and the texture coordinate at that point, whether the ray met the front of the triangle and its distance. It tests the real triangles of each mesh, so a tap on the gap of a ring or the hole of a doughnut passes through to what lies behind.
+
+Only meshes made with `pickable = true` take part, since a pickable mesh keeps its triangles on the CPU besides the GPU. The ray reaches only the instances whose `layers` share a bit with the `layers` of its options, every layer by default, and only the visible instances unless its option `hidden` is `true`. It tests the sphere around each instance first and then the tree of triangles of its mesh, which the mesh builds at its first pick and a dynamic mesh builds again at the first pick after an update, so a world of many instances answers fast. The function `mesh:raycast` casts a ray in the space of the mesh, without a world.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+local selected
+
+scene.push({
+    update = function(self, dt)
+        if input.mousePressed('left') then
+            local x, y = input.mousePosition()
+            local hit = world:raycast(camera:ray(x, y), {layers = 1})
+            selected = hit and hit.instance
+        end
+    end,
+})
+```
+
+The [spatial guide](spatial.md#exact-ray-casts-against-meshes) explains the tree of triangles that a ray walks, and the physics casts rays against bodies, which are shapes of their own and not the meshes that draw.
+
+## Draw distances and levels of detail
+
+An instance draws only between its `minDistance` and its `maxDistance`, measured from the camera to the center of its `bounds`, so grass and small props stop drawing far away and a world draws only what a person can see. The defaults, `0` and `math.huge`, draw it at every distance. The counter `distanceCulled3D` of the statistics counts the instances past their draw distances in the last frame.
+
+A mesh with levels of detail, which `lods` of `graphics3d.newMesh` or `meshTools.generateLods` gives it, draws with a simpler level when it covers a small share of the height of the view. The renderer measures that share for each instance in each view, multiplies it by the `lodBias` of the instance and picks the level whose `screenSize` holds it, so a bias above 1 keeps the finer levels longer for a hero object and a bias below 1 moves a crowd to the coarser levels sooner. A level changes only once the share passes its screen size by a margin of 10 percent, so an instance that stands at the edge of a level never flickers between two. The property `lodLevel` reads the level that the instance drew with last, and the counter `lodDraws3D` counts the instances drawn at a coarser level. A shadow casts with the level that the views drew its instance with last, so the shadow matches the surface.
+
+```lua
+local tree = world:add({mesh = treeMesh, materials = {bark, leaves}, maxDistance = 120})
+local statue = world:add({mesh = statueMesh, materials = {stone}, lodBias = 2})
+print(statue.lodLevel) -- 0 while it is large on the screen
+```
+
+## Occluders
+
+An occluder is a rectangle that hides what lies behind it, such as a wall, a floor between two stories or a large rock, so a camera skips the instances it cannot see through it. The app gives the rectangle with `world:addOccluder`, by its `size` in meters on the plane of `x` and `y` of its `transform`, and draws the wall itself with instances of its own, so an occluder costs nothing to draw. A camera tests each instance against the occluders that cover the most of its sight, at most 8, and skips an instance only when the whole sphere around it lies behind one of them, so nothing that shows past an edge is ever lost. An occluder hides from both of its sides, and `layers` limits it to the cameras whose layers share a bit with its own. The counter `occlusionCulled3D` of the statistics counts the instances that occluders hid in the last frame.
+
+A rectangle hides no more than it covers, so a wall with a door is two or three occluders around the door, and a thin or holed shape, such as a fence or a tree, is no occluder at all. The test runs on the CPU and reads no depth from the GPU, so it gives the same answer on every device and in the first frame.
+
+```lua
+local m = require('haylen.math')
+
+local wall = world:add({mesh = wallMesh, materials = {brick}, transform = m.compose({0, 2, -10})})
+local hider = world:addOccluder({transform = m.compose({0, 2, -10}), size = m.vec2(20, 4)})
+print(world.occluderCount) -- 1
+```
+
 ## What a world keeps
 
 A world keeps its instances and its lights in contiguous arrays, one entry for each instance at the same place in every array, so the renderer walks them without chasing pointers. A removal moves the last instance or light into the place it leaves, so the arrays stay packed. Each instance also keeps the sphere around it in the world, which the renderer reads to skip what a camera cannot see.
@@ -190,7 +241,7 @@ world:setTransforms(rocks, buffer)
 
 ## From C++
 
-`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads.
+`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"

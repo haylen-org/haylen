@@ -16,6 +16,7 @@
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/math/Box.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere.hpp"
 
 namespace haylen::graphics {
@@ -33,8 +34,10 @@ class Mesh3D final {
         SeparatePositions,
     };
 
+    // A pickable mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against, and a dynamic one builds the tree again at the first pick after an update.
     struct Options {
         bool dynamic = false;
+        bool pickable = false;
         Layout layout = Layout::Interleaved;
 
         // The size of the indices on the GPU, 16 bits when every vertex fits in them and 32 bits otherwise when the options name none.
@@ -56,6 +59,18 @@ class Mesh3D final {
         std::uint32_t indexCount = 0;
     };
 
+    // Where a ray meets a pickable mesh: the submesh and the triangle of the indices, the point, the normal of the face that the ray hits, which faces the ray, the normal of the vertices there and the first texture coordinates there, both 0 for a mesh without them, whether the ray hits the front, and the distance along the ray.
+    struct Hit {
+        std::uint32_t submesh = 0;
+        std::uint32_t triangle = 0;
+        math::Vec3 point{};
+        math::Vec3 normal{};
+        math::Vec3 smoothNormal{};
+        math::Vec2 uv{};
+        bool front = true;
+        float distance = 0.0F;
+    };
+
     // The attributes that reach the GPU, in the order of the buffers.
     static constexpr std::array<MeshData3D::Semantic, 6> kAttributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Tangent, MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1, MeshData3D::Semantic::Color};
 
@@ -69,6 +84,10 @@ class Mesh3D final {
         return state != nullptr;
     }
     [[nodiscard]] bool isDynamic() const noexcept;
+    [[nodiscard]] bool isPickable() const noexcept;
+
+    // Casts the ray, in the space of the mesh, against the triangles of its first level, and returns the nearest hit. Throws `std::logic_error` for a mesh that is not pickable.
+    [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray) const;
 
     // A number that no other mesh of the process takes, which sorts the draws of one mesh together.
     [[nodiscard]] std::uint32_t getId() const noexcept;
@@ -86,6 +105,9 @@ class Mesh3D final {
 
     [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes() const noexcept;
     [[nodiscard]] std::span<const MeshData3D::Lod> getLods() const noexcept;
+
+    // The submeshes of a level of detail, 0 for the first and the levels after it in the order of `getLods`, or the last level for a level past it.
+    [[nodiscard]] std::span<const MeshData3D::Submesh> getSubmeshes(std::size_t level) const noexcept;
     [[nodiscard]] const math::Box& getBox() const noexcept;
     [[nodiscard]] const math::Sphere& getSphere() const noexcept;
 
@@ -109,6 +131,7 @@ class Mesh3D final {
 
   private:
     struct State;
+    struct Picking;
 
     explicit Mesh3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
@@ -120,6 +143,7 @@ class Mesh3D final {
     [[nodiscard]] std::vector<std::byte> packIndices(std::span<const std::uint32_t> values) const;
     static void writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, std::size_t vertex, std::byte* target);
     void checkUpdate(const char* what) const;
+    void buildPicking() const;
 
     std::shared_ptr<State> state;
 };

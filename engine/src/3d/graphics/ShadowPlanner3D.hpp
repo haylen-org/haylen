@@ -46,6 +46,7 @@ class ShadowPlanner3D final {
         std::uint64_t key = 0;
         std::uint32_t place = 0;
         std::uint32_t submesh = 0;
+        std::uint32_t level = 0;
     };
 
     // A tile of the atlas: the projection of its light, its pixels in the atlas, and its casters sorted by pipeline.

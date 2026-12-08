@@ -1,6 +1,6 @@
 # 🔺 3D meshes
 
-This guide explains the meshes of 3D: the vertices and triangles that describe a shape, the attributes of each vertex, indices of 16 and 32 bits, submeshes and levels of detail, the checks a mesh passes, the normals and tangents it generates, how it reaches the GPU and how a dynamic mesh changes. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewmeshoptions) lists every option.
+This guide explains the meshes of 3D: the vertices and triangles that describe a shape, the attributes of each vertex, indices of 16 and 32 bits, submeshes and levels of detail, the checks a mesh passes, the normals and tangents it generates, how it reaches the GPU, how a dynamic mesh changes, meshes on the CPU, the primitives that make common shapes and the tools that change meshes. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#graphics3dnewmeshoptions) lists every option.
 
 ## What a mesh is
 
@@ -76,7 +76,7 @@ A normal map needs tangents, and `generateTangents` computes them from the posit
 
 `graphics3d.newMesh` takes the mesh to the GPU. The vertex buffers hold the positions, normals, tangents, texture coordinates and colors as 32-bit floats. With `layout` set to `'interleaved'`, the default, one buffer holds every attribute of each vertex in turn. With `'separatePositions'`, the positions live in a buffer of their own, which a pass that reads only positions, such as a pass of depth or of shadows, reads alone. The skin and the morph targets of a mesh stay on the CPU, and they reach the GPU with the skinning and the morphs of the renderer.
 
-A mesh keeps a box and a sphere around its vertices, `mesh.box` and `mesh.sphere`, which culling reads. A `drawRange` draws only part of the indices, such as a trail that grows.
+A mesh keeps a box and a sphere around its vertices, `mesh.box` and `mesh.sphere`, which culling reads. A `drawRange` draws only part of the indices, such as a trail that grows. A mesh made with `pickable = true` also keeps its triangles on the CPU, so rays find the exact point under the pointer, as [picking](render-worlds.md#picking) explains.
 
 ## Dynamic meshes
 
@@ -89,6 +89,89 @@ local graphics3d = require('haylen.graphics3d')
 local wave = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, dynamic = true})
 wave:updateVertices({positions = {m.vec3(0, 1.5, 0)}, first = 3})
 wave:setBounds(m.box({0, 0, 0}, {1, 1.5, 0}))
+```
+
+## Meshes on the CPU
+
+A [`MeshData3D`](../lua-api/graphics3d.md#meshdata3d) is a mesh that lives only on the CPU. The function `graphics3d.newMeshData` makes one from the same keys that `graphics3d.newMesh` takes, the primitives and the mesh tools return one, and `graphics3d.newMesh(data, options)` takes it to the GPU. Work on the CPU while a shape still changes, such as while the app generates it, joins pieces of it or simplifies it, and take it to the GPU once it is ready, so the GPU receives one finished mesh instead of every step. The data reads the values of each attribute with `data:attribute`, the corners of its triangles with `data:indices`, and generates its normals and tangents in place.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local data = graphics3d.primitives.box({size = m.vec3(2, 1, 1)})
+print(data.vertexCount, #data:indices())
+local mesh = graphics3d.newMesh(data, {pickable = true})
+```
+
+## Primitives
+
+The table [`graphics3d.primitives`](../lua-api/graphics3d.md#primitives) makes the meshes of common shapes in one call, so a scene never writes vertices by hand for the boxes, spheres, cylinders and planes it starts from. Its generators fall in three groups:
+
+- Shapes with a size: the box and the rounded box, the sphere and the icosphere, the capsule, the cylinder and the cone, the prism, the plane, the quad, the ring and the disc, the torus and the torus knot, the four regular solids besides the cube, a polyhedron of any faces and the teapot of shading tests.
+- Shapes from outlines: a flat `shape` with holes, an `extrude` with a bevel, such as a letter or a logo with depth, and a `lathe`, which turns an outline around the vertical axis, such as a vase or a bottle.
+- Shapes along curves and grids: a `tube` and a `sweep` that carry a circle or a profile along a [`Spline3D`](../lua-api/math.md#spline3d), such as a cable or a road with its curb, a `loft` through profiles, such as the hull of a boat, a `surface` through a grid of points, a `parametric` surface from a function and the tessellation of a [`NurbsSurface`](../lua-api/math.md#nurbssurface).
+
+Every primitive stands at the origin in meters with normals, texture coordinates and tangents, so a material with a normal map draws on it at once, and `tangents = false` saves their memory where no normal map draws. More segments make a rounder shape for more vertices. The texture coordinates of a shape, an extrusion and a sweep are meters, so a brick texture keeps the size of its bricks however long the wall is.
+
+The function of a `parametric` surface runs once for the whole grid, with one buffer that holds the coordinates of every point and one buffer that it fills with their positions, so a grid of thousands of points crosses into Lua once. The functions `primitives.edges` and `primitives.wireframe` turn a mesh into lines: the edges where the surface folds, as in a technical drawing, or every edge of its triangles.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local primitives = graphics3d.primitives
+
+local ball = graphics3d.newMesh(primitives.sphere({radius = 0.25}))
+local column = graphics3d.newMesh(primitives.cylinder({topRadius = 0.3, bottomRadius = 0.35, height = 4, radialSegments = 24}))
+local cable = graphics3d.newMesh(primitives.tube(m.spline3d({{0, 3, 0}, {2, 2, 0}, {4, 3, 0}}), {radius = 0.02}))
+local letter = graphics3d.newMesh(primitives.extrude({{m.vec2(0, 0), m.vec2(0.6, 0), m.vec2(0.6, 0.2), m.vec2(0.2, 0.2), m.vec2(0.2, 1), m.vec2(0, 1)}}, {depth = 0.15, bevelSize = 0.02, bevelThickness = 0.02}))
+```
+
+## Mesh tools
+
+The table [`graphics3d.meshTools`](../lua-api/graphics3d.md#mesh-tools) changes meshes of the CPU. Each tool returns new data and keeps the data it reads as it was, except `sculpt`, which changes the data in place. This table says which tool fits which task:
+
+| Task | Tools |
+| --- | --- |
+| Join many pieces into one mesh, such as the walls of a room, so they draw in fewer draws. | `merge` |
+| Clean a mesh: join vertices that repeat, give each corner a vertex of its own or share them again, split it by material and turn a strip into a list. | `weld`, `deindex`, `reindex`, `splitSubmeshes`, `stripToList` |
+| Make a mesh cheaper to draw: fewer triangles, levels of detail, an order of triangles that the GPU reads faster and the clusters of mesh shaders. | `simplify`, `generateLods`, `optimize`, `buildMeshlets` |
+| Make a mesh rounder or finer. | `subdivide`, `tessellate` |
+| Place things on a surface, such as grass on a hill or rocks on a beach. | `samplePoints` |
+| Wrap points in a solid, such as the collider of a rock. | `convexHull` |
+| Shape a mesh: bend it along a curve, such as a pipe or a road, or sculpt it with brushes. | `bend`, `sculpt`, `undo` |
+| Bake: freeze the pose of a skin and its morph targets, unwrap a lightmap, lay the vertices out for native code and measure the memory. | `pose`, `unwrap`, `interleave`, `byteSize` |
+
+A tool takes time that grows with the triangles of the mesh. The versions whose names end in `Async`, such as `simplifyAsync` and `generateLodsAsync`, run on a copy of the data on the job system and answer a promise, so the frame never waits for them, which suits the levels of detail of a large model or a mesh that the app builds while it loads.
+
+```lua
+local async = require('async')
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+async.spawn(function()
+    local hill = tools.subdivide(graphics3d.primitives.plane({size = m.vec2(40, 40), widthSegments = 32, depthSegments = 32}), {scheme = 'catmullClark'})
+    local cheaper = tools.generateLodsAsync(hill, {levels = 3, ratio = 0.4}):await()
+    world:add({mesh = graphics3d.newMesh(cheaper), materials = {grass}})
+end)
+```
+
+A stroke of `sculpt` moves the vertices under a brush, pulling, smoothing, flattening, inflating or pinching them, and returns what `undo` needs to put them back, so an editor keeps a list of strokes to step back through. To show each stroke, keep the mesh on the GPU dynamic and write the changed attributes with `mesh:updateVertices`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+local clay = graphics3d.primitives.icosphere({subdivisions = 5, tangents = false})
+local mesh = graphics3d.newMesh(clay, {dynamic = true, pickable = true})
+local strokes = {}
+
+local function press(point)
+    strokes[#strokes + 1] = tools.sculpt(clay, {brush = 'inflate', center = point, radius = 0.15, strength = 0.02})
+    mesh:updateVertices({positions = clay:attribute('position'), normals = clay:attribute('normal'), uv0 = clay:attribute('uv0')})
+end
 ```
 
 ## From C++
@@ -110,6 +193,32 @@ class Terrain final {
         data.generateNormals(haylen::math::Math::kPi);
         data.recomputeBounds();
         mesh = haylen::graphics3d::Mesh3D::create(engine.getGraphics(), data);
+    }
+
+  private:
+    haylen::graphics3d::Mesh3D mesh;
+};
+```
+
+The primitives are the static functions of `haylen::graphics3d::Primitives3D` in `haylen/3d/graphics/Primitives3D.hpp`, each with a struct of options, such as `Primitives3D::sphere({.radius = 1.0F})`, and the tools are the static functions of `haylen::graphics3d::MeshTools3D` in `haylen/3d/graphics/MeshTools3D.hpp`. Both throw `std::invalid_argument` with the sentence of a mistake, keep no state and touch no GPU, so a job of `core::JobSystem` runs them on any thread while the frame thread draws.
+
+```cpp
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Device.hpp"
+
+class Boulder final {
+  public:
+    explicit Boulder(haylen::core::Engine& engine) {
+        using haylen::graphics3d::MeshTools3D;
+        using haylen::graphics3d::Primitives3D;
+
+        const haylen::graphics3d::MeshData3D rough = Primitives3D::icosphere({.radius = 0.8F, .subdivisions = 2});
+        const haylen::graphics3d::MeshData3D smooth = MeshTools3D::subdivide(rough, MeshTools3D::Subdivision::Loop, 1);
+        const haylen::graphics3d::MeshData3D detailed = MeshTools3D::generateLods(smooth, {.levels = 3});
+        mesh = haylen::graphics3d::Mesh3D::create(engine.getGraphics(), detailed, {.pickable = true});
     }
 
   private:

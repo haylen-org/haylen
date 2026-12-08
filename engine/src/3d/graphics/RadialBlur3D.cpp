@@ -1,0 +1,101 @@
+#include "haylen/3d/graphics/RadialBlur3D.hpp"
+
+#include <cmath>
+#include <format>
+#include <span>
+#include <stdexcept>
+
+#include "3d/graphics/CameraEffect3D.hpp"
+#include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/graphics/Device.hpp"
+
+namespace haylen::graphics3d {
+
+struct RadialBlur3D::State {
+    // The block of `radial3d`, laid out under the std140 rules, whose rows `camera3d.glsl` describes.
+    struct Block {
+        CameraEffect3D::Rows rows;
+        std::array<float, 4> settings{};
+        std::array<float, 4> center{};
+    };
+
+    State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
+
+    graphics::Device& device;
+    std::optional<graphics::Shader> shader;
+    Options options;
+};
+
+void RadialBlur3D::Options::check() const {
+    const float most = mode == Mode::Spin ? 1.0F : 0.5F;
+    if (!(std::isfinite(strength) && strength >= 0.0F && strength <= most)) {
+        throw std::invalid_argument(mode == Mode::Spin ? "The strength of a radial blur that spins must be an angle from 0 to 1 radian." : "The strength of a radial blur that zooms must be a share from 0 to 0.5 of the way to its center.");
+    }
+
+    if (!(std::isfinite(center.x) && std::isfinite(center.y))) {
+        throw std::invalid_argument("The center of a radial blur must be finite.");
+    }
+
+    if (samples < 4 || samples > 32) {
+        throw std::invalid_argument("The samples of a radial blur must be from 4 to 32.");
+    }
+}
+
+RadialBlur3D::RadialBlur3D(graphics::Device& device) : RadialBlur3D(device, Options{}) {}
+
+RadialBlur3D::RadialBlur3D(graphics::Device& device, const Options& options) {
+    options.check();
+    state = std::make_unique<State>(device, options);
+}
+
+RadialBlur3D::~RadialBlur3D() = default;
+
+const RadialBlur3D::Options& RadialBlur3D::getOptions() const noexcept {
+    return state->options;
+}
+
+void RadialBlur3D::setOptions(const Options& value) {
+    value.check();
+    state->options = value;
+}
+
+PostEffect3D::Support RadialBlur3D::getSupport(Tier3D, const gpu::Device::Capabilities&) const {
+    return {};
+}
+
+PostEffect3D::Needs RadialBlur3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) const {
+    return {};
+}
+
+std::vector<std::string> RadialBlur3D::getTileChanges(int reach) const {
+    if (reach <= 0 || state->options.strength == 0.0F) {
+        return {};
+    }
+
+    return {std::format("The radial blur moves a pixel by at most {} pixels.", reach)};
+}
+
+RadialBlur3D::Result RadialBlur3D::render(const Frame& frame) {
+    State& current = *state;
+    const Options& options = current.options;
+    if (frame.reducedMotion || options.strength == 0.0F) {
+        return {.light = frame.light, .settling = false};
+    }
+
+    graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
+    const State::Block block{
+        .rows = CameraEffect3D::getRows(frame),
+        .settings = {options.mode == Mode::Spin ? 0.0F : 1.0F, options.strength, static_cast<float>(options.samples), static_cast<float>(frame.tile.reach)},
+        .center = {options.center.x, options.center.y, 0.0F, 0.0F},
+    };
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = frame.light;
+    bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 5, "radial3d", frame.format, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-radial3d-pass");
+    return {.light = frame.output, .settling = false};
+}
+
+} // namespace haylen::graphics3d

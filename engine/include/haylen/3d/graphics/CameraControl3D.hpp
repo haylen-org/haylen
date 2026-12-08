@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstddef>
+
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::input {
+class Input;
+}
+
+namespace haylen::graphics3d {
+
+// Moves a camera from the input of each frame, which `readInput` gathers from the mouse, touch, the keyboard, gamepads and TV remotes alike, so a control never asks which device moved it. The engine offers `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D`, and a plugin adds a control of its own by deriving from this class, which every part of the engine moves cameras through.
+class CameraControl3D {
+  public:
+    // The input of one frame: the rotation and the pan in points of the screen, as a pointer drags them, the steps of zoom, positive toward the target, the move along the right, up and back axes of the camera from -1 to 1 each, and whether the person asks to go faster.
+    struct Input {
+        math::Vec2 rotate{};
+        math::Vec2 pan{};
+        float zoom = 0.0F;
+        math::Vec3 move{};
+        bool fast = false;
+    };
+
+    // The gamepad that steers, whether the mouse rotates without a button, as it does while the app holds the pointer for a look in the first person, the points per second that a stick held all the way turns into, and the steps of zoom per second of a trigger held all the way. A pointer that the UI holds moves no control.
+    struct ReadOptions {
+        std::size_t gamepad = 0;
+        bool rotateWithoutButton = false;
+        float stickSpeed = 600.0F;
+        float triggerZoom = 4.0F;
+    };
+
+    CameraControl3D() = default;
+    CameraControl3D(const CameraControl3D&) = delete;
+    CameraControl3D& operator=(const CameraControl3D&) = delete;
+    virtual ~CameraControl3D() = default;
+
+    // Takes the place and the turn of the camera as its own, so the control starts where the camera is.
+    virtual void attach(const Camera3D& camera) = 0;
+
+    // Moves the camera by the input of the frame over its time in seconds.
+    virtual void update(Camera3D& camera, const Input& input, float deltaTime) = 0;
+
+    // Gathers the input of the frame: a left drag, or the mouse alone with `rotateWithoutButton`, or one finger rotates, a right or middle drag or two fingers pan, the wheel and a pinch zoom, the keys W, A, S and D or the arrows with Q and E move, either Shift goes faster, the left stick of the gamepad and its pad move, the right stick rotates, the triggers zoom and the left stick pressed goes faster.
+    [[nodiscard]] static Input readInput(const input::Input& devices, const ReadOptions& options, float deltaTime);
+
+    // The distance from the center of the sphere at which a perspective camera in a view of the aspect sees the whole sphere with the padding around it, a share of its radius, such as to frame what a person selected. Throws `std::invalid_argument` for an aspect or a radius that is not a finite number above 0, or padding that is not a finite number of 0 or more.
+    [[nodiscard]] static float getFramingDistance(const Camera3D& camera, const math::Sphere& sphere, float aspect, float padding);
+
+  protected:
+    // The share of the way to its goal that a value smoothed over the time in seconds moves in a frame of the time, which closes the same share each second at any frame rate, and all of it without smoothing.
+    [[nodiscard]] static float getBlend(float smoothing, float deltaTime) noexcept;
+
+    // The turn of a camera that looks along the yaw around `y` and the pitch above the horizon, in radians, and the angles of a turn.
+    [[nodiscard]] static math::Quat getTurn(float yaw, float pitch);
+    [[nodiscard]] static math::Vec2 getAngles(const math::Quat& turn) noexcept;
+
+    // Throws `std::invalid_argument` for a value that is not a finite number of 0 or more, which the sentence names.
+    static void checkAmount(float value, const char* what);
+};
+
+} // namespace haylen::graphics3d

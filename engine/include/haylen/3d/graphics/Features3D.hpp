@@ -35,8 +35,8 @@ class Features3D final {
     }};
 
     // The shader packages of 3D, which the folder `haylen-shaders` of a package holds, with the feature of an app that the whole package needs, empty for a package that every app that draws in 3D carries.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 25> kPackages{{
-        {"bloom3d", ""}, {"contact3d", "screenEffects"}, {"denoise3d", "screenEffects"}, {"exposure3d", ""}, {"flare3d", ""}, {"fxaa3d", ""}, {"history3d", ""}, {"mesh3d", ""}, {"occlusion3d", "screenEffects"}, {"reflection3d", "screenEffects"}, {"resolve3d", ""}, {"reveal3d", "weightedTransparency"}, {"scale3d", ""}, {"shadow3d", ""}, {"shafts3d", ""}, {"sky3d", ""}, {"smaa3d", ""}, {"taa3d", ""}, {"tone3d-aces", ""}, {"tone3d-agx", ""}, {"tone3d-cineon", ""}, {"tone3d-neutral", ""}, {"tone3d-none", ""}, {"tone3d-reinhard", ""}, {"weighted3d", "weightedTransparency"},
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 26> kPackages{{
+        {"bloom3d", ""}, {"camera3d", ""}, {"contact3d", "screenEffects"}, {"denoise3d", "screenEffects"}, {"exposure3d", ""}, {"flare3d", ""}, {"fxaa3d", ""}, {"history3d", ""}, {"mesh3d", ""}, {"occlusion3d", "screenEffects"}, {"reflection3d", "screenEffects"}, {"resolve3d", ""}, {"reveal3d", "weightedTransparency"}, {"scale3d", ""}, {"shadow3d", ""}, {"shafts3d", ""}, {"sky3d", ""}, {"smaa3d", ""}, {"taa3d", ""}, {"tone3d-aces", ""}, {"tone3d-agx", ""}, {"tone3d-cineon", ""}, {"tone3d-neutral", ""}, {"tone3d-none", ""}, {"tone3d-reinhard", ""}, {"weighted3d", "weightedTransparency"},
     }};
 
     // The features of an app without the key, which keeps every feature.

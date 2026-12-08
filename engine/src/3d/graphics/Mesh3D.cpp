@@ -2,15 +2,28 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstring>
 #include <format>
 #include <limits>
 #include <stdexcept>
 #include <tuple>
 
+#include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/graphics/Device.hpp"
 
 namespace haylen::graphics3d {
+
+// The copy of a pickable mesh on the CPU, the tree of the triangles of its first level, and the submesh and the triangle of the indices of each triangle of the tree, which a pick after an update builds again.
+struct Mesh3D::Picking {
+    std::vector<math::Vec3> positions;
+    std::vector<math::Vec3> normals;
+    std::vector<math::Vec2> uv0;
+    std::vector<std::uint32_t> corners;
+    std::vector<std::uint32_t> triangleSubmeshes;
+    std::vector<std::uint32_t> triangleCorners;
+    std::unique_ptr<spatial3d::MeshBvh> tree;
+};
 
 // The buffers and the description of a mesh, which every handle shares. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change.
 struct Mesh3D::State {
@@ -30,6 +43,7 @@ struct Mesh3D::State {
     math::Box box;
     math::Sphere sphere;
     std::optional<DrawRange> drawRange;
+    std::unique_ptr<Picking> picking;
 
     // The bytes of the last update of the vertices, which the next update reuses.
     std::vector<std::vector<std::byte>> staged;
@@ -104,6 +118,14 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         state->indexBytes = std::move(indexBytes);
     }
 
+    if (options.pickable) {
+        state->picking = std::make_unique<Picking>();
+        state->picking->positions = data.positions;
+        state->picking->normals = data.normals;
+        state->picking->uv0 = data.uv0;
+        state->picking->corners = std::move(corners);
+    }
+
     return mesh;
 }
 
@@ -117,6 +139,60 @@ std::uint32_t Mesh3D::getId() const noexcept {
 
 bool Mesh3D::isDynamic() const noexcept {
     return state->dynamic;
+}
+
+bool Mesh3D::isPickable() const noexcept {
+    return state->picking != nullptr;
+}
+
+void Mesh3D::buildPicking() const {
+    Picking& picking = *state->picking;
+    std::vector<float> positions{};
+    positions.reserve(picking.positions.size() * 3);
+    for (const math::Vec3 position : picking.positions) {
+        positions.insert(positions.end(), {position.x, position.y, position.z});
+    }
+
+    std::vector<std::uint32_t> indices{};
+    picking.triangleSubmeshes.clear();
+    picking.triangleCorners.clear();
+    for (std::uint32_t submesh = 0; submesh < state->submeshes.size(); ++submesh) {
+        const MeshData3D::Submesh& range = state->submeshes[submesh];
+        for (std::uint32_t corner = range.firstIndex; corner + 2 < range.firstIndex + range.indexCount; corner += 3) {
+            indices.insert(indices.end(), {picking.corners[corner], picking.corners[corner + 1], picking.corners[corner + 2]});
+            picking.triangleSubmeshes.push_back(submesh);
+            picking.triangleCorners.push_back(corner);
+        }
+    }
+    picking.tree = std::make_unique<spatial3d::MeshBvh>(std::move(positions), std::move(indices));
+}
+
+std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray) const {
+    if (!state->picking) {
+        throw std::logic_error("The mesh is not pickable. Make it with the option \"pickable\" to cast rays against it.");
+    }
+    if (!state->picking->tree) {
+        buildPicking();
+    }
+
+    const Picking& picking = *state->picking;
+    const std::optional<spatial3d::MeshBvh::Hit> found = picking.tree->raycast(ray);
+    if (!found) {
+        return std::nullopt;
+    }
+
+    const std::uint32_t corner = picking.triangleCorners[found->triangle];
+    const std::array<std::uint32_t, 3> vertices{picking.corners[corner], picking.corners[corner + 1], picking.corners[corner + 2]};
+    const math::Vec3 weights = found->barycentric;
+    Hit hit{.submesh = picking.triangleSubmeshes[found->triangle], .triangle = corner / 3, .point = found->point, .normal = found->normal, .front = found->front, .distance = found->distance};
+    if (!picking.normals.empty()) {
+        const math::Vec3 normal = picking.normals[vertices[0]] * weights.x + picking.normals[vertices[1]] * weights.y + picking.normals[vertices[2]] * weights.z;
+        hit.smoothNormal = normal.getLengthSquared() > 0.0F ? normal.getNormalized() : normal;
+    }
+    if (!picking.uv0.empty()) {
+        hit.uv = picking.uv0[vertices[0]] * weights.x + picking.uv0[vertices[1]] * weights.y + picking.uv0[vertices[2]] * weights.z;
+    }
+    return hit;
 }
 
 Mesh3D::Layout Mesh3D::getLayout() const noexcept {
@@ -161,6 +237,13 @@ std::span<const MeshData3D::Submesh> Mesh3D::getSubmeshes() const noexcept {
 
 std::span<const MeshData3D::Lod> Mesh3D::getLods() const noexcept {
     return state->lods;
+}
+
+std::span<const MeshData3D::Submesh> Mesh3D::getSubmeshes(std::size_t level) const noexcept {
+    if (level == 0 || state->lods.empty()) {
+        return state->submeshes;
+    }
+    return state->lods[std::min(level, state->lods.size()) - 1].submeshes;
 }
 
 const math::Box& Mesh3D::getBox() const noexcept {
@@ -211,6 +294,14 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
         state->staged[buffer].resize(static_cast<std::size_t>(state->strides[buffer]) * count);
     }
 
+    if (state->picking) {
+        Picking& picking = *state->picking;
+        std::ranges::copy(data.positions, picking.positions.begin() + static_cast<std::ptrdiff_t>(firstVertex));
+        std::ranges::copy(data.normals, picking.normals.begin() + static_cast<std::ptrdiff_t>(firstVertex));
+        std::ranges::copy(data.uv0, picking.uv0.begin() + static_cast<std::ptrdiff_t>(firstVertex));
+        picking.tree.reset();
+    }
+
     packVertices(data, state->staged);
     for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
         device.writeBuffer(state->buffers[buffer], static_cast<std::size_t>(state->strides[buffer]) * firstVertex, state->staged[buffer]);
@@ -228,6 +319,11 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
         if (values[place] >= state->vertexCount) {
             throw std::invalid_argument(std::format("The index at place {} of an update of a mesh names a vertex past the last of its {} vertices.", place + 1, state->vertexCount));
         }
+    }
+
+    if (state->picking) {
+        std::ranges::copy(values, state->picking->corners.begin() + static_cast<std::ptrdiff_t>(firstIndex));
+        state->picking->tree.reset();
     }
 
     if (state->indexType == gpu::Device::IndexType::UInt32) {

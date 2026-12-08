@@ -27,11 +27,16 @@ template <> struct Type<haylen::graphics3d::LightInstance3D> {
     using Storage = haylen::graphics3d::LightInstance3D;
 };
 
+template <> struct Type<haylen::graphics3d::OccluderInstance3D> {
+    static constexpr const char* name = "haylen.OccluderInstance3D";
+    using Storage = haylen::graphics3d::OccluderInstance3D;
+};
+
 } // namespace haylen::lua
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `RenderWorld3D`, `MeshInstance3D` and `LightInstance3D` classes of `haylen.graphics3d`. An instance or a light keeps its world alive, its properties read and write the world, and a world takes only its own instances and lights.
+// Installs the `RenderWorld3D`, `MeshInstance3D`, `LightInstance3D` and `OccluderInstance3D` classes of `haylen.graphics3d`. An instance, a light or an occluder keeps its world alive, its properties read and write the world, and a world takes only its own instances, lights and occluders.
 class RenderWorld3DBinding final {
   public:
     static void install(lua_State* L);
@@ -40,12 +45,14 @@ class RenderWorld3DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 7> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible"};
+    static constexpr std::array<std::string_view, 10> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias"};
+    static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
+    static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
     static constexpr std::array<std::string_view, 20> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "visible"};
 
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& checkWorld(lua_State* L, int index);
 
-    // The handle of the instance or the light at `index`, which raises an error when it belongs to another world than the one at `world`.
+    // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);
 
     // The world of the instance at the index, which stays on the stack while the reference is in use.
@@ -59,12 +66,20 @@ class RenderWorld3DBinding final {
 
     // Moves an instance of the world to a transform without motion with `world:teleport(instance, transform)`.
     static int teleport(lua_State* L);
+    static int raycast(lua_State* L);
+    static int getMinDistance(lua_State* L);
+    static int setMinDistance(lua_State* L);
+    static int getMaxDistance(lua_State* L);
+    static int setMaxDistance(lua_State* L);
     template <typename Handle, auto Contains> static int contains(lua_State* L);
     static int setTransforms(lua_State* L);
     static int getSize(lua_State* L);
     static int addLight(lua_State* L);
     static int removeLight(lua_State* L);
     static int getLightCount(lua_State* L);
+    static int addOccluder(lua_State* L);
+    static int removeOccluder(lua_State* L);
+    static int getOccluderCount(lua_State* L);
 
     // The properties of an instance, which read and write its world through the getter and the setter of the world.
     template <auto Getter> static int getProperty(lua_State* L);
@@ -77,6 +92,10 @@ class RenderWorld3DBinding final {
     // The properties of a light, which read and write one field of its options in its world.
     template <auto Field> static int getLightField(lua_State* L);
     template <auto Field> static int setLightField(lua_State* L);
+
+    // The properties of an occluder, which read and write one field of its options in its world.
+    template <auto Field> static int getOccluderField(lua_State* L);
+    template <auto Field> static int setOccluderField(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

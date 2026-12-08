@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <string_view>
 #include <vector>
 
+#include "3d/graphics/MeshData3DBinding.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -26,14 +28,23 @@ class Mesh3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates a mesh with `newMesh(options)`.
+    // Creates a mesh with `newMesh(options)`, or with `newMesh(meshData[, options])` from the data of a `MeshData3D`.
     static int create(lua_State* L);
 
-  private:
-    // The keys of the attributes, in the order of `kSemantics`.
+    // Reads the attributes, the indices, the submeshes and the levels of detail of the table at the index, and runs the steps it asks for.
+    [[nodiscard]] static haylen::graphics3d::MeshData3D readData(lua_State* L, int index);
+    static void pushSubmeshes(lua_State* L, std::span<const haylen::graphics3d::MeshData3D::Submesh> submeshes);
+
+    // The keys of the attributes, in the order of `kSemantics`, and of the rest of the data of a mesh.
     static constexpr std::array<std::string_view, 6> kAttributeFields{"positions", "normals", "tangents", "uv0", "uv1", "colors"};
+    static constexpr std::array<std::string_view, 8> kDataFields{"vertices", "indices", "indexType", "submeshes", "lods", "generateNormals", "generateTangents", "removeDegenerateTriangles"};
+
+  private:
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
-    static constexpr std::array<std::string_view, 12> kMeshFields{"vertices", "indices", "indexType", "submeshes", "lods", "generateNormals", "generateTangents", "removeDegenerateTriangles", "dynamic", "layout", "label", "drawRange"};
+    static constexpr std::array<std::string_view, 6> kOptionFields{"dynamic", "pickable", "layout", "indexType", "label", "drawRange"};
+
+    // Makes the mesh of the data with the options of the table at the index and pushes it.
+    static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options);
     static constexpr std::array<std::string_view, 2> kUpdateFields{"vertices", "first"};
     static constexpr std::array<std::string_view, 3> kVerticesFields{"data", "stride", "attributes"};
     static constexpr std::array<std::string_view, 3> kSubmeshFields{"firstIndex", "indexCount", "material"};
@@ -49,7 +60,6 @@ class Mesh3DBinding final {
     [[nodiscard]] static std::vector<std::uint32_t> readIndices(lua_State* L, int value, gpu::Device::IndexType type);
     [[nodiscard]] static std::vector<haylen::graphics3d::MeshData3D::Submesh> readSubmeshes(lua_State* L, int value);
     [[nodiscard]] static haylen::graphics3d::Mesh3D::DrawRange readDrawRange(lua_State* L, int value);
-    static void pushSubmeshes(lua_State* L, std::span<const haylen::graphics3d::MeshData3D::Submesh> submeshes);
 
     static int getAttributes(lua_State* L);
     static int getSubmeshes(lua_State* L);
@@ -58,6 +68,7 @@ class Mesh3DBinding final {
     static int setDrawRange(lua_State* L);
     static int updateVertices(lua_State* L);
     static int updateIndices(lua_State* L);
+    static int raycast(lua_State* L);
 };
 
 } // namespace haylen::lua::graphics3d

@@ -30,6 +30,8 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
@@ -90,6 +92,7 @@ class RenderBenchmark final {
         measureRichText(engine, gpu);
         measureInterface(engine, gpu);
         measureViews3D(engine, gpu);
+        measureCrowd3D(engine, gpu);
         measurePacking();
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -263,6 +266,50 @@ class RenderBenchmark final {
             current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
+    }
+
+    // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner.
+    static void measureCrowd3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        std::vector<graphics3d::Mesh3D> rocks;
+        for (int kind = 0; kind < 100; ++kind) {
+            const graphics3d::MeshData3D sphere = graphics3d::Primitives3D::sphere({.radius = 0.4F + static_cast<float>(kind % 7) * 0.1F, .widthSegments = 24 + kind % 4 * 4, .heightSegments = 12 + kind % 3 * 2, .tangents = false});
+            rocks.push_back(graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::MeshTools3D::generateLods(sphere, {.levels = 2, .ratio = 0.3F, .maxError = 1.0F, .screenSize = 0.2F})));
+        }
+
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::array<graphics3d::Material3D, 3> materials{graphics3d::Material3D::create({.baseColor = {0.5F, 0.5F, 0.45F, 1.0F}, .roughness = 0.8F}), graphics3d::Material3D::create({.baseColor = {0.6F, 0.5F, 0.4F, 1.0F}, .roughness = 0.8F}), graphics3d::Material3D::create({.baseColor = {0.4F, 0.45F, 0.5F, 1.0F}, .roughness = 0.8F})};
+        std::vector<graphics3d::MeshInstance3D> instances;
+        for (int index = 0; index < 10000; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 100) * 4.0F - 200.0F, 0.5F, -static_cast<float>(index / 100) * 4.0F};
+            const std::vector<graphics3d::Material3D> slots{materials[static_cast<std::size_t>(index % 3)]};
+            instances.push_back(world->add({.mesh = rocks[static_cast<std::size_t>(index % 100)], .materials = slots, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.61F), {1.0F, 1.0F, 1.0F})}));
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 4.0F, 6.0F};
+        camera.lookAt({0.0F, 0.0F, -40.0F});
+        camera.samples = 1;
+        camera.farPlane = 500.0F;
+        // clang-format off
+        const auto draw = [world, camera](core::Engine& current) {
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        };
+        // clang-format on
+        measure(engine, gpu, "3D view, 10000 rocks of 100 kinds", draw);
+
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setDrawDistance(instance, 0.0F, 80.0F);
+        }
+
+        measure(engine, gpu, "3D view, 10000 rocks within 80 meters", draw);
+
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setLodBias(instance, 0.5F);
+        }
+
+        measure(engine, gpu, "3D view, 10000 rocks, bias of detail 0.5", draw);
     }
 
     // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.

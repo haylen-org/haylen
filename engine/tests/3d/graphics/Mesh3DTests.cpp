@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/math/Ray3D.hpp"
 
 namespace haylen::graphics3d {
 
@@ -117,6 +119,31 @@ TEST_F(Mesh3DTest, UpdatesRangesOfADynamicMesh) {
 
     Mesh3D fixed = Mesh3D::create(device, data);
     EXPECT_THROW(fixed.updateIndices(device, indices, 0), std::logic_error);
+}
+
+TEST_F(Mesh3DTest, PickableMeshReportsWhereARayMeetsIt) {
+    const Mesh3D pickable = Mesh3D::create(device, triangle(), {.pickable = true});
+    const std::optional<Mesh3D::Hit> hit = pickable.raycast(math::Ray3D{{0.25F, 0.5F, 3.0F}, {0.0F, 0.0F, -1.0F}});
+
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_NEAR(hit->distance, 3.0F, 1e-5F);
+    EXPECT_TRUE(hit->front);
+    EXPECT_EQ(hit->triangle, 0U);
+    EXPECT_NEAR(hit->normal.z, 1.0F, 1e-5F);
+    EXPECT_NEAR(hit->uv.x, 0.25F, 1e-5F);
+    EXPECT_FALSE(pickable.raycast(math::Ray3D{{2.0F, 2.0F, 3.0F}, {0.0F, 0.0F, -1.0F}}).has_value());
+
+    const std::optional<Mesh3D::Hit> back = pickable.raycast(math::Ray3D{{0.25F, 0.5F, -3.0F}, {0.0F, 0.0F, 1.0F}});
+    ASSERT_TRUE(back.has_value());
+    EXPECT_FALSE(back->front);
+    EXPECT_NEAR(back->normal.z, -1.0F, 1e-5F);
+}
+
+TEST_F(Mesh3DTest, MeshThatIsNotPickableRefusesRays) {
+    const Mesh3D plain = Mesh3D::create(device, triangle());
+
+    EXPECT_FALSE(plain.isPickable());
+    EXPECT_THROW(static_cast<void>(plain.raycast(math::Ray3D{{0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}})), std::logic_error);
 }
 
 } // namespace haylen::graphics3d

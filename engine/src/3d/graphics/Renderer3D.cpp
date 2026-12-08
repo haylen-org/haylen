@@ -21,15 +21,20 @@
 #include <vector>
 
 #include "3d/graphics/LightClusters3D.hpp"
+#include "3d/graphics/OcclusionVolume3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/ContactShadows3D.hpp"
+#include "haylen/3d/graphics/DepthOfField3D.hpp"
 #include "haylen/3d/graphics/Fxaa3D.hpp"
+#include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/LightShafts3D.hpp"
+#include "haylen/3d/graphics/MotionBlur3D.hpp"
+#include "haylen/3d/graphics/RadialBlur3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
@@ -73,6 +78,7 @@ struct Renderer3D::State {
         std::uint64_t key = 0;
         std::uint32_t place = 0;
         std::uint32_t submesh = 0;
+        std::uint32_t level = 0;
         std::uint32_t order = 0;
     };
 
@@ -336,6 +342,10 @@ struct Renderer3D::State {
         ShadowPlanner3D::Plan shadows;
         std::size_t instances = 0;
         std::size_t culled = 0;
+        std::size_t distanceCulled = 0;
+        std::size_t occlusionCulled = 0;
+        std::size_t lodDraws = 0;
+        std::vector<OcclusionVolume3D> occluderVolumes;
         std::size_t lightsCut = 0;
         bool wantsShadows = false;
         std::vector<std::shared_ptr<ViewEffect3D>> effects;
@@ -511,6 +521,9 @@ struct Renderer3D::State {
     static_assert(sizeof(InstanceBlock) == kInstanceBlockSize);
     static_assert(sizeof(LightsBlock) == kLightsBlockSize);
 
+    // The share of its screen size that a level of detail keeps around it before the level of an instance changes.
+    static constexpr float kLodHysteresis = 0.1F;
+
     // The slots of the uniform blocks of the mesh program and of the output program.
     static constexpr int kViewBlock = 0;
     static constexpr int kInstanceBlock = 1;
@@ -664,6 +677,9 @@ struct Renderer3D::State {
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
+    static void gatherOcclusion(View& view);
+    static void keepLevels(View& view) noexcept;
+    [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
     void chooseLights(View& view) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
@@ -747,6 +763,7 @@ struct Renderer3D::State {
     bool transmissionWarned = false;
     graphics::GpuObject<gpu::Device::Image> shadowStandIn;
     float frameSeconds = 0.0F;
+    bool reducedMotion = false;
     bool exposureWarned = false;
     bool eightBitsNoted = false;
     bool prepassNoted = false;
@@ -1636,6 +1653,7 @@ void Renderer3D::State::runPostEffects(View& view) {
             .history = view.history,
             .stillFrames = view.stillFrames,
             .tile = view.tile,
+            .reducedMotion = reducedMotion,
         };
         const PostEffect3D::Result result = view.postEffects[index]->render(input);
         view.light = result.light;
@@ -1738,6 +1756,13 @@ void Renderer3D::State::cull(View& view) const {
     view.draws.clear();
     view.instances = 0;
     view.culled = 0;
+    view.distanceCulled = 0;
+    view.occlusionCulled = 0;
+    view.lodDraws = 0;
+    gatherOcclusion(view);
+    const std::span<const std::uint8_t> lodLevels = std::as_const(*view.world).getLodLevels();
+    const bool perspective = view.projection.get(3, 3) == 0.0F;
+    const float scale = view.projection.get(1, 1);
     view.weightedDraws = 0;
     view.transmissiveDraws = 0;
 
@@ -1752,15 +1777,32 @@ void Renderer3D::State::cull(View& view) const {
             continue;
         }
 
+        const float range = math::Vec3::distance(bounds.center, eye);
+        const math::Vec2 drawDistance = instances.drawDistances[place];
+        if (range < drawDistance.x || range > drawDistance.y) {
+            ++view.distanceCulled;
+            continue;
+        }
+
+        // clang-format off
+        if (std::ranges::any_of(view.occluderVolumes, [&bounds](const OcclusionVolume3D& volume) { return volume.hides(bounds); })) {
+            ++view.occlusionCulled;
+            continue;
+        }
+        // clang-format on
+
         ++view.instances;
         const Mesh3D& mesh = instances.meshes[place];
         const std::vector<Material3D>& materials = instances.materials[place];
         const float distance = math::Vec3::dot(bounds.center - eye, forward);
-        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes();
+        const float share = bounds.radius * scale / (perspective ? std::max(range, view.camera.nearPlane) : 1.0F);
+        const std::uint32_t level = chooseLevel(mesh.getLods(), share * instances.lodBiases[place], lodLevels[place]);
+        view.lodDraws += level > 0 ? 1U : 0U;
+        const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = getMaterial(materials, submeshes[submesh].material);
             const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
-            view.draws.push_back({.key = key, .place = place, .submesh = submesh, .order = instances.slots[place]});
+            view.draws.push_back({.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]});
             view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
             view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
         }
@@ -1771,6 +1813,52 @@ void Renderer3D::State::cull(View& view) const {
         return lhs.key != rhs.key ? lhs.key < rhs.key : (lhs.order != rhs.order ? lhs.order < rhs.order : lhs.submesh < rhs.submesh);
     });
     // clang-format on
+}
+
+// Keeps the volumes of the occluders of the world that the camera sees through its layers and that cover the most of its sight, at most `kMaxViewOccluders`, so the cost of the test of each instance stays bounded however many occluders the world holds.
+void Renderer3D::State::gatherOcclusion(View& view) {
+    view.occluderVolumes.clear();
+    for (const RenderWorld3D::Occluder& occluder : view.world->getOccluders()) {
+        if ((occluder.layers & view.camera.layers) == 0) {
+            continue;
+        }
+
+        const std::optional<OcclusionVolume3D> volume = OcclusionVolume3D::fromOccluder(occluder, view.camera.position);
+        if (!volume) {
+            continue;
+        }
+
+        if (view.occluderVolumes.size() < kMaxViewOccluders) {
+            view.occluderVolumes.push_back(*volume);
+            continue;
+        }
+
+        // clang-format off
+        const auto weakest = std::ranges::min_element(view.occluderVolumes, {}, [](const OcclusionVolume3D& kept) { return kept.getCover(); });
+        // clang-format on
+        if (weakest->getCover() < volume->getCover()) {
+            *weakest = *volume;
+        }
+    }
+}
+
+void Renderer3D::State::keepLevels(View& view) noexcept {
+    const std::span<std::uint8_t> lodLevels = view.world->getLodLevels();
+    for (const Draw& draw : view.draws) {
+        lodLevels[draw.place] = static_cast<std::uint8_t>(draw.level);
+    }
+}
+
+// The level of detail of an instance that covers the share of the height of the view: a level draws while the share is below its screen size, and the level that drew last changes only once the share passes the screen size by the margin of `kLodHysteresis`, so an instance at the edge of a level never flickers between two.
+std::uint32_t Renderer3D::State::chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept {
+    auto level = std::min<std::size_t>(current, lods.size());
+    while (level < lods.size() && share < lods[level].screenSize * (1.0F - kLodHysteresis)) {
+        ++level;
+    }
+    while (level > 0 && share > lods[level - 1].screenSize * (1.0F + kLodHysteresis)) {
+        --level;
+    }
+    return static_cast<std::uint32_t>(level);
 }
 
 // A view takes the lights that can reach what it sees, at most `kMaxViewLights`: the lights without a position first, then those that shine strongest at the camera, by their intensity over the square of their distance from it, and counts the others as cut. Every tile of a capture takes the lights that reach its whole image, so all of them cut the same lights.
@@ -2133,7 +2221,7 @@ void Renderer3D::State::drawShadows(View& view) {
 
         for (const ShadowPlanner3D::Caster& caster : tile.casters) {
             const Mesh3D& mesh = instances.meshes[caster.place];
-            const MeshData3D::Submesh& submesh = mesh.getSubmeshes()[caster.submesh];
+            const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
             const Material3D& material = getMaterial(instances.materials[caster.place], submesh.material);
             const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material);
             const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
@@ -2208,7 +2296,7 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
     const RenderWorld3D::Instances instances = view.world->getInstances();
     Applied applied;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes()[draw.submesh].material);
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
         if (getDrawQueue(material) > last) {
             break;
         }
@@ -2225,7 +2313,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes()[draw.submesh];
+    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
@@ -2385,7 +2473,7 @@ void Renderer3D::State::drawView(const View& view) {
     std::size_t overlays = view.draws.size();
     for (std::size_t index = 0; index < view.draws.size(); ++index) {
         const Draw& draw = view.draws[index];
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes()[draw.submesh].material);
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
         const Material3D::Options& options = material.getOptions();
         const Queue queue = getQueue(material);
         const Queue drawQueue = getDrawQueue(material);
@@ -2458,7 +2546,7 @@ void Renderer3D::State::drawView(const View& view) {
         Applied overlaid;
         for (std::size_t index = overlays; index < view.draws.size(); ++index) {
             const Draw& draw = view.draws[index];
-            const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes()[draw.submesh].material);
+            const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
             const Material3D::Options& options = material.getOptions();
             const MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .depthTest = DepthTest::Always, .alpha = getAlphaDraw(options, view.samples)};
             drawSurface(view, draw, meshState, overlaid);
@@ -2578,7 +2666,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     gpu.applyScissor(pixels);
     Applied added;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes()[draw.submesh].material);
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
         if (isWeighted(view, material)) {
             const MeshState meshState{.faces = material.getOptions().doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .alpha = AlphaDraw::Weighted};
             drawSurface(view, draw, meshState, added);
@@ -2594,7 +2682,7 @@ void Renderer3D::State::drawWeighted(const View& view) {
     gpu.applyScissor(pixels);
     Applied multiplied;
     for (const Draw& draw : view.draws) {
-        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes()[draw.submesh].material);
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
         if (isWeighted(view, material)) {
             drawRevealage(view, draw, multiplied);
         }
@@ -2608,7 +2696,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes()[draw.submesh];
+    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
@@ -2749,7 +2837,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
-    const MeshData3D::Submesh& submesh = mesh.getSubmeshes()[draw.submesh];
+    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
     const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
     const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
     if (!range) {
@@ -3397,6 +3485,10 @@ Renderer3D::Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics
     static_cast<void>(addPostEffect("bloom", std::make_shared<Bloom3D>(device)));
     static_cast<void>(addPostEffect("lensFlares", std::make_shared<LensFlares3D>(device)));
     static_cast<void>(addPostEffect("lightShafts", std::make_shared<LightShafts3D>(device)));
+    static_cast<void>(addPostEffect("depthOfField", std::make_shared<DepthOfField3D>(device)));
+    static_cast<void>(addPostEffect("motionBlur", std::make_shared<MotionBlur3D>(device)));
+    static_cast<void>(addPostEffect("radialBlur", std::make_shared<RadialBlur3D>(device)));
+    static_cast<void>(addPostEffect("lens", std::make_shared<Lens3D>(device)));
     for (const std::string_view name : State::kBuiltInToneMappings) {
         static_cast<void>(State::connect<graphics::Shader>(state->toneMappings, std::string(name), graphics::Shader(), {}, "tone mapping"));
     }
@@ -3833,6 +3925,9 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("effects3D", "3D view effects", stats.effects);
     counters.add("instances3D", "3D instances", stats.instances);
     counters.add("culled3D", "3D instances culled", stats.culled);
+    counters.add("distanceCulled3D", "3D instances past their draw distance", stats.distanceCulled);
+    counters.add("occlusionCulled3D", "3D instances hidden by occluders", stats.occlusionCulled);
+    counters.add("lodDraws3D", "3D instances at a coarser level", stats.lodDraws);
     counters.add("lights3D", "3D lights", stats.lights);
     counters.add("lightsCut3D", "3D lights cut", stats.lightsCut);
     counters.add("shadowTiles3D", "3D shadow tiles", stats.shadowTiles);
@@ -3866,6 +3961,11 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     });
     // clang-format on
 
+    // Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views.
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.keepLevels(current.views[index]);
+    }
+
     // The image of a view follows what its draws need, so it comes after the draws of the frame are known.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.prepareTarget(current.views[index]);
@@ -3875,6 +3975,9 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.stats.instances += current.views[index].instances;
         current.stats.culled += current.views[index].culled;
+        current.stats.distanceCulled += current.views[index].distanceCulled;
+        current.stats.occlusionCulled += current.views[index].occlusionCulled;
+        current.stats.lodDraws += current.views[index].lodDraws;
         current.stats.lights += static_cast<std::size_t>(current.views[index].lights.counts[0] + current.views[index].lights.counts[1]);
         current.stats.lightsCut += current.views[index].lightsCut;
     }
@@ -3935,6 +4038,10 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
     state->frameSeconds = seconds;
+}
+
+void Renderer3D::setReducedMotion(bool value) noexcept {
+    state->reducedMotion = value;
 }
 
 bool Renderer3D::isSettling() const noexcept {

@@ -383,6 +383,27 @@ CPMAddPackage(
   DOWNLOAD_ONLY YES
 )
 
+# The library `meshoptimizer` simplifies the meshes of 3D into levels of detail, orders their triangles and vertices for the GPU and splits them into meshlets for `graphics3d::MeshTools3D`.
+CPMAddPackage(
+  NAME meshoptimizer
+  URL "https://github.com/zeux/meshoptimizer/archive/refs/tags/v1.3.tar.gz"
+  URL_HASH SHA256=ca4f47d451201593904b9e3067fa54b65db94bc34ab5173864950862b748a145
+  DOWNLOAD_ONLY YES
+)
+
+# The library `xatlas` unwraps the meshes of 3D into the charts of lightmaps for `graphics3d::MeshTools3D`. It publishes no releases, so it is pinned to a commit of its default branch. Its source calls `realloc` and `qsort` without the header `stdlib.h` that declares them, which the standard library of Emscripten does not bring in through another header, so a patch includes it.
+set(xatlas_patches "${CMAKE_CURRENT_LIST_DIR}/patches/xatlas-standard-library.patch")
+set(xatlas_hash 57b56dbedab3bf0a487e4c0ed3cc3fe79210d4a008d59a8326af59196a3487eb)
+haylen_patched_package_key(xatlas_cache_key ${xatlas_hash} ${xatlas_patches})
+CPMAddPackage(
+  NAME xatlas
+  URL "https://github.com/jpcy/xatlas/archive/f700c7790aaa030e794b52ba7791a05c085faf0c.tar.gz"
+  URL_HASH SHA256=${xatlas_hash}
+  PATCHES ${xatlas_patches}
+  CUSTOM_CACHE_KEY ${xatlas_cache_key}
+  DOWNLOAD_ONLY YES
+)
+
 # Recast bakes the navigation meshes of 3D from triangles, and Detour holds them with their tiles, answers their queries and gives the crowds of `navigation3d` their corridors, boundaries, avoidance and path requests. Its project asks for a version of CMake that CMake 4 no longer takes, so its four libraries compile from the sources in a library of the engine. The path search of Detour takes a straight shortcut past a polygon whenever a ray finds one clear, even through areas that cost more than the way around, so a patch takes the shortcut only when it costs less. The tile cache counts the edges around a vertex it removes in a buffer a third of their size, fills the hole of the vertex even when it has fewer than three corners, from numbers nothing wrote, and lays the corners of the hole out four numbers apart in a buffer of three for each, so a second patch gives the buffers room, gives up the removal past them and leaves a hole without area unfilled.
 set(recastnavigation_patches "${CMAKE_CURRENT_LIST_DIR}/patches/detour-any-angle-costs.patch" "${CMAKE_CURRENT_LIST_DIR}/patches/detour-tile-cache-vertex-removal.patch")
 set(recastnavigation_hash d48ca0121962fa0639502c0f56c4e3ae72f98e55d88727225444f500775c0074)
@@ -600,7 +621,18 @@ add_library(haylen-mikktspace STATIC "${mikktspace_SOURCE_DIR}/mikktspace.c")
 target_include_directories(haylen-mikktspace SYSTEM PUBLIC "${mikktspace_SOURCE_DIR}")
 haylen_disable_warnings(haylen-mikktspace)
 
-haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-monocypher haylen-miniaudio haylen-recast haylen-mikktspace)
+file(GLOB meshoptimizer_sources "${meshoptimizer_SOURCE_DIR}/src/*.cpp")
+add_library(haylen-meshoptimizer STATIC ${meshoptimizer_sources})
+target_include_directories(haylen-meshoptimizer SYSTEM PUBLIC "${meshoptimizer_SOURCE_DIR}/src")
+haylen_disable_warnings(haylen-meshoptimizer)
+
+# The unwrap runs on the job system of the engine, so xatlas starts no threads of its own, which also keeps it building where a page runs one thread.
+add_library(haylen-xatlas STATIC "${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp")
+target_include_directories(haylen-xatlas SYSTEM PUBLIC "${xatlas_SOURCE_DIR}/source/xatlas")
+target_compile_definitions(haylen-xatlas PRIVATE XA_MULTITHREADED=0)
+haylen_disable_warnings(haylen-xatlas)
+
+haylen_check_dependency_memory(haylen-nanosvg haylen-harfbuzz haylen-sheenbidi haylen-unibreak haylen-monocypher haylen-miniaudio haylen-recast haylen-mikktspace haylen-meshoptimizer haylen-xatlas)
 
 # The loader of volk declares the functions of the surfaces of the windows of each platform, which the Vulkan device makes its swapchains on.
 if("vulkan" IN_LIST HAYLEN_GRAPHICS_APIS)

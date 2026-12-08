@@ -4,6 +4,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -17,6 +18,8 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::graphics3d {
 
@@ -104,6 +107,26 @@ TEST_F(RenderWorld3DTest, ListsEachChangedPlaceOnceUntilTheRendererTakesThem) {
     EXPECT_EQ(changedPlaces(), (std::vector<std::uint32_t>{0}));
     world.remove(third);
     EXPECT_TRUE(world.getChanged().empty());
+}
+
+// An occluder keeps its rectangle as corners in the world, keeps its handle through removals and refuses a size without area.
+TEST_F(RenderWorld3DTest, KeepsOccludersAsCornersInTheWorld) {
+    const OccluderInstance3D first = world.addOccluder({.transform = math::Mat4::compose({0.0F, 1.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .size = {4.0F, 2.0F}});
+    const OccluderInstance3D second = world.addOccluder({});
+    ASSERT_EQ(world.getOccluderCount(), 2U);
+    EXPECT_EQ(world.getOccluders()[0].corners[0], (math::Vec3{-2.0F, 0.0F, -2.0F}));
+    EXPECT_EQ(world.getOccluders()[0].corners[2], (math::Vec3{2.0F, 2.0F, -2.0F}));
+
+    world.removeOccluder(first);
+    EXPECT_FALSE(world.containsOccluder(first));
+    EXPECT_TRUE(world.containsOccluder(second));
+    EXPECT_EQ(world.getOccluders()[0].corners[0], (math::Vec3{-0.5F, -0.5F, 0.0F}));
+
+    world.setOccluder(second, {.size = {2.0F, 2.0F}, .layers = 4});
+    EXPECT_EQ(world.getOccluder(second).layers, 4U);
+    EXPECT_EQ(world.getOccluders()[0].layers, 4U);
+    EXPECT_THROW(static_cast<void>(world.addOccluder({.size = {0.0F, 1.0F}})), std::invalid_argument);
+    EXPECT_THROW(world.setOccluder(first, {}), std::invalid_argument);
 }
 
 TEST_F(RenderWorld3DTest, PlacesTheSphereOfTheMeshByTheTransform) {
@@ -218,6 +241,46 @@ TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     world.setCastsShadows(crate, false);
     EXPECT_FALSE(world.isCastingShadows(crate));
     EXPECT_EQ(world.getInstances().castsShadows[0], 0);
+}
+
+TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D pickable = Mesh3D::create(device, data, {.pickable = true});
+    const MeshInstance3D far = world.add({.mesh = pickable, .materials = {material}, .transform = math::Mat4::compose({0.0F, 0.0F, -4.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    const MeshInstance3D near = world.add({.mesh = pickable, .materials = {material}, .transform = math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .layers = 2U});
+    static_cast<void>(world.add({.mesh = mesh, .materials = {material}}));
+    const math::Ray3D ray{{0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}};
+
+    const std::optional<RenderWorld3D::Hit> nearest = world.raycast(ray, {});
+    ASSERT_TRUE(nearest.has_value());
+    EXPECT_EQ(nearest->instance, near);
+    EXPECT_NEAR(nearest->distance, 3.0F, 1e-5F);
+    EXPECT_NEAR(nearest->point.z, -2.0F, 1e-5F);
+
+    const std::optional<RenderWorld3D::Hit> firstLayer = world.raycast(ray, {.layers = 1U});
+    ASSERT_TRUE(firstLayer.has_value());
+    EXPECT_EQ(firstLayer->instance, far);
+
+    world.setVisible(near, false);
+    const std::optional<RenderWorld3D::Hit> visible = world.raycast(ray, {});
+    ASSERT_TRUE(visible.has_value());
+    EXPECT_EQ(visible->instance, far);
+    const std::optional<RenderWorld3D::Hit> hidden = world.raycast(ray, {.hidden = true});
+    ASSERT_TRUE(hidden.has_value());
+    EXPECT_EQ(hidden->instance, near);
+}
+
+TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) {
+    const MeshInstance3D instance = addAt(0.0F);
+
+    world.setDrawDistance(instance, 1.0F, 50.0F);
+    EXPECT_EQ(world.getDrawDistance(instance), (math::Vec2{1.0F, 50.0F}));
+    EXPECT_THROW(world.setDrawDistance(instance, 5.0F, 1.0F), std::invalid_argument);
+    EXPECT_THROW(world.setLodBias(instance, 0.0F), std::invalid_argument);
+    world.setLodBias(instance, 2.0F);
+    EXPECT_FLOAT_EQ(world.getLodBias(instance), 2.0F);
 }
 
 } // namespace haylen::graphics3d

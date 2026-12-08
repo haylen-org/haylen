@@ -1,6 +1,6 @@
 # 🎥 3D cameras
 
-This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, first-person views, oblique planes, jitter, and how points of the world and of the screen turn into each other. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
+This guide explains the cameras of 3D: where a camera stands and looks, the three projections, how a view keeps its shape when the window changes, physical cameras with their lens and exposure, the part of the destination a view covers, what a view clears, first-person views, oblique planes, jitter, how points of the world and of the screen turn into each other, and the controls, shakes and transitions that move a camera. The [`haylen.graphics3d` reference](../lua-api/graphics3d.md#camera3d) lists every property and method.
 
 ## What a camera is
 
@@ -252,9 +252,106 @@ local ray = camera:ray(x, y)
 local labelX, labelY, depth = camera:project(m.vec3(0, 1, 0))
 ```
 
+## Camera controls
+
+A camera control moves a camera from the input of the person, so an app gets the camera of a model viewer, an editor, a map, a shooter or a third-person game without writing one. Every control reads the mouse, touch, the keyboard, gamepads and TV remotes in one way, so the same app works on a phone, a desktop and a television: a drag or one finger turns, a second button or two fingers pan, the wheel or a pinch zooms, and the keys, the sticks and the arrows of a remote move. Call `control:update(dt)` once a frame in the update of the scene. A control starts from where its camera stands when it is made, and `control:attach()` starts it again from the camera after the app placed the camera in code. An app that gathers the input itself, such as through its action map, hands `update` a table of the input of the frame, as the [reference](../lua-api/graphics3d.md#controlupdatedt-input) lists. A press that the UI holds, such as a drag on a slider, never moves the camera.
+
+### Orbit, map, arcball and trackball
+
+The function `graphics3d.newOrbitControl` turns the camera around a target at a distance, and its `mode` picks how it turns:
+
+- `'orbit'` keeps the camera upright with its pitch between two limits, as a model viewer or a showroom does.
+- `'map'` drags the target over the ground with the first button or one finger and turns with the second button or two fingers, as a map or a strategy view does, with the pitch kept between a low and a steep angle.
+- `'arcball'` turns the camera freely around the target, upside down too, as a tool that inspects a part from every side does.
+- `'trackball'` turns freely as well and keeps spinning after a flick until its `inertia` runs out.
+
+The camera eases toward where the input sends it over `smoothing` seconds, so a jump of the target glides instead of cutting. A zoom never takes the distance past `minDistance` and `maxDistance`. Setting `target` and `distance` moves the goal, and `graphics3d.framingDistance` gives the distance at which a camera sees all of a sphere, so a tap on an object frames it.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(3, 2, 3), target = m.vec3(0, 0.5, 0)})
+local viewer = graphics3d.newOrbitControl(camera, {target = m.vec3(0, 0.5, 0), minDistance = 1, maxDistance = 10})
+
+local function frame(instance)
+    viewer.target = instance.bounds.center
+    viewer.distance = graphics3d.framingDistance(camera, instance.bounds, 16 / 9)
+end
+```
+
+### Fly and first person
+
+The function `graphics3d.newFlyControl` moves the camera where it looks. The mode `'fly'` is the free camera of an editor, which climbs with Q and E, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. With `rotateWithoutButton`, the mouse turns the look without a button, as an app that holds the pointer needs. The zoom changes the `speed`, so the wheel tunes how fast the camera flies. The control moves the camera alone and knows nothing of walls or the ground, so a game moves its character with its physics and places the camera on the head of the character or follows it with a follow control.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 5, 10)})
+local editor = graphics3d.newFlyControl(camera, {speed = 8, fastFactor = 4})
+```
+
+### Follow
+
+The function `graphics3d.newFollowControl` follows a target from behind on a spring arm, as the camera of a third-person game does. The arm turns around a `pivot` above the target, such as the head of a character, the pivot eases after the target, and the zoom changes the length of the arm. The option `follow` names an object with a `worldPosition`, such as the node of the player, which the control reads at each update. A wall between the character and the camera would hide the character, so the control hands its `probe`, a function of the app, the ray along the arm, and the function answers where something hits it, such as through a ray cast of the physics. The arm then shortens at once to stay `margin` meters in front of the hit and grows back over `armSmoothing` seconds, so a pillar that passes never makes the camera jump in and out. The property `armLength` reads the length that the arm reached.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local chase = graphics3d.newFollowControl(camera, {follow = hero, distance = 4, probe = function(ray)
+    local hit = physicsWorld:raycast(ray)
+    return hit and hit.distance
+end})
+```
+
+### Rail
+
+The function `graphics3d.newRailControl` moves the camera along a [`Spline3D`](../lua-api/math.md#spline3d), as the dolly of a film or the camera of a ride does. With a target, the camera stays at the point of the rail closest to the target and looks at it, such as a camera on a track beside a runner. Without one, the keys and the sticks drive the camera along the rail, it looks along the rail, and `distance` places it a number of meters along it. A closed rail wraps around, and an open rail stops at its ends.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local ride = graphics3d.newRailControl(camera, m.spline3d({{0, 2, 0}, {10, 4, -10}, {20, 2, 0}, {10, 1, 10}}, {closed = true}), {speed = 6})
+```
+
+### Shake
+
+A [`CameraShake3D`](../lua-api/graphics3d.md#camerashake3d) shakes the camera by its trauma, a number from 0 to 1. Each hit adds to it with `shake:addTrauma`, and it fades by `decay` each second. The shake turns and moves the camera by smooth noise whose strength is the square of the trauma, so a small hit nudges the view, many hits in a row shake it hard, and the motion reads as a camera that shakes rather than as noise. Call `shake:apply(camera, dt)` once a frame after the control placed the camera. The shake follows no setting of the system, so an app that respects reduced motion adds less trauma while `accessibility.settings().reducedMotion` is on.
+
+### Transitions
+
+A [`CameraTransition3D`](../lua-api/graphics3d.md#cameratransition3d) glides from one control to another. Make it from the camera just before the switch, so it keeps where the camera was, then switch the control. Each frame after the new control placed the camera, `transition:apply(camera, dt)` blends the position, the turn and the field of view from where the camera was into where the control puts it, over the `duration` and the `easing`, until `finished` is `true`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local shake = graphics3d.newCameraShake()
+local control = editor
+local glide
+
+local function inspect(point)
+    glide = graphics3d.newCameraTransition(camera, {duration = 0.8, easing = 'cubicInOut'})
+    camera:lookAt(point)
+    control = graphics3d.newOrbitControl(camera, {target = point})
+end
+
+scene.push({
+    update = function(self, dt)
+        control:update(dt)
+        if glide and not glide.finished then
+            glide:apply(camera, dt)
+        end
+        shake:apply(camera, dt)
+    end,
+})
+```
+
 ## From C++
 
-The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities.
+The same camera is `haylen::graphics3d::Camera3D` in `haylen/3d/graphics/Camera3D.hpp`. Its settings are public fields, and the methods that use them throw `std::invalid_argument` with a sentence for a value they cannot use. The struct `DepthConvention3D` of `haylen/3d/graphics/DepthConvention3D.hpp` gives the range and direction of depth of a GPU device from its capabilities. The controls derive from `haylen::graphics3d::CameraControl3D`, whose `readInput` gathers the input of a frame from the devices and whose `update` moves a camera, so a plugin adds a control of its own the same way: `OrbitControl3D`, `FlyControl3D`, `FollowControl3D` and `RailControl3D` take a struct of options, and `CameraShake3D` and `CameraTransition3D` apply to a camera after its control.
 
 ```cpp
 #include <any>

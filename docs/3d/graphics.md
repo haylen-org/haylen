@@ -7,12 +7,17 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Part | What it is | Guide |
 | --- | --- | --- |
 | Cameras | A point of view with its projection, viewport, layers and exposure, which turns points of the world into points of a destination and back. | [Cameras](cameras.md) |
+| Camera controls | Orbit, map, arcball, trackball, fly, first-person, follow and rail controls that move a camera from every input device, with shakes and transitions. | [Cameras](cameras.md#camera-controls) |
 | Lights | Directional, point, spot, ambient, hemisphere and rectangle lights of a render world in physical units, which light every lit surface of it. | [Render worlds](render-worlds.md#lights) |
 | Shadows | The shadows of directional lights through cascades and of spot and point lights, drawn into one shadow atlas before each view. | [Rendering](rendering.md#shadows) |
 | Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Render worlds](render-worlds.md#materials) |
 | Meshes | Triangles in meters with the attributes of their vertices, submeshes and levels of detail, checked on the CPU and kept in buffers of the GPU. | [Meshes](meshes.md) |
+| Primitives and mesh tools | Generators of boxes, spheres, extrusions, tubes, surfaces and other shapes, and tools that join, weld, simplify, subdivide, bend, unwrap and sculpt meshes on the CPU. | [Meshes](meshes.md#primitives) |
 | Render worlds | The mesh instances and lights that the renderer draws, placed in meters, with handles that outlive removals and the changes that reach the GPU. | [Render worlds](render-worlds.md) |
+| Picking | Rays against the triangles of the pickable meshes of a render world, which find the instance and the point under the pointer. | [Render worlds](render-worlds.md#picking) |
+| Draw distances and levels of detail | How far each instance draws and the simpler level of its mesh that draws when it is small on the screen. | [Render worlds](render-worlds.md#draw-distances-and-levels-of-detail) |
 | Renderer | Draws a render world through a camera into a view of the frame, among the canvases of 2D, lit in linear light with depth. | [Rendering](rendering.md) |
+| Effects of the lens | Bloom, lens flares, light shafts, depth of field, motion blur, radial blur and the marks of a lens and film, which run on the light of a view. | [Rendering](rendering.md#effects-of-the-lens) |
 
 ## Where the parts live
 
@@ -26,4 +31,4 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), target = m.ve
 print(camera.forward)
 ```
 
-The 3D graphics depend on no other 3D module, such as physics, navigation or the trees of nodes, so any of those can use them without a cycle.
+The 3D graphics use the tree of triangles of `haylen::spatial3d` to pick meshes, the skinning of `haylen::animation3d` to pose meshes in the mesh tools and the curves of `haylen::math` for the rail of a camera and the surfaces of the primitives, and neither of those modules uses the graphics. They depend on no physics, navigation or tree of nodes, so any of those can use them without a cycle.

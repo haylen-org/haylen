@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -14,11 +15,14 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
+#include "haylen/3d/graphics/OccluderInstance3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
@@ -63,7 +67,7 @@ class RenderWorld3D final {
         bool visible = true;
     };
 
-    // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise.
+    // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own between its least and most distance from the camera in meters, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise. The bias of the levels of detail scales the share of the view that the instance takes when the renderer picks its level, so a bias above 1 keeps the finer levels longer.
     struct InstanceOptions {
         Mesh3D mesh{};
         std::vector<Material3D> materials{};
@@ -72,6 +76,41 @@ class RenderWorld3D final {
         std::uint32_t layers = 0xFFFFFFFFU;
         bool castsShadows = true;
         bool visible = true;
+        float minDistance = 0.0F;
+        float maxDistance = std::numeric_limits<float>::infinity();
+        float lodBias = 1.0F;
+    };
+
+    // A rectangle that hides what lies behind it from the cameras whose layers share a bit with its own, such as a wall, a floor or a large rock, whose shape the app gives without a mesh and draws through instances of its own: the rectangle of `size` meters centered on the origin of the plane of `x` and `y` of its transform, which may scale, turn and move it. A camera skips every instance whose sphere lies wholly behind an occluder as seen from it, and an occluder hides from both of its sides. A rectangle covers no more than what it hides, so a wall with a door is two or three occluders around the door.
+    struct OccluderOptions {
+        math::Mat4 transform = math::Mat4::identity();
+        math::Vec2 size{1.0F, 1.0F};
+        std::uint32_t layers = 0xFFFFFFFFU;
+    };
+
+    // The corners of an occluder in the world, counter-clockwise around the normal of its plane, which the renderer reads.
+    struct Occluder {
+        std::array<math::Vec3, 4> corners{};
+        std::uint32_t layers = 0xFFFFFFFFU;
+    };
+
+    // Which instances a ray reaches: those seen by the layers and, unless it asks for them, only the visible ones.
+    struct RaycastOptions {
+        std::uint32_t layers = 0xFFFFFFFFU;
+        bool hidden = false;
+    };
+
+    // Where a ray meets an instance of a pickable mesh, in the world, with what `Mesh3D::raycast` reports.
+    struct Hit {
+        MeshInstance3D instance{};
+        std::uint32_t submesh = 0;
+        std::uint32_t triangle = 0;
+        math::Vec3 point{};
+        math::Vec3 normal{};
+        math::Vec3 smoothNormal{};
+        math::Vec2 uv{};
+        bool front = true;
+        float distance = 0.0F;
     };
 
     // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. A removal moves the last instance into the place it leaves.
@@ -87,6 +126,8 @@ class RenderWorld3D final {
         std::span<const std::uint32_t> slots;
         std::span<const std::uint32_t> generations;
         std::span<const std::uint8_t> teleported;
+        std::span<const math::Vec2> drawDistances;
+        std::span<const float> lodBiases;
     };
 
     RenderWorld3D() = default;
@@ -119,6 +160,12 @@ class RenderWorld3D final {
     void setCastsShadows(MeshInstance3D instance, bool value);
     void setVisible(MeshInstance3D instance, bool value);
 
+    // Throws also for distances that are not numbers of 0 or more in order, of which the most may be infinite.
+    void setDrawDistance(MeshInstance3D instance, float minDistance, float maxDistance);
+
+    // Throws also for a bias that is not a finite number above 0.
+    void setLodBias(MeshInstance3D instance, float value);
+
     [[nodiscard]] const Mesh3D& getMesh(MeshInstance3D instance) const;
     [[nodiscard]] const std::vector<Material3D>& getMaterials(MeshInstance3D instance) const;
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
@@ -126,6 +173,20 @@ class RenderWorld3D final {
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
+    [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
+    [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
+
+    // The level of detail that the renderer drew the instance with last, 0 for the first, which it keeps for each instance so a level changes only past a margin around its screen size.
+    [[nodiscard]] std::uint32_t getLodLevel(MeshInstance3D instance) const;
+    [[nodiscard]] std::span<std::uint8_t> getLodLevels() noexcept {
+        return lodLevels;
+    }
+    [[nodiscard]] std::span<const std::uint8_t> getLodLevels() const noexcept {
+        return lodLevels;
+    }
+
+    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. The instances of meshes that are not pickable stay out.
+    [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
     // The sphere around the instance in the world, which culling reads.
     [[nodiscard]] const math::Sphere& getBounds(MeshInstance3D instance) const;
@@ -149,6 +210,25 @@ class RenderWorld3D final {
     // The lights of the world, which the renderer reads. A removal moves the last light into the place it leaves.
     [[nodiscard]] std::span<const LightOptions> getLights() const noexcept {
         return lights;
+    }
+
+    // Adds an occluder. Throws `std::invalid_argument` for a transform that is not finite or a size whose sides are not finite numbers above 0.
+    OccluderInstance3D addOccluder(const OccluderOptions& options);
+
+    // Removes an occluder, and does nothing for a handle that names none.
+    void removeOccluder(OccluderInstance3D occluder);
+    [[nodiscard]] bool containsOccluder(OccluderInstance3D occluder) const noexcept;
+    [[nodiscard]] std::size_t getOccluderCount() const noexcept {
+        return occluders.size();
+    }
+
+    // Changes an occluder, checked as `addOccluder` checks it. Throws `std::invalid_argument` for a handle that names no occluder.
+    void setOccluder(OccluderInstance3D occluder, const OccluderOptions& value);
+    [[nodiscard]] const OccluderOptions& getOccluder(OccluderInstance3D occluder) const;
+
+    // The occluders of the world as corners in the world, which the renderer reads. A removal moves the last occluder into the place it leaves.
+    [[nodiscard]] std::span<const Occluder> getOccluders() const noexcept {
+        return occluderCorners;
     }
 
     // The places of the instances whose transform, tint or count changed since the renderer last took them, each once, which the renderer sends to the GPU and then clears.
@@ -184,12 +264,17 @@ class RenderWorld3D final {
 
     [[nodiscard]] std::uint32_t placeOf(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
+    [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
+    [[nodiscard]] static Occluder placeOccluder(const OccluderOptions& value);
     void placeTransform(std::uint32_t place, const math::Mat4& value);
     void markChanged(std::uint32_t place);
     void unmarkChanged(std::uint32_t place) noexcept;
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
     [[nodiscard]] static math::Sphere placeBounds(const Mesh3D& mesh, const math::Mat4& transform) noexcept;
     static void checkTransform(const math::Mat4& value);
+    [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
+    static void checkDrawDistance(float minDistance, float maxDistance);
+    static void checkLodBias(float value);
     static void checkMaterials(const std::vector<Material3D>& value);
     [[nodiscard]] static LightOptions checkLight(const LightOptions& value);
 
@@ -202,10 +287,16 @@ class RenderWorld3D final {
     std::vector<std::uint8_t> castsShadows;
     std::vector<std::uint8_t> visible;
     std::vector<std::uint8_t> teleported;
+    std::vector<math::Vec2> drawDistances;
+    std::vector<float> lodBiases;
+    std::vector<std::uint8_t> lodLevels;
 
     Slots instanceSlots;
     std::vector<LightOptions> lights;
     Slots lightSlots;
+    std::vector<OccluderOptions> occluders;
+    std::vector<Occluder> occluderCorners;
+    Slots occluderSlots;
 
     // The places that changed, and the entry of each place in that list, or `kUnchanged`.
     std::vector<std::uint32_t> changed;

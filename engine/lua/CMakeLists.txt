@@ -72,11 +72,16 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/LensFlares3DBinding.cpp
   src/3d/graphics/LightShafts3DBinding.cpp
   src/3d/graphics/Camera3DBinding.cpp
+  src/3d/graphics/CameraControl3DBinding.cpp
+  src/3d/graphics/CameraEffects3DBinding.cpp
   src/3d/graphics/ContactShadows3DBinding.cpp
   src/3d/graphics/Fxaa3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
   src/3d/graphics/Mesh3DBinding.cpp
+  src/3d/graphics/MeshData3DBinding.cpp
+  src/3d/graphics/MeshTools3DBinding.cpp
+  src/3d/graphics/Primitives3DBinding.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp
   src/3d/graphics/ScreenReflections3DBinding.cpp

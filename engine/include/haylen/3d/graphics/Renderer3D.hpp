@@ -41,7 +41,7 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn and those that the cameras could not see, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
+    // What the last frame drew: its views, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
     struct Stats {
         std::size_t views = 0;
         std::size_t passes = 0;
@@ -49,6 +49,9 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t effects = 0;
         std::size_t instances = 0;
         std::size_t culled = 0;
+        std::size_t distanceCulled = 0;
+        std::size_t occlusionCulled = 0;
+        std::size_t lodDraws = 0;
         std::size_t lights = 0;
         std::size_t lightsCut = 0;
         std::size_t shadowTiles = 0;
@@ -58,6 +61,9 @@ class Renderer3D final : public graphics::FrameSource {
 
     // The data of one instance that its programs read, at a place of the uniform buffer of its world that is a multiple of `gpu::Device::kUniformBufferAlignment`: its world matrix by columns, the matrix that turns its normals, its tint in linear light and its world matrix in the frame before, which the motion of the G-buffer reads.
     static constexpr std::size_t kInstanceBlockSize = 208;
+
+    // The most occluders of its world that one view tests its instances against, those that cover the most of its sight.
+    static constexpr std::size_t kMaxViewOccluders = 8;
 
     // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in.
     static constexpr std::size_t kMaxViewLights = 128;
@@ -122,7 +128,7 @@ class Renderer3D final : public graphics::FrameSource {
     // Adds an antialiasing that views take when their cameras name it, under a name that no connected antialiasing holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection leaves the views of the cameras that name it without antialiasing. An antialiasing that the device cannot run leaves the views to their samples, and the log says once why. The renderer offers `TemporalAntialiasing3D` as `temporal`, `Fxaa3D` as `fxaa` and `Smaa3D` as `smaa`, each with its default options. Throws `std::invalid_argument` for an empty name, no antialiasing or a name that a connected antialiasing holds.
     core::Connection addAntialiasing(std::string name, std::shared_ptr<Antialiasing3D> antialiasing, core::Lifetime owner = {});
 
-    // Adds an effect of the lens that views run on their light when their cameras name it in `postEffects`, under a name that no connected effect of the lens holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running it. An effect that the device cannot run leaves the light as it is, and the log says once why. The renderer offers `Bloom3D` as `bloom`, `LensFlares3D` as `lensFlares` and `LightShafts3D` as `lightShafts` with their default options. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect of the lens holds.
+    // Adds an effect of the lens that views run on their light when their cameras name it in `postEffects`, under a name that no connected effect of the lens holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the views from running it. An effect that the device cannot run leaves the light as it is, and the log says once why. The renderer offers `Bloom3D` as `bloom`, `LensFlares3D` as `lensFlares`, `LightShafts3D` as `lightShafts`, `DepthOfField3D` as `depthOfField`, `MotionBlur3D` as `motionBlur`, `RadialBlur3D` as `radialBlur` and `Lens3D` as `lens` with their default options. Throws `std::invalid_argument` for an empty name, no effect or a name that a connected effect of the lens holds.
     core::Connection addPostEffect(std::string name, std::shared_ptr<PostEffect3D> effect, core::Lifetime owner = {});
 
     // Adds a tone mapping that views take when their cameras name it, a shader compiled from a source that includes `haylen/output3d.glsl`, under a name that no connected tone mapping holds, and returns the connection that removes it, which also ends with its owner, while a blocked connection keeps the cameras that name it from drawing. The renderer offers `agx`, `aces`, `reinhard`, `cineon`, `neutral` and `none` the same way. Throws `std::invalid_argument` for an empty name, a shader without the four programs of a tone mapping, or a name that a connected tone mapping holds.
@@ -131,6 +137,9 @@ class Renderer3D final : public graphics::FrameSource {
     // The time of the frame in seconds, which the automatic exposure of the views moves by, and whether a view of the frame adapts its exposure or runs an effect whose images still change while the view holds still, which keeps an app that redraws on change drawing. The 3D plugin hands the renderer the real time of every frame.
     void setFrameSeconds(float seconds) noexcept;
     [[nodiscard]] bool isSettling() const noexcept;
+
+    // Whether the person asked the system for less motion, which the effects of the lens of the views follow. The 3D plugin hands the renderer the setting of the accessibility of the platform in every frame.
+    void setReducedMotion(bool value) noexcept;
 
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;

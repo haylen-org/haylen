@@ -8,6 +8,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/platform/Accessibility.hpp"
 
 namespace haylen::plugins {
 
@@ -38,9 +39,10 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     shaders.reset();
 }
 
-// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt.
+// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, and the effects of the lens follow the motion that the person asked the system for.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
+    renderer->setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
 }
 
 void Graphics3DPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContext&) {

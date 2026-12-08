@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -15,6 +16,8 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
 
     checkMaterials(options.materials);
     checkTransform(options.transform);
+    checkDrawDistance(options.minDistance, options.maxDistance);
+    checkLodBias(options.lodBias);
 
     const auto place = static_cast<std::uint32_t>(meshes.size());
     meshes.push_back(options.mesh);
@@ -26,6 +29,9 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     castsShadows.push_back(options.castsShadows ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
     teleported.push_back(0);
+    drawDistances.push_back({options.minDistance, options.maxDistance});
+    lodBiases.push_back(options.lodBias);
+    lodLevels.push_back(0);
     changedEntryOfPlace.push_back(kUnchanged);
     const auto [slot, generation] = instanceSlots.claim(place);
     markChanged(place);
@@ -56,6 +62,9 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     castsShadows.pop_back();
     visible.pop_back();
     teleported.pop_back();
+    drawDistances.pop_back();
+    lodBiases.pop_back();
+    lodLevels.pop_back();
     changedEntryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
@@ -145,6 +154,78 @@ void RenderWorld3D::setVisible(MeshInstance3D instance, bool value) {
     visible[placeOf(instance)] = value ? 1 : 0;
 }
 
+void RenderWorld3D::setDrawDistance(MeshInstance3D instance, float minDistance, float maxDistance) {
+    const std::uint32_t place = placeOf(instance);
+    checkDrawDistance(minDistance, maxDistance);
+    drawDistances[place] = {minDistance, maxDistance};
+}
+
+void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
+    const std::uint32_t place = placeOf(instance);
+    checkLodBias(value);
+    lodBiases[place] = value;
+}
+
+math::Vec2 RenderWorld3D::getDrawDistance(MeshInstance3D instance) const {
+    return drawDistances[placeOf(instance)];
+}
+
+float RenderWorld3D::getLodBias(MeshInstance3D instance) const {
+    return lodBiases[placeOf(instance)];
+}
+
+std::uint32_t RenderWorld3D::getLodLevel(MeshInstance3D instance) const {
+    return lodLevels[placeOf(instance)];
+}
+
+std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray, const RaycastOptions& options) const {
+    std::optional<Hit> nearest{};
+    float reach = ray.length;
+    for (std::uint32_t place = 0; place < meshes.size(); ++place) {
+        const Mesh3D& mesh = meshes[place];
+        if (!mesh.isPickable() || (layers[place] & options.layers) == 0 || (visible[place] == 0 && !options.hidden)) {
+            continue;
+        }
+
+        // The sphere around the instance turns most of them away before the ray enters the space of their mesh.
+        const math::Sphere& sphere = bounds[place];
+        const math::Vec3 toCenter = sphere.center - ray.origin;
+        const float along = math::Vec3::dot(toCenter, ray.direction);
+        const float apart = toCenter.getLengthSquared() - along * along;
+        if (apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach) {
+            continue;
+        }
+
+        const math::Mat4& transform = transforms[place];
+        const math::Mat4 inverse = transform.getAffineInverse();
+        const math::Vec3 origin = inverse.apply(ray.origin);
+        const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
+        const math::Vec3 span = end - origin;
+        if (span.getLengthSquared() <= 0.0F) {
+            continue;
+        }
+
+        const math::Ray3D local{origin, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
+        const std::optional<Mesh3D::Hit> found = mesh.raycast(local);
+        if (!found) {
+            continue;
+        }
+
+        const math::Vec3 point = transform.apply(found->point);
+        const float distance = math::Vec3::distance(ray.origin, point);
+        if (distance > reach) {
+            continue;
+        }
+
+        const math::Mat3 normalMatrix = transform.getNormalMatrix();
+        const math::Vec3 normal = normalMatrix * found->normal;
+        const math::Vec3 smooth = normalMatrix * found->smoothNormal;
+        reach = distance;
+        nearest = Hit{.instance = {.slot = instanceSlots.slotOfPlace[place], .generation = instanceSlots.generationOfSlot[instanceSlots.slotOfPlace[place]]}, .submesh = found->submesh, .triangle = found->triangle, .point = point, .normal = normal.getNormalized(), .smoothNormal = smooth.getLengthSquared() > 0.0F ? smooth.getNormalized() : smooth, .uv = found->uv, .front = found->front, .distance = distance};
+    }
+    return nearest;
+}
+
 const Mesh3D& RenderWorld3D::getMesh(MeshInstance3D instance) const {
     return meshes[placeOf(instance)];
 }
@@ -178,7 +259,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -219,6 +300,48 @@ const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light
     return lights[placeOf(light)];
 }
 
+OccluderInstance3D RenderWorld3D::addOccluder(const OccluderOptions& options) {
+    const Occluder placed = placeOccluder(options);
+    const auto place = static_cast<std::uint32_t>(occluders.size());
+    occluders.push_back(options);
+    occluderCorners.push_back(placed);
+    const auto [slot, generation] = occluderSlots.claim(place);
+    return {.slot = slot, .generation = generation};
+}
+
+void RenderWorld3D::removeOccluder(OccluderInstance3D occluder) {
+    if (!containsOccluder(occluder)) {
+        return;
+    }
+
+    // The last occluder moves into the place that the removed one leaves, so the arrays stay contiguous.
+    const std::uint32_t place = occluderSlots.getPlace(occluder.slot);
+    const auto last = static_cast<std::uint32_t>(occluders.size() - 1);
+    if (place != last) {
+        occluders[place] = occluders[last];
+        occluderCorners[place] = occluderCorners[last];
+        occluderSlots.move(last, place);
+    }
+
+    occluders.pop_back();
+    occluderCorners.pop_back();
+    occluderSlots.release(occluder.slot);
+}
+
+bool RenderWorld3D::containsOccluder(OccluderInstance3D occluder) const noexcept {
+    return occluder.isValid() && occluderSlots.contains(occluder.slot, occluder.generation);
+}
+
+void RenderWorld3D::setOccluder(OccluderInstance3D occluder, const OccluderOptions& value) {
+    const std::uint32_t place = placeOf(occluder);
+    occluderCorners[place] = placeOccluder(value);
+    occluders[place] = value;
+}
+
+const RenderWorld3D::OccluderOptions& RenderWorld3D::getOccluder(OccluderInstance3D occluder) const {
+    return occluders[placeOf(occluder)];
+}
+
 void RenderWorld3D::clearChanged() noexcept {
     for (const std::uint32_t place : changed) {
         changedEntryOfPlace[place] = kUnchanged;
@@ -242,6 +365,29 @@ std::uint32_t RenderWorld3D::placeOf(LightInstance3D light) const {
     }
 
     return lightSlots.getPlace(light.slot);
+}
+
+std::uint32_t RenderWorld3D::placeOf(OccluderInstance3D occluder) const {
+    if (!containsOccluder(occluder)) {
+        throw std::invalid_argument("The occluder is not in this render world, since it was removed or belongs to another world.");
+    }
+
+    return occluderSlots.getPlace(occluder.slot);
+}
+
+RenderWorld3D::Occluder RenderWorld3D::placeOccluder(const OccluderOptions& value) {
+    if (!isFinite(value.transform)) {
+        throw std::invalid_argument("The transform of an occluder must hold finite numbers.");
+    }
+
+    if (!std::isfinite(value.size.x) || !std::isfinite(value.size.y) || value.size.x <= 0.0F || value.size.y <= 0.0F) {
+        throw std::invalid_argument("The size of an occluder must have finite sides above 0.");
+    }
+
+    const math::Vec2 half = value.size * 0.5F;
+    Occluder occluder{.layers = value.layers};
+    occluder.corners = {value.transform.apply({-half.x, -half.y, 0.0F}), value.transform.apply({half.x, -half.y, 0.0F}), value.transform.apply({half.x, half.y, 0.0F}), value.transform.apply({-half.x, half.y, 0.0F})};
+    return occluder;
 }
 
 void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value) {
@@ -283,7 +429,22 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     castsShadows[to] = castsShadows[from];
     visible[to] = visible[from];
     teleported[to] = teleported[from];
+    drawDistances[to] = drawDistances[from];
+    lodBiases[to] = lodBiases[from];
+    lodLevels[to] = lodLevels[from];
     instanceSlots.move(from, to);
+}
+
+void RenderWorld3D::checkDrawDistance(float minDistance, float maxDistance) {
+    if (!(std::isfinite(minDistance) && minDistance >= 0.0F && !std::isnan(maxDistance) && maxDistance >= minDistance)) {
+        throw std::invalid_argument("The draw distances of a mesh instance must be numbers of 0 or more, the least finite and at most the most.");
+    }
+}
+
+void RenderWorld3D::checkLodBias(float value) {
+    if (!(std::isfinite(value) && value > 0.0F)) {
+        throw std::invalid_argument("The bias of the levels of detail of a mesh instance must be a finite number above 0.");
+    }
 }
 
 // The sphere of the mesh follows the matrix, and its radius grows by the longest axis that the matrix scales.
@@ -298,12 +459,19 @@ math::Sphere RenderWorld3D::placeBounds(const Mesh3D& mesh, const math::Mat4& tr
 }
 
 void RenderWorld3D::checkTransform(const math::Mat4& value) {
+    if (!isFinite(value)) {
+        throw std::invalid_argument("The transform of a mesh instance must hold finite numbers.");
+    }
+}
+
+bool RenderWorld3D::isFinite(const math::Mat4& value) noexcept {
     for (std::size_t column = 0; column < 4; ++column) {
         const math::Vec4 values = value.getColumn(column);
         if (!(std::isfinite(values.x) && std::isfinite(values.y) && std::isfinite(values.z) && std::isfinite(values.w))) {
-            throw std::invalid_argument("The transform of a mesh instance must hold finite numbers.");
+            return false;
         }
     }
+    return true;
 }
 
 void RenderWorld3D::checkMaterials(const std::vector<Material3D>& value) {

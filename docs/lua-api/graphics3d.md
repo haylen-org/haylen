@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics3d`
 
-The module `haylen.graphics3d` holds the cameras, the meshes, the materials, the render worlds and the lights of 3D, in meters and radians, and draws worlds through cameras. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents and dynamic meshes.
+The module `haylen.graphics3d` holds the cameras and their controls, the meshes with their primitives and tools, the materials, the render worlds and the lights of 3D, in meters and radians, and draws worlds through cameras. The [cameras guide](../3d/cameras.md) explains projections, views that keep their shape, physical cameras, depth, camera controls and how points of the world and of the screen turn into each other, and the [meshes guide](../3d/meshes.md) explains attributes, indices, submeshes, normals, tangents, dynamic meshes, primitives and the mesh tools.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -13,7 +13,17 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`graphics3d.newCamera(options)`](#graphics3dnewcameraoptions) | A new camera | [Camera3D](#camera3d) |
+| [`graphics3d.framingDistance(camera, sphere, aspect, padding)`](#graphics3dframingdistancecamera-sphere-aspect-padding) | A number of meters | [Camera controls](#camera-controls) |
+| [`graphics3d.newOrbitControl(camera, options)`](#graphics3dneworbitcontrolcamera-options) | A new orbit control | [CameraControl3D](#cameracontrol3d) |
+| [`graphics3d.newFlyControl(camera, options)`](#graphics3dnewflycontrolcamera-options) | A new fly control | [CameraControl3D](#cameracontrol3d) |
+| [`graphics3d.newFollowControl(camera, options)`](#graphics3dnewfollowcontrolcamera-options) | A new follow control | [CameraControl3D](#cameracontrol3d) |
+| [`graphics3d.newRailControl(camera, rail, options)`](#graphics3dnewrailcontrolcamera-rail-options) | A new rail control | [CameraControl3D](#cameracontrol3d) |
+| [`graphics3d.newCameraShake(options)`](#graphics3dnewcamerashakeoptions) | A new camera shake | [CameraShake3D](#camerashake3d) |
+| [`graphics3d.newCameraTransition(camera, options)`](#graphics3dnewcameratransitioncamera-options) | A new camera transition | [CameraTransition3D](#cameratransition3d) |
 | [`graphics3d.newMesh(options)`](#graphics3dnewmeshoptions) | A new mesh on the GPU | [Mesh3D](#mesh3d) |
+| [`graphics3d.newMeshData(options)`](#graphics3dnewmeshdataoptions) | A new mesh on the CPU | [MeshData3D](#meshdata3d) |
+| [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
+| [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
@@ -35,6 +45,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newBloom(options)`](#graphics3dnewbloomoptions) | A new bloom | [Bloom3D](#bloom3d) |
 | [`graphics3d.newLensFlares(options)`](#graphics3dnewlensflaresoptions) | New lens flares | [LensFlares3D](#lensflares3d) |
 | [`graphics3d.newLightShafts(options)`](#graphics3dnewlightshaftsoptions) | New light shafts | [LightShafts3D](#lightshafts3d) |
+| [`graphics3d.newLens(options)`](#graphics3dnewlensoptions) | A new lens | [Lens3D](#lens3d) |
+| [`graphics3d.newDepthOfField(options)`](#graphics3dnewdepthoffieldoptions) | A new depth of field | [DepthOfField3D](#depthoffield3d) |
+| [`graphics3d.newMotionBlur(options)`](#graphics3dnewmotionbluroptions) | A new motion blur | [MotionBlur3D](#motionblur3d) |
+| [`graphics3d.newRadialBlur(options)`](#graphics3dnewradialbluroptions) | A new radial blur | [RadialBlur3D](#radialblur3d) |
 
 ## Camera3D
 
@@ -77,7 +91,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
 | `effects` | table | `{}` | The names of the effects of the screen that the view runs on its surfaces, in order, such as `'ambientOcclusion'`, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. A name that no effect holds raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` when the camera draws, and a camera with effects and an `obliquePlane` raises `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` |
-| `postEffects` | table | `{}` | The names of the effects of the lens that the view runs on its light after its antialiasing, in order, such as `'bloom'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
+| `postEffects` | table | `{}` | The names of the effects of the lens that the view runs on its light after its antialiasing, in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
 | `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
 
 These properties are read-only:
@@ -269,6 +283,292 @@ local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {con
 local projection = camera:eyeProjectionMatrix('left', 960, 1080)
 ```
 
+## Camera controls
+
+A camera control moves a [`Camera3D`](#camera3d) from the input of each frame, which it reads the same way from the mouse, touch, the keyboard, gamepads and TV remotes, as the [cameras guide](../3d/cameras.md#camera-controls) explains. The orbit, fly, follow and rail controls are [`CameraControl3D`](#cameracontrol3d) values. A [`CameraShake3D`](#camerashake3d) and a [`CameraTransition3D`](#cameratransition3d) act on the camera after its control placed it in the frame.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), target = m.vec3(0, 1, 0)})
+local orbit = graphics3d.newOrbitControl(camera, {target = m.vec3(0, 1, 0)})
+
+scene.push({
+    update = function(self, dt)
+        orbit:update(dt)
+    end,
+    render = function()
+        graphics3d.render(world, camera)
+    end,
+})
+```
+
+### graphics3d.framingDistance(camera, sphere, aspect, padding)
+
+Returns the distance in meters from the center of the `Sphere` at which the perspective `camera` sees all of the sphere in a view of the `aspect`, the width over the height, with `padding` around it as a share of the radius, `0.1` by default, such as the distance of an orbit control that frames what a person picked. An aspect or a radius that is not above 0 raises `Framing needs an aspect and a radius that are finite numbers above 0.`, and a padding below 0 raises `The padding of framing must be a finite number of 0 or more.`
+
+```lua
+local hit = world:raycast(camera:ray(x, y))
+if hit then
+    orbit.target = hit.instance.bounds.center
+    orbit.distance = graphics3d.framingDistance(camera, hit.instance.bounds, 16 / 9)
+end
+```
+
+## CameraControl3D
+
+A control that moves its camera at each [`control:update`](#controlupdatedt-input), made by [`graphics3d.newOrbitControl`](#graphics3dneworbitcontrolcamera-options), [`graphics3d.newFlyControl`](#graphics3dnewflycontrolcamera-options), [`graphics3d.newFollowControl`](#graphics3dnewfollowcontrolcamera-options) or [`graphics3d.newRailControl`](#graphics3dnewrailcontrolcamera-rail-options). A control starts where its camera is when it is made. Its properties read, and `target`, `follow` and `distance` also write:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `camera` | `Camera3D` | The camera it moves, which it keeps alive. |
+| `target` | `Vec3` or `nil` | The point that an orbit control turns around, that a follow control follows and that a rail control follows and looks at, or `nil` for a rail control without one. An orbit control eases toward a new target. A fly control raises `A fly control has no "target". Use an orbit, follow or rail control to look at a point.` |
+| `follow` | table, userdata or `nil` | An object with a `worldPosition`, such as a [node](nodes3d.md), whose position becomes the target at each update, or `nil` to follow nothing. Setting it on a fly control raises `A fly control follows nothing. Use an orbit, follow or rail control to follow an object.` |
+| `distance` | number | The meters from the target of an orbit control, which it eases toward within its limits, or the meters along the rail of a rail control, which a closed rail wraps and an open rail keeps within its ends. Another control raises `Only orbit and rail controls have a "distance". A follow control has "armLength".` |
+| `armLength` | number | The length that the arm of a follow control reached in the last update, shorter than its distance while its probe hits something. Another control raises `Only follow controls have an "armLength".` |
+| `speed` | number | The meters per second of a fly control, which the zoom raises and lowers. Another control raises `Only fly controls have a "speed".` |
+
+A target that is not finite raises the sentence of its control, such as `The target of an orbit control must be finite.`, and a distance that is not finite raises `The distance of an orbit control must be finite.` or `The distance along the rail of a rail control must be finite.`
+
+Every constructor also takes the options that say how the control reads the devices:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `gamepad` | integer | `1` | The gamepad that steers, counted from 1. Another value raises `The option "gamepad" of a camera control counts the gamepads from 1.` |
+| `rotateWithoutButton` | boolean | `false` | Whether the mouse rotates without a button, as while the app holds the pointer for a look in the first person. |
+| `stickSpeed` | number | `600` | The points of the screen each second that a stick held all the way rotates by. |
+| `triggerZoom` | number | `4` | The steps of zoom each second of a trigger held all the way. |
+
+### control:update(dt, input)
+
+Moves the camera over the `dt` seconds of the frame, after the control takes the `worldPosition` of the object it follows as its target. Without `input`, the control reads the devices of the engine: a left drag, one finger or, with `rotateWithoutButton`, the mouse alone rotates, a right or middle drag or two fingers pan, the wheel, a pinch and the triggers zoom, the keys W, A, S and D, the arrows, Q and E, the left stick, the pad of a gamepad and the arrows of a TV remote move, the right stick rotates, and Shift or the left stick pressed goes faster. A pointer that the UI holds moves no control. The table `input` replaces the devices with the input of the app, such as one that its action map gathers:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rotate` | `Vec2` | `(0, 0)` | The rotation in points of the screen, as a pointer drags it. |
+| `pan` | `Vec2` | `(0, 0)` | The pan in points of the screen. |
+| `zoom` | number | `0` | The steps of zoom, positive toward the target. |
+| `move` | `Vec3` | `(0, 0, 0)` | The move along the right, up and back axes of the camera, from -1 to 1 each. |
+| `fast` | boolean | `false` | Whether the control goes faster. |
+
+An unknown field raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+
+-- Flies forward at the fast speed while turning a little to the right.
+fly:update(dt, {rotate = m.vec2(4, 0), move = m.vec3(0, 0, -1), fast = true})
+```
+
+### control:attach()
+
+Takes the camera as it is as the start of the control, such as after the app placed the camera in code, so the next update goes on from there.
+
+```lua
+camera.position = m.vec3(0, 10, 0)
+camera:lookAt(m.vec3(0, 0, 0))
+orbit:attach()
+```
+
+### graphics3d.newOrbitControl(camera, options)
+
+Returns a [`CameraControl3D`](#cameracontrol3d) that turns the `Camera3D` around a target at a distance, with the options below and those that read the devices. It takes the distance of the camera from the target and the turn of the camera as its start, within its limits, so the camera should look at the target when the control is made. An unknown option raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'orbit'` | `'orbit'` keeps the camera upright between its pitch limits, `'arcball'` turns it freely around the target, `'trackball'` turns it freely and keeps turning after a flick until its inertia runs out, and `'map'` drags the target over the ground with a drag and turns with the pan. |
+| `target` | `Vec3` | `(0, 0, 0)` | The point the camera turns around, in meters. |
+| `follow` | table, userdata or `nil` | `nil` | An object with a `worldPosition` whose position becomes the target at each update. |
+| `distance` | number | the distance of the camera | The meters from the target that the control eases the camera to. Without it, the control keeps the distance of the camera from the target. |
+| `minDistance` | number | `0.1` | The least distance in meters. |
+| `maxDistance` | number | `1000` | The most distance in meters. |
+| `minPitch` | number | `-1.5` | The lowest pitch in radians of `'orbit'` and `'map'`, at least `-math.pi / 2`. |
+| `maxPitch` | number | `1.5` | The highest pitch in radians of `'orbit'` and `'map'`, at most `math.pi / 2`. |
+| `rotateSpeed` | number | `0.005` | The radians that a point of rotation turns. |
+| `panSpeed` | number | `0.002` | The share of the distance that a point of pan moves the target. |
+| `moveSpeed` | number | `1` | The share of the distance that a second of a move key moves the target. |
+| `zoomSpeed` | number | `0.1` | The share of the distance that a step of zoom takes. |
+| `fastFactor` | number | `3` | How many times faster the fast input pans and moves. |
+| `smoothing` | number | `0.08` | The seconds over which the camera eases toward its goal, `0` for none. |
+| `inertia` | number | `0.6` | The seconds over which a flick of `'trackball'` slows down. |
+
+These raise their sentences:
+
+- `The target of an orbit control must be finite.`
+- `The distances of an orbit control must be finite numbers above 0, with the least at most the most.`
+- `The pitch limits of an orbit control must lie within a right angle up and down, with the least at most the most.`
+- `The <name> of a camera control must be a finite number of 0 or more.`, for the speeds, the `fastFactor`, the `smoothing` and the `inertia`.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 30, 30), target = m.vec3(0, 0, 0)})
+local map = graphics3d.newOrbitControl(camera, {mode = 'map', minDistance = 10, maxDistance = 80, minPitch = -1.4, maxPitch = -0.4})
+```
+
+### graphics3d.newFlyControl(camera, options)
+
+Returns a [`CameraControl3D`](#cameracontrol3d) that flies the `Camera3D` where it looks, with the options below and those that read the devices. It starts at the place and the turn of the camera. An unknown option raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'fly'` | `'fly'` moves where the camera looks and climbs with the up keys, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. |
+| `speed` | number | `5` | The meters per second of a move. |
+| `fastFactor` | number | `3` | How many times faster the fast input moves. |
+| `rotateSpeed` | number | `0.004` | The radians that a point of rotation turns. |
+| `minPitch` | number | `-1.5` | The lowest pitch in radians, at least `-math.pi / 2`. |
+| `maxPitch` | number | `1.5` | The highest pitch in radians, at most `math.pi / 2`. |
+| `zoomSpeed` | number | `0.1` | The share of the speed that a step of zoom adds or takes away. |
+| `smoothing` | number | `0.05` | The seconds over which the speed and the look ease toward their goals. |
+
+Pitch limits out of range or out of order raise `The pitch limits of a fly control must lie within a right angle up and down, with the least at most the most.`, and a speed, factor or smoothing below 0 raises `The <name> of a camera control must be a finite number of 0 or more.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 1.7, 0)})
+local walk = graphics3d.newFlyControl(camera, {mode = 'firstPerson', speed = 3, rotateWithoutButton = true})
+```
+
+### graphics3d.newFollowControl(camera, options)
+
+Returns a [`CameraControl3D`](#cameracontrol3d) that follows a target from behind on a spring arm around a pivot above it, with the options below and those that read the devices. It takes the turn of the camera as its start. An unknown option raises `Unknown option "<key>".`, and a probe that is not a function raises an argument error.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `target` | `Vec3` | `(0, 0, 0)` | The point it follows, in meters. |
+| `follow` | table, userdata or `nil` | `nil` | An object with a `worldPosition` whose position becomes the target at each update, such as the node of the player. |
+| `pivot` | `Vec3` | `(0, 1.6, 0)` | The offset from the target of the point the arm turns around. |
+| `distance` | number | `4` | The length of the arm in meters, which the zoom changes. |
+| `minDistance` | number | `0.5` | The shortest arm in meters. |
+| `maxDistance` | number | `12` | The longest arm in meters. |
+| `minPitch` | number | `-1.2` | The lowest pitch in radians, at least `-math.pi / 2`. |
+| `maxPitch` | number | `1.2` | The highest pitch in radians, at most `math.pi / 2`. |
+| `rotateSpeed` | number | `0.005` | The radians that a point of rotation turns. |
+| `zoomSpeed` | number | `0.1` | The share of the length that a step of zoom takes. |
+| `margin` | number | `0.2` | The meters that the arm keeps from what the probe hits. |
+| `followSmoothing` | number | `0.12` | The seconds over which the pivot follows the target. |
+| `turnSmoothing` | number | `0.05` | The seconds over which the arm turns. |
+| `armSmoothing` | number | `0.3` | The seconds over which the arm grows back after a hit, while it shortens at once. |
+| `probe` | function or `nil` | `nil` | A function that takes the [`Ray3D`](math.md#ray3d) from the pivot toward the camera and returns the distance at which it hits something, or `nil` for a clear arm, such as a ray cast of the physics of the app. It runs only inside `update`. |
+
+These raise their sentences:
+
+- `The target and the pivot of a follow control must be finite.`
+- `The distances of a follow control must be finite numbers above 0, with the least at most the most.`
+- `The pitch limits of a follow control must lie within a right angle up and down, with the least at most the most.`
+- `The <name> of a camera control must be a finite number of 0 or more.`, for the speeds, the `margin` and the smoothing.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local chase = graphics3d.newFollowControl(camera, {follow = player, distance = 5, probe = function(ray)
+    local hit = physics:raycast(ray)
+    return hit and hit.distance
+end})
+```
+
+### graphics3d.newRailControl(camera, rail, options)
+
+Returns a [`CameraControl3D`](#cameracontrol3d) that moves the `Camera3D` along the [`Spline3D`](math.md#spline3d) `rail`, in meters, with the options below and those that read the devices. With a target, the camera stays at the point of the rail closest to it and looks at it. Without one, the move keys drive the camera along the rail and it looks along the rail. An unknown option raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `distance` | number | `0` | The meters along the rail where the camera starts. |
+| `speed` | number | `2` | The meters per second that the move keys drive the camera along the rail. |
+| `target` | `Vec3` or `nil` | `nil` | The point that the camera follows and looks at. |
+| `follow` | table, userdata or `nil` | `nil` | An object with a `worldPosition` whose position becomes the target at each update, such as a car that the camera watches from the track. |
+| `smoothing` | number | `0.15` | The seconds over which the camera eases toward its place and its look. |
+
+A rail without length raises `The rail of a rail control needs a length above 0.`, a distance or a target that is not finite raises `The distance along the rail of a rail control must be finite.` or `The target of a rail control must be finite.`, and a speed or smoothing below 0 raises `The <name> of a camera control must be a finite number of 0 or more.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local track = m.spline3d({{-10, 2, 5}, {0, 3, 8}, {10, 2, 5}})
+local dolly = graphics3d.newRailControl(camera, track)
+dolly.follow = runner
+```
+
+## CameraShake3D
+
+A shake that turns and moves a camera by its trauma, a number from 0 to 1 that hits add and that fades over time, through smooth noise whose strength is the square of the trauma, so small hits shake a little and many hits shake hard. Its property `trauma` reads and writes, and a value past 0 to 1 keeps to that range. A trauma that is not finite raises `The trauma of a camera shake must be finite.`
+
+### graphics3d.newCameraShake(options)
+
+Returns a new `CameraShake3D`. An unknown option raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxAngles` | `Vec3` | `(0.08, 0.08, 0.12)` | The most radians of yaw, pitch and roll at a trauma of 1. |
+| `maxOffset` | `Vec3` | `(0.15, 0.15, 0)` | The most meters of move along the right, up and back axes of the camera at a trauma of 1. |
+| `decay` | number | `1` | The trauma that a second takes away. |
+| `frequency` | number | `18` | The waves of the noise each second. |
+| `seed` | integer | `1` | The seed of the noise. |
+
+Limits below 0 raise `The limits of a camera shake must be finite numbers of 0 or more.`, and a decay or frequency below 0 raises `The decay and the frequency of a camera shake must be finite numbers of 0 or more.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local shake = graphics3d.newCameraShake({maxAngles = m.vec3(0.05, 0.05, 0.1)})
+```
+
+### shake:addTrauma(amount)
+
+Adds the `amount` to the trauma, which stays from 0 to 1. An amount that is not finite raises `The trauma that a camera shake takes must be finite.`
+
+```lua
+shake:addTrauma(0.4)
+```
+
+### shake:apply(camera, dt)
+
+Moves the time of the shake on by `dt` seconds, fades the trauma and turns and moves the `Camera3D` by its shake. Call it once a frame after the control placed the camera, so the shake never adds up.
+
+```lua
+orbit:update(dt)
+shake:apply(camera, dt)
+```
+
+## CameraTransition3D
+
+A blend of a camera from where it was when the transition started into where its control places it, over a time and an easing, so a switch between controls glides instead of jumping. It blends the position, the turn and the field of view. Its properties read: `progress`, from 0 to 1, and `finished`, whether the time of the transition has passed.
+
+### graphics3d.newCameraTransition(camera, options)
+
+Returns a new `CameraTransition3D` that starts from the position, the turn and the field of view of the `Camera3D` as they are. An unknown option raises `Unknown option "<key>".`
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `duration` | number | `0.6` | The seconds that the transition takes, above 0. Another value raises `The duration of a camera transition must be a finite number above 0.` |
+| `easing` | string | `'sineInOut'` | The name of the [easing](math.md#easing) of the blend. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local glide = graphics3d.newCameraTransition(camera, {duration = 0.8})
+camera:lookAt(picked)
+local orbit = graphics3d.newOrbitControl(camera, {target = picked})
+```
+
+### transition:apply(camera, dt)
+
+Moves the time of the transition on by `dt` seconds and blends the `Camera3D` from the start of the transition into the place its control gave it in this frame. Call it after the control placed the camera.
+
+```lua
+orbit:update(dt)
+if glide and not glide.finished then
+    glide:apply(camera, dt)
+end
+```
+
 ## Mesh3D
 
 A mesh on the GPU. Its properties read, and `drawRange` also writes:
@@ -280,6 +580,7 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `indexType` | string | `'uint16'` or `'uint32'`. |
 | `layout` | string | `'interleaved'` or `'separatePositions'`. |
 | `dynamic` | boolean | Whether it takes new vertices and indices. |
+| `pickable` | boolean | Whether it keeps its triangles on the CPU for [`mesh:raycast`](#meshraycastray) and [`world:raycast`](#worldraycastray-options). |
 | `attributes` | list of strings | The attributes it has on the GPU, such as `{'position', 'normal', 'uv0'}`. |
 | `submeshes` | list of tables | Its submeshes, with `firstIndex`, `indexCount` and `material`. |
 | `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
@@ -297,7 +598,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `layout`, `indexType`, `label` and `drawRange`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -316,6 +617,7 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`. An unknow
 | `generateNormals` | number | none | Generates the normals with this smoothing angle in radians, from 0 to pi. |
 | `generateTangents` | boolean | `false` | Generates the tangents in the MikkTSpace convention, from the normals and `uv0`. |
 | `dynamic` | boolean | `false` | Whether the mesh takes new vertices and indices after it is made. |
+| `pickable` | boolean | `false` | Whether the mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against. A dynamic mesh builds the tree again at the first pick after an update. |
 | `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
 | `drawRange` | table | none | The indices that the mesh draws, as `mesh.drawRange` takes them. |
 | `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
@@ -372,6 +674,381 @@ local mesh = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), 
 mesh:setBounds(m.box({-1, -1, -1}, {2, 2, 1}))
 ```
 
+### mesh:raycast(ray)
+
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the space of the mesh, against the triangles of its first level, and returns a table of the nearest hit, or `nil` when the ray meets none within its length. A mesh made without `pickable` raises `The mesh is not pickable. Make it with the option "pickable" to cast rays against it.` The table holds these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `submesh` | integer | The submesh of the triangle, counted from 1. |
+| `triangle` | integer | The triangle among the indices, counted from 1, whose corners are the indices `3 * triangle - 2` to `3 * triangle`. |
+| `point` | `Vec3` | Where the ray meets the triangle. |
+| `normal` | `Vec3` | The normal of the face, turned toward the ray. |
+| `smoothNormal` | `Vec3` | The normal of the vertices blended at the point, or `(0, 0, 0)` for a mesh without normals. |
+| `uv` | `Vec2` | The first texture coordinates at the point, or `(0, 0)` for a mesh without them. |
+| `front` | boolean | Whether the ray meets the front face of the triangle. |
+| `distance` | number | The distance from the origin of the ray to the point. |
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1}), {pickable = true})
+local hit = ball:raycast(m.ray3d({0, 0, 5}, {0, 0, -1}))
+print(hit.front, hit.distance) -- true, about 4 meters
+```
+
+## MeshData3D
+
+A mesh on the CPU: the vertices and triangles of a mesh in meters, which code reads and changes while nothing of it lives on the GPU, such as the result of a [primitive](#primitives) or of a [mesh tool](#mesh-tools). [`graphics3d.newMesh`](#graphics3dnewmeshoptions) takes it to the GPU as often as the app likes, and the meshes it makes keep nothing of it. The [meshes guide](../3d/meshes.md#meshes-on-the-cpu) explains when to work on the CPU. Its properties read:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `vertexCount` | integer | The count of its vertices. |
+| `indexCount` | integer | The count of the corners of its triangles, the count of its vertices when it has no indices. |
+| `morphTargetCount` | integer | The count of its morph targets. |
+| `submeshes` | list of tables | Its submeshes, with `firstIndex`, counted from 1, `indexCount` and `material`, one over every index when it names none. |
+| `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
+| `box` | `Box` | The box around its positions. |
+| `sphere` | `Sphere` | The sphere around its positions. |
+
+### graphics3d.newMeshData(options)
+
+Returns a new [`MeshData3D`](#meshdata3d) from the table `options`, which takes the attributes, `vertices`, `indices`, `indexType`, `submeshes`, `lods`, `removeDegenerateTriangles`, `generateNormals` and `generateTangents` as [`graphics3d.newMesh`](#graphics3dnewmeshoptions) takes them, with the same checks. Here `indexType` only says the size of bytes of indices. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local triangle = graphics3d.newMeshData({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, generateNormals = math.pi})
+print(triangle.vertexCount, triangle:has('normal')) -- 3 true
+```
+
+### data:attribute(name)
+
+Returns the values of the attribute `name` as a list with one value for each vertex, or `nil` for an attribute the data does not have. The names are `'position'` and `'normal'`, with a `Vec3` for each vertex, `'tangent'` and `'weights'`, with a `Vec4`, `'uv0'` and `'uv1'`, with a `Vec2`, `'color'`, with a `Color`, and `'joints'`, with a list of the four joints of the skin of the vertex, which count from 0 as model files count them.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local ball = graphics3d.primitives.sphere()
+for _, normal in ipairs(ball:attribute('normal')) do
+    assert(math.abs(normal:length() - 1) < 1e-4)
+end
+```
+
+### data:has(name)
+
+Returns whether the data has the attribute `name`, one of the names of [`data:attribute`](#dataattributename).
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(graphics3d.primitives.plane({tangents = false}):has('tangent')) -- false
+```
+
+### data:indices()
+
+Returns the corners of the triangles as a list of vertices counted from 1, the vertices in order when the data has no indices.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+print(#graphics3d.primitives.quad():indices()) -- 6
+```
+
+### data:copy()
+
+Returns a new `MeshData3D` with the same vertices, triangles and bounds, which changes apart from the data it came from.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local original = graphics3d.primitives.icosphere()
+local edited = original:copy()
+```
+
+### data:generateNormals(angle)
+
+Generates the normals of the data with the smoothing angle `angle` in radians, from 0 to pi, `math.pi` by default, as the option `generateNormals` of `graphics3d.newMesh` does, and drops its tangents, which follow the normals.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local gem = graphics3d.primitives.icosahedron({subdivisions = 1})
+gem:generateNormals(0)
+```
+
+### data:generateTangents()
+
+Generates the tangents of the data in the MikkTSpace convention from its positions, normals and first texture coordinates, as the option `generateTangents` of `graphics3d.newMesh` does.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local plane = graphics3d.primitives.plane({tangents = false})
+plane:generateTangents()
+```
+
+### data:removeDegenerateTriangles()
+
+Takes out the triangles that repeat a vertex or whose corners lie on one line, keeps the order of the others, and returns how many it took out.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local merged = graphics3d.meshTools.merge({graphics3d.primitives.box(), graphics3d.primitives.box()})
+print(merged:removeDegenerateTriangles()) -- 0
+```
+
+### data:recomputeBounds()
+
+Computes the box and the sphere of the data again from its positions, such as after a stroke of sculpting moved them.
+
+```lua
+graphics3d.meshTools.sculpt(terrain, {brush = 'inflate', center = m.vec3(0, 0, 0), radius = 2})
+terrain:recomputeBounds()
+```
+
+## Primitives
+
+The table `graphics3d.primitives` holds the generators of meshes, which each return a new [`MeshData3D`](#meshdata3d) in meters around the origin, with positions, normals, texture coordinates and tangents, and front faces that run counter-clockwise seen from outside, as the [meshes guide](../3d/meshes.md#primitives) explains. A primitive stands along `y`, and a flat one lies on the ground facing `+y`, except the quad, which faces `+z`. The texture coordinates of a primitive run from 0 to 1 over each of its faces or around it, with `v` down the image, and those of `shape`, `extrude` and `sweep` are meters, so a texture repeats once in each meter. Every generator also takes the option `tangents`, `true` by default, which computes the tangents in the MikkTSpace convention, and its table of options is optional. An unknown option raises `Unknown option "<key>".`
+
+| Function | What it makes | Options and their defaults |
+| --- | --- | --- |
+| `primitives.box(options)` | A box split into segments on each axis, whose faces look out, or into the box with `inward`, as the walls of a room seen from inside. | `size`, `(1, 1, 1)`, `widthSegments`, `heightSegments` and `depthSegments`, `1`, and `inward`, `false`. |
+| `primitives.roundedBox(options)` | A box whose edges and corners round with the radius, at most half of its smallest side, through the segments of each rounded edge. | `size`, `(1, 1, 1)`, `radius`, `0.1`, and `segments`, `4`. |
+| `primitives.sphere(options)` | A sphere of rings of latitude and segments of longitude, whose texture wraps once around it. | `radius`, `0.5`, `widthSegments`, `32`, and `heightSegments`, `16`. |
+| `primitives.icosphere(options)` | A sphere of triangles of nearly one size, an icosahedron whose edges split into one more segment than `subdivisions` says, so `subdivisions` of 1 gives 80 triangles and 3 gives 320. | `radius`, `0.5`, and `subdivisions`, `3`. |
+| `primitives.capsule(options)` | A cylinder with half spheres at its ends, whose height runs from the bottom of one end to the top of the other. | `radius`, `0.5`, `height`, `2`, `radialSegments`, `32`, `capSegments`, `8`, and `heightSegments`, `1`. |
+| `primitives.cylinder(options)` | A cylinder, a cone with a top radius of 0 or a truncated cone, closed at its ends unless `capped` is `false`. | `topRadius` and `bottomRadius`, `0.5`, `height`, `1`, `radialSegments`, `32`, `heightSegments`, `1`, and `capped`, `true`. |
+| `primitives.prism(options)` | A prism with flat sides around `y`, its corners on the circle of the radius. | `sides`, `6`, `radius`, `0.5`, and `height`, `1`. |
+| `primitives.plane(options)` | A flat rectangle on the ground facing `+y`, split into a grid. | `size`, a `Vec2` of `(1, 1)`, and `widthSegments` and `depthSegments`, `1`. |
+| `primitives.quad(options)` | A rectangle facing `+z`. | `size`, a `Vec2` of `(1, 1)`. |
+| `primitives.ring(options)` | A ring on the ground facing `+y` between two radii, a disc with an inner radius of 0, over the arc from `thetaStart` that runs `thetaLength` radians around `+y`. | `innerRadius`, `0.25`, `outerRadius`, `0.5`, `thetaSegments`, `32`, `radialSegments`, `1`, `thetaStart`, `0`, and `thetaLength`, `2 * math.pi`. |
+| `primitives.torus(options)` | A tube of the radius `tube` around the circle of `radius` on the ground, over `arc` radians. | `radius`, `0.5`, `tube`, `0.2`, `radialSegments`, `16`, `tubularSegments`, `48`, and `arc`, `2 * math.pi`. |
+| `primitives.torusKnot(options)` | A tube along the knot that winds `p` times around `y` and `q` times through the hole of a torus of the radius. | `radius`, `0.5`, `tube`, `0.15`, `tubularSegments`, `128`, `radialSegments`, `16`, `p`, `2`, and `q`, `3`. |
+| `primitives.tetrahedron(options)`, `primitives.octahedron(options)`, `primitives.dodecahedron(options)` and `primitives.icosahedron(options)` | The regular solids besides the cube, with corners on the sphere of the radius and flat faces, or faces that split onto the sphere and shade smooth with `subdivisions`. | `radius`, `0.5`, and `subdivisions`, `0`. |
+| `primitives.teapot(options)` | The classic teapot of shading tests, `size` tall from its base to the top of its lid, its patches split into `segments` on each side. | `size`, `1`, and `segments`, `8`. |
+| `primitives.polyhedron(vertices, faces, options)` | A solid from the list of `Vec3` `vertices` and the list `faces`, each a list of three or more vertices counted from 1 that runs counter-clockwise seen from outside, scaled so its farthest corner lies on `radius` when it is above 0, and projected onto the sphere with `subdivisions`. | `radius`, `0`, and `subdivisions`, `0`. |
+| `primitives.surface(points, options)` | A surface through a grid of `Vec3` points, `columns + 1` points along `u` in each of `rows + 1` rows along `v`, whose normals point where `u` crossed with `v` points, smooth across the edges below `smoothingAngle`. | `columns` and `rows`, `1`, and `smoothingAngle`, `math.pi`. |
+| `primitives.parametric(fn, options)` | The surface through the points that the function `fn` places. It runs once with two [`FloatBuffer`](collections.md#floatbuffer) values: the `u` and `v` of every point of the grid, from 0 to 1, row after row, and three numbers for each point, which it fills with the position of the point. | The options of `surface`. |
+| `primitives.shape(outlines, options)` | A flat shape on the ground facing `+y` from a list of outlines, each a list of `Vec2` points whose `x` and `y` lie along `x` and `-z`, filled by the nonzero rule, so an outline wound against the outline around it cuts a hole. | Only `tangents`. |
+| `primitives.extrude(outlines, options)` | The shape of outlines on the plane of `x` and `y` pushed along `+z` over `depth` in `steps`, with a bevel of `bevelThickness` along `z` and `bevelSize` into the shape at both ends, rounded through `bevelSegments`, and closed at its ends unless `capped` is `false`. | `depth`, `1`, `steps`, `1`, `bevelThickness` and `bevelSize`, `0`, `bevelSegments`, `3`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.lathe(points, options)` | A solid of revolution: the outline of `Vec2` points on the plane of `x` and `y`, each with an `x` of 0 or more, in the order that runs up the side seen from outside, turned around `y` over `phiLength` radians from `phiStart`, with discs that close the ends away from the axis when `capped` is `true`. | `segments`, `32`, `phiStart`, `0`, `phiLength`, `2 * math.pi`, `capped`, `false`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.tube(curve, options)` | A tube of the radius along a [`Spline3D`](math.md#spline3d), whose frames follow the curve without twisting. | `tubularSegments`, `64`, `radius`, `0.1`, `radialSegments`, `12`, and `capped`, `false`. |
+| `primitives.sweep(profile, curve, options)` | A closed profile of `Vec2` points on the plane of the normal and the binormal of each frame, carried along a `Spline3D`, which closes its ends when `capped` is `true`. | `segments`, `64`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.loft(profiles, options)` | A skin through a list of closed profiles of `Vec3` points, of one count each, each running counter-clockwise seen from the end of the loft, whose first and last profiles close its ends when `capped` is `true`. | `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
+| `primitives.nurbs(surface, options)` | The tessellation of a [`NurbsSurface`](math.md#nurbssurface). | `segmentsU` and `segmentsV`, `32`. |
+
+A value that a check refuses raises its sentence:
+
+- `The <size> of a primitive must be a finite number above 0.`
+- `A primitive needs <least> or more <segments>, but it has <count>.`
+- `A <primitive> of <count> vertices passes the most of 16777216 that a primitive makes. Ask for fewer segments.`
+- `The radius of a rounded box must be above 0 and at most <radius>, half of its smallest side.`
+- `The height of a capsule must be at least twice its radius, since it holds both of its ends.`
+- `The radii of a cylinder must be finite numbers of 0 or more, and one of them above 0.`
+- `The inner radius of a ring must be a finite number of 0 or more below its outer radius.`
+- `The start of the arc of a ring must be a finite number.`
+- `The faces of a polyhedron name its vertices counting from 1.`
+- `Face <face> of a polyhedron names corner <corner>, past the last of its <count> corners.`
+- `A polyhedron needs 4 corners or more, but it has <count>.`
+- `A corner of a polyhedron is not finite.`
+- `Face <face> of a polyhedron needs 3 corners or more, but it has <count>.`
+- `The corners of a polyhedron all lie at the origin.`
+- `A surface of <columns> columns and <rows> rows takes <count> points, but it has <count>.`
+- `A point of a surface is not finite.`
+- `A parametric surface needs 1 or more columns and rows, and at most 16777216 points.`
+- `A <shape> needs one outline or more.`
+- `Each outline of a <shape> needs 3 points or more, but one has <count>.`
+- `An outline of a <shape> holds a point that is not finite.`
+- `The outlines of a shape enclose no area.`
+- `The bevel of an extrusion takes a thickness and a size that are finite numbers of 0 or more.`
+- `A lathe needs 2 points or more in its outline, but it has <count>.`
+- `A point of the outline of a lathe must be finite, at a distance of 0 or more from the axis.`
+- `A loft needs 2 profiles or more, but it has <count>.`
+- `Every profile of a loft needs the same count of 3 points or more, but one has <count> against <count>.`
+- `A point of a profile of a loft is not finite.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local primitives = graphics3d.primitives
+
+local crate = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(1, 0.6, 1), radius = 0.05}))
+local track = m.spline3d({{0, 0, 0}, {4, 1, -4}, {8, 0, 0}})
+local rail = graphics3d.newMesh(primitives.tube(track, {radius = 0.04, tubularSegments = 128}))
+local vase = graphics3d.newMesh(primitives.lathe({m.vec2(0, 0), m.vec2(0.3, 0.05), m.vec2(0.2, 0.5), m.vec2(0.25, 0.8)}, {capped = true}))
+local wave = graphics3d.newMesh(primitives.parametric(function(uvs, positions)
+    for point = 0, #uvs // 2 - 1 do
+        local u, v = uvs[point * 2 + 1], uvs[point * 2 + 2]
+        positions[point * 3 + 1] = u * 4
+        positions[point * 3 + 2] = math.sin(u * 2 * math.pi) * 0.2
+        positions[point * 3 + 3] = -v * 4
+    end
+end, {columns = 64, rows = 64}))
+```
+
+### graphics3d.primitives.edges(data, thresholdAngle)
+
+Returns the edges of the [`MeshData3D`](#meshdata3d) between faces that turn by more than `thresholdAngle` radians, `math.rad(1)` by default, and the edges that only one face holds, as a list of `Vec3` with the two ends of each edge one after another, which lines draw. Faces meet where their corners share a position. An angle outside 0 to pi raises `The threshold angle of the edges of a mesh must be an angle from 0 to pi radians.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local outline = graphics3d.primitives.edges(graphics3d.primitives.box(), math.rad(30))
+print(#outline // 2 .. ' edges')
+```
+
+### graphics3d.primitives.wireframe(data)
+
+Returns every edge of the triangles of the [`MeshData3D`](#meshdata3d) once, as a list of `Vec3` with the two ends of each edge one after another.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local lines = graphics3d.primitives.wireframe(graphics3d.primitives.icosphere({subdivisions = 1}))
+```
+
+## Mesh tools
+
+The table `graphics3d.meshTools` holds the tools that work on meshes of the CPU, as the [meshes guide](../3d/meshes.md#mesh-tools) explains. Each tool reads the [`MeshData3D`](#meshdata3d) values it takes and returns new data, and only `sculpt` and `undo` change the data they take. Every tool checks its meshes as [`graphics3d.newMeshData`](#graphics3dnewmeshdataoptions) does, and a table of options is optional. An unknown option raises `Unknown option "<key>".`
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `meshTools.merge(meshes, transforms)` | `MeshData3D` | Joins the list `meshes`, each placed by the `Mat4` at its place in the optional list `transforms`, or as it is past the list. The joined mesh has every attribute that one of them has, with a normal along `+y`, a tangent along `+x`, texture coordinates of 0 and white for the vertices of the meshes that lack one, and keeps the submeshes of each mesh, whose material slots follow the slots of the meshes before it. The levels of detail and the morph targets stay behind. |
+| `meshTools.weld(data, options)` | `MeshData3D` | Joins the vertices whose positions lie within `tolerance` meters, `0.0001`, and whose other attributes differ by at most `attributeTolerance`, `0.0001`, so a seam of texture coordinates stays apart. The joined vertex keeps the attributes of the first. |
+| `meshTools.deindex(data)` | `MeshData3D` | Gives every corner of the triangles a vertex of its own. |
+| `meshTools.reindex(data)` | `MeshData3D` | Shares one vertex among the corners whose attributes are the same, in the order the corners first name them. |
+| `meshTools.splitSubmeshes(data)` | list of `MeshData3D` | A mesh of each submesh, with the vertices it names and its material slot. |
+| `meshTools.stripToList(indices)` | list of integers | Turns the indices of a strip of triangles, counted from 1, into a list of triangles that all face the way the first one does, without the triangles that repeat a vertex. |
+| `meshTools.interleave(data, attributes)` | table | The values of the list of attribute names, such as `{'position', 'normal', 'uv0'}`, interleaved in their order: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset of each attribute, as the key `vertices` of `graphics3d.newMesh` takes them. |
+| `meshTools.simplify(data, options)` | `MeshData3D` and a number | Takes out triangles down to the share `ratio` of them, `0.5`, unless that moves the surface farther than `maxError`, `0.01`, a share of the size of the mesh, or meters with `absoluteError`, `false`, and keeps the edges that only one triangle holds in place with `lockBorder`, `false`. The number is the error it reached. |
+| `meshTools.generateLods(data, options)` | `MeshData3D` | The mesh with `levels` levels of detail, `3`, from 1 to 8, over its own indices, each with the share `ratio`, `0.5`, of the triangles of the level before within `maxError`, `0.05`, the first drawing below the share `screenSize`, `0.5`, of the height of the view and each next one below half the share of the one before, with `lockBorder`, `false`. It stops at the first level that cannot get simpler, so a mesh whose triangles keep corners of their own, such as an icosphere, joins them with `weld` first. |
+| `meshTools.optimize(data)` | `MeshData3D` | Orders the triangles of each submesh for the cache of vertices of the GPU and against overdraw, and the vertices in the order the triangles first name them. |
+| `meshTools.buildMeshlets(data, options)` | table | The triangles split into meshlets, as [its section](#graphics3dmeshtoolsbuildmeshletsdata-options) describes. |
+| `meshTools.subdivide(data, options)` | `MeshData3D` | Smooths the mesh `iterations` times, `1`, from 1 to 6, by the `scheme` `'loop'`, the default, which splits each triangle into four, or `'catmullClark'`, which splits each triangle into three quads of two triangles. The edges that only one triangle holds stay on their curve, a seam of vertices at one position stays closed, and the normals and tangents come again from the smooth positions. |
+| `meshTools.tessellate(data, maxEdgeLength)` | `MeshData3D` | Splits the edges longer than `maxEdgeLength` meters at their middles until none is longer, and the triangles around them with them, so no crack opens. |
+| `meshTools.samplePoints(data, options)` | list of tables | Places `count` points, `100`, on the surface, the same points for the same `seed`, `1`, each on a triangle by the share of its area, times the mean of the `weights` of its corners when the list of one weight for each vertex is there. Each point is a table of its `position`, `normal`, `uv` and `triangle`, counted from 1. |
+| `meshTools.convexHull(points)` | `MeshData3D` | The smallest convex solid around a list of `Vec3` points, with flat faces that face out. |
+| `meshTools.bend(data, curve, options)` | `MeshData3D` | Lays the length of the mesh along `-z` onto the [`Spline3D`](math.md#spline3d) `curve` from `offset` meters along it, `0`, with `x` along the binormal and `y` along the normal of the frames of the curve, or over the whole curve with `stretch`, `false`. |
+| `meshTools.sculpt(data, stroke)` | `SculptUndo3D` | Moves the vertices under a brush, as [its section](#graphics3dmeshtoolssculptdata-stroke) describes. |
+| `meshTools.undo(data, undo)` | nothing | Puts back what the `SculptUndo3D` `undo` of the data changed. |
+| `meshTools.pose(data, morphWeights, palette)` | `MeshData3D` | The mesh in the pose of the optional list of the weights of its morph targets, one for each target, and of the optional list of the `Mat4` of the palette of its skin, one for each joint, without morph targets and skin, as picking, bakes and exports need. |
+| `meshTools.unwrap(data, options)` | `MeshData3D` | The mesh with the texture coordinates of a lightmap in `uv1`: charts of its triangles packed into one square image of `resolution` texels on a side, `1024`, from 64 to 8192, with `padding` texels around each, `2`, from 0 to 64. |
+| `meshTools.byteSize(data)` | table | `cpu`, the bytes that the data holds on the CPU, and `gpu`, the bytes that its buffers take on the GPU, with indices of 16 bits where every vertex fits in them. |
+
+The tools `mergeAsync`, `weldAsync`, `simplifyAsync`, `generateLodsAsync`, `optimizeAsync`, `subdivideAsync`, `tessellateAsync`, `convexHullAsync`, `bendAsync` and `unwrapAsync` take the arguments of the tool of the same name, work on a copy of the data on the job system and return a promise of the new `MeshData3D`, which rejects with the sentence of the error. The promise of `simplifyAsync` resolves with the data alone.
+
+A value that a check refuses raises its sentence:
+
+- `The <tool> would make <count> vertices, past the most of 16777216 that a mesh tool makes.`
+- `The submeshes of a mesh overlap, so its triangles cannot be reordered. Give each submesh and level of detail a range of indices of its own.`
+- `Merging needs one mesh or more.`
+- `Merging takes at most one transform for each mesh, but it has <count> transforms for <count> meshes.`
+- `Merging needs every mesh to have joints and weights, or none of them, since a skin cannot join a mesh without one.`
+- `The tolerance of a weld must be a finite number of 0 or more.`
+- `The attribute tolerance of a weld must be a finite number of 0 or more.`
+- `The indices of a strip count the vertices from 1.`
+- `A strip of triangles needs 3 indices or more, but it has <count>.`
+- `Interleaving needs one attribute or more.`
+- `The mesh has no attribute "<name>" to interleave.`
+- `The attribute "<name>" is named twice to interleave.`
+- `The ratio of a simplification must be from 0 to 1.`
+- `The error of a simplification must be a finite number of 0 or more.`
+- `The simplification left no triangles. Ask for a larger ratio.`
+- `A mesh takes 1 to 8 levels of detail, but <count> were asked for.`
+- `The ratio of the levels of detail must lie between 0 and 1.`
+- `The screen size of the first level of detail must lie between 0 and 1.`
+- `The error of the levels of detail must be a finite number of 0 or more.`
+- `Subdivision takes 1 to 6 iterations, but <count> were asked for.`
+- `The longest edge of a tessellation must be a finite number above 0.`
+- `Sampling takes at most 16777216 points, but <count> were asked for.`
+- `Sampling takes one weight for each of the <count> vertices, but it has <count>.`
+- `The weights of sampling must be finite numbers of 0 or more.`
+- `Sampling needs a surface with area and weight to place points on.`
+- `A convex hull needs 4 points or more that do not lie on one plane, but it has <count>.`
+- `The points of a convex hull must be finite.`
+- `The points of a convex hull lie on one plane, so they wrap no solid.`
+- `The offset of a bend must be finite.`
+- `Posing takes one weight for each of the <count> morph targets, but it has <count>.`
+- `Posing takes a palette only for a mesh with joints and weights.`
+- `Vertex <vertex> of the mesh names a joint past the <count> matrices of the palette.`
+- `The resolution of a lightmap must be from 64 to 8192, but it is <resolution>.`
+- `The padding of a lightmap must be from 0 to 64, but it is <padding>.`
+- `The mesh cannot be unwrapped, since its triangles or indices are damaged.`
+- `The charts of the mesh do not fit one lightmap of <resolution> texels. Ask for a larger resolution or less padding.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+local rock = tools.subdivide(graphics3d.primitives.icosphere({subdivisions = 1}), {iterations = 2})
+local simpler, reached = tools.simplify(rock, {ratio = 0.25})
+
+async.spawn(function()
+    local detailed = tools.generateLodsAsync(rock, {levels = 3}):await()
+    local mesh = graphics3d.newMesh(detailed)
+end)
+```
+
+### graphics3d.meshTools.buildMeshlets(data, options)
+
+Splits the triangles of the [`MeshData3D`](#meshdata3d) into meshlets, small clusters that mesh shaders and the culling of clusters take, and returns a table of `meshlets`, `vertices` and `triangles`. The offsets and the vertices count from 0, so the bytes reach buffers of the GPU as they are.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxVertices` | integer | `64` | The most vertices of a meshlet, from 4 to 256. |
+| `maxTriangles` | integer | `124` | The most triangles of a meshlet, from 1 to 512. |
+| `coneWeight` | number | `0.25` | How much the split favors meshlets whose triangles face one way, which culls them better, from 0 to 1. |
+
+The list `meshlets` holds a table for each meshlet with `vertexOffset` and `vertexCount`, its range of `vertices`, `triangleOffset` and `triangleCount`, its range of `triangles`, `bounds`, the `Sphere` around it, `coneAxis`, the `Vec3` that its triangles face around, and `coneCutoff`, the cosine of the angle past which a view along the axis sees none of them. The string `vertices` holds the vertices of the mesh that each meshlet names, as integers of 32 bits, and the string `triangles` holds three bytes for each triangle, each the place of a corner among the vertices of its meshlet. Counts out of range raise `A meshlet takes 4 to 256 vertices and 1 to 512 triangles, but <count> vertices and <count> triangles were asked for.`, and a cone weight out of range raises `The cone weight of meshlets must be from 0 to 1.`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local clusters = graphics3d.meshTools.buildMeshlets(graphics3d.primitives.teapot(), {maxVertices = 64, maxTriangles = 124})
+print(#clusters.meshlets, #clusters.triangles // 3)
+```
+
+### graphics3d.meshTools.sculpt(data, stroke)
+
+Moves the vertices of the [`MeshData3D`](#meshdata3d) under the brush of the table `stroke` and the normals around them, and returns a `SculptUndo3D`, whose property `vertexCount` reads the count of the vertices the stroke moved, and which `meshTools.undo` takes to put them back. An unknown key raises `Unknown option "<key>".`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `brush` | string | `'pull'` | `'pull'` pulls the vertices along the direction, `'smooth'` smooths them toward their neighbors, `'flatten'` flattens them onto the plane under the brush, `'inflate'` swells them along their normals and `'pinch'` pinches them toward the center. |
+| `center` | `Vec3` | `(0, 0, 0)` | The center of the brush, in meters. |
+| `radius` | number | `0.5` | The radius of the brush in meters. |
+| `strength` | number | `0.1` | The meters that a vertex at the center travels. |
+| `direction` | `Vec3` or `nil` | `nil` | The direction of a pull, or the mean normal under the brush without one. |
+
+A center that is not finite raises `The center of a stroke must be finite.`, a radius or a strength that is not above 0 raises `The radius and the strength of a stroke must be finite numbers above 0.`, a direction without length raises `The direction of a stroke must be finite and longer than 0.`, and the undo of another mesh raises `The undo of a stroke belongs to another mesh, so it cannot put that mesh back.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+local tools = graphics3d.meshTools
+
+local clay = graphics3d.primitives.icosphere({subdivisions = 5})
+local undo = tools.sculpt(clay, {brush = 'pull', center = m.vec3(0, 0.5, 0), radius = 0.3, strength = 0.1, direction = m.vec3(0, 1, 0)})
+print(undo.vertexCount)
+tools.undo(clay, undo)
+```
+
+## SculptUndo3D
+
+What a stroke of `meshTools.sculpt` changed in one [`MeshData3D`](#meshdata3d), which `meshTools.undo` takes to put the vertices back. Its read-only property `vertexCount` reads the count of the vertices the stroke moved.
+
+```lua
+local undo = tools.sculpt(clay, {brush = 'inflate', center = m.vec3(0, 0, 0.5), radius = 0.2})
+if undo.vertexCount > 0 then
+    tools.undo(clay, undo)
+end
+```
+
 ## Material3D
 
 How a surface of a mesh draws. Every handle of one material is the same material, so a change through one handle shows through every instance that draws with it from the next frame, and `==` is `true` for two handles of one material. Its properties read and write:
@@ -426,7 +1103,7 @@ print(leaves.alphaCutoff) -- 0.5
 
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, and `lightCount`, the count of its lights, read.
+What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, and `occluderCount`, the count of its occluders, read.
 
 ### graphics3d.newRenderWorld()
 
@@ -441,7 +1118,7 @@ print(world.size, world.lightCount) -- 0 0
 
 ### world:add(options)
 
-Adds a [`MeshInstance3D`](#meshinstance3d) and returns it. The table `options` takes every property of an instance, and `mesh` and `materials` are required. An unknown key raises `Unknown option "<key>".`, a missing mesh raises `A mesh instance needs a mesh.`, an empty list of materials raises `A mesh instance needs at least one material.`, an item that is not a material raises `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".`, and a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`
+Adds a [`MeshInstance3D`](#meshinstance3d) and returns it. The table `options` takes every property of an instance, and `mesh` and `materials` are required. An unknown key raises `Unknown option "<key>".`, a missing mesh raises `A mesh instance needs a mesh.`, an empty list of materials raises `A mesh instance needs at least one material.`, an item that is not a material raises `The item <item> of "materials" is not a material. Make materials with "graphics3d.newMaterial".`, a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`, draw distances out of order raise `The draw distances of a mesh instance must be numbers of 0 or more, the least finite and at most the most.`, and a bias that is not above 0 raises `The bias of the levels of detail of a mesh instance must be a finite number above 0.`
 
 ```lua
 local m = require('haylen.math')
@@ -474,6 +1151,26 @@ Moves an instance of the world to the `Mat4` `transform` without motion, as a ju
 
 ```lua
 world:teleport(player, m.compose({0, 0, 40}))
+```
+
+### world:raycast(ray, options)
+
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, as [picking](../3d/render-worlds.md#picking) explains. The instances of meshes that are not pickable stay out.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `layers` | integer | `0xFFFFFFFF` | The layers whose instances the ray reaches, those that share a bit with the `layers` of the instance. |
+| `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`. |
+
+The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local input = require('haylen.input')
+
+local hit = world:raycast(camera:ray(input.mousePosition()), {layers = 1})
+if hit then
+    hit.instance.tint = {r = 1, g = 0.8, b = 0.3, a = 1}
+end
 ```
 
 ### world:contains(instance)
@@ -554,9 +1251,38 @@ local sun = first:addLight()
 print(first:containsLight(sun), second:containsLight(sun)) -- true false
 ```
 
+### world:addOccluder(options)
+
+Adds an [`OccluderInstance3D`](#occluderinstance3d), a rectangle that hides from the cameras the instances wholly behind it, as the [render worlds guide](../3d/render-worlds.md#occluders) explains, and returns it. The table `options` takes `transform`, `size` and `layers`, the properties of an occluder with their checks. An unknown key raises `Unknown option "<key>".`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local world = graphics3d.newRenderWorld()
+local wall = world:addOccluder({transform = m.compose({0, 2, -10}), size = m.vec2(20, 4)})
+```
+
+### world:removeOccluder(occluder)
+
+Removes an occluder of the world. The occluder then reads `valid` as `false`, and its other properties raise `The occluder is not in this render world, since it was removed or belongs to another world.` An occluder of another world raises `This occluder belongs to another render world.`
+
+```lua
+world:removeOccluder(wall)
+print(wall.valid) -- false
+```
+
+### world:containsOccluder(occluder)
+
+Returns whether the occluder is in this world.
+
+```lua
+print(world:containsOccluder(wall))
+```
+
 ## MeshInstance3D
 
-A mesh placed in a render world, which keeps its world alive. Its properties read and write the world, and `bounds` and `valid` only read:
+A mesh placed in a render world, which keeps its world alive. Its properties read and write the world, and `bounds`, `lodLevel` and `valid` only read:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -567,6 +1293,10 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
 | `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, which a blended material never does. |
 | `visible` | boolean | `true` | Whether it draws. |
+| `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
+| `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |
+| `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/render-worlds.md#draw-distances-and-levels-of-detail) explains. |
+| `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
 | `bounds` | `Sphere` | | The sphere around it in the world, which culling reads. |
 | `valid` | boolean | | Whether it is still in its world. |
 
@@ -622,6 +1352,26 @@ local world = graphics3d.newRenderWorld()
 local torch = world:addLight({type = 'spot', intensity = 200, position = m.vec3(0, 1.6, 0), direction = m.vec3(0, 0, -1), range = 15, innerConeAngle = 0.2, outerConeAngle = 0.35})
 torch.position = m.vec3(2, 1.6, 0)
 torch.visible = false
+```
+
+## OccluderInstance3D
+
+An occluder of a render world, which keeps its world alive. Its properties read and write the world, and `valid` only reads:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `transform` | `Mat4` | identity | The world matrix of the plane of `x` and `y` that the rectangle lies on, centered on its origin. A matrix that is not finite raises `The transform of an occluder must hold finite numbers.` |
+| `size` | `Vec2` | `(1, 1)` | The width along `x` and the height along `y` of the rectangle in meters, before the transform scales it. A side that is not a finite number above 0 raises `The size of an occluder must have finite sides above 0.` |
+| `layers` | integer | all | The layers of the cameras that it hides instances from, as bits that it shares with the `layers` of a camera. |
+| `valid` | boolean | | Whether it is still in its world. |
+
+Two handles of one occluder of one world are `==`.
+
+```lua
+local m = require('haylen.math')
+
+wall.size = m.vec2(12, 4)
+wall.transform = m.compose({0, 2, -14})
 ```
 
 ## Views
@@ -882,11 +1632,11 @@ camera.antialiasing = 'sharp'
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'`, `'lensFlares'` and `'lightShafts'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
 
 ### graphics3d.addPostEffect(name, effect, options)
 
-Offers the effect, a `Bloom3D`, a `LensFlares3D` or a `LightShafts3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D` or a `RadialBlur3D`, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -998,6 +1748,143 @@ local graphics3d = require('haylen.graphics3d')
 local golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
 graphics3d.addPostEffect('goldenShafts', golden, {owner = self})
 camera.postEffects = {'goldenShafts'}
+```
+
+## Lens3D
+
+A lens with options of its own, the marks that a real lens and film leave on the image, in one pass: the bend of the lens, the split of the colors toward the edges, a sharpening of edges, the darkened corners of a vignette and the grain of film, as the [rendering guide](../3d/rendering.md#lens) explains. The built-in `'lens'` changes nothing until the app gives it options. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `chromaticAberration` | number | `0` | The split of the colors at the corners, as a share of half the height of the image, from 0 to 0.1. |
+| `distortion` | number | `0` | The bend of the lens, from -0.9, which bulges the image out, to 0.9, which pinches it in, while the image scales to fill the view again. |
+| `sharpen` | number | `0` | The share of sharpening of edges, from 0 to 1. |
+| `vignette` | number | `0` | How much the vignette darkens the corners, from 0 to 1. |
+| `vignetteSmoothness` | number | `0.5` | The share of the way from the middle of each edge that the vignette fades over, above 0 and at most 1. |
+| `vignetteRoundness` | number | `0` | How round the vignette is, from the shape of the image at 0 to a circle at 1. |
+| `grain` | number | `0` | The strength of the grain of film, from 0 to 1, which changes in every frame and holds still while the system asks for reduced motion. |
+| `grainSize` | number | `1.5` | The size of a grain in pixels, 1 or more. |
+
+A value that a check refuses raises its sentence:
+
+- `Every option of a lens must be a finite number.`
+- `The chromatic aberration of a lens must be a share from 0 to 0.1 of half the height of the image.`
+- `The distortion of a lens must be from -0.9 to 0.9.`
+- `The sharpening, the vignette, the roundness of the vignette and the grain of a lens must be shares from 0 to 1.`
+- `The smoothness of the vignette of a lens must be a share above 0 and of at most 1.`
+- `The grain size of a lens must be 1 pixel or more.`
+
+### graphics3d.newLens(options)
+
+Returns a new `Lens3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local film = graphics3d.newLens({chromaticAberration = 0.01, vignette = 0.4, vignetteRoundness = 1, grain = 0.15})
+graphics3d.addPostEffect('film', film, {owner = self})
+camera.postEffects = {'bloom', 'film'}
+```
+
+## DepthOfField3D
+
+A depth of field with options of its own, which keeps sharp what lies in focus and blurs what lies in front of it and behind it into the discs of light, or the shapes of the blades of an aperture, that a lens draws from bright points out of focus, as the [rendering guide](../3d/rendering.md#depth-of-field) explains. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'distance'` | What decides the blur: `'distance'`, the distances below, `'physical'`, the lens, aperture and sensor of the `physical` camera of the view, focused at `focusDistance`, or `'tiltShift'`, a band across the image. |
+| `focusDistance` | number | `10` | The distance in meters that lies in focus, above 0. |
+| `focusRange` | number | `1` | The half width in meters of the band around the focus distance that stays sharp, 0 or more. |
+| `nearTransition` | number | `2` | The meters in front of the sharp band over which the blur grows to its most, above 0. |
+| `farTransition` | number | `10` | The meters behind the sharp band over which the blur grows to its most, above 0. |
+| `maxBlur` | number | `0.01` | The most blur as a share of the height of the image, from 0 to 0.05. |
+| `blades` | integer | `0` | The blades of the aperture, `0` for a round one or from 3 to 16. |
+| `bandCenter` | number | `0.5` | The middle of the sharp band of `'tiltShift'`, as a share of the height of the image from the top. |
+| `bandWidth` | number | `0.1` | The half width of the sharp band of `'tiltShift'`, as a share of the height of the image. |
+| `bandTransition` | number | `0.2` | The share of the height of the image over which the blur of `'tiltShift'` grows away from the band, above 0 and at most 1. |
+
+A value that a check refuses raises its sentence:
+
+- `The focus distance and the transitions of a depth of field must be finite numbers of meters above 0.`
+- `The focus range of a depth of field must be a finite number of meters of at least 0.`
+- `The most blur of a depth of field must be a share from 0 to 0.05 of the height of the image.`
+- `The blades of a depth of field must be 0 for a round aperture or from 3 to 16.`
+- `The band center and width of a depth of field must be shares from 0 to 1 of the height of the image, and its transition a share above 0 and of at most 1.`
+
+The mode `'physical'` draws only through a camera with `physical` settings, and a view of a camera without them fails with `A depth of field of the mode "physical" draws only through a camera with "physical" settings.` On a device that draws or filters no images of half floats, `support()` answers `'unsupported'` and views show their light sharp.
+
+### graphics3d.newDepthOfField(options)
+
+Returns a new `DepthOfField3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local portrait = graphics3d.newDepthOfField({focusDistance = 2.5, focusRange = 0.2, maxBlur = 0.02, blades = 6})
+graphics3d.addPostEffect('portrait', portrait, {owner = self})
+camera.postEffects = {'portrait', 'bloom'}
+portrait.focusDistance = (subject.worldPosition - camera.position):length()
+```
+
+## MotionBlur3D
+
+A motion blur with options of its own, which spreads each pixel along the motion of what it shows since the frame before, so each object blurs by its own speed and the turn of the camera blurs the whole view, as the [rendering guide](../3d/rendering.md#motion-blur) explains. While the system asks for reduced motion, views show their light without it. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `intensity` | number | `0.5` | The share of the motion of a frame that the shutter keeps open, from 0 to 1. |
+| `maxLength` | number | `0.05` | The most that a pixel blurs over, as a share of the height of the image, from 0 to 0.25. |
+| `samples` | integer | `12` | The lookups along the motion, from 4 to 32. |
+
+A value that a check refuses raises its sentence:
+
+- `The intensity of a motion blur must be a share from 0 to 1 of the motion of a frame.`
+- `The most length of a motion blur must be a share from 0 to 0.25 of the height of the image.`
+- `The samples of a motion blur must be from 4 to 32.`
+
+### graphics3d.newMotionBlur(options)
+
+Returns a new `MotionBlur3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local shutter = graphics3d.newMotionBlur({intensity = 0.8, samples = 16})
+graphics3d.addPostEffect('shutter', shutter, {owner = self})
+camera.postEffects = {'shutter', 'bloom'}
+```
+
+## RadialBlur3D
+
+A radial blur with options of its own, which spins the image around a center or zooms it toward that center, as a camera that turns or rushes forward while its shutter is open does, such as for a boost of speed or a hit, as the [rendering guide](../3d/rendering.md#radial-blur) explains. While the system asks for reduced motion, views show their light without it. Its properties read and write, and each takes the check of the options:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | string | `'zoom'` | `'zoom'` blurs toward the center, and `'spin'` blurs around it. |
+| `strength` | number | `0.1` | The share of the way to the center that `'zoom'` blurs over, from 0 to 0.5, or the angle in radians that `'spin'` blurs over, from 0 to 1. |
+| `center` | `Vec2` | `(0.5, 0.5)` | The center as a share of the size of the image from its top-left corner. |
+| `samples` | integer | `12` | The lookups along the blur, from 4 to 32. |
+
+A value that a check refuses raises its sentence:
+
+- `The strength of a radial blur that spins must be an angle from 0 to 1 radian.`
+- `The strength of a radial blur that zooms must be a share from 0 to 0.5 of the way to its center.`
+- `The center of a radial blur must be finite.`
+- `The samples of a radial blur must be from 4 to 32.`
+
+### graphics3d.newRadialBlur(options)
+
+Returns a new `RadialBlur3D`, whose options are its properties. An unknown option raises `Unknown option "<key>".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local boost = graphics3d.newRadialBlur({mode = 'zoom', strength = 0})
+graphics3d.addPostEffect('boost', boost, {owner = self})
+camera.postEffects = {'boost'}
+
+-- In the update of the scene, the blur grows with the speed of the car.
+boost.strength = math.min(car.speed * 0.004, 0.2)
 ```
 
 ## AmbientOcclusion3D

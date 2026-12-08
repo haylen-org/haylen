@@ -1,0 +1,154 @@
+#include "3d/graphics/MeshData3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include "3d/graphics/Mesh3DBinding.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/math/Math.hpp"
+
+namespace haylen::lua::graphics3d {
+
+using haylen::graphics3d::MeshData3D;
+
+int MeshData3DBinding::create(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua::Table::checkFields(L, 1, {Mesh3DBinding::kAttributeFields, Mesh3DBinding::kDataFields});
+    MeshData3D data = Mesh3DBinding::readData(L, 1);
+    lua::Userdata::emplace<MeshData3D>(L, std::move(data));
+    return 1;
+}
+
+int MeshData3DBinding::copy(lua_State* L) {
+    MeshData3D data = lua::Userdata::check<MeshData3D>(L, 1);
+    lua::Userdata::emplace<MeshData3D>(L, std::move(data));
+    return 1;
+}
+
+// Pushes the values of one attribute as a list of vectors or colors, one for each vertex, or nil for an attribute the data does not have.
+int MeshData3DBinding::attribute(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const auto semantic = lua::Stack::read<MeshData3D::Semantic>(L, 2);
+    if (!data.has(semantic)) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    switch (semantic) {
+    case MeshData3D::Semantic::Position:
+        lua::Stack::push(L, data.positions);
+        break;
+    case MeshData3D::Semantic::Normal:
+        lua::Stack::push(L, data.normals);
+        break;
+    case MeshData3D::Semantic::Tangent:
+        lua::Stack::push(L, data.tangents);
+        break;
+    case MeshData3D::Semantic::Uv0:
+        lua::Stack::push(L, data.uv0);
+        break;
+    case MeshData3D::Semantic::Uv1:
+        lua::Stack::push(L, data.uv1);
+        break;
+    case MeshData3D::Semantic::Color:
+        lua::Stack::push(L, data.colors);
+        break;
+    case MeshData3D::Semantic::Weights:
+        lua::Stack::push(L, data.weights);
+        break;
+    case MeshData3D::Semantic::Joints:
+        lua_createtable(L, static_cast<int>(data.joints.size()), 0);
+        for (std::size_t vertex = 0; vertex < data.joints.size(); ++vertex) {
+            lua_createtable(L, 4, 0);
+            for (std::size_t joint = 0; joint < 4; ++joint) {
+                lua_pushinteger(L, data.joints[vertex][joint]);
+                lua_rawseti(L, -2, static_cast<lua_Integer>(joint + 1));
+            }
+            lua_rawseti(L, -2, static_cast<lua_Integer>(vertex + 1));
+        }
+        break;
+    }
+    return 1;
+}
+
+// The corners of the triangles, counting the vertices from 1.
+int MeshData3DBinding::indices(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    const std::size_t count = data.getIndexCount();
+    lua_createtable(L, static_cast<int>(count), 0);
+    for (std::size_t corner = 0; corner < count; ++corner) {
+        lua_pushinteger(L, static_cast<lua_Integer>(data.getCorner(corner)) + 1);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(corner + 1));
+    }
+    return 1;
+}
+
+int MeshData3DBinding::has(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    lua_pushboolean(L, data.has(lua::Stack::read<MeshData3D::Semantic>(L, 2)) ? 1 : 0);
+    return 1;
+}
+
+int MeshData3DBinding::submeshes(lua_State* L) {
+    Mesh3DBinding::pushSubmeshes(L, lua::Userdata::check<MeshData3D>(L, 1).getSubmeshes());
+    return 1;
+}
+
+int MeshData3DBinding::lods(lua_State* L) {
+    const MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    lua_createtable(L, static_cast<int>(data.lods.size()), 0);
+    for (std::size_t level = 0; level < data.lods.size(); ++level) {
+        lua_createtable(L, 0, 2);
+        lua::Stack::push(L, data.lods[level].screenSize);
+        lua_setfield(L, -2, "screenSize");
+        Mesh3DBinding::pushSubmeshes(L, data.lods[level].submeshes);
+        lua_setfield(L, -2, "submeshes");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(level + 1));
+    }
+    return 1;
+}
+
+int MeshData3DBinding::box(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<MeshData3D>(L, 1).box);
+    return 1;
+}
+
+int MeshData3DBinding::sphere(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<MeshData3D>(L, 1).sphere);
+    return 1;
+}
+
+int MeshData3DBinding::morphTargetCount(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<MeshData3D>(L, 1).morphTargets.size()));
+    return 1;
+}
+
+int MeshData3DBinding::generateNormals(lua_State* L) {
+    MeshData3D& data = lua::Userdata::check<MeshData3D>(L, 1);
+    data.generateNormals(static_cast<float>(luaL_optnumber(L, 2, haylen::math::Math::kPi)));
+    return 0;
+}
+
+int MeshData3DBinding::generateTangents(lua_State* L) {
+    lua::Userdata::check<MeshData3D>(L, 1).generateTangents();
+    return 0;
+}
+
+int MeshData3DBinding::removeDegenerateTriangles(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<MeshData3D>(L, 1).removeDegenerateTriangles()));
+    return 1;
+}
+
+int MeshData3DBinding::recomputeBounds(lua_State* L) {
+    lua::Userdata::check<MeshData3D>(L, 1).recomputeBounds();
+    return 0;
+}
+
+void MeshData3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<MeshData3D>(L).property("vertexCount", &lua::Binding::method<&MeshData3D::getVertexCount>).property("indexCount", &lua::Binding::method<&MeshData3D::getIndexCount>).property("morphTargetCount", &lua::Binding::native<&morphTargetCount>).property("submeshes", &lua::Binding::native<&submeshes>).property("lods", &lua::Binding::native<&lods>).property("box", &lua::Binding::native<&box>).property("sphere", &lua::Binding::native<&sphere>).function("copy", &lua::Binding::native<&copy>).function("attribute", &lua::Binding::native<&attribute>).function("indices", &lua::Binding::native<&indices>).function("has", &lua::Binding::native<&has>).function("generateNormals", &lua::Binding::native<&generateNormals>).function("generateTangents", &lua::Binding::native<&generateTangents>).function("removeDegenerateTriangles", &lua::Binding::native<&removeDegenerateTriangles>).function("recomputeBounds", &lua::Binding::native<&recomputeBounds>).install();
+}
+
+} // namespace haylen::lua::graphics3d

@@ -4,6 +4,7 @@
 
 #include "3d/graphics/AmbientOcclusion3DBinding.hpp"
 #include "3d/graphics/Bloom3DBinding.hpp"
+#include "3d/graphics/CameraEffects3DBinding.hpp"
 #include "3d/graphics/ContactShadows3DBinding.hpp"
 #include "3d/graphics/Fxaa3DBinding.hpp"
 #include "3d/graphics/LensFlares3DBinding.hpp"
@@ -68,6 +69,22 @@ std::shared_ptr<haylen::graphics3d::PostEffect3D> ViewEffect3DBinding::checkPost
 
     if (lua::Userdata::test<haylen::graphics3d::LightShafts3D>(L, index) != nullptr) {
         return lua::Userdata::checkShared<haylen::graphics3d::LightShafts3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::DepthOfField3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::DepthOfField3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::Lens3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::Lens3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::MotionBlur3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::MotionBlur3D>(L, index);
+    }
+
+    if (lua::Userdata::test<haylen::graphics3d::RadialBlur3D>(L, index) != nullptr) {
+        return lua::Userdata::checkShared<haylen::graphics3d::RadialBlur3D>(L, index);
     }
 
     luaL_typeerror(L, index, "an effect of the lens of 3D views");
