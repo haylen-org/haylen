@@ -6,6 +6,7 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local LightingTest = require('categories.lighting.lighting-test')
+local Results = require('harness.results')
 local Town = require('categories.lighting.town')
 
 local DayNight = haylen.class('DayNight', LightingTest)
@@ -32,6 +33,11 @@ DayNight.keys = {
 
 DayNight.horizon = -110
 DayNight.ground = 250
+-- The sun and the moon rise from behind the hills at `arcBase` and climb up to `rise` above it, no higher than keeps their halo of the size `halo` at least `skyMargin` under the top of the play area.
+DayNight.arcBase = DayNight.horizon + 80
+DayNight.rise = 520
+DayNight.halo = 400
+DayNight.skyMargin = 16
 -- The houses of the village, mirrored and scaled so no two neighbors look alike, and the trees between them on the slope behind.
 DayNight.houses = {
     {name = 'cottage', x = -1130, scale = 0.54, flip = true}, {name = 'stone-house', x = -690, scale = 0.64}, {name = 'cottage', x = -215, scale = 0.6},
@@ -54,6 +60,7 @@ function DayNight:init(entry)
     self.glow = 0
     self.colors = DayNight.colorsAt(self.hour)
     self.ambientLight = self.colors.ambient
+    self.results = Results(entry.code)
     self.sun = lighting2d.newLight({type = 'directional', color = '#FFFFF0D0'})
     self.lamps = {}
     for index = 1, #DayNight.lampPosts do
@@ -159,10 +166,26 @@ function DayNight:drawSky()
     if arc <= 0 or arc >= 1 then
         body, place = 'moon', ((self.hour + 6) % 24) / 12
     end
-    local x, y = -950 + place * 1900, DayNight.horizon + 80 - math.sin(place * math.pi) * 520
+    local sky = graphics2d.canvasBounds()
+    local x, y = DayNight.arcPoint(place, sky)
     local halo = body == 'sun' and '#90FFE08A' or '#60C8D8FF'
-    graphics2d.draw(graphics2d.lightTexture(), x, y, {width = 520, height = 520, color = halo, blend = 'additive', layer = -17, unshaded = true})
+    graphics2d.draw(graphics2d.lightTexture(), x, y, {width = DayNight.halo, height = DayNight.halo, color = halo, blend = 'additive', layer = -17, unshaded = true})
     self.town:piece(body, x, y, 0.55, {layer = -16, unshaded = true})
+    self:checkSky(sky)
+end
+
+-- Returns where the sun or the moon stands at `place`, from 0 as it rises to 1 as it sets, on an arc whose top keeps its halo inside `sky`, the world that the play area shows.
+function DayNight.arcPoint(place, sky)
+    local rise = math.min(DayNight.rise, DayNight.arcBase - DayNight.halo / 2 - DayNight.skyMargin - sky.y)
+    return -950 + place * 1900, DayNight.arcBase - math.sin(place * math.pi) * rise
+end
+
+-- Checks that the top of the arc keeps the halo of the sun and the moon inside the play area at its size, so neither ever reaches past the top edge of the play area.
+function DayNight:checkSky(sky)
+    local _, top = DayNight.arcPoint(0.5, sky)
+    local room = top - DayNight.halo / 2 - sky.y
+    local state = room >= 0 and 'pass' or 'fail'
+    self.results:set('sky', state, 'The sun and the moon stay in the sky', string.format('At its highest the halo stays %d units under the top of the play area.', math.floor(room)))
 end
 
 function DayNight:draw(area)

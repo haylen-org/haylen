@@ -649,6 +649,39 @@ TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
     EXPECT_GT(group.b, 0.9F);
 }
 
+// A lit world canvas whose camera shows a viewport keeps its draws inside the viewport, the unshaded and additive draws and the light that reach past its top edge alike.
+TEST_P(GpuRenderer2DTest, KeepsTheDrawsOfALitWorldCanvasInsideItsViewport) {
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("lit viewport", [&](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        const math::Rect visible = engine.getViewport().getVisibleRect();
+        const math::Rect stage{visible.x, visible.y + visible.height * 0.5F, visible.width, visible.height * 0.5F};
+        engine.getFrameComposer().beginCapture(into, math::Color::black());
+        renderer.beginScreen();
+        renderer.drawRect(visible, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
+
+        graphics2d::Camera camera = topLeft();
+        camera.viewport = stage;
+        renderer.beginWorld(camera, {.ambientLight = math::Color(0.2F, 0.2F, 0.2F, 1.0F)});
+        renderer.drawRect({0.0F, 0.0F, stage.width, stage.height}, math::Color(0.0F, 0.0F, 1.0F, 1.0F), {.layer = -2, .unshaded = true});
+        renderer.drawRect({0.0F, -stage.height, stage.width * 0.5F, stage.height * 1.5F}, math::Color(0.0F, 1.0F, 0.0F, 1.0F), {.layer = -1, .blend = graphics::BlendMode::Type::Additive, .unshaded = true});
+        renderer.drawRect({stage.width * 0.5F, -stage.height, stage.width * 0.5F, stage.height * 1.5F}, math::Color(0.0F, 1.0F, 0.0F, 1.0F), {.unshaded = true});
+        renderer.drawLight({.type = lighting2d::Light::Type::Directional, .color = math::Color::white()});
+        engine.getFrameComposer().endCapture();
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    for (const int x : {32, 96}) {
+        const math::Color above = image->getPixel(x, 32);
+        EXPECT_GT(above.r, 0.9F) << "The world canvas drew above its viewport at x " << x << ".";
+        EXPECT_LT(above.g, 0.1F) << "The world canvas drew above its viewport at x " << x << ".";
+        const math::Color inside = image->getPixel(x, 80);
+        EXPECT_LT(inside.r, 0.1F);
+        EXPECT_GT(inside.g, 0.9F);
+    }
+}
+
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off
