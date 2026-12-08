@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (377 tasks) | DOING (47 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (60 tasks) | DONE (114 tasks, 30 days) |
+| TODO (378 tasks) | DOING (47 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (60 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -123,6 +123,7 @@
 | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o…](#kb-588)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
 | **[KB-604 · Builds do Windows com o MSVC em outro idioma guardam as dependências dos headers](#kb-604)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | — |
+| **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -16886,6 +16887,29 @@ A saída comum dos shaders 2D (`haylen_output`) multiplica só o alfa pelo esmae
 
 - None
 
+### KB-607
+
+- **Title:** Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 7
+
+#### Description
+
+Hoje o OpenGL, o OpenGL ES e o WebGL2 guardam os alvos de renderização com a última linha primeiro (`originTopLeft` falso), e cada lugar que lê um alvo vira as linhas por conta própria: os sprites, os materiais de pós-processamento, as formas, as malhas, os traços, as transições, as máscaras, os campos de distância, as capturas e agora o espelho do 3D. O dispositivo GL passa a desenhar as passadas fora da tela invertidas (o `y` virado no espaço de recorte, com a face da frente oposta), de modo que todo alvo tenha a origem no topo em todas as APIs. Assim o dispositivo é o único dono da convenção. Somem o bit `isFlipped` dos renderizadores 2D e 3D e das leituras, e some a capacidade `originTopLeft` da API pública e do Lua.
+
+#### Acceptance criteria
+
+- [ ] O dispositivo GL desenha as passadas fora da tela com a origem no topo, com a face da frente e as derivadas corretas, incluindo os usos de `gl_FragCoord`.
+- [ ] Nenhum renderizador, leitura ou material vira linhas, e `isFlipped` e `originTopLeft` não existem mais.
+- [ ] Os testes de GPU e as capturas antes e depois das categorias de 2D e 3D são iguais em Vulkan, OpenGL, WebGL2, WebGPU, Metal e Direct3D.
+- [ ] A documentação do RHI descreve uma só origem para texturas e alvos.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -16908,7 +16932,7 @@ A saída comum dos shaders 2D (`haylen_output`) multiplica só o alfa pelo esmae
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-607. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-608. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
