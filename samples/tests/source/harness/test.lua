@@ -71,7 +71,7 @@ function Test:frame(options)
     end
 
     local main = {self:region(stage, options)}
-    local source = options.code or self.code
+    local source = self.codeSource or options.code or self.code
     if source then
         main[2] = self:codeCard(source)
     end
@@ -127,13 +127,15 @@ function Test:codeCard(source)
     return ui.card{id = 'code-card', height = height, padding = padding, direction = 'leftToRight', ui.scroll{grow = 1, height = 0, ui.richText{id = 'code', text = code.markup(source), font = 'monospace'}}}
 end
 
--- Shows other code in the card, such as the calls with the values that the controls of the test picked, so the card always matches what the test shows.
+-- Shows other code in the card, such as the calls with the values that the controls of the test picked, so the card always matches what the test shows. Code set before the frame of the test exists is the code its card starts with.
 function Test:setCode(source)
-    if source == self.codeSource or not self.gui then
+    if source == self.codeSource then
         return
     end
     self.codeSource = source
-    self.gui:set('code', {text = code.markup(source)})
+    if self.gui then
+        self.gui:set('code', {text = code.markup(source)})
+    end
 end
 
 -- The hint of the test, and the keys that move around the frame, shown the same way in every test.
