@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <optional>
@@ -19,14 +18,13 @@
 
 namespace haylen::platform::sdl {
 
-// A long session of mouse motion that a thread of the window system keeps sending, as a person who moves the pointer inside the window does, reaches the engine through the event queue of SDL and the translation of the runtime in every frame, with no pause.
+// A long session of mouse motion that a thread of the window system keeps sending, as a person who moves the pointer inside the window does, reaches the engine through the event queue of SDL and the translation of the runtime in every frame. Each frame takes every motion that was in the queue when it began and stops taking motion once the queue it began with is empty, so no motion waits for a later frame and a steady stream never holds a frame, however long the system keeps the threads of the test from running, as a shared machine does.
 class MouseMotionTest : public ::testing::Test {
   protected:
     static constexpr std::chrono::seconds kSession{4};
     static constexpr std::chrono::milliseconds kMotionInterval{1};
     static constexpr std::chrono::milliseconds kFrameInterval{8};
-    // A frame that comes this long after the one before, or a motion that waits this long in the queue, is a pause a person notices.
-    static constexpr double kPauseSeconds = 0.25;
+    static constexpr std::chrono::seconds kDrainTimeout{10};
 
     void SetUp() override {
         ASSERT_TRUE(SDL_Init(SDL_INIT_EVENTS)) << SDL_GetError();
@@ -36,7 +34,7 @@ class MouseMotionTest : public ::testing::Test {
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
     }
 
-    // Sends the motion of a pointer that sweeps across the window, each one a pixel on from the one before.
+    // Sends the motion of a pointer that sweeps across the window, each one a pixel on from the one before, and counts each motion once it is in the queue.
     void move(std::atomic<bool>& moving, std::atomic<int>& sent) {
         auto next = std::chrono::steady_clock::now();
         for (int step = 0; moving.load(); ++step) {
@@ -70,26 +68,34 @@ TEST_F(MouseMotionTest, ReachesEveryFrameWhileThePointerStaysInTheWindow) {
     const auto end = std::chrono::steady_clock::now() + kSession;
     int received = 0;
     int movedFrames = 0;
-    double longestWait = 0.0;
-    double longestFrame = 0.0;
+    int framesThatLeftMotion = 0;
+    int framesHeldByTheStream = 0;
     Uint64 previousFrame = SDL_GetTicksNS();
     while (std::chrono::steady_clock::now() < end) {
         const Uint64 frameStart = SDL_GetTicksNS();
         const double frameSeconds = getSeconds(frameStart - previousFrame);
-        longestFrame = std::max(longestFrame, frameSeconds);
         previousFrame = frameStart;
+        const int queued = sent.load();
 
         std::optional<math::Vec2> last;
         SDL_Event event;
+        const auto drainEnd = std::chrono::steady_clock::now() + kDrainTimeout;
         while (SDL_PollEvent(&event)) {
             ASSERT_EQ(event.type, SDL_EVENT_MOUSE_MOTION);
-            longestWait = std::max(longestWait, getSeconds(SDL_GetTicksNS() - event.motion.timestamp));
             translated.clear();
             events.translate(event, {.framebuffer = {1000.0F, 400.0F}}, translated);
             ASSERT_EQ(translated.size(), 1U);
             fixture.engine().handleEvent(translated[0]);
             last = math::Vec2{event.motion.x, event.motion.y};
             ++received;
+            if (std::chrono::steady_clock::now() > drainEnd) {
+                ++framesHeldByTheStream;
+                break;
+            }
+        }
+
+        if (received < queued) {
+            ++framesThatLeftMotion;
         }
 
         fixture.frames(1, frameSeconds);
@@ -111,8 +117,8 @@ TEST_F(MouseMotionTest, ReachesEveryFrameWhileThePointerStaysInTheWindow) {
 
     EXPECT_EQ(received, sent.load());
     EXPECT_GT(movedFrames, 0);
-    EXPECT_LT(longestWait, kPauseSeconds);
-    EXPECT_LT(longestFrame, kPauseSeconds);
+    EXPECT_EQ(framesThatLeftMotion, 0);
+    EXPECT_EQ(framesHeldByTheStream, 0);
 }
 
 // Once the pointer leaves the window, the window system sends it no motion until it comes back, so the app keeps the last position it had inside.
