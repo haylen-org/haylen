@@ -253,6 +253,7 @@ set(HAYLEN_TEST_SOURCES
   platform/PluginManifestTests.cpp
   platform/PlayerTests.cpp
   platform/ReturnHoldTests.cpp
+  platform/SdkShadersTests.cpp
   platform/ServicesTests.cpp
   platform/SharedTextInputTests.cpp
   platform/sdl/EventsTests.cpp
@@ -442,16 +443,10 @@ haylen_enable_warnings(haylen-native-test)
 add_dependencies(haylen-tests haylen-native-test)
 list(APPEND haylen_test_paths nativeTestLibrary "$<TARGET_FILE:haylen-native-test>" nativeSearchFolder "${CMAKE_CURRENT_BINARY_DIR}/native-search")
 
-# The desktop player keeps a folder of its own, so the library goes next to it too, where the tests of native libraries in the test project load it by name.
+# Both players sit next to the library, where the tests of native libraries in the test project load it by name.
 if(TARGET haylen AND TARGET haylen-headless)
-  get_target_property(player_folder haylen RUNTIME_OUTPUT_DIRECTORY)
-  add_custom_command(TARGET haylen-native-test POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${player_folder}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:haylen-native-test>" "${player_folder}"
-    VERBATIM
-  )
   target_compile_definitions(haylen-test-support PUBLIC HAYLEN_TEST_PLAYERS)
-  list(APPEND haylen_test_paths playerFolder "${player_folder}" headlessPlayerFolder "$<TARGET_FILE_DIR:haylen-headless>")
+  list(APPEND haylen_test_paths playerFolder "$<TARGET_FILE_DIR:haylen>" headlessPlayerFolder "$<TARGET_FILE_DIR:haylen-headless>")
 endif()
 
 # The programs of the tests of the core and of Lua find these files and folders in the paths file that the build writes next to them.

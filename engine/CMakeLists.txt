@@ -1312,8 +1312,12 @@ endif()
 if(HAYLEN_BUILD_PLAYER AND (HAYLEN_DESKTOP OR EMSCRIPTEN OR HAYLEN_PORT_PLATFORM))
   add_executable(haylen)
   target_link_libraries(haylen PRIVATE haylen::runtime haylen::player)
-  # The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.
-  set_target_properties(haylen PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/haylen/$<0:>")
+  # The desktop player sits in `bin` next to the headless player, as in the SDK, so both find the shader packages of 3D in `share` next to it, while the web player keeps its page and its files in a folder of their own. The generator expression keeps multi-config generators such as Xcode and Visual Studio from adding a folder per configuration.
+  if(EMSCRIPTEN)
+    set_target_properties(haylen PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/haylen/$<0:>")
+  else()
+    set_target_properties(haylen PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  endif()
   # The runtime of a port holds the entry point of its platform, while the Apple player starts from a main function of its own.
   if(APPLE AND NOT HAYLEN_PORT_PLATFORM)
     target_sources(haylen PRIVATE src/platform/apple/AppleMain.cpp)

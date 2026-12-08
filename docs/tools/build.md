@@ -838,8 +838,8 @@ Emdawnwebgpu, the port of Dawn that gives the web builds the WebGPU C API, keeps
 The `haylen` player is the runtime without a bundled app. It runs any package that its command line names, a folder or a zip:
 
 ```sh
-build/engine/macos-debug/bin/haylen/haylen --dev ~/apps/my-game
-build/engine/macos-debug/bin/haylen/haylen my-game.zip
+build/engine/macos-debug/bin/haylen --dev ~/apps/my-game
+build/engine/macos-debug/bin/haylen my-game.zip
 ```
 
 The option `--dev` turns on development mode, as the [distribution guide](distribution.md) explains with every option of the command line. The target `player` of `haylen app run` passes `--dev-server` instead, the address of its development server. Without either, the player runs the package like a shipped app. Without a package on its command line, the player runs the folder `app/` next to it, or a zip of it named `app.zip`. A package that fails to load keeps the window open and shows the error.

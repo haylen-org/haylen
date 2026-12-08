@@ -17,7 +17,11 @@ std::optional<std::filesystem::path> SdkShaders::find() {
         return std::nullopt;
     }
 
-    const std::filesystem::path folder = executable->parent_path() / "share" / "haylen" / "shaders";
+    return find(*executable);
+}
+
+std::optional<std::filesystem::path> SdkShaders::find(const std::filesystem::path& bin) {
+    const std::filesystem::path folder = bin.parent_path() / "share" / "haylen" / "shaders";
     std::error_code error;
     return std::filesystem::is_directory(folder / io::Path::kShadersDirectory, error) ? std::optional(folder) : std::nullopt;
 }

@@ -21,7 +21,7 @@ class PortTest:
         tree.build([PortTest.PLAYER], configuration)
 
         self.context.terminal.step("Playing the app of the test port")
-        player = tree.folder / "bin" / PortTest.PLAYER / Host.executable(PortTest.PLAYER)
+        player = tree.folder / "bin" / Host.executable(PortTest.PLAYER)
         self.context.process.run([player, PortTest.APP], stream=True)
         self.context.terminal.success("The test port played its app.")
         return {"tree": str(tree.folder), "app": str(PortTest.APP)}

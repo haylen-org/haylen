@@ -93,7 +93,7 @@ class DesktopPort(EnginePort):
         player = installed / "bin" / Host.executable(DesktopPort.PLAYER)
         content_tool = installed / "bin" / Host.executable(DesktopPort.CONTENT_TOOL)
         player.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(tree.folder / "bin" / "haylen" / Host.executable(DesktopPort.PLAYER), player)
+        shutil.copy2(tree.folder / "bin" / Host.executable(DesktopPort.PLAYER), player)
         shutil.copy2(tree.folder / "bin" / Host.executable(DesktopPort.CONTENT_TOOL), content_tool)
 
         files = {
