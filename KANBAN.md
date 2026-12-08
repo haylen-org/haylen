@@ -16739,6 +16739,13 @@ A revisão da Apple do Haylen Runner no iOS e no tvOS pediu mais informações: 
 - [ ] O texto das notas está no campo de notas da revisão do iOS e do tvOS.
 - [ ] O dono sabe onde estão os vídeos para responder à revisão.
 
+#### Progress
+
+- O texto das notas está pronto e conferido com o código do Runner: sem conta, sem conteúdo de usuário, sem compras e sem rastreamento, e o exemplo passa a ser o Tiny Island, que não mostra nenhum formulário de login.
+- O teste de UI que grava os vídeos está pronto para o iPhone e para a Apple TV, e a gravação no aparelho físico já foi confirmada na Apple TV.
+- A gravação espera o iPhone desbloqueado e a Apple TV acordada na tela inicial do perfil do dono.
+- A Apple TV 4K de primeira geração não instala o tvOS 27, então o vídeo da TV sai no tvOS 26.6.1, e as notas dizem isso numa frase.
+
 #### Attachments
 
 - None
