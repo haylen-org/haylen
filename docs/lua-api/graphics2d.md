@@ -175,7 +175,7 @@ scene.push({
 | `'hardLight'`, `'softLight'` | Multiplies or screens by the color itself, harshly or softly, like a spotlight or a diffused light. |
 | `'difference'`, `'exclusion'` | Subtracts the darker color from the lighter one, or does it with less contrast. |
 
-Every mode but `'premultiplied'` takes straight colors, the way images and colors are usually made, so a partly transparent multiply or screen draw weakens its effect in proportion to its alpha. The modes from `'overlay'` on mix each color with the color below it, which the blending of the GPU cannot reach. So only [groups](#graphics2dbegingroupoptions) take them, and any other draw with one raises `The blend mode "<name>" mixes with what lies below, which only groups do. Draw inside "beginGroup" with that blend instead.`.
+Every mode but `'premultiplied'` takes straight colors, the way images and colors are usually made, so a partly transparent multiply or screen draw weakens its effect in proportion to its alpha. A `'premultiplied'` draw takes the alpha of its tint, its soft edges and the [fade](#graphics2dpushfaderect-options) around it in every channel, so it fades out as the same draw of straight colors does. The modes from `'overlay'` on mix each color with the color below it, which the blending of the GPU cannot reach. So only [groups](#graphics2dbegingroupoptions) take them, and any other draw with one raises `The blend mode "<name>" mixes with what lies below, which only groups do. Draw inside "beginGroup" with that blend instead.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

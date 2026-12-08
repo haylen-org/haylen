@@ -483,6 +483,38 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
     // clang-format on
 }
 
+// The image of a group and the content of a clip with rounded corners, which composite premultiplied colors, fade toward the edge of a fade as a plain draw does, instead of keeping their colors while their alpha drops, which would add them up toward white.
+TEST_P(GpuRenderer2DTest, FadesGroupsAndRoundedClipsAsPlainDraws) {
+    const math::Color grey{0.5F, 0.5F, 0.5F, 1.0F};
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("faded groups", [&grey](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.pushFade({0.0F, 0.0F, 128.0F, 128.0F}, {.length = 64.0F, .left = 1.0F});
+        renderer.drawRect({0.0F, 0.0F, 128.0F, 32.0F}, grey);
+        renderer.beginGroup({});
+        renderer.drawRect({0.0F, 40.0F, 128.0F, 32.0F}, grey);
+        renderer.endGroup();
+        renderer.pushClip({-16.0F, 80.0F, 160.0F, 40.0F}, 8.0F);
+        renderer.drawRect({0.0F, 80.0F, 128.0F, 40.0F}, grey);
+        renderer.popClip();
+        renderer.popFade();
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    for (const int x : {16, 32, 48, 96}) {
+        const math::Color plain = image->getPixel(x, 16);
+        const math::Color group = image->getPixel(x, 56);
+        const math::Color clipped = image->getPixel(x, 100);
+        EXPECT_NEAR(group.r, plain.r, 0.02F) << "The group differs from the plain draw at x " << x << ".";
+        EXPECT_NEAR(clipped.r, plain.r, 0.02F) << "The rounded clip differs from the plain draw at x " << x << ".";
+    }
+
+    EXPECT_LT(image->getPixel(32, 16).r, 0.4F);
+    EXPECT_NEAR(image->getPixel(96, 16).r, 0.5F, 0.02F);
+}
+
 // A material that reads a mipmapped texture at points that jump from one pixel to the next reads the full texture, at the level of the footprint of the pixel, instead of the smallest level that the jumps would pick, which smears a glow or a beam into a blur.
 TEST_P(GpuRenderer2DTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
     graphics::Image checker(64, 64, math::Color::white());

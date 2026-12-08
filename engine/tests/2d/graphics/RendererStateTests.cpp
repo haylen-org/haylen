@@ -16,7 +16,7 @@ class RendererStateTest : public ::testing::Test {
     using Factor = gpu::Device::BlendFactor;
 
     [[nodiscard]] static math::Color blend(Mode mode, math::Color color, math::Color target) {
-        const float written = RendererState::expectsPremultiplied(mode) ? color.a : 1.0F;
+        const float written = RendererState::getOutputColors(mode) == RendererState::OutputColors::Premultiply ? color.a : 1.0F;
         const math::Color source{color.r * written, color.g * written, color.b * written, color.a};
         const gpu::Device::Blend state = RendererState::blendState(mode);
         if (!state.enabled) {

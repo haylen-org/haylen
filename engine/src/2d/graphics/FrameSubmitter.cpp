@@ -1141,7 +1141,7 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
     vertex.placement[3] = draw.rows.y;
     vertex.columns[0] = draw.columns.x;
     vertex.columns[1] = draw.columns.y;
-    vertex.premultiply = RendererState::expectsPremultiplied(command.blend) ? 1.0F : 0.0F;
+    vertex.premultiply = static_cast<float>(RendererState::getOutputColors(command.blend));
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, getTextureForm(from), command.tint);
 
@@ -1418,7 +1418,7 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
     vertex.area[2] = draw.area.width;
     vertex.area[3] = draw.area.height;
     vertex.field[0] = field.isFlipped() ? 1.0F : 0.0F;
-    vertex.field[1] = RendererState::expectsPremultiplied(command.blend) ? 1.0F : 0.0F;
+    vertex.field[1] = static_cast<float>(RendererState::getOutputColors(command.blend));
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, getTextureForm(field), command.tint);
 
@@ -1444,7 +1444,7 @@ void FrameSubmitter::applyTurn() {
 void FrameSubmitter::applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport) {
     const bool across = (state.getGpu().getPassTurns() & 1) != 0;
     const std::array<float, 2> pixels = across ? std::array{viewport.y, viewport.x} : std::array{viewport.x, viewport.y};
-    const VertexParams params{.viewProjection = matrix, .premultiply = RendererState::expectsPremultiplied(blend) ? 1.0F : 0.0F, .viewport = pixels};
+    const VertexParams params{.viewProjection = matrix, .premultiply = static_cast<float>(RendererState::getOutputColors(blend)), .viewport = pixels};
     applyBlock(RendererState::kVertexBlock, params);
 }
 

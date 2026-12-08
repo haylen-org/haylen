@@ -893,8 +893,13 @@ std::uint64_t RendererState::pipelineKey(Program program, std::uint8_t blend, Pa
     return static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(blend) << 8U) | (static_cast<std::uint64_t>(target) << 16U) | format | samples | variant;
 }
 
-bool RendererState::expectsPremultiplied(graphics::BlendMode::Type mode) noexcept {
-    return mode == graphics::BlendMode::Type::Multiply || mode == graphics::BlendMode::Type::Screen;
+RendererState::OutputColors RendererState::getOutputColors(graphics::BlendMode::Type mode) noexcept {
+    using Mode = graphics::BlendMode::Type;
+    if (mode == Mode::Multiply || mode == Mode::Screen) {
+        return OutputColors::Premultiply;
+    }
+
+    return mode == Mode::Premultiplied ? OutputColors::Premultiplied : OutputColors::Straight;
 }
 
 gpu::Device::Blend RendererState::blendState(graphics::BlendMode::Type mode) noexcept {

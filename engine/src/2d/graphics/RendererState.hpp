@@ -79,6 +79,13 @@ struct RendererState {
     static constexpr int kMetaballTextureSize = 64;
     static constexpr std::size_t kProgramCount = 23;
 
+    // How the programs write the colors of a draw: straight for a blend that takes them so, premultiplied by the shader for a blend that expects them so, and as they are for a draw whose colors hold their alpha already, whose tint, coverage and fade then scale every channel.
+    enum class OutputColors : std::uint8_t {
+        Straight,
+        Premultiply,
+        Premultiplied,
+    };
+
     // The bind slots of the programs of the renderer, which their sources declare with `layout(binding = ...)` and `getProgram` checks against the reflection of their packages. Every program reads its view projection from the vertex block slot, its fade and the form of its texture from the draw block slot and the lighting of lit passes from the lit block slot, which the shader library reserves.
     static constexpr int kVertexBlock = 0;
     static constexpr std::uint32_t kVertexBlockSize = 80;
@@ -346,8 +353,8 @@ struct RendererState {
     // Adds a shade that copies the values a material has now, for the post-processing passes of the frame.
     std::uint32_t addMaterialShade(const Material& material);
 
-    // Tells whether a blend mode expects colors premultiplied by their alpha from the shader, which the programs then write through `haylen_output`.
-    [[nodiscard]] static bool expectsPremultiplied(graphics::BlendMode::Type mode) noexcept;
+    // Returns how the programs write the colors of a draw of a blend mode through `haylen_output`, whose vertex stages take it as `haylen_output_premultiply`.
+    [[nodiscard]] static OutputColors getOutputColors(graphics::BlendMode::Type mode) noexcept;
 
     // Returns the pipeline blend of a blend mode, which mixes what the shader wrote with the target, so every mode but `premultiplied` blends the straight colors of a draw.
     [[nodiscard]] static gpu::Device::Blend blendState(graphics::BlendMode::Type mode) noexcept;

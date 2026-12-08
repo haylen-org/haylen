@@ -31,13 +31,28 @@ float haylen_fade() {
 }
 @end
 
-// Writes the result of a fragment shader, which a shape fades by how much of the pixel it covers and every draw by its fade. Lit canvases compile it with `HAYLEN_LIT`, which fills four images at once: the color, the emission, the surface normal with its specular strength, and the light mask, layer and shininess that the light pass reads. Every vertex stage of a program that writes through it passes `haylen_output_premultiply`, which is 1 when the blend mode of the draw expects colors premultiplied by their alpha.
+// Writes the result of a fragment shader, which a shape fades by how much of the pixel it covers and every draw by its fade. Lit canvases compile it with `HAYLEN_LIT`, which fills four images at once: the color, the emission, the surface normal with its specular strength, and the light mask, layer and shininess that the light pass reads. Every vertex stage of a program that writes through it passes `haylen_output_premultiply`, which is 0 when the blend mode of the draw takes straight colors, 1 when it expects colors premultiplied by their alpha, which the output premultiplies, and 2 when the colors of the draw hold their alpha already, as the image of a group does, so the tint, the coverage and the fade scale every channel of them.
 @block haylen_output
 @include_block haylen_draw
 flat in float haylen_output_premultiply;
 
+// Tints the result, and fades it by the coverage of a shape and by the fade of the draw.
+vec4 haylen_output_shade(vec4 result) {
+    float share = haylen_fade();
+#ifdef HAYLEN_SHAPE
+    share *= haylen_shape_cover().x;
+#endif
+    if (haylen_output_premultiply > 1.5) {
+        vec4 tint = vec4(haylen_draw_tint.rgb * haylen_draw_tint.a, haylen_draw_tint.a);
+        return result * tint * share;
+    }
+    vec4 tinted = result * haylen_draw_tint;
+    return vec4(tinted.rgb, tinted.a * share);
+}
+
 vec3 haylen_output_color(vec4 result) {
-    return result.rgb * mix(1.0, result.a, haylen_output_premultiply);
+    bool premultiply = haylen_output_premultiply > 0.5 && haylen_output_premultiply < 1.5;
+    return premultiply ? result.rgb * result.a : result.rgb;
 }
 
 #ifdef HAYLEN_LIT
@@ -55,11 +70,7 @@ layout(location=3) out vec4 frag_info;
 
 // Unshaded draws move their color into the emission, so the light map leaves them untouched, and the info image takes the data of a draw only where it covers more than half of the pixel. Every color of the pass blends with the blend of the draw, so a draw that must leave a color as it was writes nothing into it, which no blend of a lit pass changes the color with, and a premultiplied draw premultiplies the surface and the info it covers.
 void haylen_output_surface(vec4 result, vec2 normal, float specular, float shininess) {
-    result *= haylen_draw_tint;
-#ifdef HAYLEN_SHAPE
-    result.a *= haylen_shape_cover().x;
-#endif
-    result.a *= haylen_fade();
+    result = haylen_output_shade(result);
     float unshaded = haylen_surface.z;
     vec3 color = haylen_output_color(result);
     frag_color = vec4(color * (1.0 - unshaded), result.a);
@@ -84,11 +95,7 @@ void haylen_output(vec4 result) {
 out vec4 frag_color;
 
 void haylen_output(vec4 result) {
-    result *= haylen_draw_tint;
-#ifdef HAYLEN_SHAPE
-    result.a *= haylen_shape_cover().x;
-#endif
-    result.a *= haylen_fade();
+    result = haylen_output_shade(result);
     frag_color = vec4(haylen_output_color(result), result.a);
 }
 #endif
