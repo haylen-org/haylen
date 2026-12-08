@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (363 tasks) | DOING (57 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (52 tasks) | DONE (102 tasks, 30 days) |
+| TODO (371 tasks) | DOING (57 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (52 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-478 · Bloco 2 da GUI: identidade dos nós com estado guardado e invalidação](#kb-478)**<br>🔴 critical · `refactor` · 7/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -108,7 +108,7 @@
 | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação…](#kb-564)**<br>🟠 high · `epic` · 10/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
 | **[KB-565 · Transporte UDP da engine: conexões, canais confiáveis e não confiáveis, ordem, fragmentação, controle de cong…](#kb-565)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-566 · Criptografia e autenticação do transporte: aperto de mão, sessão cifrada, tokens de conexão e…](#kb-566)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
-| **[KB-567 · Transporte no navegador com canais de dados WebRTC sob o mesmo contrato do UDP, também no modo Worker](#kb-567)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-567 · WebRTC em todas as plataformas como par de jogo, para a conexão direta entre o navegador e os outros…](#kb-567)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-568 · Travessia de NAT com STUN para a conexão direta entre jogadores e o relay quando ela falha](#kb-568)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-569 · Servidor dedicado: o app como alvo de servidor sem janela, GPU e áudio para Linux x64 e arm64, com imagem de…](#kb-569)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-570 · Ponto de encontro e relay no servidor dedicado: salas, códigos de convite, lista de partidas e migração do an…](#kb-570)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
@@ -121,6 +121,13 @@
 | **[KB-577 · Pontos de extensão de rede no contrato de plugins: transporte, encontro de jogadores e autenticação](#kb-577)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
 | **[KB-579 · Guia de multijogador com quando usar cada modelo, exemplos completos e como publicar o servidor](#kb-579)**<br>🟠 high · `docs` · 4/10 | — | — | — | — | — |
+| **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de im…](#kb-581)**<br>🟠 high · `spike` · 6/10 | — | — | — | — | — |
+| **[KB-582 · Contrato do par de jogo net::Peer, com o par local em memória e a suíte de testes de contrato que todo par pa…](#kb-582)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-583 · WebSocket como par de jogo e servidor WebSocket da engine para o servidor dedicado e o anfitrião no desktop](#kb-583)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-584 · WebTransport na engine, cliente e servidor, para mensagens não confiáveis no navegador](#kb-584)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-585 · Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binári…](#kb-585)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o…](#kb-586)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, uma suíte para Lua e C+…](#kb-588)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -355,6 +362,7 @@
 | **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-558 · O código Metal gerado pelo compilador de shaders compila sem avisos](#kb-558)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-587 · Plugin colyseus em C++ para apps C++, com a mesma API e os mesmos testes de conformidade do plugin em Lua](#kb-587)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -12913,6 +12921,8 @@ O trabalho troca os ganchos por um serviço `ScriptRuntime` por linguagem numa l
 
 Em 2026-12-07 o dono pediu tarefas para tudo o que a conversa sobre plugins levantou. O plugin da Steam, no repositório irmão de plugins, embrulha o Steamworks no Windows, no Linux e no macOS: a biblioteca `steam_api` ao lado do executável, `SteamAPI_Init` e `RestartAppIfNecessary` no escopo de processo, `SteamAPI_RunCallbacks` num estágio do quadro, o overlay com o pedido de quadros enquanto ele está aberto num app que redesenha só quando algo muda, o Steam Input como dispositivo de entrada do mapa de ações, o teclado na tela do Steam Deck como sessão de texto, conquistas, estatísticas, placares, nuvem, Workshop como fonte de conteúdo e a rede P2P com pacotes em lote, tudo com API em Lua. Depende do contrato de plugins do [KB-365](#kb-365), do escopo de processo e das contribuições de arquivos no produto desktop.
 
+A rede P2P e os lobbies do plugin implementam o `net::Peer` do [KB-582](#kb-582) e o encontro de jogadores do [KB-577](#kb-577), para a camada de multijogador da Haylen rodar sobre eles.
+
 #### Acceptance criteria
 
 - [ ] O plugin roda num app de teste no Windows, no Linux e no macOS com a Steam aberta, com testes do que dá para automatizar sem conta real.
@@ -15813,25 +15823,27 @@ A foto do KB-180 vive só na memória, porque a biblioteca de física confia nos
 
 #### Description
 
-A engine ganha uma camada de multijogador sobre o `haylen::net`, para 2D e 3D, em C++ e Lua, com os três modelos que os jogos usam e que um app escolhe por partida.
+A rede da Haylen fica em camadas, como nas engines que lideram, para que o jogo use a camada de multijogador da engine sobre qualquer transporte, inclusive os das lojas e dos serviços de nuvem, ou use um servidor de jogo de terceiros, sem ficar preso a nenhum. O que é engine fica no core em C++ com API em Lua e funciona em todas as plataformas, e o que é de um serviço vem como plugin.
 
-- Rollback: a simulação determinística, a foto de cada passo (KB-180) e a troca só dos comandos, com atraso de entrada, predição dos comandos dos outros, volta e reexecução quando um comando chega, e o hash para achar uma dessincronia.
-- Servidor com predição e ressimulação: o servidor simula e manda o estado portátil dos corpos (KB-563), o cliente prevê os próprios corpos com a foto local e, quando a correção do servidor chega, volta ao passo dela e simula de novo até o presente, sem o salto que o jogador veria.
-- Replicação de estado: os objetos marcados replicam as propriedades do registro de tipos, com interpolação e extrapolação no cliente, relevância por distância e prioridade, e entrada no meio da partida pelo estado portátil.
+- Camada 1, os transportes de bytes, no core: o HTTP, o WebSocket cliente e servidor (KB-583), os sockets TCP e UDP crus, o UDP de jogo (KB-565), o WebRTC (KB-567), o WebTransport (KB-584), o MessagePack e os blocos de bytes (KB-585).
+- Camada 2, o par de jogo `net::Peer` (KB-582): a interface que a camada de multijogador usa, com os pares da engine e os pares de plugins, como a rede P2P de uma loja, e o par local em memória dos testes.
+- Camada 3, o encontro de jogadores (KB-570): salas, convites e listas, com o servidor da Haylen e com os serviços de plugins pelo mesmo ponto de extensão (KB-577).
+- Camada 4, os três modelos de multijogador da Haylen sobre qualquer par: o rollback (KB-572 e KB-573), o servidor com predição e ressimulação (KB-574) e a replicação de estado (KB-575), sobre o relógio da partida (KB-571).
+- Lado a lado, os clientes de servidores de jogo de terceiros, como a Colyseus (KB-586 a KB-588): plugins que usam só a camada 1 e têm o modelo próprio deles, salas e estado do servidor, sem passar pelas camadas 2 a 4. Escritos em Lua, rodam em todas as plataformas, na web e no playground.
 
-A camada mede a latência, a perda e o tempo de volta de cada jogador, simula latência e perda em desenvolvimento e mostra tudo nas estatísticas de depuração.
+A camada mede a latência, a perda e o tempo de volta de cada jogador, simula latência e perda em desenvolvimento e mostra tudo nas estatísticas de depuração. O KB-581 estuda a engine e fecha a arquitetura antes de qualquer código, e todos os cards da camada dependem dele.
 
 #### Servidores e transporte
 
 - A Haylen não hospeda nenhum servidor. Quem publica o jogo escolhe onde ele roda, e a engine dá as três formas de servidor: o servidor dedicado, que é o mesmo app construído como alvo de servidor sem janela, sem GPU e sem áudio para Linux x64 e arm64, com a imagem de contêiner gerada por `haylen app package`, o servidor que roda no aparelho de um dos jogadores, e a conexão direta entre os jogadores para o rollback.
-- O transporte é da engine: UDP com canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e criptografia de ponta a ponta feita só com a biblioteca de criptografia da engine nos aparelhos e desktops, e canais de dados WebRTC no navegador, que não abre UDP.
+- O transporte é da engine: UDP com canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e criptografia de ponta a ponta feita só com a biblioteca de criptografia da engine nos aparelhos e desktops, e no navegador, que não abre UDP, o WebSocket, o WebTransport e os canais de dados WebRTC.
 - A conexão direta atravessa o NAT com STUN e, quando não dá, passa por um relay. O relay e o ponto de encontro dos jogadores são o próprio servidor dedicado da Haylen, que qualquer app sobe com um comando, então ninguém depende de um serviço pago.
 - Os serviços de terceiros, como as redes das lojas e as frotas de servidores na nuvem, entram como plugins pelo ponto de extensão do transporte e do encontro dos jogadores, no repositório de plugins.
 - Em desenvolvimento, `haylen app run` sobe o servidor dedicado do app na máquina junto com os clientes.
 
 #### Cards
 
-- O trabalho está dividido nos cards KB-565 a KB-580: transporte, criptografia, navegador, NAT, servidor dedicado, ponto de encontro, relógio, rollback, determinismo do Lua, predição, replicação, ferramentas, pontos de extensão, testes de rede, guia e jogo de exemplo.
+- O trabalho está dividido nos cards KB-565 a KB-588. O KB-581 vem primeiro.
 
 #### Acceptance criteria
 
@@ -15850,6 +15862,7 @@ A camada mede a latência, a perda e o tempo de volta de cada jogador, simula la
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -15873,6 +15886,7 @@ Etapa: multijogador. O transporte de `haylen::net` para o jogo em rede nos apare
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -15891,16 +15905,17 @@ Etapa: multijogador. Toda conexão do transporte é cifrada de ponta a ponta só
 
 ### KB-567
 
-- **Title:** Transporte no navegador com canais de dados WebRTC sob o mesmo contrato do UDP, também no modo Worker
+- **Title:** WebRTC em todas as plataformas como par de jogo, para a conexão direta entre o navegador e os outros jogadores, também no modo Worker
 - **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
 
-Etapa: multijogador. O navegador não abre UDP, então o runtime web fala com o servidor e com outros jogadores por canais de dados WebRTC, com canais confiáveis e não confiáveis sob o mesmo contrato do transporte nativo, de modo que o jogo não sabe em que plataforma está. Funciona no modo Worker, onde o WebRTC vive na página e os dados chegam ao worker. O servidor dedicado aceita clientes WebRTC e UDP na mesma partida.
+Etapa: multijogador. O navegador não abre UDP, então a conexão direta entre jogadores que inclui uma página passa por canais de dados WebRTC, confiáveis e não confiáveis, como um `net::Peer`. Para uma página jogar direto com um desktop ou um celular, o WebRTC existe também nas outras plataformas, por uma biblioteca de WebRTC só de canais de dados escolhida no card pela maturidade, licença e tamanho, fixada como as outras dependências. Na web funciona no modo Worker, onde o WebRTC vive na página e os dados chegam ao worker. A sinalização passa pelo ponto de encontro do KB-570.
 
 #### Acceptance criteria
 
@@ -15919,6 +15934,7 @@ Etapa: multijogador. O navegador não abre UDP, então o runtime web fala com o 
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -15942,6 +15958,7 @@ Etapa: multijogador. Dois jogadores atrás de roteadores domésticos se conectam
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -15965,6 +15982,7 @@ Etapa: multijogador. O mesmo app, em Lua ou C++, constrói como alvo de servidor
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -15987,6 +16005,7 @@ Etapa: multijogador. O servidor dedicado da Haylen também é o ponto de encontr
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16009,6 +16028,7 @@ Etapa: multijogador. Os jogadores concordam no relógio da partida e no número 
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16032,6 +16052,7 @@ Etapa: multijogador. A sessão de rollback guarda a foto de cada passo de todo o
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16055,6 +16076,7 @@ Etapa: multijogador. O rollback só funciona se o Lua do jogo também for determ
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16078,6 +16100,7 @@ Etapa: multijogador. O servidor simula com autoridade e manda o estado portátil
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16101,6 +16124,7 @@ Etapa: multijogador. Objetos de rede com dono e autoridade replicam as proprieda
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16123,11 +16147,12 @@ Etapa: multijogador. As estatísticas de depuração mostram latência, perda, v
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
 
-Etapa: multijogador. O transporte, o encontro de jogadores e a autenticação são serviços do contrato de plugins com a mesma interface das peças da engine, para que as redes das lojas e as frotas de servidores na nuvem entrem como plugins do repositório de plugins sem mudar o jogo. O plugin de demonstração do projeto de testes prova cada ponto.
+Etapa: multijogador. O par de jogo `net::Peer` (KB-582), o encontro de jogadores e a autenticação são serviços do contrato de plugins com a mesma interface das peças da engine. Assim as redes P2P e os lobbies das lojas, como os do KB-475, e os relays e frotas de servidores na nuvem entram como plugins do repositório de plugins, e a camada de multijogador roda sobre eles sem o jogo mudar. O plugin de demonstração do projeto de testes prova cada ponto.
 
 #### Acceptance criteria
 
@@ -16145,6 +16170,7 @@ Etapa: multijogador. O transporte, o encontro de jogadores e a autenticação s�
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16167,6 +16193,7 @@ Etapa: multijogador. Além dos testes de CPU, cada modelo de rede roda entre má
 - **Type:** docs
 - **Priority:** high
 - **Complexity:** 4
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16189,6 +16216,7 @@ Etapa: multijogador. Um bloco `docs/network/` explica os três modelos com exemp
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
 - **Parent:** [KB-564 · Camada de multijogador](#kb-564)
 
 #### Description
@@ -16199,6 +16227,192 @@ Etapa: multijogador. Um jogo de exemplo em `samples/games/`, com a arte no estil
 
 - [ ] O jogo roda entre desktop, celular e web na mesma partida.
 - [ ] O README com o guia de arte e como rodar o servidor.
+
+#### Attachments
+
+- None
+
+### KB-581
+
+- **Title:** Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar
+- **Status:** todo
+- **Type:** spike
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Antes de qualquer código de multijogador, este card estuda como a rede encaixa na engine e decide a arquitetura. O estudo cobre o `haylen::net` e o WebSocket de hoje, o HTTP e os sockets do Varn, o laço de eventos com o orçamento do quadro, o sistema de tarefas, os donos e tempos de vida, o registro de tipos, o contrato de plugins, o servidor sem janela, o runtime web com o modo Worker e o playground. O resultado é `docs/network/architecture.md` com as quatro camadas do KB-564, os cabeçalhos públicos de cada camada, o caminho de cada byte do jogo ao fio em cada plataforma, a thread de cada parte e o que fica no core e o que fica em plugins. A tabela de plataformas diz o que cada transporte faz em cada uma, com cada limite técnico e o motivo. Cada card do multijogador é revisto contra o documento, que diz a ordem de implementação.
+
+#### Acceptance criteria
+
+- [ ] O documento de arquitetura, com a tabela de plataformas e os cabeçalhos públicos das camadas.
+- [ ] Os cards do KB-564 ajustados ao documento, com as dependências entre eles.
+
+#### Attachments
+
+- None
+
+### KB-582
+
+- **Title:** Contrato do par de jogo net::Peer, com o par local em memória e a suíte de testes de contrato que todo par passa
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O `net::Peer` é a interface que a camada de multijogador usa para falar com os outros jogadores, sem saber o transporte: ids de jogador, servidor ou cliente, os canais confiável e ordenado, confiável sem ordem e não confiável, o tamanho máximo de cada envio, os eventos de entrada e saída de jogadores e as estatísticas de latência e perda. Os pares da engine (UDP, WebSocket, WebRTC, WebTransport e o par local em memória) e os pares de plugins, como a rede P2P de uma loja, implementam a mesma interface pelo contrato de plugins. O par local em memória roda vários jogadores no mesmo processo, com latência, perda e troca de ordem simuladas, e é a base dos testes de CPU. Uma suíte de testes de contrato roda contra qualquer par, e todo par da engine e dos plugins a passa.
+
+#### Acceptance criteria
+
+- [ ] O `net::Peer` em C++ e Lua, no contrato de plugins.
+- [ ] O par local em memória com rede simulada.
+- [ ] A suíte de contrato rodando contra o par local, e a documentação de como um plugin implementa um par.
+
+#### Attachments
+
+- None
+
+### KB-583
+
+- **Title:** WebSocket como par de jogo e servidor WebSocket da engine para o servidor dedicado e o anfitrião no desktop
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O cliente WebSocket que a engine já tem vira um `net::Peer`, e a engine ganha o servidor WebSocket em C++ e Lua para o servidor dedicado e para o anfitrião num desktop, sobre o servidor HTTP do Varn. É o caminho que funciona em todas as plataformas, navegador incluído, só com canais confiáveis. O navegador não abre um servidor, então uma página nunca é anfitriã por WebSocket, e a tabela de plataformas diz isso.
+
+#### Acceptance criteria
+
+- [ ] O par WebSocket passa na suíte de contrato do `net::Peer`.
+- [ ] Um cliente web, um de celular e um de desktop na mesma partida de um servidor WebSocket.
+- [ ] A documentação.
+
+#### Attachments
+
+- None
+
+### KB-584
+
+- **Title:** WebTransport na engine, cliente e servidor, para mensagens não confiáveis no navegador
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O navegador não abre UDP, e o WebSocket só entrega em ordem, então um pacote perdido segura todos os outros. O WebTransport, sobre HTTP/3 e QUIC, traz os datagramas não confiáveis ao navegador. A engine ganha o cliente WebTransport em todas as plataformas, pela API do navegador na web e por uma biblioteca de QUIC e HTTP/3 nas outras, e o servidor no servidor dedicado, como um `net::Peer`. A biblioteca é escolhida no card pela maturidade, licença, tamanho e desempenho, fixada como as outras dependências. O navegador que ainda não tem WebTransport usa o WebSocket, e a tabela de plataformas diz quais navegadores têm cada um. O mesmo cliente serve as mensagens não confiáveis dos servidores de terceiros que falam WebTransport.
+
+#### Acceptance criteria
+
+- [ ] O par WebTransport passa na suíte de contrato do `net::Peer` em todas as plataformas que o têm.
+- [ ] Testes no navegador sem janela e entre máquinas da nuvem.
+- [ ] A documentação, com a tabela de navegadores.
+
+#### Attachments
+
+- None
+
+### KB-585
+
+- **Title:** Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binário e o custo medido
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Um cliente de um servidor de jogo de terceiros escrito em Lua roda em todas as plataformas, na web e no playground, e precisa só de blocos gerais que a engine dá. Este card confere e completa esses blocos: ler e escrever bytes com `string.pack` e `string.unpack` e um construtor de mensagens binárias que não aloca por campo, inteiros de tamanho variável, o MessagePack com inteiros de 64 bits e tipos de extensão, o WebSocket binário com ping e latência, o HTTP e o WebTransport do KB-584. Também mede, num celular modesto, o custo de decodificar em Lua um estado de jogo do tamanho de uma partida real, e leva para C++ o que a medida mostrar caro, como um bloco geral da engine com API em Lua.
+
+#### Acceptance criteria
+
+- [ ] Os blocos com testes em Lua, também no modo Worker da web.
+- [ ] O benchmark de decodificação num celular modesto, com os números no card e na documentação.
+
+#### Attachments
+
+- None
+
+### KB-586
+
+- **Title:** Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Um app da Haylen usa um servidor Colyseus dedicado pelo plugin `colyseus` do repositório de plugins, escrito só em Lua (`implementations` igual a `lua` em toda plataforma), então roda no desktop, nos celulares, nas TVs, na web, no modo Worker e no playground pelo KB-285. Ele segue a versão mais nova da Colyseus e os nomes do SDK oficial: `Client` com `joinOrCreate`, `create`, `join`, `joinById`, `consumeSeatReservation`, `reconnect`, `auth`, `http`, `getLatency` e `Client.selectByLatency`. Também `Room` com `roomId`, `sessionId`, `name`, `state`, `reconnectionToken`, `reconnection`, `send`, `sendBytes`, `request`, `ping`, `leave`, `onMessage`, `onStateChange`, `onLeave`, `onError`, `onDrop`, `onReconnect` e `removeAllListeners`, e `Callbacks.get(room)` com `listen`, `onAdd` e `onRemove`. O que no SDK oficial é uma Promise é uma promessa da Haylen, que uma tarefa espera com `:await()`. Para cumprir a regra de dono da Haylen sem mudar as assinaturas da Colyseus, o cliente e cada sala nascem com um dono, todo ouvinte de uma sala acaba com ela e a sala sai da partida quando o dono acaba. O cliente decodifica o estado com o decodificador de schema por reflexão e as mensagens com o MessagePack da engine, segue a reconexão com os padrões e os códigos de fechamento do SDK oficial, trata os bytes do servidor como hostis e diz com clareza quando o servidor é de uma versão que o plugin não fala. As mensagens não confiáveis chegam pelo WebTransport do KB-584 onde ele existe. O guia de porte e os clientes oficiais da Colyseus são a referência do protocolo. O README do plugin diz que ele sempre acompanha a versão mais nova da Colyseus e documenta a API completa com exemplos.
+
+#### Acceptance criteria
+
+- [ ] O plugin com toda a API do SDK oficial, em Lua, com os testes de conformidade do KB-588.
+- [ ] O README com a API, a regra de compatibilidade e a configuração de cada plataforma.
+
+#### Attachments
+
+- None
+
+### KB-587
+
+- **Title:** Plugin colyseus em C++ para apps C++, com a mesma API e os mesmos testes de conformidade do plugin em Lua
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Um app C++ sem Lua usa o mesmo servidor Colyseus pela parte C++ do plugin `colyseus`, com as mesmas classes e nomes do plugin em Lua (`Client`, `Room` e `Callbacks`) no estilo C++ da Haylen, sobre o WebSocket, o HTTP, o MessagePack e o WebTransport da engine, então roda em todas as plataformas do build do app, web incluída. O playground carrega só a parte Lua até o KB-286 decidir os plugins C++ no runtime web pré-compilado, e o README diz isso. As duas implementações passam nos mesmos testes de conformidade.
+
+#### Acceptance criteria
+
+- [ ] A parte C++ com a mesma API, passando nos testes do KB-588.
+- [ ] O README com o exemplo em C++.
+
+#### Attachments
+
+- None
+
+### KB-588
+
+- **Title:** Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, uma suíte para Lua e C++, todas as plataformas e o sample
+- **Status:** todo
+- **Type:** test
+- **Priority:** high
+- **Complexity:** 5
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O repositório de plugins sobe um servidor Colyseus real, fixado na versão mais nova, com salas de teste que exercitam cada mensagem, cada tipo e coleção do estado, a reconexão, a autenticação e os erros. A mesma suíte roda o plugin em Lua e em C++ no desktop, no emulador Android, no simulador iOS, no navegador sem janela e no playground. Cada nova versão da Colyseus entra no plugin assim que sai, com a suíte passando. O sample do plugin é um jogo pequeno com o código do servidor ao lado e roda em todas as plataformas.
+
+#### Acceptance criteria
+
+- [ ] A suíte passa nas duas implementações em todas as plataformas.
+- [ ] O sample com o servidor, rodando entre desktop, celular e web na mesma sala.
 
 #### Attachments
 
@@ -16226,7 +16440,7 @@ Etapa: multijogador. Um jogo de exemplo em `samples/games/`, com a arte no estil
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-581. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-589. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
