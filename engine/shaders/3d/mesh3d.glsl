@@ -236,6 +236,11 @@ layout(location=1) out vec4 frag_motion;
 @include_block haylen_alpha3d
 @include_block haylen_expand3d
 
+// The pixel of the fragment counted from the top of the image, which the clusters of the lights and the noise of the screen read, so they fall on the same pixels on every graphics API.
+vec2 pixel_from_top() {
+    return vec2(gl_FragCoord.x, cluster_tiles.w > 0.5 ? cluster_tiles.z - gl_FragCoord.y : gl_FragCoord.y);
+}
+
 #ifdef HAYLEN_LIT
 const float kPi = 3.14159265;
 
@@ -536,10 +541,9 @@ int find_cluster(float depth) {
         return -1;
     }
 
-    vec2 pixel = gl_FragCoord.xy;
-    float from_top = cluster_tiles.w > 0.5 ? cluster_tiles.z - pixel.y : pixel.y;
+    vec2 pixel = pixel_from_top();
     int column = min(int(pixel.x / cluster_tiles.x), 15);
-    int row = min(int(from_top / cluster_tiles.y), 8);
+    int row = min(int(pixel.y / cluster_tiles.y), 8);
     int slice = depth <= cluster_slices.x ? 0 : clamp(int(floor(log(depth / cluster_slices.x) * cluster_slices.y)), 0, 23);
     return (slice * 9 + row) * 16 + column;
 }
@@ -699,7 +703,7 @@ void main() {
 #ifdef HAYLEN_MASK
     // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff.
     if (material_settings.z > 2.5) {
-        if (result.a < haylen_hashed_alpha_threshold(object_position, gl_FragCoord.xy, material_settings.w)) {
+        if (result.a < haylen_hashed_alpha_threshold(object_position, pixel_from_top(), material_settings.w)) {
             discard;
         }
     } else if (material_settings.z > 1.5) {

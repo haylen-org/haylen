@@ -11,7 +11,7 @@ float haylen_hash_cell(vec3 cell) {
     return float(value.x >> 8u) * (1.0 / 16777216.0);
 }
 
-// The threshold at a point of the surface, in the space of its mesh, and at a pixel, for a turn of the noise below 0 for noise that stays on the surface, or from 0 to 1 for noise of the screen turned by that much. The grid of the noise of the surface takes the two sizes of a power of 2 around one pixel and blends them, and the blend keeps the thresholds spread evenly from 0 to 1.
+// The threshold at a point of the surface, in the space of its mesh, and at a pixel counted from the top of the image, for a turn of the noise below 0 for noise that stays on the surface, or from 0 to 1 for noise of the screen turned by that much. The grid of the noise of the surface takes the two sizes of a power of 2 around one pixel and blends them, and the blend keeps the thresholds spread evenly from 0 to 1.
 float haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn) {
     if (turn >= 0.0) {
         float screen = fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715))));

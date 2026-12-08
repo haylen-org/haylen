@@ -231,7 +231,7 @@ vec3 shown(vec3 light) {
 @end
 ```
 
-The file `haylen/alpha3d.glsl` holds the threshold of [hashed alpha](../3d/rendering.md#hashed-alpha), which a program pastes into its fragment stage with `@include_block haylen_alpha3d`. The function `haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn)` returns a threshold from 0 to 1 that a surface draws a point above. With a `turn` below 0, it is noise that stays on `point`, a point in the space of the mesh, in grains about one pixel wide. With a `turn` from 0 to 1, it is noise spread evenly over the pixels of the screen at `pixel`, such as `gl_FragCoord.xy`, turned by that much, which a view that gathers frames changes every frame.
+The file `haylen/alpha3d.glsl` holds the threshold of [hashed alpha](../3d/rendering.md#hashed-alpha), which a program pastes into its fragment stage with `@include_block haylen_alpha3d`. The function `haylen_hashed_alpha_threshold(vec3 point, vec2 pixel, float turn)` returns a threshold from 0 to 1 that a surface draws a point above. With a `turn` below 0, it is noise that stays on `point`, a point in the space of the mesh, in grains about one pixel wide. With a `turn` from 0 to 1, it is noise spread evenly over the pixels of the screen at `pixel`, turned by that much, which a view that gathers frames changes every frame. The `pixel` counts its rows from the top of the image, so the noise falls on the same pixels on every graphics API. On a device whose rows run from the bottom, such as OpenGL, a program passes the height of its image minus the `y` of `gl_FragCoord`, as the mesh program of 3D does.
 
 ```glsl
 @include haylen/alpha3d.glsl
