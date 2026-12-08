@@ -19,13 +19,17 @@ local ui = require('haylen.ui')
 local gui = ui.mount(ui.column{align = 'center', gap = 24,
     ui.label{text = 'This app was launched by another app', font = 'title'},
     ui.label{text = haylen.launched() and 'Quitting it goes back to the app that launched it.' or 'Nothing launched it, so quitting closes it.'},
-    ui.label{id = 'heard', text = 'No press yet'},
+    ui.label{id = 'heard', text = 'Starting'},
     ui.button{id = 'back', text = 'Back to the test project', variant = 'primary', onClick = function() haylen.quit() end},
 })
 
+-- The scene hears presses from its first update, which the label tells, so a press that comes while the scene starts is never taken for a lost one.
 scene.push({
     update = function(self, dt)
-        if input.keyPressed('escape') then
+        if not self.listening then
+            self.listening = true
+            gui:set('heard', {text = 'No press yet'})
+        elseif input.keyPressed('escape') then
             gui:set('heard', {text = 'Heard the escape key'})
         elseif input.gamepadPressed('east') then
             gui:set('heard', {text = 'Heard the east button'})

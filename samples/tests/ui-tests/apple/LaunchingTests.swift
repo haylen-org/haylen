@@ -13,6 +13,7 @@ class LaunchingTests: TestProjectCase {
         let remote = XCUIRemote.shared
         activate("Launch the small app")
         waitFor(element(Self.launched))
+        waitFor(element("No press yet"))
 
         remote.press(.menu)
         waitFor(element("Heard the escape key"))

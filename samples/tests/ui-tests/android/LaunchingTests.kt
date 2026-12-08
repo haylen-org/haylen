@@ -14,7 +14,7 @@ class LaunchingTests : TestProjectCase() {
     fun singlePressesStayInTheLaunchedAppAndTheHoldLeavesIt() {
         tap("Launch the small app")
         waitFor(LAUNCHED)
-        device.waitForIdle(TIMEOUT)
+        waitFor("No press yet")
 
         // Android turns a B of a gamepad that the app leaves unhandled into back, which would have ended the launched app before the back that follows, so the app hears that back only when it kept B.
         device.executeShellCommand("input gamepad keyevent KEYCODE_BUTTON_B")
