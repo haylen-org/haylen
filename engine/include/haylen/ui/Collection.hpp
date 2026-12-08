@@ -210,6 +210,12 @@ class Collection final : public Component {
     // The command `focus` keeps the focus on the focused item, or gives it to the first item in view.
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
+    // The list keeps the pointer from what lies under it, and a finger drags its items along its axis while they are longer than the list.
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Block;
+    }
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
     // Shows the items of a source, comparing them by id with the items shown before.
     void setSource(std::shared_ptr<CollectionSource> value);
     [[nodiscard]] const std::shared_ptr<CollectionSource>& getSource() const noexcept {

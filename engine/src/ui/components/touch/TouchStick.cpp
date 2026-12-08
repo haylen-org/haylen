@@ -32,6 +32,18 @@ math::Vec2 TouchStick::measureContent(LayoutContext&, const Constraints&) {
     return {radius * 2.0F, radius * 2.0F};
 }
 
+GestureInterest TouchStick::getGestureInterest(const PointerEvent& down) const {
+    if (touchOnly && down.device != PointerEvent::Device::Touch) {
+        return {};
+    }
+
+    return {.claim = true};
+}
+
+void TouchStick::handlePointer(InputContext&, const PointerEvent& event) {
+    tracker.follow(event);
+}
+
 void TouchStick::render(Context& context, const math::Rect& bounds) {
     // A finger that lands on an enabled stick belongs to the touch controls, also while the stick hides for a mouse, since the finger shows it.
     if (getCommon().enabled) {
@@ -51,7 +63,7 @@ void TouchStick::render(Context& context, const math::Rect& bounds) {
         tracker.reset();
     }
 
-    const std::optional<math::Vec2> pointer = getCommon().enabled ? tracker.update(context, bounds) : std::nullopt;
+    const std::optional<math::Vec2> pointer = getCommon().enabled ? tracker.getPosition() : std::nullopt;
     if (!pointer) {
         held.reset();
     }

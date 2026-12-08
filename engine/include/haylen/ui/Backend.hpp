@@ -173,13 +173,6 @@ class Backend final {
         return touchControls;
     }
 
-    // A touch control that follows a finger or the mouse holds it every frame, so a control that takes sliding fingers never takes a finger that another control follows, and the app never takes the mouse from the control, even once it leaves the control.
-    void holdFinger(std::uint64_t id);
-    [[nodiscard]] bool isFingerHeld(std::uint64_t id) const noexcept;
-    void holdMouse() noexcept {
-        mouseHeld = true;
-    }
-
     // Takes the pointer over an area in UI coordinates of the GUI being drawn, such as an item, from the GUIs drawn under it.
     void takePointer(const math::Rect& area);
 
@@ -435,10 +428,6 @@ class Backend final {
     std::vector<math::Rect> blocked;
     std::vector<math::Rect> blockedPrevious;
     std::vector<math::Rect> touchControls;
-    std::vector<std::uint64_t> heldFingers;
-    std::vector<std::uint64_t> heldFingersPrevious;
-    bool mouseHeld = false;
-    bool mouseHeldPrevious = false;
 
     // An area of a GUI that takes the pointer, in the window that its items hover in.
     struct PointerArea {

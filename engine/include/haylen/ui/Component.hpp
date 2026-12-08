@@ -38,6 +38,9 @@
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/input/GestureInterest.hpp"
+#include "haylen/ui/input/PointerCoverage.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/DirectionalInsets.hpp"
 #include "haylen/ui/layout/LayoutCache.hpp"
@@ -55,6 +58,7 @@ namespace haylen::ui {
 class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
+class InputContext;
 class LayoutContext;
 class MotionSet;
 class PaintContext;
@@ -94,6 +98,17 @@ class Component {
         {"clip", Overflow::Clip},
     }};
 
+    // Whether a node takes the pointer as its kind does, or lets it through, with every node inside it, to what lies under it.
+    enum class Pointer : std::uint8_t {
+        Auto,
+        None,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Pointer>, 2> kPointers{{
+        {"auto", Pointer::Auto},
+        {"none", Pointer::None},
+    }};
+
     struct CommonProperties {
         bool visible = true;
         bool enabled = true;
@@ -118,6 +133,7 @@ class Component {
         DirectionalInsets inset;
         int zIndex = 0;
         Overflow overflow = Overflow::Visible;
+        Pointer pointer = Pointer::Auto;
         bool focusable = true;
         bool autofocus = false;
         bool focusScope = false;
@@ -325,6 +341,17 @@ class Component {
     [[nodiscard]] const CommonProperties& getCommon() const noexcept {
         return common;
     }
+
+    // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default and every other node lets it through.
+    [[nodiscard]] virtual PointerCoverage getPointerCoverage() const noexcept {
+        return isFocusable() ? PointerCoverage::Take : PointerCoverage::Pass;
+    }
+
+    // What the node wants from a pointer that goes down on it or on a node inside it, which the gesture arena of the pointer weighs against the nodes around it. A control wants its tap by default.
+    [[nodiscard]] virtual GestureInterest getGestureInterest(const PointerEvent& down) const;
+
+    // Hears a pointer that the GUI layer hands the node: the press of a gesture the node won, its moves and its end, a pointer that slides onto a node that takes sliding pointers, and the mouse or a pen entering and leaving it.
+    virtual void handlePointer(InputContext&, const PointerEvent&) {}
 
     // The handle of the node in the table of its GUI, null while the node belongs to no GUI, such as a node of a collection cell.
     [[nodiscard]] NodeHandle getHandle() const noexcept {

@@ -17,6 +17,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -110,6 +111,14 @@ class Gui final {
     // Tells the components of a GUI that the UI does not draw this frame, such as the GUI of a covered scene, that they stopped drawing.
     void skip(Context& context);
 
+    // The nodes as the GUI drew them in its last frame, which is empty once it stopped drawing.
+    [[nodiscard]] const DisplayList& getDisplayList() const noexcept {
+        return displayList;
+    }
+
+    // Returns the topmost node of the last frame that takes a point in UI units, or null where every node lets the point through.
+    [[nodiscard]] Component* hitTest(math::Vec2 point) const noexcept;
+
     // Takes the events that wait into the queue the GUI delivers from, which keeps them until the next take, while the nodes report new events into the queue that waits.
     [[nodiscard]] const EventQueue& takeEvents();
 
@@ -159,6 +168,7 @@ class Gui final {
 
   private:
     class EventScope;
+    class RecordingScope;
     class PreparingScope;
 
     static debug::ObjectCounter& counter;
@@ -220,6 +230,7 @@ class Gui final {
     std::map<std::string, Component*, std::less<>> ids;
     std::size_t nodeCount = 0;
     NodeTable nodes;
+    DisplayList displayList;
     NodeStateStore states;
     std::vector<NodeHandle> changedNodes;
     std::vector<NodeHandle> relayoutRoots;

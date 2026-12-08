@@ -29,6 +29,13 @@ class TouchStick final : public Component {
 
     static void describe(KindBuilder<TouchStick>& builder);
 
+    // The stick claims a finger that lands on it at once, and the mouse or a pen unless it shows only to touch, so the pointer stays with it until it lifts, wherever it moves.
+    [[nodiscard]] PointerCoverage getPointerCoverage() const noexcept override {
+        return PointerCoverage::Take;
+    }
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+    void handlePointer(InputContext& input, const PointerEvent& event) override;
+
   protected:
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Start;

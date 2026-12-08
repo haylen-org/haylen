@@ -1134,6 +1134,11 @@ void Collection::noteContentSize() {
     invalidateLayout();
 }
 
+GestureInterest Collection::getGestureInterest(const PointerEvent&) const {
+    const bool scrolls = scroller->getMaximum() > 0.0;
+    return {.scrollsHorizontally = !isVertical() && scrolls, .scrollsVertically = isVertical() && scrolls, .gliding = scroller->isGliding()};
+}
+
 void Collection::render(Context& context, const math::Rect& bounds) {
     renderedFrame = context.getFrame();
     drawing = true;
@@ -1155,7 +1160,7 @@ void Collection::render(Context& context, const math::Rect& bounds) {
         drawEmpty(context);
         context.pushClip(bounds);
         drawLeaving(context);
-        Context::popClip();
+        context.popClip();
         report(context);
         noticeHiddenCells(context);
         noteContentSize();
@@ -1236,7 +1241,7 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
         ScrollFade::end(context);
     }
 
-    Context::popClip();
+    context.popClip();
 
     if (barShown) {
         const bool touch = context.getInput().getLastDevice() == input::InputDevice::Touch;
@@ -1247,7 +1252,7 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
         context.play(bar);
     }
 
-    Context::popClip();
+    context.popClip();
 
     if (dragged) {
         scroller->jumpTo(*dragged);

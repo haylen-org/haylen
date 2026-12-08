@@ -330,8 +330,10 @@ set(HAYLEN_TEST_SOURCES
   ui/ComponentAssetTests.cpp
   ui/ConstraintsTests.cpp
   ui/DirectionalInsetsTests.cpp
+  ui/DisplayListTests.cpp
   ui/FocusRingTests.cpp
   ui/GuiAnchorTests.cpp
+  ui/GuiLayerTests.cpp
   ui/GuiTests.cpp
   ui/LabelTests.cpp
   ui/LayerTests.cpp
@@ -340,6 +342,7 @@ set(HAYLEN_TEST_SOURCES
   ui/MessageStackTests.cpp
   ui/FocusTests.cpp
   ui/GameComponentTests.cpp
+  ui/GestureArenaTests.cpp
   ui/GridLayoutTests.cpp
   ui/MountLinkTests.cpp
   ui/NodeStateTests.cpp

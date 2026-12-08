@@ -15,6 +15,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -84,6 +85,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.custom<&Component::readInset, &Component::writeInset>("inset", {.invalidation = Invalidation::kLayout});
     builder.property<&Component::common, &Common::zIndex>("zIndex", {.invalidation = Invalidation::kPaint, .minimum = kMinZIndex, .maximum = kMaxZIndex, .flags = inspected});
     builder.choice<kOverflows, &Component::common, &Common::overflow>("overflow", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.choice<kPointers, &Component::common, &Common::pointer>("pointer", {.invalidation = Invalidation::kNone, .flags = inspected});
     builder.choice<kDirections, &Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::maxTextScale>("maxTextScale", {.invalidation = Invalidation::kLayout, .minimum = 1.0, .flags = inspected});
@@ -725,6 +727,10 @@ math::Rect Component::getAbsoluteBounds(LayoutContext& layout, const math::Rect&
     return {x, y, width, height};
 }
 
+GestureInterest Component::getGestureInterest(const PointerEvent&) const {
+    return {.tap = isFocusable()};
+}
+
 void Component::draw(Context& context) {
     if (!common.visible) {
         return;
@@ -774,6 +780,17 @@ void Component::draw(Context& context) {
         ImGui::BeginDisabled();
     }
 
+    // The node enters the display list of its GUI before what it draws, so the nodes inside it lie in it and over it.
+    DisplayList* displayList = context.getDisplayList();
+    const bool ignoresPointer = common.pointer == Pointer::None;
+    if (displayList != nullptr) {
+        displayList->enter({.handle = handle, .rect = bounds, .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = common.enabled});
+    }
+
+    if (ignoresPointer) {
+        context.beginIgnoringPointer();
+    }
+
     if (common.cursor && isPointerOver(bounds)) {
         context.getBackend().setCursor(*common.cursor);
     }
@@ -800,11 +817,19 @@ void Component::draw(Context& context) {
     context.setDrawingNode(outer);
 
     if (clips) {
-        Context::popClip();
+        context.popClip();
     }
 
     if (raised) {
         context.endPointerLayer();
+    }
+
+    if (ignoresPointer) {
+        context.endIgnoringPointer();
+    }
+
+    if (displayList != nullptr) {
+        displayList->leave();
     }
 
     // The states the node gathered while it drew pick its style, which it records its paint with, over the roles of the text of the style it drew its children with.
