@@ -162,6 +162,10 @@ math::Vec3 Camera3D::getUp() const {
     return getOrientation().rotate(math::Vec3::up());
 }
 
+audio::Listener Camera3D::getAudioListener() const {
+    return {.position = position, .forward = getForward(), .up = getUp()};
+}
+
 math::Mat4 Camera3D::getWorldMatrix() const {
     return math::Mat4::fromLinear(getOrientation().toMatrix(), position);
 }

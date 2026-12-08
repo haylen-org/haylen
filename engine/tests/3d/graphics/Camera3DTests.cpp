@@ -6,6 +6,7 @@
 #include <string>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/audio/Listener.hpp"
 #include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
@@ -161,6 +163,19 @@ TEST_F(Camera3DTest, TakesTheFieldOfViewAndTheExposureOfAPhysicalCamera) {
 
     camera.fovAxis = Camera3D::FovAxis::Horizontal;
     EXPECT_NEAR(camera.getVerticalFieldOfView(1.5F), 2.0F * std::atan(18.0F / 50.0F / 1.5F), 1e-5F);
+}
+
+// A camera that looks along `+x` hears with its right ear toward `+z`, so the voices of the world sound where the view shows them.
+TEST_F(Camera3DTest, GivesTheListenerOfAudioThatHearsWhatItSees) {
+    Camera3D camera;
+    camera.position = {1.0F, 2.0F, 3.0F};
+    camera.lookAt({5.0F, 2.0F, 3.0F});
+    const audio::Listener listener = camera.getAudioListener();
+    EXPECT_EQ(listener.position, (math::Vec3{1.0F, 2.0F, 3.0F}));
+    EXPECT_TRUE(math::Vec3::approximately(listener.forward, math::Vec3::right()));
+    EXPECT_TRUE(math::Vec3::approximately(listener.up, math::Vec3::up()));
+    EXPECT_TRUE(math::Vec3::approximately(math::Vec3::cross(listener.forward, listener.up), {0.0F, 0.0F, 1.0F}));
+    EXPECT_EQ(listener.velocity, math::Vec3{});
 }
 
 // The floor of a reflection as the oblique plane keeps what lies under it and cuts what lies above it.

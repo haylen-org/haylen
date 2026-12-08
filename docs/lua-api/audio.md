@@ -91,7 +91,11 @@ Starts a voice for `sound` and returns its id. The table `options` is optional.
 | `fadeIn` | number | `0` | Seconds to fade in from silence. |
 | `startAt` | number | `0` | Seconds into the sound where the voice starts. |
 | `loopStart`, `loopEnd` | number | `0` and the length | The part of a looping voice that repeats, in seconds. The voice plays from its start to `loopEnd` once, then repeats from `loopStart` without a gap, also for streamed sounds. |
-| `x`, `y` | number | none | A position in the world, which makes the voice [positional](#positional-audio). When only one is given, the other is `0`. |
+| `x`, `y` | number | none | A position on the plane of a 2D scene, in the units of its world, which makes the voice [positional](#positional-audio). When only one is given, the other is `0`. |
+| `position` | `Vec3` | none | A position in the world of a 3D scene, in meters, which makes the voice positional instead of `x` and `y`. |
+| `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second, which the Doppler effect reads. Without it, the engine measures the velocity from the movement of the voice between frames. |
+| `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone of the voice faces. |
+| `cone` | table | every direction | The [cone](#cones) of a voice that sounds louder in front of it, such as a speaker: `innerAngle`, `outerAngle` and `outerGain`. |
 | `processMode` | string | `'inherit'` | When the voice plays during the game pause: `'inherit'`, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`. The mode `'inherit'` takes the mode of the bus. |
 | `effects` | list | none | [Effects](#effects) from `audio.newEffect` that process the voice in order, before its bus. |
 | `priority` | integer | `128` | From `0` to `255`. When every voice is busy, a new voice stops the voice with the lowest priority first, so dialogue and interface sounds outlast sounds that matter less. |
@@ -100,7 +104,10 @@ A call that raises an error stops no voice, even when every voice is busy. These
 
 - An unknown key raises `Unknown option "<key>".`.
 - An unknown bus raises `The audio bus "<name>" does not exist.`.
-- A `volume`, `pan`, `startAt`, `x` or `y` that is not a finite number, such as `0 / 0` or `math.huge`, raises `Audio needs a finite volume.`, `Audio needs a finite pan.`, `Audio needs a finite start time.` or `Audio needs a finite position.`.
+- A `volume`, `pan`, `startAt`, `x`, `y`, `position` or `velocity` that is not a finite number, such as `0 / 0` or `math.huge`, raises `Audio needs a finite volume.`, `Audio needs a finite pan.`, `Audio needs a finite start time.`, `Audio needs a finite position.` or `Audio needs a finite velocity.`.
+- Both `x` or `y` and `position` raise `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.`.
+- A `velocity`, `direction` or `cone` without a place raises `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".`.
+- A bad `direction` or `cone` raises the errors of [`audio.setEmitter`](#audiosetemittervoice-emitter).
 - A `pitch` that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`.
 - A bad `pitchVariation` raises `A pitch variation must be at least 0 and smaller than the pitch.`.
 - A `fadeIn` below `0`, longer than a day or not a number raises `Audio needs a fade from 0 to 86400 seconds.`.
@@ -121,6 +128,7 @@ audio.play(step, {volume = 0.6, pitchVariation = 0.1})
 audio.play(fire, {bus = 'ambience', loop = true, fadeIn = 2, x = 400, y = 120})
 audio.play(click, {bus = 'ui', pan = -0.3, startAt = 0.02, priority = 200})
 audio.play(click, {bus = 'ui', processMode = 'always', effects = {audio.newEffect('highpass', {cutoff = 400})}})
+audio.play(fire, {loop = true, position = {2, 0, -5}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.3}})
 ```
 
 ### audio.stop(voice, fadeOut)
@@ -328,9 +336,9 @@ local voice = audio.play(assets.load('sfx/bird.wav'))
 audio.setPan(voice, 0.8)
 ```
 
-### audio.setPosition(voice, x, y)
+### audio.setPosition(voice, x, y, z)
 
-Moves a voice to a place in the world and makes it positional. The engine updates the volume, pan and pitch of positional voices every frame. A coordinate that is not finite raises `Audio needs a finite position.`.
+Moves a voice and makes it positional. With `x` and `y` alone, the voice moves on the plane of a 2D scene, in the units of its world. With `z` too, it moves in the world of a 3D scene, in meters. The voice keeps its `velocity`, `direction` and `cone`. The engine updates the volume, pan and pitch of positional voices every frame. A coordinate that is not finite raises `Audio needs a finite position.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -346,6 +354,9 @@ scene.push({
         audio.setPosition(buzz, math.cos(time) * 300, math.sin(time) * 150)
     end,
 })
+
+local hum = audio.play(assets.load('sfx/hum.wav'), {loop = true, position = {0, 1, -3}})
+audio.setPosition(hum, 1, 1, -3)
 ```
 
 ### audio.cursor(voice)
@@ -698,7 +709,7 @@ end
 
 ## Positional audio
 
-A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. The engine updates every positional voice once per frame, after the scenes update. The [audio guide](../audio/audio.md#positional-audio) explains the fade models and the Doppler effect.
+A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. A voice lives in one of two spaces, named by the strings `'plane'` and `'world'`. The plane is the plane of a 2D scene, measured in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, measured in meters, where `position` places a voice. Each space has its own [settings](#audiosetspatializationsettings). The engine updates every positional voice once per frame, after the scenes update. The [audio guide](../audio/audio.md#positional-audio) explains the spaces, the fade models, cones and the Doppler effect.
 
 ### audio.setListener(listener)
 
@@ -706,12 +717,12 @@ Places the listener, the point that hears, from the table `listener`:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `position` | `Vec3` | `(0, 0, 0)` | Where the listener stands, in the units of the world. A 2D world keeps `z` at `0`. |
+| `position` | `Vec3` | `(0, 0, 0)` | Where the listener stands, in the units of the world, which are meters in 3D. A 2D scene keeps `z` at `0`. |
 | `forward` | `Vec3` | `(0, 0, -1)` | The direction the listener faces. |
 | `up` | `Vec3` | `(0, 1, 0)` | The up axis of the listener, which with `forward` gives its right, along which voices pan. |
 | `velocity` | `Vec3` | `(0, 0, 0)` | How fast the listener moves, in units of the world per second, which the Doppler effect reads. |
 
-The keys that the table leaves out take their defaults, so `audio.setListener({})` puts the listener back where it starts, and the method [`camera:audioListener()`](graphics2d.md#cameraaudiolistener) of a 2D camera gives the listener that hears what its view shows. An unknown key raises `Unknown option "<key>".`, and a listener that cannot hear raises `The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other.`
+The keys that the table leaves out take their defaults, so `audio.setListener({})` puts the listener back where it starts. The method [`camera:audioListener()`](graphics2d.md#cameraaudiolistener) of a 2D camera gives the listener that hears what its view shows, and the method [`camera:audioListener()`](graphics3d.md#cameraaudiolistener) of a 3D camera gives the listener at the camera that faces where it looks. An unknown key raises `Unknown option "<key>".`, and a listener that cannot hear raises `The listener of audio needs a finite position and velocity, and a forward and an up that are finite, not zero and not along each other.`
 
 ```lua
 local audio = require('haylen.audio')
@@ -732,6 +743,74 @@ scene.push({
 audio.setListener({position = m.vec3(0, 1.7, 0), forward = m.vec3(1, 0, 0), velocity = m.vec3(2, 0, 0)})
 ```
 
+### audio.setEmitter(voice, emitter)
+
+Gives a voice its whole emitter, the place it sounds from, and makes it positional. The keys that the table `emitter` leaves out take their defaults.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `space` | string | `'world'` | The space of the voice: `'plane'` for a 2D scene or `'world'` for a 3D scene. |
+| `position` | `Vec3` | `(0, 0, 0)` | Where the voice sounds from, in the units of its space. |
+| `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second. Without it, the engine measures the velocity from the movement of the voice between frames. |
+| `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone faces. |
+| `cone` | table | every direction | The [cone](#cones) of the voice. |
+
+These errors can happen:
+
+- An unknown key raises `Unknown option "<key>".`.
+- A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
+- A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
+- A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.`.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+
+local radio = audio.play(assets.load('sfx/radio.ogg'), {loop = true})
+audio.setEmitter(radio, {position = {3, 1, -2}, direction = {-1, 0, 0}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(180), outerGain = 0.2}})
+```
+
+#### Cones
+
+A cone makes a voice louder in front of it, like a speaker or a horn. Its angles are in radians and span the whole cone, from one side to the other, around the `direction` of the voice. A listener inside `innerAngle` hears the full volume, a listener outside `outerAngle` hears `outerGain`, and a listener between them hears a blend. The default angles are two full turns, `2 * math.pi`, which sound the same in every direction.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `innerAngle` | number | `2 * math.pi` | The angle of full volume. |
+| `outerAngle` | number | `2 * math.pi` | The angle past which the volume is `outerGain`. It is at least `innerAngle`. |
+| `outerGain` | number | `0` | The volume outside the outer angle, from `0` to `1`. |
+
+### audio.emitter(voice)
+
+Returns the emitter of a positional voice as a table with `space`, `position`, `direction` and `cone`, and `velocity` when the voice has one of its own, or `nil` for a voice that is not positional.
+
+```lua
+local audio = require('haylen.audio')
+
+local emitter = audio.emitter(voice)
+if emitter then
+    print(emitter.space, emitter.position.x, emitter.cone.outerGain)
+end
+```
+
+### audio.spatialMix(voice)
+
+Returns what the place of a positional voice does to it, as the engine worked it out in the last frame, or `nil` for a voice that is not positional. The voice keeps its own volume, pan and pitch on top of these values.
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `gain` | number | The volume of the distance and the cone, from `0`. |
+| `pan` | number | The pan of its side, from `-1` on the left to `1` on the right. |
+| `pitch` | number | The ratio of the pitch of the Doppler effect. |
+| `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
+
+```lua
+local audio = require('haylen.audio')
+
+local mix = audio.spatialMix(voice)
+print(mix.left, mix.right, mix.pitch)
+```
+
 ### audio.listener()
 
 Returns the listener as a table with `position`, `forward`, `up` and `velocity`.
@@ -745,17 +824,18 @@ print(listener.position.x, listener.position.y)
 
 ### audio.setSpatialization(settings)
 
-Changes how positional voices sound. It changes the keys that `settings` names and keeps the others.
+Changes how the positional voices of one space sound. It changes the keys that `settings` names in the settings of the space and keeps the others. Every distance and speed is in the units of the space.
 
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `model` | string | `'linear'` | How the volume falls with distance: `'linear'`, `'inverse'` or `'exponential'`. |
-| `minDistance` | number | `100` | Within this distance a voice plays at full volume. |
-| `maxDistance` | number | `1500` | The distance where the fade stops. With `'linear'` and a `rolloff` of `1`, a voice is silent there. |
-| `rolloff` | number | `1` | How fast the volume falls between the two distances. |
-| `panDistance` | number | `1500` | A voice this far to the side of the listener, or farther, plays only on that side. |
-| `doppler` | number | `0` | How strongly motion shifts the pitch. The value `0` turns the Doppler effect off. The pitch stays within two octaves up or down. |
-| `speedOfSound` | number | `3430` | The speed of sound in world units per second. The default is 343 meters per second at 10 units per meter. |
+| Key | Type | Plane | World | Meaning |
+| --- | --- | --- | --- | --- |
+| `space` | string | `'plane'` | `'world'` | The space whose settings change, `'plane'` when the key is left out. |
+| `model` | string | `'linear'` | `'inverse'` | How the volume falls with distance: `'linear'`, `'inverse'` or `'exponential'`. |
+| `minDistance` | number | `100` | `1` | Within this distance a voice plays at full volume. |
+| `maxDistance` | number | `1500` | `500` | The distance where the fade stops. With `'linear'` and a `rolloff` of `1`, a voice is silent there. |
+| `rolloff` | number | `1` | `1` | How fast the volume falls between the two distances. |
+| `panDistance` | number | `1500` | `1` | On the plane, a voice this far to the side of the listener, or farther, plays only on that side. In the world, a voice pans by its direction once it is this far away, and closer voices move toward the center. |
+| `doppler` | number | `0` | `1` | How strongly motion shifts the pitch. The value `0` turns the Doppler effect off. The pitch stays within two octaves up or down. |
+| `speedOfSound` | number | `3430` | `343` | The speed of sound in units per second: 343 meters per second, at 10 units per meter on the plane. |
 
 These errors can happen:
 
@@ -771,17 +851,30 @@ local audio = require('haylen.audio')
 
 audio.setSpatialization({model = 'inverse', minDistance = 50, maxDistance = 1000, rolloff = 1.5})
 audio.setSpatialization({doppler = 1, speedOfSound = 2000})
+audio.setSpatialization({space = 'world', model = 'exponential', minDistance = 2, rolloff = 1.5})
 ```
 
-### audio.spatialization()
+### audio.spatialization(space)
 
-Returns every key of the spatialization in one table.
+Returns every key of the settings of the space, `'plane'` or `'world'`, in one table with its `space`, so `audio.setSpatialization` takes it back. The space is `'plane'` when it is left out, and another name raises an error.
 
 ```lua
 local audio = require('haylen.audio')
 
-local settings = audio.spatialization()
+local settings = audio.spatialization('world')
 print(settings.model, settings.minDistance, settings.maxDistance, settings.doppler)
+```
+
+### audio.distanceGain(distance, space)
+
+Returns the volume that the fade model of the space, `'plane'` when it is left out, gives a voice at the `distance` from the listener, such as for a chart of the fade.
+
+```lua
+local audio = require('haylen.audio')
+
+for distance = 0, 50, 10 do
+    print(distance, audio.distanceGain(distance, 'world'))
+end
 ```
 
 ## Audio output
@@ -1206,7 +1299,12 @@ end)
 | `Audio needs a finite pitch above 0.` | The function `audio.play` or `audio.setPitch` got a pitch of `0` or less, or one that is not finite. |
 | `Audio needs a finite pan.` | The function `audio.play` or `audio.setPan` got a pan that is not finite. |
 | `Audio needs a finite start time.` | The function `audio.play` or `audio.playMusic` got a `startAt` that is not finite. |
-| `Audio needs a finite position.` | The function `audio.play` or `audio.setPosition` got a coordinate that is not finite. |
+| `Audio needs a finite position.` | The function `audio.play`, `audio.setPosition` or `audio.setEmitter` got a coordinate that is not finite. |
+| `Audio needs a finite velocity.` | The function `audio.play` or `audio.setEmitter` got a velocity that is not finite. |
+| `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.` | The function `audio.play` got `x` or `y` together with `position`. |
+| `The options "velocity", "direction" and "cone" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction` or `cone` without a place. |
+| `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or `audio.setEmitter` got a `direction` that is not finite or has no length. |
+| `The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.` | The function `audio.play` or `audio.setEmitter` got a bad `cone`. |
 | `Audio needs a finite cursor.` | The function `audio.setCursor` got a time that is not finite. |
 | `Audio needs a finite bus volume.` | The function `audio.setBusVolume` got a volume that is not finite. |
 | `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, or the fade of `audio.stop`, `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |

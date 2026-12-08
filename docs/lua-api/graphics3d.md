@@ -247,6 +247,25 @@ camera.physical = {}
 print(camera:appliedExposure())
 ```
 
+### camera:audioListener()
+
+Returns the listener of audio that hears from the camera, as the table that [`audio.setListener`](audio.md#audiosetlistenerlistener) takes: at the `position` of the camera, with its `forward` and its `up`, so the voices of the world sound where the view shows them. Its `velocity` is zero, so an app that wants the Doppler effect to hear the camera move sets the velocity itself.
+
+```lua
+local audio = require('haylen.audio')
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.camera = graphics3d.newCamera({position = {0, 1.7, 4}})
+    end,
+    update = function(self, dt)
+        audio.setListener(self.camera:audioListener())
+    end,
+})
+```
+
 ### camera:eyePosition(eye)
 
 Returns the position of the eye, `'left'` or `'right'`, of a stereo camera as a `Vec3`: half the `eyeSeparation` to its side along the right axis of the camera. A camera without `stereo` raises `The camera has no stereo. Give it the eye separation and the convergence of its "stereo" first.`, and an orthographic one raises `A stereo camera needs a perspective, a frustum or a screen projection, since an orthographic view shows no depth to the eyes.`

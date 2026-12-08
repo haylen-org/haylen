@@ -1,0 +1,17 @@
+#pragma once
+
+#include "haylen/audio/Spatializer.hpp"
+
+namespace haylen::audio {
+
+// The spatializer that the mixer starts with. It fades a voice with its distance by the model of the settings, turns it down outside its cone, pans it as a stereo balance and shifts its pitch by the Doppler effect. An emitter on the plane pans by its offset along the right of the listener over the pan distance. An emitter in the world pans by its direction, its offset along the right of the listener over its distance, and moves toward the center within the pan distance, so a voice that passes through the head of the listener sweeps across instead of jumping from one ear to the other.
+class PanSpatializer final : public Spatializer {
+  public:
+    [[nodiscard]] Mix spatialize(const Listener& listener, const Emitter& emitter, math::Vec3 velocity, const Spatialization& settings) override;
+
+  private:
+    [[nodiscard]] static float getPan(const Emitter& emitter, math::Vec3 offset, math::Vec3 right, const Spatialization& settings) noexcept;
+    [[nodiscard]] static float getConeGain(const Emitter& emitter, math::Vec3 offset);
+};
+
+} // namespace haylen::audio

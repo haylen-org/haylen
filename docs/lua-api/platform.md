@@ -567,7 +567,7 @@ An `AudioStream`, named `haylen.AudioStream` in messages, plays the samples that
 
 ### stream:play(options)
 
-Starts a voice that plays the stream and returns its id, which every voice function of `haylen.audio` takes. The table `options` takes the options of [`audio.play`](audio.md#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `fadeIn`, `x`, `y`, `processMode` and `effects`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
+Starts a voice that plays the stream and returns its id, which every voice function of `haylen.audio` takes. The table `options` takes the options of [`audio.play`](audio.md#audioplaysound-options) that suit a live stream: `bus`, `volume`, `pan`, `fadeIn`, `x`, `y`, `position`, `velocity`, `direction`, `cone`, `processMode` and `effects`. Any other key raises `Unknown option "<key>".`. A new voice takes the stream over from the voice that played it before, which plays silence from then on.
 
 ### stream:read(buffer)
 

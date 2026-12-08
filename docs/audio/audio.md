@@ -393,7 +393,7 @@ end, {owner = hint})
 
 ## Positional audio
 
-A voice becomes positional when `audio.play` receives `x` or `y`, or when `audio.setPosition` moves it. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.
+A voice becomes positional when `audio.play` receives a place, or when `audio.setPosition` or `audio.setEmitter` gives it one. The place of a voice, its emitter, lives in one of two spaces. The plane is the plane of a 2D scene, in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, in meters, where `position` places a voice. Each space keeps its own settings, so a 2D scene and a 3D scene that play at once each sound right. The listener is the point in the world that hears. It has a `position`, a `forward` and an `up` that give its right, along which voices pan, and a `velocity` that the Doppler effect reads, and it stays at the origin, facing `-z` with `+y` up, until `audio.setListener(listener)` places it. A 2D world keeps it at `z` 0 with those directions, so its right is `+x`. The engine updates every positional voice once per frame, after the scenes update. So it is enough to place the listener and move the voices in `update`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -421,11 +421,40 @@ scene.push({
 
 The method `camera:audioListener()` of a 2D camera returns the listener that hears what its view shows: at its position plus its offset, without its shake. A listener that moves gives its `velocity` too, so the Doppler effect hears it move, while the engine measures the velocity of each voice from its movement between frames.
 
-Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice.
+Only the volume, the pan and the pitch change with the place. So a positional sound stays a plain stereo sound. When a game wants the muffling of distance or of walls, it adds a lowpass effect to the voice. The function `audio.spatialMix(voice)` returns what the place did to a voice in the last frame, with the gain that each ear hears.
+
+### Voices in a 3D world
+
+A voice of a 3D scene takes its `position` in meters, and the listener usually follows the camera through `camera:audioListener()` of the 3D camera, which stands at the camera and faces where it looks. The world fades with the `'inverse'` model from 1 meter, as sound fades in air, pans by the direction of each voice around the head and turns the Doppler effect on with 343 meters per second for the speed of sound.
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+scene.push({
+    enter = function(self)
+        self.camera = graphics3d.newCamera({position = {0, 1.7, 4}})
+        self.fan = audio.play(assets.load('audio/fan.ogg'), {loop = true, position = {4, 1, -6}})
+    end,
+    update = function(self, dt)
+        audio.setListener(self.camera:audioListener())
+    end,
+})
+```
+
+A voice can face a direction and sound louder in front of it, like a speaker or a horn, through a cone. The `innerAngle` and `outerAngle` span the whole cone in radians around the `direction` of the voice. A listener inside the inner angle hears the full volume, a listener outside the outer angle hears `outerGain`, and between them the volume blends. A voice without a cone sounds the same in every direction.
+
+```lua
+local audio = require('haylen.audio')
+
+audio.setEmitter(radio, {position = {0, 1, -3}, direction = {0, 0, 1}, cone = {innerAngle = math.rad(60), outerAngle = math.rad(200), outerGain = 0.25}})
+```
 
 ### How the volume falls
 
-The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosetspatializationsettings) picks the fade model and its distances. Every model measures the distance `d` clamped between `minDistance` and `maxDistance`. A voice within `minDistance` plays at full volume.
+The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosetspatializationsettings) picks the fade model and its distances for one space, the plane unless `space` names the world. Every model measures the distance `d` clamped between `minDistance` and `maxDistance`. A voice within `minDistance` plays at full volume.
 
 | Model | Volume at distance `d` |
 | --- | --- |
@@ -433,13 +462,13 @@ The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosets
 | `'inverse'` | `minDistance / (minDistance + rolloff * (d - minDistance))`. This is the natural fade of sound, which never reaches silence. |
 | `'exponential'` | `(d / minDistance) ^ -rolloff`. |
 
-The models `'inverse'` and `'exponential'` need a `minDistance` above `0`. They keep the volume they reach at `maxDistance` for every voice farther away. The `'linear'` model, the default, suits most 2D games, because a sound off the screen should fall silent.
+The models `'inverse'` and `'exponential'` need a `minDistance` above `0`. They keep the volume they reach at `maxDistance` for every voice farther away. The `'linear'` model, the default of the plane, suits most 2D games, because a sound off the screen should fall silent. The `'inverse'` model, the default of the world, from 1 meter to 500 meters, is how sound fades in air. The function `audio.distanceGain(distance, space)` returns the volume of a distance, such as for a chart of the fade.
 
 ### Pan and the Doppler effect
 
-A voice pans by its offset along the right of the listener, measured against `panDistance`, and adds its own `pan`. So a voice to the right sounds on the right, and a voice straight above or below the listener of a 2D world stays in the center.
+A voice on the plane pans by its offset along the right of the listener, measured against `panDistance`, and adds its own `pan`. So a voice to the right sounds on the right, and a voice straight above or below the listener of a 2D world stays in the center. A voice in the world pans by its direction from the listener: the pan is the sine of the angle between that direction and the front of the listener, so a voice straight to the right plays only on the right, a voice in front or behind stays in the center, and a voice closer than `panDistance` moves toward the center as it reaches the head. The pan lowers only the ear away from the side of the voice.
 
-The Doppler effect is the rise in pitch of a sound that comes closer and the fall of one that moves away. It is on when `doppler` is above `0`. The engine takes how fast the listener and each voice move toward each other along the line between them: the `velocity` that the app gives the listener, and the movement of each voice between frames, so an app only moves the voices. The new pitch is `(speedOfSound + doppler * listenerSpeed) / (speedOfSound - doppler * voiceSpeed)`, where each speed counts toward the other side. It stays within two octaves up or down. The function `audio.pitch(voice)` keeps returning the pitch the app set, without the shift.
+The Doppler effect is the rise in pitch of a sound that comes closer and the fall of one that moves away. It is on when `doppler` is above `0`, which is the default of the world and not of the plane. The engine takes how fast the listener and each voice move toward each other along the line between them: the `velocity` that the app gives the listener, and the `velocity` of each voice, which the engine measures from its movement between frames unless its emitter gives one, so an app only moves the voices. The new pitch is `(speedOfSound + doppler * listenerSpeed) / (speedOfSound - doppler * voiceSpeed)`, where each speed counts toward the other side. It stays within two octaves up or down. The function `audio.pitch(voice)` keeps returning the pitch the app set, without the shift.
 
 ```lua
 local assets = require('haylen.assets')
@@ -716,23 +745,27 @@ The rest of the game completes the picture:
 
 C++ code reaches the same audio through these classes:
 
-- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which `engine.getAudio()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions`, `Mixer::MusicOptions` and `Mixer::Spatialization`. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
+- The class `haylen::audio::Mixer` of `haylen/audio/Mixer.hpp`, which `engine.getAudio()` returns, offers voices, buses, music, process modes, effects and positional audio. Its options are the structures `Mixer::PlayOptions` and `Mixer::MusicOptions`. The method `Mixer::play` also takes a `std::shared_ptr<platform::AudioStream>` to play an audio stream.
 - The class `haylen::audio::Sound` of `haylen/audio/Sound.hpp` holds decoded or streamed sound data. The method `Sound::decode` makes it from encoded bytes, and `Sound::fromSamples` from spans of float or 16-bit samples. The method `Sound::stream` makes it from a `std::shared_ptr<io::PackageReader>` of an encoded file, such as the one `Package::openAssetReader` returns.
 - The effects are `audio::Filter`, `audio::Delay`, `audio::Reverb` and `audio::Limiter`, made with `std::make_shared` and their settings structures.
 - The class `audio::Session` is the audio session of `haylen.json`.
+- The structure `haylen::audio::Emitter` of `haylen/audio/Emitter.hpp` is the place of a positional voice, with its `Emitter::Space`, its position, its velocity, its direction and its `Emitter::Cone`, which `PlayOptions::emitter` and `Mixer::setEmitter` take and `Emitter::onPlane` makes for a 2D scene. The structure `haylen::audio::Spatialization` of `haylen/audio/Spatialization.hpp` holds the settings of one space, which `Mixer::setSpatialization` changes and `Spatialization::getDefault` gives.
+- The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, such as one that renders sound for headphones, while `Mixer::getSpatialMix` returns what it gave a voice.
 - The class `haylen::audio::Tap` of `haylen/audio/Tap.hpp` is a tap on the master bus, which `Mixer::tapMaster` opens with room for a number of frames. One thread at a time reads it with `Tap::read` into a span of floats, the frame thread or a thread of a plugin, and `Tap::close` ends it on the frame thread.
 
 The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixer::deviceEventReceived` delivers device events on the frame thread, and the audio plugin turns them into the interruptions and events above. The method `Mixer::isOutputAvailable` tells whether the mix reaches an audio device. A mixer made without a device mixes on demand through `render`, which tests and offline tools use. Every mixer takes the `core::JobSystem` whose I/O pool decodes its streamed voices.
 
 ```cpp
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Spatialization.hpp"
 #include "haylen/core/Engine.hpp"
 
 void muffleMusic(haylen::core::Engine& engine) {
     auto muffle = std::make_shared<haylen::audio::Filter>(haylen::audio::Filter::Kind::Lowpass, haylen::audio::Filter::Settings{.cutoff = 600.0F});
     engine.getAudio().addBusEffect("music", muffle);
-    engine.getAudio().setSpatialization({.model = haylen::audio::Mixer::Spatialization::Model::Inverse, .minDistance = 50.0F});
+    engine.getAudio().setSpatialization(haylen::audio::Emitter::Space::Plane, {.model = haylen::audio::Spatialization::Model::Inverse, .minDistance = 50.0F});
 }
 ```
 

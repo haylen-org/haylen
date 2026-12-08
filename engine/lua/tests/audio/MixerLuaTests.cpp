@@ -140,6 +140,49 @@ TEST_F(MixerLuaTest, SpatializesAndFollowsCameras) {
     EXPECT_EQ(fixture->lua("local listener = audio.listener() return listener.position.x .. ',' .. listener.position.y .. ',' .. listener.position.z"), "130.0,80.0,0.0");
 }
 
+// Voices of a 3D scene sound in meters with the settings of the world: the ear on their side, the fade of their distance, their cone and the Doppler effect at the speed of sound of air.
+TEST_F(MixerLuaTest, PlacesVoicesInTheWorldOfA3DScene) {
+    const auto fixture = makeEngine();
+    // clang-format off
+    EXPECT_EQ(fixture->lua(R"(
+        local settings = audio.spatialization('world')
+        return table.concat({settings.space, settings.model, settings.minDistance, settings.maxDistance, settings.panDistance, settings.doppler, settings.speedOfSound}, ' ')
+    )"), "world inverse 1.0 500.0 1.0 1.0 343.0");
+    // clang-format on
+
+    fixture->runLua("voice = audio.play(hit, {loop = true, position = {2, 0, 0}})");
+    EXPECT_EQ(fixture->lua("local mix = audio.spatialMix(voice) return string.format('%.2f %.2f %.2f %.2f', mix.gain, mix.pan, mix.left, mix.right)"), "0.50 1.00 0.00 0.50");
+    fixture->runLua("audio.setPosition(voice, -2, 0, 0)");
+    EXPECT_EQ(fixture->lua("local mix = audio.spatialMix(voice) return string.format('%.2f %.2f %.2f', mix.pan, mix.left, mix.right) .. ' ' .. audio.emitter(voice).space"), "-1.00 0.50 0.00 world");
+
+    // The speaker faces away from the listener, which hears its outer gain, and it comes closer at a tenth of the speed of sound.
+    fixture->runLua("audio.setEmitter(voice, {position = {0, 0, -10}, direction = {0, 0, -1}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.25}, velocity = {0, 0, 34.3}})");
+    fixture->frames(1);
+    EXPECT_EQ(fixture->lua("local mix = audio.spatialMix(voice) local emitter = audio.emitter(voice) return string.format('%.3f %.4f %s %.2f %.1f', mix.gain, mix.pitch, emitter.space, emitter.cone.outerGain, emitter.velocity.z)"), "0.025 1.1111 world 0.25 34.3");
+
+    // A camera of 3D that looks along `+x` hears a voice at `+z` on its right.
+    fixture->runLua("side = audio.play(hit, {loop = true, position = {0, 0, 2}, velocity = {0, 0, 0}}) camera = require('haylen.graphics3d').newCamera({position = {0, 0, 0}, target = {1, 0, 0}}) audio.setListener(camera:audioListener())");
+    fixture->frames(1);
+    EXPECT_EQ(fixture->lua("return string.format('%.2f', audio.spatialMix(side).pan)"), "1.00");
+
+    // The plane keeps its own settings, which a change of the world leaves alone, and its voices keep their space.
+    fixture->runLua("audio.setSpatialization({space = 'world', model = 'linear', minDistance = 0, maxDistance = 20}) flat = audio.play(hit, {loop = true, x = 10, y = 20}) audio.setPosition(flat, 30, 40)");
+    EXPECT_EQ(fixture->lua("return audio.spatialization('world').model .. ' ' .. audio.spatialization().maxDistance .. ' ' .. audio.emitter(flat).space .. ' ' .. audio.emitter(flat).position.x"), "linear 1500.0 plane 30.0");
+    EXPECT_EQ(fixture->lua("return string.format('%.2f %.2f', audio.distanceGain(10, 'world'), audio.distanceGain(800))"), "0.50 0.50");
+    EXPECT_EQ(fixture->lua("local plain = audio.play(hit) return tostring(audio.spatialMix(plain)) .. ' ' .. tostring(audio.emitter(plain))"), "nil nil");
+
+    EXPECT_NE(fixture->lua("audio.play(hit, {x = 1, position = {0, 0, 0}})").find("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.play(hit, {cone = {}})").find("The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.play(hit, {position = {0, 0, 0}, cone = {inner = 1}})").find("Unknown option \"inner\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setEmitter(voice, {spot = 1})").find("Unknown option \"spot\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setEmitter(voice, {direction = {0, 0, 0}})").find("The direction of an audio emitter must be finite and not zero."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setEmitter(voice, {cone = {innerAngle = 3, outerAngle = 2}})").find("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setEmitter(voice, {space = 'volume'})").find("space"), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.spatialization('volume')").find("volume"), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'world', speedOfSound = 0})").find("The audio pan distance and speed of sound must be positive."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setPosition(voice, 0, 0, 0 / 0)").find("Audio needs a finite position."), std::string::npos);
+}
+
 TEST(MixerOutputLuaTest, GuardsTheMasterBusWithALimiterUnlessHaylenJsonTurnsItOff) {
     {
         test::LuaFixture fixture;

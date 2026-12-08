@@ -12,10 +12,13 @@
 #include <vector>
 
 #include "haylen/audio/Effect.hpp"
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/audio/Spatialization.hpp"
+#include "haylen/audio/Spatializer.hpp"
 #include "haylen/audio/Tap.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/core/Signal.hpp"
@@ -109,7 +112,7 @@ class Mixer final {
         std::shared_ptr<port::AudioOutput> output{};
     };
 
-    // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest.
+    // A looping voice repeats the part of its sound between the loop start and the loop end in seconds, the whole sound by default, after it played from its start to the loop end once. An emitter makes the voice positional. A pitch variation picks the pitch of each play at random within pitch plus or minus the variation, so repeated sounds never sound exactly alike. The process mode decides whether the voice plays while the engine is paused, where `Inherit` takes the mode of its bus, and the effects process the voice in order before its bus. When every voice plays, a new one stops the voice of the lowest priority, the quietest among them and then the oldest.
     struct PlayOptions {
         std::string bus = "sfx";
         float volume = 1.0F;
@@ -119,7 +122,7 @@ class Mixer final {
         bool loop = false;
         float fadeIn = 0.0F;
         float startAt = 0.0F;
-        std::optional<math::Vec2> position{};
+        std::optional<Emitter> emitter{};
         core::ProcessMode processMode = core::ProcessMode::Inherit;
         std::vector<std::shared_ptr<Effect>> effects{};
         std::uint8_t priority = kDefaultPriority;
@@ -155,33 +158,6 @@ class Mixer final {
         float startAt = 0.0F;
         float loopStart = 0.0F;
         std::optional<float> loopEnd{};
-    };
-
-    // How positional voices fade, pan and shift in pitch with their place relative to the listener. The fade models are those of OpenAL between the minimum and the maximum distance: linear reaches silence at the maximum distance with a rolloff of 1, inverse and exponential keep fading more slowly and stop at the maximum distance. A voice pans by its offset along the right of the listener over the pan distance, and a Doppler factor above 0 shifts the pitch of voices that move toward or away from the listener, with the speed of sound in world units per second.
-    struct Spatialization {
-        enum class Model : std::uint8_t {
-            Linear,
-            Inverse,
-            Exponential,
-        };
-
-        Model model = Model::Linear;
-        float minDistance = 100.0F;
-        float maxDistance = 1500.0F;
-        float rolloff = 1.0F;
-        float panDistance = 1500.0F;
-        float doppler = 0.0F;
-        float speedOfSound = 3430.0F;
-
-        static constexpr float kMinDopplerPitch = 0.25F;
-        static constexpr float kMaxDopplerPitch = 4.0F;
-
-        [[nodiscard]] float getGain(float distance) const noexcept;
-        // Returns the pan of a voice at the offset from the listener, whose right axis is `right`.
-        [[nodiscard]] float getPan(math::Vec3 offset, math::Vec3 right) const noexcept;
-
-        // Returns the pitch ratio of a voice at the offset from the listener, which stays within two octaves up or down.
-        [[nodiscard]] float getDopplerPitch(math::Vec3 offset, math::Vec3 listenerVelocity, math::Vec3 voiceVelocity) const noexcept;
     };
 
     // What a bus plays right now, for debug statistics. The counts cover the voices that play through the bus itself, and `processing` tells whether its process mode runs in the current pause state.
@@ -221,7 +197,17 @@ class Mixer final {
     // Seeds the generator behind pitch variation, which makes it repeatable.
     void seedVariation(std::uint64_t seed) noexcept;
     void setPan(VoiceId voice, float pan);
+
+    // Moves the emitter of a voice to a place on the plane of a 2D scene or in the world of a 3D scene, keeping its velocity, direction and cone, and makes the voice positional.
     void setPosition(VoiceId voice, math::Vec2 position);
+    void setPosition(VoiceId voice, math::Vec3 position);
+
+    // Gives a voice its emitter, which makes it positional. Throws `std::invalid_argument` for a position, velocity or direction that is not finite, a direction of no length, or a cone whose angles do not run 0 <= inner <= outer <= two full turns or whose outer gain lies outside 0 to 1.
+    void setEmitter(VoiceId voice, const Emitter& value);
+    [[nodiscard]] std::optional<Emitter> getEmitter(VoiceId voice) const;
+
+    // Returns what the spatializer gave a positional voice when it last placed it, or nothing for a voice that is not positional.
+    [[nodiscard]] std::optional<Spatializer::Mix> getSpatialMix(VoiceId voice) const;
     [[nodiscard]] core::ProcessMode getProcessMode(VoiceId voice) const;
 
     // Returns `true` while the voice plays or is paused. A voice that was stopped is over at once, even while it fades out.
@@ -281,9 +267,13 @@ class Mixer final {
     void setListener(const Listener& value);
     [[nodiscard]] const Listener& getListener() const noexcept;
 
-    // Throws `std::invalid_argument` for distances outside 0 <= minimum < maximum, a minimum of 0 with the inverse or exponential model, a negative rolloff or Doppler factor, or a pan distance or speed of sound that is not positive.
-    void setSpatialization(const Spatialization& value);
-    [[nodiscard]] const Spatialization& getSpatialization() const noexcept;
+    // Sets how the positional voices of the space sound, which they follow at once. Throws `std::invalid_argument` for distances outside 0 <= minimum < maximum, a minimum of 0 with the inverse or exponential model, a negative rolloff or Doppler factor, or a pan distance or speed of sound that is not positive.
+    void setSpatialization(Emitter::Space space, const Spatialization& value);
+    [[nodiscard]] const Spatialization& getSpatialization(Emitter::Space space) const noexcept;
+
+    // Replaces the spatializer that turns the place of every positional voice into its mix, such as with the spatializer of a plugin, and places every voice with it at once. Throws `std::invalid_argument` for an empty spatializer.
+    void setSpatializer(std::shared_ptr<Spatializer> value);
+    [[nodiscard]] const std::shared_ptr<Spatializer>& getSpatializer() const noexcept;
 
     // Stops the output while the app is in the background, unless the app plays in the background, and then whenever no voice plays there.
     void suspend();
@@ -334,10 +324,13 @@ class Mixer final {
     static void requireFinite(float value, const char* name);
     static void requireFade(float seconds);
     static void requirePitch(float value);
-    static void requirePosition(math::Vec2 position);
+    static void requirePosition(math::Vec3 position);
+    static void requireEmitter(const Emitter& emitter);
     static void requirePlayOptions(const PlayOptions& options);
     static void requireLoop(const PlayOptions& options, float duration, std::uint32_t sampleRate);
     [[nodiscard]] static std::uint64_t toFrame(float seconds, std::uint32_t sampleRate) noexcept;
+
+    void moveEmitter(VoiceId id, Emitter::Space space, math::Vec3 position);
 
     std::unique_ptr<MixerState> state;
 };

@@ -111,7 +111,7 @@ int StreamsBinding::on(lua_State* L) {
     return 1;
 }
 
-// Plays the stream as a voice with `play({bus, volume, pan, fadeIn, x, y, processMode, effects})` and returns the voice id. A new voice of the stream takes it over from the voice that played it before.
+// Plays the stream as a voice with `play({bus, volume, pan, fadeIn, x, y, position, velocity, direction, cone, processMode, effects})` and returns the voice id. A new voice of the stream takes it over from the voice that played it before.
 int StreamsBinding::play(lua_State* L) {
     const std::shared_ptr<haylen::platform::AudioStream>& stream = lua::Userdata::checkShared<haylen::platform::AudioStream>(L, 1);
     lua::Stack::push(L, lua::Runtime::getEngine(L).getAudio().play(stream, lua::audio::AudioBinding::readPlayOptions(L, 2, kPlayFields)));

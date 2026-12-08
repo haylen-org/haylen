@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Filter.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/core/Connection.hpp"
@@ -120,7 +121,7 @@ TEST_F(MixerTest, ControlsPlayback) {
     mixer.setPitch(fading, 3.0F);
     mixer.setPan(fading, 1.0F);
     mixer.setVolume(fading, 1.0F);
-    mixer.setPosition(fading, {});
+    mixer.setPosition(fading, math::Vec2{});
     mixer.setPaused(fading, true);
     mixer.stop(fading);
     EXPECT_FALSE(mixer.isActive(fading));
@@ -165,15 +166,15 @@ TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
     EXPECT_THROW((void)mixer.play(sound, {.pan = infinity}), std::invalid_argument);
     EXPECT_THROW((void)mixer.play(sound, {.fadeIn = infinity}), std::invalid_argument);
     EXPECT_THROW((void)mixer.play(sound, {.startAt = nan}), std::invalid_argument);
-    EXPECT_THROW((void)mixer.play(sound, {.position = math::Vec2{nan, 0.0F}}), std::invalid_argument);
+    EXPECT_THROW((void)mixer.play(sound, {.emitter = Emitter::onPlane({nan, 0.0F})}), std::invalid_argument);
     EXPECT_THROW(mixer.setVolume(voice, infinity), std::invalid_argument);
     EXPECT_THROW(mixer.setPitch(voice, nan), std::invalid_argument);
     EXPECT_THROW(mixer.setPitch(voice, -1.0F), std::invalid_argument);
     EXPECT_THROW(mixer.setPan(voice, nan), std::invalid_argument);
-    EXPECT_THROW(mixer.setPosition(voice, {0.0F, infinity}), std::invalid_argument);
+    EXPECT_THROW(mixer.setPosition(voice, math::Vec2{0.0F, infinity}), std::invalid_argument);
     EXPECT_THROW(mixer.setListener({.position = {nan, 0.0F, 0.0F}}), std::invalid_argument);
     EXPECT_THROW(mixer.setBusVolume("sfx", infinity), std::invalid_argument);
-    EXPECT_THROW(mixer.setSpatialization({.doppler = 1.0F, .speedOfSound = infinity}), std::invalid_argument);
+    EXPECT_THROW(mixer.setSpatialization(Emitter::Space::Plane, {.doppler = 1.0F, .speedOfSound = infinity}), std::invalid_argument);
 
     // Nothing reached the mix, so the voice still plays as it did.
     EXPECT_EQ(mixer.getVoiceCount(), 1U);
@@ -181,26 +182,26 @@ TEST_F(MixerTest, RejectsValuesThatAreNotFinite) {
 }
 
 TEST_F(MixerTest, PansAndAttenuatesPositionalVoices) {
-    mixer.setSpatialization({.minDistance = 100.0F, .maxDistance = 200.0F, .panDistance = 200.0F});
+    mixer.setSpatialization(Emitter::Space::Plane, {.minDistance = 100.0F, .maxDistance = 200.0F, .panDistance = 200.0F});
     mixer.setListener({.position = {10.0F, 10.0F, 0.0F}});
     EXPECT_EQ(mixer.getListener().position, math::Vec3(10.0F, 10.0F, 0.0F));
 
-    const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .position = math::Vec2{400.0F, 10.0F}});
+    const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .emitter = Emitter::onPlane({400.0F, 10.0F})});
     EXPECT_EQ(settledPeak(256), 0.0F);
 
     mixer.setListener({.position = {330.0F, 10.0F, 0.0F}});
     mixer.update(1.0F / 60.0F);
     EXPECT_GT(settledPeak(256), 0.4F);
 
-    mixer.setPosition(voice, {-1000.0F, 10.0F});
+    mixer.setPosition(voice, math::Vec2{-1000.0F, 10.0F});
     mixer.setListener({.position = {-1150.0F, 10.0F, 0.0F}});
     mixer.update(1.0F / 60.0F);
     const float mixed = settledPeak(256);
     EXPECT_GT(mixed, 0.0F);
     EXPECT_LT(mixed, 0.5F);
 
-    EXPECT_THROW(mixer.setSpatialization({.minDistance = 50.0F, .maxDistance = 50.0F}), std::invalid_argument);
-    EXPECT_THROW(mixer.setSpatialization({.minDistance = -1.0F, .maxDistance = 50.0F}), std::invalid_argument);
+    EXPECT_THROW(mixer.setSpatialization(Emitter::Space::Plane, {.minDistance = 50.0F, .maxDistance = 50.0F}), std::invalid_argument);
+    EXPECT_THROW(mixer.setSpatialization(Emitter::Space::Plane, {.minDistance = -1.0F, .maxDistance = 50.0F}), std::invalid_argument);
 }
 
 TEST_F(MixerTest, CrossfadesMusic) {

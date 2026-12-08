@@ -77,8 +77,8 @@ std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOpti
     voice->priority = options.priority;
     voice->pan = options.pan;
     voice->pitch = options.pitchVariation > 0.0F ? random.range(options.pitch - options.pitchVariation, options.pitch + options.pitchVariation) : options.pitch;
-    voice->position = options.position;
-    voice->lastPosition = options.position.value_or(math::Vec2{});
+    voice->emitter = options.emitter;
+    voice->lastPosition = options.emitter ? options.emitter->position : math::Vec3{};
     return voice;
 }
 
@@ -113,6 +113,7 @@ MixerState::Voice* MixerState::start(std::unique_ptr<Voice> voice, ma_data_sourc
     }
 
     makeRoom();
+    place(*voice);
     apply(*voice);
     refresh(*voice);
 
@@ -171,20 +172,46 @@ void MixerState::refreshAll() {
     }
 }
 
+// A voice that is not positional keeps the spatial mix that changes nothing.
 void MixerState::apply(Voice& voice) const {
-    float gain = 1.0F;
-    float pan = voice.pan;
-    float pitch = voice.pitch;
-    if (voice.position) {
-        const math::Vec3 offset = math::Vec3{voice.position->x, voice.position->y, 0.0F} - listener.position;
-        gain = spatialization.getGain(offset.getLength());
-        pan += spatialization.getPan(offset, listenerRight);
-        pitch *= spatialization.getDopplerPitch(offset, listener.velocity, {voice.velocity.x, voice.velocity.y, 0.0F});
+    ma_sound_set_volume(&voice.handle, voice.volume * voice.spatial.gain);
+    ma_sound_set_pan(&voice.handle, std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
+    ma_sound_set_pitch(&voice.handle, voice.pitch * voice.spatial.pitch);
+}
+
+void MixerState::place(Voice& voice) const {
+    if (!voice.emitter) {
+        return;
     }
 
-    ma_sound_set_volume(&voice.handle, voice.volume * gain);
-    ma_sound_set_pan(&voice.handle, std::clamp(pan, -1.0F, 1.0F));
-    ma_sound_set_pitch(&voice.handle, pitch);
+    const Emitter& emitter = *voice.emitter;
+    const math::Vec3 velocity = emitter.velocity.value_or(voice.measuredVelocity);
+    voice.spatial = spatializer->spatialize(listener, emitter, velocity, getSpatialization(emitter.space));
+}
+
+void MixerState::setEmitter(Voice& voice, const Emitter& value) {
+    if (!voice.emitter || voice.emitter->space != value.space) {
+        voice.lastPosition = value.position;
+    }
+
+    voice.emitter = value;
+    place(voice);
+    apply(voice);
+}
+
+void MixerState::placeAll() {
+    for (const std::unique_ptr<Voice>& voice : voices) {
+        place(*voice);
+        apply(*voice);
+    }
+}
+
+Spatialization& MixerState::getSpatialization(Emitter::Space space) noexcept {
+    return spatializations[static_cast<std::size_t>(space)];
+}
+
+const Spatialization& MixerState::getSpatialization(Emitter::Space space) const noexcept {
+    return spatializations[static_cast<std::size_t>(space)];
 }
 
 void MixerState::fill(Voice& voice) const {
@@ -257,12 +284,13 @@ void MixerState::spatialize(float deltaSeconds) {
     const float rate = deltaSeconds > 0.0F ? 1.0F / deltaSeconds : 0.0F;
 
     for (const std::unique_ptr<Voice>& voice : voices) {
-        if (!voice->position) {
+        if (!voice->emitter) {
             continue;
         }
 
-        voice->velocity = (*voice->position - voice->lastPosition) * rate;
-        voice->lastPosition = *voice->position;
+        voice->measuredVelocity = (voice->emitter->position - voice->lastPosition) * rate;
+        voice->lastPosition = voice->emitter->position;
+        place(*voice);
         apply(*voice);
     }
 }

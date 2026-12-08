@@ -2,6 +2,7 @@
 
 #include <miniaudio.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -19,11 +20,15 @@
 #include "audio/ReaderSource.hpp"
 #include "audio/StreamSource.hpp"
 #include "audio/TapSet.hpp"
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/PanSpatializer.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/audio/Spatialization.hpp"
+#include "haylen/audio/Spatializer.hpp"
 #include "haylen/core/ProcessMode.hpp"
 #include "haylen/math/Random.hpp"
-#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -68,9 +73,10 @@ struct MixerState {
         float pan = 0.0F;
         float pitch = 1.0F;
         std::uint8_t priority = Mixer::kDefaultPriority;
-        std::optional<math::Vec2> position;
-        math::Vec2 lastPosition{};
-        math::Vec2 velocity{};
+        std::optional<Emitter> emitter;
+        math::Vec3 lastPosition{};
+        math::Vec3 measuredVelocity{};
+        Spatializer::Mix spatial{};
         std::uint8_t holds = 0;
         bool processHeld = false;
         bool started = false;
@@ -120,7 +126,7 @@ struct MixerState {
     [[nodiscard]] Voice* findVoice(Mixer::VoiceId id) const noexcept;
     void addBus(const std::string& name, Bus* parent);
 
-    // Creates a voice on the bus of the options with their volume, pan, pitch, position and process mode, which `start` gives a source.
+    // Creates a voice on the bus of the options with their volume, pan, pitch, emitter and process mode, which `start` gives a source.
     [[nodiscard]] std::unique_ptr<Voice> createVoice(const Mixer::PlayOptions& options);
 
     // Starts the voice with the source and the rest of the options and returns it, or returns null when the limit of its sound refuses it, which destroys the voice. Everything that can fail runs before the voice limit makes room, so a voice that fails to start never stops another one.
@@ -134,8 +140,20 @@ struct MixerState {
     void refresh(Voice& voice);
     void refreshAll();
 
-    // Applies the voice volume, pan and pitch and, for positional voices, the distance, direction and motion relative to the listener.
+    // Applies the voice volume, pan and pitch with what the spatializer last gave a positional voice.
     void apply(Voice& voice) const;
+
+    // Asks the spatializer what the mix applies to a positional voice from its place relative to the listener.
+    void place(Voice& voice) const;
+
+    // Gives the voice the emitter, which starts at rest when the voice was not positional in its space before, and applies its place.
+    void setEmitter(Voice& voice, const Emitter& value);
+
+    // Places and applies every positional voice again, such as after the settings or the spatializer changed.
+    void placeAll();
+
+    [[nodiscard]] Spatialization& getSpatialization(Emitter::Space space) noexcept;
+    [[nodiscard]] const Spatialization& getSpatialization(Emitter::Space space) const noexcept;
 
     // Posts the fill of a voice of a streamed sound to the I/O pool when its ring needs one.
     void fill(Voice& voice) const;
@@ -151,7 +169,7 @@ struct MixerState {
     // Releases the voices that finished and the tails that rang out.
     void releaseFinished();
 
-    // Measures the velocities of positional voices over the elapsed seconds and applies their spatialization.
+    // Measures the velocities of positional voices over the elapsed seconds and applies their place.
     void spatialize(float deltaSeconds);
 
     // Stops the voice over the fade, at least the declick ramp.
@@ -185,8 +203,8 @@ struct MixerState {
     Mixer::VoiceId musicVoice = 0;
     bool outputMuted = false;
     Listener listener{};
-    math::Vec3 listenerRight = math::Vec3::right();
-    Mixer::Spatialization spatialization;
+    std::array<Spatialization, 2> spatializations{Spatialization::getDefault(Emitter::Space::Plane), Spatialization::getDefault(Emitter::Space::World)};
+    std::shared_ptr<Spatializer> spatializer = std::make_shared<PanSpatializer>();
     math::Random random;
     bool processPaused = false;
     std::vector<float> silentBlock;

@@ -38,7 +38,7 @@ class StreamsBinding final {
 
   private:
     // Streams play as they arrive, so their voices take no loop, start time or pitch.
-    static constexpr std::array<std::string_view, 8> kPlayFields{"bus", "volume", "pan", "fadeIn", "x", "y", "processMode", "effects"};
+    static constexpr std::array<std::string_view, 12> kPlayFields{"bus", "volume", "pan", "fadeIn", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
     static int getTexture(lua_State* L);

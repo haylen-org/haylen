@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/Listener.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -295,6 +296,9 @@ class Camera3D final {
 
     // The turn of the camera: its rotation, or the orientation of its screen for a screen projection. The axes and matrices of a camera with a screen projection throw `std::invalid_argument` as `Screen::check` does.
     [[nodiscard]] math::Quat getOrientation() const;
+
+    // Returns the listener of audio that hears from the camera, at its position and facing where it looks with its up axis, so `audio.setListener` makes the voices of the world sound as the view shows them. It moves at no velocity, which the app gives the listener when the Doppler effect should hear the camera move.
+    [[nodiscard]] audio::Listener getAudioListener() const;
 
     // Returns the angle that a perspective spans from its bottom to its top in a view of the aspect, from its field of view or its physical camera.
     [[nodiscard]] float getVerticalFieldOfView(float aspect) const;

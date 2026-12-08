@@ -31,39 +31,6 @@ std::string_view Mixer::Limit::stealName(Steal value) noexcept {
     return std::ranges::find(kStealNames, value, &std::pair<std::string_view, Steal>::second)->first;
 }
 
-float Mixer::Spatialization::getGain(float distance) const noexcept {
-    const float clamped = std::clamp(distance, minDistance, maxDistance);
-    switch (model) {
-    case Model::Linear:
-        return math::Math::saturate(1.0F - rolloff * (clamped - minDistance) / (maxDistance - minDistance));
-    case Model::Inverse:
-        return minDistance / (minDistance + rolloff * (clamped - minDistance));
-    case Model::Exponential:
-        return std::pow(clamped / minDistance, -rolloff);
-    }
-
-    return 1.0F;
-}
-
-float Mixer::Spatialization::getPan(math::Vec3 offset, math::Vec3 right) const noexcept {
-    return std::clamp(math::Vec3::dot(offset, right) / panDistance, -1.0F, 1.0F);
-}
-
-float Mixer::Spatialization::getDopplerPitch(math::Vec3 offset, math::Vec3 listenerVelocity, math::Vec3 voiceVelocity) const noexcept {
-    const float distance = offset.getLength();
-    if (doppler <= 0.0F || distance <= 0.0F) {
-        return 1.0F;
-    }
-
-    // Speeds along the line from the listener to the voice, positive when the two approach each other.
-    const math::Vec3 direction = offset / distance;
-    const float listenerApproach = math::Vec3::dot(listenerVelocity, direction) * doppler;
-    const float voiceApproach = -math::Vec3::dot(voiceVelocity, direction) * doppler;
-    const float remaining = speedOfSound - voiceApproach;
-    const float ratio = remaining > 0.0F ? (speedOfSound + listenerApproach) / remaining : kMaxDopplerPitch;
-    return std::clamp(ratio, kMinDopplerPitch, kMaxDopplerPitch);
-}
-
 Mixer::Mixer(const Setup& setup, core::JobSystem& jobs) {
     if (setup.sampleRate == 0 || setup.channels == 0 || setup.maxVoices == 0) {
         throw std::invalid_argument("Audio needs a sample rate, a channel count and room for at least one voice.");
@@ -120,9 +87,28 @@ void Mixer::requirePitch(float value) {
     }
 }
 
-void Mixer::requirePosition(math::Vec2 position) {
-    requireFinite(position.x, "position");
-    requireFinite(position.y, "position");
+void Mixer::requirePosition(math::Vec3 position) {
+    if (!position.isFinite()) {
+        throw std::invalid_argument("Audio needs a finite position.");
+    }
+}
+
+void Mixer::requireEmitter(const Emitter& emitter) {
+    requirePosition(emitter.position);
+
+    if (emitter.velocity && !emitter.velocity->isFinite()) {
+        throw std::invalid_argument("Audio needs a finite velocity.");
+    }
+
+    if (!emitter.direction.isFinite() || emitter.direction.isZero()) {
+        throw std::invalid_argument("The direction of an audio emitter must be finite and not zero.");
+    }
+
+    const Emitter::Cone& cone = emitter.cone;
+    const bool angles = cone.innerAngle >= 0.0F && cone.outerAngle >= cone.innerAngle && cone.outerAngle <= math::Math::kTau;
+    if (!angles || !(cone.outerGain >= 0.0F && cone.outerGain <= 1.0F)) {
+        throw std::invalid_argument("The cone of an audio emitter needs angles of 0 <= inner <= outer <= two full turns in radians and an outer gain from 0 to 1.");
+    }
 }
 
 void Mixer::requirePlayOptions(const PlayOptions& options) {
@@ -137,8 +123,8 @@ void Mixer::requirePlayOptions(const PlayOptions& options) {
     requireFade(options.fadeIn);
     requireFinite(options.startAt, "start time");
 
-    if (options.position) {
-        requirePosition(*options.position);
+    if (options.emitter) {
+        requireEmitter(*options.emitter);
     }
 }
 
@@ -310,19 +296,42 @@ void Mixer::setPan(VoiceId id, float pan) {
 }
 
 void Mixer::setPosition(VoiceId id, math::Vec2 position) {
+    moveEmitter(id, Emitter::Space::Plane, {position.x, position.y, 0.0F});
+}
+
+void Mixer::setPosition(VoiceId id, math::Vec3 position) {
+    moveEmitter(id, Emitter::Space::World, position);
+}
+
+void Mixer::moveEmitter(VoiceId id, Emitter::Space space, math::Vec3 position) {
     requirePosition(position);
     MixerState::Voice* voice = state->findVoice(id);
     if (voice == nullptr) {
         return;
     }
 
-    // A voice that just became positional starts at rest, so its first move is no leap from the origin.
-    if (!voice->position) {
-        voice->lastPosition = position;
-    }
+    Emitter emitter = voice->emitter.value_or(Emitter{});
+    emitter.space = space;
+    emitter.position = position;
+    state->setEmitter(*voice, emitter);
+}
 
-    voice->position = position;
-    state->apply(*voice);
+void Mixer::setEmitter(VoiceId id, const Emitter& value) {
+    requireEmitter(value);
+
+    if (MixerState::Voice* voice = state->findVoice(id)) {
+        state->setEmitter(*voice, value);
+    }
+}
+
+std::optional<Emitter> Mixer::getEmitter(VoiceId id) const {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr ? voice->emitter : std::nullopt;
+}
+
+std::optional<Spatializer::Mix> Mixer::getSpatialMix(VoiceId id) const {
+    const MixerState::Voice* voice = state->findVoice(id);
+    return voice != nullptr && voice->emitter ? std::optional(voice->spatial) : std::nullopt;
 }
 
 core::ProcessMode Mixer::getProcessMode(VoiceId id) const {
@@ -548,7 +557,7 @@ bool Mixer::isProcessPaused() const noexcept {
     return state->processPaused;
 }
 
-// The right of the listener is the cross product of its forward and its up, which pans the voices.
+// The right of the listener is the cross product of its forward and its up, along which the voices pan.
 void Mixer::setListener(const Listener& value) {
     const math::Vec3 right = math::Vec3::cross(value.forward, value.up);
     const bool finite = value.position.isFinite() && value.velocity.isFinite() && value.forward.isFinite() && value.up.isFinite();
@@ -557,14 +566,13 @@ void Mixer::setListener(const Listener& value) {
     }
 
     state->listener = value;
-    state->listenerRight = right.getNormalized();
 }
 
 const Listener& Mixer::getListener() const noexcept {
     return state->listener;
 }
 
-void Mixer::setSpatialization(const Spatialization& value) {
+void Mixer::setSpatialization(Emitter::Space space, const Spatialization& value) {
     for (const float setting : {value.minDistance, value.maxDistance, value.rolloff, value.panDistance, value.doppler, value.speedOfSound}) {
         requireFinite(setting, "spatialization setting");
     }
@@ -585,14 +593,25 @@ void Mixer::setSpatialization(const Spatialization& value) {
         throw std::invalid_argument("The audio pan distance and speed of sound must be positive.");
     }
 
-    state->spatialization = value;
-    for (const std::unique_ptr<MixerState::Voice>& voice : state->voices) {
-        state->apply(*voice);
-    }
+    state->getSpatialization(space) = value;
+    state->placeAll();
 }
 
-const Mixer::Spatialization& Mixer::getSpatialization() const noexcept {
-    return state->spatialization;
+const Spatialization& Mixer::getSpatialization(Emitter::Space space) const noexcept {
+    return state->getSpatialization(space);
+}
+
+void Mixer::setSpatializer(std::shared_ptr<Spatializer> value) {
+    if (!value) {
+        throw std::invalid_argument("The audio mixer needs a spatializer.");
+    }
+
+    state->spatializer = std::move(value);
+    state->placeAll();
+}
+
+const std::shared_ptr<Spatializer>& Mixer::getSpatializer() const noexcept {
+    return state->spatializer;
 }
 
 void Mixer::suspend() {

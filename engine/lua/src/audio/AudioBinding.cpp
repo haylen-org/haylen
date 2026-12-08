@@ -14,6 +14,7 @@
 
 #include "audio/EffectBinding.hpp"
 #include "audio/TapBinding.hpp"
+#include "haylen/audio/Spatializer.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -23,6 +24,8 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::lua::audio {
 
@@ -39,11 +42,15 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
 
     luaL_checktype(L, index, LUA_TTABLE);
 
-    // A voice becomes positional when the options give it a place in the world.
+    // A voice becomes positional when the options give it a place on the plane of a 2D scene or in the world of a 3D scene.
     std::optional<float> x;
     std::optional<float> y;
+    std::optional<haylen::math::Vec3> position;
+    std::optional<haylen::math::Vec3> velocity;
+    std::optional<haylen::math::Vec3> direction;
+    std::optional<haylen::audio::Emitter::Cone> cone;
     // clang-format off
-    lua::Table::readFields(L, index, fields, {}, [L, &options, &x, &y](std::string_view key) {
+    lua::Table::readFields(L, index, fields, {}, [L, &options, &x, &y, &position, &velocity, &direction, &cone](std::string_view key) {
         if (key == "bus") {
             lua::Table::readValue(L, key, options.bus);
         } else if (key == "volume") {
@@ -80,14 +87,93 @@ haylen::audio::Mixer::PlayOptions AudioBinding::readPlayOptions(lua_State* L, in
             lua::Table::readValue(L, key, x.emplace());
         } else if (key == "y") {
             lua::Table::readValue(L, key, y.emplace());
+        } else if (key == "position") {
+            lua::Table::readValue(L, key, position.emplace());
+        } else if (key == "velocity") {
+            lua::Table::readValue(L, key, velocity.emplace());
+        } else if (key == "direction") {
+            lua::Table::readValue(L, key, direction.emplace());
+        } else if (key == "cone") {
+            cone = readCone(L);
         }
     });
     // clang-format on
-    if (x || y) {
-        options.position = haylen::math::Vec2{x.value_or(0.0F), y.value_or(0.0F)};
+    const bool plane = x || y;
+    if (plane && position) {
+        luaL_error(L, "A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both.");
     }
 
+    if (!plane && !position) {
+        if (velocity || direction || cone) {
+            luaL_error(L, "The options \"velocity\", \"direction\" and \"cone\" need the place of the voice in \"x\" and \"y\" or in \"position\".");
+        }
+
+        return options;
+    }
+
+    haylen::audio::Emitter placed = plane ? haylen::audio::Emitter::onPlane({x.value_or(0.0F), y.value_or(0.0F)}) : haylen::audio::Emitter{.position = *position};
+    placed.velocity = velocity;
+    placed.direction = direction.value_or(placed.direction);
+    placed.cone = cone.value_or(placed.cone);
+    options.emitter = placed;
     return options;
+}
+
+haylen::audio::Emitter::Cone AudioBinding::readCone(lua_State* L) {
+    lua::Table::requireType(L, "cone", LUA_TTABLE);
+    const int table = lua_gettop(L);
+    lua::Table::checkFields(L, table, {kConeFields});
+    haylen::audio::Emitter::Cone cone;
+    lua::Table::readField(L, table, "innerAngle", cone.innerAngle);
+    lua::Table::readField(L, table, "outerAngle", cone.outerAngle);
+    lua::Table::readField(L, table, "outerGain", cone.outerGain);
+    return cone;
+}
+
+// Reads `{space, position, velocity, direction, cone}`, whose keys it leaves out take the defaults of an emitter in the world, whose velocity the mixer measures.
+haylen::audio::Emitter AudioBinding::readEmitter(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kEmitterFields});
+    haylen::audio::Emitter value;
+    lua::Table::readField(L, index, "space", value.space);
+    lua::Table::readField(L, index, "position", value.position);
+    lua::Table::readField(L, index, "velocity", value.velocity);
+    lua::Table::readField(L, index, "direction", value.direction);
+
+    lua_getfield(L, index, "cone");
+    if (!lua_isnil(L, -1)) {
+        value.cone = readCone(L);
+    }
+
+    lua_pop(L, 1);
+    return value;
+}
+
+void AudioBinding::pushEmitter(lua_State* L, const haylen::audio::Emitter& value) {
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, value.space);
+    lua_setfield(L, -2, "space");
+    lua::Stack::push(L, value.position);
+    lua_setfield(L, -2, "position");
+    if (value.velocity) {
+        lua::Stack::push(L, *value.velocity);
+        lua_setfield(L, -2, "velocity");
+    }
+
+    lua::Stack::push(L, value.direction);
+    lua_setfield(L, -2, "direction");
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, value.cone.innerAngle);
+    lua_setfield(L, -2, "innerAngle");
+    lua::Stack::push(L, value.cone.outerAngle);
+    lua_setfield(L, -2, "outerAngle");
+    lua::Stack::push(L, value.cone.outerGain);
+    lua_setfield(L, -2, "outerGain");
+    lua_setfield(L, -2, "cone");
+}
+
+haylen::audio::Emitter::Space AudioBinding::readSpace(lua_State* L, int index) {
+    return lua_isnoneornil(L, index) ? haylen::audio::Emitter::Space::Plane : lua::Stack::read<haylen::audio::Emitter::Space>(L, index);
 }
 
 // Reads the list of effects on top of the stack.
@@ -265,9 +351,56 @@ int AudioBinding::setPan(lua_State* L) {
     return 0;
 }
 
+// Moves a voice with `setPosition(voice, x, y)` on the plane of a 2D scene, or with `setPosition(voice, x, y, z)` in the world of a 3D scene.
 int AudioBinding::setPosition(lua_State* L) {
-    getMixer(L).setPosition(lua::Stack::read<haylen::audio::Mixer::VoiceId>(L, 1), {lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)});
+    const auto voice = lua::Stack::read<haylen::audio::Mixer::VoiceId>(L, 1);
+    const auto x = lua::Stack::read<float>(L, 2);
+    const auto y = lua::Stack::read<float>(L, 3);
+    if (lua_isnoneornil(L, 4)) {
+        getMixer(L).setPosition(voice, haylen::math::Vec2{x, y});
+        return 0;
+    }
+
+    getMixer(L).setPosition(voice, haylen::math::Vec3{x, y, lua::Stack::read<float>(L, 4)});
     return 0;
+}
+
+int AudioBinding::setEmitter(lua_State* L) {
+    getMixer(L).setEmitter(lua::Stack::read<haylen::audio::Mixer::VoiceId>(L, 1), readEmitter(L, 2));
+    return 0;
+}
+
+int AudioBinding::emitter(lua_State* L) {
+    const std::optional<haylen::audio::Emitter> found = getMixer(L).getEmitter(lua::Stack::read<haylen::audio::Mixer::VoiceId>(L, 1));
+    if (!found) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushEmitter(L, *found);
+    return 1;
+}
+
+// Returns `{gain, pan, pitch, left, right}`, what the spatializer gave a positional voice with the gain that each ear hears, or nil for a voice that is not positional.
+int AudioBinding::spatialMix(lua_State* L) {
+    const std::optional<haylen::audio::Spatializer::Mix> mix = getMixer(L).getSpatialMix(lua::Stack::read<haylen::audio::Mixer::VoiceId>(L, 1));
+    if (!mix) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 5);
+    lua::Stack::push(L, mix->gain);
+    lua_setfield(L, -2, "gain");
+    lua::Stack::push(L, mix->pan);
+    lua_setfield(L, -2, "pan");
+    lua::Stack::push(L, mix->pitch);
+    lua_setfield(L, -2, "pitch");
+    lua::Stack::push(L, mix->getLeftGain());
+    lua_setfield(L, -2, "left");
+    lua::Stack::push(L, mix->getRightGain());
+    lua_setfield(L, -2, "right");
+    return 1;
 }
 
 int AudioBinding::processMode(lua_State* L) {
@@ -453,12 +586,14 @@ int AudioBinding::listener(lua_State* L) {
     return 1;
 }
 
-// Changes the fields that `setSpatialization({model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound})` names and keeps the others.
+// Changes the fields that `setSpatialization({space, model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound})` names in the settings of the space, the plane by default, and keeps the others.
 int AudioBinding::setSpatialization(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kSpatializationFields});
+    haylen::audio::Emitter::Space space = haylen::audio::Emitter::Space::Plane;
+    lua::Table::readField(L, 1, "space", space);
     haylen::audio::Mixer& mixer = getMixer(L);
-    haylen::audio::Mixer::Spatialization settings = mixer.getSpatialization();
+    haylen::audio::Spatialization settings = mixer.getSpatialization(space);
     lua::Table::readField(L, 1, "model", settings.model);
     lua::Table::readField(L, 1, "minDistance", settings.minDistance);
     lua::Table::readField(L, 1, "maxDistance", settings.maxDistance);
@@ -466,13 +601,16 @@ int AudioBinding::setSpatialization(lua_State* L) {
     lua::Table::readField(L, 1, "panDistance", settings.panDistance);
     lua::Table::readField(L, 1, "doppler", settings.doppler);
     lua::Table::readField(L, 1, "speedOfSound", settings.speedOfSound);
-    mixer.setSpatialization(settings);
+    mixer.setSpatialization(space, settings);
     return 0;
 }
 
 int AudioBinding::spatialization(lua_State* L) {
-    const haylen::audio::Mixer::Spatialization& settings = getMixer(L).getSpatialization();
-    lua_createtable(L, 0, 7);
+    const haylen::audio::Emitter::Space space = readSpace(L, 1);
+    const haylen::audio::Spatialization& settings = getMixer(L).getSpatialization(space);
+    lua_createtable(L, 0, 8);
+    lua::Stack::push(L, space);
+    lua_setfield(L, -2, "space");
     lua::Stack::push(L, settings.model);
     lua_setfield(L, -2, "model");
     lua::Stack::push(L, settings.minDistance);
@@ -487,6 +625,12 @@ int AudioBinding::spatialization(lua_State* L) {
     lua_setfield(L, -2, "doppler");
     lua::Stack::push(L, settings.speedOfSound);
     lua_setfield(L, -2, "speedOfSound");
+    return 1;
+}
+
+int AudioBinding::distanceGain(lua_State* L) {
+    const auto distance = lua::Stack::read<float>(L, 1);
+    lua::Stack::push(L, getMixer(L).getSpatialization(readSpace(L, 2)).getGain(distance));
     return 1;
 }
 
@@ -572,7 +716,7 @@ int AudioBinding::soundDuration(lua_State* L) {
 
 int AudioBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"newSound", &lua::Binding::native<&newSound>}, {"play", &lua::Binding::native<&play>}, {"stop", &lua::Binding::native<&stop>}, {"setLimit", &lua::Binding::native<&setLimit>}, {"limit", &lua::Binding::native<&limit>}, {"pause", &lua::Binding::native<&pause>}, {"resume", &lua::Binding::native<&resume>}, {"paused", &lua::Binding::native<&paused>}, {"setVolume", &lua::Binding::native<&setVolume>}, {"setPitch", &lua::Binding::native<&setPitch>}, {"pitch", &lua::Binding::native<&pitch>}, {"seedVariation", &lua::Binding::native<&seedVariation>}, {"setPan", &lua::Binding::native<&setPan>}, {"setPosition", &lua::Binding::native<&setPosition>}, {"processMode", &lua::Binding::native<&processMode>}, {"active", &lua::Binding::native<&active>}, {"cursor", &lua::Binding::native<&cursor>}, {"setCursor", &lua::Binding::native<&setCursor>}, {"stopAll", &lua::Binding::native<&stopAll>}, {"voiceCount", &voiceCount}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"interrupted", &interrupted}, {"newEffect", &lua::Binding::native<&EffectBinding::newEffect>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"removeEffect", &lua::Binding::native<&removeEffect>}, {"effects", &lua::Binding::native<&effects>}, {"playMusic", &lua::Binding::native<&playMusic>}, {"stopMusic", &lua::Binding::native<&stopMusic>}, {"music", &music}, {"createBus", &lua::Binding::native<&createBus>}, {"setBusVolume", &lua::Binding::native<&setBusVolume>}, {"busVolume", &lua::Binding::native<&busVolume>}, {"setBusMuted", &lua::Binding::native<&setBusMuted>}, {"busMuted", &lua::Binding::native<&busMuted>}, {"setBusProcessMode", &lua::Binding::native<&setBusProcessMode>}, {"busProcessMode", &lua::Binding::native<&busProcessMode>}, {"addBusEffect", &lua::Binding::native<&addBusEffect>}, {"removeBusEffect", &lua::Binding::native<&removeBusEffect>}, {"busEffects", &lua::Binding::native<&busEffects>}, {"buses", &buses}, {"busStats", &lua::Binding::native<&busStats>}, {"setListener", &lua::Binding::native<&setListener>}, {"listener", &lua::Binding::native<&listener>}, {"setSpatialization", &lua::Binding::native<&setSpatialization>}, {"spatialization", &spatialization}, {"sampleRate", &sampleRate}, {"channels", &channels}, {"hasDevice", &hasDevice}, {"outputAvailable", &outputAvailable}, {"outputOpening", &outputOpening}, {"outputState", &outputState}, {"outputLatency", &outputLatency}, {"outputMuted", &outputMuted}, {"restartOutput", &lua::Binding::native<&restartOutput>}, {"tapMaster", &lua::Binding::native<&TapBinding::tapMaster>}, {"setBackground", &lua::Binding::native<&setBackground>}, {"background", &background}, {nullptr, nullptr},
+        {"newSound", &lua::Binding::native<&newSound>}, {"play", &lua::Binding::native<&play>}, {"stop", &lua::Binding::native<&stop>}, {"setLimit", &lua::Binding::native<&setLimit>}, {"limit", &lua::Binding::native<&limit>}, {"pause", &lua::Binding::native<&pause>}, {"resume", &lua::Binding::native<&resume>}, {"paused", &lua::Binding::native<&paused>}, {"setVolume", &lua::Binding::native<&setVolume>}, {"setPitch", &lua::Binding::native<&setPitch>}, {"pitch", &lua::Binding::native<&pitch>}, {"seedVariation", &lua::Binding::native<&seedVariation>}, {"setPan", &lua::Binding::native<&setPan>}, {"setPosition", &lua::Binding::native<&setPosition>}, {"setEmitter", &lua::Binding::native<&setEmitter>}, {"emitter", &lua::Binding::native<&emitter>}, {"spatialMix", &lua::Binding::native<&spatialMix>}, {"processMode", &lua::Binding::native<&processMode>}, {"active", &lua::Binding::native<&active>}, {"cursor", &lua::Binding::native<&cursor>}, {"setCursor", &lua::Binding::native<&setCursor>}, {"stopAll", &lua::Binding::native<&stopAll>}, {"voiceCount", &voiceCount}, {"pauseAll", &pauseAll}, {"resumeAll", &resumeAll}, {"interrupted", &interrupted}, {"newEffect", &lua::Binding::native<&EffectBinding::newEffect>}, {"addEffect", &lua::Binding::native<&addEffect>}, {"removeEffect", &lua::Binding::native<&removeEffect>}, {"effects", &lua::Binding::native<&effects>}, {"playMusic", &lua::Binding::native<&playMusic>}, {"stopMusic", &lua::Binding::native<&stopMusic>}, {"music", &music}, {"createBus", &lua::Binding::native<&createBus>}, {"setBusVolume", &lua::Binding::native<&setBusVolume>}, {"busVolume", &lua::Binding::native<&busVolume>}, {"setBusMuted", &lua::Binding::native<&setBusMuted>}, {"busMuted", &lua::Binding::native<&busMuted>}, {"setBusProcessMode", &lua::Binding::native<&setBusProcessMode>}, {"busProcessMode", &lua::Binding::native<&busProcessMode>}, {"addBusEffect", &lua::Binding::native<&addBusEffect>}, {"removeBusEffect", &lua::Binding::native<&removeBusEffect>}, {"busEffects", &lua::Binding::native<&busEffects>}, {"buses", &buses}, {"busStats", &lua::Binding::native<&busStats>}, {"setListener", &lua::Binding::native<&setListener>}, {"listener", &lua::Binding::native<&listener>}, {"setSpatialization", &lua::Binding::native<&setSpatialization>}, {"spatialization", &lua::Binding::native<&spatialization>}, {"distanceGain", &lua::Binding::native<&distanceGain>}, {"sampleRate", &sampleRate}, {"channels", &channels}, {"hasDevice", &hasDevice}, {"outputAvailable", &outputAvailable}, {"outputOpening", &outputOpening}, {"outputState", &outputState}, {"outputLatency", &outputLatency}, {"outputMuted", &outputMuted}, {"restartOutput", &lua::Binding::native<&restartOutput>}, {"tapMaster", &lua::Binding::native<&TapBinding::tapMaster>}, {"setBackground", &lua::Binding::native<&setBackground>}, {"background", &background}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;

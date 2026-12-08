@@ -45,6 +45,9 @@ TEST(StreamsLuaTest, HandsPluginModulesTheStreamsOfTheirNativeParts) {
     EXPECT_EQ(fixture.lua("buffer = collections.newFloatBuffer(6) return table.concat({mic:read(buffer), buffer[1], buffer[4], buffer[5], mic.sampleRate, mic.channels, mic.underruns}, ' ')"), "4 0.25 -0.5 0.0 16000 2 0");
     EXPECT_EQ(fixture.lua("voice = mic:play({bus = 'music', volume = 0.5, fadeIn = 0.1}) return tostring(audio.active(voice))"), "true");
     EXPECT_NE(fixture.lua("mic:play({loop = true})").find("loop"), std::string::npos);
+
+    // A stream sounds from a place in the world of a 3D scene like any voice, here to the right of the listener.
+    EXPECT_EQ(fixture.lua("local placed = mic:play({position = {2, 0, 0}, cone = {outerGain = 0.5}}) return string.format('%.2f %s', audio.spatialMix(placed).pan, audio.emitter(placed).space)"), "1.00 world");
     EXPECT_NE(fixture.lua("preview:on('ended', print)").find("Unknown video stream event \"ended\". Video streams report \"frame\"."), std::string::npos);
 
     // An app that stops lets go of the texture and the listeners of the streams it drew.

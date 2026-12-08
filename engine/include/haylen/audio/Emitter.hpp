@@ -1,0 +1,43 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::audio {
+
+// The place that a positional voice sounds from, with the velocity that the Doppler effect reads and the cone of a source that sounds louder in front of it, such as a speaker or a horn. An emitter lives in one space, which picks its settings in the mixer and how it pans: on the plane of a 2D scene it measures in the units of the world at `z` 0 and pans by its offset to the side of the listener, and in the world of a 3D scene it measures in meters and pans by its direction from the listener.
+struct Emitter {
+    enum class Space : std::uint8_t {
+        Plane,
+        World,
+    };
+
+    // The angles of the cone around the direction of the emitter, in radians from one side of the cone to the other. A listener inside the inner cone hears the full volume, one outside the outer cone hears the outer gain, and one between them hears a blend. Two full turns, the default, sound the same in every direction.
+    struct Cone {
+        float innerAngle = math::Math::kTau;
+        float outerAngle = math::Math::kTau;
+        float outerGain = 0.0F;
+
+        // Returns the gain of a listener at the angle in radians from the direction of the emitter.
+        [[nodiscard]] float getGain(float angle) const noexcept;
+    };
+
+    Space space = Space::World;
+    math::Vec3 position{};
+
+    // The velocity in units of the space per second, or none for the velocity that the mixer measures from the movement of the emitter between its updates.
+    std::optional<math::Vec3> velocity{};
+
+    // The direction that the cone faces.
+    math::Vec3 direction = math::Vec3::forward();
+    Cone cone{};
+
+    // Returns an emitter on the plane of a 2D scene at the position.
+    [[nodiscard]] static Emitter onPlane(math::Vec2 position) noexcept;
+};
+
+} // namespace haylen::audio

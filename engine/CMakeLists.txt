@@ -404,6 +404,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Effect.cpp
   src/audio/EffectChain.cpp
   src/audio/EffectNode.cpp
+  src/audio/Emitter.cpp
   src/audio/Filter.cpp
   src/audio/Freeverb.cpp
   src/audio/HostedOutput.cpp
@@ -413,12 +414,15 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Mixer.cpp
   src/audio/MixerState.cpp
   src/audio/OggPageIndex.cpp
+  src/audio/PanSpatializer.cpp
   src/audio/ReaderDecoder.cpp
   src/audio/ReaderSource.cpp
   src/audio/Reverb.cpp
   src/audio/Session.cpp
   src/audio/Sound.cpp
   src/audio/SoundData.cpp
+  src/audio/Spatialization.cpp
+  src/audio/Spatializer.cpp
   src/audio/StreamSource.cpp
   src/audio/Tap.cpp
   src/audio/TapSet.cpp

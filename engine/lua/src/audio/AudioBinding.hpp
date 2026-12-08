@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
@@ -8,15 +9,17 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Spatialization.hpp"
 #include "haylen/core/EnumNames.hpp"
 
 struct lua_State;
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::audio::Mixer::Spatialization::Model> {
-    using Model = haylen::audio::Mixer::Spatialization::Model;
+template <> struct EnumNames<haylen::audio::Spatialization::Model> {
+    using Model = haylen::audio::Spatialization::Model;
 
     static constexpr std::array<std::pair<std::string_view, Model>, 3> kNames{{{"linear", Model::Linear}, {"inverse", Model::Inverse}, {"exponential", Model::Exponential}}};
 
@@ -40,6 +43,20 @@ template <> struct EnumNames<haylen::audio::Mixer::Spatialization::Model> {
     }
 };
 
+template <> struct EnumNames<haylen::audio::Emitter::Space> {
+    using Value = haylen::audio::Emitter::Space;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"plane", Value::Plane}, {"world", Value::World}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
 } // namespace haylen::core
 
 namespace haylen::lua::audio {
@@ -47,7 +64,7 @@ namespace haylen::lua::audio {
 // Installs `haylen.audio`, which plays sounds and music through the mixer buses, and the `Sound` class.
 class AudioBinding final {
   public:
-    static constexpr std::array<std::string_view, 15> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "loop", "fadeIn", "startAt", "x", "y", "processMode", "effects", "priority", "loopStart", "loopEnd"};
+    static constexpr std::array<std::string_view, 19> kPlayFields{"bus", "volume", "pitch", "pitchVariation", "pan", "loop", "fadeIn", "startAt", "x", "y", "position", "velocity", "direction", "cone", "processMode", "effects", "priority", "loopStart", "loopEnd"};
 
     static void install(lua_State* L);
 
@@ -58,11 +75,19 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 3> kLimitFields{"voices", "cooldown", "steal"};
     static constexpr std::array<std::string_view, 7> kMusicFields{"bus", "volume", "fade", "loop", "startAt", "loopStart", "loopEnd"};
     static constexpr std::array<std::string_view, 4> kSoundFields{"stream", "format", "sampleRate", "channels"};
-    static constexpr std::array<std::string_view, 7> kSpatializationFields{"model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound"};
+    static constexpr std::array<std::string_view, 8> kSpatializationFields{"space", "model", "minDistance", "maxDistance", "rolloff", "panDistance", "doppler", "speedOfSound"};
+    static constexpr std::array<std::string_view, 5> kEmitterFields{"space", "position", "velocity", "direction", "cone"};
+    static constexpr std::array<std::string_view, 3> kConeFields{"innerAngle", "outerAngle", "outerGain"};
 
     [[nodiscard]] static haylen::audio::Mixer& getMixer(lua_State* L);
     [[nodiscard]] static std::vector<std::shared_ptr<haylen::audio::Effect>> readEffects(lua_State* L);
     static void pushEffects(lua_State* L, const std::vector<std::shared_ptr<haylen::audio::Effect>>& effects);
+
+    // Reads the table of a cone on top of the stack, whose keys it leaves out keep the angles that sound the same in every direction.
+    [[nodiscard]] static haylen::audio::Emitter::Cone readCone(lua_State* L);
+    [[nodiscard]] static haylen::audio::Emitter readEmitter(lua_State* L, int index);
+    static void pushEmitter(lua_State* L, const haylen::audio::Emitter& value);
+    [[nodiscard]] static haylen::audio::Emitter::Space readSpace(lua_State* L, int index);
 
     static int newSound(lua_State* L);
 
@@ -82,6 +107,9 @@ class AudioBinding final {
     static int seedVariation(lua_State* L);
     static int setPan(lua_State* L);
     static int setPosition(lua_State* L);
+    static int setEmitter(lua_State* L);
+    static int emitter(lua_State* L);
+    static int spatialMix(lua_State* L);
     static int processMode(lua_State* L);
     static int active(lua_State* L);
     static int cursor(lua_State* L);
@@ -113,6 +141,7 @@ class AudioBinding final {
     static int listener(lua_State* L);
     static int setSpatialization(lua_State* L);
     static int spatialization(lua_State* L);
+    static int distanceGain(lua_State* L);
     static int sampleRate(lua_State* L);
     static int channels(lua_State* L);
     static int hasDevice(lua_State* L);
