@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | renderer3d-dev on demand and gui3 and demos3d-diag on spot, three Linux machines | US$55.10 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d-dev on demand and gui3 on spot, two Linux machines | US$55.75 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the loss of gui2 and the launch of gui3
+Last updated: 2026-12-08, at the loss of demos3d-diag
 
 ## 🏃 Running Now
 
@@ -21,7 +21,6 @@ Last updated: 2026-12-08, at the loss of gui2 and the launch of gui3
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | renderer3d-dev | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 12:20 | A terminating timer 10 hours after the start | The shared build machine of the agents of the second 3D renderer block, one tree each, deleted after the gate of the block | About US$1.70 an hour | Running |
 | 🟢 | gui3 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot, after AWS took back gui2 | us-east-1 | 2026-12-08 | A terminating timer 6 hours after the start | The build and test rounds of GUI blocks 3 to 11 and 13 | About US$0.30 an hour | Running |
-| 🟢 | demos3d-diag | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer at 18:56, extended by one hour for the steps of each commit alone | The images of the failing references of the 3D demos line on Vulkan, OpenGL and the web, their fixes at the root and the tip steps that the full disk stopped | About US$0.30 an hour | Running |
 
 ### 🟣 Scaleway
 
@@ -104,6 +103,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-08 17:05 | demos3d-diag | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge spot | 130 min | US$0.65 (estimate) | ✅ the root causes of the failing references of the 3D demos line, and on its tip clang, format, pytest, Vulkan and OpenGL with every reference, WebGPU, WebGL2, the web checks and the Android GPU tests, ❌ AWS took the spot machine back before the steps of each new commit alone, which an on-demand machine runs | Not reported | ✅ terminated, no volume, group, key or spot request left |
 | 🔴 | 2026-12-08 | gui2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge spot | 256 min | US$1.30 (estimate) | ✅ the build and test rounds of GUI block 3, ❌ AWS took the spot machine back before the rounds of blocks 4, 6 and 7, which go on gui3 | Not reported | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-08 | demos3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 82 min | US$0.83 (estimate) | ✅ round 3 of the 3D demos line: the 15 commits each alone with clang, the test project at five commits, GCC and AddressSanitizer on the tip, ❌ the alpha mask reference on Vulkan and OpenGL, the second frame of the screen reflections on OpenGL and TAA and screen reflections on the web, which a diagnostic machine fixes at the root, and the last tip steps, which stopped when the disk filled | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 | world3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge on demand | 246 min | US$3.50 (estimate) | ✅ gates 5 to 9 of the world 3D block, the last two on its merge with the 3D renderer line: format, the contract check, clang, GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the Android GPU tests, the test project in shards and the web captures before and after | Not reported | ✅ terminated, no volume, group or key left |
