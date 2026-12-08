@@ -1,5 +1,6 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace haylen::ui {
@@ -49,6 +50,16 @@ std::vector<std::string> ComponentRegistry::getKinds() const {
 const KindDescriptor* ComponentRegistry::findKind(std::string_view kind) const {
     const auto found = kinds.find(kind);
     return found != kinds.end() ? found->second.descriptor.get() : nullptr;
+}
+
+void ComponentRegistry::changeTheme(const Theme::Changes& changes, std::uint64_t revision) {
+    for (const auto& [name, entry] : kinds) {
+        KindDescriptor::ThemeUse& use = entry.descriptor->getThemeUse();
+        const bool styled = std::ranges::find(changes.kinds, name) != changes.kinds.end();
+        if (styled || use.reads.intersects(changes.tokens)) {
+            use.revision = revision;
+        }
+    }
 }
 
 } // namespace haylen::ui

@@ -1,5 +1,10 @@
 #include "haylen/ui/style/BoxStyle.hpp"
 
+#include <algorithm>
+#include <utility>
+
+#include "haylen/ui/Context.hpp"
+
 namespace haylen::ui {
 
 void BoxStyle::apply(const BoxStyle& over) {
@@ -26,6 +31,71 @@ void BoxStyle::apply(const BoxStyle& over) {
     overwrite(maxWidth, over.maxWidth);
     overwrite(minHeight, over.minHeight);
     overwrite(maxHeight, over.maxHeight);
+    if (over.padding) {
+        overwriteTokens(over, Slot::PaddingTop, Slot::PaddingStart);
+    }
+
+    if (over.margin) {
+        overwriteTokens(over, Slot::MarginTop, Slot::MarginStart);
+    }
+
+    if (over.radius) {
+        overwriteTokens(over, Slot::RadiusTopStart, Slot::RadiusBottomStart);
+    }
+
+    const std::array<std::pair<const std::optional<float>*, Slot>, 6> sizes{{{&over.width, Slot::Width}, {&over.height, Slot::Height}, {&over.minWidth, Slot::MinWidth}, {&over.maxWidth, Slot::MaxWidth}, {&over.minHeight, Slot::MinHeight}, {&over.maxHeight, Slot::MaxHeight}}};
+    for (const auto& [size, slot] : sizes) {
+        if (*size) {
+            overwriteTokens(over, slot, slot);
+        }
+    }
+}
+
+void BoxStyle::resolveTokens(const Context& context) {
+    if (padding) {
+        resolveEdges(context, *padding, Slot::PaddingTop);
+    }
+
+    if (margin) {
+        resolveEdges(context, *margin, Slot::MarginTop);
+    }
+
+    const std::array<std::pair<std::optional<float>*, Slot>, 6> sizes{{{&width, Slot::Width}, {&height, Slot::Height}, {&minWidth, Slot::MinWidth}, {&maxWidth, Slot::MaxWidth}, {&minHeight, Slot::MinHeight}, {&maxHeight, Slot::MaxHeight}}};
+    for (const auto& [size, slot] : sizes) {
+        if (const std::optional<Theme::Length> token = tokens[static_cast<std::size_t>(slot)]) {
+            *size = context.getLength(*token);
+        }
+    }
+
+    if (!radius) {
+        return;
+    }
+
+    const std::array<Corners::Corner*, 4> corners{&radius->topStart, &radius->topEnd, &radius->bottomEnd, &radius->bottomStart};
+    for (std::size_t index = 0; index < corners.size(); ++index) {
+        if (const std::optional<Theme::Length> token = tokens[static_cast<std::size_t>(Slot::RadiusTopStart) + index]) {
+            *corners[index] = Corners::Corner::of(context.getLength(*token));
+        }
+    }
+}
+
+bool BoxStyle::hasTokens() const noexcept {
+    return std::ranges::any_of(tokens, [](const std::optional<Theme::Length>& token) { return token.has_value(); });
+}
+
+void BoxStyle::resolveEdges(const Context& context, Edges& edges, Slot first) const {
+    const std::array<float*, 4> sides{&edges.top, &edges.end, &edges.bottom, &edges.start};
+    for (std::size_t index = 0; index < sides.size(); ++index) {
+        if (const std::optional<Theme::Length> token = tokens[static_cast<std::size_t>(first) + index]) {
+            *sides[index] = context.getLength(*token);
+        }
+    }
+}
+
+void BoxStyle::overwriteTokens(const BoxStyle& over, Slot first, Slot last) {
+    for (auto index = static_cast<std::size_t>(first); index <= static_cast<std::size_t>(last); ++index) {
+        tokens[index] = over.tokens[index];
+    }
 }
 
 bool BoxStyle::hasLayoutValues() const noexcept {

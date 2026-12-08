@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <string>
 
+#include "haylen/math/Color.hpp"
+#include "haylen/platform/SystemColors.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::platform {
@@ -26,6 +30,44 @@ TEST(AccessibilityLuaTest, ReadsTheSettingsAndHearsTheirChanges) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return describe()"), "2.0 true true true true");
     EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "2.0 true");
+}
+
+TEST(AccessibilityLuaTest, ReadsTheColorsThatTheSystemForces) {
+    test::LuaFixture fixture;
+    fixture.runLua("accessibility = require('haylen.accessibility')");
+    EXPECT_EQ(fixture.lua("return tostring(accessibility.settings().forcedColors)"), "false");
+
+    haylen::platform::SystemColors colors;
+    colors.set(haylen::platform::SystemColors::Role::Canvas, haylen::math::Color::fromRgba8(0, 0, 0));
+    colors.set(haylen::platform::SystemColors::Role::CanvasText, haylen::math::Color::fromRgba8(255, 255, 0));
+    colors.set(haylen::platform::SystemColors::Role::Highlight, haylen::math::Color::fromRgba8(26, 235, 255));
+    fixture.host().setAccessibilitySettings({.highContrast = true, .forcedColors = colors});
+    // clang-format off
+    fixture.runLua(R"(
+        events = require('haylen.events')
+        events.on('accessibilitySettingsChanged', function(settings) heard = tostring(settings.highContrast) .. ' ' .. tostring(settings.forcedColors.canvasText) end)
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local forced = accessibility.settings().forcedColors return tostring(forced.canvas) .. ' ' .. tostring(forced.highlight) .. ' ' .. forced.canvasText.g"), "#FF000000 #FF1AEBFF 1.0");
+    EXPECT_EQ(fixture.lua("return heard"), "true #FFFFFF00");
+}
+
+TEST(AccessibilityLuaTest, ScalesTextByTheTextSizeOfTheSystem) {
+    test::LuaFixture fixture;
+    fixture.runLua("accessibility = require('haylen.accessibility')");
+    EXPECT_EQ(fixture.lua("return accessibility.scaleText(17)"), "17.0");
+
+    haylen::platform::TextCurve curve = haylen::platform::TextCurve::uniform(1.5F);
+    for (std::size_t sample = 0; sample < haylen::platform::TextCurve::kSampleSizes.size(); ++sample) {
+        curve.setSize(haylen::platform::TextCurve::Family::Display, sample, haylen::platform::TextCurve::kSampleSizes[sample] * 1.25F);
+    }
+
+    fixture.host().setAccessibilitySettings({.textScale = curve.getFactor(), .textCurve = curve});
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return accessibility.scaleText(17) .. ' ' .. accessibility.scaleText(17, 'body') .. ' ' .. accessibility.scaleText(40, 'display') .. ' ' .. accessibility.settings().textScale"), "25.5 25.5 50.0 1.5");
+    EXPECT_NE(fixture.lua("return accessibility.scaleText(-1)").find("The text size is not a number of points that is 0 or larger."), std::string::npos);
+    EXPECT_NE(fixture.lua("return accessibility.scaleText(12, 'huge')").find("huge"), std::string::npos);
 }
 
 TEST(AccessibilityLuaTest, ShortensAndSkipsTheMotionThatOptsIn) {

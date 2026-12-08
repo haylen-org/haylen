@@ -208,6 +208,65 @@ TEST_F(StyleTest, StylesNodesByTheirVariantsAndClasses) {
     EXPECT_EQ(getFixture().lua("return gui:get('go').variant"), "unknown");
 }
 
+// A switch of theme moves through a transition that names a duration and an easing of the theme, and a style reads the tokens of the theme by name.
+TEST_F(StyleTest, SwitchesThemesThroughATransitionFromLua) {
+    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "harbor", "palette": {"brand": "#FF00C800"}})"));
+    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "ocean", "palette": {"brand": "#FF0000C8"}, "tokens": {"space": {"medium": 24}}})"));
+    getUi().setTheme("harbor");
+    getFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.row{id = 'box', width = 100, height = 100, style = {background = 'palette.brand', padding = 'space.medium', elevation = 'elevation.2'}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_EQ(getFixture().lua("return ui.themeToken('palette.brand'):toHex()"), "#FF00C800");
+
+    getFixture().runLua("ui.setTheme('ocean', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})");
+    frames(2);
+    EXPECT_TRUE(getUi().isThemeMoving());
+    frames(60);
+    EXPECT_FALSE(getUi().isThemeMoving());
+    EXPECT_EQ(getEngine().getError(), nullptr);
+    EXPECT_EQ(getFixture().lua("return ui.themeToken('palette.brand'):toHex()"), "#FF0000C8");
+
+    EXPECT_EQ(getFixture().lua("return ui.themeToken('space.medium')"), "24.0");
+    EXPECT_EQ(getFixture().lua("return ui.themeToken('type.titleLarge').weight"), "600");
+    EXPECT_EQ(getFixture().lua("return #ui.themeToken('motion.standard')"), "4");
+    EXPECT_EQ(getFixture().lua("ui.setTheme('dark', {transition = 'motion.slow'})"), R"(error: test:1: The duration of a theme transition must be a number of seconds or a duration of the theme: "motion.short", "motion.medium" or "motion.long".)");
+    EXPECT_EQ(getFixture().lua("ui.setTheme('dark', {fade = 1})"), R"(error: test:1: Unknown option "fade".)");
+    EXPECT_NE(getFixture().lua("return ui.themeToken('space.huge')").find("The theme has no token named \"space.huge\"."), std::string::npos);
+
+    // Forced colors that the app gives draw every color role in them, and the theme comes back once the UI follows the system again.
+    getFixture().runLua("ui.setForcedColors({canvas = '#000000', canvasText = '#FFFFFF', linkText = '#00FFFF', grayText = '#808080', highlight = '#00FF00', highlightText = '#000000', buttonFace = '#000000', buttonText = '#FFFFFF'})");
+    frames(2);
+    EXPECT_EQ(getThemeColor(haylen::ui::Theme::Color::Background).toRgba8(), haylen::math::Color::black().toRgba8());
+    EXPECT_EQ(getThemeColor(haylen::ui::Theme::Color::Accent).toRgba8(), haylen::math::Color::fromRgba8(0, 255, 0).toRgba8());
+    getFixture().runLua("ui.setForcedColors('system')");
+    frames(2);
+    EXPECT_NE(getThemeColor(haylen::ui::Theme::Color::Background).toRgba8(), haylen::math::Color::black().toRgba8());
+    EXPECT_EQ(getFixture().lua("ui.setForcedColors({canvas = '#000000'})"), R"(error: test:1: The forced colors of the UI need the color "canvasText".)");
+}
+
+// A scene that mounts a GUI naming a color of the palette of a theme and switches to that theme through a transition in its `enter` hook draws the GUI in the theme from its first frame.
+TEST_F(StyleTest, DrawsThePaletteOfAThemeThatTheSameUpdateSwitchesTo) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        scene = require('haylen.scene')
+        scene.push({enter = function(self)
+            self.gui = ui.mount(ui.row{id = 'box', width = 100, height = 100, style = {background = 'palette.brand'}}, {placement = 'screen', owner = self})
+            ui.addTheme({name = 'brand', palette = {brand = '#FF00C800'}}, 'dark')
+            ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+        end})
+    )");
+    // clang-format on
+    frames(1);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+    EXPECT_TRUE(getUi().isThemeMoving());
+    EXPECT_TRUE(drawsColor(haylen::math::Color::fromRgba8(0, 200, 0)));
+
+    frames(60);
+    EXPECT_FALSE(getUi().isThemeMoving());
+    EXPECT_EQ(getEngine().getError(), nullptr);
+    EXPECT_TRUE(drawsColor(haylen::math::Color::fromRgba8(0, 200, 0)));
+}
+
 TEST_F(StyleTest, ShowsTheCursorOfTheNodeUnderThePointer) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "link", "text": "Open the map", "cursor": "pointingHand"}, {"kind": "label", "id": "plain", "text": "Plain"}]})");
     pointer(haylen::platform::Event::Type::MouseMove, getBounds(*gui, "link").getCenter());

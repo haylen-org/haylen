@@ -1,16 +1,19 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <imgui.h>
@@ -21,6 +24,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Alignment.hpp"
@@ -58,6 +62,7 @@ class Backend;
 class Collection;
 class CollectionCell;
 class Component;
+class ComponentRegistry;
 class FocusNavigator;
 
 // Everything a component reads while it measures and draws, so no component reaches a global or another component.
@@ -171,6 +176,30 @@ class Context final {
 
         layers.front().theme = &value;
     }
+
+    // Takes what changed in the theme that the active theme or a registered theme became: only the kinds that read a changed token, or whose component style changed, resolve their styles and record their paint again, the nodes that name a class do so when a class changed, and layout runs again when a changed token takes room. A new filter of pictures records every paint again.
+    void changeTheme(const Theme::Changes& changes, ComponentRegistry& components);
+
+    // While a node is measured, arranged or drawn, every token it reads from the theme joins the tokens its kind reads, which a change of the theme compares with what it changes.
+    class ReadingScope final {
+      public:
+        ReadingScope(Context& context, Theme::Tokens& reads) noexcept : owner(context), previous(std::exchange(context.reading, &reads)) {}
+        ~ReadingScope() {
+            owner.reading = previous;
+        }
+
+        ReadingScope(const ReadingScope&) = delete;
+        ReadingScope& operator=(const ReadingScope&) = delete;
+
+      private:
+        Context& owner;
+        Theme::Tokens* previous;
+    };
+
+    // The revision of the classes of the themes, which grows when a class changes, so a node that names classes resolves its style again.
+    [[nodiscard]] std::uint64_t getClassRevision() const noexcept {
+        return classRevision;
+    }
     [[nodiscard]] graphics::Texture::Filter getImageFilter() const noexcept {
         return layers.front().theme->getImageFilter();
     }
@@ -181,6 +210,12 @@ class Context final {
 
     [[nodiscard]] math::Color getColor(Theme::Color role) const noexcept;
     [[nodiscard]] float getMetric(Theme::Metric role) const noexcept;
+
+    // The tokens of the theme around the node: a length such as `space.medium`, a color of the palette by its name without the prefix, which throws for a name the palette does not hold, a level of elevation, which takes a level between two levels from the line between them, and a step of the type scale.
+    [[nodiscard]] float getLength(Theme::Length token) const noexcept;
+    [[nodiscard]] math::Color getPaletteColor(std::string_view name) const;
+    [[nodiscard]] Theme::Elevation getElevation(float level) const noexcept;
+    [[nodiscard]] const Theme::TypeStyle& getType(Theme::TypeRole role) const noexcept;
 
     // The theme of the node being measured or drawn: the innermost theme that a node around it names, or the active theme.
     [[nodiscard]] const Theme& getTheme() const noexcept;
@@ -235,20 +270,54 @@ class Context final {
 
     [[nodiscard]] const std::string& getFontName(Theme::Font role) const noexcept;
 
-    // The size of the em square of a font role in UI units, which the text scale multiplies.
+    // The size of the em square of a font role in UI units, which the text scale grows by the curve of the family of the role, and the size the theme and the styles give it before the text scale.
     [[nodiscard]] float getFontSize(Theme::Font role) const noexcept;
+    [[nodiscard]] float getBaseFontSize(Theme::Font role) const noexcept;
 
-    // How much larger the text of the UI draws than the sizes of the theme and the styles, such as the text size the user set in the system.
-    void setTextScale(float value) noexcept {
-        if (textScale != value) {
+    // Returns the size in UI units that text of a size in UI units takes in a family: the text scale grows its size in points of the screen by its curve, and the largest text scale that the nodes around it allow bounds it.
+    [[nodiscard]] float scaleText(float size, platform::TextCurve::Family family) const noexcept;
+
+    // How much larger the text of the UI draws than the sizes of the theme and the styles, a curve for each family of text, such as the text size the user set in the system.
+    void setTextScale(const platform::TextCurve& value) noexcept {
+        if (textCurve != value) {
             changeLayoutEnvironment();
         }
 
-        textScale = value;
+        textCurve = value;
     }
+    [[nodiscard]] const platform::TextCurve& getTextCurve() const noexcept {
+        return textCurve;
+    }
+
+    // How much larger body text draws, the one number that sums the curve up.
     [[nodiscard]] float getTextScale() const noexcept {
-        return textScale;
+        return textCurve.getFactor();
     }
+
+    // The largest share that the text scale may grow the text of the node being measured or drawn by, which a node that sets `maxTextScale` lowers for itself and the nodes inside it.
+    [[nodiscard]] float getMaxTextScale() const noexcept {
+        return maxTextScale;
+    }
+
+    // Bounds the text scale of a node and the nodes inside it while it is measured, arranged or drawn, when the node sets `maxTextScale`.
+    class TextScaleScope final {
+      public:
+        TextScaleScope(Context& context, std::optional<float> bound) noexcept : owner(context), previous(context.maxTextScale) {
+            if (bound) {
+                context.maxTextScale = std::min(previous, *bound);
+            }
+        }
+        ~TextScaleScope() {
+            owner.maxTextScale = previous;
+        }
+
+        TextScaleScope(const TextScaleScope&) = delete;
+        TextScaleScope& operator=(const TextScaleScope&) = delete;
+
+      private:
+        Context& owner;
+        float previous;
+    };
     [[nodiscard]] bool isFontBold(Theme::Font role) const noexcept;
     [[nodiscard]] bool isFontItalic(Theme::Font role) const noexcept;
     [[nodiscard]] bool hasLigatures(Theme::Font role) const noexcept;
@@ -478,6 +547,13 @@ class Context final {
     // Returns the color of a role that the layers below the end give, from the node being drawn out to the active theme.
     [[nodiscard]] math::Color findColor(Theme::Color role, std::size_t end) const noexcept;
 
+    // Marks a token that the node being measured or drawn reads.
+    template <typename Token> void noteRead(Token token) const noexcept {
+        if (reading != nullptr) {
+            reading->add(token);
+        }
+    }
+
     // Returns the first value the layers give, from the node being drawn out to the active theme.
     template <typename Value, typename FromStyle, typename FromTheme> [[nodiscard]] Value resolve(const FromStyle& fromStyle, const FromTheme& fromTheme) const;
 
@@ -552,7 +628,11 @@ class Context final {
     std::uint64_t frame = 0;
     double time = 0.0;
     float deltaSeconds = 0.0F;
-    float textScale = 1.0F;
+    platform::TextCurve textCurve;
+    float maxTextScale = std::numeric_limits<float>::infinity();
+    Theme::Tokens* reading = nullptr;
+    std::uint64_t classRevision = 0;
+    std::uint64_t themeRevision = 0;
     bool frameRequested = false;
     std::optional<core::Json> revealedNode;
     std::uint64_t revealFrame = 0;

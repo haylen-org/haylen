@@ -8,7 +8,7 @@
 
 namespace haylen::platform {
 
-// Follows the color scheme and the accessibility settings of the desktop through the settings portal, which the engine reaches with GIO loaded at run time: the color scheme, the contrast and the reduced motion of the appearance namespace and the text scaling factor of the GNOME interface settings. Without GIO, a session bus or a portal that knows a setting, it keeps its default and never changes. Linux has no setting for reduced transparency, and the accessibility bus tells whether a screen reader runs.
+// Follows the color scheme and the accessibility settings of the desktop through the settings portal, which the engine reaches with GIO loaded at run time: the color scheme, the contrast and the reduced motion of the appearance namespace and the text scaling factor of the GNOME interface settings, which grows text of every size alike. Without GIO, a session bus or a portal that knows a setting, it keeps its default and never changes. Linux has no setting for reduced transparency, its higher contrast forces no colors on apps, and the accessibility bus tells whether a screen reader runs.
 class LinuxSettings final {
   public:
     // Reads the settings once, waiting a second at most for the portal on each, and subscribes to their changes, which arrive while the main context of GLib runs.

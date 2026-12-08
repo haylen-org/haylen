@@ -397,6 +397,12 @@ std::vector<std::int32_t> JavaBridge::toInts(JNIEnv& env, jintArray values) {
     return result;
 }
 
+std::vector<float> JavaBridge::toFloats(JNIEnv& env, jfloatArray values) {
+    std::vector<float> result(static_cast<std::size_t>(env.GetArrayLength(values)));
+    env.GetFloatArrayRegion(values, 0, static_cast<jsize>(result.size()), result.data());
+    return result;
+}
+
 std::vector<std::string> JavaBridge::toStrings(JNIEnv& env, jobjectArray texts) {
     const jsize count = env.GetArrayLength(texts);
     std::vector<std::string> strings;

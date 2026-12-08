@@ -78,6 +78,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.choice<kOverflows, &Component::common, &Common::overflow>("overflow", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<kDirections, &Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.property<&Component::common, &Common::maxTextScale>("maxTextScale", {.invalidation = Invalidation::kLayout, .minimum = 1.0, .flags = inspected});
     builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.property<&Component::common, &Common::variant>("variant", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.custom<&Component::readClasses, &Component::writeClasses>("class", {.invalidation = Invalidation::kStyle});
@@ -533,6 +534,8 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
 
     ++stats.measures;
     Context& context = layout.getContext();
+    const Context::ReadingScope reading(context, getKindDescriptor().getThemeUse().reads);
+    const Context::TextScaleScope textScale(context, common.maxTextScale);
     const bool writing = pushWriting(context);
     const int styled = pushStyle(context, false, true);
 
@@ -606,6 +609,8 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
     layoutBounds = layout.roundEdges(bounds);
     layoutCache.setArranged(rect);
 
+    const Context::ReadingScope reading(context, getKindDescriptor().getThemeUse().reads);
+    const Context::TextScaleScope textScale(context, common.maxTextScale);
     const bool writing = pushWriting(context);
     const int styled = pushStyle(context, false, true);
     arrangeContent(layout, layoutBounds.inset(getStylePadding()));
@@ -697,6 +702,8 @@ void Component::draw(Context& context) {
         focusRequested = false;
     }
 
+    const Context::ReadingScope reading(context, getKindDescriptor().getThemeUse().reads);
+    const Context::TextScaleScope textScale(context, common.maxTextScale);
     const bool writing = pushWriting(context);
     int styled = pushStyle(context, true, false);
 
@@ -1063,6 +1070,18 @@ void Component::writeDefaultStyle(Context& context, ComponentStyle& style) const
 void Component::updateStyle(Context& context, bool measuring) {
     if (styleCache == nullptr) {
         styleCache = std::make_unique<StyleCache>();
+    }
+
+    // A change of theme that reaches the kind, or a change of a class the node names, forgets the styles the node resolved and records its paint again.
+    const std::uint64_t kindRevision = getKindDescriptor().getThemeUse().revision;
+    const bool classesChanged = !common.classes.empty() && classRevision != context.getClassRevision();
+    if (kindRevision != themeRevision || classesChanged) {
+        themeRevision = kindRevision;
+        classRevision = context.getClassRevision();
+        styleCache->clear();
+        resolvedStyle = nullptr;
+        paintDirty = true;
+        highlightDirty = true;
     }
 
     const std::uint64_t revision = context.getPaintRevision();

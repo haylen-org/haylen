@@ -3,6 +3,9 @@
 
 // The system services of the engine: what the browser tells about the device, its color scheme, its accessibility preferences, its languages, its battery and its time zone. The details of `navigator.userAgentData` and the battery arrive asynchronously, so the page reads them before the runtime starts.
 class HaylenDevice {
+    // The system colors of CSS that forced colors set, in the order of the roles of the engine.
+    static kSystemColors = ["Canvas", "CanvasText", "LinkText", "GrayText", "Highlight", "HighlightText", "ButtonFace", "ButtonText"];
+
     constructor(page) {
         this.page = page;
         this.details = {};
@@ -11,6 +14,7 @@ class HaylenDevice {
         this.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
         this.highContrast = matchMedia("(prefers-contrast: more)");
         this.reducedTransparency = matchMedia("(prefers-reduced-transparency: reduce)");
+        this.forcedColors = matchMedia("(forced-colors: active)");
     }
 
     read() {
@@ -54,15 +58,25 @@ class HaylenDevice {
         this.page.callEngine("haylen_web_languages", ["string"], [this.languages()]);
     }
 
-    // The text scale is the default font size of the browser, which the user sets in its preferences, over the usual 16 pixels. Browsers without the media queries of reduced transparency report no preference.
+    // The text scale is the default font size of the browser, which the user sets in its preferences, over the usual 16 pixels, and it grows text of every size alike. The zoom of the page needs no scale of its own, since it scales the whole canvas through the device pixel ratio. Browsers without the media queries of reduced transparency report no preference. While the browser forces colors, the page reads the eight system colors from a probe that the forced colors leave alone and hands them over as a JSON array of `0xRRGGBBAA` numbers, and as an empty text while it does not.
     reportAccessibility() {
         const probe = document.createElement("div");
-        probe.style.cssText = "position:absolute;visibility:hidden;font-size:medium";
+        probe.style.cssText = "position:absolute;visibility:hidden;font-size:medium;forced-color-adjust:none";
         document.body.appendChild(probe);
         const fontSize = parseFloat(getComputedStyle(probe).fontSize) || 16;
+        const forcedColors = this.forcedColors.matches ? JSON.stringify(HaylenDevice.kSystemColors.map((keyword) => HaylenDevice.readColor(probe, keyword))) : "";
         probe.remove();
-        const preferences = [fontSize / 16, this.reducedMotion.matches ? 1 : 0, this.highContrast.matches ? 1 : 0, this.reducedTransparency.matches ? 1 : 0];
-        this.page.callEngine("haylen_web_accessibility", ["number", "number", "number", "number"], preferences);
+        const preferences = [fontSize / 16, this.reducedMotion.matches ? 1 : 0, this.highContrast.matches ? 1 : 0, this.reducedTransparency.matches ? 1 : 0, forcedColors];
+        this.page.callEngine("haylen_web_accessibility", ["number", "number", "number", "number", "string"], preferences);
+    }
+
+    // The computed color of an element is its red, green and blue from 0 to 255 with an alpha from 0 to 1, which the probe takes from the system color keyword.
+    static readColor(probe, keyword) {
+        probe.style.color = keyword;
+        const channels = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number);
+        const alpha = channels.length > 3 ? channels[3] : 1;
+        const bytes = [channels[0], channels[1], channels[2], alpha * 255].map((channel) => Math.round(channel));
+        return ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
     }
 
     // A browser that cannot read the battery reports a full one on mains power, which is also how it reports a device without a battery.
@@ -88,9 +102,12 @@ class HaylenDevice {
         window.addEventListener("languagechange", () => this.reportLanguages());
         this.reportAccessibility();
 
-        for (const query of [this.reducedMotion, this.highContrast, this.reducedTransparency]) {
+        for (const query of [this.reducedMotion, this.highContrast, this.reducedTransparency, this.forcedColors]) {
             query.addEventListener("change", () => this.reportAccessibility());
         }
+
+        // Browsers announce no change of their default font size or of the colors of a contrast theme that stays on, so the page reads them again whenever the person comes back to it.
+        window.addEventListener("focus", () => this.reportAccessibility());
 
         if (this.battery) {
             this.reportBattery();

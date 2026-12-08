@@ -634,7 +634,7 @@ A theme holds every color, metric, font, surface and sound that the components u
 
 ### Themes
 
-The engine ships the theme `dark`, which is active at start, and the theme `light`. The function `ui.setTheme(name)` switches every GUI and every ImGui window at once.
+The engine ships the theme `dark`, which is active at start, and the theme `light`. The function `ui.setTheme(name)` switches every GUI and every ImGui window at once, and `ui.setTheme(name, {transition = 'motion.medium'})` moves every color, size and shadow to the new theme over a duration of the theme instead. Only the kinds of nodes that read a value that changed draw again, and a switch keeps the focus, the scroll and the selection of every GUI.
 
 An app adds its own theme with a JSON file and [`ui.loadTheme(path, base)`](../lua-api/ui.md#uiloadthemepath-base). The new theme starts as a copy of the theme `base`, `dark` by default, so the file lists only what it changes. Loading a file whose `name` matches a registered theme replaces that theme, and the change shows at once when it is active. Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. The [theme files](../lua-api/ui.md#theme-files) reference lists every key.
 
@@ -655,6 +655,16 @@ ui.setTheme(ui.loadTheme('ui/harbor.json', 'dark'))
 ```
 
 Tiny Island loads its theme this way at startup, in its `source/main.lua`.
+
+A theme also holds tokens: a palette of named colors, spaces, radii, levels of elevation, durations and easings of motion, a type scale and a density. A style names a token instead of a value, such as `padding = 'space.medium'` or `background = 'palette.brand'`, and takes the value of the theme on screen, so a switch moves it. The guide [styles](styles.md#tokens-and-themes) explains every token, and the [theme schema](../../tools/haylen/schemas/theme.schema.json) describes every key of a theme file, which `tools/tests/repository/test_themes.py` checks for every theme of the repository.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addTheme({name = 'brand', palette = {brand = '#FF2F6FDE'}, colors = {accent = 'palette.brand'}, tokens = {density = 'compact'}}, 'dark')
+ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+local card = ui.card{style = {padding = 'space.medium', radius = 'radius.large', elevation = 'elevation.2'}}
+```
 
 ### Colors, metrics and fonts
 
@@ -1275,7 +1285,8 @@ The UI follows the [accessibility settings](../lua-api/accessibility.md) of the 
 
 - While the system asks for higher contrast, the UI draws the high contrast theme that the chosen theme names. The engine ships `darkHighContrast` and `lightHighContrast`, with white or black text, borders of full contrast, and a yellow or deep blue focus ring.
 - While the system asks for reduced transparency, the UI draws the colors `window`, `panel`, `raised`, `tooltip` and `glass` of the theme opaque. So panels, cards and dialogs of glass draw as plain surfaces, which show nothing behind them.
-- The text scales with the text size of the system. Every font role grows, and the controls around the text grow with it. That lasts until the app sets a scale of its own with [`ui.setTextScale`](../lua-api/ui.md#uisettextscalescale), such as from a setting of the player.
+- While the system forces its own colors, such as a contrast theme of Windows or the forced colors of a browser, the UI draws every color role of the theme in one of those colors by the meaning of the role: surfaces in `canvas`, text and borders in `canvasText`, accents, selections and the focus in `highlight`, text on them in `highlightText`, links in `linkText` and disabled controls in `grayText`. A theme changes that mapping in its `forcedColors`, and a style block of the condition `forcedColors` changes a node. An app gives its own colors with [`ui.setForcedColors`](../lua-api/ui.md#uisetforcedcolorscolors), such as for a contrast mode of its own.
+- The text scales with the text size of the system, along the curve of the system: iOS and Android grow small text more than large text, so every font role grows by its own factor, the body text by the factor that the system reports. The controls around the text grow with it. A node bounds the growth of its text and of the text inside it with `maxTextScale`, such as a title that would no longer fit at the largest sizes. That lasts until the app sets a scale of its own with [`ui.setTextScale`](../lua-api/ui.md#uisettextscalescale), such as from a setting of the player, which grows every font role by the same factor.
 
 The function `ui.theme()` keeps returning the theme that the app chose. The function `ui.themeColor` and the other readers of the theme return what the UI draws.
 

@@ -12,6 +12,7 @@
 #include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
 #include "platform/ScreenRelay.hpp"
+#include "platform/android/AndroidAccessibility.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidBatteryStatus.hpp"
 #include "platform/android/AndroidDeviceInfo.hpp"
@@ -144,8 +145,8 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeLanguages(JNIEnv* en
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getSystemState().setLanguages(haylen::platform::AndroidDeviceInfo::toLanguages(haylen::platform::JavaBridge::toString(*env, languages))); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibility_nativeAccessibility(JNIEnv*, jclass, jfloat textScale, jboolean reducedMotion, jboolean highContrast, jboolean screenReader) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getSystemState().setAccessibility({.textScale = textScale, .reducedMotion = reducedMotion == JNI_TRUE, .highContrast = highContrast == JNI_TRUE, .reducedTransparency = false, .screenReader = screenReader == JNI_TRUE}); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibility_nativeAccessibility(JNIEnv* env, jclass, jfloatArray textSizes, jboolean reducedMotion, jboolean highContrast, jboolean screenReader) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::NativeHost::getSystemState().setAccessibility(haylen::platform::AndroidAccessibility::toSettings(haylen::platform::JavaBridge::toFloats(*env, textSizes), reducedMotion == JNI_TRUE, highContrast == JNI_TRUE, screenReader == JNI_TRUE)); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenAccessibilityTree_nativeWanted(JNIEnv*, jclass, jboolean wanted) {

@@ -2,24 +2,71 @@
 
 #include <lua.hpp>
 
+#include <cmath>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "core/EventsBinding.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/JsonNumber.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/lua/Binding.hpp"
-#include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/SystemColors.hpp"
+#include "haylen/platform/TextCurve.hpp"
 
 namespace haylen::lua::platform {
 
+// The settings are a table with the text scale, which reads with the shortest decimal form of its float, a boolean for each preference and the forced colors, which are `false` while the system forces none and otherwise a table of a color for each role.
+void AccessibilityBinding::pushSettings(lua_State* L, const haylen::platform::AccessibilitySettings& value) {
+    lua_createtable(L, 0, 6);
+    lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(value.textScale));
+    lua_setfield(L, -2, "textScale");
+    for (const auto& [name, flag] : {std::pair{"reducedMotion", value.reducedMotion}, std::pair{"highContrast", value.highContrast}, std::pair{"reducedTransparency", value.reducedTransparency}, std::pair{"screenReader", value.screenReader}}) {
+        lua::Stack::push(L, flag);
+        lua_setfield(L, -2, name);
+    }
+
+    if (!value.forcedColors) {
+        lua::Stack::push(L, false);
+        lua_setfield(L, -2, "forcedColors");
+        return;
+    }
+
+    lua_createtable(L, 0, static_cast<int>(haylen::platform::SystemColors::kRoleCount));
+    for (const auto& [name, role] : haylen::platform::SystemColors::kRoleNames) {
+        lua::Stack::push(L, value.forcedColors->get(role));
+        lua_setfield(L, -2, std::string(name).c_str());
+    }
+
+    lua_setfield(L, -2, "forcedColors");
+}
+
+void AccessibilityBinding::pushSettingsChanged(lua_State* L, const haylen::platform::Accessibility::AccessibilitySettingsChanged& event) {
+    pushSettings(L, event.settings);
+}
+
 int AccessibilityBinding::settings(lua_State* L) {
-    lua::JsonConverter::push(L, lua::Runtime::getEngine(L).getAccessibility().getSettings().toJson());
+    pushSettings(L, lua::Runtime::getEngine(L).getAccessibility().getSettings());
+    return 1;
+}
+
+// Returns the size in points that the system draws text of a size in points with `scaleText(points, family)`, by the text size of the system for the family of text, which is `body` without one.
+int AccessibilityBinding::scaleText(lua_State* L) {
+    const auto points = lua::Stack::read<float>(L, 1);
+    if (!(points >= 0.0F) || !std::isfinite(points)) {
+        return luaL_error(L, "The text size is not a number of points that is 0 or larger. Pass the size of the text in points, such as 16.");
+    }
+
+    const haylen::platform::TextCurve::Family family = lua_isnoneornil(L, 2) ? haylen::platform::TextCurve::Family::Body : lua::Stack::read<haylen::platform::TextCurve::Family>(L, 2);
+    const float scaled = lua::Runtime::getEngine(L).getAccessibility().getSettings().textCurve.apply(family, points);
+    lua::Stack::push(L, haylen::core::JsonNumber::fromFloat(scaled));
     return 1;
 }
 
@@ -120,13 +167,14 @@ int AccessibilityBinding::treeEnabled(lua_State* L) {
 
 int AccessibilityBinding::open(lua_State* L) {
     const luaL_Reg functions[] = {
-        {"settings", &settings}, {"announce", &lua::Binding::native<&announce>}, {"elements", &elements}, {"focused", &focused}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &treeEnabled}, {nullptr, nullptr},
+        {"settings", &settings}, {"scaleText", &lua::Binding::native<&scaleText>}, {"announce", &lua::Binding::native<&announce>}, {"elements", &elements}, {"focused", &focused}, {"perform", &lua::Binding::native<&perform>}, {"setTreeEnabled", &lua::Binding::native<&setTreeEnabled>}, {"treeEnabled", &treeEnabled}, {nullptr, nullptr},
     };
     lua::Binding::newModule(L, functions);
     return 1;
 }
 
 void AccessibilityBinding::install(lua_State* L) {
+    lua::core::EventsBinding::addPayload<haylen::platform::Accessibility::AccessibilitySettingsChanged>(&pushSettingsChanged);
     lua::Binding::preload(L, "haylen.accessibility", &open);
 }
 

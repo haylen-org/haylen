@@ -21,7 +21,7 @@ const core::Json& Style::readSection(const core::Json& value, const char* key, c
 }
 
 // A string that does not start with `#` names a theme color role, and anything else is a color of its own.
-Style::Color Style::readColor(const core::Json& value, const std::string& context) {
+Style::RoleColor Style::readColor(const core::Json& value, const std::string& context) {
     if (!value.is_string() || value.get_ref<const std::string&>().starts_with('#')) {
         return Theme::readColor(value, context);
     }

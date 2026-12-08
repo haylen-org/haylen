@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -63,14 +64,15 @@ class StyleResolver final {
     static void resolve(Context& context, const Layers& layers, std::span<const std::string> parts, StyleKey key, ResolvedStyle& out);
 
     // Returns the color of a style value, taking a theme color role from the layers around the node.
-    [[nodiscard]] static math::Color toColor(const Context& context, const Style::Color& color) noexcept;
+    [[nodiscard]] static math::Color toColor(const Context& context, const Style::Color& color);
+    [[nodiscard]] static math::Color toColor(const Context& context, const Paint& paint, Theme::Color fallback);
 
   private:
     static void applyPart(const ComponentStyle& style, std::string_view part, StyleKey key, StyleBlock& values);
     static void flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out);
-    static void writeBackground(Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
+    static void writeBackground(Context& context, const BoxStyle& box, float tint, ResolvedStyle::Part& out);
     static void writeBorder(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
-    static void writeShadows(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
+    static void writeShadows(const Context& context, const BoxStyle& box, const std::optional<Theme::Elevation>& elevation, ResolvedStyle::Part& out);
     [[nodiscard]] static graphics::Gradient toGradient(const Context& context, const Paint::Gradient& gradient);
     [[nodiscard]] static std::shared_ptr<const Style> makeTextRoles(const Context& context, const TextStyle& text);
 };

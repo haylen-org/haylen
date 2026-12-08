@@ -699,7 +699,6 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Accessibility.cpp
   src/platform/AccessibilityElement.cpp
   src/platform/AccessibilityRelay.cpp
-  src/platform/AccessibilitySettings.cpp
   src/platform/AppPlugin.cpp
   src/platform/AudioStream.cpp
   src/platform/Battery.cpp
@@ -732,7 +731,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/System.cpp
   src/platform/SystemInfo.cpp
   src/platform/SystemAnswer.cpp
+  src/platform/SystemColors.cpp
   src/platform/SystemState.cpp
+  src/platform/TextCurve.cpp
   src/platform/VideoStream.cpp
   src/platform/Display.cpp
   src/platform/Displays.cpp
@@ -1169,6 +1170,7 @@ add_library(haylen-platform STATIC
   src/platform/ProcessorCheck.cpp
   src/platform/PluginLoadOrder.cpp
   src/platform/SharedTextInput.cpp
+  src/platform/android/AndroidAccessibility.cpp
   src/platform/android/AndroidBatteryStatus.cpp
   src/platform/android/AndroidThermalStatus.cpp
   src/platform/android/AndroidDeviceInfo.cpp

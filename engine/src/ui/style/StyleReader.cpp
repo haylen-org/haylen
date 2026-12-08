@@ -1,10 +1,12 @@
 #include "ui/style/StyleReader.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <system_error>
 #include <tuple>
 #include <utility>
@@ -92,7 +94,7 @@ void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
     reader.readChoice<graphics2d::Box2D::BorderAlign>("borderAlign", none, box.borderAlign, graphics2d::Box2D::kBorderAlignNames);
 
     if (const core::Json* value = reader.take("radius", none)) {
-        box.radius = readCorners(reader, "radius", *value);
+        box.radius = readCorners(reader, "radius", *value, slots(box, BoxStyle::Slot::RadiusTopStart));
     }
 
     readCornerShape(reader, box);
@@ -101,26 +103,70 @@ void StyleReader::readBox(PropertyReader& reader, BoxStyle& box) {
         box.shadows = readShadows(reader, "shadows", *value);
     }
 
-    reader.read("elevation", none, box.elevation, 0.0F, BoxStyle::kMaxElevation);
+    if (const core::Json* value = reader.take("elevation", none)) {
+        box.elevation = readElevation(reader, *value);
+    }
 
     if (const core::Json* value = reader.take("outline", none)) {
         box.outline = readOutline(reader, "outline", *value);
     }
 
     if (const core::Json* value = reader.take("padding", none)) {
-        box.padding = readEdges(reader, "padding", *value, false);
+        box.padding = readEdges(reader, "padding", *value, false, slots(box, BoxStyle::Slot::PaddingTop));
     }
 
     if (const core::Json* value = reader.take("margin", none)) {
-        box.margin = readEdges(reader, "margin", *value, true);
+        box.margin = readEdges(reader, "margin", *value, true, slots(box, BoxStyle::Slot::MarginTop));
     }
 
-    reader.read("width", none, box.width, 0.0F);
-    reader.read("height", none, box.height, 0.0F);
-    reader.read("minWidth", none, box.minWidth, 0.0F);
-    reader.read("maxWidth", none, box.maxWidth, 0.0F);
-    reader.read("minHeight", none, box.minHeight, 0.0F);
-    reader.read("maxHeight", none, box.maxHeight, 0.0F);
+    const std::array<std::tuple<std::string_view, std::optional<float>*, BoxStyle::Slot>, 6> sizes{{{"width", &box.width, BoxStyle::Slot::Width}, {"height", &box.height, BoxStyle::Slot::Height}, {"minWidth", &box.minWidth, BoxStyle::Slot::MinWidth}, {"maxWidth", &box.maxWidth, BoxStyle::Slot::MaxWidth}, {"minHeight", &box.minHeight, BoxStyle::Slot::MinHeight}, {"maxHeight", &box.maxHeight, BoxStyle::Slot::MaxHeight}}};
+    for (const auto& [key, size, slot] : sizes) {
+        if (const core::Json* value = reader.take(key, none)) {
+            *size = readLength(reader, key, *value, "must be a non-negative number or a space of the theme such as \"space.medium\"", 0.0F, box.tokens[static_cast<std::size_t>(slot)]);
+        }
+    }
+}
+
+std::span<std::optional<Theme::Length>, 4> StyleReader::slots(BoxStyle& box, BoxStyle::Slot first) noexcept {
+    return std::span<std::optional<Theme::Length>, 4>(box.tokens.data() + static_cast<std::size_t>(first), 4);
+}
+
+// An elevation is a level from 0 to 5 or the name of a level of the theme, such as `elevation.2`.
+float StyleReader::readElevation(const PropertyReader& reader, const core::Json& value) {
+    constexpr std::string_view kProblem = "must be a level from 0 to 5 or a level of the theme such as \"elevation.2\"";
+    if (value.is_string()) {
+        const std::string& text = value.get_ref<const std::string&>();
+        int level = -1;
+        const std::string_view digits = std::string_view(text).substr(std::min(text.size(), Theme::kElevationPrefix.size()));
+        const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), level);
+        if (!text.starts_with(Theme::kElevationPrefix) || error != std::errc{} || end != digits.data() + digits.size() || level < 0 || level > static_cast<int>(BoxStyle::kMaxElevation)) {
+            reader.fail("elevation", kProblem);
+        }
+
+        return static_cast<float>(level);
+    }
+
+    const float level = readNumber(reader, "elevation", value, kProblem, 0.0F);
+    if (level > BoxStyle::kMaxElevation) {
+        reader.fail("elevation", kProblem);
+    }
+
+    return level;
+}
+
+// A length is a number or a token of the theme that the token names, which the resolver reads from the theme each time the style resolves.
+float StyleReader::readLength(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view problem, float minimum, std::optional<Theme::Length>& token) {
+    token.reset();
+    if (!value.is_string()) {
+        return readNumber(reader, key, value, problem, minimum);
+    }
+
+    token = Theme::lengthFromName(value.get_ref<const std::string&>());
+    if (!token) {
+        reader.fail(key, problem);
+    }
+
+    return 0.0F;
 }
 
 void StyleReader::readText(PropertyReader& reader, TextStyle& text) {
@@ -169,6 +215,10 @@ std::optional<Style::Color> StyleReader::readColor(const core::Json& value) {
         const std::string& text = value.get_ref<const std::string&>();
         if (const std::optional<Theme::Color> role = Theme::colorFromName(text)) {
             return Style::Color(*role);
+        }
+
+        if (text.starts_with(Theme::kPalettePrefix) && text.size() > Theme::kPalettePrefix.size()) {
+            return Style::Color(Theme::PaletteColor{.name = text.substr(Theme::kPalettePrefix.size())});
         }
 
         const std::optional<math::Color> color = parseColorText(text);
@@ -304,13 +354,17 @@ Paint StyleReader::readPaint(const PropertyReader& reader, std::string_view key,
         return Paint(*surface);
     }
 
-    const std::optional<Style::Color> color = readColor(value);
+    std::optional<Style::Color> color = readColor(value);
     if (!color) {
         reader.fail(key, "must be a paint or a list of paints: a color such as \"#FF2E7D32\" or \"accent\", a gradient such as {gradient = \"linear\", stops = {\"accent\", \"accentStrong\"}}, or a theme surface such as {surface = \"card\"}");
     }
 
     if (const auto* role = std::get_if<Theme::Color>(&*color)) {
         return Paint(*role);
+    }
+
+    if (auto* named = std::get_if<Theme::PaletteColor>(&*color)) {
+        return Paint(std::move(*named));
     }
 
     return Paint(std::get<math::Color>(*color));
@@ -477,25 +531,39 @@ BorderSide StyleReader::readSide(const PropertyReader& reader, std::string_view 
 }
 
 // A radius is a length, a percentage of the side such as `50%`, or a table of the corners, `topStart`, `topEnd`, `bottomStart` and `bottomEnd`, each a radius or `{x, y}` for an elliptical corner.
-Corners StyleReader::readCorners(const PropertyReader& reader, std::string_view key, const core::Json& value) {
+Corners StyleReader::readCorners(const PropertyReader& reader, std::string_view key, const core::Json& value, std::span<std::optional<Theme::Length>, 4> tokens) {
+    std::ranges::fill(tokens, std::nullopt);
     if (!value.is_object()) {
-        const Corners::Corner corner = readCorner(reader, key, value);
+        std::optional<Theme::Length> token;
+        const Corners::Corner corner = readCorner(reader, key, value, token);
+        std::ranges::fill(tokens, token);
         return {.topStart = corner, .topEnd = corner, .bottomEnd = corner, .bottomStart = corner};
     }
 
     requireKeys(reader, key, value, {"topStart", "topEnd", "bottomStart", "bottomEnd"});
     Corners corners;
-    for (const auto& [name, corner] : {std::pair{"topStart", &corners.topStart}, std::pair{"topEnd", &corners.topEnd}, std::pair{"bottomStart", &corners.bottomStart}, std::pair{"bottomEnd", &corners.bottomEnd}}) {
-        if (value.contains(name)) {
-            *corner = readCorner(reader, key, value.at(name));
+    const std::array<std::pair<std::string_view, Corners::Corner*>, 4> named{{{"topStart", &corners.topStart}, {"topEnd", &corners.topEnd}, {"bottomEnd", &corners.bottomEnd}, {"bottomStart", &corners.bottomStart}}};
+    for (std::size_t index = 0; index < named.size(); ++index) {
+        const auto found = value.find(named[index].first);
+        if (found != value.end()) {
+            *named[index].second = readCorner(reader, key, *found, tokens[index]);
         }
     }
 
     return corners;
 }
 
-Corners::Corner StyleReader::readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value) {
-    constexpr std::string_view kProblem = "must be a non-negative length, a percentage of the side such as \"50%\", or a table of the corners \"topStart\", \"topEnd\", \"bottomStart\" and \"bottomEnd\", each a radius or {x, y}";
+Corners::Corner StyleReader::readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value, std::optional<Theme::Length>& token) {
+    constexpr std::string_view kProblem = "must be a non-negative length, a percentage of the side such as \"50%\", a radius of the theme such as \"radius.medium\", or a table of the corners \"topStart\", \"topEnd\", \"bottomStart\" and \"bottomEnd\", each a radius or {x, y}";
+    if (value.is_string() && !value.get_ref<const std::string&>().ends_with('%')) {
+        token = Theme::lengthFromName(value.get_ref<const std::string&>());
+        if (!token) {
+            reader.fail(key, kProblem);
+        }
+
+        return {};
+    }
+
     bool percent = false;
     if (const std::optional<float> radius = readRadius(value, percent)) {
         return {.x = *radius, .y = *radius, .percent = percent};
@@ -644,20 +712,34 @@ BoxStyle::Outline StyleReader::readOutline(const PropertyReader& reader, std::st
     return outline;
 }
 
-// Edges are one length for every side, two for the vertical and the horizontal sides, four from the top clockwise in the direction of the node, or a table of the sides it sets, `top`, `bottom`, `start`, `end`, `horizontal` and `vertical`, or the physical `left` and `right`.
-Edges StyleReader::readEdges(const PropertyReader& reader, std::string_view key, const core::Json& value, bool negative) {
-    const std::string problem = negative ? "must be one, two or four numbers, or a table of sides such as \"top\" and \"start\"" : "must be one, two or four non-negative numbers, or a table of sides such as \"top\" and \"start\"";
+// Edges are one length for every side, two for the vertical and the horizontal sides, four from the top clockwise in the direction of the node, or a table of the sides it sets, `top`, `bottom`, `start`, `end`, `horizontal` and `vertical`, or the physical `left` and `right`. Each length is a number or a space of the theme, such as `space.medium`.
+Edges StyleReader::readEdges(const PropertyReader& reader, std::string_view key, const core::Json& value, bool negative, std::span<std::optional<Theme::Length>, 4> tokens) {
+    const std::string problem = negative ? "must be one, two or four numbers or spaces of the theme such as \"space.medium\", or a table of sides such as \"top\" and \"start\"" : "must be one, two or four non-negative numbers or spaces of the theme such as \"space.medium\", or a table of sides such as \"top\" and \"start\"";
     const float minimum = negative ? -1.0e9F : 0.0F;
-    if (value.is_number()) {
-        return Edges::all(readNumber(reader, key, value, problem, minimum));
+    std::ranges::fill(tokens, std::nullopt);
+    if (value.is_number() || value.is_string()) {
+        std::optional<Theme::Length> token;
+        const float length = readLength(reader, key, value, problem, minimum, token);
+        std::ranges::fill(tokens, token);
+        return Edges::all(length);
     }
 
     if (value.is_array() && value.size() == 2) {
-        return Edges::symmetric(readNumber(reader, key, value[1], problem, minimum), readNumber(reader, key, value[0], problem, minimum));
+        const float vertical = readLength(reader, key, value[0], problem, minimum, tokens[0]);
+        const float horizontal = readLength(reader, key, value[1], problem, minimum, tokens[1]);
+        tokens[2] = tokens[0];
+        tokens[3] = tokens[1];
+        return Edges::symmetric(horizontal, vertical);
     }
 
     if (value.is_array() && value.size() == 4) {
-        return {.top = readNumber(reader, key, value[0], problem, minimum), .end = readNumber(reader, key, value[1], problem, minimum), .bottom = readNumber(reader, key, value[2], problem, minimum), .start = readNumber(reader, key, value[3], problem, minimum)};
+        Edges edges;
+        const std::array<float*, 4> sides{&edges.top, &edges.end, &edges.bottom, &edges.start};
+        for (std::size_t index = 0; index < sides.size(); ++index) {
+            *sides[index] = readLength(reader, key, value[index], problem, minimum, tokens[index]);
+        }
+
+        return edges;
     }
 
     if (!value.is_object()) {
@@ -672,18 +754,18 @@ Edges StyleReader::readEdges(const PropertyReader& reader, std::string_view key,
     }
 
     Edges edges{.physical = physical};
-    edges.top = readEdge(reader, key, value, "top", "vertical", problem, minimum);
-    edges.bottom = readEdge(reader, key, value, "bottom", "vertical", problem, minimum);
-    edges.start = readEdge(reader, key, value, physical ? "left" : "start", "horizontal", problem, minimum);
-    edges.end = readEdge(reader, key, value, physical ? "right" : "end", "horizontal", problem, minimum);
+    edges.top = readEdge(reader, key, value, {"top", "vertical"}, problem, minimum, tokens[0]);
+    edges.end = readEdge(reader, key, value, {physical ? "right" : "end", "horizontal"}, problem, minimum, tokens[1]);
+    edges.bottom = readEdge(reader, key, value, {"bottom", "vertical"}, problem, minimum, tokens[2]);
+    edges.start = readEdge(reader, key, value, {physical ? "left" : "start", "horizontal"}, problem, minimum, tokens[3]);
     return edges;
 }
 
 // A side takes its own value, or the value of its axis, or zero.
-float StyleReader::readEdge(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view side, std::string_view axis, std::string_view problem, float minimum) {
-    const auto own = value.find(side);
-    const auto found = own != value.end() ? own : value.find(axis);
-    return found != value.end() ? readNumber(reader, key, *found, problem, minimum) : 0.0F;
+float StyleReader::readEdge(const PropertyReader& reader, std::string_view key, const core::Json& value, std::pair<std::string_view, std::string_view> names, std::string_view problem, float minimum, std::optional<Theme::Length>& token) {
+    const auto own = value.find(names.first);
+    const auto found = own != value.end() ? own : value.find(names.second);
+    return found != value.end() ? readLength(reader, key, *found, problem, minimum, token) : 0.0F;
 }
 
 float StyleReader::readNumber(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view problem, float minimum) {

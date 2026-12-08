@@ -12,7 +12,7 @@
 
 namespace haylen::ui {
 
-// What fills a background layer or a border: a color, a theme color role, which takes the color of that role around the node each time it draws, a gradient, or the framed image of a theme surface, which a theme without that image leaves out.
+// What fills a background layer or a border: a color, a theme color role, which takes the color of that role around the node each time it draws, a color of the palette of the theme, a gradient, or the framed image of a theme surface, which a theme without that image leaves out.
 class Paint final {
   public:
     // A gradient whose stops are colors or theme color roles, laid over the box. The angle is in radians clockwise from the x axis, and the center and the radius are shares of the box.
@@ -36,6 +36,7 @@ class Paint final {
     Paint() = default;
     explicit Paint(math::Color color) : value(color) {}
     explicit Paint(Theme::Color role) : value(role) {}
+    explicit Paint(Theme::PaletteColor color) : value(std::move(color)) {}
     explicit Paint(Gradient gradient) : value(std::move(gradient)) {}
     explicit Paint(Theme::Surface surface) : value(surface) {}
 
@@ -48,6 +49,9 @@ class Paint final {
     [[nodiscard]] const Theme::Color* findRole() const noexcept {
         return std::get_if<Theme::Color>(&value);
     }
+    [[nodiscard]] const Theme::PaletteColor* findPaletteColor() const noexcept {
+        return std::get_if<Theme::PaletteColor>(&value);
+    }
     [[nodiscard]] const Gradient* findGradient() const noexcept {
         return std::get_if<Gradient>(&value);
     }
@@ -58,7 +62,7 @@ class Paint final {
     friend bool operator==(const Paint&, const Paint&) = default;
 
   private:
-    std::variant<std::monostate, math::Color, Theme::Color, Gradient, Theme::Surface> value;
+    std::variant<std::monostate, math::Color, Theme::Color, Theme::PaletteColor, Gradient, Theme::Surface> value;
 };
 
 } // namespace haylen::ui

@@ -1,0 +1,912 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Haylen theme",
+    "description": "A theme file of the UI of Haylen, which \"ui.loadTheme\" reads from the package assets over a base theme, so it lists only what it changes. Every color of the theme is a hex color or names a color of its palette.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["name"],
+    "properties": {
+        "name": {"type": "string", "minLength": 1, "description": "The name of the theme, which \"ui.setTheme\" and the property \"theme\" of nodes take. A theme of a registered name replaces it."},
+        "highContrast": {"anyOf": [{"type": "string", "minLength": 1}, {"const": false}], "description": "The name of the theme that the UI draws while the system asks for higher contrast, or false to keep this theme. A theme without it takes the one of its base."},
+        "imageFilter": {"enum": ["nearest", "linear"], "description": "The texture filter of the pictures of components: \"nearest\" for pixel art or \"linear\" for painted art that the screen scales."},
+        "palette": {"$ref": "#/$defs/paletteGroup", "description": "The raw colors of the theme, in groups at any depth, which every color of the theme names as \"palette.\" followed by its keys joined by dots, such as \"palette.blue.500\"."},
+        "colors": {"$ref": "#/$defs/colors", "description": "The color roles that the components draw with."},
+        "metrics": {"$ref": "#/$defs/metrics", "description": "The sizes, spaces and times that the components lay out and move with."},
+        "fonts": {"$ref": "#/$defs/fonts", "description": "The font roles that the components write with."},
+        "fontFiles": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"type": "string", "minLength": 1}, "description": "Font names mapped to TrueType or OpenType files of the package assets, which \"ui.loadTheme\" registers unless a font of that name exists."},
+        "surfaces": {"$ref": "#/$defs/themeSurfaces", "description": "The surfaces that the components paint with nine-slice images instead of flat colors."},
+        "sounds": {"$ref": "#/$defs/sounds", "description": "The sounds that the interactions of the components play."},
+        "tokens": {
+            "type": "object",
+            "description": "The scales of the theme that styles name by their keys, such as \"space.medium\", \"radius.large\", \"elevation.2\" and \"type.titleLarge\".",
+            "additionalProperties": false,
+            "properties": {
+                "space": {
+                    "type": "object",
+                    "description": "The scale of spaces, each a number of UI units, which lengths name as \"space.<name>\".",
+                    "additionalProperties": false,
+                    "properties": {
+                        "none": {"type": "number", "minimum": 0, "description": "The space \"none\" in UI units."},
+                        "extraSmall": {"type": "number", "minimum": 0, "description": "The space \"extraSmall\" in UI units."},
+                        "small": {"type": "number", "minimum": 0, "description": "The space \"small\" in UI units."},
+                        "medium": {"type": "number", "minimum": 0, "description": "The space \"medium\" in UI units."},
+                        "large": {"type": "number", "minimum": 0, "description": "The space \"large\" in UI units."},
+                        "extraLarge": {"type": "number", "minimum": 0, "description": "The space \"extraLarge\" in UI units."}
+                    }
+                },
+                "radius": {
+                    "type": "object",
+                    "description": "The scale of corner radii, each a number of UI units, which lengths name as \"radius.<name>\".",
+                    "additionalProperties": false,
+                    "properties": {
+                        "none": {"type": "number", "minimum": 0, "description": "The radius \"none\" in UI units."},
+                        "small": {"type": "number", "minimum": 0, "description": "The radius \"small\" in UI units."},
+                        "medium": {"type": "number", "minimum": 0, "description": "The radius \"medium\" in UI units."},
+                        "large": {"type": "number", "minimum": 0, "description": "The radius \"large\" in UI units."},
+                        "extraLarge": {"type": "number", "minimum": 0, "description": "The radius \"extraLarge\" in UI units."},
+                        "full": {"type": "number", "minimum": 0, "description": "The radius \"full\" in UI units."}
+                    }
+                },
+                "elevation": {
+                    "type": "object",
+                    "description": "The levels of elevation from 0 to 5, each a key shadow, an ambient shadow and the share of the color role \"surfaceTint\" that a surface at that level takes.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "0": {"$ref": "#/$defs/elevationLevel", "description": "The level 0 of the elevation scale."},
+                        "1": {"$ref": "#/$defs/elevationLevel", "description": "The level 1 of the elevation scale."},
+                        "2": {"$ref": "#/$defs/elevationLevel", "description": "The level 2 of the elevation scale."},
+                        "3": {"$ref": "#/$defs/elevationLevel", "description": "The level 3 of the elevation scale."},
+                        "4": {"$ref": "#/$defs/elevationLevel", "description": "The level 4 of the elevation scale."},
+                        "5": {"$ref": "#/$defs/elevationLevel", "description": "The level 5 of the elevation scale."}
+                    }
+                },
+                "motion": {
+                    "type": "object",
+                    "description": "The durations, easings and springs of the motion of the UI.",
+                    "additionalProperties": false,
+                    "properties": {
+                        "durations": {
+                            "type": "object",
+                            "description": "The durations of motion in seconds.",
+                            "additionalProperties": false,
+                            "properties": {
+                                "short": {"type": "number", "minimum": 0, "description": "The short duration in seconds."},
+                                "medium": {"type": "number", "minimum": 0, "description": "The medium duration in seconds."},
+                                "long": {"type": "number", "minimum": 0, "description": "The long duration in seconds."}
+                            }
+                        },
+                        "easings": {
+                            "type": "object",
+                            "description": "The easings of motion, each a cubic Bézier curve.",
+                            "additionalProperties": false,
+                            "properties": {
+                                "standard": {"$ref": "#/$defs/cubicBezier", "description": "The easing of motion that starts and ends on screen."},
+                                "emphasized": {"$ref": "#/$defs/cubicBezier", "description": "The easing of motion that draws the eye."},
+                                "decelerate": {"$ref": "#/$defs/cubicBezier", "description": "The easing of motion that enters the screen."},
+                                "accelerate": {"$ref": "#/$defs/cubicBezier", "description": "The easing of motion that leaves the screen."}
+                            }
+                        },
+                        "springs": {
+                            "type": "object",
+                            "description": "The springs of motion that follows a target and keeps its speed when the target changes.",
+                            "additionalProperties": false,
+                            "properties": {"snappy": {"$ref": "#/$defs/spring", "description": "The spring that settles quickly without bouncing."}, "bouncy": {"$ref": "#/$defs/spring", "description": "The spring that overshoots and bounces before it settles."}}
+                        }
+                    }
+                },
+                "type": {
+                    "type": "object",
+                    "description": "The type scale, whose steps fonts name as \"type.<name>\".",
+                    "additionalProperties": false,
+                    "properties": {
+                        "displayLarge": {"$ref": "#/$defs/typeStep", "description": "The step \"displayLarge\" of the type scale."},
+                        "displayMedium": {"$ref": "#/$defs/typeStep", "description": "The step \"displayMedium\" of the type scale."},
+                        "displaySmall": {"$ref": "#/$defs/typeStep", "description": "The step \"displaySmall\" of the type scale."},
+                        "headlineLarge": {"$ref": "#/$defs/typeStep", "description": "The step \"headlineLarge\" of the type scale."},
+                        "headlineMedium": {"$ref": "#/$defs/typeStep", "description": "The step \"headlineMedium\" of the type scale."},
+                        "headlineSmall": {"$ref": "#/$defs/typeStep", "description": "The step \"headlineSmall\" of the type scale."},
+                        "titleLarge": {"$ref": "#/$defs/typeStep", "description": "The step \"titleLarge\" of the type scale."},
+                        "titleMedium": {"$ref": "#/$defs/typeStep", "description": "The step \"titleMedium\" of the type scale."},
+                        "titleSmall": {"$ref": "#/$defs/typeStep", "description": "The step \"titleSmall\" of the type scale."},
+                        "bodyLarge": {"$ref": "#/$defs/typeStep", "description": "The step \"bodyLarge\" of the type scale."},
+                        "bodyMedium": {"$ref": "#/$defs/typeStep", "description": "The step \"bodyMedium\" of the type scale."},
+                        "bodySmall": {"$ref": "#/$defs/typeStep", "description": "The step \"bodySmall\" of the type scale."},
+                        "labelLarge": {"$ref": "#/$defs/typeStep", "description": "The step \"labelLarge\" of the type scale."},
+                        "labelMedium": {"$ref": "#/$defs/typeStep", "description": "The step \"labelMedium\" of the type scale."},
+                        "labelSmall": {"$ref": "#/$defs/typeStep", "description": "The step \"labelSmall\" of the type scale."},
+                        "captionLarge": {"$ref": "#/$defs/typeStep", "description": "The step \"captionLarge\" of the type scale."},
+                        "captionMedium": {"$ref": "#/$defs/typeStep", "description": "The step \"captionMedium\" of the type scale."},
+                        "captionSmall": {"$ref": "#/$defs/typeStep", "description": "The step \"captionSmall\" of the type scale."}
+                    }
+                },
+                "density": {"enum": ["compact", "standard", "comfortable"], "description": "How tight the heights of controls and the gaps between them are: \"compact\", \"standard\" or \"comfortable\"."}
+            }
+        },
+        "components": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"$ref": "#/$defs/componentStyle"}, "description": "Kinds of components mapped to their styles, each with the styles of its variants in \"variants\"."},
+        "classes": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"$ref": "#/$defs/styleTable"}, "description": "Class names mapped to the styles that the nodes which name the class in \"class\" take, over the component styles of the theme and under their own style."},
+        "forcedColors": {
+            "type": "object",
+            "description": "Color roles mapped to the colors that the system forces while it asks for forced colors, such as the contrast themes of Windows and \"forced-colors\" of browsers.",
+            "propertyNames": {"$ref": "#/$defs/colorRole"},
+            "additionalProperties": {
+                "anyOf": [
+                    {"$ref": "#/$defs/systemColor"},
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["color"],
+                        "properties": {"color": {"$ref": "#/$defs/systemColor"}, "alpha": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity that the role keeps over the system color, from 0 to 1."}}
+                    }
+                ],
+                "description": "A color of the system, or a table with the \"color\" of the system and the \"alpha\" from 0 to 1 that the role keeps."
+            }
+        }
+    },
+    "$defs": {
+        "hexColor": {"type": "string", "pattern": "^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$", "description": "A color such as \"#RRGGBB\" or \"#AARRGGBB\", with the alpha first, or the short forms \"#RGB\" and \"#ARGB\", which repeat each digit."},
+        "paletteReference": {"type": "string", "pattern": "^palette(?:\\.[^.\\s]+)+$", "description": "A color of the palette of the theme, named by its keys joined by dots, such as \"palette.blue.500\"."},
+        "themeColor": {"anyOf": [{"$ref": "#/$defs/hexColor"}, {"$ref": "#/$defs/paletteReference"}], "description": "A color such as \"#FF2E7D32\", or a color of the palette such as \"palette.blue.500\"."},
+        "paletteGroup": {
+            "type": "object",
+            "description": "A group of the palette, whose keys hold colors or further groups.",
+            "propertyNames": {"pattern": "^[^.\\s]+$", "description": "A name of the palette has no dots or spaces, since a reference joins the names with dots."},
+            "additionalProperties": {"anyOf": [{"$ref": "#/$defs/hexColor"}, {"$ref": "#/$defs/paletteGroup"}], "description": "A color such as \"#FF2E7D32\", or a group of further colors."}
+        },
+        "colorRole": {
+            "enum": [
+                "background",
+                "window",
+                "panel",
+                "raised",
+                "tooltip",
+                "overlay",
+                "shadow",
+                "hover",
+                "pressed",
+                "selection",
+                "focus",
+                "caret",
+                "border",
+                "borderStrong",
+                "scrollbar",
+                "scrollbarHover",
+                "scrollbarTrack",
+                "track",
+                "knob",
+                "text",
+                "textMuted",
+                "textDisabled",
+                "onTooltip",
+                "accent",
+                "accentHover",
+                "accentStrong",
+                "onAccent",
+                "accentBackground",
+                "accentText",
+                "success",
+                "onSuccess",
+                "successBackground",
+                "successText",
+                "warning",
+                "onWarning",
+                "warningBackground",
+                "warningText",
+                "danger",
+                "dangerHover",
+                "dangerStrong",
+                "onDanger",
+                "dangerBackground",
+                "dangerText",
+                "information",
+                "onInformation",
+                "informationBackground",
+                "informationText",
+                "glass",
+                "surfaceTint"
+            ],
+            "description": "A color role of the theme."
+        },
+        "metricName": {
+            "enum": [
+                "controlHeight",
+                "controlRadius",
+                "controlPaddingX",
+                "controlPaddingY",
+                "itemSpacing",
+                "panelPadding",
+                "borderWidth",
+                "focusWidth",
+                "scrollbarSize",
+                "scrollbarGap",
+                "scrollbarInset",
+                "iconSize",
+                "choiceSize",
+                "sliderTrackHeight",
+                "sliderKnobSize",
+                "toggleWidth",
+                "toggleHeight",
+                "progressHeight",
+                "badgePaddingX",
+                "badgePaddingY",
+                "tabPaddingX",
+                "listRowHeight",
+                "dialogWidth",
+                "toastWidth",
+                "tooltipWidth",
+                "settingsLabelWidth",
+                "caretWidth",
+                "circularProgressSize",
+                "circularProgressThickness",
+                "slotSize",
+                "windowTitleHeight",
+                "pageIndicatorSize",
+                "cellRadius",
+                "refreshDistance",
+                "toggleKnobInset",
+                "transitionDuration",
+                "toastLimit",
+                "toastRadius",
+                "toastPeek",
+                "toneBarWidth",
+                "panelRadius",
+                "contentSpacing",
+                "focusGap",
+                "disabledOpacity",
+                "tooltipDelay",
+                "longPressDuration",
+                "shadowSize",
+                "shadowOffset",
+                "chipHeight",
+                "strokeWidth",
+                "rowPadding",
+                "checkRadius",
+                "menuPadding",
+                "splitterSize",
+                "scrollLine",
+                "readingWidth",
+                "scrollFade",
+                "sliderValueWidth",
+                "chipRadius",
+                "glassBlur",
+                "glassSaturation",
+                "glassRim",
+                "glassRefraction"
+            ],
+            "description": "A metric of the theme."
+        },
+        "fontRole": {"enum": ["body", "caption", "button", "heading", "title", "monospace"], "description": "A font role of the theme."},
+        "surfaceName": {
+            "enum": [
+                "panel",
+                "card",
+                "dialog",
+                "tooltip",
+                "toast",
+                "banner",
+                "button",
+                "buttonHover",
+                "buttonPressed",
+                "buttonPrimary",
+                "buttonPrimaryHover",
+                "buttonPrimaryPressed",
+                "buttonDestructive",
+                "buttonDestructiveHover",
+                "buttonDestructivePressed",
+                "field",
+                "fieldFocused",
+                "check",
+                "checkChecked",
+                "radio",
+                "radioSelected",
+                "track",
+                "trackFill",
+                "knob",
+                "tab",
+                "tabSelected",
+                "chip",
+                "chipSelected",
+                "badge",
+                "stickBase",
+                "stickKnob",
+                "touchButton",
+                "touchButtonPressed",
+                "segment",
+                "segmentSelected",
+                "menu",
+                "window",
+                "titleBar",
+                "close",
+                "closeHover",
+                "closePressed",
+                "slot",
+                "slotHighlighted",
+                "cell",
+                "cellHover",
+                "cellPressed",
+                "cellSelected",
+                "scrollbar",
+                "scrollbarHover",
+                "scrollbarTrack",
+                "focusRing"
+            ],
+            "description": "A surface of the theme."
+        },
+        "soundName": {"enum": ["press", "focus", "toggle", "step", "type"], "description": "An interaction that a theme gives a sound."},
+        "systemColor": {"enum": ["canvas", "canvasText", "linkText", "grayText", "highlight", "highlightText", "buttonFace", "buttonText"], "description": "A color that the system forces: \"canvas\", \"canvasText\", \"linkText\", \"grayText\", \"highlight\", \"highlightText\", \"buttonFace\" or \"buttonText\"."},
+        "colors": {"type": "object", "propertyNames": {"$ref": "#/$defs/colorRole"}, "additionalProperties": {"$ref": "#/$defs/themeColor"}},
+        "metrics": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/metricName"},
+            "additionalProperties": {"type": "number", "minimum": 0, "description": "A non-negative number: a length in UI units, a time in seconds or a share."}
+        },
+        "fonts": {"type": "object", "propertyNames": {"$ref": "#/$defs/fontRole"}, "additionalProperties": {"$ref": "#/$defs/fontStyle"}},
+        "fontStyle": {
+            "type": "object",
+            "description": "The font of a role, where every key is optional.",
+            "additionalProperties": false,
+            "properties": {
+                "font": {"type": "string", "minLength": 1, "description": "The name of the font or of the font family, \"default\" for the default font of the engine."},
+                "size": {"type": "number", "exclusiveMinimum": 0, "description": "The size of the em square in UI units."},
+                "bold": {"type": "boolean", "description": "Whether the role draws with the bold face of its font."},
+                "italic": {"type": "boolean", "description": "Whether the role draws with the italic face of its font."},
+                "ligatures": {"type": "boolean", "description": "Whether the letters of the role join into ligatures."}
+            }
+        },
+        "themeSurfaces": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/surfaceName"},
+            "additionalProperties": {"anyOf": [{"$ref": "#/$defs/image"}, {"type": "null"}], "description": "A nine-slice image, or null to go back to flat colors."}
+        },
+        "styleSurfaces": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/surfaceName"},
+            "additionalProperties": {"anyOf": [{"$ref": "#/$defs/image"}, {"type": "null"}, {"const": false}], "description": "A nine-slice image, or null or false to draw flat colors."}
+        },
+        "image": {
+            "type": "object",
+            "description": "A nine-slice image that paints a surface.",
+            "additionalProperties": false,
+            "required": ["image"],
+            "properties": {
+                "image": {"type": "string", "minLength": 1, "description": "The image file or the SVG document, relative to the content folder of the package."},
+                "source": {"$ref": "#/$defs/rect", "description": "The region of the image that the surface takes, as x, y, width and height in pixels of the image."},
+                "slice": {"$ref": "#/$defs/insets", "description": "The borders that keep their size while the edges and the center stretch or tile, in pixels of the image."},
+                "pieces": {"type": "array", "items": {"$ref": "#/$defs/rect"}, "minItems": 9, "maxItems": 9, "description": "The nine pieces of the image, each as x, y, width and height, from the top left corner by rows."},
+                "scale": {"type": "number", "exclusiveMinimum": 0, "description": "How many UI units a pixel of the image spans."},
+                "padding": {"$ref": "#/$defs/insets", "description": "The room between the frame of the image and the content, in UI units."},
+                "tint": {"$ref": "#/$defs/themeColor", "description": "A color that multiplies the image."},
+                "colorize": {"type": "boolean", "description": "Whether the image takes the tone color of the component, such as the accent."},
+                "filter": {"enum": ["nearest", "linear"], "description": "The texture filter of the image."},
+                "fill": {"enum": ["stretch", "tile"], "description": "Whether the edges and the center stretch or tile."}
+            }
+        },
+        "rect": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 4, "maxItems": 4, "description": "Four non-negative numbers: x, y, width and height."},
+        "insets": {
+            "anyOf": [
+                {"type": "number", "minimum": 0},
+                {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2},
+                {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 4, "maxItems": 4}
+            ],
+            "description": "One non-negative number for every side, two for the vertical and the horizontal sides, or four from the top clockwise."
+        },
+        "sounds": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/soundName"},
+            "additionalProperties": {"anyOf": [{"$ref": "#/$defs/cue"}, {"type": "null"}, {"const": false}], "description": "The sound that the interaction plays, or null or false to play nothing."}
+        },
+        "cue": {
+            "type": "object",
+            "description": "The sound that an interaction plays.",
+            "additionalProperties": false,
+            "required": ["sound"],
+            "properties": {
+                "sound": {"type": "string", "minLength": 1, "description": "The sound file, relative to the content folder of the package."},
+                "bus": {"type": "string", "minLength": 1, "description": "The audio bus that the sound plays through, \"ui\" when it is missing."},
+                "volume": {"type": "number", "minimum": 0, "description": "The volume of the sound, 1 when it is missing."},
+                "interval": {"type": "number", "minimum": 0, "description": "The shortest time in seconds between two plays of the interaction."}
+            }
+        },
+        "elevationLevel": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "key": {"$ref": "#/$defs/shadowToken", "description": "The sharp shadow close under the surface."},
+                "ambient": {"$ref": "#/$defs/shadowToken", "description": "The soft shadow wide around the surface."},
+                "tint": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of the color role \"surfaceTint\" that a surface at this level takes, from 0 to 1."}
+            }
+        },
+        "shadowToken": {
+            "type": "object",
+            "description": "A shadow of a level of the elevation scale.",
+            "additionalProperties": false,
+            "properties": {
+                "x": {"type": "number", "description": "How far the shadow moves to the right, in UI units."},
+                "y": {"type": "number", "description": "How far the shadow moves down, in UI units."},
+                "blur": {"type": "number", "minimum": 0, "description": "How far the edge of the shadow blurs, in UI units."},
+                "spread": {"type": "number", "description": "How far the shadow grows past the box, or shrinks inside it when it is negative, in UI units."},
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the shadow over the alpha of its color, from 0 to 1."},
+                "color": {
+                    "enum": [
+                        "background",
+                        "window",
+                        "panel",
+                        "raised",
+                        "tooltip",
+                        "overlay",
+                        "shadow",
+                        "hover",
+                        "pressed",
+                        "selection",
+                        "focus",
+                        "caret",
+                        "border",
+                        "borderStrong",
+                        "scrollbar",
+                        "scrollbarHover",
+                        "scrollbarTrack",
+                        "track",
+                        "knob",
+                        "text",
+                        "textMuted",
+                        "textDisabled",
+                        "onTooltip",
+                        "accent",
+                        "accentHover",
+                        "accentStrong",
+                        "onAccent",
+                        "accentBackground",
+                        "accentText",
+                        "success",
+                        "onSuccess",
+                        "successBackground",
+                        "successText",
+                        "warning",
+                        "onWarning",
+                        "warningBackground",
+                        "warningText",
+                        "danger",
+                        "dangerHover",
+                        "dangerStrong",
+                        "onDanger",
+                        "dangerBackground",
+                        "dangerText",
+                        "information",
+                        "onInformation",
+                        "informationBackground",
+                        "informationText",
+                        "glass",
+                        "surfaceTint"
+                    ],
+                    "default": "shadow",
+                    "description": "The color role of the shadow, \"shadow\" when it is missing."
+                }
+            }
+        },
+        "cubicBezier": {
+            "type": "array",
+            "description": "A cubic Bézier curve from (0, 0) to (1, 1) through its two control points x1, y1, x2 and y2, whose x values lie from 0 to 1.",
+            "prefixItems": [{"type": "number", "minimum": 0, "maximum": 1}, {"type": "number"}, {"type": "number", "minimum": 0, "maximum": 1}, {"type": "number"}],
+            "items": false,
+            "minItems": 4
+        },
+        "spring": {
+            "type": "object",
+            "description": "A spring of motion.",
+            "additionalProperties": false,
+            "properties": {
+                "stiffness": {"type": "number", "exclusiveMinimum": 0, "description": "How hard the spring pulls toward its target."},
+                "damping": {"type": "number", "minimum": 0, "description": "How much the spring slows down, which ends its bounces."},
+                "mass": {"type": "number", "exclusiveMinimum": 0, "description": "The mass that the spring moves."}
+            }
+        },
+        "typeStep": {
+            "type": "object",
+            "description": "A step of the type scale.",
+            "additionalProperties": false,
+            "properties": {
+                "font": {"type": "string", "minLength": 1, "description": "The name of the font or of the font family."},
+                "size": {"type": "number", "exclusiveMinimum": 0, "description": "The size of the em square in UI units."},
+                "weight": {"type": "integer", "minimum": 100, "maximum": 900, "description": "The weight of the face, from 100 for thin to 900 for black, 400 for regular."},
+                "italic": {"type": "boolean", "description": "Whether the step draws with the italic face of its font."}
+            }
+        },
+        "length": {"anyOf": [{"type": "number"}, {"$ref": "#/$defs/lengthToken"}], "description": "A length in UI units, or a token of the theme such as \"space.medium\" or \"radius.large\"."},
+        "nonNegativeLength": {"anyOf": [{"type": "number", "minimum": 0}, {"$ref": "#/$defs/lengthToken"}], "description": "A non-negative length in UI units, or a token of the theme such as \"space.medium\" or \"radius.large\"."},
+        "lengthToken": {
+            "type": "string",
+            "pattern": "^(?:space\\.(?:none|extraSmall|small|medium|large|extraLarge)|radius\\.(?:none|small|medium|large|extraLarge|full))$",
+            "description": "A space or a radius of the tokens of the theme, such as \"space.medium\" or \"radius.large\"."
+        },
+        "styleColor": {
+            "anyOf": [
+                {"$ref": "#/$defs/hexColor"},
+                {"$ref": "#/$defs/paletteReference"},
+                {"$ref": "#/$defs/colorRole"},
+                {
+                    "type": "string",
+                    "pattern": "^oklch\\(\\s*-?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?\\s+-?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?\\s+-?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?(?:\\s*/\\s*-?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?)?\\s*\\)$"
+                },
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["r", "g", "b"],
+                    "properties": {
+                        "r": {"type": "number", "minimum": 0, "maximum": 1},
+                        "g": {"type": "number", "minimum": 0, "maximum": 1},
+                        "b": {"type": "number", "minimum": 0, "maximum": 1},
+                        "a": {"type": "number", "minimum": 0, "maximum": 1}
+                    }
+                }
+            ],
+            "description": "A color such as \"#FF2E7D32\", \"oklch(0.7 0.15 250)\" or {\"r\": 1, \"g\": 0.5, \"b\": 0, \"a\": 1}, a color role of the theme such as \"accent\", or a color of the palette such as \"palette.blue.500\"."
+        },
+        "paint": {
+            "anyOf": [
+                {"$ref": "#/$defs/styleColor"},
+                {"$ref": "#/$defs/gradient"},
+                {"type": "object", "additionalProperties": false, "required": ["surface"], "properties": {"surface": {"$ref": "#/$defs/surfaceName"}}}
+            ],
+            "description": "A color, a gradient such as {\"gradient\": \"linear\", \"stops\": [\"accent\", \"accentStrong\"]}, or a theme surface such as {\"surface\": \"card\"}."
+        },
+        "paints": {"anyOf": [{"$ref": "#/$defs/paint"}, {"type": "array", "items": {"$ref": "#/$defs/paint"}, "minItems": 1}], "description": "A paint, or a list of paints that lay one over another from the first."},
+        "gradient": {
+            "type": "object",
+            "description": "A gradient with its kind and its stops.",
+            "additionalProperties": false,
+            "required": ["gradient", "stops"],
+            "properties": {
+                "gradient": {"enum": ["linear", "radial", "conic"], "description": "The kind of the gradient."},
+                "angle": {"type": "number", "description": "The angle of a linear or conic gradient in degrees."},
+                "center": {"$ref": "#/$defs/pair", "description": "The center of a radial or conic gradient as shares of the box."},
+                "radius": {"anyOf": [{"type": "number", "exclusiveMinimum": 0}, {"$ref": "#/$defs/pair"}], "description": "The radius of a radial gradient as a share of the box, or as shares of its width and height."},
+                "stops": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "anyOf": [
+                            {"$ref": "#/$defs/styleColor"},
+                            {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["color"],
+                                "properties": {"color": {"$ref": "#/$defs/styleColor"}, "at": {"type": "number", "minimum": 0, "maximum": 1, "description": "Where the stop sits, as a share from 0 to 1."}}
+                            }
+                        ],
+                        "description": "A color, spread evenly with the others, or a table with its \"color\" and the share \"at\" where it sits."
+                    },
+                    "description": "The stops of the gradient, in order."
+                }
+            }
+        },
+        "pair": {
+            "anyOf": [
+                {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}}},
+                {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+            ],
+            "description": "Two numbers, as {\"x\": 0.5, \"y\": 0.5} or [0.5, 0.5]."
+        },
+        "border": {
+            "anyOf": [
+                {"$ref": "#/$defs/nonNegativeLength"},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of every side."},
+                        "color": {"$ref": "#/$defs/paint", "description": "The paint of every side."},
+                        "style": {"enum": ["solid", "dashed", "dotted", "none"], "description": "The style of the line, or \"none\" for no border."},
+                        "dash": {"type": "number", "minimum": 0, "description": "The length of each dash in UI units."},
+                        "gap": {"type": "number", "minimum": 0, "description": "The length of each gap between dashes or dots in UI units."},
+                        "top": {"$ref": "#/$defs/borderSide", "description": "The top side or sides over the values of every side."},
+                        "bottom": {"$ref": "#/$defs/borderSide", "description": "The bottom side or sides over the values of every side."},
+                        "start": {"$ref": "#/$defs/borderSide", "description": "The start side or sides over the values of every side."},
+                        "end": {"$ref": "#/$defs/borderSide", "description": "The end side or sides over the values of every side."},
+                        "horizontal": {"$ref": "#/$defs/borderSide", "description": "The horizontal side or sides over the values of every side."},
+                        "vertical": {"$ref": "#/$defs/borderSide", "description": "The vertical side or sides over the values of every side."}
+                    }
+                }
+            ],
+            "description": "A width for every side, or a table with \"width\", \"color\", \"style\", \"dash\", \"gap\" and the sides \"top\", \"bottom\", \"start\", \"end\", \"horizontal\" and \"vertical\"."
+        },
+        "borderSide": {
+            "anyOf": [
+                {"$ref": "#/$defs/nonNegativeLength"},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {"width": {"$ref": "#/$defs/nonNegativeLength"}, "color": {"$ref": "#/$defs/paint"}}
+                }
+            ],
+            "description": "A width, or a table with \"width\" and \"color\"."
+        },
+        "cornerRadius": {"anyOf": [{"$ref": "#/$defs/nonNegativeLength"}, {"type": "string", "pattern": "^(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)%$"}], "description": "A non-negative length, or a percentage of the side such as \"50%\"."},
+        "radius": {
+            "anyOf": [
+                {"$ref": "#/$defs/cornerRadius"},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "topStart": {
+                            "anyOf": [
+                                {"$ref": "#/$defs/cornerRadius"},
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": ["x", "y"],
+                                    "properties": {"x": {"$ref": "#/$defs/cornerRadius"}, "y": {"$ref": "#/$defs/cornerRadius"}}
+                                }
+                            ],
+                            "description": "A radius, or {\"x\", \"y\"} for an elliptical corner."
+                        },
+                        "topEnd": {
+                            "anyOf": [
+                                {"$ref": "#/$defs/cornerRadius"},
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": ["x", "y"],
+                                    "properties": {"x": {"$ref": "#/$defs/cornerRadius"}, "y": {"$ref": "#/$defs/cornerRadius"}}
+                                }
+                            ],
+                            "description": "A radius, or {\"x\", \"y\"} for an elliptical corner."
+                        },
+                        "bottomStart": {
+                            "anyOf": [
+                                {"$ref": "#/$defs/cornerRadius"},
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": ["x", "y"],
+                                    "properties": {"x": {"$ref": "#/$defs/cornerRadius"}, "y": {"$ref": "#/$defs/cornerRadius"}}
+                                }
+                            ],
+                            "description": "A radius, or {\"x\", \"y\"} for an elliptical corner."
+                        },
+                        "bottomEnd": {
+                            "anyOf": [
+                                {"$ref": "#/$defs/cornerRadius"},
+                                {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": ["x", "y"],
+                                    "properties": {"x": {"$ref": "#/$defs/cornerRadius"}, "y": {"$ref": "#/$defs/cornerRadius"}}
+                                }
+                            ],
+                            "description": "A radius, or {\"x\", \"y\"} for an elliptical corner."
+                        }
+                    }
+                }
+            ],
+            "description": "A radius for every corner, or a table of the corners \"topStart\", \"topEnd\", \"bottomStart\" and \"bottomEnd\", each a radius or {\"x\", \"y\"}."
+        },
+        "cornerShape": {
+            "anyOf": [
+                {"enum": ["round", "cut", "superellipse", "continuous"]},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "shape": {"enum": ["round", "cut", "superellipse", "continuous"]},
+                        "exponent": {"type": "number", "minimum": 1, "maximum": 32, "description": "The exponent of a superellipse, from 1 to 32."}
+                    }
+                }
+            ],
+            "description": "\"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" from 1 to 32."
+        },
+        "shadow": {
+            "type": "object",
+            "description": "A shadow of the box.",
+            "additionalProperties": false,
+            "properties": {
+                "x": {"$ref": "#/$defs/length", "description": "How far the shadow moves to the right."},
+                "y": {"$ref": "#/$defs/length", "description": "How far the shadow moves down."},
+                "blur": {"$ref": "#/$defs/nonNegativeLength", "description": "How far the edge of the shadow blurs."},
+                "spread": {"$ref": "#/$defs/length", "description": "How far the shadow grows past the box, or shrinks inside it when it is negative."},
+                "color": {"$ref": "#/$defs/styleColor", "description": "The color of the shadow."},
+                "inset": {"type": "boolean", "description": "Whether the shadow falls inside the box."}
+            }
+        },
+        "elevation": {"anyOf": [{"type": "number", "minimum": 0, "maximum": 5}, {"type": "string", "pattern": "^elevation\\.[0-5]$"}], "description": "A level from 0 to 5, or a level of the tokens of the theme such as \"elevation.2\"."},
+        "outline": {
+            "anyOf": [
+                {"$ref": "#/$defs/nonNegativeLength"},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of the line."},
+                        "color": {"$ref": "#/$defs/styleColor", "description": "The color of the line."},
+                        "style": {"enum": ["solid", "dashed", "dotted"], "description": "The style of the line."},
+                        "offset": {"$ref": "#/$defs/length", "description": "How far the line lies outside the border."}
+                    }
+                }
+            ],
+            "description": "A width, or a table with \"width\", \"color\", \"style\" and \"offset\"."
+        },
+        "padding": {
+            "anyOf": [
+                {"$ref": "#/$defs/nonNegativeLength"},
+                {"type": "array", "items": {"$ref": "#/$defs/nonNegativeLength"}, "minItems": 2, "maxItems": 2},
+                {"type": "array", "items": {"$ref": "#/$defs/nonNegativeLength"}, "minItems": 4, "maxItems": 4},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "top": {"$ref": "#/$defs/nonNegativeLength"},
+                        "bottom": {"$ref": "#/$defs/nonNegativeLength"},
+                        "start": {"$ref": "#/$defs/nonNegativeLength"},
+                        "end": {"$ref": "#/$defs/nonNegativeLength"},
+                        "left": {"$ref": "#/$defs/nonNegativeLength"},
+                        "right": {"$ref": "#/$defs/nonNegativeLength"},
+                        "horizontal": {"$ref": "#/$defs/nonNegativeLength"},
+                        "vertical": {"$ref": "#/$defs/nonNegativeLength"}
+                    }
+                }
+            ],
+            "description": "One non-negative length for every side, two for the vertical and the horizontal sides, four from the top clockwise, or a table of the sides it sets. A table takes \"top\", \"bottom\", \"horizontal\" and \"vertical\" with either \"start\" and \"end\", which follow the direction of the node, or \"left\" and \"right\"."
+        },
+        "margin": {
+            "anyOf": [
+                {"$ref": "#/$defs/length"},
+                {"type": "array", "items": {"$ref": "#/$defs/length"}, "minItems": 2, "maxItems": 2},
+                {"type": "array", "items": {"$ref": "#/$defs/length"}, "minItems": 4, "maxItems": 4},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "top": {"$ref": "#/$defs/length"},
+                        "bottom": {"$ref": "#/$defs/length"},
+                        "start": {"$ref": "#/$defs/length"},
+                        "end": {"$ref": "#/$defs/length"},
+                        "left": {"$ref": "#/$defs/length"},
+                        "right": {"$ref": "#/$defs/length"},
+                        "horizontal": {"$ref": "#/$defs/length"},
+                        "vertical": {"$ref": "#/$defs/length"}
+                    }
+                }
+            ],
+            "description": "One length for every side, two for the vertical and the horizontal sides, four from the top clockwise, or a table of the sides it sets. A table takes \"top\", \"bottom\", \"horizontal\" and \"vertical\" with either \"start\" and \"end\", which follow the direction of the node, or \"left\" and \"right\"."
+        },
+        "block": {
+            "type": "object",
+            "description": "A block of values that applies while every state and condition of its key holds, such as \"hovered\", \"compact\" or \"selected.hovered\". It holds style values only.",
+            "additionalProperties": false,
+            "properties": {
+                "background": {"$ref": "#/$defs/paints", "description": "The paint of the box, or a list of paints that lay one over another from the first: a color, a gradient or a theme surface."},
+                "border": {"$ref": "#/$defs/border", "description": "The border of the box: a width for every side in the theme color \"border\", or a table of its width, color, style and sides."},
+                "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
+                "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
+                "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
+                "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
+                "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
+                "padding": {"$ref": "#/$defs/padding", "description": "The room between the border of the box and its content."},
+                "margin": {"$ref": "#/$defs/margin", "description": "The room around the box, which may be negative."},
+                "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of the box in UI units."},
+                "height": {"$ref": "#/$defs/nonNegativeLength", "description": "The height of the box in UI units."},
+                "minWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest width of the box in UI units."},
+                "maxWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest width of the box in UI units."},
+                "minHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest height of the box in UI units."},
+                "maxHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest height of the box in UI units."},
+                "color": {"$ref": "#/$defs/styleColor", "description": "The color of the text, which the nodes inside take."},
+                "font": {"type": "string", "minLength": 1, "description": "The font of the text, which the nodes inside take: a font role such as \"title\", a font family that the UI registered, or a step of the type scale such as \"type.bodyLarge\"."},
+                "size": {"type": "number", "minimum": 1, "description": "The size of the em square of the text in UI units, which the nodes inside take."},
+                "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
+                "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."}
+            }
+        },
+        "part": {
+            "type": "object",
+            "description": "The style of a part that the kind draws, such as the \"knob\" of a slider or the \"focusRing\" of every kind, with its values and its blocks of states and conditions.",
+            "additionalProperties": false,
+            "properties": {
+                "background": {"$ref": "#/$defs/paints", "description": "The paint of the box, or a list of paints that lay one over another from the first: a color, a gradient or a theme surface."},
+                "border": {"$ref": "#/$defs/border", "description": "The border of the box: a width for every side in the theme color \"border\", or a table of its width, color, style and sides."},
+                "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
+                "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
+                "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
+                "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
+                "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
+                "padding": {"$ref": "#/$defs/padding", "description": "The room between the border of the box and its content."},
+                "margin": {"$ref": "#/$defs/margin", "description": "The room around the box, which may be negative."},
+                "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of the box in UI units."},
+                "height": {"$ref": "#/$defs/nonNegativeLength", "description": "The height of the box in UI units."},
+                "minWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest width of the box in UI units."},
+                "maxWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest width of the box in UI units."},
+                "minHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest height of the box in UI units."},
+                "maxHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest height of the box in UI units."},
+                "color": {"$ref": "#/$defs/styleColor", "description": "The color of the text, which the nodes inside take."},
+                "font": {"type": "string", "minLength": 1, "description": "The font of the text, which the nodes inside take: a font role such as \"title\", a font family that the UI registered, or a step of the type scale such as \"type.bodyLarge\"."},
+                "size": {"type": "number", "minimum": 1, "description": "The size of the em square of the text in UI units, which the nodes inside take."},
+                "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
+                "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."}
+            },
+            "patternProperties": {
+                "^(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading)(?:\\.(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading))*$": {"$ref": "#/$defs/block"}
+            }
+        },
+        "styleTable": {
+            "type": "object",
+            "description": "A style: style values, sections of theme roles, blocks of states and conditions, and the parts of the kind by their names.",
+            "additionalProperties": {"$ref": "#/$defs/part"},
+            "properties": {
+                "background": {"$ref": "#/$defs/paints", "description": "The paint of the box, or a list of paints that lay one over another from the first: a color, a gradient or a theme surface."},
+                "border": {"$ref": "#/$defs/border", "description": "The border of the box: a width for every side in the theme color \"border\", or a table of its width, color, style and sides."},
+                "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
+                "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
+                "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
+                "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
+                "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
+                "padding": {"$ref": "#/$defs/padding", "description": "The room between the border of the box and its content."},
+                "margin": {"$ref": "#/$defs/margin", "description": "The room around the box, which may be negative."},
+                "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of the box in UI units."},
+                "height": {"$ref": "#/$defs/nonNegativeLength", "description": "The height of the box in UI units."},
+                "minWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest width of the box in UI units."},
+                "maxWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest width of the box in UI units."},
+                "minHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest height of the box in UI units."},
+                "maxHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest height of the box in UI units."},
+                "color": {"$ref": "#/$defs/styleColor", "description": "The color of the text, which the nodes inside take."},
+                "font": {"type": "string", "minLength": 1, "description": "The font of the text, which the nodes inside take: a font role such as \"title\", a font family that the UI registered, or a step of the type scale such as \"type.bodyLarge\"."},
+                "size": {"type": "number", "minimum": 1, "description": "The size of the em square of the text in UI units, which the nodes inside take."},
+                "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
+                "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "colors": {"$ref": "#/$defs/colors", "description": "The color roles that the node and the nodes inside it take instead of those of the theme."},
+                "metrics": {"$ref": "#/$defs/metrics", "description": "The metrics that the node and the nodes inside it take instead of those of the theme."},
+                "fonts": {"$ref": "#/$defs/fonts", "description": "The font roles that the node and the nodes inside it take instead of those of the theme."},
+                "surfaces": {"$ref": "#/$defs/styleSurfaces", "description": "The surfaces that the node and the nodes inside it take instead of those of the theme."},
+                "sounds": {"$ref": "#/$defs/sounds", "description": "The sounds that the interactions of the node and of the nodes inside it play instead of those of the theme."}
+            },
+            "patternProperties": {
+                "^(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading)(?:\\.(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading))*$": {"$ref": "#/$defs/block"}
+            }
+        },
+        "componentStyle": {
+            "type": "object",
+            "description": "The style of a kind, with the styles of its variants in \"variants\".",
+            "additionalProperties": {"$ref": "#/$defs/part"},
+            "properties": {
+                "background": {"$ref": "#/$defs/paints", "description": "The paint of the box, or a list of paints that lay one over another from the first: a color, a gradient or a theme surface."},
+                "border": {"$ref": "#/$defs/border", "description": "The border of the box: a width for every side in the theme color \"border\", or a table of its width, color, style and sides."},
+                "borderAlign": {"enum": ["inside", "center", "outside"], "description": "Where the border lies on the edge of the box: \"inside\", \"center\" or \"outside\"."},
+                "radius": {"$ref": "#/$defs/radius", "description": "The radius of the corners: a length, a percentage of the side such as \"50%\", or a table of the corners."},
+                "cornerShape": {"$ref": "#/$defs/cornerShape", "description": "The shape of the corners: \"round\", \"cut\", \"superellipse\" or \"continuous\", or a table with the \"shape\" and the \"exponent\" of a superellipse."},
+                "shadows": {"type": "array", "items": {"$ref": "#/$defs/shadow"}, "description": "The shadows of the box, from the one under every other."},
+                "elevation": {"$ref": "#/$defs/elevation", "description": "The level of the elevation scale of the theme that the box rises to, whose shadows and surface tint it takes."},
+                "outline": {"$ref": "#/$defs/outline", "description": "The line around the box outside its border, such as a focus ring: a width, or a table with \"width\", \"color\", \"style\" and \"offset\"."},
+                "padding": {"$ref": "#/$defs/padding", "description": "The room between the border of the box and its content."},
+                "margin": {"$ref": "#/$defs/margin", "description": "The room around the box, which may be negative."},
+                "width": {"$ref": "#/$defs/nonNegativeLength", "description": "The width of the box in UI units."},
+                "height": {"$ref": "#/$defs/nonNegativeLength", "description": "The height of the box in UI units."},
+                "minWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest width of the box in UI units."},
+                "maxWidth": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest width of the box in UI units."},
+                "minHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The smallest height of the box in UI units."},
+                "maxHeight": {"$ref": "#/$defs/nonNegativeLength", "description": "The largest height of the box in UI units."},
+                "color": {"$ref": "#/$defs/styleColor", "description": "The color of the text, which the nodes inside take."},
+                "font": {"type": "string", "minLength": 1, "description": "The font of the text, which the nodes inside take: a font role such as \"title\", a font family that the UI registered, or a step of the type scale such as \"type.bodyLarge\"."},
+                "size": {"type": "number", "minimum": 1, "description": "The size of the em square of the text in UI units, which the nodes inside take."},
+                "bold": {"type": "boolean", "description": "Whether the text draws with the bold face of its font, which the nodes inside take."},
+                "italic": {"type": "boolean", "description": "Whether the text draws with the italic face of its font, which the nodes inside take."},
+                "opacity": {"type": "number", "minimum": 0, "maximum": 1, "description": "The opacity of the node and everything it draws, from 0 to 1."},
+                "tint": {"$ref": "#/$defs/styleColor", "description": "A color that multiplies the node and everything it draws."},
+                "colors": {"$ref": "#/$defs/colors", "description": "The color roles that the node and the nodes inside it take instead of those of the theme."},
+                "metrics": {"$ref": "#/$defs/metrics", "description": "The metrics that the node and the nodes inside it take instead of those of the theme."},
+                "fonts": {"$ref": "#/$defs/fonts", "description": "The font roles that the node and the nodes inside it take instead of those of the theme."},
+                "surfaces": {"$ref": "#/$defs/styleSurfaces", "description": "The surfaces that the node and the nodes inside it take instead of those of the theme."},
+                "sounds": {"$ref": "#/$defs/sounds", "description": "The sounds that the interactions of the node and of the nodes inside it play instead of those of the theme."},
+                "variants": {"type": "object", "propertyNames": {"minLength": 1}, "additionalProperties": {"$ref": "#/$defs/styleTable"}, "description": "The names of the variants of the kind, such as \"primary\", mapped to their styles over the style of the kind."}
+            },
+            "patternProperties": {
+                "^(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading)(?:\\.(?:compact|regular|portrait|landscape|dark|light|highContrast|forcedColors|reducedMotion|reducedTransparency|rtl|coarsePointer|finePointer|hoverCapable|screenReader|ios|ipados|tvos|macos|android|androidTv|web|windows|linux|hovered|pressed|focused|focusVisible|focusWithin|selected|checked|indeterminate|expanded|disabled|readOnly|invalid|editing|empty|dragging|dropTarget|loading))*$": {"$ref": "#/$defs/block"}
+            }
+        }
+    }
+}

@@ -99,7 +99,8 @@ class WebPage final {
     static void setLanguages(const char* json);
     static void setBattery(double level, bool charging, bool full);
     static void setTimeZone(const char* zone);
-    static void setAccessibility(double textScale, bool reducedMotion, bool highContrast, bool reducedTransparency);
+    // The forced colors are a JSON array of the eight system colors as `0xRRGGBBAA` numbers in the order of `SystemColors::Role`, or an empty text while the browser forces no colors.
+    static void setAccessibility(double textScale, bool reducedMotion, bool highContrast, bool reducedTransparency, const char* forcedColors);
 
     // Answers of page handlers and events of the page, with their byte buffers as a table of an address and a size in wasm memory for each, which the page frees once the call returns. The flags of an event are those of `HaylenNativeEmitFlags`.
     static void resolve(double call, bool ok, const char* json, const std::uint32_t* buffers, int count);

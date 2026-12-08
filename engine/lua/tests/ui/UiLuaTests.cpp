@@ -14,6 +14,7 @@
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "support/AllocationTracker.hpp"
@@ -560,7 +561,7 @@ TEST(UiLuaThemeTest, ScalesTheTextWithTheSystemUnlessTheAppSetsAScale) {
     const std::string normal = fixture.lua("return gui:bounds('title').height");
     EXPECT_EQ(fixture.lua("local scale, system = ui.textScale() return scale .. ' ' .. tostring(system)"), "1.0 true");
 
-    fixture.host().setAccessibilitySettings({.textScale = 2.0F});
+    fixture.host().setAccessibilitySettings({.textScale = 2.0F, .textCurve = haylen::platform::TextCurve::uniform(2.0F)});
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return ui.textScale()"), "2.0");
     EXPECT_GT(std::stof(fixture.lua("return gui:bounds('title').height")), std::stof(normal) * 1.5F);

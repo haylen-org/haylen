@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -848,9 +849,184 @@ int UiBinding::moduleIndex(lua_State* L) {
     return 1;
 }
 
+// Switches the theme with `setTheme(name[, {transition = ...}])`, at once or through a transition that names a duration of the theme such as "motion.medium", a number of seconds, "none", or a table with its `duration` and its `easing`, an easing of the theme such as "motion.emphasized" or the four numbers of a cubic Bézier.
 int UiBinding::setTheme(lua_State* L) {
-    getPlugin(L).setTheme(lua::Stack::read<std::string_view>(L, 1));
+    const std::string name = lua::Stack::read<std::string>(L, 1);
+    haylen::plugins::UiPlugin& plugin = getPlugin(L);
+    haylen::plugins::UiPlugin::ThemeTransition transition;
+    if (!lua_isnoneornil(L, 2)) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua::Table::checkFields(L, 2, {kSetThemeFields});
+        lua_getfield(L, 2, "transition");
+        transition = readTransition(L, lua_gettop(L), plugin.getTheme());
+        lua_pop(L, 1);
+    }
+
+    plugin.setTheme(name, transition);
     return 0;
+}
+
+haylen::plugins::UiPlugin::ThemeTransition UiBinding::readTransition(lua_State* L, int index, const haylen::ui::Theme& theme) {
+    haylen::plugins::UiPlugin::ThemeTransition transition{.duration = 0.0F, .easing = theme.getEasing(haylen::ui::Theme::Easing::Standard)};
+    if (lua_isnil(L, index)) {
+        return transition;
+    }
+
+    if (lua_type(L, index) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, index) == "none") {
+        return transition;
+    }
+
+    if (lua_type(L, index) != LUA_TTABLE) {
+        transition.duration = readThemeDuration(L, index, theme);
+        return transition;
+    }
+
+    lua::Table::checkFields(L, index, {kTransitionFields});
+    lua_getfield(L, index, "duration");
+    transition.duration = lua_isnil(L, -1) ? theme.getDuration(haylen::ui::Theme::Duration::Medium) : readThemeDuration(L, lua_gettop(L), theme);
+    lua_pop(L, 1);
+    lua_getfield(L, index, "easing");
+    if (!lua_isnil(L, -1)) {
+        transition.easing = readThemeEasing(L, lua_gettop(L), theme);
+    }
+
+    lua_pop(L, 1);
+    return transition;
+}
+
+float UiBinding::readThemeDuration(lua_State* L, int index, const haylen::ui::Theme& theme) {
+    if (lua_type(L, index) == LUA_TNUMBER) {
+        const auto seconds = static_cast<float>(lua_tonumber(L, index));
+        if (!(seconds >= 0.0F && seconds <= kMaximumTransition)) {
+            luaL_error(L, "The duration of a theme transition must be from 0 to %d seconds.", static_cast<int>(kMaximumTransition));
+        }
+
+        return seconds;
+    }
+
+    const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
+    const std::optional<haylen::ui::Theme::Duration> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::ui::Theme::durationFromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
+    if (!token) {
+        luaL_error(L, "The duration of a theme transition must be a number of seconds or a duration of the theme: \"motion.short\", \"motion.medium\" or \"motion.long\".");
+    }
+
+    return theme.getDuration(*token);
+}
+
+haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, const haylen::ui::Theme& theme) {
+    if (lua_type(L, index) == LUA_TTABLE && lua_rawlen(L, index) == 4) {
+        std::array<float, 4> points{};
+        for (std::size_t point = 0; point < points.size(); ++point) {
+            lua_rawgeti(L, index, static_cast<lua_Integer>(point + 1));
+            if (lua_type(L, -1) != LUA_TNUMBER) {
+                luaL_error(L, "The easing of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.");
+            }
+
+            points[point] = static_cast<float>(lua_tonumber(L, -1));
+            lua_pop(L, 1);
+        }
+
+        if (points[0] < 0.0F || points[0] > 1.0F || points[2] < 0.0F || points[2] > 1.0F) {
+            luaL_error(L, "The easing of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.");
+        }
+
+        return {.x1 = points[0], .y1 = points[1], .x2 = points[2], .y2 = points[3]};
+    }
+
+    const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
+    const std::optional<haylen::ui::Theme::Easing> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::ui::Theme::easingFromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
+    if (!token) {
+        luaL_error(L, "The easing of a theme transition must be an easing of the theme, such as \"motion.standard\" or \"motion.emphasized\", or the four numbers of a cubic Bezier.");
+    }
+
+    return theme.getEasing(*token);
+}
+
+// Returns the value of a token of the theme on screen with `themeToken(name)`: a length of `space` or `radius` and a duration of `motion` as a number, an easing of `motion` as its four numbers, a spring of `motion` as a table, a step of `type` as a table of its font, size, weight and slant, a level of `elevation` as a table of its shadows and tint, and a color of `palette` as a color.
+int UiBinding::themeToken(lua_State* L) {
+    using Theme = haylen::ui::Theme;
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 1);
+    const Theme& theme = getPlugin(L).getTheme();
+    if (const std::optional<Theme::Length> length = Theme::lengthFromName(name)) {
+        lua::Stack::push(L, theme.getLength(*length));
+        return 1;
+    }
+
+    if (name.starts_with(Theme::kPalettePrefix)) {
+        const haylen::math::Color* color = theme.findPaletteColor(name.substr(Theme::kPalettePrefix.size()));
+        if (color == nullptr) {
+            return luaL_error(L, "The palette of the theme has no color named \"%s\".", std::string(name).c_str());
+        }
+
+        lua::Stack::push(L, *color);
+        return 1;
+    }
+
+    if (name.starts_with(Theme::kTypePrefix)) {
+        if (const std::optional<Theme::TypeRole> step = Theme::typeRoleFromName(name.substr(Theme::kTypePrefix.size()))) {
+            pushTypeStyle(L, theme.getType(*step));
+            return 1;
+        }
+    }
+
+    if (name.starts_with(Theme::kMotionPrefix)) {
+        const std::string_view token = name.substr(Theme::kMotionPrefix.size());
+        if (const std::optional<Theme::Duration> duration = Theme::durationFromName(token)) {
+            lua::Stack::push(L, theme.getDuration(*duration));
+            return 1;
+        }
+
+        if (const std::optional<Theme::Easing> easing = Theme::easingFromName(token)) {
+            const Theme::Bezier& curve = theme.getEasing(*easing);
+            lua::Stack::push(L, std::vector<float>{curve.x1, curve.y1, curve.x2, curve.y2});
+            return 1;
+        }
+
+        if (const std::optional<Theme::Spring> spring = Theme::springFromName(token)) {
+            const Theme::SpringValues& values = theme.getSpring(*spring);
+            lua_createtable(L, 0, 3);
+            setField(L, "stiffness", values.stiffness);
+            setField(L, "damping", values.damping);
+            setField(L, "mass", values.mass);
+            return 1;
+        }
+    }
+
+    if (name.starts_with(Theme::kElevationPrefix)) {
+        int level = -1;
+        const std::string_view digits = name.substr(Theme::kElevationPrefix.size());
+        const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), level);
+        if (error == std::errc{} && end == digits.data() + digits.size() && level >= 0 && level < static_cast<int>(Theme::kElevationCount)) {
+            pushElevation(L, getPlugin(L).getContext().getElevation(static_cast<float>(level)));
+            return 1;
+        }
+    }
+
+    return luaL_error(L, "The theme has no token named \"%s\". A token is a space such as \"space.medium\", a radius such as \"radius.small\", a step of the type scale such as \"type.bodyLarge\", a level such as \"elevation.2\", a motion such as \"motion.medium\" or a color of the palette such as \"palette.ocean\".", std::string(name).c_str());
+}
+
+void UiBinding::pushTypeStyle(lua_State* L, const haylen::ui::Theme::TypeStyle& type) {
+    lua_createtable(L, 0, 4);
+    setField(L, "font", type.font);
+    setField(L, "size", type.size);
+    setField(L, "weight", type.weight);
+    setField(L, "italic", type.italic);
+}
+
+void UiBinding::pushElevation(lua_State* L, const haylen::ui::Theme::Elevation& elevation) {
+    lua_createtable(L, 0, 3);
+    for (const auto& [field, cast] : {std::pair{"key", &elevation.key}, std::pair{"ambient", &elevation.ambient}}) {
+        lua_createtable(L, 0, 6);
+        setField(L, "x", cast->x);
+        setField(L, "y", cast->y);
+        setField(L, "blur", cast->blur);
+        setField(L, "spread", cast->spread);
+        setField(L, "opacity", cast->opacity);
+        setField(L, "color", std::string(haylen::ui::Theme::colorName(cast->color)));
+        lua_setfield(L, -2, field);
+    }
+
+    setField(L, "tint", elevation.tint);
 }
 
 int UiBinding::theme(lua_State* L) {
@@ -1221,6 +1397,33 @@ int UiBinding::setTextScale(lua_State* L) {
     return 0;
 }
 
+// Draws the theme in forced colors with `setForcedColors(colors)`, a table that gives each color the system forces, "canvas", "canvasText", "linkText", "grayText", "highlight", "highlightText", "buttonFace" and "buttonText", or follows the system again with `setForcedColors('system')`.
+int UiBinding::setForcedColors(lua_State* L) {
+    haylen::plugins::UiPlugin& plugin = getPlugin(L);
+    if (lua_type(L, 1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, 1) == "system") {
+        plugin.setForcedColors(std::nullopt);
+        return 0;
+    }
+
+    if (lua_type(L, 1) != LUA_TTABLE) {
+        return luaL_error(L, "The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or \"system\" to follow the system.");
+    }
+
+    haylen::platform::SystemColors colors;
+    for (const auto& [name, role] : haylen::platform::SystemColors::kRoleNames) {
+        const std::string field(name);
+        if (lua_getfield(L, 1, field.c_str()) == LUA_TNIL) {
+            return luaL_error(L, "The forced colors of the UI need the color \"%s\".", field.c_str());
+        }
+
+        colors.set(role, lua::Stack::read<haylen::math::Color>(L, -1));
+        lua_pop(L, 1);
+    }
+
+    plugin.setForcedColors(colors);
+    return 0;
+}
+
 // Returns the text scale the UI draws with and whether it follows the system.
 int UiBinding::textScale(lua_State* L) {
     haylen::plugins::UiPlugin& plugin = getPlugin(L);
@@ -1245,6 +1448,7 @@ int UiBinding::open(lua_State* L) {
         {"mount", &lua::Binding::native<&mount>},
         {"node", &lua::Binding::native<&node>},
         {"setTheme", &lua::Binding::native<&setTheme>},
+        {"themeToken", &lua::Binding::native<&themeToken>},
         {"theme", &lua::Binding::native<&theme>},
         {"themes", &lua::Binding::native<&themes>},
         {"loadTheme", &lua::Binding::native<&loadTheme>},
@@ -1273,6 +1477,7 @@ int UiBinding::open(lua_State* L) {
         {"setScale", &lua::Binding::native<&setScale>},
         {"scale", &lua::Binding::native<&scale>},
         {"setTextScale", &lua::Binding::native<&setTextScale>},
+        {"setForcedColors", &lua::Binding::native<&setForcedColors>},
         {"textScale", &lua::Binding::native<&textScale>},
         {"kinds", &lua::Binding::native<&kinds>},
         {"onEvent", &lua::Binding::native<&onEvent>},

@@ -75,7 +75,7 @@ The states are those that [`gui:states(id)`](../lua-api/ui.md#guistatesid) repor
 The conditions are:
 
 - The width class of the area of the GUI, `compact` below 600 points and `regular` otherwise, and its orientation, `portrait` or `landscape`.
-- The colors of the system, `dark` or `light`, and its settings `highContrast`, `reducedMotion`, `reducedTransparency` and `screenReader`.
+- The colors of the system, `dark` or `light`, and its settings `highContrast`, `reducedMotion`, `reducedTransparency`, `screenReader` and `forcedColors`.
 - The direction of the node, `rtl`.
 - The pointer of the device: `finePointer` and `hoverCapable` on desktops and browsers, and `coarsePointer` on phones and tablets.
 - The platform: `ios`, `ipados`, `tvos`, `macos`, `android`, `androidTv`, `web`, `windows` and `linux`.
@@ -145,3 +145,70 @@ ui.mount(ui.row{style = {colors = {accent = '#FF2E9E62'}, metrics = {controlRadi
     ui.button{text = 'Greener and rounder', variant = 'primary'},
 })
 ```
+
+## Tokens and themes
+
+A theme holds tokens besides its roles: named values that styles and components read by name. A style that names a token takes its value from the theme on screen each time it resolves, so a switch of the theme moves every node that names it, and a theme file can change a whole design by changing a few tokens.
+
+| Token | Names | Value |
+| --- | --- | --- |
+| Palette | `palette.<name>`, such as `palette.brand` or `palette.blue.500` | A color of the `palette` section, which the colors of the theme and every color of a style can name. |
+| Space | `space.none`, `space.extraSmall`, `space.small`, `space.medium`, `space.large`, `space.extraLarge` | A length in UI units, for a padding, a margin or a size. |
+| Radius | `radius.none`, `radius.small`, `radius.medium`, `radius.large`, `radius.extraLarge`, `radius.full` | A radius in UI units, for the corners. |
+| Elevation | `elevation.0` to `elevation.5` | A key shadow, an ambient shadow and the share of the color `surfaceTint` that a surface at that level takes. |
+| Motion | `motion.short`, `motion.medium`, `motion.long`, `motion.standard`, `motion.emphasized`, `motion.decelerate`, `motion.accelerate`, `motion.snappy`, `motion.bouncy` | Durations in seconds, easings as cubic Bézier curves and springs, for transitions. |
+| Type | `type.displayLarge` to `type.captionSmall`, in the steps `display`, `headline`, `title`, `body`, `label` and `caption`, each `Large`, `Medium` and `Small` | A font, a size, a weight from 100 to 900 and a slant, which the `font` of a style names. |
+| Density | `compact`, `standard`, `comfortable` | A scale of the heights and the spaces of controls, rows and chips. |
+
+The section `tokens` of a theme file sets them, and the theme that the file starts from gives every token that it leaves out. A level of elevation that no theme sets casts the shadow that the metrics `shadowSize` and `shadowOffset` give, so the built-in themes look as they always do.
+
+```json
+{
+    "name": "brand",
+    "palette": {"brand": "#FF2F6FDE", "brandSoft": "#FF1B3A6B"},
+    "colors": {"accent": "palette.brand", "accentBackground": "palette.brandSoft"},
+    "tokens": {
+        "density": "compact",
+        "space": {"medium": 12},
+        "radius": {"large": 20},
+        "elevation": {"2": {"key": {"y": 6, "blur": 14, "opacity": 0.4}, "ambient": {"blur": 4, "opacity": 0.2}, "tint": 0.08}},
+        "motion": {"durations": {"medium": 0.25}, "easings": {"emphasized": [0.05, 0.7, 0.1, 1]}},
+        "type": {"titleLarge": {"font": "rounded", "size": 44, "weight": 700}}
+    }
+}
+```
+
+A style names the tokens in the values they fit: a space or a radius in `padding`, `margin`, the sizes and `radius`, a level in `elevation`, a color of the palette in every color and a step of the type scale in `font`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.card{style = {padding = 'space.medium', radius = 'radius.large', elevation = 'elevation.2', background = 'palette.brandSoft'},
+    ui.label{text = 'Weekly report', style = {font = 'type.titleLarge'}},
+})
+local gap = ui.themeToken('space.medium')
+```
+
+### Switching themes
+
+The function `ui.setTheme(name, {transition = ...})` switches at once, or moves every value of the theme to the new one over a duration and an easing, which name tokens of motion or give seconds and the four numbers of a Bézier curve. Colors move in the Oklab space, so a move between two colors of the same lightness keeps it, and the values that cannot move, such as fonts, images and the styles of components and classes, switch at the middle of the transition. A color of the palette that only one of the two themes holds keeps its value through the whole transition, so a style that names a color of the new theme draws from the first frame. The last frame shows the new theme exactly. Reduced motion of the system makes every transition instant.
+
+A switch draws again only the kinds of nodes that read a value that changed: each kind of component learns which roles and tokens its nodes read, and a switch that changes the color `danger` alone records the paint of the nodes that read it and nothing else. A token that takes room, such as a space, a metric or a size of the type scale, lays the GUIs out again. A theme added again under its name, such as from its file in development, takes the place of the theme on screen the same way, so the focus, the scroll and the selection stay.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setTheme('light', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+```
+
+### Forced colors
+
+While the system forces its own colors, the UI draws every color role in one of the eight colors of the system, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, by the meaning of the role, and a style block of the condition `forcedColors` changes a node in that mode. The section `forcedColors` of a theme file maps a role to another color of the system, with an alpha for a role that only tints, such as `hover`.
+
+```json
+{"name": "brand", "forcedColors": {"accent": "linkText", "hover": {"color": "highlight", "alpha": 0.2}}}
+```
+
+### Text scale
+
+The text grows along the curve of the system: the text of each family of the type scale grows by the factor the system gives text of its size, so small text grows more than large text on iOS and Android, and the browser, Windows and Linux grow every size by one factor. A node bounds the growth of its text and of the text inside it with `maxTextScale`, such as `maxTextScale = 1.5` on a title, and the function `accessibility.scaleText(points, family)` returns the size that the system gives text of a family.
