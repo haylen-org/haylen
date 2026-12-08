@@ -1,0 +1,388 @@
+import CarPlay
+import MapKit
+import UIKit
+
+// The car display of the dashboard on CarPlay: a map template with zoom buttons, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. It keeps what the app sent, so a car display that connects later shows it at once.
+@MainActor
+final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
+    struct Trip: Decodable {
+        let id: Int
+        let name: String
+        let summary: String
+        let details: String
+        let distance: Double
+        let seconds: Double
+        let latitude: Double
+        let longitude: Double
+    }
+
+    struct Lane: Decodable {
+        let angles: [Double]
+        let highlighted: Double?
+        let preferred: Bool?
+    }
+
+    struct Maneuver: Decodable {
+        let kind: String
+        let instruction: String
+        let shortInstruction: String
+        let road: String
+        let distance: Double
+        let seconds: Double
+        let lanes: [Lane]?
+        let laneInstruction: String?
+    }
+
+    struct Trips: Decodable {
+        let trips: [Trip]
+    }
+
+    struct Guidance: Decodable {
+        let trip: Int
+        let maneuvers: [Maneuver]
+    }
+
+    struct Progress: Decodable {
+        let maneuver: Int
+        let distance: Double
+        let seconds: Double
+        let tripDistance: Double
+        let tripSeconds: Double
+    }
+
+    struct Ending: Decodable {
+        let arrived: Bool
+    }
+
+    struct Status: Encodable {
+        let connected: Bool
+    }
+
+    static let shared = DashboardCarNavigator()
+
+    private static let baseColor = UIColor(red: 0.008, green: 0.027, blue: 0.071, alpha: 1)
+    private static let guidanceColor = UIColor(red: 0.043, green: 0.133, blue: 0.224, alpha: 1)
+    private static let roadColor = UIColor(white: 1, alpha: 0.35)
+    private static let junctionSize = CGSize(width: 140, height: 100)
+
+    var context: HaylenPluginContext?
+
+    private var interfaceController: CPInterfaceController?
+    private var mapTemplate: CPMapTemplate?
+    private var trips: [Trip] = []
+    private var previews: [CPTrip] = []
+    private var guidance: Guidance?
+    private var progress: Progress?
+    private var session: CPNavigationSession?
+    private var sessionTrip: CPTrip?
+    private var maneuvers: [CPManeuver] = []
+    private var laneGuidances: [NSObject?] = []
+    private var currentManeuver = -1
+
+    var status: Status {
+        Status(connected: mapTemplate != nil)
+    }
+
+    func connect(_ controller: CPInterfaceController, window: CPWindow) {
+        let base = UIViewController()
+        base.view.backgroundColor = Self.baseColor
+        window.rootViewController = base
+
+        let template = CPMapTemplate()
+        template.mapDelegate = self
+        template.guidanceBackgroundColor = Self.guidanceColor
+        template.mapButtons = [zoomButton("plus.magnifyingglass", direction: "in"), zoomButton("minus.magnifyingglass", direction: "out")]
+        interfaceController = controller
+        mapTemplate = template
+        controller.setRootTemplate(template, animated: false, completion: nil)
+
+        if let guidance {
+            begin(guidance)
+        }
+        updateButtons()
+    }
+
+    func disconnect() {
+        interfaceController = nil
+        mapTemplate = nil
+        previews = []
+        session = nil
+        sessionTrip = nil
+        maneuvers = []
+        laneGuidances = []
+        currentManeuver = -1
+    }
+
+    func setTrips(_ list: [Trip]) {
+        trips = list
+        if session == nil {
+            mapTemplate?.hideTripPreviews()
+            previews = []
+        }
+        updateButtons()
+    }
+
+    func start(_ value: Guidance) throws {
+        guard trips.contains(where: { $0.id == value.trip }) else {
+            throw HaylenFailure("The trip \(value.trip) is not one of the trips that \"setTrips\" handed over.", code: "invalidParams")
+        }
+        guard !value.maneuvers.isEmpty else {
+            throw HaylenFailure("The guidance of the trip \(value.trip) needs at least one maneuver.", code: "invalidParams")
+        }
+
+        guidance = value
+        progress = nil
+        begin(value)
+        updateButtons()
+    }
+
+    func update(_ value: Progress) {
+        progress = value
+        apply(value)
+    }
+
+    func end(arrived: Bool) {
+        if arrived {
+            session?.finishTrip()
+        } else {
+            session?.cancelTrip()
+        }
+        clearGuidance()
+    }
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, startedTrip trip: CPTrip, using routeChoice: CPRouteChoice) {
+        guard let id = trip.userInfo as? Int else {
+            return
+        }
+
+        mapTemplate.hideTripPreviews()
+        previews = []
+        updateButtons()
+        context?.emit("tripStarted", payload: ["trip": id])
+    }
+
+    func mapTemplateDidCancelNavigation(_ mapTemplate: CPMapTemplate) {
+        clearGuidance()
+        context?.emit("guidanceEnded", payload: [:])
+    }
+
+    private func begin(_ value: Guidance) {
+        guard let mapTemplate, let trip = trips.first(where: { $0.id == value.trip }) else {
+            return
+        }
+
+        session?.cancelTrip()
+        mapTemplate.hideTripPreviews()
+        previews = []
+
+        let route = makeTrip(trip)
+        let started = mapTemplate.startNavigationSession(for: route)
+        maneuvers = value.maneuvers.map(makeManeuver)
+        laneGuidances = value.maneuvers.map { _ in nil }
+        if #available(iOS 18.0, *) {
+            addLanes(value.maneuvers, to: started)
+        }
+        session = started
+        sessionTrip = route
+        show(0)
+        if let progress {
+            apply(progress)
+        }
+    }
+
+    private func apply(_ value: Progress) {
+        let index = value.maneuver - 1
+        guard let session, let sessionTrip, maneuvers.indices.contains(index) else {
+            return
+        }
+
+        if index != currentManeuver {
+            show(index)
+        }
+        session.updateEstimates(estimates(value.distance, value.seconds), for: maneuvers[index])
+        mapTemplate?.updateEstimates(estimates(value.tripDistance, value.tripSeconds), for: sessionTrip)
+    }
+
+    private func show(_ index: Int) {
+        guard let session else {
+            return
+        }
+
+        currentManeuver = index
+        session.upcomingManeuvers = Array(maneuvers[index...].prefix(2))
+        if #available(iOS 18.0, *) {
+            session.currentLaneGuidance = laneGuidances[index] as? CPLaneGuidance
+        }
+    }
+
+    private func clearGuidance() {
+        guidance = nil
+        progress = nil
+        session = nil
+        sessionTrip = nil
+        maneuvers = []
+        laneGuidances = []
+        currentManeuver = -1
+        updateButtons()
+    }
+
+    private func updateButtons() {
+        guard let mapTemplate else {
+            return
+        }
+
+        if session != nil {
+            mapTemplate.leadingNavigationBarButtons = []
+            mapTemplate.trailingNavigationBarButtons = [CPBarButton(title: "End") { [weak self] _ in self?.endByDriver() }]
+        } else if !previews.isEmpty {
+            mapTemplate.leadingNavigationBarButtons = [CPBarButton(title: "Close") { [weak self] _ in self?.hidePreviews() }]
+            mapTemplate.trailingNavigationBarButtons = []
+        } else {
+            mapTemplate.leadingNavigationBarButtons = trips.isEmpty ? [] : [CPBarButton(title: "Routes") { [weak self] _ in self?.showPreviews() }]
+            mapTemplate.trailingNavigationBarButtons = []
+        }
+    }
+
+    private func showPreviews() {
+        guard let mapTemplate else {
+            return
+        }
+
+        previews = trips.map(makeTrip)
+        let configuration = CPTripPreviewTextConfiguration(startButtonTitle: "Go", additionalRoutesButtonTitle: nil, overviewButtonTitle: nil)
+        mapTemplate.showTripPreviews(previews, textConfiguration: configuration)
+        for (trip, preview) in zip(trips, previews) {
+            mapTemplate.updateEstimates(estimates(trip.distance, trip.seconds), for: preview)
+        }
+        updateButtons()
+    }
+
+    private func hidePreviews() {
+        mapTemplate?.hideTripPreviews()
+        previews = []
+        updateButtons()
+    }
+
+    private func endByDriver() {
+        session?.cancelTrip()
+        clearGuidance()
+        context?.emit("guidanceEnded", payload: [:])
+    }
+
+    private func zoomButton(_ symbol: String, direction: String) -> CPMapButton {
+        let button = CPMapButton { [weak self] _ in
+            self?.context?.emit("zoom", payload: ["direction": direction])
+        }
+        button.image = UIImage(systemName: symbol)
+        return button
+    }
+
+    private func makeTrip(_ trip: Trip) -> CPTrip {
+        let coordinate = CLLocationCoordinate2D(latitude: trip.latitude, longitude: trip.longitude)
+        let destination = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+        destination.name = trip.name
+        let choice = CPRouteChoice(summaryVariants: [trip.summary], additionalInformationVariants: [trip.details], selectionSummaryVariants: [trip.summary])
+        let route = CPTrip(origin: MKMapItem.forCurrentLocation(), destination: destination, routeChoices: [choice])
+        route.userInfo = trip.id
+        return route
+    }
+
+    private func makeManeuver(_ value: Maneuver) -> CPManeuver {
+        let maneuver = CPManeuver()
+        maneuver.instructionVariants = [value.instruction, value.shortInstruction]
+        maneuver.symbolImage = symbol(value.kind)
+        maneuver.junctionImage = junction(value.kind)
+        maneuver.initialTravelEstimates = estimates(value.distance, value.seconds)
+        if #available(iOS 17.4, *) {
+            maneuver.maneuverType = maneuverType(value.kind)
+            maneuver.roadFollowingManeuverVariants = [value.road]
+        }
+        return maneuver
+    }
+
+    @available(iOS 18.0, *)
+    private func addLanes(_ values: [Maneuver], to session: CPNavigationSession) {
+        var added: [CPLaneGuidance] = []
+        for (index, value) in values.enumerated() {
+            guard let lanes = value.lanes, let instruction = value.laneInstruction else {
+                continue
+            }
+
+            let guidance = CPLaneGuidance()
+            guidance.instructionVariants = [instruction]
+            guidance.lanes = lanes.map(makeLane)
+            maneuvers[index].linkedLaneGuidance = guidance
+            laneGuidances[index] = guidance
+            added.append(guidance)
+        }
+        session.add(added)
+    }
+
+    @available(iOS 18.0, *)
+    private func makeLane(_ lane: Lane) -> CPLane {
+        let angles = lane.angles.map { Measurement(value: $0, unit: UnitAngle.degrees) }
+        guard let highlighted = lane.highlighted else {
+            return CPLane(angles: angles)
+        }
+
+        return CPLane(angles: angles, highlightedAngle: Measurement(value: highlighted, unit: UnitAngle.degrees), isPreferred: lane.preferred ?? false)
+    }
+
+    @available(iOS 17.4, *)
+    private func maneuverType(_ kind: String) -> CPManeuverType {
+        switch kind {
+        case "left":
+            return .leftTurn
+        case "right":
+            return .rightTurn
+        default:
+            return .arriveAtDestination
+        }
+    }
+
+    private func estimates(_ distance: Double, _ seconds: Double) -> CPTravelEstimates {
+        CPTravelEstimates(distanceRemaining: Measurement(value: distance, unit: UnitLength.meters), timeRemaining: seconds)
+    }
+
+    private func symbol(_ kind: String) -> UIImage? {
+        let name = switch kind {
+        case "left": "arrow.turn.up.left"
+        case "right": "arrow.turn.up.right"
+        default: "flag.checkered"
+        }
+        let configuration = UIImage.SymbolConfiguration(pointSize: 44, weight: .semibold)
+        return UIImage(systemName: name, withConfiguration: configuration)?.withTintColor(.white, renderingMode: .alwaysOriginal)
+    }
+
+    // Draws the crossing of the maneuver from above, the road of the car from the bottom to the middle and the road it turns onto across, with the way of the car in white.
+    private func junction(_ kind: String) -> UIImage? {
+        guard kind == "left" || kind == "right" else {
+            return nil
+        }
+
+        let size = Self.junctionSize
+        let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+        let exit = CGPoint(x: kind == "left" ? 0 : size.width, y: middle.y)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { context in
+            let graphics = context.cgContext
+            graphics.setLineCap(.round)
+            graphics.setLineJoin(.round)
+
+            graphics.setStrokeColor(Self.roadColor.cgColor)
+            graphics.setLineWidth(18)
+            graphics.move(to: CGPoint(x: middle.x, y: size.height))
+            graphics.addLine(to: CGPoint(x: middle.x, y: 0))
+            graphics.move(to: CGPoint(x: 0, y: middle.y))
+            graphics.addLine(to: CGPoint(x: size.width, y: middle.y))
+            graphics.strokePath()
+
+            graphics.setStrokeColor(UIColor.white.cgColor)
+            graphics.setLineWidth(8)
+            graphics.move(to: CGPoint(x: middle.x, y: size.height))
+            graphics.addLine(to: middle)
+            graphics.addLine(to: exit)
+            graphics.strokePath()
+        }
+    }
+}
