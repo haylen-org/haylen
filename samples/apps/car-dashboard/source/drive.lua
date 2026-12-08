@@ -37,12 +37,14 @@ function Drive.new()
     self.consumption = 100 / 6.4
     self.history[Drive.historySize] = self.consumption
     self.traffic = {{lane = -1, distance = 27}, {lane = 1, distance = 31}}
+    self.starts = 0
     self:startRoute(1)
     self.power = self:motorPower()
     return self
 end
 
 function Drive:startRoute(index)
+    self.starts = self.starts + 1
     self.routeIndex = index
     self.route = Drive.routes[index]
     self.segment = 1
@@ -76,9 +78,13 @@ function Drive:distanceToDestination()
     return distance
 end
 
-function Drive:minutesToDestination()
+function Drive:secondsFor(distance)
     local average = math.max(20, self.cruise * 0.45)
-    return math.ceil(self:distanceToDestination() / 1000 / average * 60)
+    return distance / 1000 / average * 3600
+end
+
+function Drive:minutesToDestination()
+    return math.ceil(self:secondsFor(self:distanceToDestination()) / 60)
 end
 
 function Drive:targetSpeed()

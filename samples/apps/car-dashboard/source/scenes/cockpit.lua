@@ -5,10 +5,13 @@ local scene = require('haylen.scene')
 local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
+local car = require('dashboard-car')
+
 local Cluster = require('cluster')
 local Console = require('console')
 local Controls = require('controls')
 local Drive = require('drive')
+local Guidance = require('guidance')
 local Layout = require('layout')
 local Media = require('media')
 local Panels = require('panels')
@@ -42,6 +45,7 @@ function Cockpit:enter()
     self.cluster = Cluster.new(images, icons)
     self.panels = Panels.new(images, icons)
     self.controls = Controls.new(self, self.drive, self.panels.map, self.media)
+    self.guidance = Guidance.new(self, self.drive, self.panels.map, car)
     self.camera = graphics2d.newCamera()
     self.canvas = {debugDrawings = false}
     self.backdrop = {pivotX = 0, pivotY = 0}
@@ -79,6 +83,7 @@ end
 
 function Cockpit:update(dt)
     self.drive:update(dt)
+    self.guidance:update(dt)
     self.controls:update(dt)
     self.media:update(dt)
 end

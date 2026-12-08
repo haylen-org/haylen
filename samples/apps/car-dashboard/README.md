@@ -16,7 +16,7 @@ haylen app run samples/apps/car-dashboard
 | Apple TV simulator | `haylen app run samples/apps/car-dashboard --target tvos-simulator` |
 | Android emulator | `haylen app run samples/apps/car-dashboard --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/car-dashboard --target web` |
-| iOS touch and orientation tests | `haylen test --ui samples/apps/car-dashboard --target ios-simulator` |
+| iOS touch, orientation and CarPlay tests | `haylen test --ui samples/apps/car-dashboard --target ios-simulator` |
 
 ## Use the controls
 
@@ -39,6 +39,18 @@ The car starts on a repeatable drive at 87 km/h with 72% battery. It slows befor
 
 The sample owns all its data. The road scene, GPS map, battery, climate, instruments, connectivity indicators and telephone are simulated. Local music plays through `haylen.audio`. An embedded deployment needs a vehicle-specific, validated data source and a device integration for its display and controls. Keep the sample's simulation separate from any vehicle bus or safety-critical system.
 
+## CarPlay
+
+On iOS the dashboard also drives the car display of CarPlay through its local plugin [`dashboard-car`](plugins/dashboard-car/README.md). The car display shows a map template with zoom buttons that zoom the map of the dashboard. Its button `Routes` previews the three routes with their streets, distance and travel time, and `Go` starts the route on the dashboard and its guidance on the car display. The guidance shows the next maneuvers of the Lua route, each with its instruction, turn symbol, crossing, lanes, distance and time, and follows the car as it drives, until it arrives or the driver presses `End`. A route that the console of the dashboard starts gets its guidance on the car display too.
+
+To see it in the iOS Simulator, run the app on an iPhone simulator, attach its CarPlay display from the window of the device tools of Xcode and open Car Dashboard there. The plugin declares the entitlement `com.apple.developer.carplay-maps`, which the simulator honors, while a device needs a provisioning profile with that entitlement, which Apple grants to navigation apps on request.
+
+The car display has limits that the [plugin](plugins/dashboard-car/README.md#limits) explains:
+
+- Its base view is plain, since the engine draws its outputs only on the displays that the platform hands it, which the car display is not yet, so the map of the dashboard does not show there.
+- Opened from the car while the app is not running, it shows the map template at once and the routes once the app runs on the phone.
+- No public tool attaches the CarPlay display of the simulator without a window, so `CarPlayTests` skips itself without that display, and the car display itself is checked by captures of it.
+
 ## Implementation and verification
 
 | Module | Responsibility |
@@ -47,8 +59,11 @@ The sample owns all its data. The road scene, GPS map, battery, climate, instrum
 | `drive.lua` | Route, drivetrain, energy, traffic and vehicle state. |
 | `layout.lua`, `cluster.lua`, `panels.lua`, `map.lua` | Instrument placement, gauge and road, cards, projected city and route. |
 | `controls.lua`, `console.lua`, `media.lua` | Retained controls, in-dash tabs and local audio. |
-| `tour.lua` | Automatic checks for route transitions, regeneration, climate, cruise, trip reset, dock navigation and media state. The headless player starts the tour automatically. |
+| `guidance.lua` | Turns the routes into the trips, maneuvers and progress of the car display, and follows what the driver does there. |
+| `plugins/dashboard-car/` | The CarPlay scene, map template, trip previews and navigation session on iOS. |
+| `tour.lua` | Automatic checks for route transitions, the trips, maneuvers and progress of the car display, regeneration, climate, cruise, trip reset, dock navigation and media state. The headless player starts the tour automatically. |
 | `ui-tests/apple/OrientationTests.swift` | Captures the iOS app in both orientations and exercises the map, climate, music, phone, trip and driving settings with touch. |
+| `ui-tests/apple/CarPlayTests.swift` | Opens the app on the CarPlay display, previews the routes, starts one and follows its guidance to the next maneuver, when the simulator has that display attached. |
 
 ## Style guide
 

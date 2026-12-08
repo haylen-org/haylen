@@ -6,6 +6,8 @@ local Style = require('style')
 local Map = {}
 Map.__index = Map
 
+Map.zoomStep = 1.3
+
 local blocks = {'#FF091C37', '#FF0B2343', '#FF0B1E39', '#FF0C2545', '#FF093229', '#FF082545'}
 local markerStroke = {width = 9, join = 'round', cap = 'round'}
 local mapSpan = 2400

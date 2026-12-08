@@ -1,0 +1,22 @@
+{
+    "interface": 1,
+    "id": "dashboard-car",
+    "name": "Dashboard Car",
+    "version": "1.0.0",
+    "description": "Shows the routes of the dashboard on the car display of CarPlay, with the previews of the trips and the guidance of the trip that drives, whose maneuvers come from the Lua route.",
+    "implementations": {"ios": "native", "catalyst": "lua", "tvos": "lua", "visionos": "lua", "macos": "lua", "android": "lua", "web": "lua", "windows": "lua", "linux": "lua"},
+    "contributions": [
+        {"type": "appleClass", "platforms": ["ios"], "name": "DashboardCarPlugin"},
+        {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
+        {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+        {"type": "framework", "platforms": ["ios"], "name": "MapKit.framework"},
+        {
+            "type": "appleScene",
+            "platforms": ["ios"],
+            "role": "CPTemplateApplicationSceneSessionRoleApplication",
+            "delegateClass": "DashboardCarSceneDelegate",
+            "sceneClass": "CPTemplateApplicationScene"
+        },
+        {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}}
+    ]
+}
