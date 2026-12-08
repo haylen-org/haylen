@@ -16243,12 +16243,13 @@ Etapa: multijogador. Um jogo de exemplo em `samples/games/`, com a arte no estil
 
 #### Description
 
-Etapa: multijogador. Antes de qualquer código de multijogador, este card estuda como a rede encaixa na engine e decide a arquitetura. O estudo cobre o `haylen::net` e o WebSocket de hoje, o HTTP e os sockets do Varn, o laço de eventos com o orçamento do quadro, o sistema de tarefas, os donos e tempos de vida, o registro de tipos, o contrato de plugins, o servidor sem janela, o runtime web com o modo Worker e o playground. O resultado é `docs/network/architecture.md` com as quatro camadas do KB-564, os cabeçalhos públicos de cada camada, o caminho de cada byte do jogo ao fio em cada plataforma, a thread de cada parte e o que fica no core e o que fica em plugins. A tabela de plataformas diz o que cada transporte faz em cada uma, com cada limite técnico e o motivo. Cada card do multijogador é revisto contra o documento, que diz a ordem de implementação.
+Etapa: multijogador. Antes de qualquer código de multijogador, este card estuda como a rede encaixa na engine e decide a arquitetura. O estudo cobre o `haylen::net` e o WebSocket de hoje, o HTTP e os sockets do Varn, o laço de eventos com o orçamento do quadro, o sistema de tarefas, os donos e tempos de vida, o registro de tipos, o contrato de plugins, o servidor sem janela, o runtime web com o modo Worker e o playground. O resultado é `docs/network/architecture.md` com as quatro camadas do KB-564, os cabeçalhos públicos de cada camada, o caminho de cada byte do jogo ao fio em cada plataforma, a thread de cada parte e o que fica no core e o que fica em plugins. A tabela de plataformas diz o que cada transporte faz em cada uma, com cada limite técnico e o motivo. O estudo também compara cada camada com o que as engines que lideram fazem, nas notas do card e nunca no repositório, e o documento fixa metas medidas para a Haylen ficar à frente: nenhuma alocação por envio ou por passo de rede depois do aquecimento, nenhuma chamada por objeto entre Lua e C++ na replicação, os bytes por objeto replicado, os pacotes por segundo de um servidor, o custo de CPU de cada passo de rede e o tempo de volta de um rollback. Um benchmark `haylen-net-benchmark` mede essas metas, e cada card da camada as cumpre. Cada card do multijogador é revisto contra o documento, que diz a ordem de implementação.
 
 #### Acceptance criteria
 
 - [ ] O documento de arquitetura, com a tabela de plataformas e os cabeçalhos públicos das camadas.
 - [ ] Os cards do KB-564 ajustados ao documento, com as dependências entre eles.
+- [ ] As metas de desempenho no documento e o benchmark `haylen-net-benchmark` que as mede.
 
 #### Attachments
 
