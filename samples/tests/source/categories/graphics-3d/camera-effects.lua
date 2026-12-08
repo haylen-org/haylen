@@ -69,11 +69,17 @@ function CameraEffects:enter()
     self:choose('focus')
 end
 
+-- The status names the effect that draws, in the words of its stepper, before the bloom that every choice keeps.
 function CameraEffects:choose(name)
     if self.effects[name] then
         self.eye.postEffects = {'cameraEffects' .. name, 'bloom'}
     else
         self.eye.postEffects = {'bloom'}
+    end
+    for _, item in ipairs(kEffects) do
+        if item.id == name then
+            self:status(self.effects[name] and string.format('%s, then bloom', item.text) or 'Bloom alone')
+        end
     end
 end
 
@@ -87,7 +93,6 @@ function CameraEffects:update(dt)
     local glide = math.sin(self.time * 0.3) * 0.6
     self.eye.position = m.vec3(glide, 1.7, 3)
     self.eye:lookAt(m.vec3(glide * 0.5, 1.4, -8))
-    self:status(string.format('Effects %s', table.concat(self.eye.postEffects, ', ')))
 end
 
 -- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
