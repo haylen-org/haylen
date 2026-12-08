@@ -211,9 +211,6 @@ class Runtime final {
     SurfaceCheck surfaceCheck;
 #endif
 
-    // The presses and releases of the back button that the player took as they arrived, which reach no app.
-    int takenBacks = 0;
-
 #if defined(__APPLE__)
 
     // The events that wake the main callbacks for a frame of an Apple platform.

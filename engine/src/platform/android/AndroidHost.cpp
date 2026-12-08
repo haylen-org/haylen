@@ -58,7 +58,7 @@ void AndroidHost::framePlayed(core::Engine& engine) {
     reportBack(engine.isBackCaptured() || AndroidTextInput::isEditing() || isLaunched());
 }
 
-// Back reaches the app only through the back callback of the activity, which is enabled only while the app takes back or edits a text field, so the predictive back animation of the system plays only when back leaves the app. The callback of a new activity holds back until the first report.
+// Back reaches the app only through the back callback of the activity, which is enabled only while the app takes back, plays as a launched app or edits a text field, so the predictive back animation of the system plays only when back leaves the app. The callback of a new activity holds back until the first report.
 void AndroidHost::reportBack(bool captured) {
     if (captured == backReported) {
         return;

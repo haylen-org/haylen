@@ -39,6 +39,7 @@
 #include "haylen/platform/apple/HaylenMain.h"
 #include "platform/apple/AppleServices.hpp"
 #include "platform/sdl/apple/AppleApplication.hpp"
+#include "platform/sdl/apple/AppleControllerInput.hpp"
 #include "platform/sdl/apple/AppleFramePacer.hpp"
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -158,24 +159,14 @@ SDL_AppResult Runtime::onIterate(void* state) {
 }
 
 // The filter runs as UIKit hands over the press, so a press of the back button that the system takes goes on to UIKit, which leaves the app.
-bool Runtime::onFilter(void* state, SDL_Event* event) {
+bool Runtime::onFilter(void*, SDL_Event* event) {
     // clang-format off
     return BoundaryGuard::run(__func__, true, [&]() -> bool {
-        auto* runtime = static_cast<Runtime*>(state);
-
         if (!Events::isPlatformBack(*event)) {
             return true;
         }
 
-        switch (Player::routeBack(event->type == SDL_EVENT_KEY_DOWN)) {
-        case Player::Back::System:
-            return false;
-        case Player::Back::Player:
-            ++runtime->takenBacks;
-            return true;
-        default:
-            return true;
-        }
+        return Player::routeBack(event->type == SDL_EVENT_KEY_DOWN) == Player::Back::App;
     });
     // clang-format on
 }
@@ -285,6 +276,7 @@ SDL_AppResult Runtime::start() {
 #endif
 #if defined(__APPLE__) && TARGET_OS_TV
     SDL_SetEventFilter(&Runtime::onFilter, this);
+    AppleControllerInput::watch(*this);
 #endif
 #if defined(__linux__)
     // A window of a Wayland session takes its frames by the frame callbacks of its surface, which wake the main callbacks as events.
@@ -397,6 +389,9 @@ SDL_AppResult Runtime::iterate() {
     }
 #endif
     followPresents();
+#if defined(__APPLE__) && TARGET_OS_TV
+    AppleControllerInput::follow();
+#endif
 #if defined(__APPLE__) && !TARGET_OS_OSX && !defined(NDEBUG)
     AppleApplication::checkSurface(surfaceCheck);
 #endif
@@ -486,13 +481,8 @@ SDL_AppResult Runtime::handle(const SDL_Event& event) {
     return closing ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
 }
 
-// The back button that the player took reaches no app. A request to quit closes the window once the app heard it, as an app that quits itself does.
+// A request to quit closes the window once the app heard it, as an app that quits itself does.
 void Runtime::deliver(const SDL_Event& event) {
-    if (Events::isPlatformBack(event) && takenBacks > 0) {
-        --takenBacks;
-        return;
-    }
-
     translated.clear();
     events.translate(event, getContext(), translated);
 

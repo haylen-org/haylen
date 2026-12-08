@@ -16,6 +16,7 @@
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -44,6 +45,9 @@ class PlayerTest : public ::testing::Test {
         }
     }
 
+    // The engines of the apps that the player of a test started, the latest last, which the test application records as each app starts.
+    static inline std::vector<core::Engine*> startedEngines;
+
   protected:
     // The ways a run of the player in its own process ends, which the process returns as its status.
     enum class Outcome : int {
@@ -54,10 +58,12 @@ class PlayerTest : public ::testing::Test {
         DisplayNotWaited = 4,
         TestFailed = 5,
         Launched = 6,
+        BackLeftLaunchedApp = 7,
+        BackMisrouted = 8,
     };
 
     // The status that the plugin of the process ends the process with.
-    static constexpr int kRestartStatus = 7;
+    static constexpr int kRestartStatus = 9;
     static constexpr std::string_view kRestartReason = "The store of the test restarts the game through itself.";
 
     // A plugin of the process that ends the process in its early phase, as a store client that restarts the game through itself does.
@@ -82,8 +88,8 @@ class PlayerTest : public ::testing::Test {
       public:
         explicit Window(bool& gone) noexcept : destroyed(gone) {}
 
-        // A window whose GPU device the player takes when it starts the app.
-        Window(bool& gone, std::unique_ptr<gpu::Device> made) noexcept : destroyed(gone), device(std::move(made)) {}
+        // A window that makes the GPU device of each app that the player starts with the function.
+        Window(bool& gone, std::function<std::unique_ptr<gpu::Device>()> make) noexcept : destroyed(gone), makeDevice(std::move(make)) {}
 
         ~Window() override {
             destroyed = true;
@@ -141,7 +147,7 @@ class PlayerTest : public ::testing::Test {
         }
 
         [[nodiscard]] std::unique_ptr<gpu::Device> createGpuDevice() override {
-            return std::move(device);
+            return makeDevice != nullptr ? makeDevice() : nullptr;
         }
 
         void requestClose() override {}
@@ -176,7 +182,7 @@ class PlayerTest : public ::testing::Test {
 
       private:
         bool& destroyed;
-        std::unique_ptr<gpu::Device> device;
+        std::function<std::unique_ptr<gpu::Device>()> makeDevice;
         TextInput textInput;
     };
 
@@ -311,7 +317,7 @@ class PlayerTest : public ::testing::Test {
         std::string program = "haylen";
         std::string package = folder.getPath().string();
         std::array<char*, 2> arguments{program.data(), package.data()};
-        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, std::move(made))));
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [&made] { return std::move(made); })));
         Player::initialize();
 
         for (int frame = 0; frame < kPlayedFrames; ++frame) {
@@ -345,12 +351,64 @@ class PlayerTest : public ::testing::Test {
     }
 
     inline static bool endsEarly = false;
+
+    // Plays an app that launches another, and tells whether back went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
+    [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(false, userData);
+        Services::install({.platform = platform, .displays = platform, .links = platform});
+
+        const test::TemporaryDirectory launcher;
+        launcher.write("haylen.json", R"({"name": "Launcher"})");
+        const test::TemporaryDirectory launched;
+        launched.write("haylen.json", R"({"name": "Launched"})");
+        bool windowGone = false;
+        std::string program = "haylen";
+        std::string package = launcher.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (startedEngines.size() != 1) {
+            Player::cleanup();
+            return Outcome::BackMisrouted;
+        }
+
+        core::Engine& root = *startedEngines.back();
+        const bool rootLeaves = Player::isBackToSystem() && Player::routeBack(true) == Player::Back::System && Player::routeBack(false) == Player::Back::System;
+        root.setBackLeavesApp(false);
+        const bool rootKeeps = !Player::isBackToSystem() && Player::routeBack(true) == Player::Back::App && Player::routeBack(false) == Player::Back::App;
+        root.setBackLeavesApp(true);
+
+        root.requestLaunch({.package = launched.getPath()});
+        Player::frame(1.0 / 60.0);
+        Player::frame(1.0 / 60.0);
+        const bool launchedKeeps = startedEngines.size() == 2 && !Player::isBackToSystem() && Player::routeBack(true) == Player::Back::App && Player::routeBack(false) == Player::Back::App;
+
+        Player::postBack();
+        for (int frame = 0; frame < kPlayedFrames; ++frame) {
+            Player::frame(1.0 / 60.0);
+        }
+
+        const bool stillPlaying = startedEngines.size() == 2 && startedEngines.back()->isRunning();
+        Player::cleanup();
+        if (!rootLeaves || !rootKeeps || !launchedKeeps) {
+            return Outcome::BackMisrouted;
+        }
+
+        return stillPlaying ? Outcome::Clean : Outcome::BackLeftLaunchedApp;
+    }
 };
 
 // A player whose creation fails lets go of everything it made, its host with the window among them, and ends the services of the platform that it started, so the process ends without a player to clean up.
 TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(createOnFailingPlatform))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A single press of back never ends a launched app, which hears it as escape and leaves only through the hold of the player, while back leaves the first app from its root as the platform asks.
+TEST_F(PlayerTest, KeepsALaunchedAppThroughEveryPressOfBack) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(routeBacks))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // Every platform reads the events of a frame after the frame before it returned, so each frame that presented ends with a wait for the display, and input reaches the screen as soon as the display allows.
@@ -367,9 +425,9 @@ TEST_F(PlayerTest, EndsTheProcessThatAPluginOfTheProcessEndsWhileItLaunches) {
 
 } // namespace haylen::platform
 
-// The player of these tests makes the app of a test application, as an app makes its own.
+// The player of these tests makes the app of a test application, as an app makes its own, which records the engine of each app it starts.
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
-    return std::make_unique<haylen::test::TestApplication>(nullptr);
+    return std::make_unique<haylen::test::TestApplication>([](Engine& engine) { haylen::platform::PlayerTest::startedEngines.push_back(&engine); });
 }
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {

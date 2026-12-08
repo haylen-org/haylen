@@ -22,10 +22,7 @@ void Hints::apply(const core::AppConfig& config) {
     // Controllers reach the app also while its window has no focus, such as a window that never takes it above the taskbar.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 #endif
-#if defined(__APPLE__) && TARGET_OS_TV
-    // The presses of the Apple TV remote reach UIKit, which leaves the app on the Menu press that the app does not take.
-    SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, "1");
-#elif defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__)
     SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR, WebPage::getCanvasSelector().c_str());
 #elif defined(__linux__)
     // Linux apps open their window on X11 first, also through XWayland in a Wayland session, since Wayland lets no app place its window, keep it above the others, leave the taskbar or let clicks through. A session without X11 opens it on Wayland, and the variable `SDL_VIDEO_DRIVER` picks either one.

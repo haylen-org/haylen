@@ -43,10 +43,9 @@ class DevelopmentSession;
 // Plays apps on a real device for the platform layer that hosts them. It reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events of the window and the platform. The platform layer opens the window for the app that `getOpeningConfig` describes, installs its `NativeWindow` and calls `initialize`, `frame` and `cleanup` while the window lives.
 class Player final {
   public:
-    // Where a press of the back button of the platform goes: to the system, which leaves the app, to the player, which quits a launched app to the one that launched it, or to the app, which receives it as an event.
+    // Where a press of the back button of the platform goes: to the system, which leaves the app, or to the app, which receives it as an event.
     enum class Back : std::uint8_t {
         System,
-        Player,
         App,
     };
 
@@ -127,16 +126,16 @@ class Player final {
     // Hands the running app an event of the window or the platform, such as the keyboard and mouse of Mac Catalyst. It runs on the frame thread.
     static void handleEvent(const Event& event);
 
-    // Routes a press or a release of the back button of the platform, which the platform layer leaves to the system, swallows or hands to the app as an event. It runs on the frame thread.
+    // Routes a press or a release of the back button of the platform, which the platform layer leaves to the system or hands to the app as an event. It runs on the frame thread.
     [[nodiscard]] static Back routeBack(bool pressed);
 
     // Queues such an event from any thread, or from inside a call of the engine, such as the edits of a native text field. The running app receives it at the start of the next frame.
     static void postEvent(Event event);
-    // Queues a press of the back button of the activity from any thread, which the next frame hands to the app or, in a launched app that does not take back, turns into a quit to the app that launched it.
+    // Queues a press of the back button of the activity from any thread, which the next frame hands to the app.
     static void postBack();
 
-    // Whether the running app takes the next press of the back button of the platform instead of leaving, as the engine decides from its app and its open popups.
-    [[nodiscard]] static bool isBackCaptured();
+    // Whether the next press of the back button of the platform goes to the system, which leaves the app. It goes there only from an app that nothing launched and that does not take back, as the engine decides from its app and its open popups, so no single press ever ends a launched app. It runs on the frame thread.
+    [[nodiscard]] static bool isBackToSystem();
 
     // The GPU device of the running app, which the platform layer tells when the surface of its window changes, or null while no app runs. It runs on the frame thread.
     [[nodiscard]] static gpu::Device* getGpuDevice() noexcept;
@@ -248,7 +247,7 @@ class Player final {
     bool waiting = false;
 
     // Whether the app took the last press of the back button, so its release goes to the same place.
-    bool backCaptured = false;
+    bool backTaken = false;
 
     // When the player started, which the duration of the splash counts from, and whether the launch screen ended.
     std::chrono::steady_clock::time_point launched = std::chrono::steady_clock::now();

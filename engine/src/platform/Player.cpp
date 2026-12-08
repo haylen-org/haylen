@@ -256,13 +256,8 @@ int Player::takeBackPresses() {
     return std::exchange(process.backPresses, 0);
 }
 
-// Back reaches the app as escape, except that a launched app that does not take back quits to the app that launched it.
+// Back reaches the app as escape, a launched app included, which leaves only through the hold of the player.
 void Player::pressBack() {
-    if (host->isLaunched() && !engine->isBackCaptured()) {
-        engine->quit();
-        return;
-    }
-
     deliver({.type = Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true});
     deliver({.type = Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true});
 }
@@ -494,9 +489,17 @@ void Player::endSplashScreenWhenDue() {
     host->endSplashScreen(splash.fadeOut);
 }
 
-bool Player::isBackCaptured() {
+bool Player::isBackToSystem() {
     const std::unique_ptr<Player>& current = getProcess().current;
-    return current != nullptr && current->engine != nullptr && current->engine->isBackCaptured();
+    if (current == nullptr) {
+        return true;
+    }
+
+    if (current->host->isLaunched()) {
+        return false;
+    }
+
+    return current->engine == nullptr || !current->engine->isBackCaptured();
 }
 
 gpu::Device* Player::getGpuDevice() noexcept {
@@ -508,7 +511,6 @@ gpu::Device* Player::getGpuDevice() noexcept {
     return &current->engine->getGraphics().getGpu();
 }
 
-// The back button leaves the app from its root screen, which on the Apple TV means the system takes the press, and goes back inside the app everywhere else. A launched app leaves to the app that launched it instead.
 bool Player::canTakeFrame() noexcept {
     const gpu::Device* device = getGpuDevice();
     return device == nullptr || device->canTakeFrame();
@@ -526,29 +528,14 @@ void Player::requestRedraw() noexcept {
     }
 }
 
+// The back button leaves the app from its root screen, which on the Apple TV means the system takes the press, and goes back inside the app everywhere else. The release goes where its press went.
 Player::Back Player::routeBack(bool pressed) {
     Player& runtime = getCurrent();
-    if (runtime.engine == nullptr) {
-        return Back::System;
-    }
-
     if (pressed) {
-        runtime.backCaptured = runtime.engine->isBackCaptured();
+        runtime.backTaken = !isBackToSystem();
     }
 
-    if (runtime.backCaptured) {
-        return Back::App;
-    }
-
-    if (!runtime.host->isLaunched()) {
-        return Back::System;
-    }
-
-    if (!pressed) {
-        runtime.engine->quit();
-    }
-
-    return Back::Player;
+    return runtime.backTaken ? Back::App : Back::System;
 }
 
 void Player::cleanup() {

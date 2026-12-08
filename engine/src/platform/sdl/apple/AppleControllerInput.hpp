@@ -1,0 +1,45 @@
+#pragma once
+
+#include <TargetConditionals.h>
+
+#if TARGET_OS_TV
+#include <array>
+#include <cstddef>
+
+#include "haylen/input/Key.hpp"
+
+namespace haylen::platform::sdl {
+
+class Runtime;
+
+// How game controllers and the Siri Remote reach the app on the Apple TV. The root view controller of the window is a `GCEventViewController`, which hands their presses to UIKit only while its `controllerUserInteractionEnabled` is on, and UIKit then turns B and Menu into a press of Menu, the back of the system. That holds only while a press of back goes to the system, at the root of an app that nothing launched, so B or Menu there returns to the Home screen as in every app of the Apple TV. Everywhere else, a launched app included, the presses reach the app only through GameController, so B of a gamepad is a button of the game alone, and the remote posts the keys that UIKit gives its Menu, select and play and pause buttons.
+class AppleControllerInput final {
+  public:
+    // Watches the remotes that are connected and that connect later, whose buttons post their keys to the runtime while UIKit does not receive them.
+    static void watch(Runtime& runtime);
+
+    // Hands the presses of controllers to UIKit only while back goes to the system, which the runtime follows after every frame.
+    static void follow();
+
+  private:
+    // A button of the remote with the key it posts and whether it posted the press, so its release follows the press.
+    struct Button {
+        input::Key key = input::Key::Unknown;
+        bool fromBackButton = false;
+        bool posted = false;
+    };
+
+    static constexpr std::size_t kMenu = 0;
+    static constexpr std::size_t kSelect = 1;
+    static constexpr std::size_t kPlayPause = 2;
+
+    static void watchRemote(const void* controller);
+    static void press(std::size_t index, bool pressed);
+    [[nodiscard]] static bool isReachingUiKit();
+
+    static Runtime* runtime;
+    static std::array<Button, 3> buttons;
+};
+
+} // namespace haylen::platform::sdl
+#endif
