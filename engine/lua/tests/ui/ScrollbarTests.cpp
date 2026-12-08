@@ -28,6 +28,7 @@
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/TestFiles.hpp"
 
@@ -136,6 +137,14 @@ class ScrollbarTest : public ::testing::Test, public test::LuaUiFixture {
         }
 
         return found ? std::optional(haylen::math::Rect::fromMinMax(low, high)) : std::nullopt;
+    }
+
+    // Returns a height in UI units on the pixels of the screen: a fixed height rounds to the nearest pixel, as the layout rounds the edges of every node, and the height that content measures rounds up.
+    [[nodiscard]] float toPixels(float height) {
+        return haylen::ui::LayoutContext::roundTo(height, getUi().getBackend().getDensity().y);
+    }
+    [[nodiscard]] float toPixelsUp(float height) {
+        return haylen::ui::LayoutContext::ceilTo(height, getUi().getBackend().getDensity().y);
     }
 
     [[nodiscard]] haylen::math::Rect findBar(const haylen::math::Rect& area) {
@@ -262,7 +271,7 @@ TEST_F(ScrollbarTest, DrawsNoBarUnlessTheAppAsksForOne) {
     const haylen::math::Rect barred = getBounds(*gui, "barred");
     EXPECT_FALSE(findDrawn(kBarColor, plain).has_value());
     EXPECT_TRUE(findDrawn(kBarColor, barred).has_value());
-    EXPECT_GE(findTextClip(plain).width - findTextClip(barred).width, haylen::ui::Scrollbar::getLane(getUi().getContext()) - 0.5F);
+    EXPECT_GE(findTextClip(plain).width - findTextClip(barred).width, haylen::ui::Scrollbar::getLane(getUi().getContext(), false) - 0.5F);
 }
 
 // A finger scrolls the lines of a text area that shows no bar, and lets go of the field, which does not start editing.
@@ -346,8 +355,8 @@ TEST_F(ScrollbarTest, PutsTheBarOfAHorizontalScrollBelowItsContent) {
         const haylen::math::Rect area = getBounds(*gui, "area");
         const haylen::math::Rect content = getBounds(*gui, "content");
         expectApart(content, findBar(area), area, Side::Below);
-        // The lane adds to the height of the scroll, so the content keeps the height it measures.
-        EXPECT_FLOAT_EQ(content.height, getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ControlHeight));
+        // The lane adds to the height of the scroll, so the content keeps the height it measures, on the pixels of the screen.
+        EXPECT_FLOAT_EQ(content.height, toPixelsUp(getUi().getTheme().getMetric(haylen::ui::Theme::Metric::ControlHeight)));
     }
 }
 
@@ -386,7 +395,7 @@ TEST_F(ScrollbarTest, PutsTheBarOfAHorizontalCollectionBelowItsCells) {
         const haylen::math::Rect area = shelf.getBounds();
         const haylen::math::Rect cell = getItemBounds(shelf, 0);
         expectApart(cell, findBar(area), area, Side::Below);
-        EXPECT_FLOAT_EQ(cell.height, 80.0F);
+        EXPECT_FLOAT_EQ(cell.height, toPixels(80.0F));
     }
 }
 

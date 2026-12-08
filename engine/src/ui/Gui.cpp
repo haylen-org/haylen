@@ -1,17 +1,20 @@
 #include "haylen/ui/Gui.hpp"
 
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
 #include <imgui_internal.h>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
 
@@ -67,6 +70,8 @@ Gui::Gui(const ComponentRegistry& componentRegistry, const core::Json& tree, Pla
 void Gui::adopt(Component& component) {
     component.handle = nodes.add(component);
     component.changedNodes = &changedNodes;
+    component.relayoutRoots = &relayoutRoots;
+    component.relayoutListed = false;
     if (states.size() > 0) {
         if (const std::optional<NodeStateStore::State> state = states.take(component.key)) {
             component.restoreKeptState(*state);
@@ -89,6 +94,7 @@ void Gui::release(Component& component) {
     nodes.remove(component.handle);
     component.handle = {};
     component.changedNodes = nullptr;
+    component.relayoutRoots = nullptr;
     for (const auto& child : component.getChildren()) {
         release(*child);
     }
@@ -212,6 +218,7 @@ Gui::Built Gui::build(const core::Json& node, std::size_t depth, std::size_t& co
             }
         }
 
+        nested.component->parent = &component;
         component.children.push_back(std::move(nested.component));
     }
 
@@ -321,6 +328,7 @@ void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
             }
         }
 
+        nested.component->parent = &component;
         built.push_back(std::move(nested.component));
     }
 
@@ -419,31 +427,130 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
     clearChanges();
     const EventScope scope(context, events);
     context.getFocus().beginGui(*this);
-    const bool writing = root->pushWriting(context);
-    const math::Rect placed = root->getCommon().anchor ? root->getAnchoredBounds(context, area) : place(context, *root, root->measure(context, area.width), area);
-    if (writing) {
-        context.popWriting();
-    }
+    layout(context, area);
 
     if (opacity >= 1.0F) {
-        root->draw(context, placed);
+        root->draw(context);
         root->noticeStoppedDrawing(context);
         return;
     }
 
+    const math::Rect placed = root->getArrangedRect();
     const Transform faded{.opacity = opacity};
     const int firstVertex = ImGui::GetCurrentWindow()->DrawList->VtxBuffer.Size;
     const int firstWindow = GImGui->WindowsActiveCount;
     context.pushReshape(faded, placed.getCenter());
-    root->draw(context, placed);
+    root->draw(context);
     context.popReshape();
     Component::reshapeSince(firstVertex, firstWindow, faded, placed.getCenter());
     root->noticeStoppedDrawing(context);
 }
 
-math::Vec2 Gui::measure(Context& context, float width) {
+// A change of the area, of the screen, of its pixels or of what every node reads lays out the whole GUI, and otherwise the GUI lays out again only the subtrees of the nodes that changed, each in the rectangle it had, so a frame where nothing changed measures and arranges nothing.
+void Gui::layout(Context& context, const math::Rect& area) {
+    const Backend& backend = context.getBackend();
+    const Surroundings now{.area = area, .safe = backend.getLiftedSafeRect(), .display = backend.getLiftedDisplayRect(), .density = backend.getDensity(), .revision = context.getLayoutRevision()};
+    LayoutStats& stats = context.getLayoutStats();
+    if (laidOut != now) {
+        if (laidOut && laidOut->revision != now.revision) {
+            ++stats.roots.environment;
+        } else {
+            ++stats.roots.area;
+        }
+
+        laidOut = now;
+        forgetRelayoutRoots();
+        LayoutContext whole(context, true);
+        placeRoot(whole, area);
+        return;
+    }
+
+    if (relayoutRoots.empty()) {
+        return;
+    }
+
+    LayoutContext changes(context);
+    for (std::size_t index = 0; index < relayoutRoots.size(); ++index) {
+        Component* node = nodes.find(relayoutRoots[index]);
+        if (node == nullptr) {
+            continue;
+        }
+
+        node->relayoutListed = false;
+        if (node->layoutCache.needsArrange()) {
+            relayout(changes, *node);
+        }
+    }
+
+    relayoutRoots.clear();
+}
+
+void Gui::placeRoot(LayoutContext& layout, const math::Rect& area) {
+    Context& context = layout.getContext();
     const bool writing = root->pushWriting(context);
-    const math::Vec2 size = root->measure(context, width);
+    const math::Rect placed = root->getCommon().anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measure(layout, Constraints::forWidth(area.width)), area);
+    root->arrange(layout, placed);
+    if (writing) {
+        context.popWriting();
+    }
+}
+
+// A root under a node that lays out too waits for that node, whose arrange reaches it, and a root that never had a place waits for its parent to give it one.
+void Gui::relayout(LayoutContext& layout, Component& node) {
+    if (node.parent == nullptr) {
+        ++layout.getStats().roots.change;
+        placeRoot(layout, laidOut->area);
+        return;
+    }
+
+    const std::optional<math::Rect> rect = node.layoutCache.getArranged();
+    if (!rect) {
+        return;
+    }
+
+    ancestors.clear();
+    for (Component* above = node.parent; above != nullptr; above = above->parent) {
+        if (above->layoutCache.needsArrange()) {
+            return;
+        }
+
+        ancestors.push_back({.node = above});
+    }
+
+    Context& context = layout.getContext();
+    for (Ancestor& ancestor : ancestors | std::views::reverse) {
+        ancestor.writing = ancestor.node->pushWriting(context);
+        ancestor.styled = ancestor.node->pushStyle(context, false);
+    }
+
+    ++layout.getStats().roots.change;
+    node.arrange(layout, *rect);
+
+    for (const Ancestor& ancestor : ancestors) {
+        if (ancestor.styled) {
+            context.popStyle();
+        }
+
+        if (ancestor.writing) {
+            context.popWriting();
+        }
+    }
+}
+
+void Gui::forgetRelayoutRoots() noexcept {
+    for (const NodeHandle handle : relayoutRoots) {
+        if (Component* node = nodes.find(handle)) {
+            node->relayoutListed = false;
+        }
+    }
+
+    relayoutRoots.clear();
+}
+
+math::Vec2 Gui::measure(Context& context, float width) {
+    LayoutContext layout(context);
+    const bool writing = root->pushWriting(context);
+    const math::Vec2 size = root->measure(layout, Constraints::forWidth(width));
     if (writing) {
         context.popWriting();
     }

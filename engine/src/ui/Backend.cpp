@@ -976,7 +976,7 @@ void Backend::beginGuiPointer(const void* gui) {
 
 void Backend::endGuiPointer() {
     ImGuiContext& state = *imguiContext;
-    if (aliveBefore == 0 && state.ActiveIdIsAlive != 0) {
+    if (aliveBefore == 0 && state.ActiveIdIsAlive != 0 && pressingGui == nullptr) {
         pressingGui = drawingGui;
     }
 
@@ -985,6 +985,42 @@ void Backend::endGuiPointer() {
     }
 
     drawingGui = nullptr;
+}
+
+// The press that an item of a layer starts belongs to the layer, which keeps it, and the GUI around the layer takes the pointer back where it was once the layer ends.
+void Backend::beginPointerLayer(const void* layer) {
+    ImGuiContext& state = *imguiContext;
+    PointerLayer& saved = pointerLayers.emplace_back(PointerLayer{.outer = drawingGui, .hovered = state.HoveredWindow, .aliveBefore = aliveBefore, .active = drawingGui != nullptr});
+    if (!saved.active) {
+        return;
+    }
+
+    drawingGui = layer;
+    aliveBefore = state.ActiveIdIsAlive;
+    if (pointerOwner) {
+        state.HoveredWindow = layer == pointerOwner->gui ? ImGui::FindWindowByID(pointerOwner->window) : nullptr;
+    }
+}
+
+void Backend::endPointerLayer() {
+    if (pointerLayers.empty()) {
+        return;
+    }
+
+    const PointerLayer saved = pointerLayers.back();
+    pointerLayers.pop_back();
+    if (!saved.active) {
+        return;
+    }
+
+    ImGuiContext& state = *imguiContext;
+    if (aliveBefore == 0 && state.ActiveIdIsAlive != 0 && pressingGui == nullptr) {
+        pressingGui = drawingGui;
+    }
+
+    state.HoveredWindow = saved.hovered;
+    drawingGui = saved.outer;
+    aliveBefore = saved.aliveBefore;
 }
 
 void Backend::takePointer(const math::Rect& area) {

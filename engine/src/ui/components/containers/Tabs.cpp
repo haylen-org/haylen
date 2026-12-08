@@ -7,6 +7,7 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -16,7 +17,7 @@ namespace haylen::ui {
 void Tabs::describe(KindBuilder<Tabs>& builder) {
     builder.name("Tabs").parts({"tab", "indicator"}).event<Selected>();
     builder.custom<&Tabs::readItems, &Tabs::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
-    builder.property<&Tabs::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
+    builder.property<&Tabs::selected>("selected", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
 
 void Tabs::readItems(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -27,7 +28,8 @@ core::Json Tabs::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-math::Vec2 Tabs::measureContent(Context& context, float availableWidth) {
+math::Vec2 Tabs::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     float strip = 0.0F;
     for (const ChoiceItem& item : items) {
         strip += getTabWidth(context, item);
@@ -35,13 +37,27 @@ math::Vec2 Tabs::measureContent(Context& context, float availableWidth) {
 
     math::Vec2 content;
     if (Component* child = getSelectedChild()) {
-        content = child->measure(context, availableWidth);
+        content = child->measure(layout, Constraints::forWidth(constraints.getAvailableWidth()));
     }
 
     return {std::max(strip, content.x), context.getMetric(Theme::Metric::ControlHeight) + context.getMetric(Theme::Metric::ItemSpacing) + content.y};
 }
 
+// The child of the selected tab lies under the strip of tabs.
+void Tabs::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    Component* child = getSelectedChild();
+    if (child == nullptr) {
+        return;
+    }
+
+    Context& context = layout.getContext();
+    const float top = bounds.y + context.getMetric(Theme::Metric::ControlHeight) + context.getMetric(Theme::Metric::ItemSpacing);
+    child->arrange(layout, {bounds.x, top, bounds.width, std::max(0.0F, bounds.getBottom() - top)});
+}
+
+// The child that the layout placed draws under the strip, and a tab that the person picks shows its child once the layout places it in the next frame.
 void Tabs::render(Context& context, const math::Rect& bounds) {
+    Component* placed = getSelectedChild();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     float x = bounds.x;
     const int chosen = getSelectedIndex();
@@ -75,14 +91,14 @@ void Tabs::render(Context& context, const math::Rect& bounds) {
 
         if (state.clicked && !current) {
             selected = item.id;
+            invalidateLayout();
             context.playSound(Theme::Sound::Press);
             context.emit(*this, Selected{.item = item.id});
         }
     }
 
-    if (Component* child = getSelectedChild()) {
-        const float top = bounds.y + height + context.getMetric(Theme::Metric::ItemSpacing);
-        child->draw(context, {bounds.x, top, bounds.width, std::max(0.0F, bounds.getBottom() - top)});
+    if (placed != nullptr) {
+        placed->draw(context);
     }
 }
 
@@ -95,9 +111,15 @@ int Tabs::getSelectedIndex() const {
     return index >= 0 || items.empty() ? index : 0;
 }
 
+// A child outside the flow, such as an anchored one, lies where the node places it, so the tabs leave it alone.
 Component* Tabs::getSelectedChild() const {
     const int index = getSelectedIndex();
-    return index >= 0 && static_cast<std::size_t>(index) < getChildren().size() ? getChildren()[static_cast<std::size_t>(index)].get() : nullptr;
+    if (index < 0 || static_cast<std::size_t>(index) >= getChildren().size()) {
+        return nullptr;
+    }
+
+    Component* child = getChildren()[static_cast<std::size_t>(index)].get();
+    return child->isDetached() ? nullptr : child;
 }
 
 bool Tabs::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

@@ -8,6 +8,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/components/PopupList.hpp"
 
 namespace haylen::ui {
@@ -25,9 +26,26 @@ core::Json ContextMenu::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-math::Vec2 ContextMenu::measureContent(Context& context, float availableWidth) {
+// The menu takes the size and the baseline of its child, which fills it.
+math::Vec2 ContextMenu::measureContent(LayoutContext& layout, const Constraints& constraints) {
     auto visible = getLayoutChildren();
-    return visible.empty() ? math::Vec2{} : visible.front()->measure(context, availableWidth);
+    if (visible.empty()) {
+        return {};
+    }
+
+    Component& child = *visible.front();
+    const math::Vec2 size = child.measure(layout, Constraints::forWidth(constraints.getAvailableWidth()));
+    if (child.getBaseline()) {
+        reportBaseline(*child.getBaseline());
+    }
+
+    return size;
+}
+
+void ContextMenu::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    if (auto visible = getLayoutChildren(); !visible.empty()) {
+        visible.front()->arrange(layout, bounds);
+    }
 }
 
 void ContextMenu::command(Context& context, std::string_view name, const core::Json& arguments) {
@@ -44,9 +62,7 @@ void ContextMenu::command(Context& context, std::string_view name, const core::J
 }
 
 void ContextMenu::render(Context& context, const math::Rect& bounds) {
-    if (auto visible = getLayoutChildren(); !visible.empty()) {
-        visible.front()->draw(context, bounds);
-    }
+    drawChildren(context);
 
     if (const std::optional<math::Vec2> opening = findOpening(context, bounds)) {
         ImGui::OpenPopup("##context");

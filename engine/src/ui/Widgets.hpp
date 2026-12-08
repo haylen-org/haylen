@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -11,11 +12,12 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/ui/Alignment.hpp"
-#include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusDirection.hpp"
 #include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/IconColor.hpp"
 
 namespace haylen::ui {
@@ -115,17 +117,24 @@ class Widgets final {
     static void focusItem(Context& context);
 
     // A label wider than the room the width leaves wraps onto more lines, and the button grows taller to hold them.
-    [[nodiscard]] static math::Vec2 measureButton(Context& context, std::string_view label, bool hasIcon, ButtonVariant variant, const ButtonContent& content, float availableWidth = Component::CommonProperties::kUnbounded);
+    [[nodiscard]] static math::Vec2 measureButton(Context& context, std::string_view label, bool hasIcon, ButtonVariant variant, const ButtonContent& content, float availableWidth = Constraints::kUnbounded);
+
+    // Returns the distance from the top of a button of the size to the baseline of the first line of its label where `button` draws it, or nothing for a button without a label.
+    [[nodiscard]] static std::optional<float> getButtonBaseline(Context& context, math::Vec2 size, std::string_view label, bool hasIcon, ButtonVariant variant, const ButtonContent& content);
 
     // Draws a button with its label and icon, which takes the icon color when it sets one and otherwise the color of the label in toolbar and icon buttons and its own colors in the others.
     [[nodiscard]] static bool button(Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, bool checked, const IconColor& iconColor, const ButtonContent& content);
 
     // Check boxes, radio buttons and toggles take at least the height of a control, so their rows are touch targets as large as buttons, and a label wider than the room the width leaves wraps onto more lines, like a label.
-    [[nodiscard]] static math::Vec2 measureChoice(Context& context, std::string_view label, float availableWidth = Component::CommonProperties::kUnbounded);
+    [[nodiscard]] static math::Vec2 measureChoice(Context& context, std::string_view label, float availableWidth = Constraints::kUnbounded);
+
+    // Returns the distance from the top of a check box, a radio button or a toggle of the size to the baseline of the first line of its label, or nothing for one without a label.
+    [[nodiscard]] static std::optional<float> getChoiceBaseline(Context& context, math::Vec2 size, std::string_view label);
+    [[nodiscard]] static std::optional<float> getToggleBaseline(Context& context, math::Vec2 size, std::string_view label);
     static bool checkbox(Context& context, const math::Rect& bounds, bool& value, std::string_view label);
     static bool radio(Context& context, const math::Rect& bounds, bool selected, std::string_view label, std::string_view idLabel);
 
-    [[nodiscard]] static math::Vec2 measureToggle(Context& context, std::string_view label, float availableWidth = Component::CommonProperties::kUnbounded);
+    [[nodiscard]] static math::Vec2 measureToggle(Context& context, std::string_view label, float availableWidth = Constraints::kUnbounded);
     static bool toggle(Context& context, const math::Rect& bounds, bool& value, std::string_view label);
 
     static bool slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step);
@@ -158,6 +167,18 @@ class Widgets final {
     // Returns the step a horizontal direction the player pressed takes along a control that grows toward the end of the UI: one forward when it points toward the end and one back otherwise.
     [[nodiscard]] static int getStep(const Context& context, FocusDirection direction) noexcept;
 
+    // Returns the ascent of the face of a font role, the distance from the top of a line of the role to its baseline.
+    [[nodiscard]] static float getAscent(Context& context, Theme::Font font);
+
+    // Returns the distance from the top of a laid out text to the baseline of its first line, which is the ascent of the font of the role for a text without lines.
+    [[nodiscard]] static float getFirstBaseline(Context& context, Theme::Font font, const text::Layout& laid);
+
+    // Returns the distance from the top of a paragraph that `Typography::drawParagraph` draws at the wrap width to the baseline of its first line.
+    [[nodiscard]] static float getParagraphBaseline(Context& context, Theme::Font font, std::string_view label, float wrapWidth = -1.0F);
+
+    // Returns the distance from the top of a box of the height to the baseline of a line of the font role that `Typography::drawAligned` centers in it, which follows the font and not the text, so a text that changes keeps its baseline.
+    [[nodiscard]] static float getAlignedBaseline(Context& context, Theme::Font font, float height);
+
     // Paints overlay on top of base the way a translucent layer would, such as the hover color of the theme over the fill of a control.
     [[nodiscard]] static math::Color mix(math::Color base, math::Color overlay) noexcept;
 
@@ -168,6 +189,14 @@ class Widgets final {
         Theme::Surface pressed;
     };
 
+    // Where the icon and the label of a button lie before the direction of the UI mirrors them, whether the label wraps and whether it shows.
+    struct ButtonParts {
+        math::Rect icon;
+        math::Rect label;
+        bool wrapped = false;
+        bool labelShown = false;
+    };
+
     [[nodiscard]] static SurfaceSet getSurfaces(ButtonVariant variant) noexcept;
 
     // A theme may leave out the hover or pressed image of a surface, and then the normal image stands in for it.
@@ -176,11 +205,16 @@ class Widgets final {
     // Measures the label of a choice beside a mark of the width, wrapped in the room the available width leaves, and the height of the row that holds them.
     [[nodiscard]] static math::Vec2 measureChoiceRow(Context& context, std::string_view label, float mark, float markHeight, float availableWidth);
 
-    // Draws the label of a choice in the bounds of its row beside a mark of the width, wrapped and centered across the height of the row.
+    // Returns where the label of a choice lies in the bounds of its row beside a mark of the width, wrapped and centered across the height of the row, before the direction of the UI mirrors it.
+    [[nodiscard]] static math::Rect placeChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label);
     static void drawChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label);
+    [[nodiscard]] static std::optional<float> getChoiceRowBaseline(Context& context, math::Vec2 size, float mark, std::string_view label);
 
     // Returns the room content keeps from each edge of a button whose surface leaves the inner width free.
     [[nodiscard]] static float getContentEdge(Context& context, float innerWidth, float contentWidth);
+
+    // Returns where the icon of the size and the label of a button lie inside the space its surface leaves free.
+    [[nodiscard]] static ButtonParts placeButtonContent(Context& context, const math::Rect& inner, std::string_view label, float iconSize, const ButtonContent& content);
 
     // Draws the icon and the label of a button inside the space its surface leaves free.
     static void drawButtonContent(Context& context, const math::Rect& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content);

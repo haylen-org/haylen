@@ -184,7 +184,7 @@ TEST_F(GuiTest, ReadsPropertyValuesStrictly) {
 
     const auto invalid = [&](const std::string& json) { return captureError([&] { (void)gui(json); }); };
     EXPECT_NE(invalid(R"({"kind": "label", "width": -3})").find("The property \"width\" of a \"label\" must be a non-negative number or \"auto\"."), std::string::npos);
-    EXPECT_NE(invalid(R"({"kind": "label", "align": "middle"})").find("The property \"align\" of a \"label\" must be \"start\", \"center\", \"end\" or \"stretch\"."), std::string::npos);
+    EXPECT_NE(invalid(R"({"kind": "label", "align": "middle"})").find("The property \"align\" of a \"label\" must be \"start\", \"center\", \"end\", \"stretch\" or \"baseline\"."), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "visible": "yes"})").find("The property \"visible\" of a \"label\" must be \"true\" or \"false\"."), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "color": "purple"})").find("must name a theme color"), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "outline": "dark"})").find("must be a color"), std::string::npos);

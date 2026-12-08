@@ -10,6 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/containers/Linear.hpp"
 
 namespace haylen::ui {
@@ -51,7 +52,8 @@ class Window final : public Linear {
 
     void completeProperties(const PropertyReader& reader) override;
     [[nodiscard]] math::Insets getPadding(Context& context) const override;
-    [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect&) override;
     void render(Context& context, const math::Rect&) override;
 
   private:
@@ -61,7 +63,7 @@ class Window final : public Linear {
     // The ImGui window takes a name of a fixed size, which the 32 bit id of the node fits.
     static constexpr std::size_t kNameSize = 24;
 
-    [[nodiscard]] math::Vec2 getSize(Context& context);
+    [[nodiscard]] math::Vec2 getSize(LayoutContext& layout);
     void drawTitle(Context& context, const math::Rect& bar);
     void close(Context& context);
 
@@ -74,6 +76,9 @@ class Window final : public Linear {
     std::optional<math::Vec2> position;
     std::optional<math::Vec2> designPosition;
     bool dragging = false;
+
+    // Whether a forced pass of the layout reached the window since it last laid its children out, which it does while it renders.
+    bool forcedLayout = false;
 };
 
 } // namespace haylen::ui

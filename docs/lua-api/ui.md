@@ -109,7 +109,7 @@ A column places its children from top to bottom, and it holds any number of them
 | `gap` | number from 0 to 10000 | theme `itemSpacing` | The space between children. |
 | `padding` | insets | `0` | The space between the edges and the children. |
 | `justify` | string | `'start'` | Where the free space goes. The values `'start'`, `'center'` and `'end'` keep the children together at that place. The value `'spaceBetween'` puts the space between the children, `'spaceAround'` gives every child an equal share on both sides, and `'spaceEvenly'` makes every space equal, the ends included. Children start at the nearest whole unit. |
-| `alignItems` | string | none | The `align` of every child that sets none: `'start'`, `'center'`, `'end'` or `'stretch'`. Without it, each kind keeps its own default. |
+| `alignItems` | string | none | The `align` of every child that sets none: `'start'`, `'center'`, `'end'`, `'stretch'` or `'baseline'`, which lines up text in a row and works as `'start'` elsewhere. Without it, each kind keeps its own default. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -127,6 +127,8 @@ ui.mount(ui.column{
 ### ui.row(properties)
 
 A row places its children from left to right, or from right to left in a [right-to-left](#right-to-left-interfaces) node. It takes the properties of `column`. Children with `grow` share the width that the others leave, so wide content never pushes the row past its bounds. Each child sits across the height by its `align`, which is `'center'` by default in a row.
+
+With `align = 'baseline'`, or `alignItems = 'baseline'` on the row, the children line up by the first line of their text. The kinds that show text, such as labels, buttons, text fields, check boxes and badges, report where that line sits, and a column reports the line of its first child. A child without text puts its bottom edge on the line. A row that wraps lines up the children of each line on their own.
 
 With `wrap = true`, the row breaks its children into lines. Each line takes as many children as fit. A child that grows counts at its `minWidth`, and every other child at its natural width. A child wider than the row takes a line of its own. Every line is at least as tall as its tallest child. A line places its children by `justify` and shares its free width among its children that grow. So a child that grows moves to a new line only when its `minWidth` does not fit. The lines share the height the row has beyond their own, so children with `align = 'stretch'` fill it. Lines taller than the row are cut at its edges.
 
@@ -180,7 +182,7 @@ ui.mount(ui.grid{minColumnWidth = 240, columns = 6, children = {ui.card{ui.label
 
 ### ui.stack(properties)
 
-A stack draws its children on top of each other, and later children draw above earlier ones. It holds any number of children. Each child sits by its own `align` in both directions, or by the `alignItems` of the stack when it sets none. The value `'stretch'` fills the whole stack within the size bounds of the child.
+A stack draws its children on top of each other, and later children draw above earlier ones unless their [`zIndex`](#common-properties) orders them otherwise. It holds any number of children. Each child sits by its own `align` in both directions, or by the `alignItems` of the stack when it sets none. The value `'stretch'` fills the whole stack within the size bounds of the child.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -234,7 +236,7 @@ ui.mount(ui.scroll{axis = 'horizontal', snap = true, width = 1200, height = 240,
 
 ### ui.card(properties)
 
-A card is a column on a raised surface with a border. The theme `card` surface draws it when the theme has one. It takes the properties of `column`, and `glass = true` draws it on glass instead, as [glass surfaces](#glass-surfaces) describes. When its `padding` is zero, the theme `panelPadding` metric pads the content. The `padding` of a theme surface image always adds on top, so content clears thick frame borders. A card keeps the pointer from reaching the app behind it. It cuts its children at its edges, so tall content never draws over what lies around it. Put content that may run long in a `scroll`, so the player can reach all of it.
+A card is a column on a raised surface with a border. The theme `card` surface draws it when the theme has one. It takes the properties of `column`, and `glass = true` draws it on glass instead, as [glass surfaces](#glass-surfaces) describes. When its `padding` is zero, the theme `panelPadding` metric pads the content. The `padding` of a theme surface image always adds on top, so content clears thick frame borders. A card keeps the pointer from reaching the app behind it. It cuts the children of its flow at its edges, so tall content never draws over what lies around it, while an [absolute](#absolute-position) child, such as a badge, may hang over its corner. Put content that may run long in a `scroll`, so the player can reach all of it.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1755,10 +1757,14 @@ Every kind takes these properties. A hidden node takes no room.
 | `maxWidth` | number | unbounded | The largest width. |
 | `minHeight` | number | `0` | The smallest height. |
 | `maxHeight` | number | unbounded | The largest height. |
-| `align` | string | depends on the kind | The value `'start'`, `'center'`, `'end'` or `'stretch'`. A column places the node across its width with it, a row across its height, and a grid inside its cell. A stack or the GUI root places it in both directions. Without `align`, rows center their children. Everywhere else, these kinds use `'start'`: labels, buttons, image buttons, menu buttons, chips, check boxes, toggles, radio groups, badges, status indicators, circular progress indicators, icons, images, avatars, rich text and touch controls. The busy indicator and the dialog use `'center'`, and every other kind stretches. |
+| `align` | string | depends on the kind | The value `'start'`, `'center'`, `'end'`, `'stretch'` or `'baseline'`. The value `'baseline'` lines up the first line of text of the node with that of its neighbors in a row, as [row](#uirowproperties) describes, and works as `'start'` elsewhere. A column places the node across its width with it, a row across its height, and a grid inside its cell. A stack or the GUI root places it in both directions. Without `align`, rows center their children. Everywhere else, these kinds use `'start'`: labels, buttons, image buttons, menu buttons, chips, check boxes, toggles, radio groups, badges, status indicators, circular progress indicators, icons, images, avatars, rich text and touch controls. The busy indicator and the dialog use `'center'`, and every other kind stretches. |
 | `anchor` | string | none | Takes the node out of the layout of its parent and places it against the safe area, the screen or its parent, as [anchors](#anchors) describes. The value `'none'` puts it back in the layout. |
 | `anchorTo` | string | `'safe'` | The area an anchored node is placed in: `'safe'`, `'screen'` or `'parent'`. The value `'parent'` is the bounds of the parent, which for the root of a GUI is the area of the GUI. |
-| `margin` | insets | `0` | The space around the node. Its parent places it that far from the nodes and edges around it, and an anchored node keeps that distance from the edges of its area. |
+| `margin` | insets | `0` | The space around the node. Its parent places it that far from the nodes and edges around it, and an anchored node keeps that distance from the edges of its area. It takes the [sides](#sides) by name, such as `{start = 16}`. |
+| `position` | string | `'relative'` | The value `'absolute'` takes the node out of the flow of its parent and places it at its `inset`, as [absolute position](#absolute-position) describes. |
+| `inset` | sides | none | The distances of an absolute node from the edges of its parent, such as `{top = 8, ['end'] = 8}`. It takes the [sides](#sides) of a margin, negative ones too. |
+| `zIndex` | integer from -1000000 to 1000000 | `0` | The order of the node among its siblings. A higher one draws above the others and takes the pointer first where they overlap, and siblings with the same one keep the order of the tree. |
+| `overflow` | string | `'visible'` | The value `'clip'` cuts what the node and its children draw at the edges of the node. The value `'visible'` lets them draw past them. |
 | `aspectRatio` | number from 0.01 to 100 | none | The width divided by the height, which the node keeps, such as `16 / 9` for a video frame. Its height follows its width, and its width follows a fixed `height`. Without a fixed size, it takes the whole width it is offered. A place of another shape shrinks around its center to the ratio. |
 | `focusable` | boolean | `true` | The value `false` keeps the controls of the node, and of every node inside it, out of keyboard, gamepad and remote navigation. A click then presses them without moving the focus there, which suits HUD buttons that share keys with gameplay. |
 | `autofocus` | boolean | `false` | Gives the node the focus when it appears, such as when its GUI mounts or its dialog opens. It does nothing when the focus is already on a control of the same GUI and window. |
@@ -1787,6 +1793,53 @@ ui.mount(ui.row{
     ui.image{image = 'ui/preview.png', aspectRatio = 16 / 9, width = 320, margin = {0, 16}},
     ui.button{text = 'Buy', enabled = false, minWidth = 200},
 })
+```
+
+### Sides
+
+The `padding` of a container, the `margin` of every node and the `inset` of an absolute node take their sides in one of these forms:
+
+- One number for every side, such as `16`.
+- Two numbers, `{vertical, horizontal}`, or four numbers, `{top, right, bottom, left}`.
+- A table of the sides it sets, with the keys `top`, `bottom`, `left`, `right`, `start`, `end`, `horizontal` and `vertical`, in any order. A side of its own wins over the axis that holds it. A side that the table leaves out is `0` in a padding or a margin, and free in an inset.
+
+The sides `start` and `end` follow the direction of the node, so `start` is the left side in a left-to-right node and the right side in a [right-to-left](#right-to-left-interfaces) one. The sides `left` and `right` never move. Lua needs `['end']` as a key, since `end` is a word of the language.
+
+A padding or a margin with a negative side raises `The property "<key>" of a "<kind>" must be one, two or four non-negative numbers, or an object of sides such as "top" and "start".`, and an inset that is not made of numbers raises the same without `non-negative`. A table with another key raises `The property "<key>" of a "<kind>" has no side "<side>", and takes "top", "bottom", "left", "right", "start", "end", "horizontal" and "vertical".`, a side that is not a number raises `The property "<key>" of a "<kind>" must hold a non-negative number for each side.`, or `must hold a number for each side.` for an inset, and a table with both kinds of horizontal sides raises `The property "<key>" of a "<kind>" takes either "left" and "right" or "start" and "end", never both.`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    padding = {vertical = 24, start = 48, ['end'] = 24},
+    ui.label{text = 'Inventory', font = 'heading', margin = {bottom = 12}},
+    ui.label{text = 'Wood 12', margin = {start = 16}},
+})
+```
+
+### Absolute position
+
+A node with `position = 'absolute'` takes no room in the flow of its parent, and the other children lay out as if it were not there. It lies over its parent at the distances of its `inset` from the outer edges of the parent, which the padding of the parent does not move:
+
+- A node with one side of an axis set, such as `top`, keeps that distance from that edge, at the size it measures.
+- A node with both sides of an axis set stretches between them, unless its `width` or `height` fixes its size.
+- A node with no side of an axis sits at the start of it, the top or the start edge.
+
+A negative side places the node past the edge, such as a badge that hangs over a corner. An absolute node draws over the children in the flow of its parent, and the nodes out of the flow draw among themselves by their `zIndex`. Set `overflow = 'clip'` on the parent to cut what lies past its edges. An absolute node lies over its parent, while an [anchored](#anchors) node can lie over the safe area or the screen.
+
+A `position` other than `'relative'` or `'absolute'` raises `The property "position" of a "<kind>" must be "relative" or "absolute".`, an `overflow` other than `'visible'` or `'clip'` raises `The property "overflow" of a "<kind>" must be "visible" or "clip".`, and a `zIndex` out of range raises `The property "zIndex" of a "<kind>" must be from -1000000 to 1000000.`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.stack{width = 480, height = 280,
+    ui.card{id = 'map', align = 'stretch', ui.label{text = 'Map'},
+        ui.badge{text = '3', tone = 'danger', position = 'absolute', inset = {top = -10, ['end'] = -10}},
+    },
+    ui.card{id = 'quests', width = 240, height = 160, align = 'end', ui.label{text = 'Quests'}},
+})
+
+gui:set('map', {zIndex = 1})
 ```
 
 ### Anchors
@@ -1944,7 +1997,7 @@ The direction of the layout is separate from the direction of each text. The cal
 - Steppers and carousels swap their ends, so the arrow that points left moves forward. The closed arrows of trees and accordions point left, and the arrow of a combo stands at its left. Menus, combo lists and context menus open from the right edge of their button.
 - Text fields line their text up on the right. In every direction, the caret stands on the side of the letter it follows, and the left and right arrow keys move it the way they point on screen. A selection across a change of direction covers every run it spans.
 
-Some things never mirror. Anchors, `padding` given as four sides and the properties `focusLeft` and `focusRight` name fixed sides. Images and icons draw as they are. A node with `direction = 'leftToRight'` inside a right-to-left UI keeps its own direction, for a phone number, a code or a game board.
+Some things never mirror. Anchors, sides given as numbers or as `left` and `right`, and the properties `focusLeft` and `focusRight` name fixed sides, while the sides `start` and `end` of a padding, a margin or an inset follow the direction, as [sides](#sides) describes. Images and icons draw as they are. A node with `direction = 'leftToRight'` inside a right-to-left UI keeps its own direction, for a phone number, a code or a game board.
 
 ```lua
 local ui = require('haylen.ui')
@@ -3686,7 +3739,8 @@ The tables of properties name these types.
 | color | A string `'#RRGGBB'` or `'#AARRGGBB'`, such as `'#FF2E7D32'`. |
 | theme color | The name of a [theme color role](#theme-colors), such as `'accent'` or `'textMuted'`. |
 | length | A non-negative number, or `'auto'` to let the content decide. |
-| insets | One number for every side, `{vertical, horizontal}`, or `{top, right, bottom, left}`. Every value is non-negative. |
+| insets | One number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of the [sides](#sides) it sets, such as `{top = 8, start = 16}`. Every value is non-negative. |
+| sides | The forms of insets, where a side may be negative and a side that is not set stays free. |
 | image | A path relative to the package `content/` folder, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. |
 | tone | `'neutral'`, `'accent'`, `'success'`, `'warning'`, `'danger'` or `'information'`. |
 | variant | `'default'`, `'primary'`, `'destructive'`, `'toolbar'`, `'icon'` or `'link'`, as [button](#uibuttonproperties) describes. |
@@ -3699,8 +3753,8 @@ A value of the wrong type raises an error that names the key and the kind, such 
 - `must be "true" or "false".`, `must be a string.`, `must be a number.` and `must be a whole number.`
 - `must be at least <minimum>.` and `must be from <minimum> to <maximum>.`
 - `must be a color such as "#FF2E7D32".` and `must name a theme color such as "accent" or "textMuted".`
-- `must be <names>.` for a name outside its list, such as `must be "start", "center", "end" or "stretch".`
-- `must be a non-negative number or "auto".` and `must be one, two or four non-negative numbers.`
+- `must be <names>.` for a name outside its list, such as `must be "start", "center", "end", "stretch" or "baseline".`
+- `must be a non-negative number or "auto".` and `must be one, two or four non-negative numbers, or an object of sides such as "top" and "start".`
 - `must be text, a number or a translation such as "{key = 'menu.play'}".`
 
 ### Items

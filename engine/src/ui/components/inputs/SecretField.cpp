@@ -10,7 +10,7 @@ void SecretField::describe(KindBuilder<SecretField>& builder) {
 }
 
 void SecretField::render(Context& context, const math::Rect& bounds) {
-    drawEntry(context, bounds, platform::TextInput::Keyboard::Password);
+    drawEntry(context, bounds);
 }
 
 } // namespace haylen::ui

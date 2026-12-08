@@ -58,6 +58,9 @@ class TextEditor final {
 
     static Result draw(Context& context, const math::Rect& bounds, std::string& value, const Options& options);
 
+    // Returns the distance from the top of an editor of the size to the baseline of its first line, which follows the font and not the text, so the baseline stays while the person types.
+    [[nodiscard]] static float getBaseline(Context& context, math::Vec2 size, const Options& options);
+
     // Writes the text a password shows, one bullet per character, into `bullets` and returns it.
     [[nodiscard]] static std::string_view writeBullets(std::string_view value, std::string& bullets);
     [[nodiscard]] static TextFieldLayout layOut(Context& context, std::string_view shown, const text::Style& style);
@@ -104,6 +107,7 @@ class TextEditor final {
     static constexpr std::string_view kBullet = "\xE2\x80\xA2";
 
     [[nodiscard]] static Geometry place(Context& context, const math::Rect& bounds, Theme::Surface surface, const Options& options, bool multiline, bool barShown);
+    [[nodiscard]] static text::Style getTextStyle(Context& context, const Geometry& geometry, bool multiline);
     [[nodiscard]] static Input edit(Context& context, std::string& value, const Options& options, const Geometry& geometry, Editing& editing, ImGuiID id, bool focused);
 
     // Returns the scroll of the text in this frame, from the wheel, a finger, the caret of a focused field and the scroll bar.
@@ -118,6 +122,9 @@ class TextEditor final {
 
     // Returns the top-left of the text block in the area, in its middle while a centered line fits it and otherwise aligned where its direction starts, and moved by the scroll.
     [[nodiscard]] static math::Vec2 getOrigin(const text::Layout& laid, const math::Rect& area, math::Vec2 scroll, bool rightToLeft, bool multiline, bool centered);
+
+    // Returns the top of a text block of the height in the area before it scrolls: the top of the area for many lines, and the middle of it for one line.
+    [[nodiscard]] static float getTop(float height, const math::Rect& area, bool multiline) noexcept;
     [[nodiscard]] static bool isCentered(math::Vec2 size, const math::Rect& area, bool multiline, bool centered) noexcept;
 
     // Returns the code point that a byte offset of the text stands at.

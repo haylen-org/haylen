@@ -9,6 +9,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -23,7 +24,7 @@ class BusyIndicator final : public Component {
         return Alignment::Center;
     }
 
-    [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

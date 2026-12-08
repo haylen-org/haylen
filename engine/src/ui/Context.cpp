@@ -53,6 +53,16 @@ template <typename Value, typename FromStyle, typename FromTheme> Value Context:
 }
 
 // A node that draws also pushes the opacity of disabled nodes into the ImGui style, which ImGui draws with.
+void Context::noticeScreen(math::Vec2 density, float pointsPerUnit) noexcept {
+    if (density == screenDensity && pointsPerUnit == screenPointsPerUnit) {
+        return;
+    }
+
+    screenDensity = density;
+    screenPointsPerUnit = pointsPerUnit;
+    changeLayoutEnvironment();
+}
+
 void Context::pushStyle(std::string_view themeName, const Style* style, bool drawing) {
     const Theme* theme = nullptr;
     if (!themeName.empty()) {
@@ -373,6 +383,9 @@ void Context::beginFrame(double now, float delta) noexcept {
     reshapes.clear();
     enclosures.clear();
     layers.resize(1);
+    translations.resize(1);
+    lastLayoutStats = layoutStats;
+    layoutStats = {};
     messages.beginFrame();
     time = now;
     deltaSeconds = delta;
@@ -406,6 +419,24 @@ void Context::blockPointer(const math::Rect& area) {
 
 void Context::takePointer(const math::Rect& area) {
     backend.takePointer(area);
+}
+
+void Context::beginPointerLayer(const void* layer) {
+    backend.beginPointerLayer(layer);
+}
+
+void Context::endPointerLayer() {
+    backend.endPointerLayer();
+}
+
+void Context::pushTranslation(math::Vec2 offset) {
+    translations.push_back(translations.back() + offset);
+}
+
+void Context::popTranslation() {
+    if (translations.size() > 1) {
+        translations.pop_back();
+    }
 }
 
 void Context::addTouchControl(const math::Rect& area) {
@@ -517,7 +548,13 @@ void Context::popClip() {
 
 // Nodes drawn in a new frame start from the writing of the whole UI, even when a failed script left some pushed.
 void Context::setBaseWriting(text::Direction direction, std::string language) {
-    writings.assign(1, {.direction = direction == text::Direction::RightToLeft ? direction : text::Direction::LeftToRight, .language = std::move(language)});
+    const text::Direction resolved = direction == text::Direction::RightToLeft ? direction : text::Direction::LeftToRight;
+    const Writing& base = writings.front();
+    if (base.direction != resolved || base.language != language) {
+        changeLayoutEnvironment();
+    }
+
+    writings.assign(1, {.direction = resolved, .language = std::move(language)});
 }
 
 void Context::pushWriting(std::optional<text::Direction> direction, std::optional<std::string> language) {
@@ -547,9 +584,11 @@ math::Rect Context::mirror(const math::Rect& rect, const math::Rect& area) const
     return {area.x + area.getRight() - rect.getRight(), rect.y, rect.width, rect.height};
 }
 
+// Across a line, an alignment by baseline places a node at the start, since only the nodes of one row share a baseline.
 float Context::alignHorizontally(Alignment alignment, float start, float available, float size) const noexcept {
-    if (isRightToLeft() && (alignment == Alignment::Start || alignment == Alignment::End)) {
-        return Component::align(alignment == Alignment::Start ? Alignment::End : Alignment::Start, start, available, size);
+    const bool leading = alignment == Alignment::Start || alignment == Alignment::Baseline;
+    if (isRightToLeft() && (leading || alignment == Alignment::End)) {
+        return Component::align(leading ? Alignment::End : Alignment::Start, start, available, size);
     }
 
     return Component::align(alignment, start, available, size);

@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/TextEditor.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -39,9 +40,14 @@ void NumberField::completeProperties(const PropertyReader& reader) {
     }
 }
 
-math::Vec2 NumberField::measureContent(Context& context, float availableWidth) {
+math::Vec2 NumberField::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
-    return {std::min(availableWidth, height * 2.0F + 160.0F), height};
+    const math::Vec2 size{std::min(constraints.getAvailableWidth(), height * 2.0F + 160.0F), height};
+
+    // The editor between the buttons is as tall as the field, which is all that places its line.
+    reportBaseline(TextEditor::getBaseline(context, size, {}));
+    return size;
 }
 
 // The signs of the buttons are strokes of one weight, so the minus is as long and as thick as the bar of the plus, which the hyphen of a font is not.

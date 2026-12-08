@@ -11,6 +11,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -38,7 +39,7 @@ class ImageButton final : public Component {
         return true;
     }
 
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

@@ -179,6 +179,10 @@ class Backend final {
     void beginGuiPointer(const void* gui);
     void endGuiPointer();
 
+    // A node that lies over the nodes of its GUI draws as a layer inside the GUI, which takes the pointer over its areas from what its GUI drew under it, as a GUI drawn over others does. A layer outside the GUIs of the window of app GUIs changes nothing.
+    void beginPointerLayer(const void* layer);
+    void endPointerLayer();
+
     // Shows a cursor shape for this frame while the UI has the pointer, such as the cursor a node asks for, in place of the one ImGui chooses.
     void setCursor(platform::Window::Cursor value) noexcept {
         requestedCursor = value;
@@ -484,6 +488,15 @@ class Backend final {
     std::vector<PointerArea> pointerAreasPrevious;
     std::optional<PointerArea> pointerOwner;
     const void* drawingGui = nullptr;
+
+    // What a pointer layer hides of the GUI or the layer around it until it ends.
+    struct PointerLayer {
+        const void* outer = nullptr;
+        ImGuiWindow* hovered = nullptr;
+        ImGuiID aliveBefore = 0;
+        bool active = false;
+    };
+    std::vector<PointerLayer> pointerLayers;
     const void* pressingGui = nullptr;
     const void* pressingGuiPrevious = nullptr;
     ImGuiWindow* hoveredWindow = nullptr;

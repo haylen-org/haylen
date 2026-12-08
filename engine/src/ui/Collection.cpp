@@ -10,6 +10,7 @@
 #include <imgui_internal.h>
 
 #include "haylen/input/Input.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/CollectionCell.hpp"
 #include "haylen/ui/CollectionDiff.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Scrollbar.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/ScrollArbiter.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/Scroller.hpp"
@@ -568,19 +570,21 @@ float Collection::getGap(const Context& context) const {
 }
 
 float Collection::getPaddingStart() const noexcept {
+    const math::Insets insets = padding.resolve(rightToLeft);
     if (isVertical()) {
-        return padding.top;
+        return insets.top;
     }
 
-    return rightToLeft ? padding.right : padding.left;
+    return rightToLeft ? insets.right : insets.left;
 }
 
 float Collection::getPaddingEnd() const noexcept {
+    const math::Insets insets = padding.resolve(rightToLeft);
     if (isVertical()) {
-        return padding.bottom;
+        return insets.bottom;
     }
 
-    return rightToLeft ? padding.left : padding.right;
+    return rightToLeft ? insets.left : insets.right;
 }
 
 float Collection::getLaneReserve(const Context& context) const {
@@ -588,8 +592,9 @@ float Collection::getLaneReserve(const Context& context) const {
         return 0.0F;
     }
 
-    const float edge = isVertical() ? (context.isRightToLeft() ? padding.left : padding.right) : padding.bottom;
-    return Scrollbar::getReserve(context, edge);
+    const math::Insets insets = padding.resolve(context.isRightToLeft());
+    const float edge = isVertical() ? (context.isRightToLeft() ? insets.left : insets.right) : insets.bottom;
+    return Scrollbar::getReserve(context, edge, !isVertical());
 }
 
 float Collection::getMainLength() const noexcept {
@@ -656,12 +661,12 @@ void Collection::setEstimates(float fallback) {
 
 void Collection::ensureArranged() {
     if (layoutDirty || sizes->needsArrange()) {
-        arrange();
+        arrangeItems();
     }
 }
 
 // Grid cells that do not span the whole line take their length from the aspect ratio when it is set, so they need no measuring.
-void Collection::arrange() {
+void Collection::arrangeItems() {
     if (builtLayout != arrangement) {
         layout = arrangement == Arrangement::Grid ? std::unique_ptr<CollectionLayout>(std::make_unique<GridLayout>()) : std::make_unique<LinearLayout>();
         builtLayout = arrangement;
@@ -733,13 +738,14 @@ math::Rect Collection::getItemRect(std::size_t index) const {
     const auto main = static_cast<float>(getBase() + getPaddingStart() + sizes->getLineOffset(line) - scroller->getOffset());
     const float length = sizes->getLineLength(line);
     const CollectionLayout::Slot slot = layout->getSlot(index);
+    const math::Insets insets = padding.resolve(rightToLeft);
     if (isVertical()) {
-        const float cross = rightToLeft ? viewport.getRight() - padding.right - slot.crossStart - slot.crossLength : viewport.x + padding.left + slot.crossStart;
+        const float cross = rightToLeft ? viewport.getRight() - insets.right - slot.crossStart - slot.crossLength : viewport.x + insets.left + slot.crossStart;
         return {std::floor(cross), std::floor(viewport.y + main), slot.crossLength, length};
     }
 
     const float along = rightToLeft ? viewport.getRight() - main - length : viewport.x + main;
-    return {std::floor(along), std::floor(viewport.y + padding.top + slot.crossStart), length, slot.crossLength};
+    return {std::floor(along), std::floor(viewport.y + insets.top + slot.crossStart), length, slot.crossLength};
 }
 
 // The window holds the lines in view and one more line on each side, so the next item is always a real focus target, the lines around the focused item while it lies within a view of them, as it does while a scroll follows the focus, and the prefetch length ahead of the motion.
@@ -1021,16 +1027,16 @@ void Collection::runBinders() {
     binderQueue.clear();
 }
 
-// Every bound cell measures every frame, as every container measures its children, and a length that changed moves the lines after it.
-void Collection::measureCells(Context& context) {
+// Every bound cell measures every frame, which the layout cache of a cell answers until something in it changes, and a length that changed moves the lines after it.
+void Collection::measureCells(LayoutContext& cellLayout) {
     for (const std::shared_ptr<CollectionCell>& cell : cells) {
         const std::size_t index = cell->index;
         if (cell->waiting || sizes->isFixed(index)) {
             continue;
         }
 
-        const float available = isVertical() ? layout->getSlot(index).crossLength : CommonProperties::kUnbounded;
-        const math::Vec2 size = cell->root->measure(context, available);
+        const float available = isVertical() ? layout->getSlot(index).crossLength : Constraints::kUnbounded;
+        const math::Vec2 size = cell->root->measure(cellLayout, Constraints::forWidth(available));
         if (!isVertical()) {
             tallest = std::max(tallest, size.y);
         }
@@ -1082,23 +1088,48 @@ void Collection::prepare(Context& context) {
 }
 
 // A vertical collection is as long as its content, within its size bounds, and a horizontal one is as tall as the tallest cell it has measured, which never shrinks while it lives.
-math::Vec2 Collection::measureContent(Context& context, float availableWidth) {
-    const bool bounded = availableWidth < CommonProperties::kUnbounded;
+math::Vec2 Collection::measureContent(LayoutContext& layoutPass, const Constraints& constraints) {
+    Context& context = layoutPass.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
+    const bool bounded = availableWidth < Constraints::kUnbounded;
     auto placeholders = getLayoutChildren();
-    if (getCount() == 0 && !placeholders.empty()) {
-        return placeholders.front()->measure(context, availableWidth);
+    const bool showsPlaceholder = getCount() == 0 && !placeholders.empty();
+    if (!showsPlaceholder && isVertical() && bounded && types) {
+        updateGeometry(context, std::max(0.0F, availableWidth - padding.getHorizontal() - getLaneReserve(context)));
+    }
+
+    reportedLength = getContentLength();
+    reportedTallest = tallest;
+    if (showsPlaceholder) {
+        return placeholders.front()->measure(layoutPass, Constraints::forWidth(availableWidth));
     }
 
     if (isVertical()) {
-        if (bounded && types) {
-            updateGeometry(context, std::max(0.0F, availableWidth - padding.getHorizontal() - getLaneReserve(context)));
-        }
-
-        return {bounded ? availableWidth : 0.0F, static_cast<float>(getContentLength())};
+        return {bounded ? availableWidth : 0.0F, static_cast<float>(reportedLength)};
     }
 
     const float height = (tallest > 0.0F ? tallest : context.getMetric(Theme::Metric::ListRowHeight)) + padding.getVertical() + getLaneReserve(context);
-    return {static_cast<float>(getContentLength()), height};
+    return {static_cast<float>(reportedLength), height};
+}
+
+// The child that shows while the collection has no items fills it, and lies in place for the frame the last item leaves.
+void Collection::arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) {
+    auto placeholders = getLayoutChildren();
+    if (!placeholders.empty()) {
+        placeholders.front()->arrange(layoutPass, bounds);
+    }
+}
+
+// The cells learn their lengths only as the collection draws, so content of another length or a taller cell lays the collection out again from the next frame, when its size follows its content.
+void Collection::noteContentSize() {
+    const double length = getContentLength();
+    if (length == reportedLength && tallest == reportedTallest) {
+        return;
+    }
+
+    reportedLength = length;
+    reportedTallest = tallest;
+    invalidateLayout();
 }
 
 void Collection::render(Context& context, const math::Rect& bounds) {
@@ -1125,6 +1156,7 @@ void Collection::render(Context& context, const math::Rect& bounds) {
         Context::popClip();
         report(context);
         noticeHiddenCells(context);
+        noteContentSize();
         return;
     }
 
@@ -1145,10 +1177,12 @@ void Collection::render(Context& context, const math::Rect& bounds) {
     context.blockPointer(bounds);
     report(context);
     noticeHiddenCells(context);
+    noteContentSize();
 }
 
 // Cells measured for the first time move the lines after them, so the view holds the item it shows while the window settles. Cells that a jump left behind go to the pools first, so the new items reuse them.
 void Collection::bindWindow(Context& context) {
+    LayoutContext cellLayout(context);
     for (int pass = 0; pass < 2; ++pass) {
         holdView();
         const std::optional<std::size_t> sticky = findSticky();
@@ -1168,7 +1202,7 @@ void Collection::bindWindow(Context& context) {
             bindRange(lift->index, lift->index, false);
         }
 
-        measureCells(context);
+        measureCells(cellLayout);
         ensureArranged();
         restoreHold();
     }
@@ -1830,11 +1864,13 @@ void Collection::drawProxy(Context& context, bool focusDrawn, ImGuiID reveal) {
     }
 }
 
-// A cell draws through a reshape that fades it while its opacity is below one, the way a node fades with its transform.
+// Every rectangle of the collection is one of the screen, so a cell arranges at its rectangle less the translation the collection draws under, and it draws through a reshape that fades it while its opacity is below one, the way a node fades with its transform.
 void Collection::drawFaded(Context& context, CollectionCell& cell, const math::Rect& rect) {
     cell.placed = rect;
+    LayoutContext cellLayout(context);
+    cell.root->arrange(cellLayout, rect.translated(math::Vec2{} - context.getTranslation()));
     if (cell.opacity >= 1.0F) {
-        cell.root->draw(context, rect);
+        cell.root->draw(context);
         return;
     }
 
@@ -1843,7 +1879,7 @@ void Collection::drawFaded(Context& context, CollectionCell& cell, const math::R
     ImDrawList& list = *ImGui::GetWindowDrawList();
     const int firstVertex = list.VtxBuffer.Size;
     context.pushReshape(faded, rect.getCenter());
-    cell.root->draw(context, rect);
+    cell.root->draw(context);
     context.popReshape();
     Component::reshape(list, firstVertex, faded, rect.getCenter(), false);
 }
@@ -1868,7 +1904,7 @@ void Collection::drawLeaving(Context& context) {
 void Collection::drawEmpty(Context& context) {
     auto placeholders = getLayoutChildren();
     if (!placeholders.empty()) {
-        placeholders.front()->draw(context, viewport);
+        placeholders.front()->draw(context);
     }
 }
 

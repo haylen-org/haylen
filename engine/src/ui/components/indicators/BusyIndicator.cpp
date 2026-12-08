@@ -13,7 +13,7 @@ void BusyIndicator::describe(KindBuilder<BusyIndicator>& builder) {
     builder.property<&BusyIndicator::color>("color", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
-math::Vec2 BusyIndicator::measureContent(Context&, float) {
+math::Vec2 BusyIndicator::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 

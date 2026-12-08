@@ -11,6 +11,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
 #include "ui/components/collections/ListRow.hpp"
@@ -61,9 +62,11 @@ core::Json Tree::writeExpanded(std::string_view) const {
 }
 
 // A tree fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row that shows.
-math::Vec2 Tree::measureContent(Context& context, float availableWidth) {
+math::Vec2 Tree::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const float height = context.getMetric(Theme::Metric::ListRowHeight) * static_cast<float>(countVisible(items));
-    return {availableWidth < CommonProperties::kUnbounded ? availableWidth : measureWidth(context, items, 0), height};
+    const float availableWidth = constraints.getAvailableWidth();
+    return {availableWidth < Constraints::kUnbounded ? availableWidth : measureWidth(context, items, 0), height};
 }
 
 // The focus goes to the selected item when it shows and can take it, or to the first item that can.
@@ -169,6 +172,7 @@ void Tree::drawItems(Context& context, const math::Rect& bounds, const std::vect
     }
 }
 
+// The rows of an item that opens or closes show or hide, so the tree takes another height.
 void Tree::toggle(Context& context, const ChoiceItem& item) {
     const bool open = !expanded.contains(item.id);
     if (open) {
@@ -177,6 +181,7 @@ void Tree::toggle(Context& context, const ChoiceItem& item) {
         expanded.erase(item.id);
     }
 
+    invalidateLayout();
     context.playSound(Theme::Sound::Press);
     context.emit(*this, Toggled{.item = item.id, .expanded = open});
 }

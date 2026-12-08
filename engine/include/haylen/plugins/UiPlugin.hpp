@@ -279,6 +279,9 @@ class UiPlugin final : public core::Plugin {
     // Hands ImGui the fonts that changed, between its frames, and applies the theme again for the faces that took their place.
     void replaceChangedFonts();
 
+    // Tells the GUIs to measure again when what their nodes show changed size: a picture that arrived, a named image that changed or a font family that found a face.
+    void noticeLayoutSources();
+
     std::unique_ptr<ui::ComponentRegistry> components;
     ui::FocusNavigator focus;
     ui::NavigationInput navigationInput;
@@ -320,6 +323,7 @@ class UiPlugin final : public core::Plugin {
     // The revisions of the families that `addFontFamily` gave ImGui, and the fonts whose files changed since the last frame of ImGui.
     std::map<std::string, std::uint64_t, std::less<>> familyRevisions;
     std::vector<std::pair<std::string, ui::Backend::FontFiles>> changedFonts;
+    std::uint64_t layoutSources = 0;
     double elapsed = 0.0;
     text::Direction direction = text::Direction::LeftToRight;
     bool safeAreaVisible = false;

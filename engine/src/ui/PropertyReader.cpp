@@ -1,8 +1,10 @@
 #include "haylen/ui/PropertyReader.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -172,9 +174,15 @@ void PropertyReader::read(std::string_view key, Invalidation what, TextValue& ou
     }
 }
 
-void PropertyReader::read(std::string_view key, Invalidation what, math::Insets& out) {
+void PropertyReader::read(std::string_view key, Invalidation what, DirectionalInsets& out, Sign sign) {
     const core::Json* value = take(key, what);
     if (value == nullptr) {
+        return;
+    }
+
+    const std::string_view problem = sign == Sign::Any ? "must be one, two or four numbers, or an object of sides such as \"top\" and \"start\"" : "must be one, two or four non-negative numbers, or an object of sides such as \"top\" and \"start\"";
+    if (value->is_object()) {
+        out = readSides(key, *value, sign);
         return;
     }
 
@@ -183,15 +191,66 @@ void PropertyReader::read(std::string_view key, Invalidation what, math::Insets&
         sides.assign(4, core::JsonNumber::toFloat(*value));
     } else if (value->is_array() && (value->size() == 2 || value->size() == 4)) {
         for (const core::Json& side : *value) {
-            sides.push_back(side.is_number() ? core::JsonNumber::toFloat(side) : -1.0F);
+            sides.push_back(side.is_number() ? core::JsonNumber::toFloat(side) : std::numeric_limits<float>::quiet_NaN());
         }
     }
 
-    if (sides.empty() || std::ranges::any_of(sides, [](float side) { return !(side >= 0.0F) || !std::isfinite(side); })) {
-        fail(key, "must be one, two or four non-negative numbers");
+    if (sides.empty() || !std::ranges::all_of(sides, [sign](float side) { return isSide(side, sign); })) {
+        fail(key, problem);
     }
 
-    out = sides.size() == 2 ? math::Insets{.left = sides[1], .top = sides[0], .right = sides[1], .bottom = sides[0]} : math::Insets{.left = sides[3], .top = sides[0], .right = sides[1], .bottom = sides[2]};
+    const math::Insets insets = sides.size() == 2 ? math::Insets{.left = sides[1], .top = sides[0], .right = sides[1], .bottom = sides[0]} : math::Insets{.left = sides[3], .top = sides[0], .right = sides[1], .bottom = sides[2]};
+    out = DirectionalInsets::physical(insets);
+}
+
+// A side of its own overrides the axis that holds it, whatever the order of the keys, and the sides of one object are either physical or logical.
+DirectionalInsets PropertyReader::readSides(std::string_view key, const core::Json& sides, Sign sign) const {
+    std::optional<float> top;
+    std::optional<float> bottom;
+    std::optional<float> left;
+    std::optional<float> right;
+    std::optional<float> start;
+    std::optional<float> end;
+    std::optional<float> horizontal;
+    std::optional<float> vertical;
+    const std::array<std::pair<std::string_view, std::optional<float>*>, 8> names{{
+        {"top", &top},
+        {"bottom", &bottom},
+        {"left", &left},
+        {"right", &right},
+        {"start", &start},
+        {"end", &end},
+        {"horizontal", &horizontal},
+        {"vertical", &vertical},
+    }};
+
+    for (const auto& [name, side] : sides.items()) {
+        const auto found = std::ranges::find(names, std::string_view(name), &std::pair<std::string_view, std::optional<float>*>::first);
+        if (found == names.end()) {
+            fail(key, "has no side \"" + name + "\", and takes \"top\", \"bottom\", \"left\", \"right\", \"start\", \"end\", \"horizontal\" and \"vertical\"");
+        }
+
+        const float distance = side.is_number() ? core::JsonNumber::toFloat(side) : std::numeric_limits<float>::quiet_NaN();
+        if (!isSide(distance, sign)) {
+            fail(key, sign == Sign::Any ? "must hold a number for each side" : "must hold a non-negative number for each side");
+        }
+
+        *found->second = distance;
+    }
+
+    const bool physical = left.has_value() || right.has_value();
+    const bool logical = start.has_value() || end.has_value();
+    if (physical && logical) {
+        fail(key, "takes either \"left\" and \"right\" or \"start\" and \"end\", never both");
+    }
+
+    const std::optional<float> first = logical ? start : left;
+    const std::optional<float> second = logical ? end : right;
+    return DirectionalInsets::fromSides(top ? top : vertical, bottom ? bottom : vertical, first ? first : horizontal, second ? second : horizontal, logical);
+}
+
+bool PropertyReader::isSide(float side, Sign sign) noexcept {
+    return std::isfinite(side) && (sign == Sign::Any || side >= 0.0F);
 }
 
 void PropertyReader::read(std::string_view key, Invalidation what, std::optional<text::Gradient>& out) {

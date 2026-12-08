@@ -55,6 +55,11 @@ class ImageLibrary final {
         return waits;
     }
 
+    // Counts the changes of the named images, whose sizes the layout of the GUIs reads.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
+
     // Counts the frames that tell which rasters were drawn lately, and releases the rasters drawn longest ago while the rasters pass the budget, keeping those of this frame and the one before.
     void beginFrame();
 
@@ -121,6 +126,7 @@ class ImageLibrary final {
     std::uint64_t frame = 1;
     std::uint64_t waitedFrame = 0;
     std::uint64_t waits = 0;
+    std::uint64_t revision = 0;
 };
 
 } // namespace haylen::ui

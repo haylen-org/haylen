@@ -1,6 +1,10 @@
 #include "ui/components/choices/Toggle.hpp"
 
+#include <optional>
+#include <string_view>
+
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -11,8 +15,15 @@ void Toggle::describe(KindBuilder<Toggle>& builder) {
     builder.property<&Toggle::checked>("checked", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
 
-math::Vec2 Toggle::measureContent(Context& context, float availableWidth) {
-    return Widgets::measureToggle(context, context.getText(text), availableWidth);
+math::Vec2 Toggle::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const std::string_view label = context.getText(text);
+    const math::Vec2 size = Widgets::measureToggle(context, label, constraints.getAvailableWidth());
+    if (const std::optional<float> firstLine = Widgets::getToggleBaseline(context, size, label)) {
+        reportBaseline(*firstLine);
+    }
+
+    return size;
 }
 
 void Toggle::render(Context& context, const math::Rect& bounds) {

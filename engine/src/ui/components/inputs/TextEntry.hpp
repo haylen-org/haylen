@@ -11,6 +11,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/TextEditor.hpp"
 
 namespace haylen::ui {
@@ -59,10 +60,13 @@ class TextEntry : public Component {
         builder.template choice<platform::TextInput::kCapitalizations, &TextEntry::capitalization>("autocapitalize", {.invalidation = Invalidation::kNone, .flags = inspected});
     }
 
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    // The keyboard the entry types with, which also tells an entry of many lines and a password.
+    [[nodiscard]] virtual platform::TextInput::Keyboard getKeyboard() const noexcept = 0;
+
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
 
     // Draws the editor with the keyboard of the entry, space kept free for icons on either side and the scroll of an entry of many lines.
-    void drawEntry(Context& context, const math::Rect& bounds, platform::TextInput::Keyboard keyboard, float reserveStart = 0.0F, float reserveEnd = 0.0F, TextEditor::Scrolling* scrolling = nullptr);
+    void drawEntry(Context& context, const math::Rect& bounds, float reserveStart = 0.0F, float reserveEnd = 0.0F, TextEditor::Scrolling* scrolling = nullptr);
 
     std::string value;
 

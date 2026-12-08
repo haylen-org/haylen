@@ -21,11 +21,11 @@ class Scrollbar final {
     [[nodiscard]] static float getGap(float metric, float pointsPerUnit) noexcept;
     [[nodiscard]] static float getGap(const Context& context);
 
-    // Returns the room the bar takes across its axis: the gap, the bar and the inset.
-    [[nodiscard]] static float getLane(const Context& context);
+    // Returns the room a bar along the bottom edge, or along a side edge, takes across its axis: the gap, the bar and the inset, each rounded up to whole pixels of the screen, so the content and the bar keep their edges on the pixel grid of the layout and the gap never shrinks.
+    [[nodiscard]] static float getLane(const Context& context, bool horizontal);
 
     // Returns the room content gives up while the bar shows when it ends `padding` away from the edge of the area, which is the part of the lane its padding leaves.
-    [[nodiscard]] static float getReserve(const Context& context, float padding);
+    [[nodiscard]] static float getReserve(const Context& context, float padding, bool horizontal);
 
     // Returns the part of a box inside the area of a bar that lies outside the lane of the bar, which is where content goes while the bar shows.
     [[nodiscard]] static math::Rect getContentBox(const Context& context, const math::Rect& area, const math::Rect& box, bool horizontal);
@@ -40,6 +40,12 @@ class Scrollbar final {
     static void paint(Context& context, const math::Rect& groove, const math::Rect& handle, bool active);
 
   private:
+    // Returns the bar and its inset across the axis of the bar, rounded up to whole pixels, which places the bar on the pixel grid.
+    [[nodiscard]] static float getBarReach(const Context& context, bool horizontal);
+
+    // Returns the pixels in each UI unit across a bar along the bottom edge, or along a side edge.
+    [[nodiscard]] static float getPixels(const Context& context, bool horizontal);
+
     math::Rect track;
     math::Rect thumb;
     bool hovered = false;

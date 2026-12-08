@@ -7,6 +7,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -36,7 +37,7 @@ class Slider final : public Component {
     }
 
     void completeProperties(const PropertyReader& reader) override;
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

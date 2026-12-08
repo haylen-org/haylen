@@ -6,6 +6,7 @@
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
@@ -55,7 +56,9 @@ core::Json Accordion::writeExpanded(std::string_view) const {
 }
 
 // An accordion fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest header or open section.
-math::Vec2 Accordion::measureContent(Context& context, float availableWidth) {
+math::Vec2 Accordion::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float arrow = context.getMetric(Theme::Metric::IconSize);
@@ -64,27 +67,48 @@ math::Vec2 Accordion::measureContent(Context& context, float availableWidth) {
         size.x = std::max(size.x, Typography::measure(context, Theme::Font::Button, context.getText(items[index].text)).x + arrow + context.getMetric(Theme::Metric::RowPadding) * 3.0F);
         Component* section = getSection(index);
         if (section != nullptr && expanded.contains(items[index].id)) {
-            const math::Vec2 measured = section->measure(context, availableWidth);
+            const math::Vec2 measured = section->measure(layout, Constraints::forWidth(availableWidth));
             size = {std::max(size.x, measured.x), size.y + measured.y + spacing * 2.0F};
         }
     }
 
-    return {availableWidth < CommonProperties::kUnbounded ? availableWidth : size.x, size.y};
+    return {availableWidth < Constraints::kUnbounded ? availableWidth : size.x, size.y};
 }
 
-void Accordion::render(Context& context, const math::Rect& bounds) {
+// Each open section lies under its header with the spacing of the theme above and below it.
+void Accordion::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    Context& context = layout.getContext();
     const float header = context.getMetric(Theme::Metric::ControlHeight);
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    rows.clear();
+    float y = bounds.y;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        rows.push_back({.top = y - bounds.y, .open = false});
+        y += header;
+
+        Component* section = getSection(index);
+        if (section == nullptr || !expanded.contains(items[index].id)) {
+            continue;
+        }
+
+        const float height = section->measure(layout, Constraints::forWidth(bounds.width)).y;
+        section->arrange(layout, {bounds.x, y + spacing, bounds.width, height});
+        rows.back().open = true;
+        y += height + spacing * 2.0F;
+    }
+}
+
+// The headers and sections draw where the layout placed them, and a section that the person opens shows once the layout places it in the next frame, while one that closes stops drawing at once.
+void Accordion::render(Context& context, const math::Rect& bounds) {
+    const float header = context.getMetric(Theme::Metric::ControlHeight);
     const float arrow = context.getMetric(Theme::Metric::IconSize);
     // The focus goes to the first item that can open.
     const auto first = std::ranges::find_if(items, [](const ChoiceItem& item) { return item.enabled; });
     const std::string focused = takeFocusRequest() && first != items.end() ? first->id : std::string();
-    float y = bounds.y;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const ChoiceItem& item = items[index];
         const bool open = expanded.contains(item.id);
-        const math::Rect row{bounds.x, y, bounds.width, header};
-        y += header;
+        const math::Rect row{bounds.x, bounds.y + rows[index].top, bounds.width, header};
 
         ImGui::PushID(item.id.c_str());
         ImGui::BeginDisabled(!item.enabled);
@@ -106,18 +130,20 @@ void Accordion::render(Context& context, const math::Rect& bounds) {
         }
 
         Component* section = getSection(index);
-        if (section == nullptr || !open || !expanded.contains(item.id)) {
-            continue;
+        if (section != nullptr && rows[index].open && expanded.contains(item.id)) {
+            section->draw(context);
         }
-
-        const float height = section->measure(context, bounds.width).y;
-        section->draw(context, {bounds.x, y + spacing, bounds.width, height});
-        y += height + spacing * 2.0F;
     }
 }
 
+// A child outside the flow, such as an anchored one, lies where the node places it, so it is no section.
 Component* Accordion::getSection(std::size_t index) const {
-    return index < getChildren().size() && getChildren()[index]->getCommon().visible ? getChildren()[index].get() : nullptr;
+    if (index >= getChildren().size()) {
+        return nullptr;
+    }
+
+    Component* child = getChildren()[index].get();
+    return child->getCommon().visible && !child->isDetached() ? child : nullptr;
 }
 
 // A section that opens alone closes the others, and each of them reports its toggle first.
@@ -141,6 +167,7 @@ void Accordion::toggle(Context& context, const ChoiceItem& item) {
         expanded.insert(item.id);
     }
 
+    invalidateLayout();
     context.emit(*this, Toggled{.item = item.id, .expanded = open});
 }
 

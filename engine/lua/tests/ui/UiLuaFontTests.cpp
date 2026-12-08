@@ -128,10 +128,11 @@ TEST_F(UiLuaFontTest, SizesFontRolesByTheirEmSquare) {
     EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('sansJapanese').width")), 72.0F, 1.0F);
     EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('serifJapanese').width")), 72.0F, 1.0F);
 
-    // The default font spans 2400 of its 2048 units to the em from ascent to descent, and Crimson Text 1331 of its 1024, both without a line gap.
-    EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('sans').height")), 24.0F * 2400.0F / 2048.0F, 0.01F);
-    EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('serif').height")), 24.0F * 1331.0F / 1024.0F, 0.01F);
+    // The default font spans 2400 of its 2048 units to the em from ascent to descent, and Crimson Text 1331 of its 1024, both without a line gap. A label takes that line height with its edges on the pixels of the screen.
+    EXPECT_NEAR(std::stof(fixture.lua("return ui.themeFont('body').lineHeight")), 24.0F * 2400.0F / 2048.0F, 0.01F);
     EXPECT_NEAR(std::stof(fixture.lua("return ui.themeFont('caption').lineHeight")), 24.0F * 1331.0F / 1024.0F, 0.01F);
+    EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('sans').height")), 24.0F * 2400.0F / 2048.0F, 1.0F);
+    EXPECT_NEAR(std::stof(fixture.lua("return screen:bounds('serif').height")), 24.0F * 1331.0F / 1024.0F, 1.0F);
     EXPECT_EQ(fixture.lua("return ui.themeFont('caption').size"), "24.0");
 
     // The windows of ImGui draw the body at its size too, which ImGui measures from ascent to descent.

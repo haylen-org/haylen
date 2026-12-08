@@ -38,27 +38,52 @@
 #include "haylen/ui/Style.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
+#include "haylen/ui/layout/LayoutCache.hpp"
 
 namespace haylen::ui {
 
 class ComponentRegistry;
 template <typename Kind> class KindBuilder;
 class Context;
+class LayoutContext;
 
-// A node of a retained tree. Its kind describes its properties, which arrive as JSON or Lua tables and which the inspector and tweens reach by name, and the node measures, draws and reports its events on its own. Sizes are in design units.
+// A node of a retained tree. Its kind describes its properties, which arrive as JSON or Lua tables and which the inspector and tweens reach by name. The layout measures the node under the constraints its parent gives it and arranges it in a rectangle, both answered from a cache the node keeps until something in it changes, and the node then draws in that rectangle and reports its events on its own. Sizes are in design units.
 class Component {
   public:
     // The names of the alignments, which nodes and their children take.
-    static constexpr std::array<std::pair<std::string_view, Alignment>, 4> kAlignments{{
+    static constexpr std::array<std::pair<std::string_view, Alignment>, 5> kAlignments{{
         {"start", Alignment::Start},
         {"center", Alignment::Center},
         {"end", Alignment::End},
         {"stretch", Alignment::Stretch},
+        {"baseline", Alignment::Baseline},
+    }};
+
+    // Whether a node takes its place in the flow of its container, or lies over the container where its inset puts it, out of the flow.
+    enum class Position : std::uint8_t {
+        Relative,
+        Absolute,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Position>, 2> kPositions{{
+        {"relative", Position::Relative},
+        {"absolute", Position::Absolute},
+    }};
+
+    // What a node does with what it and its children draw past its bounds: draws it, or cuts it at its bounds.
+    enum class Overflow : std::uint8_t {
+        Visible,
+        Clip,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Overflow>, 2> kOverflows{{
+        {"visible", Overflow::Visible},
+        {"clip", Overflow::Clip},
     }};
 
     struct CommonProperties {
-        static constexpr float kUnbounded = std::numeric_limits<float>::max();
-
         bool visible = true;
         bool enabled = true;
         TextValue tooltip;
@@ -69,13 +94,19 @@ class Component {
         // The width divided by the height, which the node keeps whatever room its parent gives it.
         std::optional<float> aspectRatio;
         float minWidth = 0.0F;
-        float maxWidth = kUnbounded;
+        float maxWidth = Constraints::kUnbounded;
         float minHeight = 0.0F;
-        float maxHeight = kUnbounded;
+        float maxHeight = Constraints::kUnbounded;
         std::optional<Alignment> align;
         std::optional<Anchor> anchor;
         Anchor::Area anchorArea = Anchor::Area::Safe;
-        math::Insets margin;
+        DirectionalInsets margin;
+
+        // An absolute node lies over the padding box of its container at the distances its inset gives from each side, and the z-index orders the node among its siblings for drawing and for the pointer without moving it.
+        Position position = Position::Relative;
+        DirectionalInsets inset;
+        int zIndex = 0;
+        Overflow overflow = Overflow::Visible;
         bool focusable = true;
         bool autofocus = false;
         bool focusScope = false;
@@ -312,11 +343,19 @@ class Component {
     // Applies the given properties, leaves the others as they are and returns what the properties that it found invalidate.
     Invalidation apply(const core::Json& properties);
 
-    // Measures the node with its margin, which a parent places around it, so the size includes the margin.
-    [[nodiscard]] math::Vec2 measure(Context& context, float availableWidth);
+    // Measures the node with its margin under the constraints of its parent, which places the margin around it, so the size includes the margin. A node measured again under constraints it already answered returns the size it kept.
+    [[nodiscard]] math::Vec2 measure(LayoutContext& layout, const Constraints& constraints);
 
-    // Draws the node inside the rectangle its parent gives it, less its margin.
-    void draw(Context& context, const math::Rect& layout);
+    // The first baseline of the text of the node in its last measure, from the top of its margin, or nothing for a node without text.
+    [[nodiscard]] const std::optional<float>& getBaseline() const noexcept {
+        return baseline;
+    }
+
+    // Places the node in the rectangle its parent gives it, whose margin it leaves out, and its children inside it. A node that keeps its rectangle and holds nothing that changed keeps the place of every node inside it.
+    void arrange(LayoutContext& layout, const math::Rect& rect);
+
+    // Draws the node in the rectangle it was arranged in, moved by the translation of the context, such as the offset of a scroll around it.
+    void draw(Context& context);
 
     // Keeps a length its parent offers along one axis, margin included, within the fixed size or the minimum and maximum sizes of the node.
     [[nodiscard]] float clampWidth(float outer) const noexcept;
@@ -331,6 +370,19 @@ class Component {
         return drawnBounds;
     }
 
+    // The rectangle the layout last arranged the node in without its margin, and the one its parent gave it with the margin, in the coordinates of the layout, which scrolls move away from when they draw.
+    [[nodiscard]] const math::Rect& getLayoutBounds() const noexcept {
+        return layoutBounds;
+    }
+    [[nodiscard]] math::Rect getArrangedRect() const noexcept {
+        return layoutCache.getArranged().value_or(math::Rect{});
+    }
+
+    // Whether the node takes no part in the flow of its container: anchored, floating or absolute.
+    [[nodiscard]] bool isDetached() const noexcept {
+        return common.anchor.has_value() || isFloating() || common.position == Position::Absolute;
+    }
+
     // The frame of the UI the component last drew in, zero before it drew.
     [[nodiscard]] std::uint64_t getDrawnFrame() const noexcept {
         return drawnFrame;
@@ -342,7 +394,7 @@ class Component {
     }
 
     // Returns where an anchored component goes, measured for the area its anchor names, where the parent area is the bounds of its parent, or the area of the GUI for the root.
-    [[nodiscard]] math::Rect getAnchoredBounds(Context& context, const math::Rect& parent);
+    [[nodiscard]] math::Rect getAnchoredBounds(LayoutContext& layout, const math::Rect& container);
 
     // A column places a child across its width with the alignment, and a row places it across its height with the row alignment.
     [[nodiscard]] Alignment getAlignment() const noexcept {
@@ -396,8 +448,26 @@ class Component {
 
     // Checks the properties against each other and works out what follows from them once the properties that the reader holds were read, such as a value that the new range of a slider keeps inside it, where the reader tells which properties changed.
     virtual void completeProperties(const PropertyReader&) {}
-    [[nodiscard]] virtual math::Vec2 measureContent(Context& context, float availableWidth) = 0;
+
+    // Returns the size of the node without its margin under the constraints of its content, and reports the first baseline of its text with `reportBaseline`.
+    [[nodiscard]] virtual math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) = 0;
+
+    // Places the children of the node inside its bounds, which leave its margin out. A leaf has nothing to place.
+    virtual void arrangeContent(LayoutContext&, const math::Rect&) {}
+
+    // Draws the node in the bounds it was arranged in, with `drawChildren` where its children go, and measures nothing.
     virtual void render(Context& context, const math::Rect& bounds) = 0;
+
+    // Draws the children of the flow in the order of their z-index, and in their order among siblings of the same z-index.
+    void drawChildren(Context& context);
+
+    // Tells the layout where the first baseline of the text of the node lies, from the top of the size `measureContent` returns.
+    void reportBaseline(float value) noexcept {
+        pendingBaseline = value;
+    }
+
+    // Lays the node out again from the next frame, for a change of its own that its properties do not tell, such as text that the person typed or a section that opens, which reaches the nodes around it up to the first one whose size never follows its content.
+    void invalidateLayout();
 
     // Runs in the first frame a component that was drawn is no longer drawn, because it or its GUI was hidden, so it lets go of what it held.
     virtual void drawingStopped(Context&) {}
@@ -428,7 +498,7 @@ class Component {
         drawnBounds = value;
     }
 
-    // The visible children the layout of the component places, which leaves out anchored and floating children, as a view that allocates nothing.
+    // The visible children the layout of the component places, which leaves out anchored, floating and absolute children, as a view that allocates nothing.
     [[nodiscard]] auto getLayoutChildren() const {
         return children | std::views::filter(&Component::isPlaced) | std::views::transform(&Component::toPointer);
     }
@@ -448,6 +518,8 @@ class Component {
 
     static constexpr float kMinAspectRatio = 0.01F;
     static constexpr float kMaxAspectRatio = 100.0F;
+    static constexpr int kMinZIndex = -1000000;
+    static constexpr int kMaxZIndex = 1000000;
     static constexpr std::array<std::pair<std::string_view, Anchor::Area>, 3> kAnchorAreas{{
         {"safe", Anchor::Area::Safe},
         {"screen", Anchor::Area::Screen},
@@ -468,6 +540,23 @@ class Component {
 
     [[nodiscard]] static math::Rect fitAspect(const math::Rect& area, float ratio) noexcept;
     [[nodiscard]] static bool isPlaced(const std::unique_ptr<Component>& child) noexcept;
+    [[nodiscard]] math::Rect getAbsoluteBounds(LayoutContext& layout, const math::Rect& area);
+    void arrangeDetachedChildren(LayoutContext& layout, const math::Rect& bounds);
+
+    // A node whose size never follows its content, such as one of a fixed size, ends the walk of a change up the tree, and the layout lays it out again in the rectangle it had.
+    [[nodiscard]] bool isRelayoutBoundary() const noexcept;
+
+    // Forgets the layout of the node and of the nodes around it up to a relayout boundary, from the node itself or, for a change of how the node sits in its parent, from its parent, and lists that boundary with its GUI.
+    void markLayout(bool fromParent);
+    void forgetInnerLayouts();
+
+    // A node over its siblings, by its z-index or by an absolute position, takes the pointer over the nodes it covers.
+    [[nodiscard]] bool isRaised() const noexcept {
+        return common.zIndex != 0 || common.position == Position::Absolute;
+    }
+    void drawInOrder(Context& context, bool detached);
+    void readInset(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeInset(std::string_view name) const;
     [[nodiscard]] static Component* toPointer(const std::unique_ptr<Component>& child) noexcept;
     [[nodiscard]] float getBoundedWidth(float width) const noexcept;
     [[nodiscard]] float getBoundedHeight(float height) const noexcept;
@@ -497,7 +586,6 @@ class Component {
     void drawTooltip(Context& context, const math::Rect& bounds);
 
     void renderReshaped(Context& context, const math::Rect& bounds);
-    void drawDetachedChildren(Context& context, const math::Rect& bounds);
     void noticeStoppedDrawing(Context& context);
     void requestFocus(Context& context);
     void commitInteraction(Context& context, std::size_t firstTarget);
@@ -509,7 +597,20 @@ class Component {
     std::string id;
     CommonProperties common;
     std::vector<std::unique_ptr<Component>> children;
+
+    // The node that holds this one, which is null for the root of a GUI and of a collection cell.
+    Component* parent = nullptr;
     math::Rect drawnBounds;
+
+    // What the layout keeps of the node, the bounds it was arranged in and the baseline of its last measure, and the baseline that its content reports while it measures.
+    LayoutCache layoutCache;
+    math::Rect layoutBounds;
+    std::optional<float> baseline;
+    std::optional<float> pendingBaseline;
+
+    // The relayout roots of the GUI that holds the node, which a boundary joins once until its GUI lays it out.
+    std::vector<NodeHandle>* relayoutRoots = nullptr;
+    bool relayoutListed = false;
     std::shared_ptr<Transform> transform = std::make_shared<Transform>();
     ImGuiID drawId = 0;
 
@@ -525,10 +626,7 @@ class Component {
 
     // The place of the node in the template of a collection cell.
     int identity = -1;
-    std::uint64_t measuredFrame = 0;
     std::uint64_t drawnFrame = 0;
-    float measuredWidth = -1.0F;
-    math::Vec2 measuredSize;
     double hoverStarted = -1.0;
     std::uint16_t listening = 0;
 

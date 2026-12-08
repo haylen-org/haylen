@@ -19,6 +19,7 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/ScrollFade.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -35,19 +36,44 @@ void Dialog::describe(KindBuilder<Dialog>& builder) {
 }
 
 // The card keeps a margin inside the room it has and inside the safe area, and its content scrolls only when it is taller than that, which the sizes of the card decide rather than its edges, whose fractions round differently.
-math::Vec2 Dialog::measureContent(Context& context, float availableWidth) {
+math::Vec2 Dialog::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     const float margin = context.getMetric(Theme::Metric::PanelPadding);
     const math::Insets padding = getContentPadding(context);
     const float width = std::max(0.0F, std::min(context.getMetric(Theme::Metric::DialogWidth), availableWidth - margin * 2.0F));
-    const float content = getContentHeight(context, width - padding.getHorizontal()) + padding.getVertical();
+    const float content = getContentHeight(layout, width - padding.getHorizontal()) + padding.getVertical();
     const float room = std::max(0.0F, context.getBackend().getLiftedSafeRect().height - margin * 2.0F);
     return {width, std::min(content, room)};
 }
 
+// The title, the message and the children stack down the column inside the padding from the top of the body, which the scroll of the body moves as it draws.
+void Dialog::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    Context& context = layout.getContext();
+    const math::Insets padding = getContentPadding(context);
+    const math::Rect inner = bounds.inset(padding);
+    const float content = getContentHeight(layout, bounds.width - padding.getHorizontal()) + padding.getVertical();
+    overflowing = content > bounds.height + 0.5F;
+
+    const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
+    float y = inner.y;
+    if (!context.getText(title).empty()) {
+        y += getTitleHeight(context, inner.width) + spacing;
+    }
+
+    if (!context.getText(message).empty()) {
+        y += getMessageHeight(context, inner.width) + spacing;
+    }
+
+    for (Component* child : getLayoutChildren()) {
+        const math::Vec2 size = child->measure(layout, Constraints::forWidth(inner.width));
+        child->arrange(layout, {inner.x, y, inner.width, size.y});
+        y += size.y + spacing;
+    }
+}
+
 void Dialog::render(Context& context, const math::Rect& bounds) {
     const math::Insets padding = getContentPadding(context);
-    const float content = getContentHeight(context, bounds.width - padding.getHorizontal()) + padding.getVertical();
-    const bool overflowing = content > bounds.height + 0.5F;
 
     // Glass shows what lies behind it, which a shadow under it would darken.
     const float radius = context.getMetric(Theme::Metric::PanelRadius);
@@ -58,7 +84,7 @@ void Dialog::render(Context& context, const math::Rect& bounds) {
         Surfaces::draw(context, Theme::Surface::Dialog, bounds, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), radius);
     }
 
-    drawContent(context, bounds, padding, overflowing);
+    drawContent(context, bounds, padding);
 }
 
 void Dialog::readButtons(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -120,28 +146,39 @@ math::Insets Dialog::getContentPadding(Context& context) {
     return {image.left + panel, image.top + panel, image.right + panel, image.bottom + panel};
 }
 
-float Dialog::getBodyHeight(Context& context, float width) {
+// An image of the title bar frames the title across the width, and its padding keeps the title inside its border.
+float Dialog::getTitleHeight(Context& context, float width) const {
+    const math::Insets bar = Surfaces::getPadding(context, Theme::Surface::TitleBar);
+    return Typography::measureParagraph(context, Theme::Font::Heading, context.getText(title), width - bar.getHorizontal()).y + bar.getVertical();
+}
+
+float Dialog::getMessageHeight(Context& context, float width) const {
+    return Typography::measureParagraph(context, Theme::Font::Body, context.getText(message), width).y;
+}
+
+float Dialog::getBodyHeight(LayoutContext& layout, float width) {
+    Context& context = layout.getContext();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     float height = 0.0F;
     const auto add = [&](float part) { height += part + (height > 0.0F ? spacing : 0.0F); };
-    if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
-        const math::Insets bar = Surfaces::getPadding(context, Theme::Surface::TitleBar);
-        add(Typography::measureParagraph(context, Theme::Font::Heading, titleText, width - bar.getHorizontal()).y + bar.getVertical());
+    if (!context.getText(title).empty()) {
+        add(getTitleHeight(context, width));
     }
 
-    if (const std::string_view messageText = context.getText(message); !messageText.empty()) {
-        add(Typography::measureParagraph(context, Theme::Font::Body, messageText, width).y);
+    if (!context.getText(message).empty()) {
+        add(getMessageHeight(context, width));
     }
 
     for (Component* child : getLayoutChildren()) {
-        add(child->measure(context, width).y);
+        add(child->measure(layout, Constraints::forWidth(width)).y);
     }
 
     return height;
 }
 
-float Dialog::getContentHeight(Context& context, float width) {
-    const float body = getBodyHeight(context, width);
+float Dialog::getContentHeight(LayoutContext& layout, float width) {
+    Context& context = layout.getContext();
+    const float body = getBodyHeight(layout, width);
     if (buttons.empty()) {
         return body;
     }
@@ -194,7 +231,7 @@ float Dialog::getButtonsHeight(Context& context, float width) const {
     return height;
 }
 
-void Dialog::drawContent(Context& context, const math::Rect& frame, const math::Insets& padding, bool overflowing) {
+void Dialog::drawContent(Context& context, const math::Rect& frame, const math::Insets& padding) {
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float controlHeight = context.getMetric(Theme::Metric::ControlHeight);
     const math::Rect inner = frame.inset(padding);
@@ -207,7 +244,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
         ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(body.getMin()));
 
         if (context.getBackend().beginChild("##body", body.getSize(), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-            drawBody(context, body, inner, overflowing);
+            drawBody(context, body, inner);
         }
 
         ImGui::EndChild();
@@ -254,7 +291,7 @@ void Dialog::drawContent(Context& context, const math::Rect& frame, const math::
 }
 
 // The content keeps the padding of the dialog and fades out along the edges of the body where it continues.
-void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect& inner, bool overflowing) {
+void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect& inner) {
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const math::Rect column{inner.x, body.y, inner.width, body.height};
     ImGui::PushClipRect(ImGuiConverter::toImVec2(body.getMin()), ImGuiConverter::toImVec2(body.getMax()), true);
@@ -267,9 +304,8 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
     const ImVec2 start = ImGui::GetCursorScreenPos();
     float y = start.y;
     if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
-        // An image of the title bar frames the title across the column, and its padding keeps the title inside its border.
         const math::Insets bar = Surfaces::getPadding(context, Theme::Surface::TitleBar);
-        const float height = Typography::measureParagraph(context, Theme::Font::Heading, titleText, column.width - bar.getHorizontal()).y + bar.getVertical();
+        const float height = getTitleHeight(context, column.width);
         const math::Rect band{column.x, y, column.width, height};
         if (const Theme::Image* image = context.getSurface(Theme::Surface::TitleBar)) {
             Surfaces::drawNineSlice(context, *image, band, context.getColor(Theme::Color::Raised));
@@ -280,16 +316,19 @@ void Dialog::drawBody(Context& context, const math::Rect& body, const math::Rect
     }
 
     if (const std::string_view messageText = context.getText(message); !messageText.empty()) {
-        const float height = Typography::measureParagraph(context, Theme::Font::Body, messageText, column.width).y;
+        const float height = getMessageHeight(context, column.width);
         Typography::drawParagraph(context, Theme::Font::Body, {column.x, y, column.width, height}, context.getColor(Theme::Color::TextMuted), messageText, Alignment::Start);
         y += height + spacing;
     }
 
+    // The children were arranged from the top of the body in the layout, and the cursor of the body lies where its scroll moved that top to.
+    context.pushTranslation({0.0F, start.y - body.y});
     for (Component* child : getLayoutChildren()) {
-        const math::Vec2 size = child->measure(context, column.width);
-        child->draw(context, {column.x, y, column.width, size.y});
-        y += size.y + spacing;
+        child->draw(context);
+        y += child->getArrangedRect().height + spacing;
     }
+
+    context.popTranslation();
 
     if (faded) {
         ScrollFade::end(context);

@@ -8,6 +8,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -35,13 +36,17 @@ class Splitter final : public Component {
     }
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
     static constexpr float kFocusStep = 0.05F;
     static constexpr float kMinRatio = 0.05F;
     static constexpr float kMaxRatio = 0.95F;
+
+    [[nodiscard]] float getFirstLength(Context& context, const math::Rect& bounds) const;
+    [[nodiscard]] math::Rect getDivider(Context& context, const math::Rect& bounds, float first) const;
 
     float ratio = 0.5F;
     bool vertical = false;

@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -21,10 +24,14 @@ void PageHeader::describe(KindBuilder<PageHeader>& builder) {
     builder.choice<Typography::kAlignments, &PageHeader::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
-math::Vec2 PageHeader::measureContent(Context& context, float availableWidth) {
+// The header reports the baseline of the first line of its title, which draws from the top of its padding.
+math::Vec2 PageHeader::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const math::Insets padding = getInsets(context);
-    const float width = std::max(0.0F, availableWidth - padding.getHorizontal());
-    math::Vec2 size = Typography::measureParagraph(context, Theme::Font::Title, context.getText(title), width);
+    const float width = std::max(0.0F, constraints.getAvailableWidth() - padding.getHorizontal());
+    const std::string_view titleText = context.getText(title);
+    math::Vec2 size = Typography::measureParagraph(context, Theme::Font::Title, titleText, width);
+    reportBaseline(padding.top + Widgets::getParagraphBaseline(context, Theme::Font::Title, titleText, width));
     if (const std::string_view captionText = context.getText(caption); !captionText.empty()) {
         const math::Vec2 captionSize = Typography::measureParagraph(context, Theme::Font::Body, captionText, width);
         size = {std::max(size.x, captionSize.x), size.y + captionSize.y + context.getMetric(Theme::Metric::ItemSpacing) * 0.25F};

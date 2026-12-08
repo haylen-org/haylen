@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <set>
@@ -12,11 +13,11 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/ui/Invalidation.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {
 
@@ -49,7 +50,14 @@ class PropertyReader final {
     void read(std::string_view key, Invalidation what, math::Color& out);
     void read(std::string_view key, Invalidation what, std::optional<math::Color>& out);
     void read(std::string_view key, Invalidation what, TextValue& out);
-    void read(std::string_view key, Invalidation what, math::Insets& out);
+    // Whether the sides of a margin, a padding or an inset take negative distances.
+    enum class Sign : std::uint8_t {
+        NonNegative,
+        Any,
+    };
+
+    // Reads one number for every side, two for the vertical and the horizontal sides, four from the top clockwise, or an object of the sides it sets: `top`, `bottom`, `left` and `right`, or `start` and `end` in place of `left` and `right`, and `horizontal` and `vertical`, which a side of their own overrides.
+    void read(std::string_view key, Invalidation what, DirectionalInsets& out, Sign sign = Sign::NonNegative);
     void read(std::string_view key, Invalidation what, std::optional<Theme::Color>& out);
 
     // Reads a text gradient as `{colors = {...}}` or `{stops = {{offset, color}, ...}}` with an optional `angle`.
@@ -106,6 +114,9 @@ class PropertyReader final {
     [[nodiscard]] static std::string describeKind(std::string_view componentKind);
 
   private:
+    [[nodiscard]] DirectionalInsets readSides(std::string_view key, const core::Json& sides, Sign sign) const;
+    [[nodiscard]] static bool isSide(float side, Sign sign) noexcept;
+
     template <typename T> [[noreturn]] void failChoice(std::string_view key, std::span<const std::pair<std::string_view, T>> choices) const {
         std::string names;
         for (std::size_t index = 0; index < choices.size(); ++index) {

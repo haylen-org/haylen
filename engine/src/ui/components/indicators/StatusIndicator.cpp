@@ -1,9 +1,11 @@
 #include "ui/components/indicators/StatusIndicator.hpp"
 
 #include <algorithm>
+#include <string_view>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -15,10 +17,18 @@ void StatusIndicator::describe(KindBuilder<StatusIndicator>& builder) {
     builder.choice<Widgets::kTones, &StatusIndicator::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
-math::Vec2 StatusIndicator::measureContent(Context& context, float) {
-    const math::Vec2 textSize = Typography::measure(context, Theme::Font::Caption, context.getText(text));
+// The text draws on one line centered across the height of the indicator.
+math::Vec2 StatusIndicator::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
+    const std::string_view label = context.getText(text);
+    const math::Vec2 textSize = Typography::measure(context, Theme::Font::Caption, label);
     const float dot = getDotSize(context);
-    return {dot + (textSize.x > 0.0F ? dot + textSize.x : 0.0F), std::max(dot, textSize.y)};
+    const float height = std::max(dot, textSize.y);
+    if (!label.empty()) {
+        reportBaseline(Widgets::getAlignedBaseline(context, Theme::Font::Caption, height));
+    }
+
+    return {dot + (textSize.x > 0.0F ? dot + textSize.x : 0.0F), height};
 }
 
 void StatusIndicator::render(Context& context, const math::Rect& bounds) {

@@ -4,6 +4,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
 
@@ -15,7 +16,8 @@ void Icon::describe(KindBuilder<Icon>& builder) {
     builder.property<&Icon::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
-math::Vec2 Icon::measureContent(Context& context, float) {
+math::Vec2 Icon::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
     const float side = size > 0.0F ? size : context.getMetric(Theme::Metric::IconSize);
     return {side, side};
 }

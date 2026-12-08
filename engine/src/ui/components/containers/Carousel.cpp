@@ -11,6 +11,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -29,14 +30,28 @@ float Carousel::getIndicatorHeight(Context& context) const {
     return indicators ? context.getMetric(Theme::Metric::PageIndicatorSize) * 3.0F : 0.0F;
 }
 
+// The pages lie above the row of the dots.
+math::Rect Carousel::getPageArea(Context& context, const math::Rect& bounds) const {
+    return {bounds.x, bounds.y, bounds.width, std::max(0.0F, bounds.height - getIndicatorHeight(context))};
+}
+
 // A carousel fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest page.
-math::Vec2 Carousel::measureContent(Context& context, float availableWidth) {
+math::Vec2 Carousel::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    const float availableWidth = constraints.getAvailableWidth();
     math::Vec2 size;
     for (Component* child : getLayoutChildren()) {
-        size = math::Vec2::max(size, child->measure(context, availableWidth));
+        size = math::Vec2::max(size, child->measure(layout, Constraints::forWidth(availableWidth)));
     }
 
-    return {availableWidth < CommonProperties::kUnbounded ? availableWidth : size.x, size.y + getIndicatorHeight(context)};
+    return {availableWidth < Constraints::kUnbounded ? availableWidth : size.x, size.y + getIndicatorHeight(layout.getContext())};
+}
+
+// Every page lies over the whole area of the pages, and the carousel slides the pages sideways only as it draws them.
+void Carousel::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    const math::Rect area = getPageArea(layout.getContext(), bounds);
+    for (Component* child : getLayoutChildren()) {
+        child->arrange(layout, area);
+    }
 }
 
 void Carousel::render(Context& context, const math::Rect& bounds) {
@@ -46,7 +61,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
     }
 
     page = std::clamp(page, 1, static_cast<int>(count));
-    const math::Rect area{bounds.x, bounds.y, bounds.width, std::max(0.0F, bounds.height - getIndicatorHeight(context))};
+    const math::Rect area = getPageArea(context, bounds);
 
     // The arrows come before the pages, so they win the pointer over the content under them, and they paint on a layer above the pages.
     ImDrawList& list = *ImGui::GetWindowDrawList();
@@ -127,6 +142,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
 void Carousel::drawPages(Context& context, const math::Rect& area) {
     // The pages run from the right in a right-to-left UI, where a drag to the right moves forward.
     const float position = shown - (context.isRightToLeft() ? -dragged : dragged) / std::max(1.0F, area.width);
+    const LayoutContext layout(context);
     context.pushClip(area);
     std::size_t index = 0;
     for (Component* shownPage : getLayoutChildren()) {
@@ -141,8 +157,11 @@ void Carousel::drawPages(Context& context, const math::Rect& area) {
         const bool current = static_cast<int>(index) == page;
         const bool outside = context.getFocus().areTargetsSuspended();
         context.getFocus().suspendTargets(outside || !current);
+        // A page slides from the place the layout gave it by whole pixels of the screen.
         const math::Rect placed = context.mirror({area.x + offset * area.width, area.y, area.width, area.height}, area);
-        shownPage->draw(context, {std::floor(placed.x), area.y, area.width, area.height});
+        context.pushTranslation({layout.roundX(placed.x - area.x), 0.0F});
+        shownPage->draw(context);
+        context.popTranslation();
         context.getFocus().suspendTargets(outside);
     }
 

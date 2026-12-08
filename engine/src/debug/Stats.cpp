@@ -16,6 +16,8 @@
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
+#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/Context.hpp"
 
 namespace haylen::debug {
 
@@ -87,6 +89,7 @@ void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     counts.bodies = aliveOf("PhysicsBody2D") + aliveOf("PhysicsBody3D");
     counts.contacts = aliveOf("PhysicsContact2D");
     counts.particles = aliveOf("Particle");
+    layout = engine.getService<plugins::UiPlugin>().getContext().getLastLayoutStats();
 }
 
 } // namespace haylen::debug

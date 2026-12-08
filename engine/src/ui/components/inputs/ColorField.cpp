@@ -11,6 +11,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -22,8 +23,11 @@ void ColorField::describe(KindBuilder<ColorField>& builder) {
     builder.property<&ColorField::alpha>("alpha", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
-math::Vec2 ColorField::measureContent(Context& context, float availableWidth) {
-    return {std::min(availableWidth, 280.0F), context.getMetric(Theme::Metric::ControlHeight)};
+math::Vec2 ColorField::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float height = context.getMetric(Theme::Metric::ControlHeight);
+    reportBaseline(Widgets::getAlignedBaseline(context, Theme::Font::Monospace, height));
+    return {std::min(constraints.getAvailableWidth(), 280.0F), height};
 }
 
 void ColorField::render(Context& context, const math::Rect& bounds) {

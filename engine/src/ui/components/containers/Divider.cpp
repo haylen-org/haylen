@@ -1,6 +1,7 @@
 #include "ui/components/containers/Divider.hpp"
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -11,8 +12,8 @@ void Divider::describe(KindBuilder<Divider>& builder) {
     builder.property<&Divider::color>("color", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 
-math::Vec2 Divider::measureContent(Context& context, float) {
-    const float thickness = context.getMetric(Theme::Metric::BorderWidth);
+math::Vec2 Divider::measureContent(LayoutContext& layout, const Constraints&) {
+    const float thickness = layout.getContext().getMetric(Theme::Metric::BorderWidth);
     return {thickness, thickness};
 }
 

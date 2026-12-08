@@ -142,8 +142,8 @@ Layout decides where each node sits and how big it is. Containers place their ch
 A few properties shape almost every layout:
 
 - The property `gap` is the space between the children of a container. It defaults to the theme metric `itemSpacing`.
-- The property `padding` is the space inside a container, between its edges and its children. Give one number for every side, `{vertical, horizontal}`, or `{top, right, bottom, left}`.
-- The property `margin` is the space around a node, on top of the `gap` of its parent.
+- The property `padding` is the space inside a container, between its edges and its children. Give one number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of sides such as `{top = 8, start = 24}`, as [logical sides](#logical-sides) explains.
+- The property `margin` is the space around a node, on top of the `gap` of its parent. It takes the same forms as `padding`.
 - The properties `width` and `height` fix a size, and `minWidth`, `maxWidth`, `minHeight` and `maxHeight` bound it. The value `'auto'` lets the content decide.
 - The property `aspectRatio` keeps the width divided by the height, such as `16 / 9` for a video frame.
 - The property `grow` gives a child a share of the free space of its column or row.
@@ -176,6 +176,20 @@ ui.mount(ui.column{
 Two properties place children. The property `justify` of a column or a row places the children along its main axis, in the space that growing children leave: `start`, `center`, `end`, `spaceBetween`, `spaceAround` or `spaceEvenly`. The property `align` of a child places it across the other axis: `start`, `center`, `end` or `stretch`. In a grid, `align` places the child inside its cell. In a stack or at the root, it works in both directions.
 
 The property `alignItems` of a container sets the `align` of every child that sets none. Without either, each kind has a default: rows center their children, small kinds such as labels and buttons start, and big kinds such as lists stretch. The [common properties](../lua-api/ui.md#common-properties) list the default of every kind.
+
+In a row, the value `baseline` lines up the first line of text of each child, as a form does with a label next to its field. Every kind that shows text, such as a label, a button, a text field, a check box or a badge, knows where its first line of text sits. A container passes up the baseline of its first child, so a column of text lines up by its first line. A child without text, such as an image, puts its bottom edge on the line. Outside a row, `baseline` works as `start`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.row{
+    alignItems = 'baseline',
+    gap = 16,
+    ui.label{text = 'Name'},
+    ui.textField{id = 'name', placeholder = 'Your name', width = 480},
+    ui.button{text = 'Save', variant = 'primary'},
+})
+```
 
 ```lua
 local ui = require('haylen.ui')
@@ -250,6 +264,93 @@ ui.mount(ui.column{
 })
 ```
 
+### Logical sides
+
+The property `padding`, the property `margin` and the property `inset` of an absolute node take their sides in several forms:
+
+- One number for every side, such as `padding = 16`.
+- Two numbers, `{vertical, horizontal}`, or four numbers, `{top, right, bottom, left}`.
+- A table that names the sides it sets: `top`, `bottom`, `left`, `right`, `start`, `end`, `horizontal` and `vertical`. A side of its own wins over the axis that holds it, so `{horizontal = 24, start = 40}` gives 40 at the start and 24 at the end.
+
+The sides `start` and `end` are logical. In a left-to-right interface, `start` is the left side and `end` the right side. In a [right-to-left](#complex-scripts-and-right-to-left-interfaces) interface they swap, so a list row keeps its indent on the side where reading starts. The sides `left` and `right` never move. One table takes either `left` and `right` or `start` and `end`, never both.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    padding = {top = 24, bottom = 24, start = 48, ['end'] = 24},
+    gap = 12,
+    ui.label{text = 'Settings', font = 'heading', margin = {start = 8}},
+    ui.toggle{text = 'Music', margin = {vertical = 4}},
+})
+```
+
+### Absolute position and stacking order
+
+A node with `position = 'absolute'` leaves the flow of its container. It takes no room there, and its siblings lay out as if it were not there. It lies over its container, at the distances that its `inset` gives from the edges of the container. Give `top` and `end` to pin a badge to the top end corner of a card. Give both sides of an axis, such as `left` and `right`, to stretch the node between them, unless it has a `width` or `height` of its own. A side that is not set leaves the node free there, and a node with no side of an axis sits at the start of it. Negative distances move the node past the edge, such as a badge that hangs over the corner of a card. Absolute nodes suit badges, close buttons, ribbons and overlays inside one container, while [anchors](#anchors) place nodes against the safe area or the screen.
+
+The property `zIndex` orders a node among its siblings. A sibling with a higher `zIndex` draws above the ones with a lower one, and it takes the pointer first where they overlap. Siblings with the same `zIndex` keep the order of the tree, so a later one draws above an earlier one. The order never moves a node, and it works in a `stack` as well as in a row or a column. The nodes out of the flow, the absolute and anchored ones, draw above the children in the flow, in the order of their own `zIndex`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.card{width = 360, padding = {vertical = 24, start = 24, ['end'] = 96},
+    ui.label{text = 'Daily chest', font = 'heading'},
+    ui.label{text = 'Open it before midnight.'},
+    ui.badge{text = 'New', tone = 'accent', position = 'absolute', inset = {top = -12, ['end'] = -12}},
+})
+
+ui.mount(ui.stack{width = 400, height = 240,
+    ui.card{zIndex = 1, width = 260, height = 160, align = 'start', ui.label{text = 'On top'}},
+    ui.card{width = 260, height = 160, align = 'end', ui.label{text = 'Below, though later in the tree'}},
+})
+```
+
+### Overflow
+
+A node draws its content even where it reaches past its bounds, such as a child with a negative `inset` or a child with a fixed size larger than the node. Set `overflow = 'clip'` to cut what the node and its children draw at the edges of the node, such as a small window onto a larger map. A card, a panel and a scroll always cut the children of their flow, while their absolute and anchored children lie over them uncut unless they set `overflow = 'clip'`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.stack{width = 240, height = 160, overflow = 'clip',
+    ui.image{image = 'ui/map.png', width = 480, height = 320, align = 'center'},
+})
+```
+
+### How the layout works
+
+The layout runs once per frame, before the GUIs draw, in two passes. In the measure pass, a parent asks each child how big it wants to be in the room that it offers. In the arrange pass, the parent gives each child its final rectangle, and the child places its own children inside it. Drawing then paints what the layout placed.
+
+The room that a parent offers is a set of constraints, a smallest and a largest size along each axis. The largest size binds the child in one of three ways: the child takes exactly that size, at most that size, or any size, as a scroll offers its content along the axis that scrolls. A column offers each child at most its own width and any height, and the child answers with the size that its content needs within its `minWidth`, `maxWidth`, fixed sizes and `aspectRatio`.
+
+Each node keeps its last four measures and the rectangle it last took. A parent that asks again with the same room gets the size from that cache without any work, and a node that keeps its rectangle and holds no change skips its arrange. So a frame where nothing changed lays out nothing, and a node that moves never measures its content again.
+
+A change to a node, such as a new text or a new `width`, forgets the measures of that node and of the nodes around it up to the nearest relayout boundary. A relayout boundary is a node whose size never follows its content: a node with a fixed `width` and a fixed `height`, a node with one of them and an `aspectRatio`, a floating node such as a dialog or a window, and the root of a GUI. The next frame lays out only that part of the tree, in the rectangle it had, so a change inside a card of a fixed size never moves the rest of the screen. Give a fixed size to a part of the screen that changes often, such as a score or a timer, to keep its layout small. A new area of a GUI, a new screen size or density, and a change of the theme, the fonts, the text scale, the direction or the language lay out the whole GUI again.
+
+The layout rounds the edges of every node to the nearest pixel of the screen, rather than its size. Two nodes that share an edge share its pixel too, so no gap and no overlap opens between them at a fractional scale, such as a scale of 1.5 or a UI scale that the player picked.
+
+The function [`debug.stats()`](../lua-api/debug.md#debugstats) returns the counters of the layout of the last frame in its `layout` table, and the statistics window shows them, so a part of the screen that lays out more than it should shows at once. The test `GUI-038` of the test project shows text lined up by its baseline, an absolute badge, siblings ordered by `zIndex`, a row that wraps as it narrows and these counters.
+
+```lua
+local debug = require('haylen.debug')
+local timer = require('haylen.timer')
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.column{gap = 12,
+    ui.card{width = 320, height = 120, ui.label{id = 'score', text = 'Score 0'}},
+    ui.label{text = 'The score changes in a card of a fixed size, so the rest of the column keeps its layout.'},
+})
+
+local score = 0
+timer.every(1, function()
+    score = score + 10
+    gui:set('score', {text = 'Score ' .. score})
+    local layout = debug.stats().layout
+    print(layout.measures .. ' measures, ' .. layout.cacheHits .. ' from the cache, ' .. layout.roots.change .. ' parts laid out again')
+end)
+```
+
 ## Place it on the screen
 
 Sizes and positions are design units of the `design` resolution in `haylen.json`, which is 1920 by 1080 in Tiny Island and by default. The metrics of the built-in themes suit that resolution. The [rendering guide](../graphics/rendering.md) explains the scaling policies that map design units to the screen. The functions [`viewport.setScaling`](../lua-api/viewport.md#viewportsetscalingpolicy) and [`viewport.setDesignSize`](../lua-api/viewport.md#viewportsetdesignsizewidth-height) change them while the app runs, and every GUI lays out in the new areas from the next frame on.
@@ -295,7 +396,7 @@ ui.mount(ui.row{
 
 ### Layers and drawing order
 
-GUIs draw in the order of their `layer` option, and GUIs on the same layer in the order you mounted them. So a later GUI covers an earlier one, with everything it holds. Inside a GUI, nodes draw in the order of the tree. A scroll draws its content at the place of its node, so the nodes after it cover what scrolls, such as a sheet anchored to the bottom.
+GUIs draw in the order of their `layer` option, and GUIs on the same layer in the order you mounted them. So a later GUI covers an earlier one, with everything it holds. Inside a GUI, nodes draw in the order of the tree, and the [`zIndex`](#absolute-position-and-stacking-order) of a node moves it above or below its siblings. A scroll draws its content at the place of its node, so the nodes after it cover what scrolls, such as a sheet anchored to the bottom.
 
 ### Testing the safe area on a desktop
 
@@ -971,7 +1072,7 @@ ImGui lays out and draws the widgets, while the text layout of the engine sets t
 
 Every paragraph of the UI reads in the direction of its first strong letter. So an Arabic label reads from the right and an English one from the left, in any interface. The direction of the layout is separate, and it is left to right unless the app changes it. The call `ui.setDirection('rightToLeft')` mirrors every GUI. Rows start from the right, check boxes put their box on the right and sliders fill from the right. The arrow keys move sliders the way they point. A node with `direction = 'rightToLeft'` or `'leftToRight'` sets the direction of its own subtree. The property `language` sets the language that its text is shaped for, which is otherwise the current language. The reference lists [everything that mirrors](../lua-api/ui.md#right-to-left-interfaces).
 
-A language declares its direction in its catalog with `"@direction": "rightToLeft"`, as [`haylen.localization`](../lua-api/localization.md) describes. The call `ui.setDirection('auto')` makes the UI follow it. Then switching to Arabic or Hebrew mirrors every mounted GUI from the next frame, and switching back restores it. Apps opt in, because a game may prefer to keep its HUD in one layout whatever the language. Anchors and four-sided padding stay where they are, and images never flip.
+A language declares its direction in its catalog with `"@direction": "rightToLeft"`, as [`haylen.localization`](../lua-api/localization.md) describes. The call `ui.setDirection('auto')` makes the UI follow it. Then switching to Arabic or Hebrew mirrors every mounted GUI from the next frame, and switching back restores it. Apps opt in, because a game may prefer to keep its HUD in one layout whatever the language. Anchors and the sides `left` and `right` stay where they are, while the sides `start` and `end` of a padding, a margin or an inset follow the direction, as [logical sides](#logical-sides) explains. Images never flip.
 
 ```lua
 local assets = require('haylen.assets')

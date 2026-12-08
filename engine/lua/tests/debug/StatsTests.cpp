@@ -388,6 +388,19 @@ TEST(StatsTest, ReturnsTheCountersOfTheComposerAtZeroBeforeTheFirstFrame) {
     EXPECT_EQ(fixture.lua("local rendering = debugging.stats().rendering return rendering.drawCalls .. ' ' .. rendering.passes .. ' ' .. rendering.uploadedBytes"), "0 0 0");
 }
 
+// The counters of the layout of the UI reach Lua: a frame that changes nothing lays out nothing, and a label whose text changes lays out its subtree again.
+TEST(StatsTest, ReturnsTheLayoutCountersOfTheUi) {
+    test::LuaFixture fixture;
+    fixture.runLua("debugging = require('haylen.debug') ui = require('haylen.ui') page = ui.mount(ui.column{ui.label{id = 'name', text = 'Harbor'}, ui.label{text = 'Still'}}, {placement = 'screen'})");
+    fixture.frames(3);
+    EXPECT_EQ(fixture.lua("local layout = debugging.stats().layout return table.concat({layout.measures, layout.arranges, layout.roots.area, layout.roots.environment, layout.roots.change}, ' ')"), "0 0 0 0 0");
+
+    // The statistics hold the last frame that ended, so the frame after the change reports it.
+    fixture.runLua("page:set('name', {text = 'Harbor lights'})");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("local layout = debugging.stats().layout return table.concat({tostring(layout.measures > 0), tostring(layout.arranges > 0), layout.roots.change}, ' ')"), "true true 1");
+}
+
 // The age of the input reaches Lua in milliseconds where the GPU device reports when the display showed a frame, and stays out of the statistics elsewhere.
 TEST(StatsTest, ReturnsTheAgeOfTheInputWhereTheDeviceReportsIt) {
     test::LuaFixture fixture;

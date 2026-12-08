@@ -10,6 +10,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -22,7 +23,8 @@ class FormField final : public Component {
     }
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
@@ -32,6 +34,10 @@ class FormField final : public Component {
     TextValue help;
     TextValue error;
     bool required = false;
+
+    // Where the help or the error starts below the top of the field and how tall it is, from the last arrange.
+    float noteTop = 0.0F;
+    float noteHeight = 0.0F;
 };
 
 } // namespace haylen::ui

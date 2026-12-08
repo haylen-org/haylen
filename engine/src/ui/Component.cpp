@@ -17,6 +17,7 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -65,6 +66,10 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.custom<&Component::readAnchor, &Component::writeAnchor>("anchor", {.invalidation = Invalidation::kLayout});
     builder.choice<kAnchorAreas, &Component::common, &Common::anchorArea>("anchorTo", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::margin>("margin", {.invalidation = Invalidation::kLayout});
+    builder.choice<kPositions, &Component::common, &Common::position>("position", {.invalidation = Invalidation::kLayout, .flags = inspected});
+    builder.custom<&Component::readInset, &Component::writeInset>("inset", {.invalidation = Invalidation::kLayout});
+    builder.property<&Component::common, &Common::zIndex>("zIndex", {.invalidation = Invalidation::kPaint, .minimum = kMinZIndex, .maximum = kMaxZIndex, .flags = inspected});
+    builder.choice<kOverflows, &Component::common, &Common::overflow>("overflow", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<kDirections, &Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
@@ -103,6 +108,15 @@ core::Json Component::writeAnchor(std::string_view) const {
     return common.anchor ? core::Json(common.anchor->getName()) : core::Json("none");
 }
 
+// An inset may reach past the side of its container, so its sides take negative distances too.
+void Component::readInset(PropertyReader& reader, std::string_view name, Invalidation what) {
+    reader.read(name, what, common.inset, PropertyReader::Sign::Any);
+}
+
+core::Json Component::writeInset(std::string_view) const {
+    return PropertyWriter::toJson(common.inset);
+}
+
 void Component::readStyle(PropertyReader& reader, std::string_view name, Invalidation what) {
     if (const core::Json* style = reader.take(name, what)) {
         common.style = style->is_null() ? nullptr : std::make_shared<const Style>(Style::fromJson(*style, reader.getQualifiedName(name)));
@@ -133,7 +147,6 @@ core::Json Component::getProperties() const {
 void Component::settleChange(const KindDescriptor::Property& property) {
     const PropertyReader changed(getKind(), property.getName());
     completeProperties(changed);
-    measuredFrame = 0;
     invalidate(property.getInvalidation());
 }
 
@@ -161,7 +174,7 @@ Invalidation Component::apply(const core::Json& properties) {
     kindDescriptor->read(reader, *this);
     completeProperties(reader);
     reader.finish();
-    measuredFrame = 0;
+    layoutCache.invalidate();
     return reader.getInvalidation();
 }
 
@@ -183,6 +196,54 @@ void Component::invalidate(Invalidation what) {
     }
 
     invalidation |= what;
+
+    // A change of a property may change how the node sits in its parent, such as its size or its margin, so the layout starts from the parent.
+    if (what.has(Invalidation::kLayout)) {
+        markLayout(true);
+    }
+
+    // The nodes inside read the theme and the style of the node, so a change of its style forgets their measures too.
+    if (what.has(Invalidation::kStyle)) {
+        forgetInnerLayouts();
+    }
+}
+
+void Component::forgetInnerLayouts() {
+    for (const std::unique_ptr<Component>& child : children) {
+        child->layoutCache.invalidate();
+        child->forgetInnerLayouts();
+    }
+}
+
+void Component::invalidateLayout() {
+    markLayout(false);
+}
+
+bool Component::isRelayoutBoundary() const noexcept {
+    const bool fixedWidth = common.width.has_value() || (common.height.has_value() && common.aspectRatio.has_value());
+    const bool fixedHeight = common.height.has_value() || (common.width.has_value() && common.aspectRatio.has_value());
+    const bool inGui = relayoutRoots != nullptr;
+    return parent == nullptr || (inGui && (isFloating() || (fixedWidth && fixedHeight)));
+}
+
+// The walk forgets the measures of every node it passes and stops at the first relayout boundary, which its GUI lays out again in the next frame in the rectangle it had. A node of a collection cell has no GUI, so its walk reaches the root of the cell, which its collection measures and arranges every frame.
+void Component::markLayout(bool fromParent) {
+    layoutCache.invalidate();
+    Component* boundary = this;
+    if (fromParent || !isRelayoutBoundary()) {
+        for (Component* node = parent; node != nullptr; node = node->parent) {
+            node->layoutCache.invalidate();
+            boundary = node;
+            if (node->isRelayoutBoundary()) {
+                break;
+            }
+        }
+    }
+
+    if (boundary->relayoutRoots != nullptr && !boundary->relayoutListed) {
+        boundary->relayoutRoots->push_back(boundary->handle);
+        boundary->relayoutListed = true;
+    }
 }
 
 // The states that the node and its parts gathered while it drew replace those of the last frame, and a difference marks the paint, and the style too, since a style may look different in each state.
@@ -232,22 +293,32 @@ float Component::boundHeight(float outer) const noexcept {
     return getBoundedHeight(outer - margin) + margin;
 }
 
-math::Vec2 Component::measure(Context& context, float availableWidth) {
+math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constraints) {
     if (!common.visible || isFloating()) {
+        baseline.reset();
         return {};
     }
 
-    // Parents measure a child before drawing it and the child is measured again while it draws, so one answer per frame and width is kept.
-    if (measuredFrame == context.getFrame() && measuredWidth == availableWidth) {
-        return measuredSize;
+    LayoutStats& stats = layout.getStats();
+    if (const LayoutCache::Measure* kept = layoutCache.find(layout, constraints)) {
+        ++stats.cacheHits;
+        baseline = kept->baseline;
+        return kept->size;
     }
 
-    const math::Insets& margin = common.margin;
-    const float inner = std::max(0.0F, availableWidth - margin.getHorizontal());
+    ++stats.measures;
+    Context& context = layout.getContext();
+    const float marginWidth = common.margin.getHorizontal();
+    const float marginHeight = common.margin.getVertical();
+    const float availableWidth = constraints.getAvailableWidth();
+    const float inner = std::max(0.0F, availableWidth - marginWidth);
     const float offered = common.width.value_or(getBoundedWidth(inner));
+    const float availableHeight = constraints.isHeightBounded() ? std::max(0.0F, constraints.getAvailableHeight() - marginHeight) : Constraints::kUnbounded;
+    const Constraints content = constraints.isHeightBounded() ? Constraints::atMost({offered, common.height.value_or(getBoundedHeight(availableHeight))}) : Constraints::forWidth(offered);
     const bool writing = pushWriting(context);
     const bool styled = pushStyle(context, false);
-    const math::Vec2 content = measureContent(context, offered);
+    pendingBaseline.reset();
+    const math::Vec2 measured = measureContent(layout, content);
 
     if (styled) {
         context.popStyle();
@@ -257,7 +328,9 @@ math::Vec2 Component::measure(Context& context, float availableWidth) {
         context.popWriting();
     }
 
-    math::Vec2 size{common.width.value_or(getBoundedWidth(content.x)), common.height.value_or(getBoundedHeight(content.y))};
+    // What the content measures rounds up to whole pixels, so the edges that the arrange rounds never cut a pixel of it, such as the end of a line of text that then would wrap or shrink, while the width it was offered still bounds it.
+    const math::Vec2 whole{std::min(layout.ceilX(measured.x), std::max(measured.x, offered)), layout.ceilY(measured.y)};
+    math::Vec2 size{common.width.value_or(getBoundedWidth(whole.x)), common.height.value_or(getBoundedHeight(whole.y))};
 
     // A node with an aspect ratio takes its height from its width, its width from a fixed height, or the whole width it is offered when neither is fixed.
     if (common.aspectRatio) {
@@ -265,27 +338,110 @@ math::Vec2 Component::measure(Context& context, float availableWidth) {
         if (common.height && !common.width) {
             size.x = getBoundedWidth(*common.height * ratio);
         } else {
-            size.x = common.width.value_or(inner < CommonProperties::kUnbounded ? getBoundedWidth(inner) : size.x);
+            size.x = common.width.value_or(inner < Constraints::kUnbounded ? getBoundedWidth(inner) : size.x);
             size.y = getBoundedHeight(size.x / ratio);
         }
     }
 
-    measuredSize = {size.x + margin.getHorizontal(), size.y + margin.getVertical()};
-    measuredFrame = context.getFrame();
-    measuredWidth = availableWidth;
-    return measuredSize;
+    // A parent that gives the node an exact size gets that size whatever the content asks for.
+    if (constraints.getWidthMode() == Constraints::Mode::Exactly) {
+        size.x = std::max(0.0F, constraints.getAvailableWidth() - marginWidth);
+    }
+
+    if (constraints.getHeightMode() == Constraints::Mode::Exactly) {
+        size.y = std::max(0.0F, constraints.getAvailableHeight() - marginHeight);
+    }
+
+    const math::Vec2 outer{size.x + marginWidth, size.y + marginHeight};
+    baseline = pendingBaseline ? std::optional<float>(common.margin.getTop().value_or(0.0F) + *pendingBaseline) : std::nullopt;
+    layoutCache.store(layout, constraints, outer, baseline);
+    return outer;
 }
 
-void Component::draw(Context& context, const math::Rect& layout) {
+// The edges of the bounds land on the pixels of the screen, so neighbors that share an edge never leave a gap between them, and the bounds keep the aspect ratio of the node.
+void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
     if (!common.visible) {
         return;
     }
 
-    math::Rect bounds = layout.inset(common.margin).translated(transform->offset);
+    if (!layout.isForced() && !layoutCache.needsArrange() && layoutCache.getArranged() == rect) {
+        return;
+    }
+
+    ++layout.getStats().arranges;
+    Context& context = layout.getContext();
+    math::Rect bounds = rect.inset(common.margin.resolve(context.isRightToLeft()));
     if (common.aspectRatio) {
         bounds = fitAspect(bounds, *common.aspectRatio);
     }
 
+    layoutBounds = layout.roundEdges(bounds);
+    layoutCache.setArranged(rect);
+
+    const bool writing = pushWriting(context);
+    const bool styled = pushStyle(context, false);
+    arrangeContent(layout, layoutBounds);
+    arrangeDetachedChildren(layout, layoutBounds);
+
+    if (styled) {
+        context.popStyle();
+    }
+
+    if (writing) {
+        context.popWriting();
+    }
+}
+
+// Children outside the flow lie over their parent: anchored ones where their anchor places them, floating ones from the position of the parent, and absolute ones at their inset from its sides.
+void Component::arrangeDetachedChildren(LayoutContext& layout, const math::Rect& bounds) {
+    for (const auto& child : children) {
+        if (!child->common.visible) {
+            continue;
+        }
+
+        if (child->common.anchor) {
+            child->arrange(layout, child->getAnchoredBounds(layout, bounds));
+        } else if (child->isFloating()) {
+            child->arrange(layout, {bounds.x, bounds.y, 0.0F, 0.0F});
+        } else if (child->common.position == Position::Absolute) {
+            child->arrange(layout, child->getAbsoluteBounds(layout, bounds));
+        }
+    }
+}
+
+// A node with both sides of an axis set stretches between them unless it has a size of its own, and a node with neither side set sits at the start of the area, where start follows the direction of the container.
+math::Rect Component::getAbsoluteBounds(LayoutContext& layout, const math::Rect& area) {
+    const bool rightToLeft = layout.getContext().isRightToLeft();
+    const DirectionalInsets::Sides sides = common.inset.resolveSides(rightToLeft);
+    const float room = std::max(0.0F, area.width - sides.left.value_or(0.0F) - sides.right.value_or(0.0F));
+    const float tall = std::max(0.0F, area.height - sides.top.value_or(0.0F) - sides.bottom.value_or(0.0F));
+    const math::Vec2 size = measure(layout, Constraints::forWidth(room));
+    const float width = sides.left && sides.right && !common.width ? boundWidth(room) : size.x;
+    const float height = sides.top && sides.bottom && !common.height ? boundHeight(tall) : size.y;
+
+    float x = rightToLeft ? area.getRight() - width : area.x;
+    if (sides.left) {
+        x = area.x + *sides.left;
+    } else if (sides.right) {
+        x = area.getRight() - *sides.right - width;
+    }
+
+    float y = area.y;
+    if (sides.top) {
+        y = area.y + *sides.top;
+    } else if (sides.bottom) {
+        y = area.getBottom() - *sides.bottom - height;
+    }
+
+    return {x, y, width, height};
+}
+
+void Component::draw(Context& context) {
+    if (!common.visible) {
+        return;
+    }
+
+    const math::Rect bounds = layoutBounds.translated(context.getTranslation() + transform->offset);
     const bool appeared = drawnFrame == 0 || drawnFrame + 1 != context.getFrame();
     drawnBounds = bounds;
     drawnFrame = context.getFrame();
@@ -332,12 +488,35 @@ void Component::draw(Context& context, const math::Rect& layout) {
         context.getBackend().setCursor(*common.cursor);
     }
 
+    // A raised node takes the pointer over its bounds from the nodes it lies on, as it draws over them.
+    const bool raised = isRaised();
+    if (raised) {
+        context.beginPointerLayer(this);
+        context.takePointer(bounds);
+    }
+
+    const bool clips = common.overflow == Overflow::Clip;
+    if (clips) {
+        context.pushClip(bounds);
+    }
+
     Component* outer = context.getDrawingNode();
     const std::size_t firstTarget = focus.getTargetCount();
     context.setDrawingNode(this);
+    context.pushTranslation(transform->offset);
     renderReshaped(context, bounds);
-    drawDetachedChildren(context, bounds);
+    drawInOrder(context, true);
+    context.popTranslation();
     context.setDrawingNode(outer);
+
+    if (clips) {
+        Context::popClip();
+    }
+
+    if (raised) {
+        context.endPointerLayer();
+    }
+
     commitInteraction(context, firstTarget);
 
     // A node that is disabled, itself or through a node around it, reports nothing of the pointer.
@@ -395,16 +574,16 @@ void Component::reshapeSince(int firstVertex, int firstWindow, const Transform& 
     }
 }
 
-math::Rect Component::getAnchoredBounds(Context& context, const math::Rect& parent) {
-    const Backend& backend = context.getBackend();
-    math::Rect area = parent;
+math::Rect Component::getAnchoredBounds(LayoutContext& layout, const math::Rect& container) {
+    const Backend& backend = layout.getContext().getBackend();
+    math::Rect area = container;
     if (common.anchorArea == Anchor::Area::Safe) {
         area = backend.getLiftedSafeRect();
     } else if (common.anchorArea == Anchor::Area::Screen) {
         area = backend.getLiftedDisplayRect();
     }
 
-    return common.anchor.value_or(Anchor{}).place(measure(context, area.width), area);
+    return common.anchor.value_or(Anchor{}).place(measure(layout, Constraints::forWidth(area.width)), area);
 }
 
 void Component::reshape(ImDrawList& list, int firstVertex, const Transform& shape, math::Vec2 center, bool clips) {
@@ -439,18 +618,41 @@ void Component::reshape(ImDrawList& list, int firstVertex, const Transform& shap
     }
 }
 
-// Children outside the layout draw after it: anchored ones where their anchor places them, and floating ones over everything, from their own position.
-void Component::drawDetachedChildren(Context& context, const math::Rect& bounds) {
+void Component::drawChildren(Context& context) {
+    drawInOrder(context, false);
+}
+
+// The children draw by ascending z-index without sorting, one pass for each z-index they use, and siblings of one z-index keep their order, so a later sibling draws over an earlier one.
+void Component::drawInOrder(Context& context, bool detached) {
+    std::optional<int> lowest;
+    std::optional<int> highest;
     for (const auto& child : children) {
-        if (!child->common.visible) {
+        if (!child->common.visible || child->isDetached() != detached) {
             continue;
         }
 
-        if (child->common.anchor) {
-            child->draw(context, child->getAnchoredBounds(context, bounds));
-        } else if (child->isFloating()) {
-            child->draw(context, {bounds.x, bounds.y, 0.0F, 0.0F});
+        const int order = child->common.zIndex;
+        lowest = std::min(lowest.value_or(order), order);
+        highest = std::max(highest.value_or(order), order);
+    }
+
+    std::optional<int> current = lowest;
+    while (current) {
+        std::optional<int> following;
+        for (const auto& child : children) {
+            if (!child->common.visible || child->isDetached() != detached) {
+                continue;
+            }
+
+            const int order = child->common.zIndex;
+            if (order == *current) {
+                child->draw(context);
+            } else if (order > *current && order <= *highest) {
+                following = std::min(following.value_or(order), order);
+            }
         }
+
+        current = following;
     }
 }
 
@@ -635,7 +837,7 @@ void Component::noticeStoppedDrawing(Context& context) {
 }
 
 bool Component::isPlaced(const std::unique_ptr<Component>& child) noexcept {
-    return child->common.visible && !child->common.anchor && !child->isFloating();
+    return child->common.visible && !child->isDetached();
 }
 
 Component* Component::toPointer(const std::unique_ptr<Component>& child) noexcept {

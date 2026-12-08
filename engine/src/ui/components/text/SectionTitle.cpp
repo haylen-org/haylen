@@ -1,7 +1,11 @@
 #include "ui/components/text/SectionTitle.hpp"
 
+#include <string_view>
+
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -10,8 +14,12 @@ void SectionTitle::describe(KindBuilder<SectionTitle>& builder) {
     builder.property<&SectionTitle::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }
 
-math::Vec2 SectionTitle::measureContent(Context& context, float availableWidth) {
-    const math::Vec2 size = Typography::measureParagraph(context, Theme::Font::Heading, context.getText(text), availableWidth);
+math::Vec2 SectionTitle::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const std::string_view title = context.getText(text);
+    const float availableWidth = constraints.getAvailableWidth();
+    const math::Vec2 size = Typography::measureParagraph(context, Theme::Font::Heading, title, availableWidth);
+    reportBaseline(Widgets::getParagraphBaseline(context, Theme::Font::Heading, title, availableWidth));
     return {size.x, size.y + context.getMetric(Theme::Metric::ItemSpacing) * 0.5F};
 }
 

@@ -15,6 +15,7 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/collections/ListRow.hpp"
@@ -39,9 +40,11 @@ void Table::completeProperties(const PropertyReader& reader) {
 }
 
 // A table fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gives every shared column the width of the widest of them.
-math::Vec2 Table::measureContent(Context& context, float availableWidth) {
+math::Vec2 Table::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
-    return {availableWidth < CommonProperties::kUnbounded ? availableWidth : measureWidth(context), height * 0.75F + height * static_cast<float>(rows.size())};
+    const float availableWidth = constraints.getAvailableWidth();
+    return {availableWidth < Constraints::kUnbounded ? availableWidth : measureWidth(context), height * 0.75F + height * static_cast<float>(rows.size())};
 }
 
 void Table::render(Context& context, const math::Rect& bounds) {

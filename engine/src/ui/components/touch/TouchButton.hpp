@@ -10,6 +10,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/touch/PointerTracker.hpp"
 
 namespace haylen::ui {
@@ -45,7 +46,7 @@ class TouchButton final : public Component {
     }
 
     void completeProperties(const PropertyReader& reader) override;
-    [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context& context) override;
     [[nodiscard]] bool reportsPresses() const noexcept override {

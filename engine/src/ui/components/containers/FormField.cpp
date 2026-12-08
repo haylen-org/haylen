@@ -1,8 +1,11 @@
 #include "ui/components/containers/FormField.hpp"
 
+#include <memory>
 #include <string>
 
+#include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -16,15 +19,24 @@ void FormField::describe(KindBuilder<FormField>& builder) {
     builder.property<&FormField::required>("required", {.invalidation = measured, .flags = {.inspect = true}});
 }
 
-math::Vec2 FormField::measureContent(Context& context, float availableWidth) {
+// The label is one line centered in a line of its font at the top of the field, and its baseline is the baseline of the field, so a row that aligns by baselines lines up the label with the text beside the field.
+math::Vec2 FormField::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     math::Vec2 size;
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing) * 0.5F;
     if (!label.isEmpty()) {
-        size.y += Typography::getLineHeight(context, Theme::Font::Caption) + spacing;
+        const float lineHeight = Typography::getLineHeight(context, Theme::Font::Caption);
+        const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Caption, context.getText(label), Typography::getStyle(context, Theme::Font::Caption));
+        if (!laid->lines.empty()) {
+            reportBaseline((lineHeight - laid->size.y) * 0.5F + laid->lines.front().baseline);
+        }
+
+        size.y += lineHeight + spacing;
     }
 
     if (!getChildren().empty()) {
-        const math::Vec2 control = getChildren().front()->measure(context, availableWidth);
+        const math::Vec2 control = getChildren().front()->measure(layout, Constraints::forWidth(availableWidth));
         size = {control.x, size.y + control.y};
     }
 
@@ -35,9 +47,28 @@ math::Vec2 FormField::measureContent(Context& context, float availableWidth) {
     return size;
 }
 
-void FormField::render(Context& context, const math::Rect& bounds) {
+void FormField::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    Context& context = layout.getContext();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing) * 0.5F;
     float y = bounds.y;
+    if (!label.isEmpty()) {
+        y += Typography::getLineHeight(context, Theme::Font::Caption) + spacing;
+    }
+
+    if (!getChildren().empty()) {
+        Component& control = *getChildren().front();
+        const math::Vec2 size = control.measure(layout, Constraints::forWidth(bounds.width));
+        const float width = control.getAlignment() == Alignment::Stretch ? bounds.width : size.x;
+        control.arrange(layout, {context.alignHorizontally(Alignment::Start, bounds.x, bounds.width, width), y, width, size.y});
+        y += size.y + spacing;
+    }
+
+    const std::string_view note = getNoteText(context);
+    noteTop = y - bounds.y;
+    noteHeight = note.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, note, bounds.width).y;
+}
+
+void FormField::render(Context& context, const math::Rect& bounds) {
     if (!label.isEmpty()) {
         std::string& labelText = context.getFrameText();
         labelText.append(context.getText(label));
@@ -45,21 +76,13 @@ void FormField::render(Context& context, const math::Rect& bounds) {
             labelText.append(" *");
         }
 
-        Typography::drawAligned(context, Theme::Font::Caption, {bounds.x, y, bounds.width, Typography::getLineHeight(context, Theme::Font::Caption)}, context.getColor(Theme::Color::TextMuted), labelText, Alignment::Start);
-        y += Typography::getLineHeight(context, Theme::Font::Caption) + spacing;
+        Typography::drawAligned(context, Theme::Font::Caption, {bounds.x, bounds.y, bounds.width, Typography::getLineHeight(context, Theme::Font::Caption)}, context.getColor(Theme::Color::TextMuted), labelText, Alignment::Start);
     }
 
-    if (!getChildren().empty()) {
-        Component& control = *getChildren().front();
-        const math::Vec2 size = control.measure(context, bounds.width);
-        const float width = control.getAlignment() == Alignment::Stretch ? bounds.width : size.x;
-        control.draw(context, {context.alignHorizontally(Alignment::Start, bounds.x, bounds.width, width), y, width, size.y});
-        y += size.y + spacing;
-    }
+    drawChildren(context);
 
     if (const std::string_view note = getNoteText(context); !note.empty()) {
-        const math::Vec2 size = Typography::measureParagraph(context, Theme::Font::Caption, note, bounds.width);
-        Typography::drawParagraph(context, Theme::Font::Caption, {bounds.x, y, bounds.width, size.y}, context.getColor(error.isEmpty() ? Theme::Color::TextMuted : Theme::Color::DangerText), note, Alignment::Start);
+        Typography::drawParagraph(context, Theme::Font::Caption, {bounds.x, bounds.y + noteTop, bounds.width, noteHeight}, context.getColor(error.isEmpty() ? Theme::Color::TextMuted : Theme::Color::DangerText), note, Alignment::Start);
     }
 }
 

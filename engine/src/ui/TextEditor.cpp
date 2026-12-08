@@ -45,8 +45,11 @@ math::Vec2 TextEditor::getOrigin(const text::Layout& laid, const math::Rect& are
         x = area.x + (area.width - size.x) * 0.5F;
     }
 
-    const float y = multiline ? area.y : area.y + (area.height - size.y) * 0.5F;
-    return {x + scroll.x, y - scroll.y};
+    return {x + scroll.x, getTop(size.y, area, multiline) - scroll.y};
+}
+
+float TextEditor::getTop(float height, const math::Rect& area, bool multiline) noexcept {
+    return multiline ? area.y : area.y + (area.height - height) * 0.5F;
 }
 
 bool TextEditor::isCentered(math::Vec2 size, const math::Rect& area, bool multiline, bool centered) noexcept {
@@ -169,6 +172,13 @@ TextEditor::Geometry TextEditor::place(Context& context, const math::Rect& bound
     const math::Rect spaced = whole.inset({geometry.paddingX, spacingY, geometry.paddingX, spacingY});
     geometry.area = barShown ? Scrollbar::getContentBox(context, geometry.barArea, spaced, false) : spaced;
     return geometry;
+}
+
+// Text being typed fills its lines as far as they go, so the lines before the caret keep their words as it moves on.
+text::Style TextEditor::getTextStyle(Context& context, const Geometry& geometry, bool multiline) {
+    text::Style style = Typography::getStyle(context, Theme::Font::Body, multiline ? std::max(1.0F, geometry.area.width) : -1.0F);
+    style.balance = text::Balance::None;
+    return style;
 }
 
 // ImGui edits the text while the field draws it, so everything ImGui would draw of it is transparent. A finger edits a field only once it taps it, as on a phone, so while a finger presses a field that is not editing the field waits as a plain button, which a drag lets go of for the area that scrolls, and a tap starts the editing in the next frame with the caret where the finger lifted.
@@ -363,9 +373,7 @@ TextEditor::Result TextEditor::draw(Context& context, const math::Rect& bounds, 
     const bool barShown = multiline && options.scrolling->barWanted && storage.GetBool(overflowed);
     const Geometry geometry = place(context, bounds, surface, options, multiline, barShown);
 
-    // Text being typed fills its lines as far as they go, so the lines before the caret keep their words as it moves on.
-    text::Style style = Typography::getStyle(context, Theme::Font::Body, multiline ? std::max(1.0F, geometry.area.width) : -1.0F);
-    style.balance = text::Balance::None;
+    const text::Style style = getTextStyle(context, geometry, multiline);
 
     // The caret and the selection the field had start the frame.
     const float storedLines = multiline ? static_cast<float>(std::max(0.0, options.scrolling->lines.getOffset())) : 0.0F;
@@ -433,6 +441,14 @@ TextEditor::Result TextEditor::draw(Context& context, const math::Rect& bounds, 
     context.getFocus().addTarget(id, bounds);
     Widgets::drawFocusRing(context, bounds, id, context.getMetric(Theme::Metric::ControlRadius));
     return {.changed = input.edited || shortened, .submitted = input.submitted};
+}
+
+// The editor measures a line of its font where `draw` places its text in bounds of the size, without a scroll bar and before the text scrolls.
+float TextEditor::getBaseline(Context& context, math::Vec2 size, const Options& options) {
+    const bool multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
+    const Geometry geometry = place(context, {0.0F, 0.0F, size.x, size.y}, Theme::Surface::Field, options, multiline, false);
+    const float lineHeight = Typography::getLineHeight(context, Theme::Font::Body);
+    return getTop(lineHeight, geometry.area, multiline) + Widgets::getAscent(context, Theme::Font::Body);
 }
 
 void TextEditor::drawComposition(Context& context, const TextSession& session, ImGuiID id, const TextFieldLayout& field, math::Vec2 origin) {

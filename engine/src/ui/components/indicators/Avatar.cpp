@@ -21,7 +21,7 @@ void Avatar::describe(KindBuilder<Avatar>& builder) {
     builder.property<&Avatar::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 8.0, .maximum = 1024.0, .flags = {.inspect = true}});
 }
 
-math::Vec2 Avatar::measureContent(Context&, float) {
+math::Vec2 Avatar::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 

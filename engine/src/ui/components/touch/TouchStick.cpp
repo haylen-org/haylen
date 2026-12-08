@@ -26,7 +26,7 @@ void TouchStick::completeProperties(const PropertyReader& reader) {
     }
 }
 
-math::Vec2 TouchStick::measureContent(Context&, float) {
+math::Vec2 TouchStick::measureContent(LayoutContext&, const Constraints&) {
     return {radius * 2.0F, radius * 2.0F};
 }
 

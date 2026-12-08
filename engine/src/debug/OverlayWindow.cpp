@@ -118,6 +118,12 @@ void OverlayWindow::drawRendering(const Counters& rendering) {
     ImGui::EndTable();
 }
 
+// A measure that the cache of its node answers costs nothing, so the share of hits tells how well the GUIs keep what they measured, and the roots tell why subtrees laid out again.
+void OverlayWindow::drawLayout(const ui::LayoutStats& layout) {
+    ImGui::TextWrapped("Measures %u, answered by the cache %u, arranges %u", layout.measures, layout.cacheHits, layout.arranges);
+    ImGui::TextWrapped("Subtrees laid out again for a new area %u, for the theme, fonts or language %u, for changed nodes %u", layout.roots.area, layout.roots.environment, layout.roots.change);
+}
+
 void OverlayWindow::drawResources() {
     std::array<ByteText, 7> bytes{};
     ImGui::TextWrapped("Lua %s, textures %s, render targets %s, static batches %s, render buffers %s, sounds %s, GPU memory held for later %s", formatBytes(bytes[0], static_cast<std::int64_t>(stats.memory.lua)), formatBytes(bytes[1], stats.memory.textures), formatBytes(bytes[2], stats.memory.targets), formatBytes(bytes[3], stats.memory.batches), formatBytes(bytes[4], stats.memory.buffers), formatBytes(bytes[5], stats.memory.sounds), formatBytes(bytes[6], static_cast<std::int64_t>(stats.memory.gpuSpare)));
@@ -367,6 +373,10 @@ bool OverlayWindow::draw(core::Engine& engine, ui::Backend& backend, plugins::De
 
     if (ImGui::CollapsingHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen)) {
         drawRendering(stats.rendering);
+    }
+
+    if (ImGui::CollapsingHeader("Layout", ImGuiTreeNodeFlags_DefaultOpen)) {
+        drawLayout(stats.layout);
     }
 
     if (ImGui::CollapsingHeader("Memory, counters and GPU pools", ImGuiTreeNodeFlags_DefaultOpen)) {

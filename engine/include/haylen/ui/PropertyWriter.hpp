@@ -7,10 +7,10 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/text/Gradient.hpp"
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {
 
@@ -25,8 +25,8 @@ class PropertyWriter final {
     [[nodiscard]] static core::Json toJson(const math::Color& value);
     [[nodiscard]] static core::Json toJson(const TextValue& value);
 
-    // Writes the sides as `{top, right, bottom, left}`.
-    [[nodiscard]] static core::Json toJson(const math::Insets& value);
+    // Writes four physical sides as `{top, right, bottom, left}`, and other sides as an object of the sides that are set.
+    [[nodiscard]] static core::Json toJson(const DirectionalInsets& value);
     [[nodiscard]] static core::Json toJson(const text::Gradient& value);
     [[nodiscard]] static core::Json toJson(Theme::Color value);
 

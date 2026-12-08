@@ -245,12 +245,14 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
 
     context->setTextScale(textScale.value_or(settings.textScale));
     backend->beginFrame(delta, viewport, engine.getInput(), navigationInput);
+    context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
 
     if (backend->getPointsPerUnit() != styledPoints) {
         styledPoints = backend->getPointsPerUnit();
         getTheme().applyTo(ImGui::GetStyle(), styledPoints);
     }
 
+    noticeLayoutSources();
     context->beginFrame(elapsed, delta);
     images->beginFrame();
 
@@ -1010,7 +1012,24 @@ void UiPlugin::setTheme(std::string_view name) {
     applyTheme(shownHighContrast, shownOpaque);
 }
 
+void UiPlugin::noticeLayoutSources() {
+    std::uint64_t sources = images->getRevision();
+    for (const auto& [name, family] : fontFamilies) {
+        sources += family->getRevision();
+    }
+
+    if (images->isWaiting() || sources != layoutSources) {
+        layoutSources = sources;
+        context->changeLayoutEnvironment();
+    }
+}
+
 void UiPlugin::applyTheme(bool highContrast, bool reducedTransparency) {
+    // A theme chosen before the UI starts has no layout to change yet.
+    if (context) {
+        context->changeLayoutEnvironment();
+    }
+
     shownHighContrast = highContrast;
     shownOpaque = reducedTransparency;
     const ui::Theme& chosen = themes.find(themeName)->second;
@@ -1145,6 +1164,7 @@ void UiPlugin::reloadChangedFiles(core::Engine& engine, std::span<const std::str
 
 void UiPlugin::addFont(core::Engine& engine, const std::string& name, std::string_view path) {
     getBackend().addFont(name, {.regular = engine.getAssets().bytes(path)});
+    context->changeLayoutEnvironment();
     fontPaths.insert_or_assign(name, std::string(path));
 }
 

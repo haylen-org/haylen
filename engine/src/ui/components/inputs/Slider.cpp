@@ -5,6 +5,7 @@
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -30,8 +31,9 @@ void Slider::completeProperties(const PropertyReader& reader) {
     value = std::clamp(value, minimum, maximum);
 }
 
-math::Vec2 Slider::measureContent(Context& context, float availableWidth) {
-    return {std::min(availableWidth, 360.0F), context.getMetric(Theme::Metric::ControlHeight)};
+math::Vec2 Slider::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    return {std::min(constraints.getAvailableWidth(), 360.0F), context.getMetric(Theme::Metric::ControlHeight)};
 }
 
 // The shown value takes the room of the wider end of the track, so the track keeps its length while the value changes, and at least the value width of the theme, so the tracks of the sliders of a column line up whatever their ends.

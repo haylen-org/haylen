@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -19,20 +21,28 @@ void Alert::describe(KindBuilder<Alert>& builder) {
     builder.property<&Alert::message>("message", {.invalidation = measured});
 }
 
-math::Vec2 Alert::measureContent(Context& context, float availableWidth) {
+// The alert reports the baseline of the first line of its title, or of its message without a title, which draws from the top of its padding.
+math::Vec2 Alert::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingX);
-    const float width = std::max(0.0F, availableWidth - padding * 2.0F - context.getMetric(Theme::Metric::ToneBarWidth));
+    const float top = context.getMetric(Theme::Metric::ControlPaddingY);
+    const float width = std::max(0.0F, constraints.getAvailableWidth() - padding * 2.0F - context.getMetric(Theme::Metric::ToneBarWidth));
+    const std::string_view titleText = context.getText(title);
+    const std::string_view messageText = context.getText(message);
     math::Vec2 size;
-    if (const std::string_view titleText = context.getText(title); !titleText.empty()) {
+    if (!titleText.empty()) {
         size = Typography::measureParagraph(context, Theme::Font::Button, titleText, width);
+        reportBaseline(top + Widgets::getParagraphBaseline(context, Theme::Font::Button, titleText, width));
+    } else if (!messageText.empty()) {
+        reportBaseline(top + Widgets::getParagraphBaseline(context, Theme::Font::Body, messageText, width));
     }
 
-    if (const std::string_view messageText = context.getText(message); !messageText.empty()) {
+    if (!messageText.empty()) {
         const math::Vec2 body = Typography::measureParagraph(context, Theme::Font::Body, messageText, width);
         size = {std::max(size.x, body.x), size.y + body.y};
     }
 
-    return {size.x + padding * 2.0F + context.getMetric(Theme::Metric::ToneBarWidth), size.y + context.getMetric(Theme::Metric::ControlPaddingY) * 2.0F};
+    return {size.x + padding * 2.0F + context.getMetric(Theme::Metric::ToneBarWidth), size.y + top * 2.0F};
 }
 
 void Alert::render(Context& context, const math::Rect& bounds) {

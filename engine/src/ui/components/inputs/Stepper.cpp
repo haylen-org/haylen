@@ -10,6 +10,7 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -55,7 +56,8 @@ void Stepper::completeProperties(const PropertyReader& reader) {
     }
 }
 
-math::Vec2 Stepper::measureContent(Context& context, float availableWidth) {
+math::Vec2 Stepper::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     float widest = 0.0F;
     if (items.empty()) {
         std::string& lowest = context.getFrameText();
@@ -70,7 +72,8 @@ math::Vec2 Stepper::measureContent(Context& context, float availableWidth) {
     }
 
     const float height = context.getMetric(Theme::Metric::ControlHeight);
-    return {std::min(availableWidth, widest + height * 2.0F + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F), height};
+    reportBaseline(Widgets::getAlignedBaseline(context, Theme::Font::Body, height));
+    return {std::min(constraints.getAvailableWidth(), widest + height * 2.0F + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F), height};
 }
 
 void Stepper::render(Context& context, const math::Rect& bounds) {

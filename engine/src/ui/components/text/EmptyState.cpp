@@ -7,6 +7,7 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -21,7 +22,9 @@ void EmptyState::describe(KindBuilder<EmptyState>& builder) {
 }
 
 // The picture, the title and the message stack in that order, and a part that is empty takes no room and no gap. The lines of text wrap at the reading width of the theme, so a long message never runs across a whole screen.
-math::Vec2 EmptyState::measureContent(Context& context, float availableWidth) {
+math::Vec2 EmptyState::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float lines = std::min(availableWidth, context.getMetric(Theme::Metric::ReadingWidth));
     const std::string_view titleText = context.getText(title);

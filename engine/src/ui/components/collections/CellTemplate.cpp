@@ -176,7 +176,9 @@ std::unique_ptr<Component> CellTemplate::create(std::size_t node, std::vector<Co
     component->compile(registry);
     created[node] = component.get();
     for (std::size_t child = node + 1; child < entry.end; child = nodes[child].end) {
-        component->children.push_back(create(child, created));
+        std::unique_ptr<Component> nested = create(child, created);
+        nested->parent = component.get();
+        component->children.push_back(std::move(nested));
     }
 
     if (component->children.size() > component->getChildLimit()) {
@@ -202,7 +204,10 @@ void CellTemplate::rebuild(CollectionCell& cell, std::size_t node) const {
     if (entry.parent == kNoParent) {
         cell.root = std::move(fresh);
     } else {
-        cell.nodes[entry.parent]->children[entry.slot] = std::move(fresh);
+        Component& holder = *cell.nodes[entry.parent];
+        fresh->parent = &holder;
+        holder.children[entry.slot] = std::move(fresh);
+        holder.invalidateLayout();
     }
 
     for (std::size_t inside = node; inside < entry.end; ++inside) {
@@ -234,7 +239,8 @@ void CellTemplate::reset(CollectionCell& cell) const {
             }
 
             keys.clear();
-            cell.nodes[node]->apply(restored);
+            Component& component = *cell.nodes[node];
+            component.invalidate(component.apply(restored));
         }
 
         if (cell.transformed[node] != 0) {
@@ -289,7 +295,8 @@ void CellTemplate::applyBindings(CollectionCell& cell, const CollectionSource* s
         }
 
         try {
-            cell.nodes[current]->apply(values);
+            Component& node = *cell.nodes[current];
+            node.invalidate(node.apply(values));
         } catch (const std::exception& error) {
             throw std::invalid_argument("The item \"" + cell.item + "\" gives " + describeNode(current) + " a value it does not accept. " + error.what());
         }
@@ -361,7 +368,8 @@ void CellTemplate::set(CollectionCell& cell, std::size_t node, const core::Json&
     core::Json merged = nodes[node].properties;
     merged.update(properties);
     registry.create(nodes[node].kind)->apply(merged);
-    cell.nodes[node]->apply(properties);
+    Component& component = *cell.nodes[node];
+    component.invalidate(component.apply(properties));
     std::vector<std::string>& keys = cell.changedKeys[node];
     for (const auto& [key, value] : properties.items()) {
         if (std::ranges::find(keys, key) == keys.end()) {

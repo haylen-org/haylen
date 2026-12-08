@@ -3,13 +3,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "haylen/text/Layout.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -30,8 +34,9 @@ core::Json SegmentedControl::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-// The control is as wide as its segments with every label at full size, and grows taller when its labels wrap in less room.
-math::Vec2 SegmentedControl::measureContent(Context& context, float availableWidth) {
+// The control is as wide as its segments with every label at full size, and grows taller when its labels wrap in less room. It reports the baseline of the label of its first segment, which draws centered across the height inside its padding.
+math::Vec2 SegmentedControl::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     float widest = 0.0F;
     for (const ChoiceItem& item : items) {
         widest = std::max(widest, Typography::measure(context, Theme::Font::Button, context.getText(item.text)).x);
@@ -39,15 +44,25 @@ math::Vec2 SegmentedControl::measureContent(Context& context, float availableWid
 
     const math::Insets padding = getPadding(context);
     const float segment = widest + context.getMetric(Theme::Metric::TabPaddingX) * 2.0F;
-    const float width = std::min(availableWidth, segment * static_cast<float>(items.size()) + padding.getHorizontal());
+    const float width = std::min(constraints.getAvailableWidth(), segment * static_cast<float>(items.size()) + padding.getHorizontal());
     const float labelPadding = layOut(context, std::max(0.0F, width - padding.getHorizontal()));
     float tallest = 0.0F;
+    std::shared_ptr<const text::Layout> firstLabel;
     for (std::size_t index = 0; index < items.size(); ++index) {
         const float room = std::max(1.0F, widths[index] - labelPadding * 2.0F);
-        tallest = std::max(tallest, Typography::layout(context, Theme::Font::Button, context.getText(items[index].text), getLabelStyle(context, room))->size.y);
+        std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Button, context.getText(items[index].text), getLabelStyle(context, room));
+        tallest = std::max(tallest, laid->size.y);
+        if (index == 0) {
+            firstLabel = std::move(laid);
+        }
     }
 
     const float height = std::max(context.getMetric(Theme::Metric::ControlHeight), tallest + context.getMetric(Theme::Metric::ControlPaddingY) + padding.getVertical());
+    if (firstLabel) {
+        const float top = padding.top + (height - padding.getVertical() - firstLabel->size.y) * 0.5F;
+        reportBaseline(top + Widgets::getFirstBaseline(context, Theme::Font::Button, *firstLabel));
+    }
+
     return {width, height};
 }
 

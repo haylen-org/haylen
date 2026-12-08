@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
 
@@ -47,7 +49,7 @@ Alignment Grid::getChildAlignment(const Component& child) const noexcept {
 
 // A minimum column width fits as many columns as cells of that width, at most `columns` when it is set, and an unbounded width keeps the column count.
 std::size_t Grid::countColumns(Context& context, float width) const {
-    if (minColumnWidth <= 0.0F || width >= CommonProperties::kUnbounded) {
+    if (minColumnWidth <= 0.0F || width >= Constraints::kUnbounded) {
         return static_cast<std::size_t>(columns);
     }
 
@@ -57,10 +59,11 @@ std::size_t Grid::countColumns(Context& context, float width) const {
     return static_cast<std::size_t>(std::clamp(fitting, 1.0F, limit));
 }
 
-math::Vec2 Grid::measureContent(Context& context, float availableWidth) {
-    const float inner = std::max(0.0F, availableWidth - padding.getHorizontal());
+math::Vec2 Grid::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float inner = std::max(0.0F, constraints.getAvailableWidth() - padding.getHorizontal());
     const std::size_t count = countColumns(context, inner);
-    (void)measureRows(context, inner);
+    (void)measureRows(layout, inner);
     float height = 0.0F;
     for (const float row : rows) {
         height += row;
@@ -72,11 +75,12 @@ math::Vec2 Grid::measureContent(Context& context, float availableWidth) {
     return {width + padding.getHorizontal(), height + padding.getVertical()};
 }
 
-// Cells fill every row from its start, the right in a right-to-left UI, and every child sits in its cell by its alignment in both directions.
-void Grid::render(Context& context, const math::Rect& bounds) {
-    const math::Rect inner = bounds.inset(padding);
+// Cells fill every row from its start, the right in a right-to-left UI, and every child sits in its cell by its alignment in both directions. Cells share no line, so the alignment by baseline places a child at the start of its cell.
+void Grid::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    Context& context = layout.getContext();
+    const math::Rect inner = bounds.inset(padding.resolve(context.isRightToLeft()));
     const std::size_t count = countColumns(context, inner.width);
-    const float cell = measureRows(context, inner.width);
+    const float cell = measureRows(layout, inner.width);
     float y = inner.y;
     std::size_t index = 0;
     for (Component* child : getLayoutChildren()) {
@@ -92,25 +96,30 @@ void Grid::render(Context& context, const math::Rect& bounds) {
         const math::Rect area = context.mirror({inner.x + (cell + getGap(context)) * static_cast<float>(column), y, cell, height}, inner);
         const Alignment alignment = getChildAlignment(*child);
         if (alignment == Alignment::Stretch) {
-            child->draw(context, {std::floor(area.x), std::floor(area.y), std::min(child->clampWidth(cell), cell), std::min(child->clampHeight(height), height)});
+            child->arrange(layout, {std::floor(area.x), std::floor(area.y), std::min(child->clampWidth(cell), cell), std::min(child->clampHeight(height), height)});
             continue;
         }
 
-        const math::Vec2 size = math::Vec2::min(child->measure(context, cell), area.getSize());
-        child->draw(context, {std::floor(context.alignHorizontally(alignment, area.x, cell, size.x)), std::floor(align(alignment, area.y, height, size.y)), size.x, size.y});
+        const math::Vec2 size = math::Vec2::min(child->measure(layout, Constraints::forWidth(cell)), area.getSize());
+        child->arrange(layout, {std::floor(context.alignHorizontally(alignment, area.x, cell, size.x)), std::floor(align(alignment, area.y, height, size.y)), size.x, size.y});
     }
 }
 
+void Grid::render(Context& context, const math::Rect&) {
+    drawChildren(context);
+}
+
 // An unbounded width, such as the one of a horizontal scroll, stays unbounded for the cells, so every child measures at its natural width.
-float Grid::measureRows(Context& context, float width) {
+float Grid::measureRows(LayoutContext& layout, float width) {
+    Context& context = layout.getContext();
     const std::size_t count = countColumns(context, width);
     const auto across = static_cast<float>(count);
-    const float cell = width < CommonProperties::kUnbounded ? std::max(0.0F, (width - getGap(context) * (across - 1.0F)) / across) : width;
+    const float cell = width < Constraints::kUnbounded ? std::max(0.0F, (width - getGap(context) * (across - 1.0F)) / across) : width;
     rows.clear();
     widest = 0.0F;
     std::size_t index = 0;
     for (Component* child : getLayoutChildren()) {
-        const math::Vec2 size = child->measure(context, cell);
+        const math::Vec2 size = child->measure(layout, Constraints::forWidth(cell));
         const std::size_t row = index / count;
         ++index;
 

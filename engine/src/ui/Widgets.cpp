@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <memory>
 #include <numbers>
 #include <optional>
 
@@ -10,6 +11,8 @@
 
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/Style.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
@@ -19,6 +22,26 @@
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
+
+float Widgets::getAscent(Context& context, Theme::Font font) {
+    const std::shared_ptr<text::FontFamily> family = context.getFontFamily(font);
+    const text::FontFamily::Selection face = family->select(context.isFontBold(font), context.isFontItalic(font), false);
+    return face.font->getAscent(context.getFontSize(font));
+}
+
+float Widgets::getFirstBaseline(Context& context, Theme::Font font, const text::Layout& laid) {
+    return laid.lines.empty() ? getAscent(context, font) : laid.lines.front().baseline;
+}
+
+float Widgets::getParagraphBaseline(Context& context, Theme::Font font, std::string_view label, float wrapWidth) {
+    const text::Style style = Typography::getStyle(context, font, wrapWidth);
+    const std::shared_ptr<const text::Layout> laid = Typography::layout(context, font, label, style);
+    return getFirstBaseline(context, font, *laid);
+}
+
+float Widgets::getAlignedBaseline(Context& context, Theme::Font font, float height) {
+    return (height - Typography::getLineHeight(context, font)) * 0.5F + getAscent(context, font);
+}
 
 math::Color Widgets::mix(math::Color base, math::Color overlay) noexcept {
     const float amount = overlay.a;
@@ -256,8 +279,7 @@ bool Widgets::button(Context& context, const math::Rect& bounds, std::string_vie
 }
 
 // The icon and the label sit together where `justify` puts them, the icon on the side the UI starts or above the label, and away from the edges by the room `measureButton` keeps for them, so the label wraps exactly when the button grew taller for it.
-void Widgets::drawButtonContent(Context& context, const math::Rect& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content) {
-    const float iconSize = icon != nullptr ? context.getMetric(Theme::Metric::IconSize) : 0.0F;
+Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::Rect& inner, std::string_view label, float iconSize, const ButtonContent& content) {
     const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
     const float measured = label.empty() ? 0.0F : Typography::measure(context, Theme::Font::Button, label).x;
     const bool stacked = content.iconPlacement == IconPlacement::Top && iconSize > 0.0F;
@@ -265,44 +287,84 @@ void Widgets::drawButtonContent(Context& context, const math::Rect& inner, std::
     const float edge = getContentEdge(context, inner.width, stacked ? std::max(measured, iconSize) : measured + iconRoom);
     const float start = inner.x + edge;
     const float room = std::max(0.0F, inner.width - edge * 2.0F);
+    ButtonParts parts;
 
     if (stacked) {
         const float lineHeight = label.empty() ? 0.0F : Typography::getLineHeight(context, Theme::Font::Button);
         const float gap = label.empty() ? 0.0F : spacing * 0.5F;
         const float top = std::floor(inner.getCenter().y - (iconSize + gap + lineHeight) * 0.5F);
         const float iconX = std::floor(Component::align(content.justify, start, room, iconSize));
-        const math::Rect iconBounds = context.mirror({iconX, top, iconSize, iconSize}, inner);
-        Surfaces::drawImage(context, *icon, iconBounds, iconColor);
+        parts.icon = {iconX, top, iconSize, iconSize};
 
         if (!label.empty()) {
             const float labelWidth = std::min(measured, room);
             const float labelX = std::floor(Component::align(content.justify, start, room, labelWidth));
-            const math::Rect labelBounds = context.mirror({labelX, top + iconSize + gap, labelWidth, lineHeight}, inner);
-            Typography::drawAligned(context, Theme::Font::Button, labelBounds, textColor, label, Alignment::Start);
+            parts.label = {labelX, top + iconSize + gap, labelWidth, lineHeight};
+            parts.labelShown = true;
         }
 
-        return;
+        return parts;
     }
 
     // A label wider than its room wraps there, on lines that keep the alignment of the content.
     const float textRoom = std::max(0.0F, room - iconRoom);
-    const bool wrapped = measured > textRoom && textRoom > 0.0F;
+    parts.wrapped = measured > textRoom && textRoom > 0.0F;
     const math::Vec2 singleLine{std::min(measured, textRoom), Typography::getLineHeight(context, Theme::Font::Button)};
-    const math::Vec2 text = wrapped ? Typography::measure(context, Theme::Font::Button, label, textRoom) : singleLine;
+    const math::Vec2 text = parts.wrapped ? Typography::measure(context, Theme::Font::Button, label, textRoom) : singleLine;
     const float contentWidth = iconSize + text.x + (iconSize > 0.0F && text.x > 0.0F ? spacing : 0.0F);
     float x = std::floor(Component::align(content.justify, start, room, contentWidth));
     if (iconSize > 0.0F) {
-        const math::Rect iconBounds = context.mirror({x, std::floor(inner.getCenter().y - iconSize * 0.5F), iconSize, iconSize}, inner);
-        Surfaces::drawImage(context, *icon, iconBounds, iconColor);
+        parts.icon = {x, std::floor(inner.getCenter().y - iconSize * 0.5F), iconSize, iconSize};
         x += iconSize + spacing;
     }
 
-    if (wrapped) {
-        const math::Rect paragraph = context.mirror({x, std::floor(inner.getCenter().y - text.y * 0.5F), text.x, text.y}, inner);
-        Typography::drawParagraph(context, Theme::Font::Button, paragraph, textColor, label, content.justify == Alignment::Center ? Alignment::Center : Alignment::Start);
-    } else if (text.x > 0.0F) {
-        Typography::drawAligned(context, Theme::Font::Button, context.mirror({x, inner.y, text.x, inner.height}, inner), textColor, label, Alignment::Start);
+    parts.label = parts.wrapped ? math::Rect{x, std::floor(inner.getCenter().y - text.y * 0.5F), text.x, text.y} : math::Rect{x, inner.y, text.x, inner.height};
+    parts.labelShown = parts.wrapped || text.x > 0.0F;
+    return parts;
+}
+
+void Widgets::drawButtonContent(Context& context, const math::Rect& inner, std::string_view label, const graphics::Texture* icon, math::Color textColor, math::Color iconColor, const ButtonContent& content) {
+    const float iconSize = icon != nullptr ? context.getMetric(Theme::Metric::IconSize) : 0.0F;
+    const ButtonParts parts = placeButtonContent(context, inner, label, iconSize, content);
+    if (iconSize > 0.0F) {
+        Surfaces::drawImage(context, *icon, context.mirror(parts.icon, inner), iconColor);
     }
+
+    if (!parts.labelShown) {
+        return;
+    }
+
+    const math::Rect labelBounds = context.mirror(parts.label, inner);
+    if (parts.wrapped) {
+        Typography::drawParagraph(context, Theme::Font::Button, labelBounds, textColor, label, content.justify == Alignment::Center ? Alignment::Center : Alignment::Start);
+    } else {
+        Typography::drawAligned(context, Theme::Font::Button, labelBounds, textColor, label, Alignment::Start);
+    }
+}
+
+// A link draws its label centered across its height, and every other variant where `placeButtonContent` puts it inside its surface.
+std::optional<float> Widgets::getButtonBaseline(Context& context, math::Vec2 size, std::string_view label, bool hasIcon, ButtonVariant variant, const ButtonContent& content) {
+    if (label.empty()) {
+        return std::nullopt;
+    }
+
+    if (variant == ButtonVariant::Link) {
+        return getAlignedBaseline(context, Theme::Font::Button, size.y);
+    }
+
+    const math::Rect bounds{0.0F, 0.0F, size.x, size.y};
+    const math::Rect inner = bounds.inset(Surfaces::getPadding(context, getSurfaces(variant).normal));
+    const float iconSize = hasIcon ? context.getMetric(Theme::Metric::IconSize) : 0.0F;
+    const ButtonParts parts = placeButtonContent(context, inner, label, iconSize, content);
+    if (!parts.labelShown) {
+        return std::nullopt;
+    }
+
+    if (parts.wrapped) {
+        return parts.label.y + getParagraphBaseline(context, Theme::Font::Button, label, parts.label.width);
+    }
+
+    return parts.label.y + getAlignedBaseline(context, Theme::Font::Button, parts.label.height);
 }
 
 math::Vec2 Widgets::measureChoice(Context& context, std::string_view label, float availableWidth) {
@@ -319,16 +381,37 @@ math::Vec2 Widgets::measureChoiceRow(Context& context, std::string_view label, f
     return {width, std::max(height, context.getMetric(Theme::Metric::ControlHeight))};
 }
 
+math::Rect Widgets::placeChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label) {
+    const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
+    const float width = std::max(0.0F, bounds.width - mark - spacing);
+    const float height = Typography::measure(context, Theme::Font::Body, label, width).y;
+    return {bounds.x + mark + spacing, std::floor(bounds.getCenter().y - height * 0.5F), width, height};
+}
+
 void Widgets::drawChoiceLabel(Context& context, const math::Rect& bounds, float mark, std::string_view label) {
     if (label.empty()) {
         return;
     }
 
-    const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
-    const float width = std::max(0.0F, bounds.width - mark - spacing);
-    const float height = Typography::measure(context, Theme::Font::Body, label, width).y;
-    const math::Rect area{bounds.x + mark + spacing, std::floor(bounds.getCenter().y - height * 0.5F), width, height};
+    const math::Rect area = placeChoiceLabel(context, bounds, mark, label);
     Typography::drawParagraph(context, Theme::Font::Body, context.mirror(area, bounds), context.getColor(Theme::Color::Text), label, Alignment::Start);
+}
+
+std::optional<float> Widgets::getChoiceBaseline(Context& context, math::Vec2 size, std::string_view label) {
+    return getChoiceRowBaseline(context, size, context.getMetric(Theme::Metric::ChoiceSize), label);
+}
+
+std::optional<float> Widgets::getToggleBaseline(Context& context, math::Vec2 size, std::string_view label) {
+    return getChoiceRowBaseline(context, size, context.getMetric(Theme::Metric::ToggleWidth), label);
+}
+
+std::optional<float> Widgets::getChoiceRowBaseline(Context& context, math::Vec2 size, float mark, std::string_view label) {
+    if (label.empty()) {
+        return std::nullopt;
+    }
+
+    const math::Rect area = placeChoiceLabel(context, {0.0F, 0.0F, size.x, size.y}, mark, label);
+    return area.y + getParagraphBaseline(context, Theme::Font::Body, label, area.width);
 }
 
 bool Widgets::checkbox(Context& context, const math::Rect& bounds, bool& value, std::string_view label) {

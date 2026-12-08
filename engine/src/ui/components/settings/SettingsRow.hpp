@@ -8,6 +8,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -21,12 +22,17 @@ class SettingsRow final : public Component {
     }
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
     TextValue label;
     TextValue caption;
+
+    // How tall the label and the caption are at the width of the label column, from the last arrange, so the row centers them as it draws.
+    float labelHeight = 0.0F;
+    float captionHeight = 0.0F;
 };
 
 } // namespace haylen::ui

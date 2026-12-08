@@ -12,6 +12,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -60,15 +61,21 @@ math::Insets Window::getPadding(Context& context) const {
     return {own.left + image.left + panel, own.top + panel, own.right + image.right + panel, own.bottom + image.bottom + panel};
 }
 
-math::Vec2 Window::measureContent(Context&, float) {
+math::Vec2 Window::measureContent(LayoutContext&, const Constraints&) {
     return {};
 }
 
-math::Vec2 Window::getSize(Context& context) {
+// A window places itself and its children while it renders, so the pass of its parent only keeps whether it was forced.
+void Window::arrangeContent(LayoutContext& layout, const math::Rect&) {
+    forcedLayout = forcedLayout || layout.isForced();
+}
+
+math::Vec2 Window::getSize(LayoutContext& layout) {
+    Context& context = layout.getContext();
     const math::Rect safe = context.getBackend().getSafeRect();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
-    const float width = std::min(getCommon().width.value_or(Linear::measureContent(context, safe.width).x), safe.width);
-    const float height = std::min(getCommon().height.value_or(header + Linear::measureContent(context, width).y), safe.height);
+    const float width = std::min(getCommon().width.value_or(Linear::measureContent(layout, Constraints::forWidth(safe.width)).x), safe.width);
+    const float height = std::min(getCommon().height.value_or(header + Linear::measureContent(layout, Constraints::forWidth(width)).y), safe.height);
     return {width, height};
 }
 
@@ -77,8 +84,10 @@ void Window::render(Context& context, const math::Rect&) {
         return;
     }
 
+    LayoutContext layout(context, std::exchange(forcedLayout, false));
+
     // The window starts where the app asked or in the middle of the safe area, and stays inside the safe area at every scale of the UI, but for the part of its body below the title bar that may leave the bottom.
-    const math::Vec2 size = getSize(context);
+    const math::Vec2 size = getSize(layout);
     const math::Rect safe = context.getBackend().getSafeRect();
     const float header = context.getMetric(Theme::Metric::WindowTitleHeight);
     const math::Vec2 centered = safe.getCenter() - size * 0.5F;
@@ -110,7 +119,11 @@ void Window::render(Context& context, const math::Rect&) {
         Surfaces::drawShadow(context, frame, context.getMetric(Theme::Metric::PanelRadius), kShadowLift);
         Surfaces::draw(context, Theme::Surface::Window, body, context.getColor(Theme::Color::Panel), context.getColor(Theme::Color::Border), context.getMetric(Theme::Metric::PanelRadius));
         drawTitle(context, {frame.x, frame.y, frame.width, header});
-        Linear::render(context, {frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)});
+
+        // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
+        const math::Rect content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
+        Linear::arrangeContent(layout, content.translated(-context.getTranslation()));
+        Linear::render(context, content);
 
         if (open && closable && context.getFocus().answerCancel(ImGui::GetCurrentWindow())) {
             close(context);

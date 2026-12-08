@@ -15,6 +15,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/ScrollFade.hpp"
 
 namespace haylen::ui {
@@ -114,15 +115,35 @@ const Component* Scroll::findNode(const Component& parent, std::string_view id) 
 }
 
 // A horizontal scroll adds the lane of its bar to its height while its child is wider than it, so the child keeps the height it measures.
-math::Vec2 Scroll::measureContent(Context& context, float availableWidth) {
+math::Vec2 Scroll::measureContent(LayoutContext& layout, const Constraints& constraints) {
     auto visible = getLayoutChildren();
     if (visible.empty()) {
         return {};
     }
 
-    const math::Vec2 size = visible.front()->measure(context, horizontal ? CommonProperties::kUnbounded : availableWidth);
-    const float lane = horizontal && scrollbarShown && size.x > availableWidth ? Scrollbar::getLane(context) : 0.0F;
+    const float availableWidth = constraints.getAvailableWidth();
+    const math::Vec2 size = visible.front()->measure(layout, Constraints::forWidth(horizontal ? Constraints::kUnbounded : availableWidth));
+    const float lane = horizontal && scrollbarShown && size.x > availableWidth ? Scrollbar::getLane(layout.getContext(), true) : 0.0F;
     return {std::min(size.x, availableWidth), size.y + lane};
+}
+
+// The bar takes its lane while the child at the whole width is longer than the area, so the content never moves back and forth as the bar comes and goes. The child lies in the box the lane leaves at the start of its content, and the scroll moves it by its offset only as it draws.
+void Scroll::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    Context& context = layout.getContext();
+    auto visible = getLayoutChildren();
+    Component* child = visible.empty() ? nullptr : visible.front();
+    math::Vec2 size = child != nullptr ? child->measure(layout, Constraints::forWidth(horizontal ? Constraints::kUnbounded : bounds.width)) : math::Vec2{};
+    overflowing = scrollbarShown && (horizontal ? size.x > bounds.width : size.y > bounds.height);
+    contentBox = overflowing ? Scrollbar::getContentBox(context, bounds, bounds, horizontal) : bounds;
+    if (child == nullptr) {
+        return;
+    }
+
+    if (overflowing && !horizontal) {
+        size = child->measure(layout, Constraints::forWidth(contentBox.width));
+    }
+
+    child->arrange(layout, place(context, *child, size, contentBox));
 }
 
 void Scroll::render(Context& context, const math::Rect& bounds) {
@@ -133,14 +154,8 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
 
     auto visible = getLayoutChildren();
     Component* child = visible.empty() ? nullptr : visible.front();
-
-    // The bar takes its lane while the child at the whole width is longer than the area, so the content never moves back and forth as the bar comes and goes.
-    math::Vec2 size = child != nullptr ? child->measure(context, horizontal ? CommonProperties::kUnbounded : bounds.width) : math::Vec2{};
-    const bool overflowing = scrollbarShown && (horizontal ? size.x > bounds.width : size.y > bounds.height);
-    const math::Rect box = overflowing ? Scrollbar::getContentBox(context, bounds, bounds, horizontal) : bounds;
-    if (overflowing && !horizontal) {
-        size = child->measure(context, box.width);
-    }
+    const math::Rect box = contentBox.translated(bounds.getMin() - getLayoutBounds().getMin());
+    const math::Rect arranged = child != nullptr ? child->getArrangedRect() : math::Rect{};
 
     ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(bounds.getMin()));
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
@@ -151,11 +166,10 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
     if (context.getBackend().beginChild("##scroll", bounds.getSize(), ImGuiChildFlags_NavFlattened, flags)) {
         const float view = horizontal ? box.width : box.height;
         const ImVec2 start = ImGui::GetCursorScreenPos();
-        const float shown = horizontal ? ImGui::GetScrollX() : ImGui::GetScrollY();
 
         // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
         const float cover = horizontal ? 0.0F : context.getBackend().getKeyboardCover(box);
-        scroller.setRange(std::max(0.0F, (horizontal ? size.x : size.y + cover) - view), view);
+        scroller.setRange(std::max(0.0F, (horizontal ? arranged.width : arranged.height + cover) - view), view);
         if (restoredOffset) {
             scroller.jumpTo(*std::exchange(restoredOffset, std::nullopt));
         } else {
@@ -194,23 +208,24 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
         idle = touched ? 0.0F : idle + context.getDeltaSeconds();
         scroller.update(context.getDeltaSeconds());
 
-        // The ImGui window scrolls to the offset within the range in whole units, as ImGui keeps it, and the content draws at the offset itself, so it moves smoothly and stretches past an end.
+        // The ImGui window scrolls to the offset within the range in whole units, as ImGui keeps it, and the content draws moved back by the offset itself on the pixels of the screen, so it moves smoothly and stretches past an end.
         const double offset = scroller.getOffset();
         written = static_cast<float>(std::round(std::clamp(offset, 0.0, scroller.getMaximum())));
         (horizontal ? ImGui::GetCurrentWindow()->Scroll.x : ImGui::GetCurrentWindow()->Scroll.y) = *written;
-        const float moved = shown - static_cast<float>(offset);
-        const math::Vec2 shift = horizontal ? math::Vec2{moved, 0.0F} : math::Vec2{0.0F, moved};
+        const LayoutContext layout(context);
+        const float applied = horizontal ? layout.roundX(static_cast<float>(offset)) : layout.roundY(static_cast<float>(offset));
+        const math::Vec2 translation = horizontal ? math::Vec2{-applied, 0.0F} : math::Vec2{0.0F, -applied};
+        const math::Vec2 origin = box.getMin() + translation;
 
-        // The child lays out in the box the lane leaves, scrolled, and draws only inside it, faded along the edges it continues past.
+        // The child draws only inside the box the lane leaves, faded along the edges it continues past, and the ImGui window spans the content as the layout placed it.
         points.clear();
-        math::Vec2 origin;
         if (child != nullptr) {
-            origin = math::Vec2{start.x, start.y} + (box.getMin() - bounds.getMin()) + shift;
-            const math::Rect area = place(context, *child, size, {origin.x, origin.y, box.width, box.height});
             const double shownOffset = std::clamp(offset, 0.0, scroller.getMaximum());
             context.pushClip(box);
             const bool faded = ScrollFade::begin(context, box, horizontal, shownOffset, scroller.getMaximum() - shownOffset);
-            child->draw(context, area);
+            context.pushTranslation(translation);
+            child->draw(context);
+            context.popTranslation();
 
             if (faded) {
                 ScrollFade::end(context);
@@ -218,13 +233,14 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
 
             Context::popClip();
             ImGui::SetCursorScreenPos(start);
-            const math::Vec2 end = math::Vec2::max(area.getMax() + math::Vec2{0.0F, cover}, origin + box.getSize()) - shift;
-            ImGui::Dummy({end.x - start.x, end.y - start.y});
+            const math::Vec2 extent = math::Vec2::max(arranged.getMax() + math::Vec2{0.0F, cover}, contentBox.getMax()) - getLayoutBounds().getMin();
+            ImGui::Dummy(ImGuiConverter::toImVec2(extent));
 
-            // The items of the child are the places snapping settles on, measured from the start of the content.
+            // The items of the child are the places snapping settles on, measured from the start of the content where the layout placed them.
             for (const auto& item : child->getChildren()) {
-                if (item->getCommon().visible && !item->getBounds().isEmpty()) {
-                    points.push_back(horizontal ? item->getBounds().x - origin.x : item->getBounds().y - origin.y);
+                const math::Rect& placed = item->getLayoutBounds();
+                if (item->getCommon().visible && !placed.isEmpty()) {
+                    points.push_back(horizontal ? placed.x - contentBox.x : placed.y - contentBox.y);
                 }
             }
         }
@@ -285,7 +301,7 @@ void Scroll::followWindow() {
     }
 }
 
-// A node scrolls only as far as it needs to show whole with `nearest`, and aligns its start, middle or end with the view otherwise.
+// A node scrolls only as far as it needs to show whole with `nearest`, and aligns its start, middle or end with the view otherwise. The node counts where it drew in this frame from where the start of the content drew, so a node that a scroll inside this one moved comes into view where the person sees it.
 std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin, double view) const {
     if (value.offset) {
         return std::clamp(static_cast<double>(*value.offset), 0.0, scroller.getMaximum());

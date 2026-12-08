@@ -8,6 +8,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -16,7 +17,7 @@ class Divider final : public Component {
     static void describe(KindBuilder<Divider>& builder);
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints&) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

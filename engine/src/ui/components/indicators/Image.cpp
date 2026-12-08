@@ -4,6 +4,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
 
@@ -17,7 +18,8 @@ void Image::describe(KindBuilder<Image>& builder) {
     builder.property<&Image::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = 4096.0, .flags = animated});
 }
 
-math::Vec2 Image::measureContent(Context& context, float) {
+math::Vec2 Image::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
     return context.getImageSize(image) * scale;
 }
 

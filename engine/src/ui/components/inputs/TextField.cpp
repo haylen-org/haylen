@@ -11,7 +11,7 @@ void TextField::describe(KindBuilder<TextField>& builder) {
 }
 
 void TextField::render(Context& context, const math::Rect& bounds) {
-    drawEntry(context, bounds, keyboard);
+    drawEntry(context, bounds);
 }
 
 } // namespace haylen::ui

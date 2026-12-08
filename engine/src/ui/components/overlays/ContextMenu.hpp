@@ -12,6 +12,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/Popup.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
@@ -40,7 +41,8 @@ class ContextMenu final : public Component {
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context&) override;
 

@@ -12,6 +12,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
 #include "ui/components/DragAndDrop.hpp"
@@ -36,9 +37,11 @@ core::Json List::writeItems(std::string_view) const {
 }
 
 // A list fills the width it gets, and an unbounded width, such as the one of a horizontal scroll, gets the width of its widest row.
-math::Vec2 List::measureContent(Context& context, float availableWidth) {
+math::Vec2 List::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     const float height = context.getMetric(Theme::Metric::ListRowHeight) * static_cast<float>(items.size());
-    if (availableWidth < CommonProperties::kUnbounded) {
+    if (availableWidth < Constraints::kUnbounded) {
         return {availableWidth, height};
     }
 

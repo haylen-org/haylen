@@ -15,10 +15,12 @@
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {
 
-// Lays children out in a line, down a column or across a row, sharing extra space among children that grow within their size bounds and placing the rest by `justify`. A row that wraps breaks its children into lines, which share the height of the row.
+// Lays children out in a line, down a column or across a row, sharing extra space among children that grow within their size bounds and placing the rest by `justify`. A row that wraps breaks its children into lines, which share the height of the row, and the children of a row that align by their baselines line up the first lines of their text.
 class Linear : public Component {
   public:
     explicit Linear(bool isHorizontal) : horizontal(isHorizontal) {}
@@ -49,7 +51,8 @@ class Linear : public Component {
         return false;
     }
     [[nodiscard]] float getGap(Context& context) const;
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
@@ -82,22 +85,25 @@ class Linear : public Component {
     }};
     [[nodiscard]] float getLineGap(Context& context) const;
     [[nodiscard]] Alignment getChildAlignment(const Component& child) const noexcept;
-    [[nodiscard]] float measureLength(Context& context, Component& child, float crossLength) const;
+    [[nodiscard]] bool isBaselineAligned(const Component& child) const noexcept;
+    [[nodiscard]] float measureLength(LayoutContext& layout, Component& child, float crossLength) const;
     [[nodiscard]] float boundLength(const Component& child, float length) const noexcept;
-    [[nodiscard]] math::Vec2 measureWrapped(Context& context, float inner);
-    void breakLines(Context& context, float inner);
-    [[nodiscard]] float measureLine(Context& context, std::size_t first, std::size_t last) const;
+    [[nodiscard]] math::Vec2 measureWrapped(LayoutContext& layout, float inner);
+    void breakLines(LayoutContext& layout, float inner);
+    [[nodiscard]] float measureLine(LayoutContext& layout, std::size_t first, std::size_t last) const;
+
+    // The longest distance from the top of a child that aligns by its baseline to its baseline in a line, where a child without text counts its bottom as its baseline.
+    [[nodiscard]] std::optional<float> measureAscent(LayoutContext& layout, std::size_t first, std::size_t last) const;
     [[nodiscard]] std::size_t getLineEnd(std::size_t line) const noexcept;
-    void renderLines(Context& context, const math::Rect& bounds, const math::Rect& inner);
-    void layOut(Context& context, const math::Rect& bounds);
+    void arrangeLines(LayoutContext& layout, const math::Rect& inner);
     void grow(std::size_t first, std::size_t last, float available, float gap);
-    void place(Context& context, const math::Rect& line, std::size_t first, std::size_t last, float gap);
+    void place(LayoutContext& layout, const math::Rect& line, std::size_t first, std::size_t last, float gap);
 
     bool horizontal;
     bool wrap = false;
     std::optional<float> gap;
     std::optional<float> lineGap;
-    math::Insets padding;
+    DirectionalInsets padding;
     Justify justify = Justify::Start;
     std::optional<Alignment> alignItems;
 
@@ -105,6 +111,9 @@ class Linear : public Component {
     std::vector<Slot> slots;
     std::vector<std::size_t> lineStarts;
     std::vector<float> lineHeights;
+
+    // Whether the lines of a wrapping row were taller than the row when it was last arranged, so it cuts them at its edges as it draws.
+    bool overflowing = false;
 };
 
 } // namespace haylen::ui

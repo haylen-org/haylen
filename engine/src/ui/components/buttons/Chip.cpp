@@ -1,9 +1,11 @@
 #include "ui/components/buttons/Chip.hpp"
 
 #include <algorithm>
+#include <string_view>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -17,11 +19,18 @@ void Chip::describe(KindBuilder<Chip>& builder) {
     builder.property<&Chip::removable>("removable", {.invalidation = Invalidation::kLayout, .flags = inspected});
 }
 
-math::Vec2 Chip::measureContent(Context& context, float) {
+// The label draws on one line centered across the height of the chip.
+math::Vec2 Chip::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
+    const std::string_view label = context.getText(text);
     const float height = context.getMetric(Theme::Metric::ChipHeight);
     const float padding = context.getMetric(Theme::Metric::ControlPaddingX) * 0.75F;
     const float remove = removable ? height * 0.6F : 0.0F;
-    return {Typography::measure(context, Theme::Font::Caption, context.getText(text)).x + padding * 2.0F + remove, height};
+    if (!label.empty()) {
+        reportBaseline(Widgets::getAlignedBaseline(context, Theme::Font::Caption, height));
+    }
+
+    return {Typography::measure(context, Theme::Font::Caption, label).x + padding * 2.0F + remove, height};
 }
 
 void Chip::render(Context& context, const math::Rect& bounds) {

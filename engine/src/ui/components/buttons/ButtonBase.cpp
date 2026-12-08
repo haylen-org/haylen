@@ -1,6 +1,10 @@
 #include "ui/components/buttons/ButtonBase.hpp"
 
+#include <optional>
+#include <string_view>
+
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -16,8 +20,15 @@ core::Json ButtonBase::writeIconColor(std::string_view) const {
     return iconColor.toJson();
 }
 
-math::Vec2 ButtonBase::measureContent(Context& context, float availableWidth) {
-    return Widgets::measureButton(context, context.getText(text), !icon.empty(), variant, content, availableWidth);
+math::Vec2 ButtonBase::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const std::string_view label = context.getText(text);
+    const math::Vec2 size = Widgets::measureButton(context, label, !icon.empty(), variant, content, constraints.getAvailableWidth());
+    if (const std::optional<float> firstLine = Widgets::getButtonBaseline(context, size, label, !icon.empty(), variant, content)) {
+        reportBaseline(*firstLine);
+    }
+
+    return size;
 }
 
 bool ButtonBase::drawButton(Context& context, const math::Rect& bounds, bool checked) {

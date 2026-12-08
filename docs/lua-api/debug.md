@@ -40,6 +40,7 @@ The statistics window shows:
 - The scenes of the stack from the bottom up, with their names, states and process modes, and whether the scenes below them keep rendering.
 - A checkbox for every [drawing](#drawings), which draws over every canvas of the app while it is on.
 - The rendering statistics, and the memory of Lua, textures, render targets, static batches, the buffers of the renderer and sounds.
+- The [layout](../ui/ui.md#how-the-layout-works) of the UI: the measures, the measures that the cache answered, the arranges and the subtrees that laid out again, by their reason.
 - The counts of scenes, tweens, timers, voices by bus, sockets, assets, bodies, contacts and particles, and the use of the GPU pools.
 - The reads and downloads of the [content](content.md#contentstats), the object counts, and the signals and event listeners with their emissions.
 - Warnings about listeners whose owner is gone, the monitors with their graphs, and the recent log.
@@ -161,6 +162,7 @@ Returns a snapshot of the statistics of the engine as a table. The numbers of re
 | `eventLoop` | The last poll of the event loop of Varn: its `budget` in milliseconds, which is a quarter of the frame time between 1 and 8. Then `ran`, whether any job, timer or socket callback ran, and `pending`, whether work remains. And `idle`, the milliseconds that the loop can wait before it has work of its own, which is `0` when the budget ended the poll with work still ready, and `-1` when only sockets, workers or the platform can bring work. |
 | `rendering` | The counters of the frame composer and of every renderer by name, where the counters of one name add up, so `drawCalls`, `passes` and `uploadedBytes` count the whole frame. The 2D renderer adds `canvases`, `sprites`, `instances`, `vertices`, `indices`, `lights`, `occluders`, `shadows` and `textureSwitches`, and the 3D renderer adds `views3D`, `instances3D`, `culled3D`, `distanceCulled3D`, the instances past their draw distances, `occlusionCulled3D`, the instances that occluders hid, `lodDraws3D`, the instances drawn at a coarser level of detail, `lights3D`, `lightsCut3D`, `shadowTiles3D`, `pipelineChanges3D` and `effects3D`, the effects that the views ran. |
 | `memory` | Bytes of `lua`, the Lua heap. Estimated bytes of `textures`, of `targets` for render targets, of `batches` for the GPU instance buffers of static sprite batches, of `buffers` for the vertex, index and instance buffers through which the renderer streams sprites, shapes, text and batches every frame, and of `sounds`. And `gpuSpare`, the bytes of memory that the GPU device holds for later beyond what its objects take, such as empty memory blocks and the parts of its upload memory that the last frames left empty, which [`graphics.trim`](graphics.md#graphicstrim) gives back. |
+| `layout` | What the [layout](../ui/ui.md#how-the-layout-works) of the UI did in the last frame. `measures` counts the measures that worked out the size of a node, and `cacheHits` the measures that the cache of a node answered without work. `arranges` counts the nodes that placed their content, which skips a node that keeps its place and holds nothing that changed. `roots` holds the subtrees that laid out again by their reason: `area`, a GUI that got another area or display, `environment`, a change that every node reads, such as the theme, the fonts, the text scale or the language, and `change`, a node that changed, such as a property or its text. In a frame where nothing changed, `measures`, `arranges` and `roots` stay at `0`, while the nodes that lay out what they show as they draw, such as the cells of a collection and the content of a dialog, add only `cacheHits`. |
 | `counts` | `scenes` on the stack, root `tweens`, `timers`, playing `voices`, `assetsCached`, `assetsPending`, open `sockets`, physics `bodies` and `contacts`, and live `particles`. |
 | `buses` | The audio buses by name, such as `music` and `sfx`. Each holds the `voices` that play through it, how many of them are `playing` and `paused`, and `processing`, whether its process mode runs in the current pause state. |
 | `pools` | The pools of the GPU device by name, `images`, `buffers`, `samplers`, `programs` and `pipelines`, each with `used` and `size`. A full pool makes the next GPU object fail. |
@@ -177,6 +179,9 @@ timer.every(5, function()
         print(string.format('Input reaches the screen after %.1f ms.', stats.frame.inputAge))
     end
     print(stats.rendering.drawCalls .. ' draw calls, ' .. stats.pools.images.used .. ' of ' .. stats.pools.images.size .. ' images')
+    if stats.layout.measures > 0 then
+        print(stats.layout.measures .. ' measures, ' .. stats.layout.cacheHits .. ' answered by the cache')
+    end
     if stats.eventLoop.idle == 0 then
         print(string.format('The event loop left work for the next frame after its budget of %.2f ms.', stats.eventLoop.budget))
     end

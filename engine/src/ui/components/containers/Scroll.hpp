@@ -15,6 +15,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Scrollbar.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/ScrollFinger.hpp"
 #include "ui/Scroller.hpp"
 
@@ -31,7 +32,8 @@ class Scroll final : public Component {
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
     void saveKeptState(NodeStateStore::State& state) const override {
         state.scrollOffset = scroller.getOffset();
@@ -83,6 +85,10 @@ class Scroll final : public Component {
 
     bool scrollbarShown = false;
     bool horizontal = false;
+
+    // Whether the bar takes its lane, and the box the lane leaves for the content, in the coordinates of the layout, where the child lies at the start of its content.
+    bool overflowing = false;
+    math::Rect contentBox;
     bool snap = false;
     bool fill = false;
     float idle = 0.0F;

@@ -869,6 +869,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ImGuiFontLoader.cpp
   src/ui/ImageLibrary.cpp
   src/ui/KindDescriptor.cpp
+  src/ui/layout/Constraints.cpp
+  src/ui/layout/DirectionalInsets.cpp
+  src/ui/layout/LayoutCache.cpp
+  src/ui/layout/LayoutContext.cpp
   src/ui/Message.cpp
   src/ui/MessageStack.cpp
   src/ui/MessageView.cpp

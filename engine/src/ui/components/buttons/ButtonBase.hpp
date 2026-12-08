@@ -8,6 +8,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/IconColor.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -39,7 +40,7 @@ class ButtonBase : public Component {
         builder.template choice<Typography::kAlignments, &ButtonBase::content, &Widgets::ButtonContent::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     [[nodiscard]] bool drawButton(Context& context, const math::Rect& bounds, bool checked = false);
 
   private:

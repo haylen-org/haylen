@@ -13,6 +13,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/TextValue.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/ClampedScroll.hpp"
 #include "ui/Widgets.hpp"
 
@@ -43,8 +44,9 @@ class Dialog final : public Component {
     [[nodiscard]] Alignment getDefaultAlignment() const noexcept override {
         return Alignment::Center;
     }
-    [[nodiscard]] math::Vec2 measureContent(Context&, float) override;
-    void render(Context& context, const math::Rect&) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
+    void render(Context& context, const math::Rect& bounds) override;
 
   private:
     struct Answer {
@@ -56,18 +58,23 @@ class Dialog final : public Component {
     void readButtons(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeButtons(std::string_view name) const;
     [[nodiscard]] static math::Insets getContentPadding(Context& context);
-    [[nodiscard]] float getBodyHeight(Context& context, float width);
-    [[nodiscard]] float getContentHeight(Context& context, float width);
+    [[nodiscard]] float getTitleHeight(Context& context, float width) const;
+    [[nodiscard]] float getMessageHeight(Context& context, float width) const;
+    [[nodiscard]] float getBodyHeight(LayoutContext& layout, float width);
+    [[nodiscard]] float getContentHeight(LayoutContext& layout, float width);
     [[nodiscard]] bool isStacked(Context& context, float width) const;
     [[nodiscard]] float getRowWidth(Context& context) const;
     [[nodiscard]] std::size_t getFocusedButton() const;
     [[nodiscard]] static float getStackedButtonHeight(Context& context, const Answer& button, float width);
     [[nodiscard]] float getButtonsHeight(Context& context, float width) const;
-    void drawContent(Context& context, const math::Rect& frame, const math::Insets& padding, bool overflowing);
-    void drawBody(Context& context, const math::Rect& body, const math::Rect& inner, bool overflowing);
+    void drawContent(Context& context, const math::Rect& frame, const math::Insets& padding);
+    void drawBody(Context& context, const math::Rect& body, const math::Rect& inner);
 
     bool glass = false;
     bool focused = false;
+
+    // Whether the content was taller than the card when it was last arranged, so the body scrolls and fades along its edges.
+    bool overflowing = false;
     TextValue title;
     TextValue message;
     std::vector<Answer> buttons;

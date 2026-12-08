@@ -6,7 +6,9 @@
 #include <string_view>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -25,8 +27,13 @@ void Label::describe(KindBuilder<Label>& builder) {
     builder.property<&Label::minScale>("minScale", {.invalidation = Invalidation::kLayout, .minimum = 0.25, .maximum = 1.0, .flags = animated});
 }
 
-math::Vec2 Label::measureContent(Context& context, float availableWidth) {
-    return Typography::measureParagraph(context, font, context.getText(text), wrap ? availableWidth : -1.0F);
+// A label reports the baseline of its first line at full size, where a label that wraps draws its lines from its top and one that does not wrap centers them in its height, which is the height of its lines.
+math::Vec2 Label::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const std::string_view shown = context.getText(text);
+    const float wrapWidth = wrap ? constraints.getAvailableWidth() : -1.0F;
+    reportBaseline(Widgets::getParagraphBaseline(context, font, shown, wrapWidth));
+    return Typography::measureParagraph(context, font, shown, wrapWidth);
 }
 
 // Wrapped lines taller than the label draw smaller down to the smallest scale. Without wrapping every line of the text keeps its own line, a text wider than the label draws smaller down to the smallest scale, a line that still does not fit ends with an ellipsis, and the block of lines sits in the middle of the height.

@@ -11,6 +11,7 @@
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -76,6 +77,9 @@ class Stats final {
     Counters rendering;
     Memory memory;
     Counts counts;
+
+    // What the layout of the UI measured, arranged and laid out again in the last frame.
+    ui::LayoutStats layout;
     std::vector<graphics::Device::Pool> pools;
     std::vector<audio::Mixer::BusStats> buses;
     std::vector<ObjectCounter::Snapshot> objects;

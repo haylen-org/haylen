@@ -17,13 +17,14 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeEvent.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {
 
@@ -261,7 +262,8 @@ class Collection final : public Component {
     void checkReplacement(const Component& replacement) const override;
     void prepare(Context& context) override;
     void completeProperties(const PropertyReader& reader) override;
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layoutPass, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layoutPass, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
     void drawingStopped(Context& context) override;
 
@@ -360,7 +362,7 @@ class Collection final : public Component {
 
     void updateGeometry(Context& context, float cross);
     void ensureArranged();
-    void arrange();
+    void arrangeItems();
     [[nodiscard]] std::optional<Range> findWindow(float prefetchLength) const;
     [[nodiscard]] std::optional<std::size_t> findSticky() const;
     [[nodiscard]] std::optional<Hold> findHold() const;
@@ -378,7 +380,8 @@ class Collection final : public Component {
     void bindCell(const std::shared_ptr<CollectionCell>& cell, std::size_t index, bool withBinders);
     void bindRange(std::size_t first, std::size_t last, bool withBinders);
     void runBinders();
-    void measureCells(Context& context);
+    void measureCells(LayoutContext& cellLayout);
+    void noteContentSize();
 
     void takeInput(Context& context);
     void followWheel(Context& context, bool underPointer);
@@ -433,7 +436,7 @@ class Collection final : public Component {
     float minCellSize = 0.0F;
     float cellAspect = 0.0F;
     std::optional<float> gap;
-    math::Insets padding;
+    DirectionalInsets padding;
     core::Json typeDefinitions;
     std::string placeholder;
     bool stickToEnd = false;
@@ -495,6 +498,10 @@ class Collection final : public Component {
     float gapLength = 0.0F;
     std::size_t laneCount = 1;
     float tallest = 0.0F;
+
+    // The length of the content and the tallest cell that the size of the collection followed when the layout last measured it.
+    double reportedLength = 0.0;
+    float reportedTallest = 0.0F;
     bool rightToLeft = false;
     std::uint64_t renderedFrame = 0;
     float delta = 0.0F;

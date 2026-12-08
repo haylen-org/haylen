@@ -6,8 +6,10 @@
 
 #include <imgui.h>
 
+#include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -31,13 +33,17 @@ core::Json Combo::writeItems(std::string_view) const {
     return ChoiceItem::writeList(items);
 }
 
-math::Vec2 Combo::measureContent(Context& context, float) {
+// The field is as wide as its longest text, and its shown text draws on one line centered inside the padding of the field.
+math::Vec2 Combo::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
     float widest = Typography::measure(context, Theme::Font::Body, context.getText(placeholder)).x;
     for (const ChoiceItem& item : items) {
         widest = std::max(widest, Typography::measure(context, Theme::Font::Body, context.getText(item.text)).x);
     }
 
     const float height = context.getMetric(Theme::Metric::ControlHeight);
+    const math::Insets padding = Surfaces::getPadding(context, Theme::Surface::Field);
+    reportBaseline(padding.top + Widgets::getAlignedBaseline(context, Theme::Font::Body, height - padding.getVertical()));
     return {widest + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F + height * 0.5F, height};
 }
 

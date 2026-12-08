@@ -12,6 +12,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/DragAndDrop.hpp"
@@ -98,7 +99,8 @@ float SlotGrid::getGap(Context& context) const {
     return gap.value_or(context.getMetric(Theme::Metric::ItemSpacing) * 0.5F);
 }
 
-math::Vec2 SlotGrid::measureContent(Context& context, float) {
+math::Vec2 SlotGrid::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
     const float size = getSlotSize(context);
     const auto count = static_cast<int>(slots.size());
     const int across = std::min(columns, std::max(count, 1));

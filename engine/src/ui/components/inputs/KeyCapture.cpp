@@ -9,8 +9,10 @@
 #include <imgui_internal.h>
 
 #include "haylen/input/ActionMap.hpp"
+#include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -168,8 +170,12 @@ void KeyCapture::completeProperties(const PropertyReader& reader) {
     }
 }
 
-math::Vec2 KeyCapture::measureContent(Context& context, float availableWidth) {
-    return {std::min(availableWidth, 320.0F), context.getMetric(Theme::Metric::ControlHeight)};
+math::Vec2 KeyCapture::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float height = context.getMetric(Theme::Metric::ControlHeight);
+    const math::Insets padding = Surfaces::getPadding(context, Theme::Surface::Field);
+    reportBaseline(padding.top + Widgets::getAlignedBaseline(context, Theme::Font::Body, height - padding.getVertical()));
+    return {std::min(constraints.getAvailableWidth(), 320.0F), height};
 }
 
 void KeyCapture::render(Context& context, const math::Rect& bounds) {

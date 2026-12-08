@@ -4,12 +4,13 @@
 #include <optional>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {
 
@@ -23,11 +24,12 @@ class Stack final : public Component {
     }
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
-    math::Insets padding;
+    DirectionalInsets padding;
     std::optional<Alignment> alignItems;
 };
 

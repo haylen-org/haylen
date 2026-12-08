@@ -43,6 +43,7 @@ void ImageLibrary::checkName(std::string_view name) {
 
 void ImageLibrary::setTexture(std::string_view name, graphics::Texture texture) {
     checkName(name);
+    ++revision;
 
     if (!texture.isValid()) {
         throw std::invalid_argument("The UI image \"" + std::string(name) + "\" needs a texture.");
@@ -55,6 +56,7 @@ void ImageLibrary::setTexture(std::string_view name, graphics::Texture texture) 
 // A vector image set in code rasterizes for the pixels it covers like an SVG file of the package.
 void ImageLibrary::setVector(std::string_view name, graphics::VectorImage image) {
     checkName(name);
+    ++revision;
 
     if (!image.isValid()) {
         throw std::invalid_argument("The UI image \"" + std::string(name) + "\" needs a vector image.");
@@ -67,6 +69,7 @@ void ImageLibrary::setVector(std::string_view name, graphics::VectorImage image)
 void ImageLibrary::remove(std::string_view name) {
     if (const auto found = named.find(name); found != named.end()) {
         named.erase(found);
+        ++revision;
     }
 
     if (const auto found = vectors.find(name); found != vectors.end()) {

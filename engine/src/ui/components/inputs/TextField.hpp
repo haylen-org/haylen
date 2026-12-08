@@ -17,6 +17,9 @@ class TextField final : public TextEntry {
     static void describe(KindBuilder<TextField>& builder);
 
   protected:
+    [[nodiscard]] platform::TextInput::Keyboard getKeyboard() const noexcept override {
+        return keyboard;
+    }
     void render(Context& context, const math::Rect& bounds) override;
 
   private:

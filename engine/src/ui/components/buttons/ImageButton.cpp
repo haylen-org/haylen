@@ -1,9 +1,11 @@
 #include "ui/components/buttons/ImageButton.hpp"
 
 #include <string>
+#include <string_view>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -21,9 +23,16 @@ void ImageButton::describe(KindBuilder<ImageButton>& builder) {
     builder.property<&ImageButton::tint>("tint", {.invalidation = Invalidation::kPaint, .flags = animated});
 }
 
-math::Vec2 ImageButton::measureContent(Context& context, float) {
+// The text draws on one line centered over the picture.
+math::Vec2 ImageButton::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
     const math::Vec2 natural = context.getImageSize(image);
-    return natural.x > 0.0F && natural.y > 0.0F ? natural * scale : math::Vec2{context.getMetric(Theme::Metric::ControlHeight), context.getMetric(Theme::Metric::ControlHeight)};
+    const math::Vec2 size = natural.x > 0.0F && natural.y > 0.0F ? natural * scale : math::Vec2{context.getMetric(Theme::Metric::ControlHeight), context.getMetric(Theme::Metric::ControlHeight)};
+    if (const std::string_view label = context.getText(text); !label.empty()) {
+        reportBaseline(Widgets::getAlignedBaseline(context, Theme::Font::Button, size.y));
+    }
+
+    return size;
 }
 
 void ImageButton::render(Context& context, const math::Rect& bounds) {

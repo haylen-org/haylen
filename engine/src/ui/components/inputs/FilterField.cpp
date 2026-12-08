@@ -13,7 +13,7 @@ void FilterField::describe(KindBuilder<FilterField>& builder) {
 
 void FilterField::render(Context& context, const math::Rect& bounds) {
     const float icon = bounds.height * 0.6F;
-    drawEntry(context, bounds, platform::TextInput::Keyboard::Search, icon, value.empty() ? 0.0F : icon);
+    drawEntry(context, bounds, icon, value.empty() ? 0.0F : icon);
 
     // The magnifying glass is a ring whose stroke runs along the radius of the lens, and a handle out of its lower right side.
     const math::Color muted = context.getColor(Theme::Color::TextMuted);

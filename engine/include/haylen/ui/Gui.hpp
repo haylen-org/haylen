@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -137,6 +138,30 @@ class Gui final {
     [[nodiscard]] static std::optional<std::size_t> findDepth(const Component& component, const Component& target, std::size_t depth);
     [[nodiscard]] static math::Rect place(const Context& context, const Component& component, math::Vec2 size, const math::Rect& area);
 
+    // What the whole layout of the GUI depends on besides its nodes, so a change of any of it lays the whole GUI out again.
+    struct Surroundings {
+        math::Rect area;
+        math::Rect safe;
+        math::Rect display;
+        math::Vec2 density;
+        std::uint64_t revision = 0;
+
+        friend bool operator==(const Surroundings&, const Surroundings&) = default;
+    };
+
+    // A node above a relayout root with what it pushed, so the root lays out in the theme, style and direction of the nodes around it.
+    struct Ancestor {
+        Component* node = nullptr;
+        bool writing = false;
+        bool styled = false;
+    };
+
+    // Lays the GUI out in the area before it draws: the whole tree when the area, the screen or the layout environment changed, and otherwise only the subtrees of the relayout roots that its nodes listed as they changed.
+    void layout(Context& context, const math::Rect& area);
+    void placeRoot(LayoutContext& layout, const math::Rect& area);
+    void relayout(LayoutContext& layout, Component& node);
+    void forgetRelayoutRoots() noexcept;
+
     static void collectUnmounts(Component& component, EventQueue& found);
     void reportMounts(Component& component);
     void deliver(const EventQueue& found);
@@ -154,6 +179,9 @@ class Gui final {
     NodeTable nodes;
     NodeStateStore states;
     std::vector<NodeHandle> changedNodes;
+    std::vector<NodeHandle> relayoutRoots;
+    std::vector<Ancestor> ancestors;
+    std::optional<Surroundings> laidOut;
     std::vector<Component*> preparations;
     bool preparing = false;
     EventQueue events;

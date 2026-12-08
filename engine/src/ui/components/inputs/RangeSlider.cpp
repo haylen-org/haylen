@@ -13,6 +13,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -50,8 +51,9 @@ void RangeSlider::completeProperties(const PropertyReader& reader) {
     high = std::max(low, high);
 }
 
-math::Vec2 RangeSlider::measureContent(Context& context, float availableWidth) {
-    return {std::min(availableWidth, 420.0F), context.getMetric(Theme::Metric::ControlHeight)};
+math::Vec2 RangeSlider::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    return {std::min(constraints.getAvailableWidth(), 420.0F), context.getMetric(Theme::Metric::ControlHeight)};
 }
 
 void RangeSlider::render(Context& context, const math::Rect& bounds) {

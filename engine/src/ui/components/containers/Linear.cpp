@@ -2,16 +2,19 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 
 #include <imgui.h>
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
 
-math::Insets Linear::getPadding(Context&) const {
-    return padding;
+math::Insets Linear::getPadding(Context& context) const {
+    return padding.resolve(context.isRightToLeft());
 }
 
 float Linear::getGap(Context& context) const {
@@ -34,8 +37,13 @@ Alignment Linear::getChildAlignment(const Component& child) const noexcept {
     return horizontal ? child.getRowAlignment() : child.getAlignment();
 }
 
-float Linear::measureLength(Context& context, Component& child, float crossLength) const {
-    const math::Vec2 measured = child.measure(context, crossLength);
+// A column takes the alignment by baseline as its start, since its children share no line.
+bool Linear::isBaselineAligned(const Component& child) const noexcept {
+    return horizontal && getChildAlignment(child) == Alignment::Baseline;
+}
+
+float Linear::measureLength(LayoutContext& layout, Component& child, float crossLength) const {
+    const math::Vec2 measured = child.measure(layout, Constraints::forWidth(crossLength));
     return horizontal ? measured.x : measured.y;
 }
 
@@ -43,11 +51,19 @@ float Linear::boundLength(const Component& child, float length) const noexcept {
     return horizontal ? child.boundWidth(length) : child.boundHeight(length);
 }
 
-math::Vec2 Linear::measureContent(Context& context, float availableWidth) {
+// A column reports the baseline of its first child, and a row the baseline that its children align by.
+math::Vec2 Linear::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const math::Insets insets = getPadding(context);
-    const float inner = std::max(0.0F, availableWidth - insets.getHorizontal());
+    const float inner = std::max(0.0F, constraints.getAvailableWidth() - insets.getHorizontal());
     if (horizontal && wrap) {
-        const math::Vec2 wrapped = measureWrapped(context, inner);
+        const math::Vec2 wrapped = measureWrapped(layout, inner);
+        if (!lineStarts.empty()) {
+            if (const std::optional<float> ascent = measureAscent(layout, 0, getLineEnd(0))) {
+                reportBaseline(insets.top + *ascent);
+            }
+        }
+
         return {wrapped.x + insets.getHorizontal(), wrapped.y + insets.getVertical()};
     }
 
@@ -56,15 +72,29 @@ math::Vec2 Linear::measureContent(Context& context, float availableWidth) {
     float length = count > 0.0F ? getGap(context) * (count - 1.0F) : 0.0F;
     float breadth = 0.0F;
     float growth = 0.0F;
+    std::optional<float> ascent;
+    float descent = 0.0F;
+    bool first = true;
     for (Component* child : visible) {
+        const bool leading = std::exchange(first, false);
         if (child->getCommon().grow > 0.0F) {
             growth += child->getCommon().grow;
             continue;
         }
 
-        const math::Vec2 measured = child->measure(context, inner);
+        const math::Vec2 measured = child->measure(layout, Constraints::forWidth(inner));
         length += horizontal ? measured.x : measured.y;
         breadth = std::max(breadth, horizontal ? measured.y : measured.x);
+
+        if (leading && !horizontal && child->getBaseline()) {
+            reportBaseline(insets.top + *child->getBaseline());
+        }
+
+        if (isBaselineAligned(*child)) {
+            const float above = child->getBaseline().value_or(measured.y);
+            ascent = std::max(ascent.value_or(0.0F), above);
+            descent = std::max(descent, measured.y - above);
+        }
     }
 
     // Growing children measure last. A row gives each one its share of the width the others leave, the width it draws at, so text that wraps there reports every line. They grow from nothing when they draw, so a container of their own size takes the room whose split by grow factors still fits each one.
@@ -77,9 +107,28 @@ math::Vec2 Linear::measureContent(Context& context, float availableWidth) {
         }
 
         const float width = horizontal ? free * factor / growth : inner;
-        const math::Vec2 measured = child->measure(context, width);
+        const math::Vec2 measured = child->measure(layout, Constraints::forWidth(width));
         share = std::max(share, (horizontal ? measured.x : measured.y) / factor);
         breadth = std::max(breadth, horizontal ? measured.y : measured.x);
+
+        if (isBaselineAligned(*child)) {
+            const float above = child->getBaseline().value_or(measured.y);
+            ascent = std::max(ascent.value_or(0.0F), above);
+            descent = std::max(descent, measured.y - above);
+        }
+    }
+
+    // The first child of a column that grows has its baseline only once the others are measured.
+    if (!horizontal && !visible.empty()) {
+        Component& leading = **visible.begin();
+        if (leading.getCommon().grow > 0.0F && leading.getBaseline()) {
+            reportBaseline(insets.top + *leading.getBaseline());
+        }
+    }
+
+    if (ascent) {
+        breadth = std::max(breadth, *ascent + descent);
+        reportBaseline(insets.top + *ascent);
     }
 
     length += share * growth;
@@ -87,8 +136,9 @@ math::Vec2 Linear::measureContent(Context& context, float availableWidth) {
 }
 
 // The width of a line is the natural width of its children, where a child that grows counts the width its content takes at the length it grows to.
-math::Vec2 Linear::measureWrapped(Context& context, float inner) {
-    breakLines(context, inner);
+math::Vec2 Linear::measureWrapped(LayoutContext& layout, float inner) {
+    Context& context = layout.getContext();
+    breakLines(layout, inner);
     const float spacing = getGap(context);
     float width = 0.0F;
     float height = 0.0F;
@@ -98,25 +148,25 @@ math::Vec2 Linear::measureWrapped(Context& context, float inner) {
         float used = spacing * static_cast<float>(last - first - 1);
         for (std::size_t index = first; index < last; ++index) {
             const Slot& slot = slots[index];
-            used += slot.child->getCommon().grow > 0.0F ? slot.child->measure(context, slot.length).x : slot.length;
+            used += slot.child->getCommon().grow > 0.0F ? slot.child->measure(layout, Constraints::forWidth(slot.length)).x : slot.length;
         }
 
         width = std::max(width, used);
-        height += measureLine(context, first, last) + (line > 0 ? getLineGap(context) : 0.0F);
+        height += measureLine(layout, first, last) + (line > 0 ? getLineGap(context) : 0.0F);
     }
 
     return {width, height};
 }
 
 // Lines take children while they fit, a child that grows at its minimum width and every other child at its natural width, and a child wider than the whole row takes a line of its own. The children that grow then share the room their line leaves.
-void Linear::breakLines(Context& context, float inner) {
+void Linear::breakLines(LayoutContext& layout, float inner) {
     slots.clear();
     lineStarts.clear();
-    const float spacing = getGap(context);
+    const float spacing = getGap(layout.getContext());
     float used = 0.0F;
     for (Component* child : getLayoutChildren()) {
         const bool growing = child->getCommon().grow > 0.0F;
-        const float length = growing ? child->boundWidth(child->getCommon().margin.getHorizontal()) : child->measure(context, inner).x;
+        const float length = growing ? child->boundWidth(child->getCommon().margin.getHorizontal()) : child->measure(layout, Constraints::forWidth(inner)).x;
         if (slots.empty() || used + spacing + length > inner) {
             lineStarts.push_back(slots.size());
             used = length;
@@ -132,13 +182,35 @@ void Linear::breakLines(Context& context, float inner) {
     }
 }
 
-float Linear::measureLine(Context& context, std::size_t first, std::size_t last) const {
+float Linear::measureLine(LayoutContext& layout, std::size_t first, std::size_t last) const {
     float height = 0.0F;
+    float descent = 0.0F;
     for (std::size_t index = first; index < last; ++index) {
-        height = std::max(height, slots[index].child->measure(context, slots[index].length).y);
+        Component& child = *slots[index].child;
+        const float measured = child.measure(layout, Constraints::forWidth(slots[index].length)).y;
+        height = std::max(height, measured);
+        if (isBaselineAligned(child)) {
+            descent = std::max(descent, measured - child.getBaseline().value_or(measured));
+        }
     }
 
-    return height;
+    const std::optional<float> ascent = measureAscent(layout, first, last);
+    return ascent ? std::max(height, *ascent + descent) : height;
+}
+
+std::optional<float> Linear::measureAscent(LayoutContext& layout, std::size_t first, std::size_t last) const {
+    std::optional<float> ascent;
+    for (std::size_t index = first; index < last; ++index) {
+        Component& child = *slots[index].child;
+        if (!isBaselineAligned(child)) {
+            continue;
+        }
+
+        const float measured = child.measure(layout, Constraints::forWidth(slots[index].length)).y;
+        ascent = std::max(ascent.value_or(0.0F), child.getBaseline().value_or(measured));
+    }
+
+    return ascent;
 }
 
 std::size_t Linear::getLineEnd(std::size_t line) const noexcept {
@@ -184,7 +256,9 @@ void Linear::grow(std::size_t first, std::size_t last, float available, float sp
 }
 
 // The free length that growing children leave goes to `justify`, and children start at the nearest whole unit along the main axis, so spaces that do not divide evenly never drift by a unit. A row runs from the right in a right-to-left UI, while start and end across a column follow the direction.
-void Linear::place(Context& context, const math::Rect& line, std::size_t first, std::size_t last, float spacing) {
+void Linear::place(LayoutContext& layout, const math::Rect& line, std::size_t first, std::size_t last, float spacing) {
+    Context& context = layout.getContext();
+    const std::optional<float> ascent = measureAscent(layout, first, last);
     const auto count = static_cast<float>(last - first);
     float used = spacing * (count - 1.0F);
     for (std::size_t index = first; index < last; ++index) {
@@ -220,57 +294,55 @@ void Linear::place(Context& context, const math::Rect& line, std::size_t first, 
         const float length = slots[index].length;
         const Alignment alignment = getChildAlignment(child);
         if (horizontal) {
-            const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(line.height), line.height) : std::min(child.measure(context, length).y, line.height);
-            const math::Rect placed = context.mirror({std::round(cursor), align(alignment, line.y, line.height, height), length, height}, line);
-            child.draw(context, {std::round(placed.x), std::floor(placed.y), length, height});
+            const float measured = alignment == Alignment::Stretch ? 0.0F : child.measure(layout, Constraints::forWidth(length)).y;
+            const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(line.height), line.height) : std::min(measured, line.height);
+            const float top = alignment == Alignment::Baseline && ascent ? line.y + *ascent - child.getBaseline().value_or(measured) : align(alignment, line.y, line.height, height);
+            const math::Rect placed = context.mirror({std::round(cursor), top, length, height}, line);
+            child.arrange(layout, {std::round(placed.x), std::floor(placed.y), length, height});
         } else {
-            const float width = alignment == Alignment::Stretch ? std::min(child.clampWidth(line.width), line.width) : std::min(child.measure(context, line.width).x, line.width);
-            child.draw(context, {std::floor(context.alignHorizontally(alignment, line.x, line.width, width)), std::round(cursor), width, length});
+            const float width = alignment == Alignment::Stretch ? std::min(child.clampWidth(line.width), line.width) : std::min(child.measure(layout, Constraints::forWidth(line.width)).x, line.width);
+            child.arrange(layout, {std::floor(context.alignHorizontally(alignment, line.x, line.width, width)), std::round(cursor), width, length});
         }
 
         cursor += length + spacing;
     }
 }
 
-// Lines share the height the row has beyond what they take, so the children that stretch fill it, and lines taller than the row are cut at its edges, a little past them so the focus rings of the children still show.
-void Linear::renderLines(Context& context, const math::Rect& bounds, const math::Rect& inner) {
-    breakLines(context, inner.width);
+// Lines share the height the row has beyond what they take, so the children that stretch fill it, and lines taller than the row are cut at its edges as it draws.
+void Linear::arrangeLines(LayoutContext& layout, const math::Rect& inner) {
+    Context& context = layout.getContext();
+    breakLines(layout, inner.width);
     lineHeights.clear();
     float total = getLineGap(context) * static_cast<float>(lineStarts.size() - 1);
     for (std::size_t line = 0; line < lineStarts.size(); ++line) {
-        lineHeights.push_back(measureLine(context, lineStarts[line], getLineEnd(line)));
+        lineHeights.push_back(measureLine(layout, lineStarts[line], getLineEnd(line)));
         total += lineHeights.back();
     }
 
     const float extra = std::max(0.0F, inner.height - total) / static_cast<float>(lineStarts.size());
-    const bool overflowing = total > inner.height;
-    if (overflowing) {
-        const float reach = context.getMetric(Theme::Metric::FocusGap) + context.getMetric(Theme::Metric::FocusWidth);
-        context.pushClip(bounds.expanded(reach));
-    }
+    overflowing = total > inner.height;
 
     const float spacing = getGap(context);
     float y = inner.y;
     for (std::size_t line = 0; line < lineStarts.size(); ++line) {
         const float height = lineHeights[line] + extra;
-        place(context, {inner.x, std::floor(y), inner.width, height}, lineStarts[line], getLineEnd(line), spacing);
+        place(layout, {inner.x, std::floor(y), inner.width, height}, lineStarts[line], getLineEnd(line), spacing);
         y += height + getLineGap(context);
-    }
-
-    if (overflowing) {
-        Context::popClip();
     }
 }
 
-// A container that clips its children, such as a panel, cuts them at its edges, so content taller than the container never draws over what lies around it.
+// A container that clips its children, such as a panel, cuts them at its edges, so content taller than the container never draws over what lies around it, and a row whose lines overflow it cuts them a little past its edges, so the focus rings of the children still show.
 void Linear::render(Context& context, const math::Rect& bounds) {
     paint(context, bounds);
-    const bool clipped = clipsChildren();
-    if (clipped) {
+    const bool clipped = clipsChildren() || overflowing;
+    if (clipsChildren()) {
         context.pushClip(bounds);
+    } else if (overflowing) {
+        const float reach = context.getMetric(Theme::Metric::FocusGap) + context.getMetric(Theme::Metric::FocusWidth);
+        context.pushClip(bounds.expanded(reach));
     }
 
-    layOut(context, bounds);
+    drawChildren(context);
 
     if (clipped) {
         Context::popClip();
@@ -278,11 +350,12 @@ void Linear::render(Context& context, const math::Rect& bounds) {
 }
 
 // Children that grow start from nothing but their margin and share the room the others leave along the main axis, so their content never pushes the container past its bounds, and a scroll that grows scrolls inside that room.
-void Linear::layOut(Context& context, const math::Rect& bounds) {
-    const math::Rect inner = bounds.inset(getPadding(context));
+void Linear::arrangeContent(LayoutContext& layout, const math::Rect& bounds) {
+    const math::Rect inner = bounds.inset(getPadding(layout.getContext()));
+    overflowing = false;
     if (horizontal && wrap) {
         if (!getLayoutChildren().empty()) {
-            renderLines(context, bounds, inner);
+            arrangeLines(layout, inner);
         }
 
         return;
@@ -292,7 +365,7 @@ void Linear::layOut(Context& context, const math::Rect& bounds) {
     for (Component* child : getLayoutChildren()) {
         const bool growing = child->getCommon().grow > 0.0F;
         const float margin = horizontal ? child->getCommon().margin.getHorizontal() : child->getCommon().margin.getVertical();
-        const float length = growing ? margin : measureLength(context, *child, inner.width);
+        const float length = growing ? margin : measureLength(layout, *child, inner.width);
         slots.push_back({.child = child, .base = length, .length = length, .growing = growing});
     }
 
@@ -300,9 +373,9 @@ void Linear::layOut(Context& context, const math::Rect& bounds) {
         return;
     }
 
-    const float spacing = getGap(context);
+    const float spacing = getGap(layout.getContext());
     grow(0, slots.size(), horizontal ? inner.width : inner.height, spacing);
-    place(context, inner, 0, slots.size(), spacing);
+    place(layout, inner, 0, slots.size(), spacing);
 }
 
 } // namespace haylen::ui

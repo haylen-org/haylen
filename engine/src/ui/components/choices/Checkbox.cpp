@@ -1,6 +1,10 @@
 #include "ui/components/choices/Checkbox.hpp"
 
+#include <optional>
+#include <string_view>
+
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -11,8 +15,15 @@ void Checkbox::describe(KindBuilder<Checkbox>& builder) {
     builder.property<&Checkbox::checked>("checked", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
 
-math::Vec2 Checkbox::measureContent(Context& context, float availableWidth) {
-    return Widgets::measureChoice(context, context.getText(text), availableWidth);
+math::Vec2 Checkbox::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const std::string_view label = context.getText(text);
+    const math::Vec2 size = Widgets::measureChoice(context, label, constraints.getAvailableWidth());
+    if (const std::optional<float> firstLine = Widgets::getChoiceBaseline(context, size, label)) {
+        reportBaseline(*firstLine);
+    }
+
+    return size;
 }
 
 void Checkbox::render(Context& context, const math::Rect& bounds) {

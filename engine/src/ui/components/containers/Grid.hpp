@@ -8,12 +8,13 @@
 #include <vector>
 
 #include "haylen/core/TypeBuilder.hpp"
-#include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/DirectionalInsets.hpp"
 
 namespace haylen::ui {
 
@@ -27,7 +28,8 @@ class Grid final : public Component {
     }
 
   protected:
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
@@ -42,17 +44,17 @@ class Grid final : public Component {
     [[nodiscard]] Alignment getChildAlignment(const Component& child) const noexcept;
 
     // Measures the rows at a width into `rows` and returns the width of a cell.
-    float measureRows(Context& context, float width);
+    float measureRows(LayoutContext& layout, float width);
 
     int columns = 2;
     bool columnsSet = false;
     float minColumnWidth = 0.0F;
     std::optional<float> gap;
     std::optional<float> rowGap;
-    math::Insets padding;
+    DirectionalInsets padding;
     std::optional<Alignment> alignItems;
 
-    // The heights of the rows of the last measure, kept so a frame reuses their storage.
+    // The heights of the rows of the last measure, kept so a layout reuses their storage.
     std::vector<float> rows;
     float widest = 0.0F;
 };

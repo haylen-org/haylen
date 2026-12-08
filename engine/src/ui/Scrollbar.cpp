@@ -9,6 +9,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 
 namespace haylen::ui {
 
@@ -20,16 +21,25 @@ float Scrollbar::getGap(const Context& context) {
     return getGap(context.getMetric(Theme::Metric::ScrollbarGap), context.getBackend().getPointsPerUnit());
 }
 
-float Scrollbar::getLane(const Context& context) {
-    return getGap(context) + context.getMetric(Theme::Metric::ScrollbarSize) + context.getMetric(Theme::Metric::ScrollbarInset);
+float Scrollbar::getPixels(const Context& context, bool horizontal) {
+    const math::Vec2 density = context.getBackend().getDensity();
+    return horizontal ? density.y : density.x;
 }
 
-float Scrollbar::getReserve(const Context& context, float padding) {
-    return std::max(0.0F, getLane(context) - padding);
+float Scrollbar::getBarReach(const Context& context, bool horizontal) {
+    return LayoutContext::ceilTo(context.getMetric(Theme::Metric::ScrollbarSize) + context.getMetric(Theme::Metric::ScrollbarInset), getPixels(context, horizontal));
+}
+
+float Scrollbar::getLane(const Context& context, bool horizontal) {
+    return LayoutContext::ceilTo(getGap(context), getPixels(context, horizontal)) + getBarReach(context, horizontal);
+}
+
+float Scrollbar::getReserve(const Context& context, float padding, bool horizontal) {
+    return std::max(0.0F, getLane(context, horizontal) - padding);
 }
 
 math::Rect Scrollbar::getContentBox(const Context& context, const math::Rect& area, const math::Rect& box, bool horizontal) {
-    const float lane = getLane(context);
+    const float lane = getLane(context, horizontal);
     if (horizontal) {
         return math::Rect::fromMinMax(box.getMin(), {box.getRight(), std::max(box.y, std::min(box.getBottom(), area.getBottom() - lane))});
     }
@@ -45,15 +55,16 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     // The bar runs along the end edge an inset away from it, and its ends keep the inset from the other edges and, where the area rounds its corners, from the curve of each corner.
     const float size = context.getMetric(Theme::Metric::ScrollbarSize);
     const float inset = context.getMetric(Theme::Metric::ScrollbarInset);
-    const float lane = getLane(context);
+    const float lane = getLane(context, horizontal);
+    const float reach = getBarReach(context, horizontal);
     const float end = std::max(inset, radius - size * 0.5F);
     const bool atLeft = !horizontal && context.isRightToLeft();
     math::Rect hit;
     if (horizontal) {
-        track = {area.x + end, area.getBottom() - inset - size, std::max(0.0F, area.width - end * 2.0F), size};
+        track = {area.x + end, area.getBottom() - reach, std::max(0.0F, area.width - end * 2.0F), size};
         hit = {area.x, area.getBottom() - lane, area.width, lane};
     } else {
-        track = {atLeft ? area.x + inset : area.getRight() - inset - size, area.y + end, size, std::max(0.0F, area.height - end * 2.0F)};
+        track = {atLeft ? area.x + reach - size : area.getRight() - reach, area.y + end, size, std::max(0.0F, area.height - end * 2.0F)};
         hit = {atLeft ? area.x : area.getRight() - lane, area.y, lane, area.height};
     }
 

@@ -31,7 +31,7 @@ void TouchButton::completeProperties(const PropertyReader& reader) {
     }
 }
 
-math::Vec2 TouchButton::measureContent(Context&, float) {
+math::Vec2 TouchButton::measureContent(LayoutContext&, const Constraints&) {
     return {size, size};
 }
 

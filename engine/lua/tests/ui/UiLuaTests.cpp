@@ -985,4 +985,21 @@ TEST_F(UiLuaTest, BuildsTheComponentsForGamesAndApps) {
     EXPECT_NE(fixture.lua("screen:command('bag', 'open')").find("The component kind \"slotGrid\" does not answer the command \"open\"."), std::string::npos);
 }
 
+// The sides of a padding read back in the form a script gave them: logical sides as a table of the sides it set, and four numbers as a list from the top clockwise.
+TEST_F(UiLuaTest, ReadsTheSidesOfAPaddingBackInTheirForm) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        page = ui.mount(ui.column{
+            ui.column{id = 'logical', padding = {start = 12, vertical = 4}},
+            ui.column{id = 'physical', padding = {1, 2, 3, 4}},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("local p = page:get('logical').padding return string.format('%g %g %g %s', p.start, p.top, p.bottom, tostring(p['end']))"), "12 4 4 nil");
+    EXPECT_EQ(fixture.lua("local p = page:get('physical').padding return string.format('%g %g %g %g', p[1], p[2], p[3], p[4])"), "1 2 3 4");
+    EXPECT_NE(fixture.lua("page:set('logical', {padding = {left = 1, start = 2}})").find("The property \"padding\" of a \"column\" takes either \"left\" and \"right\" or \"start\" and \"end\", never both."), std::string::npos);
+}
+
 } // namespace haylen::lua::ui

@@ -11,6 +11,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -41,7 +42,8 @@ class Accordion final : public Component {
         return true;
     }
 
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
     void saveKeptState(NodeStateStore::State& state) const override {
         state.expanded = expanded;
@@ -49,6 +51,12 @@ class Accordion final : public Component {
     void restoreKeptState(const NodeStateStore::State& state) override;
 
   private:
+    // Where the header of an item lies from the top of the accordion, and whether the layout placed its section under it.
+    struct Row {
+        float top = 0.0F;
+        bool open = false;
+    };
+
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
     void readExpanded(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -62,6 +70,9 @@ class Accordion final : public Component {
     // Whether the app named the open items, which then win over those of the node that this one replaced.
     bool expandedGiven = false;
     bool multiple = false;
+
+    // The rows of the last layout, one for each item, kept so a frame reuses their storage.
+    std::vector<Row> rows;
 };
 
 } // namespace haylen::ui

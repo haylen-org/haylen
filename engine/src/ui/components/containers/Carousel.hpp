@@ -10,6 +10,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
 
 namespace haylen::ui {
 
@@ -41,7 +42,8 @@ class Carousel final : public Component {
         return true;
     }
 
-    [[nodiscard]] math::Vec2 measureContent(Context& context, float availableWidth) override;
+    [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
+    void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
 
   private:
@@ -52,6 +54,7 @@ class Carousel final : public Component {
     static constexpr double kMaxInterval = 3600.0;
 
     [[nodiscard]] float getIndicatorHeight(Context& context) const;
+    [[nodiscard]] math::Rect getPageArea(Context& context, const math::Rect& bounds) const;
     void drawPages(Context& context, const math::Rect& area);
     [[nodiscard]] int drawArrows(Context& context, const math::Rect& area, std::size_t count);
     [[nodiscard]] int drawIndicators(Context& context, const math::Rect& row, std::size_t count);

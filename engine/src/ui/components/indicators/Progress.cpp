@@ -8,6 +8,7 @@
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -21,7 +22,9 @@ void Progress::describe(KindBuilder<Progress>& builder) {
     builder.property<&Progress::text>("text", {.invalidation = measured});
 }
 
-math::Vec2 Progress::measureContent(Context& context, float availableWidth) {
+math::Vec2 Progress::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     return {std::min(availableWidth, 320.0F), std::max(context.getMetric(Theme::Metric::ProgressHeight), text.isEmpty() ? 0.0F : Typography::getLineHeight(context, Theme::Font::Caption) + 8.0F)};
 }
 

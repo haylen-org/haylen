@@ -7,10 +7,12 @@
 #include <imgui.h>
 
 #include "haylen/text/FontFamily.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
@@ -86,15 +88,16 @@ text::RichText& RichText::refreshText(Context& context) {
     return *richText;
 }
 
-// Text that fits on one line keeps its natural width, and longer text wraps at the width it gets.
-math::Vec2 RichText::measureContent(Context& context, float availableWidth) {
+// Text that fits on one line keeps its natural width, and longer text wraps at the width it gets. The text draws from the top of its bounds, so its first baseline is the one of its layout.
+math::Vec2 RichText::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
+    const float availableWidth = constraints.getAvailableWidth();
     text::RichText& prepared = refreshText(context);
-    const math::Vec2 natural = prepared.getLayout(0.0F).size;
-    if (!wrap || !(availableWidth > 0.0F) || natural.x <= availableWidth) {
-        return natural;
-    }
-
-    return prepared.getLayout(availableWidth).size;
+    const float natural = prepared.getLayout(0.0F).size.x;
+    const bool fits = !wrap || !(availableWidth > 0.0F) || natural <= availableWidth;
+    const text::Layout& laid = prepared.getLayout(fits ? 0.0F : availableWidth);
+    reportBaseline(Widgets::getFirstBaseline(context, font, laid));
+    return laid.size;
 }
 
 void RichText::render(Context& context, const math::Rect& bounds) {

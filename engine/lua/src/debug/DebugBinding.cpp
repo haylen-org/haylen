@@ -30,6 +30,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::core {
@@ -181,7 +182,7 @@ int DebugBinding::objectEvents(lua_State* L) {
 }
 
 void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot) {
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 9);
 
     lua_createtable(L, 0, 8);
     lua::Stack::push(L, snapshot.frame.fps);
@@ -266,6 +267,24 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua::Stack::push(L, counts.particles);
     lua_setfield(L, -2, "particles");
     lua_setfield(L, -2, "counts");
+
+    const haylen::ui::LayoutStats& layout = snapshot.layout;
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, layout.measures);
+    lua_setfield(L, -2, "measures");
+    lua::Stack::push(L, layout.cacheHits);
+    lua_setfield(L, -2, "cacheHits");
+    lua::Stack::push(L, layout.arranges);
+    lua_setfield(L, -2, "arranges");
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, layout.roots.area);
+    lua_setfield(L, -2, "area");
+    lua::Stack::push(L, layout.roots.environment);
+    lua_setfield(L, -2, "environment");
+    lua::Stack::push(L, layout.roots.change);
+    lua_setfield(L, -2, "change");
+    lua_setfield(L, -2, "roots");
+    lua_setfield(L, -2, "layout");
 
     lua_createtable(L, 0, static_cast<int>(snapshot.pools.size()));
     for (const haylen::graphics::Device::Pool& pool : snapshot.pools) {

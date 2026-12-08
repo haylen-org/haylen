@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -15,13 +16,16 @@ void TextArea::describe(KindBuilder<TextArea>& builder) {
     builder.property<&TextArea::scrolling, &TextEditor::Scrolling::barWanted>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
 }
 
-math::Vec2 TextArea::measureContent(Context& context, float availableWidth) {
+math::Vec2 TextArea::measureContent(LayoutContext& layout, const Constraints& constraints) {
+    Context& context = layout.getContext();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY) * 2.0F;
-    return {std::min(availableWidth, 480.0F), Typography::getLineHeight(context, Theme::Font::Body) * static_cast<float>(rows) + padding};
+    const math::Vec2 size{std::min(constraints.getAvailableWidth(), 480.0F), Typography::getLineHeight(context, Theme::Font::Body) * static_cast<float>(rows) + padding};
+    reportBaseline(TextEditor::getBaseline(context, size, {.input = {.keyboard = getKeyboard()}}));
+    return size;
 }
 
 void TextArea::render(Context& context, const math::Rect& bounds) {
-    drawEntry(context, bounds, platform::TextInput::Keyboard::Multiline, 0.0F, 0.0F, &scrolling);
+    drawEntry(context, bounds, 0.0F, 0.0F, &scrolling);
 }
 
 } // namespace haylen::ui

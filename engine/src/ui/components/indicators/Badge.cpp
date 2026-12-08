@@ -1,10 +1,12 @@
 #include "ui/components/indicators/Badge.hpp"
 
 #include <algorithm>
+#include <string_view>
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -19,10 +21,17 @@ void Badge::describe(KindBuilder<Badge>& builder) {
 }
 
 // A badge is never narrower than it is tall, so a short count sits in a circle.
-math::Vec2 Badge::measureContent(Context& context, float) {
-    const math::Vec2 textSize = Typography::measure(context, Theme::Font::Caption, context.getText(text));
+// The text draws on one line centered inside the padding of the image of the badge.
+math::Vec2 Badge::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
+    const std::string_view label = context.getText(text);
+    const math::Vec2 textSize = Typography::measure(context, Theme::Font::Caption, label);
     const math::Insets image = Surfaces::getPadding(context, Theme::Surface::Badge);
     const float height = textSize.y + context.getMetric(Theme::Metric::BadgePaddingY) * 2.0F + image.getVertical();
+    if (!label.empty()) {
+        reportBaseline(image.top + Widgets::getAlignedBaseline(context, Theme::Font::Caption, height - image.getVertical()));
+    }
+
     return {std::max(height, textSize.x + context.getMetric(Theme::Metric::BadgePaddingX) * 2.0F + image.getHorizontal()), height};
 }
 

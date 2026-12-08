@@ -13,6 +13,7 @@
 #include "haylen/debug/LogLine.hpp"
 #include "haylen/debug/Monitor.hpp"
 #include "haylen/debug/Stats.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
 
 struct ImVec4;
 
@@ -37,7 +38,7 @@ namespace haylen::debug {
 
 class Profiler;
 
-// Draws the full debug overlay window with ImGui: frame times, profiler scopes, the scenes on the stack, the debug drawings, rendering, memory, GPU pools, counters, the reads and downloads of the content, object counts, signals and event listeners, monitors and the recent log. It reads what it shows into storage it keeps and writes its numbers into fixed buffers, so a frame that shows what the frame before it showed allocates nothing.
+// Draws the full debug overlay window with ImGui: frame times, profiler scopes, the scenes on the stack, the debug drawings, rendering, the layout of the UI, memory, GPU pools, counters, the reads and downloads of the content, object counts, signals and event listeners, monitors and the recent log. It reads what it shows into storage it keeps and writes its numbers into fixed buffers, so a frame that shows what the frame before it showed allocates nothing.
 class OverlayWindow final {
   public:
     static constexpr float kWidth = 720.0F;
@@ -64,6 +65,7 @@ class OverlayWindow final {
     static void drawScenes(const core::SceneManager& scenes);
     void drawDrawings(plugins::DebugPlugin& plugin);
     static void drawRendering(const Counters& rendering);
+    static void drawLayout(const ui::LayoutStats& layout);
     void drawResources();
     static void drawContent(const content::ContentManager& content);
     static void drawObjects(const std::vector<ObjectCounter::Snapshot>& objects);

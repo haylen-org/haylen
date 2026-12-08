@@ -29,6 +29,7 @@
 #include "haylen/ui/TextValue.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/layout/LayoutStats.hpp"
 
 struct ImGuiWindow;
 
@@ -133,6 +134,10 @@ class Context final {
 
     // The active theme, which every node reads from unless a node around it gives a theme or a style of its own.
     void setTheme(const Theme& value) noexcept {
+        if (layers.front().theme != &value) {
+            changeLayoutEnvironment();
+        }
+
         layers.front().theme = &value;
     }
     [[nodiscard]] graphics::Texture::Filter getImageFilter() const noexcept {
@@ -182,6 +187,10 @@ class Context final {
 
     // How much larger the text of the UI draws than the sizes of the theme and the styles, such as the text size the user set in the system.
     void setTextScale(float value) noexcept {
+        if (textScale != value) {
+            changeLayoutEnvironment();
+        }
+
         textScale = value;
     }
     [[nodiscard]] float getTextScale() const noexcept {
@@ -307,6 +316,36 @@ class Context final {
     void blockPointer(const math::Rect& area);
     void takePointer(const math::Rect& area);
 
+    // A node that lies over its siblings, such as one with a z-index or an absolute position, draws between these calls, so the areas it takes keep the pointer from the nodes under it, as the GUIs drawn over others do.
+    void beginPointerLayer(const void* layer);
+    void endPointerLayer();
+
+    // The layout of the GUIs depends on what every node reads from around it, the theme, the fonts, the text scale, the direction of the UI and the images, so a change of any of them changes the revision, and every measure that the GUIs kept from an earlier revision is measured again.
+    void changeLayoutEnvironment() noexcept {
+        ++layoutRevision;
+    }
+    [[nodiscard]] std::uint64_t getLayoutRevision() const noexcept {
+        return layoutRevision;
+    }
+
+    // The pixels and the points of the screen in each unit decide measures too, such as the gap of a scroll bar and the pixel grid the edges round to, so a change of either changes the revision.
+    void noticeScreen(math::Vec2 density, float pointsPerUnit) noexcept;
+
+    // The counters of the layout of this frame, which the GUIs add to as they lay out, and those of the frame before, which the statistics show.
+    [[nodiscard]] LayoutStats& getLayoutStats() noexcept {
+        return layoutStats;
+    }
+    [[nodiscard]] const LayoutStats& getLastLayoutStats() const noexcept {
+        return lastLayoutStats;
+    }
+
+    // Moves what the nodes draw next from where the layout placed them, such as the content of a scroll by its offset or the children of a node by its transform, until `popTranslation`, where a translation adds to those around it.
+    void pushTranslation(math::Vec2 offset);
+    void popTranslation();
+    [[nodiscard]] math::Vec2 getTranslation() const noexcept {
+        return translations.back();
+    }
+
     // A touch control marks its area every frame it draws, so a finger that lands on it belongs to the touch controls until it lifts, and holds the finger or the mouse that it follows, as `Backend` describes.
     void addTouchControl(const math::Rect& area);
     void holdFinger(std::uint64_t id);
@@ -424,6 +463,12 @@ class Context final {
 
     // The direction and language in effect, from the whole UI at the bottom to the node being drawn at the top.
     std::vector<Writing> writings{Writing{}};
+    std::vector<math::Vec2> translations{math::Vec2{}};
+    LayoutStats layoutStats;
+    LayoutStats lastLayoutStats;
+    std::uint64_t layoutRevision = 1;
+    math::Vec2 screenDensity;
+    float screenPointsPerUnit = 0.0F;
     std::uint64_t frame = 0;
     double time = 0.0;
     float deltaSeconds = 0.0F;

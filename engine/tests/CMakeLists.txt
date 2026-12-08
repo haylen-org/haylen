@@ -306,9 +306,12 @@ set(HAYLEN_TEST_SOURCES
   ui/CollectionDiffTests.cpp
   ui/CollectionTests.cpp
   ui/ComponentAssetTests.cpp
+  ui/ConstraintsTests.cpp
+  ui/DirectionalInsetsTests.cpp
   ui/FocusRingTests.cpp
   ui/GuiTests.cpp
   ui/LabelTests.cpp
+  ui/LayoutEngineTests.cpp
   ui/LayoutTests.cpp
   ui/MessageStackTests.cpp
   ui/FocusTests.cpp

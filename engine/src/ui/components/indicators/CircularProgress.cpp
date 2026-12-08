@@ -8,6 +8,7 @@
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/Typography.hpp"
 
 namespace haylen::ui {
@@ -26,7 +27,8 @@ void CircularProgress::describe(KindBuilder<CircularProgress>& builder) {
     builder.property<&CircularProgress::image>("image", {.invalidation = measured, .flags = inspected});
 }
 
-math::Vec2 CircularProgress::measureContent(Context& context, float) {
+math::Vec2 CircularProgress::measureContent(LayoutContext& layout, const Constraints&) {
+    Context& context = layout.getContext();
     const float side = size > 0.0F ? size : context.getMetric(Theme::Metric::CircularProgressSize);
     return {side, side};
 }
