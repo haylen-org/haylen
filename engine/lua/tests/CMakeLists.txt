@@ -43,6 +43,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/animation/MorphTargets3DLuaTests.cpp
   3d/animation/Skeleton3DLuaTests.cpp
   3d/gltf/GltfTests.cpp
+  3d/graphics/Anchor3DLuaTests.cpp
   3d/graphics/Camera3DLuaTests.cpp
   3d/graphics/CameraControl3DLuaTests.cpp
   3d/graphics/CameraEffects3DLuaTests.cpp

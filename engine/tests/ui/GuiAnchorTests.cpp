@@ -1,0 +1,137 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+#include "haylen/core/Json.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/ui/AnchoredLayout.hpp"
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/GuiAnchor.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+// Places GUIs through anchors of the test, which put them where each test says: where they draw, how the nearer ones cover the farther ones and take the pointer, and how a hidden one draws nothing.
+class GuiAnchorTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    // An anchor that puts its GUI at a spot that the test sets and keeps the last frame that asked it.
+    class FixedAnchor final : public GuiAnchor {
+      public:
+        explicit FixedAnchor(Spot placed) : spot(placed) {}
+
+        [[nodiscard]] Spot locate(const Frame& frame) override {
+            ++asks;
+            last = frame;
+            return spot;
+        }
+
+        Spot spot;
+        Frame last;
+        int asks = 0;
+    };
+
+    // Mounts a button of 100 by 40 units with the id, anchored to the spot.
+    std::shared_ptr<Gui> mountAnchored(const std::string& id, const std::shared_ptr<FixedAnchor>& anchor) {
+        const std::string json = R"({"kind": "button", "id": ")" + id + R"(", "text": "Tag", "width": 100, "height": 40})";
+        std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(json), Placement::Screen);
+        gui->setAnchor(anchor);
+        getUi().mount(gui);
+        frames();
+        return gui;
+    }
+
+    [[nodiscard]] static std::shared_ptr<FixedAnchor> at(math::Vec2 point, float distance = 1.0F) {
+        return std::make_shared<FixedAnchor>(GuiAnchor::Spot{.visible = true, .point = point, .distance = distance});
+    }
+};
+
+TEST_F(GuiAnchorTest, PlacesAGuiWhereItsAnchorPutsIt) {
+    const std::shared_ptr<FixedAnchor> anchor = at({400.0F, 300.0F});
+    const std::shared_ptr<Gui> gui = mountAnchored("tag", anchor);
+    EXPECT_EQ(getBounds(*gui, "tag"), (math::Rect{350.0F, 260.0F, 100.0F, 40.0F}));
+    EXPECT_GT(anchor->asks, 0);
+    EXPECT_EQ(anchor->last.display, getUi().getBackend().getDisplayRect());
+    EXPECT_EQ(anchor->last.safe, getUi().getBackend().getSafeRect());
+
+    // The GUI follows its anchor in every frame, and lays out in its placement again once it lets the anchor go.
+    anchor->spot.point = {600.0F, 500.0F};
+    frames();
+    EXPECT_EQ(getBounds(*gui, "tag"), (math::Rect{550.0F, 460.0F, 100.0F, 40.0F}));
+    gui->setAnchor(nullptr);
+    frames();
+    EXPECT_NE(getBounds(*gui, "tag").getMin(), math::Vec2(550.0F, 460.0F));
+}
+
+// A GUI that keeps to the screen stays inside the safe area while its point lies past its edge, with the room of the arrow.
+TEST_F(GuiAnchorTest, KeepsAGuiOnTheEdgeOfTheSafeArea) {
+    frames();
+    const math::Rect safe = getUi().getBackend().getSafeRect();
+    const std::shared_ptr<FixedAnchor> anchor = at({safe.getRight() + 5000.0F, safe.getCenter().y});
+    anchor->spot.clampToScreen = true;
+    anchor->spot.arrow = true;
+    const std::shared_ptr<Gui> gui = mountAnchored("objective", anchor);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "objective").getRight(), safe.getRight() - AnchoredLayout::kArrowSize);
+    EXPECT_TRUE(safe.contains(getBounds(*gui, "objective")));
+}
+
+// A GUI draws cut to the area of its viewer, so the part of it that lies past the edge of the view neither shows nor takes the pointer.
+TEST_F(GuiAnchorTest, CutsAGuiToTheAreaOfItsViewer) {
+    const std::shared_ptr<FixedAnchor> anchor = at({400.0F, 300.0F});
+    anchor->spot.area = {400.0F, 200.0F, 300.0F, 300.0F};
+    const std::shared_ptr<Gui> gui = mountAnchored("cut", anchor);
+    click({370.0F, 280.0F});
+    EXPECT_TRUE(getEventNames().empty());
+
+    click({430.0F, 280.0F});
+    EXPECT_EQ(findLastEvent("click").id, "cut");
+}
+
+// Anchored GUIs draw farthest first, so the nearer one covers the farther one where they overlap and takes the pointer there, whatever order they were mounted in.
+TEST_F(GuiAnchorTest, DrawsNearerGuisOverFartherOnesAndGivesThemThePointer) {
+    const std::shared_ptr<FixedAnchor> nearAnchor = at({400.0F, 300.0F}, 2.0F);
+    const std::shared_ptr<FixedAnchor> farAnchor = at({400.0F, 300.0F}, 8.0F);
+    const std::shared_ptr<Gui> nearGui = mountAnchored("near", nearAnchor);
+    const std::shared_ptr<Gui> farGui = mountAnchored("far", farAnchor);
+    click({400.0F, 280.0F});
+    EXPECT_EQ(findLastEvent("click").id, "near");
+
+    nearAnchor->spot.distance = 10.0F;
+    frames();
+    clearEvents();
+    click({400.0F, 280.0F});
+    EXPECT_EQ(findLastEvent("click").id, "far");
+}
+
+// A GUI whose anchor hides it, or fades it out, draws nothing and takes no pointer.
+TEST_F(GuiAnchorTest, DrawsNothingWhileTheAnchorHidesTheGui) {
+    const std::shared_ptr<FixedAnchor> anchor = at({400.0F, 300.0F});
+    const std::shared_ptr<Gui> gui = mountAnchored("hidden", anchor);
+    anchor->spot.visible = false;
+    frames();
+    click({400.0F, 280.0F});
+    EXPECT_TRUE(getEventNames().empty());
+
+    anchor->spot.visible = true;
+    anchor->spot.opacity = 0.0F;
+    frames();
+    click({400.0F, 280.0F});
+    EXPECT_TRUE(getEventNames().empty());
+
+    anchor->spot.opacity = 1.0F;
+    frames();
+    click({400.0F, 280.0F});
+    EXPECT_EQ(findLastEvent("click").id, "hidden");
+}
+
+TEST_F(GuiAnchorTest, RefusesAnAnchorOnAGuiOfARegion) {
+    const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Region"})"), Placement::Region);
+    EXPECT_THROW(gui->setAnchor(at({0.0F, 0.0F})), std::invalid_argument);
+    EXPECT_EQ(gui->getAnchor(), nullptr);
+}
+
+} // namespace haylen::ui

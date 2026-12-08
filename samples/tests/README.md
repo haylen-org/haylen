@@ -484,6 +484,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-028` | Foliage and impostors | A meadow of thousands of blades of grass drawn as one batch that sways in a breeze or in gusts or stands still and parts around a rolling ball, in front of a ring of far trees drawn as impostors that show the view of the tree that faces the orbiting camera. |  |
 | `G3D-029` | Particles and trails | A fountain of sparks that add their light, in a stream or in bursts, a column of smoke that fades softly into the ground or cuts into it, a comet whose trail faces the camera and a kart whose wheels leave marks that lie flat on the ground. |  |
 | `G3D-030` | Terrain | Hills of noise with a ridge of cliffs drawn as chunks whose detail follows an orbiting camera, painted with grass, a dirt path with pebbles and rock that blend by their heights, with the cliffs textured along the axes of the world or from above and the tiles stochastic or repeated. |  |
+| `G3D-034` | World anchors | Names over three walkers that circle a wall, which shrink as they walk away and fade, hide or keep showing while the wall covers them, and an objective marker that keeps to the edge of the view with an arrow toward it while the camera looks away. |  |
 
 #### 3D animation (A3D)
 

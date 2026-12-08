@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -462,6 +463,9 @@ struct Renderer3D::State {
         std::uint64_t tileFrame = 0;
         graphics::RenderTarget lockedExposure;
         bool measuresWhole = false;
+
+        // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
+        const Camera3D* anchorCamera = nullptr;
     };
 
     // The material block of the standard surface, `mesh3d_material` of `mesh3d.glsl`, laid out under the std140 rules.
@@ -877,9 +881,10 @@ struct Renderer3D::State {
     std::vector<CaptureJob> captures;
     std::uint64_t captureNumber = 0;
     core::LifetimeSource reading;
+    AnchorProbes3D anchors;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize), anchors(graphics) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -1730,9 +1735,9 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects read it, its antialiasing follows the motion of its surfaces or an effect of its lens reads their depth.
+// A view draws a G-buffer when its effects read it, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion;
+    return view.softDraws > 0 || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr;
 }
 
 // Every effect of the lens that the camera names must be connected.
@@ -3638,6 +3643,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     }
     findEffects(view, camera);
     findPostEffects(view);
+    const bool measures = sight.capture == 0 && anchors.plan({.camera = camera, .viewProjection = view.steadyProjection * view.viewMatrix, .worldChanged = !world->getChanged().empty(), .frame = frame, .samplesDepth = device.getGpu().getCapabilities().getFormat(depthFormat).sample});
+    view.anchorCamera = measures ? &camera : nullptr;
     view.weighs = camera.transparency == Camera3D::Transparency::Weighted && canWeigh(samples);
     if (camera.transparency == Camera3D::Transparency::Weighted && !view.weighs && !weighingWarned) {
         weighingWarned = true;
@@ -4165,6 +4172,22 @@ bool Renderer3D::isCapturing() const noexcept {
     return !state->captures.empty();
 }
 
+void Renderer3D::addAnchor(const std::shared_ptr<Anchor3D>& anchor) {
+    if (!anchor) {
+        throw std::invalid_argument("The 3D renderer needs an anchor to measure.");
+    }
+
+    state->anchors.add(anchor);
+}
+
+void Renderer3D::removeAnchor(const Anchor3D& anchor) {
+    state->anchors.remove(anchor);
+}
+
+bool Renderer3D::hasAnchor(const Anchor3D& anchor) const noexcept {
+    return state->anchors.contains(anchor);
+}
+
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options) {
     State& current = *state;
     if (!current.drawing) {
@@ -4441,6 +4464,10 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     State::View& view = state->views[entry];
     state->drawShadows(view);
     state->drawSurfaces(view);
+    if (view.anchorCamera != nullptr) {
+        state->anchors.measure({.composer = state->composer, .shaders = state->shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = state->depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = state->makeReconstruction(view)});
+    }
+
     state->runEffects(view);
     state->drawView(view);
     state->antialias(view);
@@ -4533,6 +4560,7 @@ void Renderer3D::endFrame() noexcept {
     }
 
     std::erase_if(current.buffers, [](const State::WorldBuffer& buffer) { return buffer.world.expired(); });
+    current.anchors.prune();
 }
 
 } // namespace haylen::graphics3d

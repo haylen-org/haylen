@@ -45,7 +45,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, and hashed alpha. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
-| `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen. |
+| `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
 | `shadows` | The shadows of lights. |
 | `transmission` | Surfaces that let the light behind them through. |
 | `vertexColors` | The colors of the vertices of meshes. |
@@ -695,6 +695,10 @@ void HazePlugin::start(haylen::core::Engine& engine) {
 Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
 
 Depth follows the device, as the [coordinates guide](coordinates.md) explains. Where clip space runs from 0 to 1, a view draws reversed depth in a buffer of floats: the near plane at 1, the far plane at 0 and the test that keeps the greater depth. This keeps far surfaces apart. On a device whose clip space runs from -1 to 1, such as OpenGL without clip control, depth runs from the near plane to the far plane with the test that keeps the smaller depth, and a device without depth in floats draws into 24 bits of depth. A camera with logarithmic depth draws its surfaces through programs that write a depth that grows with the logarithm of the distance, as the [cameras guide](cameras.md#depth) explains.
+
+## Occlusion of anchors
+
+A view measures how much of each [anchor](anchors.md) of its camera that asks for occlusion it sees. The first view of the camera in a frame where an anchor, the camera or the world changed draws its thin G-buffer, and after its surfaces one small pass draws one texel for each anchor into an image of its own. Each texel compares the depth of the G-buffer around the point of the anchor with the depth of the point and keeps the share of the patch that lies in front of the surfaces, with a tolerance of one percent of the distance, so a label on a wall stays seen. A part of the patch outside the view or behind the camera is not seen. The image comes back from the GPU a frame or more later, and the fade of the anchors covers that wait. A frame where nothing changed draws no pass and reads nothing back, so it allocates nothing. A device that samples no depth image of a view measures nothing, warns once and keeps every anchor seen.
 
 ## What reaches the GPU
 

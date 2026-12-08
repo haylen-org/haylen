@@ -34,6 +34,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.capture(world, camera, options)`](#graphics3dcaptureworld-camera-options) | A promise of a table | [Views](#views) |
+| [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
@@ -1607,6 +1608,47 @@ async.spawn(function()
     end
     storage.writeTextAsync('screenshots/poster.png', shot.image:encodePngAsync():await()):await()
 end)
+```
+
+## Anchor3D
+
+An anchor places a GUI of [`haylen.ui`](ui.md) over a point of a 3D world as a camera sees it, such as a name over a character, a note over a product or the marker of an objective, through [`gui:anchorTo`](ui.md#guianchortoanchor). It follows a fixed point, a node or a mesh instance, shrinks with the distance when it asks to, keeps to the edge of the view of its camera with an arrow once its point leaves the view, and hides or fades while the surfaces of the view cover it, as the [anchors guide](../3d/anchors.md) explains. Its properties read and write the anchor, and `camera` and `visibility` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `camera` | `Camera3D` | | The camera that sees the point, which the anchor keeps alive. |
+| `target` | `Vec3`, `Node3D` or `MeshInstance3D` | | What the anchor follows: a fixed point in meters, a node by its world position while it is valid and shows, or a mesh instance by the origin of its transform while its world holds and shows it. A target that is gone or hidden hides the GUI. A point that is not finite raises `The point that a 3D anchor follows must be finite.` |
+| `offset` | `Vec3` | `(0, 0, 0)` | The meters in the world from the target to the point, such as `m.vec3(0, 1.8, 0)` over the head of a character. |
+| `occlusion` | string | `'none'` | What the GUI does while surfaces cover the point: `'none'` shows it, `'hide'` hides it once more than half of the points around it are covered, and `'fade'` fades it by the share that the view still sees. Occlusion needs the feature `screenEffects` of `graphics3d.features` in `haylen.json`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. |
+| `clampToScreen` | boolean | `false` | Whether the GUI keeps to the view of the camera within the safe area once its point leaves the view or goes behind the camera, sliding along the edge toward the point. |
+| `arrow` | boolean | `true` | Whether a GUI that keeps to the edge shows an arrow toward its point in the accent color of the theme. |
+| `pivot` | `Vec2` | `(0.5, 1)` | The point of the GUI that sits on the point of the anchor, as a share of its size from its top-left corner, so `(0.5, 1)` puts the middle of its bottom edge on it. An offset or a pivot that is not finite raises `The offset and the pivot of a 3D anchor must be finite.` |
+| `scaleDistance` | number | `0` | The distance in meters at which the GUI keeps its size, so it shrinks farther away and grows nearer, or `0` for a GUI that never scales. Another value raises `The scale distance of a 3D anchor must be a finite number of meters of at least 0.` |
+| `minScale` | number | `0.25` | The smallest scale of a GUI that scales with the distance. |
+| `maxScale` | number | `1` | The largest scale of a GUI that scales with the distance. Scales out of order raise `The minimum and maximum scales of a 3D anchor must be finite numbers above 0, the minimum no larger than the maximum.` |
+| `fadeTime` | number | `0.15` | The seconds that the opacity takes to follow the occlusion, which also covers the frames that the measure takes to come back from the GPU. |
+| `occlusionRadius` | number | `4` | The radius in pixels of the patch around the point that the occlusion measures, so a thin post does not hide a whole label. A value below 0 raises `The fade time and the occlusion radius of a 3D anchor must be finite numbers of at least 0.` |
+| `visibility` | number | `1` | The share from 0 to 1 of the patch around the point that the view saw in its last measure, where a part outside the view or behind the camera is unseen. Only an anchor whose `occlusion` is `'hide'` or `'fade'` is measured. |
+
+The anchor takes the `viewport` of its camera as a part of the screen, as a camera that draws with [`graphics3d.render`](#graphics3drenderworld-camera-options) on a canvas of the screen covers it. An unknown option raises `Unknown option "<key>".`. A target of another type raises `bad argument #2 to 'newAnchor' (Vec3, Node3D or MeshInstance3D expected, got <type>)`. Two handles of one anchor are `==`.
+
+### graphics3d.newAnchor(camera, target, options)
+
+Returns a new anchor of the camera `camera` that follows `target`, with the properties of the table `options`, which takes every writable property but `target`. The 3D renderer measures the occlusion of every anchor while the anchor lives, in the first view of its camera of each frame where its point, the camera or the world changed.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+
+local world = graphics3d.newRenderWorld()
+local camera = graphics3d.newCamera({position = m.vec3(0, 3, 8)})
+local hero = world:add({mesh = mesh, materials = {material}})
+local name = ui.mount(ui.panel{padding = 8, ui.label{text = 'Ada'}})
+name:anchorTo(graphics3d.newAnchor(camera, hero, {offset = m.vec3(0, 1.8, 0), occlusion = 'fade', scaleDistance = 6}))
+
+local goal = graphics3d.newAnchor(camera, m.vec3(-20, 0, 15), {clampToScreen = true})
+ui.mount(ui.label{text = 'Objective'}):anchorTo(goal)
 ```
 
 ## Effects

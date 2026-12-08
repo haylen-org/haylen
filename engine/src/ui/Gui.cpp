@@ -485,7 +485,7 @@ void Gui::layout(Context& context, const math::Rect& area) {
 void Gui::placeRoot(LayoutContext& layout, const math::Rect& area) {
     Context& context = layout.getContext();
     const bool writing = root->pushWriting(context);
-    const math::Rect placed = root->getCommon().anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measure(layout, Constraints::forWidth(area.width)), area);
+    const math::Rect placed = root->getCommon().anchor && !anchor ? root->getAnchoredBounds(layout, area) : place(context, *root, root->measure(layout, Constraints::forWidth(area.width)), area);
     root->arrange(layout, placed);
     if (writing) {
         context.popWriting();
@@ -553,6 +553,19 @@ math::Vec2 Gui::measure(Context& context, float width) {
     }
 
     return size;
+}
+
+void Gui::setAnchor(std::shared_ptr<GuiAnchor> value) {
+    if (value && placement == Placement::Region) {
+        throw std::invalid_argument("A GUI that a navigation screen shows lays out in the area of its stack, so it cannot follow an anchor.");
+    }
+
+    anchor = std::move(value);
+    spot = {};
+}
+
+void Gui::locate(const GuiAnchor::Frame& frame) {
+    spot = anchor ? anchor->locate(frame) : GuiAnchor::Spot{};
 }
 
 void Gui::skip(Context& context) {

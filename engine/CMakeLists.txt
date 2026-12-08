@@ -249,6 +249,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/gltf/Reader.cpp
   src/3d/gltf/UriResolver.cpp
   src/3d/graphics/AmbientOcclusion3D.cpp
+  src/3d/graphics/Anchor3D.cpp
+  src/3d/graphics/AnchorProbes3D.cpp
   src/3d/graphics/Bloom3D.cpp
   src/3d/graphics/Camera3D.cpp
   src/3d/graphics/CameraEffect3D.cpp
@@ -792,6 +794,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/AccessibilityTree.cpp
   src/ui/AlertScreen.cpp
   src/ui/Anchor.cpp
+  src/ui/AnchoredLayout.cpp
   src/ui/Backend.cpp
   src/ui/Component.cpp
   src/ui/ComponentRegistry.cpp
@@ -1073,6 +1076,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")

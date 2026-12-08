@@ -27,6 +27,7 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
+#include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Impostor3D.hpp"
@@ -2705,6 +2706,32 @@ TEST_P(GpuRenderer3DTest, KeepsTheScatteredLightOfASurfaceOutsideTheTransmissive
 
     EXPECT_GT(scattered, 0.2F);
     EXPECT_NEAR(kept, scattered, 0.01F);
+}
+
+// The view measures from the depth of its G-buffer how much of each anchor it sees: an anchor behind a wall reads hidden a frame or more later, while one in front of the wall and one on its surface read seen, and an anchor right of the view and one behind the camera read unseen, since the view cannot see them.
+TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(renderer.getDepthFormat()).sample) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the occlusion of anchors reads.";
+    }
+
+    addWall(makeWall(true), {});
+    const graphics3d::Anchor3D::Options fading{.occlusion = graphics3d::Anchor3D::Occlusion::Fade};
+    const auto hidden = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.0F, 0.0F, -1.0F}, fading);
+    const auto shown = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.0F, 0.0F, 1.0F}, fading);
+    const auto touching = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.5F, 0.5F, 0.0F}, fading);
+    const auto aside = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{20.0F, 0.0F, 1.0F}, fading);
+    const auto behind = std::make_shared<graphics3d::Anchor3D>(camera, math::Vec3{0.0F, 0.0F, 8.0F}, fading);
+    for (const std::shared_ptr<graphics3d::Anchor3D>& anchor : {hidden, shown, touching, aside, behind}) {
+        renderer.addAnchor(anchor);
+    }
+
+    static_cast<void>(readScene());
+    EXPECT_TRUE(fixture->frameUntil([&hidden] { return hidden->getVisibility() < 0.01F; })) << "The anchor behind the wall never read hidden.";
+    EXPECT_FLOAT_EQ(shown->getVisibility(), 1.0F);
+    EXPECT_FLOAT_EQ(touching->getVisibility(), 1.0F);
+    EXPECT_FLOAT_EQ(aside->getVisibility(), 0.0F);
+    EXPECT_FLOAT_EQ(behind->getVisibility(), 0.0F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

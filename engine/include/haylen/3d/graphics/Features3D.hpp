@@ -42,8 +42,8 @@ class Features3D final {
         std::array<std::string_view, 2> needs{};
     };
 
-    static constexpr std::array<Package, 30> kPackages{{
-        {"bloom3d", {}}, {"camera3d", {}}, {"contact3d", {"screenEffects"}}, {"denoise3d", {"screenEffects"}}, {"exposure3d", {}}, {"flare3d", {}}, {"foliage3d", {}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"particle3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
+    static constexpr std::array<Package, 31> kPackages{{
+        {"anchor3d", {"screenEffects"}}, {"bloom3d", {}}, {"camera3d", {}}, {"contact3d", {"screenEffects"}}, {"denoise3d", {"screenEffects"}}, {"exposure3d", {}}, {"flare3d", {}}, {"foliage3d", {}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"particle3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
     }};
 
     // The features of an app without the key, which keeps every feature.

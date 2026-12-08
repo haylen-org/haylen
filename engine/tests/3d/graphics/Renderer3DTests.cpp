@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
@@ -1940,6 +1941,69 @@ TEST_F(Renderer3DTest, DrawsAGBufferForTheDepthThatSoftSurfacesRead) {
     material.setOptions(options);
     fixture.frames(2);
     EXPECT_GT(getGpu().getLastFrame().passes.size(), hard);
+}
+
+// The first view of a camera measures its anchors after a G-buffer of its own in a pass of one draw for each anchor, in a frame after something moved and once the read of its last measure landed, and the null device, which draws nothing, leaves their shares as they were.
+TEST_F(Renderer3DTest, MeasuresTheAnchorsOfACameraWhenSomethingMoved) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    fixture.frames(2);
+    const std::size_t plain = getGpu().getLastFrame().passes.size();
+    const auto measured = [&] { return getGpu().getLastFrame().passes.size() == plain + 2U; };
+
+    const auto anchor = std::make_shared<Anchor3D>(camera, math::Vec3{0.0F, 0.0F, 0.0F}, Anchor3D::Options{.occlusion = Anchor3D::Occlusion::Fade});
+    const auto other = std::make_shared<Anchor3D>(camera, math::Vec3{1.0F, 0.0F, 0.0F}, Anchor3D::Options{.occlusion = Anchor3D::Occlusion::Hide});
+    getRenderer().addAnchor(anchor);
+    getRenderer().addAnchor(other);
+    getRenderer().addAnchor(anchor);
+    fixture.frames(1);
+    ASSERT_TRUE(measured());
+    EXPECT_EQ(std::ranges::count(getGpu().getLastFrame().passes, 2, &gpu::NullDevice::PassRecord::draws), 1);
+    for (int frame = 0; frame < 10; ++frame) {
+        fixture.frames(1);
+        EXPECT_FALSE(measured());
+    }
+
+    EXPECT_FLOAT_EQ(anchor->getVisibility(), 1.0F);
+    anchor->setTarget(math::Vec3{0.0F, 0.5F, 0.0F});
+    EXPECT_TRUE(fixture.frameUntil(measured));
+    camera.position.x = 0.5F;
+    EXPECT_TRUE(fixture.frameUntil(measured));
+
+    // Anchors without occlusion measure nothing, and a removed anchor leaves the renderer.
+    anchor->setOptions({});
+    other->setOptions({});
+    anchor->setTarget(math::Vec3{0.0F, 1.0F, 0.0F});
+    for (int frame = 0; frame < 10; ++frame) {
+        fixture.frames(1);
+        EXPECT_FALSE(measured());
+    }
+
+    getRenderer().removeAnchor(*anchor);
+    EXPECT_FALSE(getRenderer().hasAnchor(*anchor));
+    EXPECT_TRUE(getRenderer().hasAnchor(*other));
+    EXPECT_THROW(getRenderer().addAnchor(nullptr), std::invalid_argument);
+}
+
+// A frame with anchors that hold still draws what the frame before it drew, so it measures nothing and allocates nothing.
+TEST_F(Renderer3DTest, AFrameWithAnchorsThatHoldStillAllocatesNothing) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto anchor = std::make_shared<Anchor3D>(camera, math::Vec3{0.0F, 0.5F, 0.0F}, Anchor3D::Options{.occlusion = Anchor3D::Occlusion::Fade});
+    getRenderer().addAnchor(anchor);
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) {
+        getRenderer().render(world, camera);
+    });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
 }
 
 } // namespace haylen::graphics3d

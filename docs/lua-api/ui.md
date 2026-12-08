@@ -4823,6 +4823,20 @@ saves:setItems({{id = 'slot1', name = 'Slot 1'}, {id = 'slot2', name = 'Slot 2'}
 print(saves.count)
 ```
 
+### gui:anchorTo(anchor)
+
+Places the GUI on the screen in every frame where `anchor` says, instead of laying it out in the safe area or the screen, or lays it out in its placement again for `nil`. An anchor is an object that some module makes, such as [`graphics3d.newAnchor`](graphics3d.md#graphics3dnewanchorcamera-target-options), which places the GUI over a point or a node of a 3D world, or the anchor of a plugin. The anchor says where the pivot of the GUI goes, its scale, its opacity and its distance. An anchored GUI draws under the other GUIs of its layer, the farther ones first, so a nearer label draws over a farther one and takes the pointer from it, and it keeps the focus rules of every GUI. A GUI that the anchor keeps to the screen stays inside the view of its anchor within the safe area and slides along the edge with an arrow in the accent color of the theme once its point leaves the view. The GUI keeps the anchor alive. A value that is no anchor raises `bad argument #1 to 'anchorTo' (GUI anchor expected, got <type>)`, and a GUI of a navigation screen raises `A GUI that a navigation screen shows lays out in the area of its stack, so it cannot follow an anchor.`.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 2, 8)})
+local tag = ui.mount(ui.panel{padding = 8, ui.label{text = 'Ada'}})
+tag:anchorTo(graphics3d.newAnchor(camera, m.vec3(0, 1.8, 0), {occlusion = 'fade'}))
+```
+
 ### gui.visible
 
 A readable and writable boolean, `true` after `mount`. A hidden GUI does not draw and reports no events, except the `release` of a touch button that was pressed when it was hidden. It keeps its state for when it shows again.
@@ -4878,6 +4892,21 @@ local ui = require('haylen.ui')
 
 local hud = ui.mount(ui.label{text = 'HP 10'}, {placement = 'screen'})
 print(hud.placement)
+```
+
+### gui.anchor
+
+A read-only value, the anchor that [`gui:anchorTo`](#guianchortoanchor) gave the GUI, or `nil` for a GUI that lays out in its placement.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+
+local camera = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
+local marker = ui.mount(ui.label{text = 'Here'})
+marker:anchorTo(graphics3d.newAnchor(camera, m.vec3(0, 0, 0)))
+print(marker.anchor.visibility)
 ```
 
 ## UiNode

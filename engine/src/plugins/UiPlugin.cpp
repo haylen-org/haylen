@@ -45,6 +45,8 @@
 #include "haylen/plugins/TextPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
+#include "haylen/ui/AnchoredLayout.hpp"
+#include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Screen.hpp"
@@ -415,7 +417,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
     }
 }
 
-// Collects the GUIs a view draws in layer order, into storage every frame reuses: those of its scenes, those of no scene, or both. A scene in the current view and in a leaving view, such as one under a transparent scene pushed through an effect that shows both, keeps its GUIs in the current view. A GUI of a region draws right after the GUI of its region, which lays out the area first.
+// Collects the GUIs a view draws in layer order, into storage every frame reuses: those of its scenes, those of no scene, or both. A scene in the current view and in a leaving view, such as one under a transparent scene pushed through an effect that shows both, keeps its GUIs in the current view. A GUI of a region draws right after the GUI of its region, which lays out the area first. The anchored GUIs of a layer learn where their anchors put them and draw under the other GUIs of the layer, the farthest first, so a nearer label covers a farther one and takes the pointer over it.
 void UiPlugin::collectGuis(core::Engine& engine, const core::SceneView& view, bool sceneGuis, bool freeGuis) {
     const std::vector<core::SceneView>& views = engine.getScenes().getViews();
     const auto current = std::ranges::find_if(views, &core::SceneView::current);
@@ -441,11 +443,24 @@ void UiPlugin::collectGuis(core::Engine& engine, const core::SceneView& view, bo
         }
     }
 
+    const ui::GuiAnchor::Frame frame{.display = backend->getDisplayRect(), .safe = backend->getSafeRect(), .number = context->getFrame(), .seconds = context->getDeltaSeconds()};
+    for (const Mounted* entry : drawnGuis) {
+        if (entry->gui->getAnchor()) {
+            entry->gui->locate(frame);
+        }
+    }
+
     // clang-format off
     std::ranges::sort(drawnGuis, [](const Mounted* lhs, const Mounted* rhs) {
         const bool lhsRegion = lhs->gui->getPlacement() == ui::Placement::Region;
         const bool rhsRegion = rhs->gui->getPlacement() == ui::Placement::Region;
-        return std::tie(lhs->drawLayer, lhs->drawOrder, lhsRegion, lhs->order) < std::tie(rhs->drawLayer, rhs->drawOrder, rhsRegion, rhs->order);
+        const bool lhsPlaced = lhs->gui->getAnchor() == nullptr;
+        const bool rhsPlaced = rhs->gui->getAnchor() == nullptr;
+        const std::uint64_t lhsOrder = lhsPlaced ? lhs->drawOrder : 0;
+        const std::uint64_t rhsOrder = rhsPlaced ? rhs->drawOrder : 0;
+        const float lhsNearness = lhsPlaced ? 0.0F : -lhs->gui->getSpot().distance;
+        const float rhsNearness = rhsPlaced ? 0.0F : -rhs->gui->getSpot().distance;
+        return std::tie(lhs->drawLayer, lhsPlaced, lhsOrder, lhsNearness, lhsRegion, lhs->order) < std::tie(rhs->drawLayer, rhsPlaced, rhsOrder, rhsNearness, rhsRegion, rhs->order);
     });
     // clang-format on
 }
@@ -541,6 +556,11 @@ void UiPlugin::drawGui(const Mounted& entry, bool inert) {
         return;
     }
 
+    if (entry.screen == nullptr && entry.gui->getAnchor()) {
+        drawAnchored(entry, inert);
+        return;
+    }
+
     const std::optional<math::Rect> area = findArea(entry);
     if (!area) {
         return;
@@ -548,7 +568,46 @@ void UiPlugin::drawGui(const Mounted& entry, bool inert) {
 
     const math::Rect display = backend->getLiftedDisplayRect();
     const math::Vec2 offset = getLookOffset(look, *area, display.getBottom() - area->y);
-    drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, inert);
+    drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, inert, getLookOpacity(look));
+}
+
+// An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing while its anchor hides it.
+void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
+    const ui::GuiAnchor::Spot& spot = entry.gui->getSpot();
+    if (spot.moving) {
+        context->requestFrame();
+    }
+
+    if (!spot.visible || spot.opacity <= 0.0F || spot.scale <= 0.0F) {
+        return;
+    }
+
+    const math::Vec2 size = entry.gui->measure(*context, backend->getDisplayRect().width);
+    const ui::AnchoredLayout::Result placed = ui::AnchoredLayout::place(spot, size, backend->getSafeRect());
+    const math::Rect area{placed.pivot.x - spot.pivot.x * size.x, placed.pivot.y - spot.pivot.y * size.y, size.x, size.y};
+    const ui::Transform scaled{.scale = {spot.scale, spot.scale}};
+    const bool reshaping = scaled.isReshaping();
+    if (reshaping) {
+        context->pushReshape(scaled, placed.pivot);
+    }
+
+    const std::optional<math::Rect> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect>{spot.area};
+    drawScreenGui(entry, ui::Navigation::Look{.shown = true}, area, {}, clip, inert, spot.opacity);
+    if (reshaping) {
+        context->popReshape();
+    }
+
+    if (placed.clamped && spot.arrow) {
+        const math::Color accent = context->getColor(ui::Theme::Color::Accent);
+        const ImU32 color = ui::ImGuiConverter::toImU32(accent.withAlpha(accent.a * spot.opacity));
+        const std::array<math::Vec2, 3>& arrow = placed.arrow;
+        ImGui::GetWindowDrawList()->AddTriangleFilled(ui::ImGuiConverter::toImVec2(arrow[0]), ui::ImGuiConverter::toImVec2(arrow[1]), ui::ImGuiConverter::toImVec2(arrow[2]), color);
+    }
+}
+
+// A screen that fades in or out draws at the share of the way it came.
+float UiPlugin::getLookOpacity(const ui::Navigation::Look& look) noexcept {
+    return look.effect == ui::NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
 }
 
 void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentation, const ui::Navigation::Look& look, bool inert) {
@@ -569,14 +628,14 @@ void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentatio
     }
 
     presentationView->drawChrome(presentation, layout, look, offset, !inert);
-    drawScreenGui(entry, look, layout.area, offset, frame.display, inert);
+    drawScreenGui(entry, look, layout.area, offset, frame.display, inert, getLookOpacity(look));
     if (detached) {
         ImGui::End();
     }
 }
 
 // A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation.
-void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, bool inert) {
+void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, bool inert, float opacity) {
     if (entry.gui->getRoot().getDrawnFrame() == 0) {
         guiAppeared = true;
     }
@@ -592,7 +651,6 @@ void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& l
         focus.suspendTargets(true);
     }
 
-    const float opacity = look.effect == ui::NavigationTransition::Effect::Fade ? 1.0F - look.distance : 1.0F;
     const std::uint64_t waitsBefore = images->getWaits();
     ImGui::PushID(entry.gui.get());
     entry.gui->draw(*context, area.translated(offset), opacity);

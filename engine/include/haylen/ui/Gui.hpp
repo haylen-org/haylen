@@ -18,6 +18,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/EventQueue.hpp"
+#include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
@@ -113,6 +114,18 @@ class Gui final {
         visible = value;
     }
 
+    // Anchors the GUI to what places it in every frame, such as a point of a 3D world that a camera sees, or lets it go with null, so it lays out in its placement again. An anchored GUI draws its root at the size the root measures where its anchor puts it, ignoring the anchor property of its root, under the other GUIs of its layer, farther GUIs under nearer ones, and draws nothing while its anchor hides it. Throws `std::invalid_argument` for a GUI of the region placement, which the area of its region places.
+    void setAnchor(std::shared_ptr<GuiAnchor> value);
+    [[nodiscard]] const std::shared_ptr<GuiAnchor>& getAnchor() const noexcept {
+        return anchor;
+    }
+
+    // Asks the anchor where the GUI goes in the frame, which the UI plugin does before it orders the GUIs it draws, and returns the spot the anchor gave last.
+    void locate(const GuiAnchor::Frame& frame);
+    [[nodiscard]] const GuiAnchor::Spot& getSpot() const noexcept {
+        return spot;
+    }
+
     // GUIs that share the focus form one navigation space, so directions and Tab move the focus between them, such as from the pages of an app to the bars around them.
     [[nodiscard]] bool hasSharedFocus() const noexcept {
         return sharedFocus;
@@ -188,6 +201,8 @@ class Gui final {
     EventQueue delivered;
     Delivery delivery;
     Placement placement;
+    std::shared_ptr<GuiAnchor> anchor;
+    GuiAnchor::Spot spot;
     bool visible = true;
     bool sharedFocus = false;
 
