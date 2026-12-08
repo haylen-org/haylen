@@ -369,6 +369,8 @@ TEST(JsonNumberTest, WritesFloatsWithTheirShortestDecimalForm) {
 TEST(JsonNumberTest, ReadsOnlyTheNumbersThatAFloatHolds) {
     EXPECT_EQ(JsonNumber::toFloat(Json(-3.4e38)), -3.4e38F);
     EXPECT_EQ(JsonNumber::toFloat(Json(7)), 7.0F);
+    EXPECT_EQ(JsonNumber::toFloat(Json(JsonNumber::fromFloat(std::numeric_limits<float>::max()))), std::numeric_limits<float>::max());
+    EXPECT_EQ(JsonNumber::toFloat(Json(JsonNumber::fromFloat(std::numeric_limits<float>::lowest()))), std::numeric_limits<float>::lowest());
     EXPECT_EQ(JsonNumber::toFloat(Json{{"speed", 2.5}}, "speed", 1.0F), 2.5F);
     EXPECT_EQ(JsonNumber::toFloat(Json::object(), "speed", 1.0F), 1.0F);
 

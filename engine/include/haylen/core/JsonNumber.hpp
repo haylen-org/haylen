@@ -11,11 +11,15 @@ class JsonNumber final {
   public:
     [[nodiscard]] static double fromFloat(float value) noexcept;
 
-    // Reads a number of a JSON document as a float. A number past the range of floats throws `std::invalid_argument`, since converting it is undefined, and a value that is not a number throws the type error of the JSON library.
+    // Reads a number of a JSON document as a float, so every float that `fromFloat` wrote reads back the same, the largest one included, whose shortest form lies a little above it. A number that rounds past the range of floats throws `std::invalid_argument`, since converting it is undefined, and a value that is not a number throws the type error of the JSON library.
     [[nodiscard]] static float toFloat(const Json& value);
 
     // Reads the number of a key of an object as a float, or returns the fallback when the object lacks the key.
     [[nodiscard]] static float toFloat(const Json& object, std::string_view key, float fallback);
+
+  private:
+    // The magnitude from which a double rounds to infinity as a float, half a step past the largest float.
+    static constexpr double kRoundingLimit = 0x1.ffffffp+127;
 };
 
 } // namespace haylen::core
