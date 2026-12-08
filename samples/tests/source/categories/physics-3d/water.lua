@@ -130,11 +130,20 @@ function Water:update(dt)
         self:check('upright', self.worstTilt < Water.maxTilt, 'Both boats ride the waves upright', string.format('They tilted %.1f degrees at most, and %d is the limit.', self.worstTilt, Water.maxTilt))
     end
     if first or moved then
-        local flooded = left.samples >= Water.leastSamples and left.lowestFloat > Water.leastFloat
-        self:check('flooded', flooded, 'The water in the open hold floats the cargo off its floor', string.format('It floated from %.2f m to %.2f m over the floor of the hold over %d updates.', left.lowestFloat, left.highestFloat, left.samples))
-        local dry = right.samples >= Water.leastSamples and right.highestFloat < Water.slack and right.lowestFloat > -Water.slack and right.farthest < Water.hold.size[1] / 2 - Water.cargoHalf
-        self:check('dry', dry, 'The cargo rests on the floor of the dry hold', string.format('It stayed from %.2f m to %.2f m over the floor of the hold and within %.2f m of its middle over %d updates.', right.lowestFloat, right.highestFloat, right.farthest, right.samples))
+        local flooded = left.lowestFloat > Water.leastFloat
+        self:checkHold('flooded', left, flooded, 'The water in the open hold floats the cargo off its floor', string.format('It floated from %.2f m to %.2f m over the floor of the hold over %d updates.', left.lowestFloat, left.highestFloat, left.samples))
+        local dry = right.highestFloat < Water.slack and right.lowestFloat > -Water.slack and right.farthest < Water.hold.size[1] / 2 - Water.cargoHalf
+        self:checkHold('dry', right, dry, 'The cargo rests on the floor of the dry hold', string.format('It stayed from %.2f m to %.2f m over the floor of the hold and within %.2f m of its middle over %d updates.', right.lowestFloat, right.highestFloat, right.farthest, right.samples))
     end
+end
+
+-- Settles the check of a hold once its cargo was measured in the updates that the check needs, and keeps it waiting before that, since a slow device reaches the time of the checks with fewer.
+function Water:checkHold(key, half, passed, name, detail)
+    if half.samples < Water.leastSamples then
+        self:wait(key, name, detail)
+        return
+    end
+    self:check(key, passed, name, detail)
 end
 
 -- The line of the status, from the same extremes that the checks read.
@@ -146,7 +155,7 @@ function Water:describeRun()
     return string.format('Since the cargo settled, the open hold floated it from %.2f m to %.2f m over its floor and the dry hold kept it from %.2f m to %.2f m. The boats tilted %.1f degrees at most.', left.lowestFloat, left.highestFloat, right.lowestFloat, right.highestFloat, self.worstTilt)
 end
 
--- Keeps the lowest and highest the cargo of the half floated over the floor of its hold, how far along the boat it went from the middle of the hold and how many updates it was measured in, and returns whether any extreme changed.
+-- Keeps the lowest and highest the cargo of the half floated over the floor of its hold, how far along the boat it went from the middle of the hold and how many updates it was measured in, and returns whether any extreme changed or the updates just reached the least that the checks need, since a slow device reaches the time of the checks with fewer.
 function Water:track(half)
     local height = self:cargoHeight(half)
     local along = (half.cargo.position - half.boat.position):dot(half.boat.rotation:rotate(m.vec3(1, 0, 0)))
@@ -155,7 +164,7 @@ function Water:track(half)
     half.highestFloat = math.max(half.highestFloat, height)
     half.farthest = math.max(half.farthest, math.abs(along))
     half.samples = half.samples + 1
-    return changed
+    return changed or half.samples == Water.leastSamples
 end
 
 -- How high the bottom of the cargo floats over the floor of the hold of its boat, along the up of the boat.

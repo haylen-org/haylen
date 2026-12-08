@@ -392,6 +392,12 @@ function PhysicsView3D:check(key, passed, name, detail)
     self.results:set(key, passed and 'pass' or 'fail', name, detail)
 end
 
+-- Keeps the check of `key` waiting with its sentence while the test has not measured what settles it.
+function PhysicsView3D:wait(key, name, detail)
+    self.results = self.results or Results(self.entry.code)
+    self.results:set(key, 'waiting', name, detail)
+end
+
 -- Names the world of each pane on a plate in the caption over its view, the problem in the first pane and the solution in the second.
 function PhysicsView3D:compare(problem, solution)
     self:plate(problem, PhysicsView3D.problemPlate, 1)
