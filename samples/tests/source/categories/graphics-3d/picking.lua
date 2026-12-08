@@ -7,6 +7,7 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
+local Results = require('harness.results')
 local Test = require('harness.test')
 
 local Picking = haylen.class('Picking', Test)
@@ -15,17 +16,17 @@ local kBiases = {{id = '1', text = 'Bias 1'}, {id = '0.5', text = 'Bias 0.5, coa
 local kDistances = {{id = 'all', text = 'Draw every rock'}, {id = '12', text = 'Draw within 12 meters'}, {id = '7', text = 'Draw within 7 meters'}}
 
 local kCode = [[
-local rock = graphics3d.meshTools.generateLods(data, {levels = 2, screenSize = 0.3})
+local rock = graphics3d.meshTools.generateLods(data, {levels = 2, screenSize = 0.12})
 local mesh = graphics3d.newMesh(rock, {pickable = true})
 local instance = world:add({mesh = mesh, materials = {fine, middle, coarse}, maxDistance = 12, lodBias = 2})
 local hit = world:raycast(m.ray3d(origin, direction), {layers = 1})
 print(hit.instance.lodLevel, hit.point, hit.normal)]]
 
--- A rock with three levels of detail, whose levels each name a material of their own, so the colors show which level draws.
+-- A rock with three levels of detail, whose levels each name a material of their own, so the colors show which level draws. A rock of the front row covers about 0.14 of the height of the view and one of the back row about 0.04, so the middle level draws below 0.12 and the coarsest below 0.06, and the field shows all three.
 function Picking.rock()
     local tools = graphics3d.meshTools
     local data = graphics3d.primitives.sphere({radius = 0.35, widthSegments = 24, heightSegments = 16})
-    local detailed = tools.generateLods(data, {levels = 2, ratio = 0.25, maxError = 1, screenSize = 0.3})
+    local detailed = tools.generateLods(data, {levels = 2, ratio = 0.25, maxError = 1, screenSize = 0.12})
     local levels = {}
     for index, level in ipairs(detailed.lods) do
         levels[index] = {screenSize = level.screenSize, submeshes = {{firstIndex = level.submeshes[1].firstIndex, indexCount = level.submeshes[1].indexCount, material = index + 1}}}
@@ -99,6 +100,21 @@ function Picking:update(dt)
     end
     local rendering = debugging.stats().rendering
     self:status(string.format('Drawn %d, coarser %d, past their distance %d', rendering.instances3D or 0, rendering.lodDraws3D or 0, rendering.distanceCulled3D or 0))
+    if not self.checked and self.time > 1 then
+        self.checked = true
+        self:checkLevels()
+    end
+end
+
+-- Checks once, with the bias of 1 that the test starts with, that the field draws rocks at each of the three levels, so a run of every test fails on levels that leave out a color that the test shows.
+function Picking:checkLevels()
+    local counts = {0, 0, 0}
+    for _, instance in ipairs(self.rocks) do
+        counts[instance.lodLevel + 1] = counts[instance.lodLevel + 1] + 1
+    end
+    self.results = self.results or Results(self.entry.code)
+    local passed = counts[1] > 0 and counts[2] > 0 and counts[3] > 0
+    self.results:set('levels', passed and 'pass' or 'fail', 'The rocks draw at each level of detail', string.format('%d rocks draw at full detail, %d at the middle level and %d at the coarsest.', counts[1], counts[2], counts[3]))
 end
 
 -- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
