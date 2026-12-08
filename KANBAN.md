@@ -2530,6 +2530,10 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
+#### Progress
+
+- Em 2026-12-08 a linha dos demos 3D achou a causa do STR-005 parar no simulador do iOS: o quadro tem uns 7.700 desenhos sem instanciação, e o buffer de comandos do Metal do simulador passa do que o libxpc manda ao host. Este cartão fecha só quando o STR-005 roda no simulador do iOS com os 20.000 brinquedos, sem mudar a amostra, com a contagem de desenhos antes e depois.
+
 #### Attachments
 
 - None
