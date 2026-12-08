@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | world3d and renderer3d-dev on demand and gui2 and demos3d on spot, four Linux machines | US$48.90 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d-dev on demand and gui2 and demos3d on spot, three Linux machines | US$52.97 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the deletion of renderer3d and the launch of renderer3d-dev
+Last updated: 2026-12-08, at the deletion of world3d
 
 ## 🏃 Running Now
 
@@ -19,7 +19,6 @@ Last updated: 2026-12-08, at the deletion of renderer3d and the launch of render
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | world3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back the spot machine | us-east-1 | 2026-12-08 13:30 | A terminating timer at 22:02 UTC, extended for the instancing gates | The gates of the world 3D block, the golden hash of the deterministic physics on Android on KVM and each commit alone | About US$0.85 an hour | Running |
 | 🟢 | renderer3d-dev | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 12:20 | A terminating timer 10 hours after the start | The shared build machine of the agents of the second 3D renderer block, one tree each, deleted after the gate of the block | About US$1.70 an hour | Running |
 | 🟢 | gui2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 6 hours after the start | The build and test rounds of GUI blocks 3 to 11 and 13 | About US$0.30 an hour | Running |
 | 🟢 | demos3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 4 hours after the start | Round 3 of the 3D demos line after its rebase: each of the 15 commits alone with clang, the tip with GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the web checks, the Android GPU tests and the test project in shards | About US$0.60 an hour | Running |
@@ -105,6 +104,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-08 | world3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge on demand | 246 min | US$3.50 (estimate) | ✅ gates 5 to 9 of the world 3D block, the last two on its merge with the 3D renderer line: format, the contract check, clang, GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the Android GPU tests, the test project in shards and the web captures before and after | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 15:05 | renderer3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 40 min | US$0.57 (estimate) | ✅ the gate of the 3D renderer block rebased on the plugin contract: clang, Vulkan, OpenGL, the test project, GCC, AddressSanitizer, ThreadSanitizer, WebGPU and WebGL2 | Not reported | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-08 14:10 | demos3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 77 min | US$0.80 (estimate) | ✅ round 2 of the 3D demos line: the docs and test organization commits alone, the test project in three shards and the web checks, ❌ every build from the reference images commit on, since an OpenGL device test still built a readback without its new layout argument, fixed in the line, which runs a short batch again | 81.2 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-08 | world3d | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge spot | 140 min | US$0.70 (estimate) | ✅ the build and test rounds of the world 3D block, with the golden hash of the deterministic physics pinned on Linux x64 and the physics benchmark, ❌ AWS took the spot machine back before the last gates, which run again on an on-demand machine | Not reported | ✅ terminated, no volume, group or key left |
