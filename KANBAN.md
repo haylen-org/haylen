@@ -15494,6 +15494,10 @@ O dono viu no Apple TV, em 2026-12-07, que segurar o botão de voltar do control
 - [ ] Testes de unidade da barra cobrem a combinação, o botão sozinho e a soltura de um dos dois.
 - [ ] A documentação diz como sair em cada tipo de aparelho.
 
+#### Progress
+
+- Em 2026-12-07 o dono testou o build novo do Runner na Apple TV: um toque no botão bola do gamepad (o botão leste, que a Apple TV usa como voltar) faz o dash do jogo e também sai do jogo. Um toque no bola, ou no B de outros gamepads, nunca sai de um app lançado, só a pressão segurada da combinação. A causa é procurada na engine no tvOS e conferida no Android, com teste de interface de cada um, e o envio à App Store espera a correção.
+
 #### Attachments
 
 - None
