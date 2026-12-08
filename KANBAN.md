@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (347 tasks) | DOING (57 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (52 tasks) | DONE (102 tasks, 30 days) |
+| TODO (363 tasks) | DOING (57 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (52 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-478 · Bloco 2 da GUI: identidade dos nós com estado guardado e invalidação](#kb-478)**<br>🔴 critical · `refactor` · 7/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -106,6 +106,21 @@
 | **[KB-561 · Um controle remoto de Android TV sem play e pause também sai de um app aberto pelo Runner](#kb-561)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-016 · O check da web confere o carregamento](#kb-016)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-563 · Estado portátil do mundo 3D para salvar jogos, entrar no meio de uma partida e sincronizar pela rede](#kb-563)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-015 · Testes de UI de PLG-023 em samples/tests/ui-tests/apple e samples/tests/ui-tests/android, que conferem que os…](#kb-015)**<br>🟠 high · `test` · 3/10 |
 | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação…](#kb-564)**<br>🟠 high · `epic` · 10/10 | — | — | — | — | **[KB-014 · Escrever TextInputTests.kt em samples/tests/ui-tests/android, como o TextInputTests.swift da Apple](#kb-014)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-565 · Transporte UDP da engine: conexões, canais confiáveis e não confiáveis, ordem, fragmentação, controle de cong…](#kb-565)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-566 · Criptografia e autenticação do transporte: aperto de mão, sessão cifrada, tokens de conexão e…](#kb-566)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-567 · Transporte no navegador com canais de dados WebRTC sob o mesmo contrato do UDP, também no modo Worker](#kb-567)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-568 · Travessia de NAT com STUN para a conexão direta entre jogadores e o relay quando ela falha](#kb-568)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-569 · Servidor dedicado: o app como alvo de servidor sem janela, GPU e áudio para Linux x64 e arm64, com imagem de…](#kb-569)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-570 · Ponto de encontro e relay no servidor dedicado: salas, códigos de convite, lista de partidas e migração do an…](#kb-570)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-571 · Relógio da partida, passo fixo em rede e atraso de entrada](#kb-571)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-572 · Rollback completo: sessão, predição dos comandos, volta e reexecução de todo o estado do jogo em 2D e 3D, e r…](#kb-572)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | — |
+| **[KB-573 · Determinismo do código do jogo em Lua: aleatório da sessão, ordem das tabelas, tempo e checagem em desenvolvi…](#kb-573)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-574 · Servidor com predição e ressimulação: predição local, correção do servidor, suavização do erro e compensação…](#kb-574)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-575 · Replicação de estado: objetos de rede com dono, propriedades do registro de tipos, compressão por diferença,…](#kb-575)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | — |
+| **[KB-576 · Ferramentas de rede: estatísticas, simulador de latência e perda, inspetor dos objetos replicados e gravação…](#kb-576)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-577 · Pontos de extensão de rede no contrato de plugins: transporte, encontro de jogadores e autenticação](#kb-577)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
+| **[KB-579 · Guia de multijogador com quando usar cada modelo, exemplos completos e como publicar o servidor](#kb-579)**<br>🟠 high · `docs` · 4/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -339,6 +354,7 @@
 | **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-558 · O código Metal gerado pelo compilador de shaders compila sem avisos](#kb-558)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
+| **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -15808,16 +15824,381 @@ A camada mede a latência, a perda e o tempo de volta de cada jogador, simula la
 #### Servidores e transporte
 
 - A Haylen não hospeda nenhum servidor. Quem publica o jogo escolhe onde ele roda, e a engine dá as três formas de servidor: o servidor dedicado, que é o mesmo app construído como alvo de servidor sem janela, sem GPU e sem áudio para Linux x64 e arm64, com a imagem de contêiner gerada por `haylen app package`, o servidor que roda no aparelho de um dos jogadores, e a conexão direta entre os jogadores para o rollback.
-- O transporte é da engine: UDP com canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e criptografia de ponta a ponta feita só com Monocypher nos aparelhos e desktops, e canais de dados WebRTC no navegador, que não abre UDP.
+- O transporte é da engine: UDP com canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e criptografia de ponta a ponta feita só com a biblioteca de criptografia da engine nos aparelhos e desktops, e canais de dados WebRTC no navegador, que não abre UDP.
 - A conexão direta atravessa o NAT com STUN e, quando não dá, passa por um relay. O relay e o ponto de encontro dos jogadores são o próprio servidor dedicado da Haylen, que qualquer app sobe com um comando, então ninguém depende de um serviço pago.
 - Os serviços de terceiros, como as redes das lojas e as frotas de servidores na nuvem, entram como plugins pelo ponto de extensão do transporte e do encontro dos jogadores, no repositório de plugins.
 - Em desenvolvimento, `haylen app run` sobe o servidor dedicado do app na máquina junto com os clientes.
+
+#### Cards
+
+- O trabalho está dividido nos cards KB-565 a KB-580: transporte, criptografia, navegador, NAT, servidor dedicado, ponto de encontro, relógio, rollback, determinismo do Lua, predição, replicação, ferramentas, pontos de extensão, testes de rede, guia e jogo de exemplo.
 
 #### Acceptance criteria
 
 - [ ] Os três modelos funcionam em 2D e 3D, em C++ e Lua, com testes de CPU que simulam latência e perda.
 - [ ] Um teste do projeto de testes mostra cada modelo com dois jogadores na mesma máquina.
 - [ ] A documentação explica quando usar cada modelo, com exemplos completos.
+
+#### Attachments
+
+- None
+
+### KB-565
+
+- **Title:** Transporte UDP da engine: conexões, canais confiáveis e não confiáveis, ordem, fragmentação, controle de congestionamento e reconexão
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O transporte de `haylen::net` para o jogo em rede nos aparelhos e desktops: conexões sobre UDP com canais confiáveis e ordenados, confiáveis sem ordem e não confiáveis, fragmentação e montagem de mensagens grandes dentro do MTU do caminho, controle de congestionamento, medida de latência, perda e variação, keepalive, tempo limite, desconexão limpa e reconexão quando o app volta do fundo ou a rede troca de Wi-Fi para dados móveis. Os envios do frame não alocam e a leitura dos pacotes roda fora do thread do frame.
+
+#### Acceptance criteria
+
+- [ ] Os canais entregam o que prometem sob perda, duplicação, atraso e troca de ordem simulados, com testes de CPU.
+- [ ] A conexão sobrevive à troca de rede e à volta do fundo no iOS e no Android, com testes de UI.
+- [ ] A API em C++ e Lua, os testes e a documentação.
+
+#### Attachments
+
+- None
+
+### KB-566
+
+- **Title:** Criptografia e autenticação do transporte: aperto de mão, sessão cifrada, tokens de conexão e defesa contra abuso
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Toda conexão do transporte é cifrada de ponta a ponta só com a biblioteca de criptografia da engine: aperto de mão com troca de chaves X25519, pacotes com XChaCha20-Poly1305, defesa contra repetição de pacotes, um cookie sem estado que impede amplificação e endereços falsos antes de o servidor guardar qualquer coisa, e tokens de conexão que o backend do jogo assina e o servidor confere, com validade curta. O servidor limita a taxa de cada endereço e de cada conexão. O leitor dos pacotes trata os bytes como hostis e tem entrada no fuzzer.
+
+#### Acceptance criteria
+
+- [ ] Testes hostis e fuzzer do leitor de pacotes e do aperto de mão.
+- [ ] Testes de repetição, de endereço falso e de token vencido ou de outro servidor.
+- [ ] A documentação explica o modelo de segurança e como o backend emite os tokens.
+
+#### Attachments
+
+- None
+
+### KB-567
+
+- **Title:** Transporte no navegador com canais de dados WebRTC sob o mesmo contrato do UDP, também no modo Worker
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O navegador não abre UDP, então o runtime web fala com o servidor e com outros jogadores por canais de dados WebRTC, com canais confiáveis e não confiáveis sob o mesmo contrato do transporte nativo, de modo que o jogo não sabe em que plataforma está. Funciona no modo Worker, onde o WebRTC vive na página e os dados chegam ao worker. O servidor dedicado aceita clientes WebRTC e UDP na mesma partida.
+
+#### Acceptance criteria
+
+- [ ] Um cliente web e um nativo jogam na mesma partida, com teste no navegador sem janela.
+- [ ] Os canais do navegador passam nos mesmos testes de contrato do transporte nativo.
+- [ ] A documentação e o exemplo na web.
+
+#### Attachments
+
+- None
+
+### KB-568
+
+- **Title:** Travessia de NAT com STUN para a conexão direta entre jogadores e o relay quando ela falha
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Dois jogadores atrás de roteadores domésticos se conectam direto, pela descoberta de endereços com STUN e a perfuração simultânea do NAT que o ponto de encontro coordena. Quando o NAT não deixa, a conexão passa pelo relay do servidor dedicado sem o jogo perceber, e as estatísticas dizem se a conexão é direta ou por relay.
+
+#### Acceptance criteria
+
+- [ ] Testes de CPU com NATs simulados de cada tipo.
+- [ ] Um teste real entre duas máquinas da nuvem atrás de NAT.
+- [ ] A documentação explica quando a conexão é direta e quando passa pelo relay.
+
+#### Attachments
+
+- None
+
+### KB-569
+
+- **Title:** Servidor dedicado: o app como alvo de servidor sem janela, GPU e áudio para Linux x64 e arm64, com imagem de contêiner
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O mesmo app, em Lua ou C++, constrói como alvo de servidor: sem janela, sem GPU e sem áudio, com passo fixo, para Linux x64 e arm64, pelo backend e pela porta da engine como qualquer alvo. O servidor lê a porta e as opções da linha de comando e do ambiente, para com os sinais do sistema terminando as partidas, escreve o log em linhas estruturadas, responde a uma checagem de saúde e expõe métricas. `haylen app package` gera a imagem de contêiner. `haylen app run` sobe o servidor do app na máquina junto com os clientes, com recarga a quente do código do servidor.
+
+#### Acceptance criteria
+
+- [ ] `haylen app build`, `run` e `package` com o alvo de servidor, testados.
+- [ ] A imagem de contêiner roda numa máquina da nuvem e recebe clientes de desktop, celular e web.
+- [ ] A documentação explica como construir, rodar e publicar o servidor.
+
+#### Attachments
+
+- None
+
+### KB-570
+
+- **Title:** Ponto de encontro e relay no servidor dedicado: salas, códigos de convite, lista de partidas e migração do anfitrião
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O servidor dedicado da Haylen também é o ponto de encontro e o relay, que qualquer app sobe com um comando: salas com código de convite, lista de partidas abertas com filtros, entrada e saída de jogadores, sinalização da conexão direta e repasse dos pacotes quando ela falha. Quando o anfitrião de uma partida sem servidor dedicado sai, outro jogador assume pelo estado portátil sem derrubar a partida.
+
+#### Acceptance criteria
+
+- [ ] Testes de salas, convites, lista e migração do anfitrião.
+- [ ] A API em C++ e Lua e a documentação, com o exemplo de um jogo com salas.
+
+#### Attachments
+
+- None
+
+### KB-571
+
+- **Title:** Relógio da partida, passo fixo em rede e atraso de entrada
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Os jogadores concordam no relógio da partida e no número do passo, a simulação de rede avança em passo fixo desacoplado da taxa de quadros, o cliente ajusta a velocidade de leve para ficar no passo certo em relação ao servidor, e o atraso de entrada é configurável e se adapta à latência.
+
+#### Acceptance criteria
+
+- [ ] Testes de CPU com latência e variação simuladas.
+- [ ] A API em C++ e Lua e a documentação.
+
+#### Attachments
+
+- None
+
+### KB-572
+
+- **Title:** Rollback completo: sessão, predição dos comandos, volta e reexecução de todo o estado do jogo em 2D e 3D, e relatório de dessincronia
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. A sessão de rollback guarda a foto de cada passo de todo o estado que participa: a física 2D e 3D, os nós, as animações, os timers, os tweens e o estado do jogo em Lua que o app marca. Ela prevê os comandos dos outros jogadores, volta e reexecuta quando um comando chega, e mantém os efeitos que não voltam, como sons e partículas, sem repetir. O hash de cada passo é trocado entre os jogadores, e uma dessincronia gera um relatório com o passo e o que divergiu. Inclui a foto e o determinismo entre plataformas da física 2D.
+
+#### Acceptance criteria
+
+- [ ] Testes de CPU com latência, perda e comandos atrasados que chegam sempre ao mesmo hash.
+- [ ] A física 2D chega ao mesmo hash em todas as plataformas do CI.
+- [ ] A API em C++ e Lua, um teste do projeto de testes com dois jogadores e a documentação.
+
+#### Attachments
+
+- None
+
+### KB-573
+
+- **Title:** Determinismo do código do jogo em Lua: aleatório da sessão, ordem das tabelas, tempo e checagem em desenvolvimento
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O rollback só funciona se o Lua do jogo também for determinístico. A sessão dá um gerador aleatório com semente própria, fixa a semente dos hashes de texto do Lua para que a ordem de `pairs` seja a mesma em todos os jogadores, e em desenvolvimento avisa com o arquivo e a linha quando o código da simulação lê o relógio do sistema, o aleatório global ou outra fonte que difere entre máquinas.
+
+#### Acceptance criteria
+
+- [ ] Testes de que o mesmo código Lua chega ao mesmo hash em todas as plataformas.
+- [ ] Testes dos avisos de desenvolvimento.
+- [ ] A documentação lista as regras do código determinístico.
+
+#### Attachments
+
+- None
+
+### KB-574
+
+- **Title:** Servidor com predição e ressimulação: predição local, correção do servidor, suavização do erro e compensação de latência
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O servidor simula com autoridade e manda o estado portátil dos corpos e objetos. O cliente prevê os próprios corpos com a foto local, volta ao passo da correção e simula de novo até o presente, suaviza o erro visual em vez de saltar, e o servidor volta no tempo para conferir acertos de tiro e golpes como o jogador os viu, dentro de um limite.
+
+#### Acceptance criteria
+
+- [ ] Testes de CPU com latência e perda em que o cliente converge ao servidor sem saltos.
+- [ ] A compensação de latência testada com acertos em alvos que se movem.
+- [ ] A API em C++ e Lua, um teste do projeto de testes e a documentação.
+
+#### Attachments
+
+- None
+
+### KB-575
+
+- **Title:** Replicação de estado: objetos de rede com dono, propriedades do registro de tipos, compressão por diferença, relevância, interpolação e RPCs
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 9
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Objetos de rede com dono e autoridade replicam as propriedades marcadas do registro de tipos, com compressão pela diferença ao último estado confirmado e quantização, prioridade e relevância por distância e por interesse do jogador, interpolação e extrapolação no cliente, criação e destruição remotas, chamadas remotas confiáveis e não confiáveis, e a entrada no meio da partida pelo estado portátil.
+
+#### Acceptance criteria
+
+- [ ] Testes de CPU com muitos objetos, perda e banda limitada.
+- [ ] A banda usada por objeto medida num benchmark.
+- [ ] A API em C++ e Lua, um teste do projeto de testes e a documentação.
+
+#### Attachments
+
+- None
+
+### KB-576
+
+- **Title:** Ferramentas de rede: estatísticas, simulador de latência e perda, inspetor dos objetos replicados e gravação de partidas
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. As estatísticas de depuração mostram latência, perda, variação, banda e conexão direta ou relay de cada jogador. Em desenvolvimento, o simulador de rede adiciona latência, perda, variação e limite de banda, uma tecla de `haylen app run` liga os perfis de rede ruim, o inspetor lista os objetos replicados com o dono e as propriedades, e uma partida pode ser gravada e reproduzida para achar um defeito.
+
+#### Acceptance criteria
+
+- [ ] Testes das estatísticas, do simulador e da gravação e reprodução.
+- [ ] A documentação das ferramentas.
+
+#### Attachments
+
+- None
+
+### KB-577
+
+- **Title:** Pontos de extensão de rede no contrato de plugins: transporte, encontro de jogadores e autenticação
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. O transporte, o encontro de jogadores e a autenticação são serviços do contrato de plugins com a mesma interface das peças da engine, para que as redes das lojas e as frotas de servidores na nuvem entrem como plugins do repositório de plugins sem mudar o jogo. O plugin de demonstração do projeto de testes prova cada ponto.
+
+#### Acceptance criteria
+
+- [ ] O plugin de demonstração troca o transporte e o encontro de jogadores, com testes.
+- [ ] A descrição do contrato e a documentação.
+
+#### Attachments
+
+- None
+
+### KB-578
+
+- **Title:** Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim
+- **Status:** todo
+- **Type:** test
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Além dos testes de CPU, cada modelo de rede roda entre máquinas de verdade num lote da nuvem, com o servidor dedicado numa máquina, clientes de desktop, do emulador Android, do simulador iOS e do navegador sem janela, sob perfis de rede ruim, e o lote confere o hash do rollback, a convergência da predição e a replicação.
+
+#### Acceptance criteria
+
+- [ ] O lote de rede roda na nuvem e passa nos três modelos.
+- [ ] O registro do lote no CLOUD.md e a documentação em `docs/tools/testing.md`.
+
+#### Attachments
+
+- None
+
+### KB-579
+
+- **Title:** Guia de multijogador com quando usar cada modelo, exemplos completos e como publicar o servidor
+- **Status:** todo
+- **Type:** docs
+- **Priority:** high
+- **Complexity:** 4
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Um bloco `docs/network/` explica os três modelos com exemplos completos, quando usar cada um, as regras do código determinístico, a segurança, o servidor dedicado com a publicação do contêiner, a conexão direta e o relay, as ferramentas e os pontos de extensão, e as páginas de referência dos módulos Lua.
+
+#### Acceptance criteria
+
+- [ ] O guia e as páginas de referência, ligados aos índices.
+- [ ] Cada capacidade com exemplo de código.
+
+#### Attachments
+
+- None
+
+### KB-580
+
+- **Title:** Jogo de exemplo multijogador que mostra os três modelos de rede
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Um jogo de exemplo em `samples/games/`, com a arte no estilo da família, que joga em rede com salas e convite, roda com servidor dedicado e com um jogador como anfitrião, e tem um modo de luta com rollback, para mostrar os três modelos num produto de verdade em todas as plataformas.
+
+#### Acceptance criteria
+
+- [ ] O jogo roda entre desktop, celular e web na mesma partida.
+- [ ] O README com o guia de arte e como rodar o servidor.
 
 #### Attachments
 
@@ -15845,7 +16226,7 @@ A camada mede a latência, a perda e o tempo de volta de cada jogador, simula la
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-565. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-581. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
