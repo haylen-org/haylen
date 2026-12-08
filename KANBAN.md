@@ -15240,6 +15240,7 @@ Faz parte do [KB-365](#kb-365). O CarPlay pode abrir o app só na tela do carro,
 #### Progress
 
 - Começa pela parte da Apple que o CarPlay precisa: a contribuição `appleScene` no `plugin.json`, nas ferramentas e no manifesto de cenas, com o conflito que diz os dois donos, o roteamento de cada cena pelo papel ao delegate do plugin no runtime da Apple, e a cena do CarPlay que chega antes da janela sem ser tratada como a janela do app. O motor sem janela e a parte do Android vêm depois.
+- No branch `carplay-dashboard` a parte da Apple está escrita e testada: a contribuição `appleScene` com o conflito que diz os dois donos, o runtime que entrega cada cena ao delegate do plugin que declarou o seu papel e a cena do CarPlay que nunca vira a janela do app. Passaram os 4009 testes da engine no Mac e os 771 testes da ferramenta. Ainda faltam o motor sem janela, o começo pelo carro e a parte do Android.
 
 #### Attachments
 
@@ -15426,6 +15427,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/car-dashboard` desenha o 
 
 - Em 2026-12-08 a Apple pediu, no pedido da permissão de navegação do CarPlay, capturas de como o app preenche as manobras da rota (`CPManeuver`) no template de mapa (`CPMapTemplate`). Começa a parte da Apple do plugin local `dashboard-car`: a cena do CarPlay, o template de mapa com os botões e a sessão de navegação com as manobras e as estimativas que o Lua do sample manda, no simulador do iOS com o arquivo de permissões. O mapa desenhado pela engine na vista base vem com o KB-538.
 - A parte da Apple espera o KB-538: hoje o runtime da Apple responde a configuração de toda cena com o seu próprio delegate, então a cena do CarPlay nunca chega a um plugin, e uma abertura pelo carro trataria a cena do CarPlay como a janela do app. O plugin local `dashboard-car` ainda não existe.
+- No branch `carplay-dashboard` o plugin local `dashboard-car` mostra no CarPlay o template de mapa, a prévia das rotas e a navegação com as manobras que o Lua do sample manda, com instrução, símbolo, imagem do cruzamento, distância, tempo e faixas. O build do simulador do iOS passou na verificação com o manifesto de cenas e a permissão de mapas do CarPlay. Faltam as capturas da tela do CarPlay do simulador e a resposta à Apple, numa rodada curta com a janela do DeviceHub depois que as linhas do renderizador, das demos 3D e da GUI entrarem.
 
 #### Attachments
 
