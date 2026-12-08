@@ -19,7 +19,8 @@ The values fall into three groups:
 
 - Box values paint the box of the node or of a part: the background layers, the border with its sides, the corner radii and the corner shape, the shadows, the elevation and the outline. Padding, margin and sizes take room in the layout. Everything a node holds lies inside its padding: its children, its text, its pictures and the parts of a control, such as the track of a slider. The background of the node, the surface of a control, such as the field of a text field or the pill of a chip, and the press of a control take its whole box, so a button with a padding presses anywhere on it.
 - Text values are `color`, `font`, `size`, `bold` and `italic`. They pass to every node inside, as the text of nested elements does.
-- Effects are `opacity` and `tint`, which apply to the node and everything it draws.
+- Effects are `opacity`, `tint` and `transform`, which apply to the node and everything it draws.
+- Motion is `transition` and `transitions`, which move the other values when the style changes, as [motion](#motion) explains.
 
 A color is a color of its own, such as `'#FF2E9E62'` or `'oklch(0.7 0.15 250)'`, or the name of a theme color role, such as `'accent'`. A role takes its color from the theme each frame, so a style follows `ui.setTheme`, higher contrast and reduced transparency without being built again.
 
@@ -133,6 +134,69 @@ gui:setStyle('card', {elevation = 2, padding = {16, 24}})
 ```
 
 A change costs only what it touches. A color, a shadow or a radius paints the node again. A value that takes room, such as a padding, a margin, a size, the width of a border or a text size, lays the node out again too. Each node keeps the styles of the states it showed in a small cache, so a hover that comes back resolves nothing and allocates nothing.
+
+## Motion
+
+A style moves from one look to the next through its `transition` instead of jumping. A hover, a press, a check, a change of class and a new style all move the values that the transition covers, and every other value changes at once.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 12,
+    ui.button{text = 'Curve', style = {
+        transition = {duration = 'motion.short', easing = 'motion.emphasized'},
+        hovered = {background = 'accentHover', transform = {scale = 1.04}},
+        pressed = {transform = {scale = 0.96}},
+    }},
+    ui.card{style = {
+        transition = {spring = 'motion.bouncy', properties = {'transform', 'shadows'}},
+        transitions = {background = 0.12},
+        hovered = {transform = {translateY = -4}, elevation = 3, background = 'raised'},
+    }, ui.label{text = 'Lifts on hover'}},
+})
+```
+
+A transition is a curve or a spring. A curve takes a duration and an easing, the tokens of the theme or a cubic Bézier curve of your own. A spring takes a stiffness, a damping and a mass, or the springs `motion.snappy` and `motion.bouncy` of the theme, and has no duration: it settles when its values come to rest. A spring keeps its speed when its target changes, so a card that the pointer leaves halfway through its lift turns back smoothly. Every motion starts from the look on the screen, so a curve that changes direction never jumps either.
+
+Values move in the way that keeps them natural. Colors blend in Oklab with premultiplied alpha, so blue never passes through gray on its way to yellow and a color that fades keeps its hue. Gradients move stop by stop over the stops of both, a list of shadows that grows takes the new shadow out of a transparent copy of itself, lengths move side by side and corner by corner, and a corner that changes its shape passes through superellipses. Values that have no numbers between them, such as the style of a border, switch halfway.
+
+The `transform` value moves and scales a node around its center only on the screen. Its input stays where its layout puts it, which suits a press that shrinks a button or a card that lifts.
+
+### Appearing and disappearing
+
+The keys `appear` and `disappear` hold the look that a node comes from when it shows for the first time and the look it goes to when it leaves its GUI. The node moves between them and its style by its transitions. A node that disappears stays on the screen until its motion ends, without input or focus and hidden from screen readers, while its `unmount` event arrives at once.
+
+```lua
+local ui = require('haylen.ui')
+
+local toast = {
+    transition = {duration = 'motion.medium', easing = 'motion.decelerate'},
+    appear = {opacity = 0, transform = {translateY = 16}},
+    disappear = {opacity = 0, transform = {scale = 0.9}},
+}
+
+local gui = ui.mount(ui.column{id = 'toasts', gap = 8})
+gui:replaceChildren('toasts', {ui.card{id = 'saved', style = toast, ui.label{text = 'Saved'}}})
+```
+
+### Layout motion
+
+A container with `animateLayout` slides its children from where they drew to where a new layout puts them, such as the items of a list that come, leave or change places. The layout runs once, and the children draw at their old places through the transforms of their paint while the difference moves away. Give the children an `id`, so a child that changes places is the same child after `gui:replaceChildren`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.column{id = 'list', gap = 8, animateLayout = {spring = 'motion.snappy'}})
+gui:replaceChildren('list', {ui.label{id = 'b', text = 'Bread'}, ui.label{id = 'a', text = 'Apples'}})
+```
+
+### Reduced motion
+
+When the system asks for reduced motion, a transition whose `motion` is `'decorative'`, the default, ends at once. An `'essential'` transition, one that tells the person what changed, becomes a short cross-fade of its colors and its opacity, while its sizes, places and corners change at once. Layout motion follows the same rule, and an essential slide fades the child in at its new place. A style can also give looks of its own under the `reducedMotion` condition.
+
+### Cost
+
+Each GUI keeps one pool of motion, and a node takes a slot of it only while it moves. A motion that runs allocates nothing after its first frame and asks for the next frame until it settles, so an app whose `window.redraw` is `onChange` draws exactly the frames the motion needs. A color, a shadow or a radius that moves records the box of the node again, the opacity, the tint and the transform replay its paint as it is, and a padding, a margin or a size that moves lays the node out in each frame of its motion.
 
 ## Theme roles in a style
 

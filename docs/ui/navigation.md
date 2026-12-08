@@ -292,6 +292,33 @@ The router opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-l
 
 Code goes to a route the same way. `router:open(location)` builds the whole state like a link, and `router:push(location)` shows the screen of the location in the flow that shows, such as a button that opens an album from an artist.
 
+## Shared elements
+
+A shared element carries one thing across a change of screens, such as a photo of a grid that grows into the photo of its detail screen. Give the node in each screen the same `transitionId`. When a stack changes screens, the node of the screen that comes flies from the place of its pair to its own place while the transition plays, and the pair of the screen that leaves hides meanwhile. Both nodes return to their screens as they are once the change ends.
+
+```lua
+local haylen = require('haylen')
+local ui = require('haylen.ui')
+
+local Detail = haylen.class('Detail', ui.Screen)
+
+function Detail:build()
+    return ui.column{ui.image{image = 'photos/harbor.jpg', transitionId = 'harbor', aspectRatio = 4 / 3}}
+end
+
+local Grid = haylen.class('Grid', ui.Screen)
+
+function Grid:build()
+    return ui.grid{columns = 3, gap = 4,
+        ui.imageButton{image = 'photos/harbor.jpg', transitionId = 'harbor', onClick = function()
+            self.stack:push(Detail())
+        end},
+    }
+end
+```
+
+The flight follows the progress and the easing of the transition of the stack, in both directions, so a back to the grid flies the photo back into its cell. A name that only one screen holds stays in its screen, and reduced motion leaves every node in its screen.
+
 ## Keeping the state of the navigation
 
 Mobile systems end apps in the background to free memory, and a person who comes back expects the app where they left it. A router with `restore = true` keeps the state of the navigation: the selected tab and the locations of the screens it showed in every stack, as details and as presentations. The engine writes it to the storage of the app when the app goes to the background and when it restarts, such as after a change of its code in development, and drops it when the app comes back to the foreground or stops normally. A launch after a restart or after the system ended the app builds the state again, each screen from its location, and a link that launched the app opens after it. A detail shows in its split once the split exists, so the detail of a split that a screen creates the first time it shows, such as in a tab that is not selected, waits until that tab shows.
