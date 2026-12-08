@@ -388,7 +388,7 @@ end)
 
 ## Profiler
 
-The engine measures every frame in named scopes: `scripts` for promises, coroutines and platform replies, `fixedUpdate`, `update`, `render` and `submit`. These rules hold:
+The engine measures every frame in named scopes: `scripts` for promises, coroutines and platform replies, `fixedUpdate`, `update`, `render` with `ui` inside it for the layout and drawing of the GUIs, and `submit`. These rules hold:
 
 - App scopes nest inside the scope that is running. So a scope opened in the `update` callback of a scene sits under `update`, at depth 1.
 - Scopes with the same name under the same parent add up within a frame, and their `calls` count how often they ran.

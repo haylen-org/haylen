@@ -71,7 +71,7 @@ The same numbers reach Lua through [`debug.stats`](../lua-api/debug.md#debugstat
 
 ## The profiler and traces
 
-The profiler splits every frame into named scopes, such as `update`, `render` and `submit`, and shows how long each took in the statistics window. The app opens scopes of its own inside them with [`debug.profile`](../lua-api/debug.md#debugprofilename-fn-) or with a pair of `debug.beginScope` and `debug.endScope`. Scopes with the same name add up within a frame and count their calls, so a scope inside a loop shows its total.
+The profiler splits every frame into named scopes, such as `update`, `render`, `ui` inside `render` for the GUIs, and `submit`, and shows how long each took in the statistics window. The app opens scopes of its own inside them with [`debug.profile`](../lua-api/debug.md#debugprofilename-fn-) or with a pair of `debug.beginScope` and `debug.endScope`. Scopes with the same name add up within a frame and count their calls, so a scope inside a loop shows its total.
 
 ```lua
 local debug = require('haylen.debug')

@@ -1,11 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
+#include <string_view>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/debug/ProfileSample.hpp"
+#include "haylen/debug/Profiler.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
@@ -40,6 +45,19 @@ TEST_F(UiRedrawTest, GuiAtRestDrawsAndAllocatesNothing) {
     const test::AllocationTracker tracker;
     EXPECT_EQ(drawn(60), 0U);
     EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// A frame that draws measures the layout and drawing of its GUIs in the scope "ui" under "render".
+TEST_F(UiRedrawTest, FrameThatDrawsMeasuresItsGuisUnderRender) {
+    auto gui = mount(R"({"kind": "label", "text": "Measured"})");
+    frames(1);
+    const std::span<const debug::ProfileSample> scopes = getFixture().engine().getProfiler().getLastFrame();
+    const auto ui = std::ranges::find(scopes, std::string_view("ui"), &debug::ProfileSample::name);
+    ASSERT_NE(ui, scopes.end());
+    ASSERT_GE(ui->parent, 0);
+    EXPECT_EQ(scopes[static_cast<std::size_t>(ui->parent)].name, "render");
+    EXPECT_EQ(ui->depth, 1);
+    EXPECT_GE(ui->calls, 1U);
 }
 
 // A GUI that comes or goes changes the screen, whatever code mounted it, and a new GUI draws until it laid out complete.
