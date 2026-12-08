@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (371 tasks) | DOING (57 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (52 tasks) | DONE (102 tasks, 30 days) |
+| TODO (370 tasks) | DOING (57 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (52 tasks) | DONE (102 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-376 · Um contrato de host só: as plataformas da engine usam o `port::Host` e o `port::Player`, como um port](#kb-376)**<br>🔴 critical · `refactor` · 9/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-448 · O aviso de saída usa o tema do app que abriu o projeto](#kb-448)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · O `core::Engine` vira um núcleo, e cada subsistema vira um plugin que dá o seu serviço](#kb-378)**<br>🔴 critical · `refactor` · 10/10 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-478 · Bloco 2 da GUI: identidade dos nós com estado guardado e invalidação](#kb-478)**<br>🔴 critical · `refactor` · 7/10 | **[KB-447 · Carregar módulos WebAssembly compactados em hospedagem estática](#kb-447)**<br>🟠 high · `fix` · 5/10 |
@@ -127,7 +127,7 @@
 | **[KB-584 · WebTransport na engine, cliente e servidor, para mensagens não confiáveis no navegador](#kb-584)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-585 · Blocos para clientes de servidores de jogo de terceiros escritos em Lua: bytes, MessagePack, WebSocket binári…](#kb-585)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o…](#kb-586)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
-| **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, uma suíte para Lua e C+…](#kb-588)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
+| **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o…](#kb-588)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -362,7 +362,6 @@
 | **[KB-547 · O Wear OS vira um alvo da engine, com tela redonda, modo ambiente e entrada rotativa](#kb-547)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-558 · O código Metal gerado pelo compilador de shaders compila sem avisos](#kb-558)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-580 · Jogo de exemplo multijogador que mostra os três modelos de rede](#kb-580)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
-| **[KB-587 · Plugin colyseus em C++ para apps C++, com a mesma API e os mesmos testes de conformidade do plugin em Lua](#kb-587)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -15829,7 +15828,7 @@ A rede da Haylen fica em camadas, como nas engines que lideram, para que o jogo 
 - Camada 2, o par de jogo `net::Peer` (KB-582): a interface que a camada de multijogador usa, com os pares da engine e os pares de plugins, como a rede P2P de uma loja, e o par local em memória dos testes.
 - Camada 3, o encontro de jogadores (KB-570): salas, convites e listas, com o servidor da Haylen e com os serviços de plugins pelo mesmo ponto de extensão (KB-577).
 - Camada 4, os três modelos de multijogador da Haylen sobre qualquer par: o rollback (KB-572 e KB-573), o servidor com predição e ressimulação (KB-574) e a replicação de estado (KB-575), sobre o relógio da partida (KB-571).
-- Lado a lado, os clientes de servidores de jogo de terceiros, como a Colyseus (KB-586 a KB-588): plugins que usam só a camada 1 e têm o modelo próprio deles, salas e estado do servidor, sem passar pelas camadas 2 a 4. Escritos em Lua, rodam em todas as plataformas, na web e no playground.
+- Lado a lado, os clientes de servidores de jogo de terceiros, como a Colyseus (KB-586 e KB-588): plugins do repositório de plugins, sem nada deles dentro da engine, que usam só as funções gerais da camada 1 e têm o modelo próprio deles, salas e estado do servidor, sem passar pelas camadas 2 a 4. Escritos em Lua, rodam em todas as plataformas, na web e no playground.
 
 A camada mede a latência, a perda e o tempo de volta de cada jogador, simula latência e perda em desenvolvimento e mostra tudo nas estatísticas de depuração. O KB-581 estuda a engine e fecha a arquitetura antes de qualquer código, e todos os cards da camada dependem dele.
 
@@ -16339,7 +16338,7 @@ Etapa: multijogador. O navegador não abre UDP, e o WebSocket só entrega em ord
 
 #### Description
 
-Etapa: multijogador. Um cliente de um servidor de jogo de terceiros escrito em Lua roda em todas as plataformas, na web e no playground, e precisa só de blocos gerais que a engine dá. Este card confere e completa esses blocos: ler e escrever bytes com `string.pack` e `string.unpack` e um construtor de mensagens binárias que não aloca por campo, inteiros de tamanho variável, o MessagePack com inteiros de 64 bits e tipos de extensão, o WebSocket binário com ping e latência, o HTTP e o WebTransport do KB-584. Também mede, num celular modesto, o custo de decodificar em Lua um estado de jogo do tamanho de uma partida real, e leva para C++ o que a medida mostrar caro, como um bloco geral da engine com API em Lua.
+Etapa: multijogador. Um cliente de um servidor de jogo de terceiros escrito em Lua roda em todas as plataformas, na web e no playground, e precisa só de blocos gerais que a engine dá. Este card confere e completa esses blocos: ler e escrever bytes com `string.pack` e `string.unpack` e um construtor de mensagens binárias que não aloca por campo, inteiros de tamanho variável, o MessagePack com inteiros de 64 bits e tipos de extensão, o WebSocket binário com ping e latência, o HTTP e o WebTransport do KB-584. Também mede, num celular modesto, o custo de decodificar em Lua um estado de jogo do tamanho de uma partida real, e leva para C++ o que a medida mostrar caro, como um bloco geral da engine com API em Lua. A engine não tem nada de um servidor de terceiros em particular: nem protocolo, nem formato de estado, nem nome de serviço. Ela só oferece funções gerais, que qualquer cliente usa, e cada protocolo de terceiros fica no plugin dele.
 
 #### Acceptance criteria
 
@@ -16362,7 +16361,7 @@ Etapa: multijogador. Um cliente de um servidor de jogo de terceiros escrito em L
 
 #### Description
 
-Etapa: multijogador. Um app da Haylen usa um servidor Colyseus dedicado pelo plugin `colyseus` do repositório de plugins, escrito só em Lua (`implementations` igual a `lua` em toda plataforma), então roda no desktop, nos celulares, nas TVs, na web, no modo Worker e no playground pelo KB-285. Ele segue a versão mais nova da Colyseus e os nomes do SDK oficial: `Client` com `joinOrCreate`, `create`, `join`, `joinById`, `consumeSeatReservation`, `reconnect`, `auth`, `http`, `getLatency` e `Client.selectByLatency`. Também `Room` com `roomId`, `sessionId`, `name`, `state`, `reconnectionToken`, `reconnection`, `send`, `sendBytes`, `request`, `ping`, `leave`, `onMessage`, `onStateChange`, `onLeave`, `onError`, `onDrop`, `onReconnect` e `removeAllListeners`, e `Callbacks.get(room)` com `listen`, `onAdd` e `onRemove`. O que no SDK oficial é uma Promise é uma promessa da Haylen, que uma tarefa espera com `:await()`. Para cumprir a regra de dono da Haylen sem mudar as assinaturas da Colyseus, o cliente e cada sala nascem com um dono, todo ouvinte de uma sala acaba com ela e a sala sai da partida quando o dono acaba. O cliente decodifica o estado com o decodificador de schema por reflexão e as mensagens com o MessagePack da engine, segue a reconexão com os padrões e os códigos de fechamento do SDK oficial, trata os bytes do servidor como hostis e diz com clareza quando o servidor é de uma versão que o plugin não fala. As mensagens não confiáveis chegam pelo WebTransport do KB-584 onde ele existe. O guia de porte e os clientes oficiais da Colyseus são a referência do protocolo. O README do plugin diz que ele sempre acompanha a versão mais nova da Colyseus e documenta a API completa com exemplos.
+Etapa: multijogador. Um app da Haylen usa um servidor Colyseus dedicado pelo plugin `colyseus` do repositório de plugins, escrito só em Lua (`implementations` igual a `lua` em toda plataforma), então roda no desktop, nos celulares, nas TVs, na web, no modo Worker e no playground pelo KB-285. Ele segue a versão mais nova da Colyseus e os nomes do SDK oficial: `Client` com `joinOrCreate`, `create`, `join`, `joinById`, `consumeSeatReservation`, `reconnect`, `auth`, `http`, `getLatency` e `Client.selectByLatency`. Também `Room` com `roomId`, `sessionId`, `name`, `state`, `reconnectionToken`, `reconnection`, `send`, `sendBytes`, `request`, `ping`, `leave`, `onMessage`, `onStateChange`, `onLeave`, `onError`, `onDrop`, `onReconnect` e `removeAllListeners`, e `Callbacks.get(room)` com `listen`, `onAdd` e `onRemove`. O que no SDK oficial é uma Promise é uma promessa da Haylen, que uma tarefa espera com `:await()`. Para cumprir a regra de dono da Haylen sem mudar as assinaturas da Colyseus, o cliente e cada sala nascem com um dono, todo ouvinte de uma sala acaba com ela e a sala sai da partida quando o dono acaba. O cliente decodifica o estado com o decodificador de schema por reflexão e as mensagens com o MessagePack da engine, segue a reconexão com os padrões e os códigos de fechamento do SDK oficial, trata os bytes do servidor como hostis e diz com clareza quando o servidor é de uma versão que o plugin não fala. As mensagens não confiáveis chegam pelo WebTransport do KB-584 onde ele existe. O guia de porte e os clientes oficiais da Colyseus são a referência do protocolo. O que for caro em Lua usa os blocos gerais em C++ da engine do KB-585, então o plugin tem uma implementação só. Um app C++ sem Lua não usa o plugin, e o README diz isso. O README do plugin diz que ele sempre acompanha a versão mais nova da Colyseus e documenta a API completa com exemplos.
 
 #### Acceptance criteria
 
@@ -16373,32 +16372,9 @@ Etapa: multijogador. Um app da Haylen usa um servidor Colyseus dedicado pelo plu
 
 - None
 
-### KB-587
-
-- **Title:** Plugin colyseus em C++ para apps C++, com a mesma API e os mesmos testes de conformidade do plugin em Lua
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 6
-- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
-- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
-
-#### Description
-
-Etapa: multijogador. Um app C++ sem Lua usa o mesmo servidor Colyseus pela parte C++ do plugin `colyseus`, com as mesmas classes e nomes do plugin em Lua (`Client`, `Room` e `Callbacks`) no estilo C++ da Haylen, sobre o WebSocket, o HTTP, o MessagePack e o WebTransport da engine, então roda em todas as plataformas do build do app, web incluída. O playground carrega só a parte Lua até o KB-286 decidir os plugins C++ no runtime web pré-compilado, e o README diz isso. As duas implementações passam nos mesmos testes de conformidade.
-
-#### Acceptance criteria
-
-- [ ] A parte C++ com a mesma API, passando nos testes do KB-588.
-- [ ] O README com o exemplo em C++.
-
-#### Attachments
-
-- None
-
 ### KB-588
 
-- **Title:** Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, uma suíte para Lua e C++, todas as plataformas e o sample
+- **Title:** Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample
 - **Status:** todo
 - **Type:** test
 - **Priority:** high
@@ -16408,11 +16384,11 @@ Etapa: multijogador. Um app C++ sem Lua usa o mesmo servidor Colyseus pela parte
 
 #### Description
 
-Etapa: multijogador. O repositório de plugins sobe um servidor Colyseus real, fixado na versão mais nova, com salas de teste que exercitam cada mensagem, cada tipo e coleção do estado, a reconexão, a autenticação e os erros. A mesma suíte roda o plugin em Lua e em C++ no desktop, no emulador Android, no simulador iOS, no navegador sem janela e no playground. Cada nova versão da Colyseus entra no plugin assim que sai, com a suíte passando. O sample do plugin é um jogo pequeno com o código do servidor ao lado e roda em todas as plataformas.
+Etapa: multijogador. O repositório de plugins sobe um servidor Colyseus real, fixado na versão mais nova, com salas de teste que exercitam cada mensagem, cada tipo e coleção do estado, a reconexão, a autenticação e os erros. A suíte roda o plugin no desktop, no emulador Android, no simulador iOS, no navegador sem janela e no playground. Cada nova versão da Colyseus entra no plugin assim que sai, com a suíte passando. O sample do plugin é um jogo pequeno com o código do servidor ao lado e roda em todas as plataformas.
 
 #### Acceptance criteria
 
-- [ ] A suíte passa nas duas implementações em todas as plataformas.
+- [ ] A suíte passa em todas as plataformas e no playground.
 - [ ] O sample com o servidor, rodando entre desktop, celular e web na mesma sala.
 
 #### Attachments
@@ -16543,6 +16519,33 @@ Motivo da retirada: o dono decidiu que o JSON da engine continua sendo o nlohman
 
 - [ ] A tabela com o tempo de leitura do JSON de cada formato em pelo menos um aparelho modesto.
 - [ ] Uma recomendação ao dono, se o JSON pesar.
+
+#### Attachments
+
+- None
+
+### KB-587
+
+- **Title:** Plugin colyseus em C++ para apps C++, com a mesma API e os mesmos testes de conformidade do plugin em Lua
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Closed as:** canceled
+- **Archived:** 2026-12-08
+- **Depends on:** [KB-581 · Arquitetura da rede em camadas](#kb-581)
+- **Parent:** [KB-564 · Camada de multijogador](#kb-564)
+
+#### Description
+
+Etapa: multijogador. Um app C++ sem Lua usa o mesmo servidor Colyseus pela parte C++ do plugin `colyseus`, com as mesmas classes e nomes do plugin em Lua (`Client`, `Room` e `Callbacks`) no estilo C++ da Haylen, sobre o WebSocket, o HTTP, o MessagePack e o WebTransport da engine, então roda em todas as plataformas do build do app, web incluída. O playground carrega só a parte Lua até o KB-286 decidir os plugins C++ no runtime web pré-compilado, e o README diz isso. As duas implementações passam nos mesmos testes de conformidade.
+
+Motivo da retirada: o dono decidiu que o plugin da Colyseus é só em Lua, porque a versão em C++ não muda o desempenho, que os blocos gerais da engine em C++ do KB-585 já cuidam, e a prioridade é Lua.
+
+#### Acceptance criteria
+
+- [ ] A parte C++ com a mesma API, passando nos testes do KB-588.
+- [ ] O README com o exemplo em C++.
 
 #### Attachments
 
