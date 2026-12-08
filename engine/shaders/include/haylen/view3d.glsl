@@ -42,6 +42,16 @@ float haylen_fragment_distance(vec4 position, vec4 numbers) {
     return numbers.x + numbers.y / position.w;
 }
 
+// The texel of an image of `rows` rows counted from the top of the image where the rows of the framebuffer run from the bottom, as on OpenGL, and the texel itself elsewhere, which also turns a texel counted from the top back. So the pixels that an effect picks and the noise that it spreads fall on the same places of the image on every graphics API.
+ivec2 haylen_view_flip_texel(ivec2 texel, float rows, vec4 size) {
+    return size.z > 0.5 ? ivec2(texel.x, int(rows) - 1 - texel.y) : texel;
+}
+
+// The point of an image of `rows` rows, such as `gl_FragCoord`, counted from the top of the image where the rows of the framebuffer run from the bottom, and the point itself elsewhere.
+vec2 haylen_view_flip_point(vec2 point, float rows, vec4 size) {
+    return size.z > 0.5 ? vec2(point.x, rows - point.y) : point;
+}
+
 // The point in the space of the camera that a pixel shows at a depth of the depth image, with the camera looking along negative z.
 vec3 haylen_view_position(vec2 pixel, float depth, vec4 size, vec4 projection, vec4 offsets, vec4 numbers) {
     float z = -haylen_view_distance(depth, size, offsets, numbers);

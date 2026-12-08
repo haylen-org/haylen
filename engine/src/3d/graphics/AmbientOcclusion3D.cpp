@@ -195,7 +195,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     const Options& options = current.options;
     const std::array<float, 16>& view = surfaces.viewMatrix.values;
     const bool turns = horizons && surfaces.motion.isValid();
-    const std::array<float, 3> place = TilePlace3D::locate(surfaces.tile, surfaces.height, surfaces.reconstruction.size[2] > 0.5F, 2);
+    const std::array<float, 3> place = TilePlace3D::locate(surfaces.tile, 2);
     const ViewTile3D& tile = surfaces.tile;
     const float quarter = 0.25F * static_cast<float>(std::max(tile.width, tile.height));
     const float horizonReach = tile.reach > 0 ? std::min(quarter, static_cast<float>(tile.reach)) : quarter;

@@ -89,7 +89,7 @@ void main() {
         n = -n;
     }
 
-    float start = pixel_noise(gl_FragCoord.xy + noise.yz, noise.x);
+    float start = pixel_noise(haylen_view_flip_point(gl_FragCoord.xy, view_size.y, view_size) + noise.yz, noise.x);
     vec4 shares = vec4(1.0);
     int count = int(settings.z + 0.5);
     for (int index = 0; index < 3; ++index) {

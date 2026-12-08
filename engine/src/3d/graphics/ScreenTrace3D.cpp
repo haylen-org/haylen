@@ -56,7 +56,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     const math::Mat4 reproject = surfaces.previousProjection * surfaces.previousViewMatrix * surfaces.viewMatrix.getInverse();
     const std::array<float, 16>& columns = reproject.values;
     const bool turns = surfaces.motion.isValid();
-    const std::array<float, 3> place = TilePlace3D::locate(surfaces.tile, surfaces.height, surfaces.reconstruction.size[2] > 0.5F, 2);
+    const std::array<float, 3> place = TilePlace3D::locate(surfaces.tile, 2);
     const Block block{
         .reconstruction = surfaces.reconstruction,
         .viewX = {view[0], view[4], view[8], 0.0F},

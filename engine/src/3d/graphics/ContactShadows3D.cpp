@@ -157,7 +157,7 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     const bool gathers = current.gathers() && surfaces.motion.isValid();
     const std::array<float, 16>& view = surfaces.viewMatrix.values;
     const std::size_t count = std::min<std::size_t>(surfaces.contactLights.size(), 3);
-    const std::array<float, 3> tilePlace = TilePlace3D::locate(surfaces.tile, surfaces.height, surfaces.reconstruction.size[2] > 0.5F, 1);
+    const std::array<float, 3> tilePlace = TilePlace3D::locate(surfaces.tile, 1);
     State::Block block{
         .reconstruction = surfaces.reconstruction,
         .viewX = {view[0], view[4], view[8], 0.0F},
