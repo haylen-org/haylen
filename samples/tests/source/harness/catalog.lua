@@ -10,6 +10,7 @@ catalog.sections = {
     {title = 'Gameplay', folders = {'algorithms', 'audio', 'components', 'events', 'input', 'navigation', 'physics', 'physics-3d', 'procedural', 'tiled', 'tween'}},
     {title = 'Interface', folders = {'interface', 'accessibility', 'orientation', 'safe-area'}},
     {title = 'System', folders = {'delivery', 'development', 'files', 'localization', 'native', 'network', 'platform', 'plugins', 'preferences', 'varn'}},
+    {title = 'Stress', folders = {'stress'}},
 }
 
 catalog.categories = {}

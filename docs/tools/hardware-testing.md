@@ -12,7 +12,7 @@ Every place runs the same suites:
 - The GPU tests, the conformance suite and the reference scenes of the 2D renderer on each graphics API: `haylen test --gpu`, or one API with `--graphics-api <name>`.
 - The test project in its run-all mode, which runs every test of `samples/tests` for two seconds each and ends with the line "Ran N tests, and none failed.". The launch argument `--run-all` starts it in a window without a person and quits at the end with the status 1 when a test failed, such as `haylen --dev samples/tests --graphics-api openGl -- --run-all` with the desktop player.
 - The benchmarks on each API: `haylen engine bench --gpu`, described in [Benchmarks](benchmarks.md).
-- The stress samples in `samples/stress`, whose readout shows the API and the GPU time.
+- The tests of the category Stress of the test project, `STR-001` to `STR-004`, whose readout shows the API and the GPU time. The launch arguments `--test <code>` open one of them, such as `haylen --dev samples/tests -- --test STR-001` with the desktop player.
 
 Two variables change which GPU a device takes:
 
@@ -240,12 +240,12 @@ These machines and devices ran the whole battery on real GPUs, beyond what conti
 | Device Farm, Google Pixel 9, Android 16 | ARM Mali-G715 | The same as the Galaxy S25. |
 | Device Farm, Google Pixel 10, Android 17 | Imagination PowerVR D-Series DXT-48 | The GPU tests on Vulkan and OpenGL ES, the system keyboard of a field and the back key. |
 | Device Farm, Xiaomi Redmi Note 13, Android 15 | ARM Mali-G57 MC2 | The same as the Pixel 10. |
-| Azure `Standard_NG8ads_V620_v1`, Ubuntu 24.04 | AMD Radeon PRO V620, Mesa RADV 25.2 and the AMD driver 25.10 | The GPU tests on Vulkan on RADV and on the AMD driver with the validation layers, and on OpenGL through EGL without a display. The benchmarks and the stress tours on both APIs. |
-| Azure `Standard_NG8ads_V620_v1`, Windows Server 2025 | AMD Radeon PRO V620, AMD driver 25.1 | The GPU tests on Direct3D 12, Direct3D 11, Vulkan and OpenGL. The benchmarks and the stress tours in a window on the four APIs. |
+| Azure `Standard_NG8ads_V620_v1`, Ubuntu 24.04 | AMD Radeon PRO V620, Mesa RADV 25.2 and the AMD driver 25.10 | The GPU tests on Vulkan on RADV and on the AMD driver with the validation layers, and on OpenGL through EGL without a display. The benchmarks and the tours of the Stress tests on both APIs. |
+| Azure `Standard_NG8ads_V620_v1`, Windows Server 2025 | AMD Radeon PRO V620, AMD driver 25.1 | The GPU tests on Direct3D 12, Direct3D 11, Vulkan and OpenGL. The benchmarks and the tours of the Stress tests in a window on the four APIs. |
 
-The stress samples show how much each phone carries on Vulkan, as frames per second and the mean time of a frame:
+The Stress tests show how much each phone carries on Vulkan, as frames per second and the mean time of a frame, each with the load it opens with:
 
-| Device | Many Sprites, 20,000 fish | Many Bodies, 3,000 toys at rest | Busy Interface, 12 live cards |
+| Device | Many sprites (`STR-001`), 20,000 fish | Many bodies (`STR-002`), 3,000 toys at rest | Busy interface (`STR-004`), 12 live cards |
 | --- | --- | --- | --- |
 | Samsung Galaxy S25 | 120, 7.7 ms | 120, 5.0 ms | 100, 9.9 ms |
 | Google Pixel 9 | 35, 28.7 ms | 60, 15.3 ms | 60, 16.0 ms |

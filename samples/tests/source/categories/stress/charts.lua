@@ -1,4 +1,4 @@
--- The charts of the dashboard, drawn with "haylen.graphics2d" in the spaces the GUI leaves open for them: a line chart of the moves of the cranes, bars of the berths and a ring of the share of every crane. Each chart sits on a rounded panel in the colors of the cards of the theme.
+-- The charts of the dashboard of the test "Busy interface", drawn with "haylen.graphics2d" in the spaces the GUI leaves open for them: a line chart of the moves of the cranes, bars of the berths and a ring of the share of every crane. Each chart sits on a rounded panel in the colors of the cards of the theme.
 local graphics2d = require('haylen.graphics2d')
 local m = require('haylen.math')
 
@@ -90,14 +90,18 @@ function Charts.barChart(rect, values, tones, names)
     end
 end
 
--- A ring of the shares of `values`, with the total in its middle.
+-- A ring of the shares of `values` with the total and its caption, in its middle when the ring is large and beside it in a panel that is wide and low.
 function Charts.ringChart(rect, values, total, caption)
     local x, y, width, height = inner(rect)
     local radius = math.min(width, height) / 2 - 12
     if radius <= 8 then
         return
     end
+    local beside = radius < 60 and width > height * 1.6
     local centerX, centerY = x + width / 2, y + height / 2
+    if beside then
+        centerX = x + width / 2 - radius - 12
+    end
     local sum = 0
     for _, value in ipairs(values) do
         sum = sum + value
@@ -111,6 +115,11 @@ function Charts.ringChart(rect, values, total, caption)
             graphics2d.drawArc(centerX, centerY, radius - thickness / 2, thickness, angle + 0.01, angle + sweep - 0.01, Charts.palette[(index - 1) % #Charts.palette + 1], {layer = 2})
             angle = angle + sweep
         end
+    end
+    if beside then
+        graphics2d.drawText(nil, total, centerX + radius + 24, centerY - 4, {size = 30, color = '#FFE6ECF2', anchor = {0, 1}, layer = 2})
+        label(caption, centerX + radius + 24, centerY + 4, {0, 0})
+        return
     end
     graphics2d.drawText(nil, total, centerX, centerY - 6, {size = 30, color = '#FFE6ECF2', anchor = {0.5, 0.5}, layer = 2})
     label(caption, centerX, centerY + 18, {0.5, 0})

@@ -1,4 +1,4 @@
--- The school of fish. Every fish swims after its own point on an ellipse around the bait, and the ellipses of the two halves of the school turn opposite ways, so the school swirls as a cross. A fish beats its tail faster the farther it is from its point. The simulation runs in plain Lua arrays, the simulation mode decides how many fish move each frame, and the hand-over mode decides how the sprites reach the renderer.
+-- The school of fish of the test "Many sprites". Every fish swims after its own point on an ellipse around the bait, and the ellipses of the two halves of the school turn opposite ways, so the school swirls as a cross. A fish beats its tail faster the farther it is from its point. The simulation runs in plain Lua arrays, the simulation mode decides how many fish move each frame, and the hand-over mode decides how the sprites reach the renderer.
 local collections = require('haylen.collections')
 local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')

@@ -1,4 +1,4 @@
--- The terrain of the world, made from its seed alone: a height and a moisture field of fractal noise pick the terrain of every tile, the slope of the height shades it, and the trees, bushes and rocks that a Poisson scatter places grow where their terrain allows. The same seed always makes the same world, so a chunk built again matches the one that unloaded.
+-- The terrain of the world of the test "Streamed map", made from its seed alone: a height and a moisture field of fractal noise pick the terrain of every tile, the slope of the height shades it, and the trees, bushes and rocks that a Poisson scatter places grow where their terrain allows. The same seed always makes the same world, so a chunk built again matches the one that unloaded.
 local jobs = require('haylen.jobs')
 local m = require('haylen.math')
 

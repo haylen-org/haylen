@@ -1,4 +1,4 @@
--- The made-up container port the dashboard watches: live metrics, vessels, containers, berths and an event feed, all simulated in plain Lua from one random generator.
+-- The made-up container port that the dashboard of the test "Busy interface" watches: live metrics, vessels, containers, berths and an event feed, all simulated in plain Lua from one random generator.
 local jobs = require('haylen.jobs')
 local m = require('haylen.math')
 

@@ -1,4 +1,4 @@
--- The toy bin: a wooden box that three chutes pour toy blocks, balls, gems and pills into, every toy a Box2D body. The bodies reach the screen through one sprite batch: one "readTransforms" call copies every position into a float buffer and one "writeFields" call moves the sprites, so no Lua runs per body while the bin draws.
+-- The toy bin of the test "Many bodies": a wooden box that three chutes pour toy blocks, balls, gems and pills into, every toy a Box2D body. The bodies reach the screen through one sprite batch: one "readTransforms" call copies every position into a float buffer and one "writeFields" call moves the sprites, so no Lua runs per body while the bin draws.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local physics2d = require('haylen.physics2d')
@@ -36,10 +36,11 @@ ToyBin.kinds = {
 ToyBin.cell = 144
 ToyBin.gutter = 8
 
-function ToyBin.new(texture, random)
+-- Makes the bin of the toys of `texture`, whose world ends with `owner`.
+function ToyBin.new(owner, texture, random)
     local self = setmetatable({}, ToyBin)
     self.random = random
-    self.world = physics2d.newWorld({interpolate = true})
+    self.world = physics2d.newWorld({owner = owner, interpolate = true})
     self.bodies = {}
     self.pending = 0
     self.shake = 0

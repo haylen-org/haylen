@@ -187,6 +187,7 @@ function runner.finish()
     end
     runner.disconnect()
     window.setKeepScreenOn(runner.screenKeptOn)
+    log.info(string.format('The run took %d frames.', haylen.frameIndex()))
     if #codes == 0 then
         log.info(string.format('Ran %d tests, and none failed.', #runner.queue))
     else

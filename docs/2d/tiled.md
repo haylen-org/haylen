@@ -402,7 +402,7 @@ scene.push({
 })
 ```
 
-The stress sample `samples/stress/streamed-map` streams the chunks of one infinite map the same way. It uses the tile layers of `graphics2d.newTileLayer`, and the decorations that `procedural2d.scatterAsync` places off the frame thread.
+The test Streamed map (`STR-003`) of the test project streams the chunks of one map of 16,384 by 16,384 tiles the same way, made from a seed instead of read from files. For each chunk, `procedural2d.scatterAsync` places the trees and rocks off the frame thread, a job of `haylen.jobs` makes the sprite fields of its 4,096 tiles within a time budget of each frame, and `batch:bake()` turns them into static batches that `graphics2d.drawStatic` draws. On an Apple M5 Pro, the Release desktop player draws about 400 chunks with a million tiles and 47,000 trees and rocks in an average frame of 3.8 milliseconds, at the 120 frames per second of the display, as [the numbers of the stress tests](../../samples/tests/README.md#numbers-of-the-stress-tests) show with how they were measured.
 
 ## The Tiny Island map
 

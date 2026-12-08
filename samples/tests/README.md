@@ -119,6 +119,101 @@ The particle pieces of `content/particles/library/textures/` are painted for the
 
 The effects load the atlas with the `linear` filter, because the art is painted in high definition and the screen scales it, and the pixel art with the `nearest` filter.
 
+## Art of the stress tests
+
+The pictures of the Stress tests in `content/stress/` are painted for the project with the `codex` command line and its `$imagegen` skill in the style of [Tiny Island](../games/tiny-island/README.md#art), then cut and scaled into place. They load with the `linear` filter, because they are painted in high definition and the screen scales them, and the atlases of the fish and of the toys with mipmaps, because the pond and the bin show them at a fraction of their size. Every prompt carries the key words of this guide.
+
+| Part | Rule |
+| --- | --- |
+| Look | Polished casual fantasy in high definition, chunky cute shapes and simple bold forms that read at a small size: the fish and the lily pads seen from straight above, the toys straight from the side, the map flat from above with decorations in a slight three-quarter top-down view standing on their base, and the dashboard a dense dark console of flat surfaces with rounded corners, thin borders and color only where a value needs attention. |
+| Outline | A bold clean outline of even thickness in very dark navy `#1E1B33` around every fish, pad, blossom, toy, plank, chute and decoration and around the logo. The floor and the light of the pond, the wallpaper and the tiles of the map have none, so tiles join seamlessly. |
+| Shading | Soft cel shading with two tones per material and one soft highlight, glossy on the toys, light from the top left, clean flat areas without noise or texture. On the map, the slope of the height brightens the tiles that face the light and darkens the others, and deep water is darker. |
+| Pond | `content/stress/pond/pond.png`: in its top row 18 cells of 128 by 80 pixels, three species of six frames each, facing right, whose rear body and tail swing through one swim cycle, each species cut with one box so its head keeps its place, drawn at 26 by 16 design units, and below them the lily pad of 256 pixels at `0, 84` and the blossom of 128 at `260, 84`. Water `#1A5961` with sand patches `#20666C` and hollows `#155058`, pebbles from `#245E63` to `#4D8C83` with highlights `#8CC3B5`, weeds `#2F8A63`, ember fish `#F26B3A` with cream spots `#FFF1D6` and peach fins `#FFB38A`, silver fish `#8FA6BC` with a slate stripe `#4F6A85`, jade fish `#26B39A` with golden fins and stripe `#F2C14E`, pads `#4FA34A` with veins `#3B8337` and gloss `#9AD982`, and blossoms `#F7B8CF` and `#FFE3EE` around a golden heart `#F2C14E`. The floor `pond-floor.png` and the white light `caustics.png`, whose brightness is its alpha, are seamless tiles of 512 pixels that parallax layers repeat at 256, 320 and 460 units. |
+| Playroom | `content/stress/playroom/playroom.png`: four rows of toys in four colors, blocks, balls, gems that stand on a corner and pills, each of 128 pixels, or 128 by 64 for the pills, in cells 144 pixels apart, cut to its outline so the art fills its body, the plank of 192 pixels at `8, 584` with borders of 40, which a nine-slice tiles over the bin, and the chute of 400 by 329 at `208, 584`, whose neck is 0.35 of its width. Red `#E8553F`, blue `#3D7FD9`, yellow `#F2B630` and green `#4DB36B`, each with a light and a dark shade, with cream `#FFF6E8` faces and bands, wood `#C9884A` with grain `#9B5F2C` and nails `#7C4A22`, and the plum wallpaper `wallpaper.png` of stripes `#3B2E5A` and `#43356A` with stars `#6A58A0`, a seamless tile of 512 pixels. |
+| Terrain | `content/stress/terrain/terrain.png` of 1152 by 208 pixels: eight terrains of two variants in the top row, cells of 72 pixels holding a tile of 64 whose plain base color fills the outer band and the gutter of 4 pixels around it, so tiles join and turn in quarter turns without seams and linear filtering never mixes neighbors, drawn at 32 world units, and the decorations, pine, tree, palm, bush, boulder, flowers, snowy pine and reeds, in cells of 80 by 112 pixels every 96 from the top of 88, standing on a line 5 pixels above the bottom of their cell. Deep water `#1E4C86`, water `#2C77B5`, sand `#E6CF95`, grass `#69B04F`, meadow `#A8BC58`, forest `#3E8743`, rock `#8A8781` and snow `#EEF2F6`, each with a lighter and a darker shade for its marks, trees `#2F7A45` to `#5BAE5E` on trunks `#7A5232`, palms `#4BA15A` on `#9C7046`, boulders `#8F8B84` and flowers in gold, coral, cream and lilac. |
+| Dashboard | `content/stress/dashboard/logo.png` of 128 pixels: a chunky cute harbor crane in white and warm yellow `#FFC93C` lifting an orange container over a short dock, on a royal blue `#2F86F6` rounded tile. The icons `icon-moves.svg`, `icon-berths.svg` and `icon-share.svg` are line icons of 24 units in `currentColor` that the charts tint with the accent, and the panels of the charts are rounded shapes of `graphics2d.drawShape` in the card color `#1B2430` with a border of 2 units in `#2A3646`. Panels `#141B25`, text `#E6ECF2` and `#8A9AAD`, accent blue `#3C9BE0`, success green `#35B37E`, warning amber `#E8A93A`, danger red `#E5534B`, and a chart palette of blue, green, amber, red, lilac `#A87FE0`, teal `#4FC9C4`, orange `#F07E4C` and steel `#9BB4CC`. |
+
+## Numbers of the stress tests
+
+The numbers of the fish, the toys and the map come from the Release desktop player that `haylen engine build --config Release` builds, on an Apple M5 Pro with macOS and Metal, in a window of 1600 by 900 points, 3200 by 1800 pixels on its display, in a copy of the project whose `haylen.json` sets `window.vsync` to `false`. A small driver in that copy opens each test with `--test <code>`, sets each load through the methods of the test, lets it settle and then samples 3 seconds: 2 seconds of settling for the fish, 8 for the toys once the chutes poured them and 14 for the pile at rest, and 3 for the map. The average frame and the one percent low, the average of the slowest 1 percent of the frames, come from `debug.frame().milliseconds`, the time the engine spends on a frame, the GPU time from `debug.frame().gpuMilliseconds`, and the frames per second are the frames counted in the 3 seconds, which never pass the 120 Hz of the display. The time of a profiler scope and the physics step are their averages over the 3 seconds. Each test ran three times, and every row is the run with the median average frame. Builds ran on the machine at the same time, with a load average from 5 to 14, so the frame thread did not always get the fastest cores, and the three runs of a row usually differ by a fifth to a half.
+
+### Many sprites
+
+| Fish | Simulation | Hand-over | Average frame | One percent low | Frames per second | GPU time | Lua simulation | Hand-over time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 10,000 | Every frame | Buffer | 2.70 ms | 3.50 ms | 116 | 2.91 ms | 2.17 ms | 0.07 ms |
+| 20,000 | Every frame | Buffer | 4.24 ms | 5.45 ms | 120 | 3.72 ms | 3.63 ms | 0.12 ms |
+| 50,000 | Every frame | Buffer | 10.29 ms | 12.61 ms | 83 | 5.30 ms | 9.30 ms | 0.32 ms |
+| 70,000 | Every frame | Buffer | 14.21 ms | 15.67 ms | 60 | 6.01 ms | 12.99 ms | 0.44 ms |
+| 80,000 | Every frame | Buffer | 16.36 ms | 18.35 ms | 55 | 6.26 ms | 15.03 ms | 0.52 ms |
+| 100,000 | Every frame | Buffer | 20.91 ms | 22.34 ms | 46 | 6.25 ms | 19.37 ms | 0.65 ms |
+| 150,000 | Every frame | Buffer | 36.24 ms | 44.96 ms | 28 | 7.43 ms | 33.86 ms | 1.14 ms |
+| 200,000 | Every frame | Buffer | 48.24 ms | 55.46 ms | 21 | 9.44 ms | 45.25 ms | 1.55 ms |
+| 100,000 | Staggered | Buffer | 12.90 ms | 14.31 ms | 65 | 5.84 ms | 11.24 ms | 0.75 ms |
+| 140,000 | Staggered | Buffer | 18.73 ms | 20.70 ms | 53 | 6.45 ms | 16.50 ms | 1.11 ms |
+| 160,000 | Staggered | Buffer | 23.35 ms | 24.86 ms | 43 | 7.19 ms | 20.66 ms | 1.36 ms |
+| 200,000 | Staggered | Buffer | 29.80 ms | 37.34 ms | 35 | 9.24 ms | 26.34 ms | 1.75 ms |
+| 100,000 | Every frame | Batch | 20.93 ms | 22.48 ms | 46 | 6.61 ms | 19.19 ms | 0.92 ms |
+| 100,000 | Every frame | Tables | 45.49 ms | 47.98 ms | 22 | 8.13 ms | 19.84 ms | 5.92 ms |
+| 100,000 | Frozen | Buffer | 1.03 ms | 2.01 ms | 118 | 8.59 ms | 0.00 ms | 0.00 ms |
+| 200,000 | Frozen | Buffer | 1.41 ms | 2.10 ms | 85 | 15.38 ms | 0.00 ms | 0.00 ms |
+| 300,000 | Frozen | Buffer | 2.02 ms | 5.37 ms | 68 | 22.25 ms | 0.00 ms | 0.00 ms |
+| 500,000 | Frozen | Buffer | 2.71 ms | 5.48 ms | 44 | 35.94 ms | 0.00 ms | 0.00 ms |
+
+With every fish moving every frame, the pond holds 60 frames per second up to 70,000 fish, and 80,000 run at 55. The Lua simulation is most of the frame, about 0.19 milliseconds for every thousand fish, while one `buffer:set` hands a thousand fish to the renderer in less than 0.01 milliseconds and the whole school draws in one call. The staggered simulation halves the Lua work and holds 65 frames per second with 100,000 fish. At 100,000 fish the buffer and the batch cost the same, about 20.9 milliseconds, while the tables spend about 25 milliseconds more, as `drawBatch` reads a Lua table for every sprite. With the school frozen, the frame of the engine stays under 3 milliseconds and the GPU sets the pace, about 0.07 milliseconds for every thousand fish over the whole pond, so drawing alone holds 60 frames per second up to about 300,000 fish.
+
+### Many bodies
+
+| Toys | State | Average frame | One percent low | Frames per second | Physics step | Awake bodies | Contacts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 3,000 | At rest | 0.56 ms | 0.83 ms | 120 | 0.00 ms | 0 | 9,269 |
+| 3,000 | Shaking with a blast every half second | 1.15 ms | 2.19 ms | 118 | 1.11 ms | 3,001 | 8,944 |
+| 6,000 | Shaking with a blast every half second | 1.70 ms | 3.37 ms | 120 | 1.93 ms | 6,001 | 19,630 |
+| 8,000 | Shaking with a blast every half second | 2.11 ms | 4.16 ms | 120 | 2.53 ms | 8,001 | 26,590 |
+| 10,000 | Shaking with a blast every half second | 2.17 ms | 7.96 ms | 119 | 2.68 ms | 10,001 | 34,677 |
+| 12,000 | Shaking with a blast every half second | 2.81 ms | 7.68 ms | 119 | 3.56 ms | 12,001 | 42,111 |
+| 14,000 | Shaking with a blast every half second | 2.51 ms | 10.71 ms | 119 | 3.02 ms | 14,001 | 50,770 |
+| 16,000 | Shaking with a blast every half second | 2.74 ms | 6.80 ms | 118 | 3.27 ms | 16,001 | 58,967 |
+| 18,000 | Shaking with a blast every half second | 2.88 ms | 7.03 ms | 120 | 3.52 ms | 18,001 | 67,679 |
+| 20,000 | Shaking with a blast every half second | 5.30 ms | 15.15 ms | 115 | 7.15 ms | 20,001 | 76,218 |
+| 25,000 | Shaking with a blast every half second | 40.87 ms | 114.24 ms | 24 | 15.08 ms | 24,975 | 99,207 |
+| 8,000 | A blast every three seconds | 1.70 ms | 6.16 ms | 120 | 1.96 ms | 8,001 | 26,919 |
+
+The chutes pour the toys of each load before it settles, and every load but the pile at rest shakes the bin and sets off a blast every half second, which keeps every toy awake. The bin holds about 120 frames per second with every toy awake up to 20,000 toys. At 25,000 toys two runs of three fell to about 24 frames per second with a step of 15 milliseconds, while the third held 120. A settled pile of 3,000 toys sleeps, and its physics costs nothing until something wakes it. The world steps 60 times per second, so at 120 frames per second every other frame pays a step, and the average frame can be shorter than one step. The step runs on the threads of the job system once enough bodies are awake.
+
+### Streamed map
+
+| Zoom | Build time per frame | Outlines | Tiles drawn | Trees and rocks drawn | Loaded chunks | Baked sprites | Average frame | One percent low | Frames per second | GPU time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.00 | 4 ms | Off | 16,384 | 570 | 20 | 86,350 | 0.35 ms | 3.24 ms | 120 | 2.18 ms |
+| 0.50 | 4 ms | Off | 12,288 | 383 | 29 | 125,154 | 0.34 ms | 1.46 ms | 120 | 2.19 ms |
+| 0.25 | 4 ms | Off | 24,576 | 463 | 37 | 157,774 | 0.43 ms | 4.66 ms | 119 | 2.48 ms |
+| 0.12 | 4 ms | Off | 114,688 | 5,729 | 85 | 363,968 | 0.65 ms | 5.27 ms | 120 | 2.84 ms |
+| 0.06 | 4 ms | Off | 294,912 | 15,228 | 150 | 643,694 | 1.28 ms | 6.15 ms | 120 | 3.51 ms |
+| 0.04 | 4 ms | Off | 663,552 | 30,124 | 268 | 1,147,982 | 1.99 ms | 6.39 ms | 120 | 4.07 ms |
+| 0.03 | 4 ms | Off | 1,036,288 | 47,489 | 402 | 1,718,233 | 3.81 ms | 6.15 ms | 120 | 4.40 ms |
+| 0.03 | 4 ms | On | 1,179,648 | 55,362 | 433 | 1,853,891 | 3.75 ms | 6.32 ms | 120 | 4.46 ms |
+| 0.03 | 16 ms | Off | 1,081,344 | 48,058 | 416 | 1,779,594 | 4.68 ms | 18.06 ms | 99 | 4.11 ms |
+| 0.12 | 2 ms | Off | 98,304 | 3,336 | 74 | 315,908 | 0.59 ms | 3.06 ms | 120 | 3.20 ms |
+
+The camera flies on its autopilot while the zoom steps down from 1 to 0.03, where the view holds about 400 chunks with a million tiles and 47,000 trees and rocks, out of 1.7 million baked sprites. Every zoom with a build time of 4 milliseconds per frame holds the 120 frames per second of the display: the average frame grows from 0.35 to 3.8 milliseconds as the view draws two static batches for every chunk in it, and the one percent low stays under 7 milliseconds while chunks keep building at the edges. The build time trades how soon chunks appear for the slowest frames: 16 milliseconds per frame lets the one percent low reach 18 milliseconds and the frame rate drop to 99 frames per second.
+
+### Busy interface
+
+| Cards | Items in each list | Values change | Charts | Lists scrolling | Average frame | One percent low | Frames per second | Changes per second | UI layout and drawing | Live values in Lua | Draw calls | Lua memory |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 12 | 10,000 | Never | On | No | 1.45 ms | 4.90 ms | 60 | 0 | 0.53 ms | 0.00 ms | 146 | 12.8 MB |
+| 12 | 10,000 | Every frame | On | No | 3.09 ms | 9.90 ms | 60 | 1,040 | 0.60 ms | 0.19 ms | 163 | 9.1 MB |
+| 24 | 10,000 | Every frame | On | No | 3.20 ms | 4.80 ms | 60 | 2,137 | 0.55 ms | 0.25 ms | 163 | 9.5 MB |
+| 48 | 10,000 | Every frame | On | No | 4.28 ms | 6.10 ms | 60 | 4,172 | 0.68 ms | 0.41 ms | 165 | 9.4 MB |
+| 48 | 10,000 | Ten a second | On | No | 3.13 ms | 5.50 ms | 60 | 783 | 0.55 ms | 0.08 ms | 165 | 10.7 MB |
+| 48 | 10,000 | Every frame | Off | No | 3.80 ms | 5.80 ms | 60 | 4,179 | 0.62 ms | 0.42 ms | 131 | 10.4 MB |
+| 48 | 100,000 | Every frame | On | No | 4.18 ms | 4.80 ms | 60 | 4,212 | 0.66 ms | 0.42 ms | 167 | 96.4 MB |
+| 48 | 100,000 | Every frame | On | Yes | 7.99 ms | 9.80 ms | 60 | 4,217 | 0.89 ms | 2.75 ms | 179 | 108.5 MB |
+| 12 | 100,000 | Every frame | On | Yes | 6.11 ms | 8.70 ms | 60 | 1,057 | 0.71 ms | 2.29 ms | 173 | 119.0 MB |
+
+The busy interface ran in the page that `haylen app build --target web --config Release` makes, in Chrome without a window on the same Mac, with WebGPU in a view of 1600 by 900 points at 2 pixels per point, which draws at the 60 frames per second that Chrome gives a page without a window. The column of the UI is the profiler scope `ui` of the engine, the layout and drawing of every GUI, and the column of Lua is the scope `liveValues` of the test. The driver samples each load for 3 seconds after 3 seconds of settling, and each row is the middle of three runs while builds ran on the machine. The lists that scroll jump to a random item of each list, animated, every half second. Every load holds the 60 frames per second of the page. With 48 cards whose values change every frame, the dashboard makes about 4,200 changes per second in a frame of about 4.3 milliseconds, of which the layout and drawing of the GUIs with the charts take 0.68 milliseconds and the Lua that changes the values 0.41. Without the charts the frame is about half a millisecond shorter and draws 34 fewer calls. With 100,000 items in each list, the frame stays at about 4.2 milliseconds while the lists hold still, and the lists that scroll raise it to about 8 milliseconds, mostly in the Lua of the test, as `reload` binds again only the rows in view, while the items raise the memory of Lua from about 10 to more than 100 MB.
+
 ## Codes
 
 ### Graphics
@@ -919,3 +1014,21 @@ The modules of Varn, the Lua runtime of the engine, each lesson with its code an
 | `VRN-014` | Log and platform | Leveled lines with structured fields in the log of the engine, and what Varn knows about the device. |  |
 | `VRN-015` | Processes | Commands with their output, errors and exit codes, a deadline that kills one, and the environment. | ios, tvos, web |
 | `VRN-016` | C with ffi | C declarations, calls into the C library, structs with methods, buffers, pointers and a Lua function that C calls back. | web |
+
+### Stress
+
+#### Stress (STR)
+
+How much the engine carries: tens of thousands of sprites, thousands of physics bodies, a streamed map of millions of tiles and a busy interface. The tests are in `source/categories/stress/`. The panel of each test starts with a readout that `source/categories/stress/readout.lua` refreshes four times per second: the graphics API that draws the app, the last frame, the average frame, the one percent low, which is the average of the slowest 1 percent of the frames, the frames per second, the time the GPU took for a frame where the API measures it and the draw calls of the engine, then the counts of the test. Below the readout, the controls raise and lower the load, and the keys of the hint do the same while the play area has the focus. While the automatic run plays a test, `source/categories/stress/tour.lua` takes it through every load of its panel within its 2 seconds and logs the frame numbers of each step with the code of the test, on the headless player and in a window alike. The section [Numbers of the stress tests](#numbers-of-the-stress-tests) gives what each test carries on a Mac.
+
+| Code | Test | What it shows | Unsupported on |
+| --- | --- | --- | --- |
+| `STR-001` | Many sprites | A school of tens to hundreds of thousands of animated fish, every one a sprite, drawn in one call through a float buffer, a sprite batch or one table each. |  |
+| `STR-002` | Many bodies | Thousands of toys of four shapes, every one a physics body, poured into a bin that shakes, with blasts, drawn from one sprite batch. |  |
+| `STR-003` | Streamed map | A map of 16,384 by 16,384 tiles from a seed, streamed in chunks that build in the background and bake into static batches. |  |
+| `STR-004` | Busy interface | A dense dashboard of live cards, charts, lists of up to a hundred thousand items, a table and a feed, with the changes per second and the time of the UI. |  |
+
+- `STR-001` keeps the school in plain Lua arrays, four numbers for each fish. The simulation moves every fish every frame, half of them each frame by the time of two frames, or none, and the hand-over gives the renderer the fish through one `buffer:set` of a float buffer and one `graphics2d.drawBatch`, through `batch:writeFields` of a sprite batch, or as one Lua table for each fish, the slow way, which the code card shows for each choice. The readout adds the fish, the sprites drawn and the time of the profiler scopes `swarm` and `handOver`. The pointer, a finger, the arrows or a stick lead the school.
+- `STR-002` keeps the bin as one kinematic body that a shake moves with `body:moveTo` every fixed step, so the solver shakes the pile for real. A blast is `physics2d.explode`, and a toy that a blast throws out through a gap of the lid leaves the bin. Toys raise no contact, hit or sensor events, and a settled pile falls asleep. Each frame `world:readTransforms` copies the interpolated place of every toy into a float buffer and `batch:writeFields` moves the sprites, so the pile is one draw call. The readout adds the toys, the awake bodies, the contacts, the average physics step and the toys waiting in the chutes.
+- `STR-003` builds up to eight missing chunks at once, nearest first, each in a task the test owns: `procedural2d.scatterAsync` places the decorations on a worker thread, a job of `haylen.jobs` makes the sprite fields of the 4,096 tiles and the decorations within the build time of the frame that the panel sets from 2 to 16 milliseconds, and `batch:bake()` turns them into two static batches that `graphics2d.drawStatic` draws. The test restores the job budget it found when it ends. The readout adds the loaded chunks, the chunks building and waiting, the tiles and the trees and rocks drawn, the baked sprites, the memory of Lua and the zoom.
+- `STR-004` draws its dashboard in a dense dark style of its own while the frame keeps the theme of the project. A value, a bar or a badge of a card changes through `gui:set` only when what it shows changes, and the readout counts those changes, with the rows of the berth table, as changes per second. Next to them it shows the time of the profiler scope `ui` of the engine, which holds the layout and drawing of every GUI, and the time of the scope `liveValues`, where the Lua of the test changes the values, with the items in the lists, the cells that the collections keep alive and the memory of Lua. The vessels and the containers are collections of up to 100,000 items that jobs build, and only the items in view move and bind again with `reload`.

@@ -1,4 +1,4 @@
--- The chunks of the world around the camera. Every frame it wants the chunks the camera sees and a ring around them, builds the missing ones nearest first, a few at a time, and unloads the chunks that fell far behind. A build scatters the decorations on a worker thread with "scatterAsync", makes the sprite fields in a job of "haylen.jobs" and bakes them into two static batches, one for the tiles and one for the decorations, so a loaded chunk draws with two draw calls and uploads nothing.
+-- The chunks of the world of the test "Streamed map" around the camera. Every frame it wants the chunks the camera sees and a ring around them, builds the missing ones nearest first, a few at a time, and unloads the chunks that fell far behind. A build scatters the decorations on a worker thread with "scatterAsync", makes the sprite fields in a job of "haylen.jobs" and bakes them into two static batches, one for the tiles and one for the decorations, so a loaded chunk draws with two draw calls and uploads nothing.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local jobs = require('haylen.jobs')
@@ -6,7 +6,7 @@ local m = require('haylen.math')
 local procedural2d = require('haylen.procedural2d')
 local scene = require('haylen.scene')
 
-local Terrain = require('terrain')
+local Terrain = require('categories.stress.terrain')
 
 local Chunks = {}
 Chunks.__index = Chunks

@@ -851,29 +851,29 @@ What the numbers say:
 
 ### A frame of thousands of bodies
 
-The stress sample `samples/stress/many-bodies` shows what a whole frame of a physics game costs. It holds a bin of 8000 toys of four shapes, each one a Box2D body, with 28,500 contacts. A blast every three seconds keeps them awake. One sprite batch, filled by `world:readTransforms` with interpolation, draws them under the UI of the sample. These are its readouts after the pour, with the Release engine of each platform:
+The test Many bodies (`STR-002`) of the test project shows what a whole frame of a physics game costs. For these numbers it holds a bin of 8000 toys of four shapes, each one a Box2D body, with about 27,000 contacts. A blast every three seconds keeps them awake. One sprite batch, filled by `world:readTransforms` with interpolation, draws them under the UI of the test. A small driver in a copy of the test project sets the load through the methods of the test, lets the toys settle for 8 seconds once the chutes poured them, and then samples 3 seconds, with the Release engine of each platform. The physics step is the average of `world:stats().stepMilliseconds` over those seconds, and the average frame comes from `debug.frame().milliseconds`, the time the engine spends on a frame. Each platform ran the load three times, and the table gives the middle run. The [numbers of the stress tests](../../samples/tests/README.md#numbers-of-the-stress-tests) describe the driver and give the other loads of the test.
 
 | Platform | Physics step | Average frame | Notes |
 | --- | --- | --- | --- |
-| macOS on an Apple M5 Pro, 5 performance and 10 efficiency cores | 2.68 ms on the job system | 8.32 ms, the 120 Hz of the display | The step waits for its workers, and the rest of the frame waits for the next drawable. |
-| Chrome on the same Mac, WebGPU | 4.86 ms on the one thread of the web | 6.19 ms, 60 frames per second | The web build steps on one thread, about 1.8 times the time of the native step. |
-| Android emulator on the same Mac, arm64 | 6.15 ms | 12.30 ms | The emulator runs arm code natively but draws without a window on a software GPU, so its frame rate says nothing of a device, and its step runs on the cores the emulator gives it. |
+| macOS on an Apple M5 Pro, 5 performance and 10 efficiency cores, Metal | 1.96 ms on the job system | 1.70 ms, 120 frames per second | The desktop player in a window of 1600 by 900 points with `window.vsync` off, while builds ran on the machine. The world steps 60 times per second, so every other frame pays a step, and the three runs stepped in 1.48 to 2.02 ms. |
+| Chrome on the same Mac, WebGPU | 2.13 ms on the one thread of the web | 3.47 ms, 60 frames per second | The page that `haylen app build --target web --config Release` makes, in a window of Chrome. The three runs stepped in 1.75 to 2.58 ms. |
+| Android emulator on the same Mac, arm64 | 5.34 ms | 30.86 ms, 32 frames per second | The emulator runs arm code natively but draws without a window through Vulkan on llvmpipe, a GPU in software, so its frame says nothing of a device, and its step runs on the 4 cores the emulator gives it. The three runs stepped in 4.67 to 7.64 ms. |
 
 A sample of the main thread of the macOS run, taken with `sample` over eight seconds, splits the frame like this:
 
-- The physics step takes 28 percent of the samples, mostly waiting for the tasks of Box2D on the workers.
-- Waiting for the next drawable of the display takes 23 percent.
-- The Lua update of the scene, with `readTransforms` and the batch, takes 5 percent.
-- The renderer, the UI and the submission take about 2 percent together.
+- The physics step takes 40 percent of the samples. The main thread runs tasks of the solver of Box2D itself while the workers run the others.
+- Waiting in the event loop of the system for the next frame of the display takes 36 percent.
+- The Lua update of the test takes 10 percent, of which `readTransforms` takes 6.
+- The Lua drawing of the test, the UI, the renderer and the submission take about 9 percent together.
 
-On the workers, the solver of contacts, the collision of polygons and the splitting of islands for sleeping take most of the time, all inside Box2D.
+On the workers, the tasks of the solver of contacts take most of the work, then the bodies that the step finishes and the collision of the shapes, all inside Box2D, and the workers wait for tasks most of the time.
 
 What follows from it:
 
-- The step of Box2D is the whole cost of a physics game. The engine adds about a tenth of it around the step. In that time it reads thousands of transforms in one call, fills the batch that draws them and runs the Lua of the scene.
-- The step scales over the job system up to about four threads. The web build has one thread and pays about 1.8 times the native step. So a web game keeps about half the awake bodies of its desktop version within the same frame.
-- Letting the pile sleep is still the largest saving. A settled bin of 8000 toys steps in no time once it sleeps, and the blasts of the sample keep it awake on purpose.
-- Emulators and simulators measure the CPU of the Mac, not the device. So take the budget of awake bodies of a phone or a TV from the readout of the sample on the device itself.
+- The step of Box2D is most of the cost of a physics game. Around it, the engine reads thousands of transforms in one call, fills the batch that draws them, runs the Lua of the test, lays out the UI and draws, in about half the time of the step.
+- With 8000 awake toys, the one thread of the web build steps in about 1.1 times the time of the native step on the job system, and the page holds 60 frames per second.
+- Letting the pile sleep is still the largest saving. A settled bin of 3000 toys steps in no time once it sleeps, and the blasts of the test keep it awake on purpose.
+- Emulators and simulators measure the CPU of the Mac, not the device. So take the budget of awake bodies of a phone or a TV from the readout of the test on the device itself.
 
 ## From C++
 
