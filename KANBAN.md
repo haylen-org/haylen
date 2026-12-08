@@ -4981,6 +4981,11 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 
 - [ ] O que a descrição pede está implementado, exportado para Lua quando é API, testado e documentado, sem nada silenciado nem mascarado.
 
+#### Progress
+
+- A foto do estado fica só na memória e nenhuma API recebe bytes de fora, porque a biblioteca de física confia nos bytes do próprio formato. Os jogadores trocam comandos e o hash do estado, e o estado portátil para salvar e para a rede é o KB-563.
+- A física passa a ser determinística entre plataformas: o mesmo cenário chega ao mesmo hash no Linux, macOS, Windows, web e Android, com um teste de hash fixo em todas elas e o custo medido no benchmark.
+
 #### Attachments
 
 - None
