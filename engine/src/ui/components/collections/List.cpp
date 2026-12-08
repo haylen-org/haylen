@@ -93,7 +93,7 @@ void List::render(Context& context, const math::Rect& bounds) {
 // The paint holds the rows the list shows, and a disabled row fades as the items of a disabled node do.
 void List::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     for (const std::size_t index : shown.getRows()) {
         const ChoiceItem& item = items[index];
@@ -111,7 +111,7 @@ void List::paint(PaintContext& paintContext, Painter& painter) {
 
 void List::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     for (const std::size_t index : shown.getRows()) {
         const math::Rect area{bounds.x, bounds.y + height * static_cast<float>(index), bounds.width, height};

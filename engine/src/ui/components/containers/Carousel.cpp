@@ -261,7 +261,7 @@ void Carousel::paintHighlight(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const math::Rect area = getPageArea(context, bounds);
     const float radius = context.getMetric(Theme::Metric::ControlHeight) * 0.4F;
     for (const int direction : {-1, 1}) {

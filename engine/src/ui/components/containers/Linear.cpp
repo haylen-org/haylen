@@ -331,14 +331,18 @@ void Linear::arrangeLines(LayoutContext& layout, const math::Rect& inner) {
     }
 }
 
-// A container that clips its children, such as a panel, cuts them at its edges, so content taller than the container never draws over what lies around it, and a row whose lines overflow it cuts them a little past its edges, so the focus rings of the children still show.
-void Linear::render(Context& context, const math::Rect& bounds) {
+// A container that clips its children, such as a panel, cuts them at the edges of its box, padding included, so content taller than the container never draws over what lies around it, and a row whose lines overflow it cuts them a little past those edges, so the focus rings of the children still show.
+void Linear::render(Context& context, const math::Rect&) {
+    drawClipped(context, getBounds());
+}
+
+void Linear::drawClipped(Context& context, const math::Rect& clip) {
     const bool clipped = clipsChildren() || overflowing;
     if (clipsChildren()) {
-        context.pushClip(bounds);
+        context.pushClip(clip);
     } else if (overflowing) {
         const float reach = context.getMetric(Theme::Metric::FocusGap) + context.getMetric(Theme::Metric::FocusWidth);
-        context.pushClip(bounds.expanded(reach));
+        context.pushClip(clip.expanded(reach));
     }
 
     drawChildren(context);

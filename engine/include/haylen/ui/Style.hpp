@@ -32,7 +32,10 @@ class Style final {
     // Reads a style from an object with `colors`, `metrics`, `fonts`, `surfaces` and `sounds` at the path of the property that holds it, such as `button.style`, which starts its errors.
     [[nodiscard]] static Style fromJson(const core::Json& value, std::string_view path);
 
-    // The table the style was read from, which reads back into the same style.
+    // Makes the roles of the text of a node, which give every font role of the nodes inside it the values the font sets and the color role `text` the color, as the text of nested elements takes the values of the element around it.
+    [[nodiscard]] static Style forText(const std::optional<math::Color>& color, const Font& font);
+
+    // The table the style was read from, which reads back into the same style, and null for the roles of the text of a node.
     [[nodiscard]] const core::Json& getDefinition() const noexcept {
         return definition;
     }

@@ -37,7 +37,7 @@ void StatusIndicator::render(Context&, const math::Rect&) {}
 
 void StatusIndicator::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float dot = getDotSize(context);
     const math::Rect marker = context.mirror({bounds.x, bounds.getCenter().y - dot * 0.5F, dot, dot}, bounds);
     Surfaces::fill(painter, marker, context.getColor(Widgets::getToneColors(tone).fill), dot * 0.5F);

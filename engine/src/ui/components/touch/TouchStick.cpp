@@ -35,7 +35,7 @@ math::Vec2 TouchStick::measureContent(LayoutContext&, const Constraints&) {
 void TouchStick::render(Context& context, const math::Rect& bounds) {
     // A finger that lands on an enabled stick belongs to the touch controls, also while the stick hides for a mouse, since the finger shows it.
     if (getCommon().enabled) {
-        context.addTouchControl(bounds);
+        context.addTouchControl(getBounds());
     }
 
     if (touchOnly && context.getInput().getLastDevice() != input::InputDevice::Touch) {
@@ -44,7 +44,7 @@ void TouchStick::render(Context& context, const math::Rect& bounds) {
         return;
     }
 
-    context.blockPointer(bounds);
+    context.blockPointer(getBounds());
 
     // A disabled stick rests at the center and waits for a new press once it is enabled again.
     if (!getCommon().enabled) {
@@ -66,7 +66,7 @@ void TouchStick::render(Context& context, const math::Rect& bounds) {
 
     context.setStick(action, value);
 
-    const math::Vec2 drawOffset = bounds.getMin() - getLayoutBounds().getMin();
+    const math::Vec2 drawOffset = getBounds().getMin() - getLayoutBounds().getMin();
     const float knob = radius * kKnobScale;
     const math::Vec2 knobCenter = center + value.clampedLength(1.0F) * (radius - knob);
     show({.center = center - drawOffset, .knob = knobCenter - drawOffset, .pressed = pointer.has_value(), .showing = true});

@@ -42,6 +42,7 @@ class Checkbox final : public Component {
     void render(Context& context, const math::Rect& bounds) override;
     void paint(PaintContext& paintContext, Painter& painter) override;
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
 
   private:
     TextValue text;

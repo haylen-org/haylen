@@ -25,8 +25,8 @@ math::Vec2 TextArea::measureContent(LayoutContext& layout, const Constraints& co
     return size;
 }
 
-void TextArea::render(Context& context, const math::Rect& bounds) {
-    drawEntry(context, bounds, 0.0F, 0.0F, &scrolling);
+void TextArea::render(Context& context, const math::Rect&) {
+    drawEntry(context, 0.0F, 0.0F, &scrolling);
 }
 
 // The scroll bar follows the pointer, so it paints as the highlight, which the field places over its text.

@@ -36,8 +36,8 @@ math::Vec2 ImageButton::measureContent(LayoutContext& layout, const Constraints&
     return size;
 }
 
-void ImageButton::render(Context& context, const math::Rect& bounds) {
-    const Widgets::Interaction state = Widgets::interact(context, bounds, context.getMetric(Theme::Metric::ControlRadius));
+void ImageButton::render(Context& context, const math::Rect&) {
+    const Widgets::Interaction state = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius));
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
@@ -64,7 +64,7 @@ void ImageButton::paintHighlight(PaintContext& paintContext, Painter& painter) {
     painter.drawImage(context.getImage(path, area.getSize()), area, shade);
 
     if (const std::string_view shown = context.getText(text); !shown.empty()) {
-        Typography::drawAligned(painter, context, Theme::Font::Button, area, context.getColor(Theme::Color::OnAccent), shown, Alignment::Center);
+        Typography::drawAligned(painter, context, Theme::Font::Button, paintContext.getContent().translated({0.0F, pressed}), context.getColor(Theme::Color::OnAccent), shown, Alignment::Center);
     }
 }
 

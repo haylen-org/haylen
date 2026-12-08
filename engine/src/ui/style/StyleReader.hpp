@@ -1,0 +1,68 @@
+#pragma once
+
+#include <array>
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/Json.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+
+namespace haylen::ui {
+
+// Reads the tables of styles into their typed values once, so a node that paints reads plain members. Every error names the property that holds the style and the key inside it, with the messages of `PropertyReader`.
+class StyleReader final {
+  public:
+    // Reads a style table at the path of the property that holds it, such as `button.style`.
+    static void read(const core::Json& value, std::string_view path, ComponentStyle& style);
+
+    // Reads a color: a color such as `#FF2E7D32`, `#F80` or `oklch(0.7 0.15 250)`, a table `{r, g, b, a}` from 0 to 1, or the name of a theme color role.
+    [[nodiscard]] static std::optional<Style::Color> readColor(const core::Json& value);
+
+    // The keys of a style table that hold values, in the order the docs list them.
+    static constexpr std::array<std::string_view, 23> kValueKeys{
+        "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint",
+    };
+
+    // The keys of the top of a style table that set the theme roles of the node and of the nodes inside it.
+    static constexpr std::array<std::string_view, 5> kRoleKeys{"colors", "metrics", "fonts", "surfaces", "sounds"};
+
+  private:
+    static constexpr std::string_view kColorProblem = "must be a color such as \"#FF2E7D32\", \"oklch(0.7 0.15 250)\" or {r = 1, g = 0.5, b = 0, a = 1}, or a theme color such as \"accent\"";
+
+    // Reads the values and the blocks of a part, or of the node when the style is given, whose other keys are parts.
+    static void readPart(const core::Json& table, const std::string& path, PartStyle& part, ComponentStyle* style);
+    static void readValues(PropertyReader& reader, StyleBlock& block);
+    static void readBox(PropertyReader& reader, BoxStyle& box);
+    static void readText(PropertyReader& reader, TextStyle& text);
+    static void readEffects(PropertyReader& reader, Effects& effects);
+
+    [[nodiscard]] static bool isValueKey(std::string_view key) noexcept;
+    [[nodiscard]] static bool isRoleKey(std::string_view key) noexcept;
+    [[nodiscard]] static Style::Color requireColor(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static std::optional<math::Color> parseColorText(std::string_view text) noexcept;
+    [[nodiscard]] static std::optional<math::Color> parseOklch(std::string_view text) noexcept;
+    [[nodiscard]] static std::vector<Paint> readPaints(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Paint readPaint(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Paint::Gradient readGradient(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static math::Vec2 readPair(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view what);
+    static void readBorder(const PropertyReader& reader, std::string_view key, const core::Json& value, BoxStyle::Border& border);
+    [[nodiscard]] static BorderSide readSide(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Corners readCorners(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Corners::Corner readCorner(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static std::optional<float> readRadius(const core::Json& value, bool& percent) noexcept;
+    static void readCornerShape(PropertyReader& reader, BoxStyle& box);
+    [[nodiscard]] static std::vector<Shadow> readShadows(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static BoxStyle::Outline readOutline(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Edges readEdges(const PropertyReader& reader, std::string_view key, const core::Json& value, bool negative);
+    [[nodiscard]] static float readEdge(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view side, std::string_view axis, std::string_view problem, float minimum);
+    [[nodiscard]] static float readNumber(const PropertyReader& reader, std::string_view key, const core::Json& value, std::string_view problem, float minimum);
+    [[nodiscard]] static graphics2d::Box2D::BorderStyle readBorderStyle(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    static void requireKeys(const PropertyReader& reader, std::string_view key, const core::Json& value, std::initializer_list<std::string_view> known);
+};
+
+} // namespace haylen::ui

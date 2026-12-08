@@ -293,6 +293,17 @@ void Gui::set(std::string_view id, const core::Json& changes) {
     component.invalidate(changed);
 }
 
+void Gui::setStyle(std::string_view id, ComponentStyle style) {
+    Component& component = require(id);
+    style.requireParts(component.getKindDescriptor(), std::string(component.getKind()) + ".style");
+    component.setStyle(std::make_shared<const ComponentStyle>(std::move(style)));
+}
+
+void Gui::setStyle(std::string_view id, const core::Json& style) {
+    const Component& component = require(id);
+    setStyle(id, ComponentStyle::fromJson(style, std::string(component.getKind()) + ".style"));
+}
+
 void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     checkNotPreparing();
     Component& component = require(id);
@@ -427,20 +438,27 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
     clearChanges();
     const EventScope scope(context, events);
     context.getFocus().beginGui(*this);
+
+    // The width class and the orientation of the area in points of the screen hold for every node of the GUI, and the area of the GUI around it holds again afterwards.
+    const StyleKey outerArea = context.getAreaConditions();
+    const float points = context.getBackend().getPointsPerUnit();
+    context.setAreaConditions(StyleKey::forArea(area.width * points, area.height * points));
     layout(context, area);
 
-    if (opacity >= 1.0F) {
-        root->draw(context);
-        root->noticeStoppedDrawing(context);
-        return;
+    const bool faded = opacity < 1.0F;
+    if (faded) {
+        const Transform fading{.opacity = opacity};
+        context.pushReshape(fading, root->getArrangedRect().getCenter());
     }
 
-    const math::Rect placed = root->getArrangedRect();
-    const Transform faded{.opacity = opacity};
-    context.pushReshape(faded, placed.getCenter());
     root->draw(context);
-    context.popReshape();
+
+    if (faded) {
+        context.popReshape();
+    }
+
     root->noticeStoppedDrawing(context);
+    context.setAreaConditions(outerArea);
 }
 
 // A change of the area, of the screen, of its pixels or of what every node reads lays out the whole GUI, and otherwise the GUI lays out again only the subtrees of the nodes that changed, each in the rectangle it had, so a frame where nothing changed measures and arranges nothing.
@@ -517,7 +535,7 @@ void Gui::relayout(LayoutContext& layout, Component& node) {
     Context& context = layout.getContext();
     for (Ancestor& ancestor : ancestors | std::views::reverse) {
         ancestor.writing = ancestor.node->pushWriting(context);
-        ancestor.styled = ancestor.node->pushStyle(context, false);
+        ancestor.styled = ancestor.node->pushStyle(context, false, true);
     }
 
     ++layout.getStats().roots.change;

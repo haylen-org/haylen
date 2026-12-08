@@ -84,7 +84,7 @@ void Table::render(Context& context, const math::Rect& bounds) {
 // Columns run from the right in a right-to-left UI.
 void Table::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
     const float flexible = getFlexibleWidth(bounds.width);
@@ -117,7 +117,7 @@ void Table::paint(PaintContext& paintContext, Painter& painter) {
 
 void Table::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float header = height * 0.75F;
     for (std::size_t index = 0; index < rows.size(); ++index) {

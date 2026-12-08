@@ -28,7 +28,7 @@ void Avatar::render(Context&, const math::Rect&) {}
 
 void Avatar::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float side = std::min(bounds.width, bounds.height);
     const math::Rect circle{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
     const graphics::Texture texture = image.empty() ? graphics::Texture{} : context.getImage(image, circle.getSize());

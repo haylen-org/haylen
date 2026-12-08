@@ -34,6 +34,7 @@
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
 
 struct ImGuiWindow;
 
@@ -180,6 +181,28 @@ class Context final {
 
     [[nodiscard]] math::Color getColor(Theme::Color role) const noexcept;
     [[nodiscard]] float getMetric(Theme::Metric role) const noexcept;
+
+    // The theme of the node being measured or drawn: the innermost theme that a node around it names, or the active theme.
+    [[nodiscard]] const Theme& getTheme() const noexcept;
+
+    // The conditions of the system that styles tell apart, such as `dark`, `reducedMotion`, `coarsePointer` and the platform, which the UI sets every frame.
+    void setSystemConditions(StyleKey value) noexcept {
+        systemConditions = value;
+    }
+
+    // The width class and the orientation of the area of the GUI being drawn, which the GUI sets around its drawing and gives back afterwards.
+    [[nodiscard]] StyleKey getAreaConditions() const noexcept {
+        return areaConditions;
+    }
+    void setAreaConditions(StyleKey value) noexcept {
+        areaConditions = value;
+    }
+
+    // Every condition that holds for the node being measured or drawn, `rtl` among them while it reads right to left.
+    [[nodiscard]] StyleKey getConditions() const noexcept {
+        const StyleKey direction = isRightToLeft() ? StyleKey::of(StyleKey::Condition::Rtl) : StyleKey();
+        return systemConditions | areaConditions | direction;
+    }
 
     // Returns how far the wheels and the trackpads scroll in this frame in UI units: `scrollLine` for each step of a wheel and the points a trackpad moved, with positive values for scrolling up and to the left.
     [[nodiscard]] math::Vec2 getWheelDistance() const noexcept;
@@ -493,6 +516,8 @@ class Context final {
 
     // The active theme at the bottom and the themes and styles the nodes being drawn push above it.
     std::vector<Layer> layers{Layer{}};
+    StyleKey systemConditions;
+    StyleKey areaConditions;
     EventQueue* events = nullptr;
     Component* drawingNode = nullptr;
     Collection* redirectCollection = nullptr;

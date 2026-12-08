@@ -43,7 +43,7 @@ void Label::render(Context&, const math::Rect&) {}
 
 void Label::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const std::string_view full = context.getText(text);
     if (wrap) {
         Typography::drawParagraph(painter, context, font, bounds, context.getColor(color.value_or(Theme::Color::Text)), full, textAlign, {.outline = outline, .outlineWidth = outlineWidth, .gradient = gradient}, 1.0F, minScale);

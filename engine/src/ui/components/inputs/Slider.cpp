@@ -2,12 +2,18 @@
 
 #include <algorithm>
 #include <optional>
+#include <vector>
 
 #include "haylen/ui/AccessibilityTree.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "haylen/ui/style/BoxStyle.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/Corners.hpp"
+#include "haylen/ui/style/Paint.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
@@ -41,7 +47,6 @@ math::Vec2 Slider::measureContent(LayoutContext& layout, const Constraints& cons
 void Slider::render(Context& context, const math::Rect& bounds) {
     const Widgets::SliderInteraction sliding = Widgets::slider(context, getTrack(context, bounds), value, minimum, maximum, step);
     bool changed = sliding.changed;
-    knobState = sliding.state;
 
     if (const std::optional<FocusDirection> direction = takeFocusDirection(context)) {
         const double amount = step > 0.0 ? step : (maximum - minimum) / kFocusSteps;
@@ -72,7 +77,7 @@ void Slider::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& area = paintContext.getBounds();
+    const math::Rect& area = paintContext.getContent();
     const float label = getValueWidth(context);
     std::string& shown = context.getFrameText();
     Typography::appendNumber(shown, value, decimals);
@@ -81,7 +86,33 @@ void Slider::paint(PaintContext& paintContext, Painter& painter) {
 
 void Slider::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    Widgets::paintSlider(painter, context, getTrack(context, paintContext.getBounds()), value, minimum, maximum, knobState);
+    Widgets::paintSlider(painter, context, getTrack(context, paintContext.getContent()), value, minimum, maximum, getPartStyle("track"), getPartStyle("fill"), getPartStyle("knob"));
+}
+
+// The knob lights while the pointer is over the slider or presses it.
+void Slider::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    Component::writeDefaultStyle(context, style);
+    const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
+    const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
+    const float groove = trackHeight - Surfaces::getPadding(context, Theme::Surface::Track).getVertical();
+    const Paint knobSurface(Theme::Surface::Knob);
+    const Paint knobFill(Theme::Color::OnAccent);
+    const std::vector<Paint> lit{knobFill, Paint(Theme::Color::Pressed), knobSurface};
+
+    BoxStyle& track = style.getPart("track").getBase().box;
+    track.background = std::vector<Paint>{Paint(Theme::Color::BorderStrong), Paint(Theme::Surface::Track)};
+    track.radius = Corners::all(trackHeight * 0.5F);
+
+    BoxStyle& fill = style.getPart("fill").getBase().box;
+    fill.background = std::vector<Paint>{Paint(Theme::Color::Accent), Paint(Theme::Surface::TrackFill)};
+    fill.radius = Corners::all(groove * 0.5F);
+
+    PartStyle& knobPart = style.getPart("knob");
+    knobPart.getBase().box.background = std::vector<Paint>{knobFill, knobSurface};
+    knobPart.getBase().box.border.setAll({.width = context.getMetric(Theme::Metric::BorderWidth), .color = Paint(Theme::Color::Accent)});
+    knobPart.getBase().box.radius = Corners::all(knob * 0.5F);
+    knobPart.getBlock(StyleKey::of(InteractionState::State::Hovered)).box.background = lit;
+    knobPart.getBlock(StyleKey::of(InteractionState::State::Pressed)).box.background = lit;
 }
 
 // The shown value takes the room of the wider end of the track, so the track keeps its length while the value changes, and at least the value width of the theme, so the tracks of the sliders of a column line up whatever their ends.

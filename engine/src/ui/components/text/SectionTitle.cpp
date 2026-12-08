@@ -29,7 +29,7 @@ void SectionTitle::render(Context&, const math::Rect&) {}
 
 void SectionTitle::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     Typography::drawParagraph(painter, context, Theme::Font::Heading, bounds, context.getColor(Theme::Color::Text), context.getText(text), Alignment::Start);
 }
 

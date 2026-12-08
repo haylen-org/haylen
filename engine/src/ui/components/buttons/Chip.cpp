@@ -35,10 +35,17 @@ math::Vec2 Chip::measureContent(LayoutContext& layout, const Constraints&) {
     return {Typography::measure(context, Theme::Font::Caption, label).x + padding * 2.0F + remove, height};
 }
 
+// The chip presses on its whole box, and a removable chip gives the cross the part of the box from the start of its cross to its end edge.
 void Chip::render(Context& context, const math::Rect& bounds) {
-    const float remove = removable ? bounds.height * 0.6F : 0.0F;
-    const math::Rect body = context.mirror({bounds.x, bounds.y, bounds.width - remove, bounds.height}, bounds);
-    const float radius = std::min(context.getMetric(Theme::Metric::ChipRadius), bounds.height * 0.5F);
+    const math::Rect& box = getBounds();
+    const float radius = std::min(context.getMetric(Theme::Metric::ChipRadius), box.height * 0.5F);
+    const math::Rect cross = removable ? getCross(context, bounds) : math::Rect{};
+    const bool rightToLeft = context.isRightToLeft();
+    math::Rect body = box;
+    if (removable) {
+        body = rightToLeft ? math::Rect::fromMinMax({cross.getRight(), box.y}, box.getMax()) : math::Rect::fromMinMax(box.getMin(), {cross.x, box.getBottom()});
+    }
+
     const Widgets::Interaction state = Widgets::interact(context, body, radius, "##chip");
     chipState = state.state;
     if (takeFocusRequest()) {
@@ -47,8 +54,8 @@ void Chip::render(Context& context, const math::Rect& bounds) {
 
     removeState.clear();
     if (removable) {
-        const math::Rect cross = context.mirror({bounds.getRight() - remove, bounds.y, remove, bounds.height}, bounds);
-        const Widgets::Interaction removal = Widgets::interact(context, cross, radius, "##remove");
+        const math::Rect press = rightToLeft ? math::Rect::fromMinMax(box.getMin(), {cross.getRight(), box.getBottom()}) : math::Rect::fromMinMax({cross.x, box.y}, box.getMax());
+        const Widgets::Interaction removal = Widgets::interact(context, press, radius, "##remove");
         removeState = removal.state;
         if (removal.clicked) {
             context.emit(*this, Removed{});
@@ -65,9 +72,9 @@ void Chip::render(Context& context, const math::Rect& bounds) {
 
 void Chip::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
-    const float remove = removable ? bounds.height * 0.6F : 0.0F;
-    const math::Rect body = context.mirror({bounds.x, bounds.y, bounds.width - remove, bounds.height}, bounds);
+    const math::Rect& content = paintContext.getContent();
+    const float remove = removable ? getCross(context, content).width : 0.0F;
+    const math::Rect body = context.mirror({content.x, content.y, content.width - remove, content.height}, content);
     const math::Color ink = context.getColor(selected ? Theme::Color::AccentText : Theme::Color::Text);
     Typography::drawAligned(painter, context, Theme::Font::Caption, body, ink, context.getText(text), Alignment::Center);
 }
@@ -86,12 +93,17 @@ void Chip::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Surfaces::draw(painter, context, surface, bounds, fill, context.getColor(selected ? Theme::Color::Accent : Theme::Color::Border), radius);
 
     if (removable) {
-        const float remove = bounds.height * 0.6F;
-        const math::Rect cross = context.mirror({bounds.getRight() - remove, bounds.y, remove, bounds.height}, bounds);
+        const math::Rect cross = getCross(context, paintContext.getContent());
+        const float remove = cross.width;
         const math::Vec2 center = cross.getCenter() - math::Vec2{context.isRightToLeft() ? -remove * 0.25F : remove * 0.25F, 0.0F};
         const math::Color color = context.getColor(removeState.has(InteractionState::State::Hovered) ? Theme::Color::DangerText : Theme::Color::TextMuted);
         Widgets::cross(painter, center, remove * 0.18F, context.getMetric(Theme::Metric::StrokeWidth), color);
     }
+}
+
+math::Rect Chip::getCross(const Context& context, const math::Rect& content) const {
+    const float remove = content.height * 0.6F;
+    return context.mirror({content.getRight() - remove, content.y, remove, content.height}, content);
 }
 
 bool Chip::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {

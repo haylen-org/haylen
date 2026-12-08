@@ -110,7 +110,7 @@ void RadioGroup::paintHighlight(PaintContext& paintContext, Painter& painter) {
 // The options lie where `render` placed them, and an option that cannot be picked fades by the alpha that ImGui gives disabled items.
 void RadioGroup::paintOptions(PaintContext& paintContext, Painter& painter, bool marks) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
     const float mark = context.getMetric(Theme::Metric::ChoiceSize);
     math::Vec2 cursor = bounds.getMin();

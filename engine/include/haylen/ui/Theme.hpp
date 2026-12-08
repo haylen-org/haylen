@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,6 +19,8 @@
 struct ImGuiStyle;
 
 namespace haylen::ui {
+
+class ComponentStyle;
 
 // Every semantic color, metric, font, surface and sound a component may ask for, so no component reads a literal.
 class Theme final {
@@ -268,7 +271,7 @@ class Theme final {
     [[nodiscard]] static Theme darkHighContrast();
     [[nodiscard]] static Theme lightHighContrast();
 
-    // Reads a theme on top of a base theme. The JSON holds `name`, optional `colors`, `metrics`, `fonts`, `fontFiles`, `surfaces`, `sounds`, `imageFilter` and `highContrast`, which names the theme to use while the system asks for higher contrast, or is `false` to keep this one, and `fontFiles` maps font names to TrueType files the caller registers before drawing.
+    // Reads a theme on top of a base theme. The JSON holds `name`, optional `colors`, `metrics`, `fonts`, `fontFiles`, `surfaces`, `sounds`, `components`, `classes`, `imageFilter` and `highContrast`, where `components` maps a kind to its style with the styles of its variants in `variants` and `classes` maps a class name to its style, which names the theme to use while the system asks for higher contrast, or is `false` to keep this one, and `fontFiles` maps font names to TrueType files the caller registers before drawing.
     [[nodiscard]] static Theme fromJson(const core::Json& document, const Theme& base, const TextureLoader& loadTexture);
 
     // Read the values of theme files and styles, where the context starts the message of an error, such as `The theme color "accent"`.
@@ -333,6 +336,28 @@ class Theme final {
 
     void setImageFilter(graphics::Texture::Filter value) noexcept {
         imageFilter = value;
+    }
+
+    // The style of a kind, such as `button`, or of one of its variants, such as `primary`, over the defaults of the kind, or null when the theme gives none.
+    [[nodiscard]] const ComponentStyle* findComponentStyle(std::string_view kind, std::string_view variant) const noexcept;
+    void setComponentStyle(std::string_view kind, std::string_view variant, std::shared_ptr<const ComponentStyle> style);
+
+    // The style of a class that nodes name with `class`, or null when the theme gives none.
+    [[nodiscard]] const ComponentStyle* findClass(std::string_view className) const noexcept;
+    void setClass(std::string className, std::shared_ptr<const ComponentStyle> style);
+
+    // The style of a kind and the styles of its variants by their names.
+    struct KindStyles {
+        std::shared_ptr<const ComponentStyle> style;
+        std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>> variants;
+    };
+
+    // The styles of the kinds by their names, and the styles of the classes.
+    [[nodiscard]] const std::map<std::string, KindStyles, std::less<>>& getComponentStyles() const noexcept {
+        return componentStyles;
+    }
+    [[nodiscard]] const std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>>& getClasses() const noexcept {
+        return classes;
     }
 
     // Copies the colors and shapes into an ImGui style, so immediate windows match the retained components, at a scale where one UI unit spans the given points of the screen.
@@ -542,6 +567,8 @@ class Theme final {
     static void readFonts(Theme& theme, const core::Json& section);
     static void readSurfaces(Theme& theme, const core::Json& section, const TextureLoader& loadTexture);
     static void readSounds(Theme& theme, const core::Json& section);
+    static void readComponents(Theme& theme, const core::Json& section);
+    static void readClasses(Theme& theme, const core::Json& section);
 
     std::string name;
     std::string highContrast;
@@ -551,6 +578,8 @@ class Theme final {
     std::array<std::optional<Image>, kSurfaceCount> surfaces{};
     std::array<std::optional<Cue>, kSoundCount> sounds{};
     std::map<std::string, std::string, std::less<>> fontFiles;
+    std::map<std::string, KindStyles, std::less<>> componentStyles;
+    std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>> classes;
     graphics::Texture::Filter imageFilter = graphics::Texture::Filter::Nearest;
 };
 

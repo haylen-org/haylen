@@ -1,0 +1,78 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include "haylen/ui/Context.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/ResolvedStyle.hpp"
+#include "haylen/ui/style/StyleKey.hpp"
+
+namespace haylen::ui {
+
+// Resolves the style of a node from its layers, each over the ones before it: the defaults of its kind, the component style of its kind in its theme and then that of its variant, its classes in their order, and its own style. Inside each layer the blocks of the states and conditions that hold apply over its base values.
+class StyleResolver final {
+  public:
+    // The layers of the style of one node, which name the styles of its theme and never copy them.
+    class Layers final {
+      public:
+        Layers(const ComponentStyle& kindDefaults, const Theme& nodeTheme, std::string_view kindName, std::string_view variantName, std::span<const std::string> classNames, const ComponentStyle* own) noexcept : defaults(kindDefaults), theme(nodeTheme), kind(kindName), variant(variantName), classes(classNames), node(own) {}
+
+        // Calls the visitor with each layer in the order they apply.
+        template <typename Visitor> void visit(Visitor&& visitor) const {
+            visitor(defaults);
+            if (const ComponentStyle* style = theme.findComponentStyle(kind, {})) {
+                visitor(*style);
+            }
+
+            if (const ComponentStyle* style = variant.empty() ? nullptr : theme.findComponentStyle(kind, variant)) {
+                visitor(*style);
+            }
+
+            for (const std::string& name : classes) {
+                if (const ComponentStyle* style = theme.findClass(name)) {
+                    visitor(*style);
+                }
+            }
+
+            if (node != nullptr) {
+                visitor(*node);
+            }
+        }
+
+        // Every state and condition that a block of a layer names.
+        [[nodiscard]] StyleKey getKeys() const noexcept;
+
+        // What changes between the values for two keys in any layer.
+        [[nodiscard]] std::uint8_t getReach(StyleKey from, StyleKey to) const noexcept;
+
+      private:
+        const ComponentStyle& defaults;
+        const Theme& theme;
+        std::string_view kind;
+        std::string_view variant;
+        std::span<const std::string> classes;
+        const ComponentStyle* node;
+    };
+
+    // Resolves the node and each part that the kind names for a key, into storage that keeps its capacity.
+    static void resolve(Context& context, const Layers& layers, std::span<const std::string> parts, StyleKey key, ResolvedStyle& out);
+
+    // Returns the color of a style value, taking a theme color role from the layers around the node.
+    [[nodiscard]] static math::Color toColor(const Context& context, const Style::Color& color) noexcept;
+
+  private:
+    static void applyPart(const ComponentStyle& style, std::string_view part, StyleKey key, StyleBlock& values);
+    static void flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out);
+    static void writeBackground(Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
+    static void writeBorder(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
+    static void writeShadows(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
+    [[nodiscard]] static graphics::Gradient toGradient(const Context& context, const Paint::Gradient& gradient);
+    [[nodiscard]] static std::shared_ptr<const Style> makeTextRoles(const Context& context, const TextStyle& text);
+};
+
+} // namespace haylen::ui

@@ -152,23 +152,23 @@ void Widgets::showFocusRing(Context& context, const math::Rect& bounds, ImGuiID 
         return;
     }
 
-    const float distance = context.getMetric(Theme::Metric::FocusGap) + context.getMetric(Theme::Metric::FocusWidth);
+    const graphics2d::Box2D::Outline& outline = node->getPartStyle("focusRing").box.outline;
+    const float distance = outline.offset + outline.width;
     const math::Rect ring = bounds.intersection(*clip).expanded(distance);
     node->setFocusRing(ring, radius, !clip->contains(ring));
 }
 
 // A theme with a focus ring surface frames the control with its image instead of the line.
-void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped) {
+void Widgets::paintFocusRing(Painter& painter, Context& context, const math::Rect& ring, float radius, bool clipped, const graphics2d::Box2D::Outline& outline) {
     if (clipped) {
         painter.pushClip(ring, 0.0F, Painter::ClipMode::Replace);
     }
 
-    const float width = context.getMetric(Theme::Metric::FocusWidth);
-    const float rounding = radius + context.getMetric(Theme::Metric::FocusGap) + width;
+    const float rounding = radius + outline.offset + outline.width;
     if (const Theme::Image* image = context.getSurface(Theme::Surface::FocusRing)) {
-        Surfaces::drawNineSlice(painter, context, *image, ring, context.getColor(Theme::Color::Focus));
+        Surfaces::drawNineSlice(painter, context, *image, ring, outline.color);
     } else {
-        painter.drawShape({.bounds = ring, .radii = {rounding, rounding, rounding, rounding}, .color = math::Color::transparent(), .borderWidth = width, .borderColor = context.getColor(Theme::Color::Focus)});
+        painter.drawShape({.bounds = ring, .radii = {rounding, rounding, rounding, rounding}, .color = math::Color::transparent(), .borderWidth = outline.width, .borderColor = outline.color});
     }
 
     if (clipped) {
@@ -265,31 +265,37 @@ void Widgets::paintButtonSurface(Painter& painter, Context& context, const math:
     }
 }
 
-void Widgets::paintButtonLabel(Painter& painter, Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state) {
+void Widgets::paintButtonLabel(Painter& painter, Context& context, const math::Rect& bounds, std::string_view label, const graphics::Texture* icon, ButtonVariant variant, const IconColor& iconColor, const ButtonContent& content, const InteractionState& state, math::Color textColor) {
     if (variant == ButtonVariant::Link) {
-        const bool hovered = state.has(InteractionState::State::Hovered);
-        const math::Color color = context.getColor(hovered ? Theme::Color::AccentHover : Theme::Color::AccentText);
-        Typography::drawAligned(painter, context, Theme::Font::Button, bounds, color, label, Alignment::Start);
+        Typography::drawAligned(painter, context, Theme::Font::Button, bounds, textColor, label, Alignment::Start);
 
-        if (hovered) {
+        if (state.has(InteractionState::State::Hovered)) {
             const float y = std::floor(bounds.y + (bounds.height + Typography::getLineHeight(context, Theme::Font::Button)) * 0.5F);
             const float lineWidth = std::min(Typography::measure(context, Theme::Font::Button, label).x, bounds.width);
             const math::Rect underline = context.mirror({bounds.x, y, lineWidth, 0.0F}, bounds);
-            line(painter, {underline.x, y}, {underline.getRight(), y}, 1.0F, color);
+            line(painter, {underline.x, y}, {underline.getRight(), y}, 1.0F, textColor);
         }
 
         return;
-    }
-
-    math::Color textColor = context.getColor(Theme::Color::Text);
-    if (variant == ButtonVariant::Primary || variant == ButtonVariant::Destructive) {
-        textColor = context.getColor(variant == ButtonVariant::Primary ? Theme::Color::OnAccent : Theme::Color::OnDanger);
     }
 
     const SurfaceSet surfaces = getSurfaces(variant);
     const math::Color iconTint = iconColor.resolve(context, variant == ButtonVariant::Icon || variant == ButtonVariant::Toolbar ? textColor : math::Color::white());
     const graphics::Texture* shownIcon = icon != nullptr && icon->isValid() ? icon : nullptr;
     paintButtonContent(painter, context, bounds.inset(Surfaces::getPadding(context, surfaces.normal)), label, shownIcon, textColor, iconTint, content);
+}
+
+math::Color Widgets::getButtonTextColor(Context& context, ButtonVariant variant, const InteractionState& state) {
+    switch (variant) {
+    case ButtonVariant::Link:
+        return context.getColor(state.has(InteractionState::State::Hovered) ? Theme::Color::AccentHover : Theme::Color::AccentText);
+    case ButtonVariant::Primary:
+        return context.getColor(Theme::Color::OnAccent);
+    case ButtonVariant::Destructive:
+        return context.getColor(Theme::Color::OnDanger);
+    default:
+        return context.getColor(Theme::Color::Text);
+    }
 }
 
 Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::Rect& inner, std::string_view label, float iconSize, const ButtonContent& content) {
@@ -427,21 +433,14 @@ std::optional<float> Widgets::getChoiceRowBaseline(Context& context, math::Vec2 
     return area.y + getParagraphBaseline(context, Theme::Font::Body, label, area.width);
 }
 
-void Widgets::paintCheckMark(Painter& painter, Context& context, const math::Rect& bounds, bool value, const InteractionState& state) {
+void Widgets::paintCheckMark(Painter& painter, Context& context, const math::Rect& bounds, bool value, const ResolvedStyle::Part& box, const ResolvedStyle::Part& mark) {
     const float size = context.getMetric(Theme::Metric::ChoiceSize);
-    const math::Rect box = context.mirror({bounds.x, std::floor(bounds.getCenter().y - size * 0.5F), size, size}, bounds);
-    const Theme::Surface role = value ? Theme::Surface::CheckChecked : Theme::Surface::Check;
-    math::Color fill = context.getColor(value ? Theme::Color::Accent : Theme::Color::Raised);
-    if (state.has(InteractionState::State::Hovered)) {
-        fill = mix(fill, context.getColor(Theme::Color::Hover));
-    }
+    const math::Rect area = context.mirror({bounds.x, std::floor(bounds.getCenter().y - size * 0.5F), size, size}, bounds);
+    Surfaces::drawBox(painter, context, area, box);
 
-    const math::Color border = context.getColor(value ? Theme::Color::Accent : Theme::Color::BorderStrong);
-    Surfaces::draw(painter, context, role, box, fill, border, context.getMetric(Theme::Metric::CheckRadius));
-
-    if (value && context.getSurface(role) == nullptr) {
+    if (value && box.image == nullptr) {
         const float padding = size * 0.22F;
-        checkMark(painter, {box.x + padding, box.y + padding}, size - padding * 2.0F, context.getColor(Theme::Color::OnAccent));
+        checkMark(painter, {area.x + padding, area.y + padding}, size - padding * 2.0F, mark.textColor.value_or(context.getColor(Theme::Color::OnAccent)));
     }
 }
 
@@ -488,28 +487,28 @@ float Widgets::slideToggle(Context& context, ImGuiID item, bool value) {
 }
 
 // The track never moves or changes its shape: the on color fades in over the whole groove while the knob slides, and a right-to-left UI mirrors the switch, which then turns on toward the left.
-void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Rect& bounds, float eased, const InteractionState& state) {
-    const bool pressed = state.has(InteractionState::State::Pressed);
+void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Rect& bounds, float eased, const InteractionState& state, const ResolvedStyle::Part& track, const ResolvedStyle::Part& knob) {
     const float width = context.getMetric(Theme::Metric::ToggleWidth);
     const float height = context.getMetric(Theme::Metric::ToggleHeight);
-    const math::Rect track = context.mirror({bounds.x, std::floor(bounds.getCenter().y - height * 0.5F), width, height}, bounds);
+    const math::Rect trackRect = context.mirror({bounds.x, std::floor(bounds.getCenter().y - height * 0.5F), width, height}, bounds);
     std::optional<math::Color> layer;
-    if (pressed) {
+    if (state.has(InteractionState::State::Pressed)) {
         layer = context.getColor(Theme::Color::Pressed);
     } else if (state.has(InteractionState::State::Hovered)) {
         layer = context.getColor(Theme::Color::Hover);
     }
 
-    const math::Color off = layer ? mix(context.getColor(Theme::Color::Track), *layer) : context.getColor(Theme::Color::Track);
     const math::Color on = layer ? mix(context.getColor(Theme::Color::Accent), *layer) : context.getColor(Theme::Color::Accent);
-    if (context.getSurface(Theme::Surface::Track) == nullptr && context.getSurface(Theme::Surface::TrackFill) == nullptr) {
+    if (track.image == nullptr && context.getSurface(Theme::Surface::TrackFill) == nullptr) {
         // Flat colors fade the on color into the track itself, so the edge of the track never shows a rim of its own color around a fill on top of it.
-        Surfaces::draw(painter, context, Theme::Surface::Track, track, mix(off, on.withAlpha(on.a * eased)), std::nullopt, height * 0.5F);
+        ResolvedStyle::Part faded = track;
+        faded.box.background.color = mix(track.box.background.color, on.withAlpha(on.a * eased));
+        Surfaces::drawBox(painter, context, trackRect, faded);
     } else {
-        Surfaces::draw(painter, context, Theme::Surface::Track, track, off, std::nullopt, height * 0.5F);
+        Surfaces::drawBox(painter, context, trackRect, track);
 
         if (eased > 0.0F) {
-            const math::Rect groove = track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+            const math::Rect groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
             painter.pushOpacity(eased);
             Surfaces::draw(painter, context, Theme::Surface::TrackFill, groove, on, std::nullopt, groove.height * 0.5F);
             painter.popOpacity();
@@ -517,11 +516,9 @@ void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Re
     }
 
     const float inset = std::min(context.getMetric(Theme::Metric::ToggleKnobInset), height * 0.5F);
-    const float knob = height - inset * 2.0F;
-    const math::Rect knobRect = context.mirror({track.x + inset + (width - knob - inset * 2.0F) * eased, track.y + inset, knob, knob}, track);
-    const math::Color knobColor = context.getColor(Theme::Color::Knob);
-    const math::Color knobFill = pressed ? mix(knobColor, context.getColor(Theme::Color::Pressed)) : knobColor;
-    Surfaces::draw(painter, context, Theme::Surface::Knob, knobRect, knobFill, std::nullopt, knob * 0.5F);
+    const float side = height - inset * 2.0F;
+    const math::Rect knobRect = context.mirror({trackRect.x + inset + (width - side - inset * 2.0F) * eased, trackRect.y + inset, side, side}, trackRect);
+    Surfaces::drawBox(painter, context, knobRect, knob);
 }
 
 Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect& bounds, double& value, double minimum, double maximum, double step) {
@@ -575,6 +572,14 @@ Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect& b
     result.state.set(InteractionState::State::Hovered, hovered);
     result.state.set(InteractionState::State::Pressed, imgui.ActiveId == id);
     if (Component* node = context.getDrawingNode()) {
+        if (result.state.has(InteractionState::State::Hovered)) {
+            node->addInteraction(InteractionState::State::Hovered);
+        }
+
+        if (result.state.has(InteractionState::State::Pressed)) {
+            node->addInteraction(InteractionState::State::Pressed);
+        }
+
         node->addPartState(id, result.state);
     }
 
@@ -585,21 +590,18 @@ Widgets::SliderInteraction Widgets::slider(Context& context, const math::Rect& b
     return result;
 }
 
-void Widgets::paintSlider(Painter& painter, Context& context, const math::Rect& bounds, double value, double minimum, double maximum, const InteractionState& state) {
-    const float knob = context.getMetric(Theme::Metric::SliderKnobSize);
+void Widgets::paintSlider(Painter& painter, Context& context, const math::Rect& bounds, double value, double minimum, double maximum, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill, const ResolvedStyle::Part& knob) {
+    const float knobSize = context.getMetric(Theme::Metric::SliderKnobSize);
     const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
     const float span = maximum > minimum ? static_cast<float>((value - minimum) / (maximum - minimum)) : 0.0F;
-    const math::Rect track{bounds.x + knob * 0.5F, std::floor(bounds.getCenter().y - trackHeight * 0.5F), bounds.width - knob, trackHeight};
-    const math::Rect groove = track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
+    const math::Rect trackRect{bounds.x + knobSize * 0.5F, std::floor(bounds.getCenter().y - trackHeight * 0.5F), bounds.width - knobSize, trackHeight};
+    const math::Rect groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
     const math::Rect filled = context.mirror({groove.x, groove.y, groove.width * span, groove.height}, groove);
-    Surfaces::draw(painter, context, Theme::Surface::Track, track, context.getColor(Theme::Color::BorderStrong), std::nullopt, trackHeight * 0.5F);
-    Surfaces::draw(painter, context, Theme::Surface::TrackFill, filled, context.getColor(Theme::Color::Accent), std::nullopt, groove.height * 0.5F);
+    Surfaces::drawBox(painter, context, trackRect, track);
+    Surfaces::drawBox(painter, context, filled, fill);
 
-    const math::Rect knobRect = context.mirror({track.x + track.width * span - knob * 0.5F, std::floor(bounds.getCenter().y - knob * 0.5F), knob, knob}, track);
-    const bool lit = state.has(InteractionState::State::Pressed) || state.has(InteractionState::State::Hovered);
-    const math::Color knobColor = context.getColor(Theme::Color::OnAccent);
-    const math::Color knobFill = lit ? mix(knobColor, context.getColor(Theme::Color::Pressed)) : knobColor;
-    Surfaces::draw(painter, context, Theme::Surface::Knob, knobRect, knobFill, context.getColor(Theme::Color::Accent), knob * 0.5F);
+    const math::Rect knobRect = context.mirror({trackRect.x + trackRect.width * span - knobSize * 0.5F, std::floor(bounds.getCenter().y - knobSize * 0.5F), knobSize, knobSize}, trackRect);
+    Surfaces::drawBox(painter, context, knobRect, knob);
 }
 
 double Widgets::snap(double value, double minimum, double maximum, double step) noexcept {
@@ -610,20 +612,19 @@ double Widgets::snap(double value, double minimum, double maximum, double step) 
     return std::clamp(minimum + std::round((value - minimum) / step) * step, minimum, maximum);
 }
 
-math::Rect Widgets::paintProgress(Painter& painter, Context& context, const math::Rect& bounds, float value, Tone tone) {
+math::Rect Widgets::paintProgress(Painter& painter, Context& context, const math::Rect& bounds, float value, const ResolvedStyle::Part& track, const ResolvedStyle::Part& fill) {
     const float amount = std::clamp(value, 0.0F, 1.0F);
-    Surfaces::draw(painter, context, Theme::Surface::Track, bounds, context.getColor(Theme::Color::Border), std::nullopt, bounds.height * 0.5F);
+    Surfaces::drawBox(painter, context, bounds, track);
 
     if (amount <= 0.0F) {
         return {};
     }
 
-    // The fill stays inside the padding of the track surface, so a framed bar image keeps its frame visible.
+    // The fill stays inside the padding of the track surface, so a framed bar image keeps its frame visible, and a flat fill never gets shorter than its rounded ends.
     const math::Rect groove = bounds.inset(Surfaces::getPadding(context, Theme::Surface::Track));
-    const float shortest = context.getSurface(Theme::Surface::TrackFill) != nullptr ? 0.0F : groove.height;
+    const float shortest = fill.image != nullptr ? 0.0F : groove.height;
     const math::Rect filled = context.mirror({groove.x, groove.y, std::max(groove.width * amount, shortest), groove.height}, groove);
-    const Theme::Color fill = getToneColors(tone == Tone::Neutral ? Tone::Accent : tone).fill;
-    Surfaces::draw(painter, context, Theme::Surface::TrackFill, filled, context.getColor(fill), std::nullopt, groove.height * 0.5F);
+    Surfaces::drawBox(painter, context, filled, fill);
     return filled;
 }
 

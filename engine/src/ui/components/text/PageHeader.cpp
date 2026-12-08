@@ -46,7 +46,7 @@ void PageHeader::render(Context&, const math::Rect&) {}
 
 void PageHeader::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     if (banner) {
         Surfaces::draw(painter, context, Theme::Surface::Banner, bounds, context.getColor(Theme::Color::Accent), std::nullopt);
     }

@@ -78,6 +78,7 @@ class UiBinding final {
     static int mount(lua_State* L);
     static int guiSet(lua_State* L);
     static int guiReplaceChildren(lua_State* L);
+    static int guiSetStyle(lua_State* L);
     static int guiRemoveHandler(lua_State* L);
     static int guiGet(lua_State* L);
     static int guiBounds(lua_State* L);

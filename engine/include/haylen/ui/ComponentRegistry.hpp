@@ -24,6 +24,7 @@ class ComponentRegistry final {
     // Registers the kind of the given name, such as `slider`, whose class `T` describes it with its static method `describe(KindBuilder<T>&)`.
     template <typename T> void add(std::string kind) {
         auto descriptor = std::make_unique<KindDescriptor>(checkName(kind), common.get());
+        descriptor->parts = common->parts;
         KindBuilder<T> builder(*descriptor, types);
         T::describe(builder);
         descriptor->type = &types.add(builder.take());

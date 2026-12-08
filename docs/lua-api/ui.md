@@ -616,7 +616,7 @@ A button reports `click` when the player presses it. A label that does not fit i
 | `iconColor` | theme color or `false` | none | The tint of the icon, such as `'text'` for an SVG icon drawn with `currentColor` on a light button. Without it, toolbar and icon buttons tint the icon like their label, and the other variants keep its colors. The value `false` keeps its colors in every variant. Any other value raises `The property "iconColor" of a "button" must name a theme color such as "accent" or "textMuted", or be "false".`. |
 | `iconPlacement` | string | `'start'` | Where the icon stands: `'start'` before the label, or `'top'` above it. With `'top'`, the button is as tall as the icon and one line of text, like the buttons of a tab bar on a phone. |
 | `justify` | string | `'center'` | Where the icon and the label sit across the button: `'start'`, `'center'` or `'end'`. At the start or the end, they keep the theme `controlPaddingX` from the edge, like the content of a search bar. |
-| `variant` | variant | `'default'` | The look of the button, from the table below. |
+| `variant` | string | none | The look of the button, from the table below. Any other variant draws the default look, which the theme can style under that name. |
 | `checked` | boolean | `false` | Marks the button as active with the `selection` color, which suits toolbar toggles. |
 
 | Variant | Look |
@@ -1146,7 +1146,7 @@ A circular progress shows a value between 0 and 1 around a circle. The variant `
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `value` | number from 0 to 1 | `0` | The filled share of the ring, or the share of the picture still shaded. |
-| `variant` | string | `'ring'` | The value `'ring'` or `'cooldown'`. |
+| `variant` | string | none | The value `'cooldown'` draws the shade over the picture, and any other value the ring. |
 | `size` | number from 0 to 2048 | `0` | The width and height. The value `0` uses the theme `circularProgressSize` metric. |
 | `thickness` | number from 0 to 512 | `0` | The width of the ring. The value `0` uses the theme `circularProgressThickness` metric. |
 | `tone` | tone | `'accent'` | The color of the ring, and of the circle behind a cooldown without a picture. |
@@ -1775,7 +1775,9 @@ Every kind takes these properties. A hidden node takes no room.
 | `direction` | string | `'inherit'` | The value `'leftToRight'` or `'rightToLeft'` lays out the node and every node inside it in that direction, whatever the direction of the UI. The value `'inherit'` takes the direction of the parent. [Right-to-left interfaces](#right-to-left-interfaces) lists what mirrors. |
 | `language` | string | inherited | The BCP 47 tag of the language of the text of the node and of every node inside it, such as `'ar'` or `'hi'`. The shaper uses it to pick the letter forms a language prefers. It defaults to the current language of [`haylen.localization`](localization.md). |
 | `theme` | string | inherited | The name of a registered theme that the node and every node inside it draw with, whatever the active theme, such as a light card in a dark screen. A name that is not registered stops the app with `The UI has no theme named "<name>".` when the node draws. |
-| `style` | table | none | Values that replace those of the theme for the node and every node inside it, as [styles](#styles) describes. Setting it again replaces the whole style, and an empty table goes back to the theme. |
+| `variant` | string | none | The variant of the kind that the theme styles, such as `'primary'`. A variant that the kind does not draw takes its default look, which the theme can style under that name. |
+| `class` | string or list | none | The classes of the theme that style the node, in their order, as a name, a list of names or names separated by spaces. Any other value raises `The property "class" of a "<kind>" must be a class name, a list of class names or names separated by spaces.`. |
+| `style` | table | none | The own look of the node and the parts of its kind, with blocks of states and conditions, as [styles](#styles) describes. Setting it again replaces the whole style, and an empty table or `nil` goes back to the look of its layers. |
 | `cursor` | string | none | The shape of the mouse cursor over the node: `'default'`, `'arrow'`, `'iBeam'`, `'crosshair'`, `'pointingHand'`, `'resizeHorizontal'`, `'resizeVertical'`, `'resizeDiagonalDown'`, `'resizeDiagonalUp'`, `'resizeAll'` or `'notAllowed'`. The innermost node under the pointer with a cursor wins. |
 | `accessibilityLabel` | text | none | What screen readers say the node is, as [screen readers](#screen-readers) describes. |
 | `accessibilityHint` | text | the tooltip | What screen readers say the node does, after a pause. |
@@ -2122,6 +2124,8 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `surfaces` | object | [Surfaces](#theme-surfaces) mapped to nine-slice images, or to `null` to go back to flat colors. |
 | `sounds` | object | [Interactions](#theme-sounds) mapped to the sounds they play, or to `null` or `false` to play nothing. |
 | `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
+| `components` | object | Kinds mapped to their [styles](#styles), each with `variants`, which maps the names of variants to their styles, such as `{"button": {"radius": 999, "variants": {"primary": {"elevation": 1}}}}`. A kind that the UI does not know raises `The theme "<name>" styles the component "<kind>", which the UI does not know.`, and a style raises the errors of [styles](#styles) for the property `components.<kind>` of a `theme`. |
+| `classes` | object | Class names mapped to the [styles](#styles) that the nodes with the class in `class` take, over the component styles of the theme and under their own style. |
 | `highContrast` | string or `false` | The name of the theme the UI draws while the system asks for higher contrast, or `false` to keep this theme. A theme that leaves it out takes the one of its base. So themes built on `dark` and `light` switch to `darkHighContrast` and `lightHighContrast`. |
 
 Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. A theme raises these errors:
@@ -2172,47 +2176,86 @@ ui.mount(ui.panel{
 
 ### Styles
 
-A style replaces values of the theme for one node and every node inside it. Any value a component reads can change for one node without a theme of its own: colors, metrics, fonts, surfaces and sounds. Set it with the [common property](#common-properties) `style`. It takes the sections of a [theme file](#theme-files):
+A style gives one node its own look on top of its theme, as the [styles guide](../ui/styles.md) explains. Set it with the [common property](#common-properties) `style` or with [`gui:setStyle`](#guisetstyleid-style). A node resolves its look through layers, each over the one before: the look of its kind from the theme, the component style of the theme for the kind and then for its `variant`, the [classes](#theme-files) it names in `class`, and its own `style`. A style is a table of these keys:
 
-- The section `colors` maps color roles to colors.
-- The section `metrics` maps metrics to numbers.
-- The section `fonts` maps font roles to tables, which set only the keys they list.
-- The section `surfaces` maps surfaces to images, which load in the background the first time they draw, while the flat colors stand in. A surface set to `false` paints with flat colors, whatever the theme has.
-- The section `sounds` maps [interactions](#theme-sounds) to sounds, which replace the sound of the theme for the node and the nodes inside it and load in the background the first time the node draws. An interaction set to `false` plays nothing, whatever the theme has.
+| Key | Value | Meaning |
+| --- | --- | --- |
+| `background` | paint or list of paints | The background layers from the bottom one up. A color layer blends over the color under it by its alpha, a gradient paints over the colors, and a surface draws the nine-slice image of the theme surface when the theme has one, the top one that it has. The colors under the surface layers fill the box, or tint the image when it has `colorize`. The colors over them paint over the image inside the corners of the box, and paint nothing when the theme has no image. |
+| `border` | width or table | One width for every side, or a table with `width`, `color`, `style` (`'solid'`, `'dashed'` or `'dotted'`), `dash` and `gap`, and sides `top`, `bottom`, `start`, `end`, `horizontal` and `vertical`, each a width or `{width, color}`. A side without a color takes the theme color `border`. The border runs inside the box. |
+| `borderAlign` | string | `'inside'`, `'center'` or `'outside'`. |
+| `radius` | length, percentage or table | One radius for every corner, a percentage of the side such as `'50%'`, or a table of the corners `topStart`, `topEnd`, `bottomStart` and `bottomEnd`, each a radius or `{x, y}`. Radii that together run longer than a side shrink alike, so `999` rounds the ends of any box into half circles. |
+| `cornerShape` | string or table | `'round'`, `'cut'`, `'superellipse'` or `'continuous'`, or `{shape, exponent}` with an exponent from 1 to 32. |
+| `shadows` | list | Shadows, each a table with `x`, `y`, `blur`, `spread`, `color`, which defaults to the theme color `shadow`, and `inset`. |
+| `elevation` | number from 0 to 5 | Casts the shadow of the theme for that level under the shadows of the box. Level 2 casts the shadow of a dialog. |
+| `outline` | width or table | A line outside the border, a width or a table with `width`, `color`, which defaults to the theme color `focus`, `style` and `offset`. It takes no room. |
+| `padding` | sides | One, two or four non-negative numbers, or a table of sides `top`, `bottom`, `start`, `end`, `horizontal` and `vertical`, or the physical `left` and `right`. The content of the node lies inside it. |
+| `margin` | sides | The sides of `padding`, negative ones too. It replaces the property `margin` of the node. |
+| `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | number | Sizes that replace the properties of the same names. |
+| `color` | color | The text color of the node and of every node inside it. |
+| `font` | string | A theme font role, such as `'title'`, whose family, size and weight the node and the nodes inside take, or a font family that the UI registered. |
+| `size`, `bold`, `italic` | number or boolean | The size and the weight of the text of the node and the nodes inside. |
+| `opacity` | number from 0 to 1 | Fades the node and everything it draws. |
+| `tint` | color | Multiplies the colors of the node and everything it draws. |
+| `colors`, `metrics`, `fonts`, `surfaces`, `sounds` | table | Theme roles for the node and every node inside it, as the sections of a [theme file](#theme-files) give them. |
 
-Values that a style leaves out come from the style or theme around the node, so styles nest. A color of a style is either a color of its own, such as `'#FF2E9E62'`, or the name of a [theme color role](#theme-colors), such as `'accent'` or `'textMuted'`. A role takes its color each frame from the theme of the node, when the node gives a `theme`, or from the theme and styles around it. So a styled node follows `ui.setTheme`, higher contrast and reduced transparency without being built again. A role never comes from the colors of the same style, so `{accent = '#FFFF0000', border = 'accent'}` gives the border the accent of the theme around the node.
+A color is a theme color role, such as `'accent'`, a color such as `'#FF2E9E62'`, `'#2E9E62'` or the short `'#F80'`, an `'oklch(0.7 0.15 250)'` color with an optional `/ alpha`, or a table `{r = 1, g = 0.5, b = 0, a = 1}`. A paint is a color, a gradient table such as `{gradient = 'linear', angle = 90, stops = {'accent', {color = 'accentStrong', at = 0.8}}}`, where `gradient` is `'linear'`, `'radial'` or `'conic'` and `center` and `radius` are shares of the box, or a surface table such as `{surface = 'card'}`.
+
+A key made of the names of states and conditions joined with dots, such as `hovered`, `dark` or `'checked.hovered'`, holds a block of values, which applies while every name of its key holds. Blocks apply in a fixed order: blocks of fewer names first, conditions before states, states in the order `selected`, `checked`, `indeterminate`, `expanded`, `empty`, `loading`, `invalid`, `readOnly`, `editing`, `dropTarget`, `dragging`, `hovered`, `focusWithin`, `focused`, `focusVisible` and `pressed`, and blocks with `disabled` last. The conditions are `compact` and `regular`, the width class of the area of the GUI below and from 600 points, `portrait` and `landscape`, `dark` and `light`, `highContrast`, `forcedColors`, `reducedMotion`, `reducedTransparency`, `rtl`, `coarsePointer`, `finePointer`, `hoverCapable`, `screenReader`, and the platforms `ios`, `ipados`, `tvos`, `macos`, `android`, `androidTv`, `web`, `windows` and `linux`. No platform reports forced colors yet, so `forcedColors` never holds.
+
+Any other key names a part of the kind and holds a table of values and blocks for that part. Every kind has the part `focusRing`, whose `outline` draws the focus ring. These kinds paint their parts from a style:
+
+| Kind | Parts |
+| --- | --- |
+| `button` | `icon`, `label` |
+| `menuButton` | `icon`, `label`, `item` |
+| `checkbox` | `box`, `mark` with its `color`, `label` |
+| `toggle` | `track`, `knob`, `label` |
+| `slider` | `track`, `fill`, `knob` |
+| `progress` | `track`, `fill`, `label` |
+
+The values at the top of a style paint the box of the node of every kind, and its text values pass to every node inside. A color, a shadow or a radius repaints the node, while a value that takes room, such as a padding, a margin, a size, a border width or a text size, lays it out again.
 
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.column{
-    ui.button{text = 'A plain button'},
-    ui.row{gap = 12, style = {colors = {accent = '#FF2E9E62', accentHover = '#FF3DBE7A'}, metrics = {controlHeight = 80, controlRadius = 40}, fonts = {button = {size = 36, bold = true}}},
+ui.mount(ui.column{gap = 12,
+    ui.button{text = 'Styled', style = {
+        radius = 12, cornerShape = 'superellipse', border = {width = 2, color = 'accent'},
+        shadows = {{y = 4, blur = 12}},
+        background = {gradient = 'linear', angle = 90, stops = {'accent', 'accentStrong'}}, color = 'onAccent',
+        hovered = {background = 'accentHover'}, focusVisible = {outline = {width = 3, offset = 2}},
+        compact = {padding = {4, 8}},
+    }},
+    ui.slider{value = 0.5, style = {track = {radius = 2}, knob = {radius = 4, shadows = {{y = 2, blur = 6}}}}},
+    ui.row{gap = 12, style = {colors = {accent = '#FF2E9E62'}, metrics = {controlRadius = 40}},
         ui.button{text = 'Rounder and greener', variant = 'primary'},
-        ui.toggle{text = 'Green too', checked = true},
     },
-    ui.panel{theme = 'light', ui.label{text = 'A light panel in a dark screen'}},
-    ui.button{text = 'Wooden', style = {surfaces = {button = {image = 'ui/wood.png', slice = 12, filter = 'linear'}}}},
-    -- A selected tab in the accent of whatever theme is active.
-    ui.button{text = 'Home', variant = 'toolbar', style = {colors = {text = 'accentText'}}},
 })
 ```
 
-Each error of a style starts with the property that holds it:
+A role of the sections `colors` and the others takes its color each frame from the theme of the node, when the node gives a `theme`, or from the theme and styles around it, never from the colors of the same style. So `{colors = {accent = '#FFFF0000', border = 'accent'}}` gives the border the accent of the theme around the node.
 
-- `The property "style" of a "<kind>" must be a table with "colors", "metrics", "fonts", "surfaces" or "sounds".`
-- `Unknown key "<key>" in the property "style" of a "<kind>".`
-- `The property "style" of a "<kind>" must hold a table in "<section>".`
-- `The property "style" of a "<kind>" has no color role named "<name>".`, and the same for metrics, font roles, surfaces and sounds.
-- `The color "<name>" of the property "style" of a "<kind>" must be a color such as "#FF2E7D32".`, for a value that starts with `#` or is not a string.
-- `The color "<name>" of the property "style" of a "<kind>" must name a theme color such as "accent" or "textMuted".`, for an unknown role.
-- `The metric "<name>" of the property "style" of a "<kind>" must be a non-negative number.`
-- `The font "<name>" of the property "style" of a "<kind>" must be a table.`, `... must name its font with a string.` and `... must set "bold" to "true" or "false".`, and the same for `italic` and `ligatures`.
-- `The size of the font "<name>" of the property "style" of a "<kind>" must be positive.`
-- `The image of the surface "<name>" of the property "style" of a "<kind>" must be a path.`
-- `The sound "<name>" of the property "style" of a "<kind>" must be a table or "false".`, and the errors of [theme sounds](#theme-sounds) for its keys, such as `The sound "<name>" of the property "style" of a "<kind>" must name a sound file in "sound".`.
+Each error of a style starts with the property that holds it, such as `The property "style.border" of a "button"`:
 
-A key that a surface image does not have raises `Unknown key "<key>" in the surface "<name>" of the property "style" of a "<kind>".` at once. The other values of a surface image are checked once its image has loaded, with the errors of theme surfaces.
+- `The property "style" of a "<kind>" must be a table of style values, parts and blocks of states and conditions.`
+- `... "style.<part>" ... names no part of a "<kind>", whose parts are "<part>", ... and "<part>".`
+- `... "style.<part>" ... must be a table, since a key that is not a style value, a state or a condition names a part.`
+- `... "style.<part>.<key>" ... is not a style value, a state or a condition.`
+- `... "style.<block>" ... must be a table of the values of that case.`
+- `... "style.<block>.<key>" ... is not a style value. A block holds values only and joins states and conditions with a dot, such as "selected.hovered".`
+- `... must be a paint or a list of paints: a color such as "#FF2E7D32" or "accent", a gradient such as {gradient = "linear", stops = {"accent", "accentStrong"}}, or a theme surface such as {surface = "card"}.`
+- `... must be a color such as "#FF2E7D32", "oklch(0.7 0.15 250)" or {r = 1, g = 0.5, b = 0, a = 1}, or a theme color such as "accent".`
+- `... names a surface that the theme does not have, such as {surface = "card"}.`
+- `... must name its gradient "linear", "radial" or "conic".`, `... must give its angle in degrees.`, `... must give its center as {x, y} shares of the box.`, `... must give a radius above 0.`, `... must list its stops, such as {"accent", {color = "accentStrong", at = 0.8}}.` and `... must place its stops from 0 to 1 in order.`
+- `... must be a width or a table with "width", "color", "style" and the sides.`, `... must give each side as a width or a table with "width" and "color".`, `... must give its width as a non-negative number.` and `... must give its style as "solid", "dashed" or "dotted".`
+- `... must be a non-negative length, a percentage of the side such as "50%", or a table of the corners "topStart", "topEnd", "bottomStart" and "bottomEnd", each a radius or {x, y}.`
+- `... must be "round", "cut", "superellipse" or "continuous", or a table with the "shape" and the "exponent" from 1 to 32.`
+- `... must be a list of shadows, each a table with "x", "y", "blur", "spread", "color" and "inset".`
+- `... must be a width or a table with "width", "color", "style" and "offset".`
+- `... must be one, two or four non-negative numbers, or a table of sides such as "top" and "start".`, the same without `non-negative` for `margin`, and `... sets either "start" and "end" or "left" and "right", never both.`
+- `... must name a theme font role such as "title" or a font family that the UI registered.`
+- `... has the unknown key "<key>".` for a key that a table of a value does not take.
+- The range errors of numbers, such as `... must be from 0 to 5.` for `elevation`, and the errors of the sections of theme roles, such as `The property "style" of a "<kind>" has no color role named "<name>".`, `The color "<name>" of the property "style" of a "<kind>" must name a theme color such as "accent" or "textMuted".` and `The metric "<name>" of the property "style" of a "<kind>" must be a non-negative number.`
 
 ### Theme colors
 
@@ -4626,6 +4669,17 @@ hud:set('sleep', {onClick = function()
     day = day + 1
     hud:set('day', {text = 'Day ' .. day})
 end})
+```
+
+### gui:setStyle(id, style)
+
+Replaces the [style](#styles) of the node `id`, as setting its property `style` does, and `nil` gives the node back the look of its theme, its variant and its classes. A color repaints the node, while a value that takes room lays it out again. It raises `The GUI has no node with the id "<id>".` for an unknown id and the errors of [styles](#styles), such as `The property "style.track" of a "button" names no part of a "button", whose parts are "focusRing", "icon" and "label".`.
+
+```lua
+local ui = require('haylen.ui')
+
+local gui = ui.mount(ui.card{id = 'note', ui.label{text = 'Saved'}})
+gui:setStyle('note', {elevation = 2, padding = {16, 24}, hovered = {elevation = 3}})
 ```
 
 ### gui:replaceChildren(id, children)

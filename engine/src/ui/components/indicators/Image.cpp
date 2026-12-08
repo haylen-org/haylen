@@ -28,7 +28,7 @@ void Image::render(Context&, const math::Rect&) {}
 
 void Image::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const math::Vec2 natural = context.getImageSize(image);
     if (natural.x <= 0.0F || natural.y <= 0.0F || bounds.width <= 0.0F || bounds.height <= 0.0F) {
         return;

@@ -12,6 +12,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
@@ -70,6 +71,50 @@ TEST_F(LabelTest, KeepsTheLinesOfATextThatDoesNotWrapInsideTheLabel) {
     const std::vector<math::Rect> centered = drawText();
     ASSERT_EQ(centered.size(), 1U);
     EXPECT_NEAR(centered.front().getCenter().y, getBounds(*gui, "lines").getCenter().y, line * 0.25F);
+}
+
+// The padding of the style of a label takes room around its text and keeps the text inside it, whether the lines wrap from the top or sit in the middle.
+TEST_F(LabelTest, DrawsItsTextInsideThePaddingOfItsStyle) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "boxed", "width": 300, "text": "Snappy", "style": {"padding": {"top": 30, "left": 40}}}]})");
+    const float spread = getUi().getTheme().getFont(Theme::Font::Body).size * 0.2F;
+    const math::Rect box = getBounds(*gui, "boxed");
+
+    const std::vector<math::Rect> wrapped = drawText();
+    ASSERT_EQ(wrapped.size(), 1U);
+    EXPECT_GE(wrapped.front().x, box.x + 40.0F - spread);
+    EXPECT_GE(wrapped.front().y, box.y + 30.0F - spread);
+
+    gui->set("boxed", {{"wrap", false}});
+    const std::vector<math::Rect> single = drawText();
+    ASSERT_EQ(single.size(), 1U);
+    EXPECT_GE(single.front().x, box.x + 40.0F - spread);
+    EXPECT_GE(single.front().y, box.y + 30.0F - spread);
+}
+
+// A button with a padding presses anywhere on its box, while its label lies inside the padding.
+TEST_F(LabelTest, KeepsTheLabelOfAPaddedButtonInsideThePaddingWhileTheBoxPresses) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "save", "text": "Save", "style": {"padding": {"left": 120}}}]})");
+    const float spread = getUi().getTheme().getFont(Theme::Font::Button).size * 0.2F;
+    const math::Rect box = getBounds(*gui, "save");
+
+    const std::vector<math::Rect> labels = drawText();
+    ASSERT_EQ(labels.size(), 1U);
+    EXPECT_GE(labels.front().x, box.x + 120.0F - spread);
+
+    click(box.getMin() + math::Vec2{6.0F, box.height * 0.5F});
+    EXPECT_EQ(findLastEvent("click").id, "save");
+}
+
+// A text field with a padding keeps its text inside the padding, while its field takes the whole box.
+TEST_F(LabelTest, KeepsTheTextOfAPaddedFieldInsideThePadding) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "textField", "id": "name", "value": "Mara", "width": 400, "style": {"padding": {"left": 100}}}]})");
+    const float spread = getUi().getTheme().getFont(Theme::Font::Body).size * 0.2F;
+    const math::Rect box = getBounds(*gui, "name");
+
+    const std::vector<math::Rect> texts = drawText();
+    ASSERT_EQ(texts.size(), 1U);
+    EXPECT_GE(texts.front().x, box.x + 100.0F - spread);
+    EXPECT_LE(texts.front().getRight(), box.getRight() + spread);
 }
 
 // A label that does not wrap draws a text that is too wide smaller, down to its smallest scale, and shortens it only below that scale.

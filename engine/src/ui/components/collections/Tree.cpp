@@ -90,13 +90,13 @@ void Tree::render(Context& context, const math::Rect& bounds) {
 }
 
 void Tree::paint(PaintContext& paintContext, Painter& painter) {
-    float y = paintContext.getBounds().y;
+    float y = paintContext.getContent().y;
     std::size_t row = 0;
     paintItems(paintContext, painter, items, 0, y, row, false);
 }
 
 void Tree::paintHighlight(PaintContext& paintContext, Painter& painter) {
-    float y = paintContext.getBounds().y;
+    float y = paintContext.getContent().y;
     std::size_t row = 0;
     paintItems(paintContext, painter, items, 0, y, row, true);
 }
@@ -104,7 +104,7 @@ void Tree::paintHighlight(PaintContext& paintContext, Painter& painter) {
 // The rows paint as they draw, with the arrow of an item that holds others and the content of each row, or with the background of each row for the highlight, and a disabled row fades as the items of a disabled node do.
 void Tree::paintItems(PaintContext& paintContext, Painter& painter, const std::vector<ChoiceItem>& branch, int depth, float& y, std::size_t& row, bool highlight) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ListRowHeight);
     const float indent = context.getMetric(Theme::Metric::IconSize);
     for (const ChoiceItem& item : branch) {

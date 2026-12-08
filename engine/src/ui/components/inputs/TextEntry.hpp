@@ -66,7 +66,7 @@ class TextEntry : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
 
     // Runs the editor with the keyboard of the entry, space kept free for icons on either side and the scroll of an entry of many lines, and records the layers of its selection and caret again once they change.
-    void drawEntry(Context& context, const math::Rect& bounds, float reserveStart = 0.0F, float reserveEnd = 0.0F, TextEditor::Scrolling* scrolling = nullptr);
+    void drawEntry(Context& context, float reserveStart = 0.0F, float reserveEnd = 0.0F, TextEditor::Scrolling* scrolling = nullptr);
 
     // The field and its text paint with the node, its selection and caret in their layers, and the highlight of a kind, such as a scroll bar or a clear button, over the field.
     void paint(PaintContext& paintContext, Painter& painter) override;

@@ -132,6 +132,16 @@ math::Color Context::findColor(Theme::Color role, std::size_t end) const noexcep
     return layers.front().theme->getColor(role);
 }
 
+const Theme& Context::getTheme() const noexcept {
+    for (std::size_t index = layers.size(); index-- > 0;) {
+        if (layers[index].theme != nullptr) {
+            return *layers[index].theme;
+        }
+    }
+
+    return *layers.front().theme;
+}
+
 float Context::getMetric(Theme::Metric role) const noexcept {
     return resolve<float>([role](const Style& style) { return style.findMetric(role); }, [role](const Theme& theme) { return theme.getMetric(role); });
 }

@@ -47,6 +47,9 @@ class TextEditor final {
         float reserveStart = 0.0F;
         float reserveEnd = 0.0F;
 
+        // The padding of the style of the node, which keeps the text inside the field while the surface, the presses and the focus ring take its whole box.
+        math::Insets padding{};
+
         // Centers the text of an editor of one line while it fits the area, such as the value of a number field between its buttons.
         bool centered = false;
 

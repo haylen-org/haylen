@@ -44,6 +44,7 @@
 #include "haylen/ui/MountLink.hpp"
 #include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Surfaces.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/ScriptedScene.hpp"
 #include "runtime/StackScope.hpp"
@@ -551,6 +552,20 @@ int UiBinding::guiSet(lua_State* L) {
 
     storeHandlers(L, handlers, id, collected);
     listenToEvents(L, self, id, collected);
+    return 0;
+}
+
+// The style reads as the property `style` of the node does, and nil gives the node back the look of its theme, its variant and its classes.
+int UiBinding::guiSetStyle(lua_State* L) {
+    haylen::ui::Gui& self = checkGui(L);
+    const std::string id = lua::Stack::read<std::string>(L, 2);
+    if (lua_isnoneornil(L, 3)) {
+        self.setStyle(id, haylen::ui::ComponentStyle{});
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    self.setStyle(id, lua::JsonConverter::read(L, 3));
     return 0;
 }
 
@@ -1286,6 +1301,7 @@ void UiBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::ui::Gui>(L)
         .function("set", &lua::Binding::native<&guiSet>)
         .function("replaceChildren", &lua::Binding::native<&guiReplaceChildren>)
+        .function("setStyle", &lua::Binding::native<&guiSetStyle>)
         .function("get", &lua::Binding::native<&guiGet>)
         .function("has", &lua::Binding::native<&guiHas>)
         .function("bounds", &lua::Binding::native<&guiBounds>)

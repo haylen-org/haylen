@@ -105,7 +105,7 @@ math::Rect Tabs::getTab(Context& context, const math::Rect& bounds, std::size_t 
 
 void Tabs::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float height = context.getMetric(Theme::Metric::ControlHeight);
     const int chosen = getSelectedIndex();
     Widgets::line(painter, {bounds.x, bounds.y + height}, {bounds.getRight(), bounds.y + height}, context.getMetric(Theme::Metric::BorderWidth), context.getColor(Theme::Color::Border));
@@ -135,7 +135,7 @@ void Tabs::paintHighlight(PaintContext& paintContext, Painter& painter) {
     const auto index = static_cast<std::size_t>(hoveredTab);
     const Theme::Surface surface = static_cast<int>(index) == getSelectedIndex() ? Theme::Surface::TabSelected : Theme::Surface::Tab;
     if (context.getSurface(surface) == nullptr) {
-        Surfaces::fill(painter, getTab(context, paintContext.getBounds(), index), context.getColor(Theme::Color::Hover), context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
+        Surfaces::fill(painter, getTab(context, paintContext.getContent(), index), context.getColor(Theme::Color::Hover), context.getMetric(Theme::Metric::ControlRadius) * 0.5F);
     }
 }
 

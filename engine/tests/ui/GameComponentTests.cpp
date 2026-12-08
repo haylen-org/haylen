@@ -56,7 +56,12 @@ TEST_F(GameComponentTest, DrawsRingsAndCooldowns) {
     EXPECT_EQ(getBounds(*gui, "ring").getSize(), math::Vec2(72.0F, 72.0F));
     EXPECT_EQ(getBounds(*gui, "cooldown").getSize(), math::Vec2(96.0F, 96.0F));
     EXPECT_THROW(gui->set("ring", {{"value", 2}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("ring", {{"variant", "bar"}}), std::invalid_argument);
+
+    // A variant that the kind does not draw takes the default ring.
+    gui->set("ring", {{"variant", "bar"}});
+    frames(1);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+    EXPECT_EQ(getBounds(*gui, "ring").getSize(), math::Vec2(72.0F, 72.0F));
 }
 
 TEST_F(GameComponentTest, StepsNumbersAndOptions) {

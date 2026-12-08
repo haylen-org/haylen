@@ -5,6 +5,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
 #include "ui/components/containers/Linear.hpp"
 
 namespace haylen::ui {
@@ -17,9 +18,8 @@ class Surfaced : public Linear {
   protected:
     // Describes the surface and the properties every surfaced column shares, those of a line of children and the glass, which the description of each such kind adds first.
     template <typename Kind> static void describeSurfaced(KindBuilder<Kind>& builder) {
-        builder.parts({"surface"});
         describeLinear(builder);
-        builder.template property<&Surfaced::glass>("glass", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
+        builder.template property<&Surfaced::glass>("glass", {.invalidation = Invalidation::kStyle, .flags = {.inspect = true}});
     }
 
     [[nodiscard]] math::Insets getPadding(Context& context) const override;
@@ -28,6 +28,9 @@ class Surfaced : public Linear {
     }
     void paint(PaintContext& paintContext, Painter& painter) override;
     void render(Context& context, const math::Rect& bounds) override;
+
+    // The box of the surface from its image or its fill, border and corners in the theme, which glass leaves to the glass it paints.
+    void writeDefaultStyle(Context& context, ComponentStyle& style) const override;
 
   private:
     Theme::Surface surface;

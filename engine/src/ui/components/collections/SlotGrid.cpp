@@ -157,7 +157,7 @@ void SlotGrid::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     for (std::size_t index = 0; index < slots.size(); ++index) {
         const Slot& slot = slots[index];
-        const math::Rect area = getSlotArea(context, paintContext.getBounds(), index);
+        const math::Rect area = getSlotArea(context, paintContext.getContent(), index);
         if (!slot.enabled) {
             painter.pushOpacity(ImGui::GetStyle().DisabledAlpha);
         }
@@ -182,7 +182,7 @@ void SlotGrid::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
     for (std::size_t index = 0; index < slots.size(); ++index) {
         const Slot& slot = slots[index];
-        const math::Rect area = getSlotArea(context, paintContext.getBounds(), index);
+        const math::Rect area = getSlotArea(context, paintContext.getContent(), index);
         const bool chosen = slot.id == selected;
         const bool slotHovered = shown.getState(index).has(InteractionState::State::Hovered);
         const Theme::Surface surface = chosen || slotHovered ? Theme::Surface::SlotHighlighted : Theme::Surface::Slot;

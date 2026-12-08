@@ -145,8 +145,8 @@ TEST_F(StyleTest, PaintsTheSurfacesAStyleGivesOnceTheirImagesLoad) {
 TEST_F(StyleTest, ReportsTheProblemsOfAStyle) {
     // clang-format off
     const std::vector<std::pair<std::string, std::string>> cases{
-        {R"({"kind": "button", "style": "big"})", R"(The property "style" of a "button" must be a table with "colors", "metrics", "fonts", "surfaces" or "sounds".)"},
-        {R"({"kind": "button", "style": {"sizes": {}}})", R"(Unknown key "sizes" in the property "style" of a "button".)"},
+        {R"({"kind": "button", "style": "big"})", R"(The property "style" of a "button" must be a table of style values, parts and blocks of states and conditions.)"},
+        {R"({"kind": "button", "style": {"sizes": {}}})", R"(The property "style.sizes" of a "button" names no part of a "button", whose parts are "focusRing", "icon" and "label".)"},
         {R"({"kind": "button", "style": {"colors": {"purple": "#FFFFFFFF"}}})", R"(The property "style" of a "button" has no color role named "purple".)"},
         {R"({"kind": "button", "style": {"colors": {"accent": "blue"}}})", R"(The color "accent" of the property "style" of a "button" must name a theme color such as "accent" or "textMuted".)"},
         {R"({"kind": "button", "style": {"colors": {"accent": "#blue"}}})", R"(The color "accent" of the property "style" of a "button" must be a color such as "#FF2E7D32".)"},
@@ -170,6 +170,42 @@ TEST_F(StyleTest, ReportsTheProblemsOfAStyle) {
             EXPECT_EQ(std::string(error.what()), message);
         }
     }
+}
+
+TEST_F(StyleTest, SetsTheStyleOfANodeFromLua) {
+    const haylen::math::Color green = haylen::math::Color::fromRgba8(0, 200, 0);
+    getFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{padding = 100, ui.button{id = 'coded', text = 'Coded'}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_FALSE(drawsColor(green));
+
+    getFixture().runLua("gui:setStyle('coded', {background = '#FF00C800', radius = 12, hovered = {background = 'accent'}})");
+    frames(2);
+    EXPECT_TRUE(drawsColor(green));
+    EXPECT_EQ(getFixture().lua("return gui:get('coded').style.radius"), "12");
+
+    // A nil style gives the node back the look of its theme.
+    getFixture().runLua("gui:setStyle('coded', nil)");
+    frames(2);
+    EXPECT_FALSE(drawsColor(green));
+
+    EXPECT_EQ(getFixture().lua("gui:setStyle('coded', {track = {background = 'accent'}})"), R"(error: test:1: The property "style.track" of a "button" names no part of a "button", whose parts are "focusRing", "icon" and "label".)");
+    EXPECT_EQ(getFixture().lua("gui:setStyle('missing', {background = 'accent'})"), R"(error: test:1: The GUI has no node with the id "missing".)");
+}
+
+// Every node takes a variant and classes of the theme besides its own style, and an unknown variant draws the default look.
+TEST_F(StyleTest, StylesNodesByTheirVariantsAndClasses) {
+    getUi().addTheme(getEngine(), haylen::core::Json::parse(R"({"name": "classes", "classes": {"quiet": {"background": "#FF0000C8"}}})"));
+    getUi().setTheme("classes");
+    getFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{padding = 100, ui.button{id = 'go', text = 'Go', variant = 'primary'}, ui.card{id = 'note', class = 'quiet', ui.label{text = 'Note'}}}, {placement = 'screen'})");
+    frames(2);
+    EXPECT_TRUE(drawsColor(getThemeColor(haylen::ui::Theme::Color::Accent)));
+    EXPECT_TRUE(drawsColor(haylen::math::Color::fromRgba8(0, 0, 200)));
+    EXPECT_EQ(getFixture().lua("return gui:get('note').class"), "quiet");
+
+    getFixture().runLua("gui:set('go', {variant = 'unknown'})");
+    frames(2);
+    EXPECT_FALSE(drawsColor(getThemeColor(haylen::ui::Theme::Color::Accent)));
+    EXPECT_EQ(getFixture().lua("return gui:get('go').variant"), "unknown");
 }
 
 TEST_F(StyleTest, ShowsTheCursorOfTheNodeUnderThePointer) {

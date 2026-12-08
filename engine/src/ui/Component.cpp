@@ -24,6 +24,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
+#include "ui/style/StyleResolver.hpp"
 
 namespace haylen::ui {
 
@@ -55,7 +56,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     using Common = CommonProperties;
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
-    builder.name("Component");
+    builder.name("Component").parts({"focusRing"});
     builder.property<&Component::common, &Common::visible>("visible", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Component::common, &Common::enabled>("enabled", {.invalidation = Invalidation::kStyle | Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Component::common, &Common::tooltip>("tooltip", {.invalidation = Invalidation::kPaint});
@@ -78,7 +79,9 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.choice<kDirections, &Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
-    builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kStyle});
+    builder.property<&Component::common, &Common::variant>("variant", {.invalidation = Invalidation::kStyle, .flags = inspected});
+    builder.custom<&Component::readClasses, &Component::writeClasses>("class", {.invalidation = Invalidation::kStyle});
+    builder.custom<&Component::readStyle, &Component::writeStyle>("style", {.invalidation = Invalidation::kPaint});
     builder.choice<platform::Window::kCursorNames, &Component::common, &Common::cursor>("cursor", {.flags = inspected});
     builder.property<&Component::common, &Common::focusable>("focusable", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.property<&Component::common, &Common::autofocus>("autofocus", {.flags = inspected});
@@ -122,10 +125,71 @@ core::Json Component::writeInset(std::string_view) const {
     return PropertyWriter::toJson(common.inset);
 }
 
+// The parts a style names must be parts of the kind, and a style that changes marks what its changes reach.
 void Component::readStyle(PropertyReader& reader, std::string_view name, Invalidation what) {
-    if (const core::Json* style = reader.take(name, what)) {
-        common.style = style->is_null() ? nullptr : std::make_shared<const Style>(Style::fromJson(*style, reader.getQualifiedName(name)));
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
     }
+
+    if (value->is_null()) {
+        setStyle(nullptr);
+        return;
+    }
+
+    const std::string path = reader.getQualifiedName(name);
+    ComponentStyle style = ComponentStyle::fromJson(*value, path);
+    style.requireParts(getKindDescriptor(), path);
+    setStyle(std::make_shared<const ComponentStyle>(std::move(style)));
+}
+
+// A class is a name, a list of names or a string of names separated by spaces, which the theme styles in their order.
+void Component::readClasses(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    std::vector<std::string> names;
+    if (value->is_string()) {
+        const std::string& text = value->get_ref<const std::string&>();
+        for (std::size_t start = 0; start < text.size();) {
+            const std::size_t space = std::min(text.find(' ', start), text.size());
+            if (space > start) {
+                names.push_back(text.substr(start, space - start));
+            }
+
+            start = space + 1;
+        }
+    } else if (PropertyReader::isList(*value)) {
+        for (const core::Json& entry : *value) {
+            if (!entry.is_string() || entry.get_ref<const std::string&>().empty() || entry.get_ref<const std::string&>().find(' ') != std::string::npos) {
+                reader.fail(name, "must be a class name, a list of class names or names separated by spaces");
+            }
+
+            names.push_back(entry.get<std::string>());
+        }
+    } else if (!value->is_null()) {
+        reader.fail(name, "must be a class name, a list of class names or names separated by spaces");
+    }
+
+    common.classes = std::move(names);
+}
+
+core::Json Component::writeClasses(std::string_view) const {
+    if (common.classes.empty()) {
+        return {};
+    }
+
+    return common.classes.size() == 1 ? core::Json(common.classes.front()) : core::Json(common.classes);
+}
+
+void Component::setStyle(std::shared_ptr<const ComponentStyle> value) {
+    const Invalidation changed = ComponentStyle::compare(common.style.get(), value.get());
+    const bool roles = (common.style != nullptr && common.style->getRoles() != nullptr) || (value != nullptr && value->getRoles() != nullptr);
+    common.style = std::move(value);
+    clearStyles(roles);
+    invalidate(changed);
 }
 
 core::Json Component::writeStyle(std::string_view) const {
@@ -152,16 +216,50 @@ core::Json Component::getProperties() const {
 void Component::settleChange(const KindDescriptor::Property& property) {
     const PropertyReader changed(getKind(), property.getName());
     completeProperties(changed);
+    if (property.getInvalidation().has(Invalidation::kStyle)) {
+        clearStyles(true);
+    }
+
     invalidate(property.getInvalidation());
 }
 
-bool Component::pushStyle(Context& context, bool drawing) const {
-    if (common.theme.empty() && !common.style) {
-        return false;
+// The theme and the roles of the node come first, since its style resolves with the colors they give, and the roles of its text go over them for the node and the nodes inside it.
+int Component::pushStyle(Context& context, bool drawing, bool measuring) {
+    int count = 0;
+    const Style* roles = common.style != nullptr ? common.style->getRoles().get() : nullptr;
+    if (!common.theme.empty() || roles != nullptr) {
+        context.pushStyle(common.theme, roles, drawing);
+        ++count;
     }
 
-    context.pushStyle(common.theme, common.style.get(), drawing);
-    return true;
+    updateStyle(context, measuring);
+    return count + pushText(context, drawing);
+}
+
+int Component::pushText(Context& context, bool drawing) {
+    pushedText = getStyle().getTextRoles();
+    if (pushedText == nullptr) {
+        return 0;
+    }
+
+    context.pushStyle({}, pushedText.get(), drawing);
+    return 1;
+}
+
+int Component::popText(Context& context) {
+    if (pushedText == nullptr) {
+        return 0;
+    }
+
+    context.popStyle();
+    pushedText.reset();
+    return 1;
+}
+
+void Component::popStyles(Context& context, int count) {
+    for (int index = 0; index < count; ++index) {
+        context.popStyle();
+    }
 }
 
 // A node that sets its direction or language measures and draws itself and its children in them.
@@ -180,6 +278,10 @@ Invalidation Component::apply(const core::Json& properties) {
     completeProperties(reader);
     reader.finish();
     layoutCache.invalidate();
+    if (reader.getInvalidation().has(Invalidation::kStyle)) {
+        clearStyles(true);
+    }
+
     return reader.getInvalidation();
 }
 
@@ -229,8 +331,8 @@ void Component::invalidateLayout() {
 }
 
 bool Component::isRelayoutBoundary() const noexcept {
-    const bool fixedWidth = common.width.has_value() || (common.height.has_value() && common.aspectRatio.has_value());
-    const bool fixedHeight = common.height.has_value() || (common.width.has_value() && common.aspectRatio.has_value());
+    const bool fixedWidth = getFixedWidth().has_value() || (getFixedHeight().has_value() && common.aspectRatio.has_value());
+    const bool fixedHeight = getFixedHeight().has_value() || (getFixedWidth().has_value() && common.aspectRatio.has_value());
     const bool inGui = relayoutRoots != nullptr;
     return parent == nullptr || (inGui && (isFloating() || (fixedWidth && fixedHeight)));
 }
@@ -336,6 +438,7 @@ bool Component::isRepaintDue(const Context& context) const noexcept {
 // The node records its paint at the end of the frame it drew in, once its parts told their states, and only what changed: its paint, its highlight or its focus ring.
 void Component::recordPaint(Context& context) {
     const math::Rect area = getPaintArea();
+    const math::Insets padding = getStylePadding();
     const bool repainting = isRepaintDue(context);
     if (repainting) {
         paintDirty = false;
@@ -344,7 +447,7 @@ void Component::recordPaint(Context& context) {
         paintRevision = context.getPaintRevision();
         ++paintRecords;
         paintStore->content.clear();
-        PaintContext paintContext(context, area, drawnBounds.getMin() - layoutBounds.getMin());
+        PaintContext paintContext(context, area, padding, drawnBounds.getMin() - layoutBounds.getMin());
         Painter painter(paintStore->content);
         const Context::PaintScale scale(context, drawnScale);
         paint(paintContext, painter);
@@ -354,8 +457,9 @@ void Component::recordPaint(Context& context) {
 
     if (highlightDirty) {
         highlightDirty = false;
-        PaintContext paintContext(context, area, drawnBounds.getMin() - layoutBounds.getMin());
+        PaintContext paintContext(context, area, padding, drawnBounds.getMin() - layoutBounds.getMin());
         Painter painter(beginLayer(PaintLayer::Highlight));
+        Surfaces::drawBox(painter, context, area, getStyle().getNode());
         paintHighlight(paintContext, painter);
     }
 
@@ -376,35 +480,41 @@ void Component::recordFocusRing(Context& context, bool repainting) {
     focusRing = ring;
     Painter painter(beginLayer(PaintLayer::Focus));
     if (focusRing) {
-        Widgets::paintFocusRing(painter, context, focusRing->bounds, focusRing->radius, focusRing->clipped);
+        Widgets::paintFocusRing(painter, context, focusRing->bounds, focusRing->radius, focusRing->clipped, getPartStyle("focusRing").box.outline);
     }
 }
 
 float Component::getBoundedWidth(float width) const noexcept {
-    return std::clamp(width, common.minWidth, std::max(common.minWidth, common.maxWidth));
+    const ResolvedStyle::Part& own = getStyle().getNode();
+    const float minimum = own.minWidth.value_or(common.minWidth);
+    return std::clamp(width, minimum, std::max(minimum, own.maxWidth.value_or(common.maxWidth)));
 }
 
 float Component::getBoundedHeight(float height) const noexcept {
-    return std::clamp(height, common.minHeight, std::max(common.minHeight, common.maxHeight));
+    const ResolvedStyle::Part& own = getStyle().getNode();
+    const float minimum = own.minHeight.value_or(common.minHeight);
+    return std::clamp(height, minimum, std::max(minimum, own.maxHeight.value_or(common.maxHeight)));
 }
 
 float Component::clampWidth(float outer) const noexcept {
-    const float margin = common.margin.getHorizontal();
-    return common.width ? *common.width + margin : getBoundedWidth(outer - margin) + margin;
+    const float margin = getMarginWidth();
+    const std::optional<float> fixed = getFixedWidth();
+    return fixed ? *fixed + margin : getBoundedWidth(outer - margin) + margin;
 }
 
 float Component::clampHeight(float outer) const noexcept {
-    const float margin = common.margin.getVertical();
-    return common.height ? *common.height + margin : getBoundedHeight(outer - margin) + margin;
+    const float margin = getMarginHeight();
+    const std::optional<float> fixed = getFixedHeight();
+    return fixed ? *fixed + margin : getBoundedHeight(outer - margin) + margin;
 }
 
 float Component::boundWidth(float outer) const noexcept {
-    const float margin = common.margin.getHorizontal();
+    const float margin = getMarginWidth();
     return getBoundedWidth(outer - margin) + margin;
 }
 
 float Component::boundHeight(float outer) const noexcept {
-    const float margin = common.margin.getVertical();
+    const float margin = getMarginHeight();
     return getBoundedHeight(outer - margin) + margin;
 }
 
@@ -423,37 +533,40 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
 
     ++stats.measures;
     Context& context = layout.getContext();
-    const float marginWidth = common.margin.getHorizontal();
-    const float marginHeight = common.margin.getVertical();
+    const bool writing = pushWriting(context);
+    const int styled = pushStyle(context, false, true);
+
+    // The style of the node sets its margin and sizes over its properties, and its padding takes room around what the kind measures.
+    const std::optional<float> fixedWidth = getFixedWidth();
+    const std::optional<float> fixedHeight = getFixedHeight();
+    const math::Insets padding = getStylePadding();
+    const float marginWidth = getMarginWidth();
+    const float marginHeight = getMarginHeight();
     const float availableWidth = constraints.getAvailableWidth();
     const float inner = std::max(0.0F, availableWidth - marginWidth);
-    const float offered = common.width.value_or(getBoundedWidth(inner));
+    const float offered = std::max(0.0F, fixedWidth.value_or(getBoundedWidth(inner)) - padding.getHorizontal());
     const float availableHeight = constraints.isHeightBounded() ? std::max(0.0F, constraints.getAvailableHeight() - marginHeight) : Constraints::kUnbounded;
-    const Constraints content = constraints.isHeightBounded() ? Constraints::atMost({offered, common.height.value_or(getBoundedHeight(availableHeight))}) : Constraints::forWidth(offered);
-    const bool writing = pushWriting(context);
-    const bool styled = pushStyle(context, false);
+    const float offeredHeight = std::max(0.0F, fixedHeight.value_or(getBoundedHeight(availableHeight)) - padding.getVertical());
+    const Constraints content = constraints.isHeightBounded() ? Constraints::atMost({offered, offeredHeight}) : Constraints::forWidth(offered);
     pendingBaseline.reset();
-    const math::Vec2 measured = measureContent(layout, content);
-
-    if (styled) {
-        context.popStyle();
-    }
+    const math::Vec2 measured = measureContent(layout, content) + math::Vec2{padding.getHorizontal(), padding.getVertical()};
+    popStyles(context, styled);
 
     if (writing) {
         context.popWriting();
     }
 
     // What the content measures rounds up to whole pixels, so the edges that the arrange rounds never cut a pixel of it, such as the end of a line of text that then would wrap or shrink, while the width it was offered still bounds it.
-    const math::Vec2 whole{std::min(layout.ceilX(measured.x), std::max(measured.x, offered)), layout.ceilY(measured.y)};
-    math::Vec2 size{common.width.value_or(getBoundedWidth(whole.x)), common.height.value_or(getBoundedHeight(whole.y))};
+    const math::Vec2 whole{std::min(layout.ceilX(measured.x), std::max(measured.x, offered + padding.getHorizontal())), layout.ceilY(measured.y)};
+    math::Vec2 size{fixedWidth.value_or(getBoundedWidth(whole.x)), fixedHeight.value_or(getBoundedHeight(whole.y))};
 
     // A node with an aspect ratio takes its height from its width, its width from a fixed height, or the whole width it is offered when neither is fixed.
     if (common.aspectRatio) {
         const float ratio = *common.aspectRatio;
-        if (common.height && !common.width) {
-            size.x = getBoundedWidth(*common.height * ratio);
+        if (fixedHeight && !fixedWidth) {
+            size.x = getBoundedWidth(*fixedHeight * ratio);
         } else {
-            size.x = common.width.value_or(inner < Constraints::kUnbounded ? getBoundedWidth(inner) : size.x);
+            size.x = fixedWidth.value_or(inner < Constraints::kUnbounded ? getBoundedWidth(inner) : size.x);
             size.y = getBoundedHeight(size.x / ratio);
         }
     }
@@ -468,7 +581,7 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     }
 
     const math::Vec2 outer{size.x + marginWidth, size.y + marginHeight};
-    baseline = pendingBaseline ? std::optional<float>(common.margin.getTop().value_or(0.0F) + *pendingBaseline) : std::nullopt;
+    baseline = pendingBaseline ? std::optional<float>(getMarginTop() + padding.top + *pendingBaseline) : std::nullopt;
     layoutCache.store(layout, constraints, outer, baseline);
     return outer;
 }
@@ -485,7 +598,7 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
 
     ++layout.getStats().arranges;
     Context& context = layout.getContext();
-    math::Rect bounds = rect.inset(common.margin.resolve(context.isRightToLeft()));
+    math::Rect bounds = rect.inset(getMargin(context.isRightToLeft()));
     if (common.aspectRatio) {
         bounds = fitAspect(bounds, *common.aspectRatio);
     }
@@ -494,13 +607,10 @@ void Component::arrange(LayoutContext& layout, const math::Rect& rect) {
     layoutCache.setArranged(rect);
 
     const bool writing = pushWriting(context);
-    const bool styled = pushStyle(context, false);
-    arrangeContent(layout, layoutBounds);
+    const int styled = pushStyle(context, false, true);
+    arrangeContent(layout, layoutBounds.inset(getStylePadding()));
     arrangeDetachedChildren(layout, layoutBounds);
-
-    if (styled) {
-        context.popStyle();
-    }
+    popStyles(context, styled);
 
     if (writing) {
         context.popWriting();
@@ -531,8 +641,8 @@ math::Rect Component::getAbsoluteBounds(LayoutContext& layout, const math::Rect&
     const float room = std::max(0.0F, area.width - sides.left.value_or(0.0F) - sides.right.value_or(0.0F));
     const float tall = std::max(0.0F, area.height - sides.top.value_or(0.0F) - sides.bottom.value_or(0.0F));
     const math::Vec2 size = measure(layout, Constraints::forWidth(room));
-    const float width = sides.left && sides.right && !common.width ? boundWidth(room) : size.x;
-    const float height = sides.top && sides.bottom && !common.height ? boundHeight(tall) : size.y;
+    const float width = sides.left && sides.right && !getFixedWidth() ? boundWidth(room) : size.x;
+    const float height = sides.top && sides.bottom && !getFixedHeight() ? boundHeight(tall) : size.y;
 
     float x = rightToLeft ? area.getRight() - width : area.x;
     if (sides.left) {
@@ -587,7 +697,8 @@ void Component::draw(Context& context) {
         focusRequested = false;
     }
 
-    const bool styled = pushStyle(context, true);
+    const bool writing = pushWriting(context);
+    int styled = pushStyle(context, true, false);
 
     if (focus.takeArrival(drawId)) {
         context.playSound(Theme::Sound::Focus);
@@ -596,8 +707,6 @@ void Component::draw(Context& context) {
     if (!common.enabled) {
         ImGui::BeginDisabled();
     }
-
-    const bool writing = pushWriting(context);
 
     if (common.cursor && isPointerOver(bounds)) {
         context.getBackend().setCursor(*common.cursor);
@@ -632,7 +741,11 @@ void Component::draw(Context& context) {
         context.endPointerLayer();
     }
 
+    // The states the node gathered while it drew pick its style, which it records its paint with, over the roles of the text of the style it drew its children with.
     commitInteraction(context, firstTarget);
+    styled -= popText(context);
+    updateStyle(context, false);
+    styled += pushText(context, true);
     recordPaint(context);
 
     // A node that is disabled, itself or through a node around it, reports nothing of the pointer.
@@ -650,9 +763,7 @@ void Component::draw(Context& context) {
         context.popWriting();
     }
 
-    if (styled) {
-        context.popStyle();
-    }
+    popStyles(context, styled);
 
     if (accessibility.isEnabled()) {
         accessibility.leave(focus);
@@ -664,9 +775,13 @@ void Component::draw(Context& context) {
 
 // The paint of the node replays around its items and its children, with the transform of the node, which the nodes inside it and the child windows it begins, such as scroll areas, take too, while popups, tooltips and the other windows of their own keep their look.
 void Component::renderPainted(Context& context, const math::Rect& bounds) {
-    const bool reshaping = transform->isReshaping();
+    const ResolvedStyle::Part& own = getStyle().getNode();
+    Transform shown = *transform;
+    shown.opacity *= own.opacity;
+    shown.tint = shown.tint * own.tint;
+    const bool reshaping = shown.isReshaping();
     if (reshaping) {
-        context.pushReshape(*transform, bounds.getCenter());
+        context.pushReshape(shown, bounds.getCenter());
     }
 
     const math::Vec2 scale = context.getReshape().scale;
@@ -676,7 +791,7 @@ void Component::renderPainted(Context& context, const math::Rect& bounds) {
         playPaint(context, true);
     }
 
-    render(context, bounds);
+    render(context, bounds.inset(getStylePadding()));
 
     if (!ownPaint) {
         playPaint(context, false);
@@ -937,6 +1052,135 @@ math::Rect Component::fitAspect(const math::Rect& area, float ratio) noexcept {
 
     const float height = area.width / ratio;
     return {area.x, std::floor(area.y + (area.height - height) * 0.5F), area.width, height};
+}
+
+void Component::writeDefaultStyle(Context& context, ComponentStyle& style) const {
+    BoxStyle& ring = style.getPart("focusRing").getBase().box;
+    ring.outline = BoxStyle::Outline{.width = context.getMetric(Theme::Metric::FocusWidth), .color = Theme::Color::Focus, .offset = context.getMetric(Theme::Metric::FocusGap)};
+}
+
+// The cache keeps the defaults of the kind and the names that the layers hold for one paint revision, since both follow the theme, and a key holds only the states and conditions that some layer names, so a state that no layer names never resolves the style again.
+void Component::updateStyle(Context& context, bool measuring) {
+    if (styleCache == nullptr) {
+        styleCache = std::make_unique<StyleCache>();
+    }
+
+    const std::uint64_t revision = context.getPaintRevision();
+    ComponentStyle& defaults = styleCache->getDefaults();
+    const StyleResolver::Layers layers(defaults, context.getTheme(), getKind(), common.variant, common.classes, common.style.get());
+    if (!styleCache->isCurrent(revision)) {
+        styleCache->clear();
+        defaults = ComponentStyle{};
+        writeDefaultStyle(context, defaults);
+        styleCache->setCurrent(revision, layers.getKeys());
+        resolvedStyle = nullptr;
+    }
+
+    const StyleKey stateKey = (StyleKey::of(interaction) | context.getConditions()).intersect(styleCache->getKeys());
+    if (resolvedStyle != nullptr && stateKey == styleKey) {
+        return;
+    }
+
+    const ResolvedStyle* found = styleCache->find(stateKey, revision);
+    if (found == nullptr) {
+        ResolvedStyle& stored = styleCache->store(stateKey, revision);
+        StyleResolver::resolve(context, layers, getKindDescriptor().getParts(), stateKey, stored);
+        found = &stored;
+    }
+
+    const std::uint8_t reach = resolvedStyle != nullptr ? layers.getReach(styleKey, stateKey) : StyleBlock::kReachBox | StyleBlock::kReachText;
+    resolvedStyle = found;
+    styleKey = stateKey;
+    markStyleReach(reach, measuring);
+}
+
+// A box that changes records the highlight, a text that changes records the paint of the node and of every node inside it, which read its text, and a value that takes room lays them out again.
+void Component::markStyleReach(std::uint8_t reach, bool measuring) {
+    if ((reach & StyleBlock::kReachBox) != 0) {
+        highlightDirty = true;
+    }
+
+    if ((reach & (StyleBlock::kReachText | StyleBlock::kReachLayout)) != 0) {
+        markTextChanged((reach & StyleBlock::kReachLayout) != 0);
+    }
+
+    if ((reach & StyleBlock::kReachLayout) != 0 && !measuring) {
+        markLayout(true);
+    }
+}
+
+void Component::markTextChanged(bool layout) noexcept {
+    paintDirty = true;
+    if (layout) {
+        layoutCache.invalidate();
+    }
+
+    for (const std::unique_ptr<Component>& child : children) {
+        child->markTextChanged(layout);
+    }
+}
+
+void Component::clearStyles(bool subtree) noexcept {
+    if (styleCache != nullptr) {
+        styleCache->clear();
+    }
+
+    resolvedStyle = nullptr;
+    paintDirty = true;
+    highlightDirty = true;
+    if (!subtree) {
+        return;
+    }
+
+    for (const std::unique_ptr<Component>& child : children) {
+        child->clearStyles(true);
+    }
+}
+
+const ResolvedStyle& Component::getEmptyStyle() noexcept {
+    static const ResolvedStyle& empty = *new const ResolvedStyle();
+    return empty;
+}
+
+const ResolvedStyle::Part& Component::getPartStyle(std::string_view part) const noexcept {
+    const std::span<const std::string> parts = getKindDescriptor().getParts();
+    const auto found = std::ranges::find(parts, part);
+    const std::size_t index = found != parts.end() ? static_cast<std::size_t>(found - parts.begin()) : parts.size();
+    return getStyle().getPart(index);
+}
+
+math::Insets Component::getMargin(bool rightToLeft) const noexcept {
+    const std::optional<math::Insets>& own = getStyle().getNode().margin;
+    return own ? *own : common.margin.resolve(rightToLeft);
+}
+
+math::Insets Component::getStylePadding() const noexcept {
+    return getStyle().getNode().padding.value_or(math::Insets{});
+}
+
+float Component::getMarginWidth() const noexcept {
+    const std::optional<math::Insets>& own = getStyle().getNode().margin;
+    return own ? own->getHorizontal() : common.margin.getHorizontal();
+}
+
+float Component::getMarginHeight() const noexcept {
+    const std::optional<math::Insets>& own = getStyle().getNode().margin;
+    return own ? own->getVertical() : common.margin.getVertical();
+}
+
+float Component::getMarginTop() const noexcept {
+    const std::optional<math::Insets>& own = getStyle().getNode().margin;
+    return own ? own->top : common.margin.getTop().value_or(0.0F);
+}
+
+std::optional<float> Component::getFixedWidth() const noexcept {
+    const std::optional<float>& own = getStyle().getNode().width;
+    return own ? own : common.width;
+}
+
+std::optional<float> Component::getFixedHeight() const noexcept {
+    const std::optional<float>& own = getStyle().getNode().height;
+    return own ? own : common.height;
 }
 
 } // namespace haylen::ui

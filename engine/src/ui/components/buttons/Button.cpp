@@ -5,14 +5,18 @@
 namespace haylen::ui {
 
 void Button::describe(KindBuilder<Button>& builder) {
-    builder.name("Button").parts({"surface", "label", "icon"}).event<Clicked>();
+    builder.name("Button").parts({"icon", "label"}).event<Clicked>();
     describeButton(builder);
     builder.property<&Button::checked>("checked", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}});
 }
 
-void Button::render(Context& context, const math::Rect& bounds) {
-    if (pressButton(context, bounds)) {
+void Button::render(Context& context, const math::Rect&) {
+    if (pressButton(context)) {
         context.emit(*this, Clicked{});
+    }
+
+    if (checked) {
+        addInteraction(InteractionState::State::Checked);
     }
 }
 

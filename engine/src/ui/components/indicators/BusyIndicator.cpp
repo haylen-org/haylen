@@ -28,7 +28,7 @@ void BusyIndicator::render(Context& context, const math::Rect&) {
 
 void BusyIndicator::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     Widgets::paintSpinner(painter, context, bounds.getCenter(), std::min(bounds.width, bounds.height) * 0.45F, context.getColor(color.value_or(Theme::Color::Accent)));
 }
 

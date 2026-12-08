@@ -130,7 +130,7 @@ void RichText::render(Context& context, const math::Rect& bounds) {
     showHint(context, origin);
 
     // The text records where it starts in the coordinates the node paints in, and the draw list replays the rich text as it stands in each frame, so its effects and its reveal move without a new recording.
-    const math::Vec2 recorded = origin - (bounds.getMin() - getLayoutBounds().getMin());
+    const math::Vec2 recorded = origin - (getBounds().getMin() - getLayoutBounds().getMin());
     if (recorded != paintOrigin) {
         paintOrigin = recorded;
         invalidatePaint();

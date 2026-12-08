@@ -27,7 +27,7 @@ void Icon::render(Context&, const math::Rect&) {}
 
 void Icon::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float side = std::min(bounds.width, bounds.height);
     const math::Rect square{bounds.getCenter().x - side * 0.5F, bounds.getCenter().y - side * 0.5F, side, side};
     painter.drawImage(context.getImage(image, square.getSize()), square, color ? context.getColor(*color) : math::Color::white());

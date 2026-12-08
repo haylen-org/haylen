@@ -186,7 +186,7 @@ void SegmentedControl::render(Context& context, const math::Rect& bounds) {
         }
     }
 
-    const Widgets::Interaction body = Widgets::interact(context, bounds, outer, "##segments");
+    const Widgets::Interaction body = Widgets::interact(context, getBounds(), outer, "##segments");
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
@@ -218,7 +218,7 @@ void SegmentedControl::paint(PaintContext& paintContext, Painter& painter) {
 
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
-    const math::Rect inner = bounds.inset(padding);
+    const math::Rect inner = paintContext.getContent().inset(padding);
     const float radius = Surfaces::getInnerRadius(outer, std::max(padding.left, padding.top));
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {
@@ -256,7 +256,7 @@ void SegmentedControl::paintHighlight(PaintContext& paintContext, Painter& paint
 
     const int current = ChoiceItem::indexOf(items, selected);
     const math::Insets padding = getPadding(context);
-    const math::Rect inner = paintContext.getBounds().inset(padding);
+    const math::Rect inner = paintContext.getContent().inset(padding);
     const float radius = Surfaces::getInnerRadius(context.getMetric(Theme::Metric::ControlRadius), std::max(padding.left, padding.top));
     float offset = 0.0F;
     for (std::size_t index = 0; index < items.size(); ++index) {

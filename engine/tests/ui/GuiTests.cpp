@@ -286,7 +286,7 @@ TEST(ComponentRegistryTest, DescribesEveryKindInTheTypeRegistry) {
 
     const KindDescriptor* slider = registry.findKind("slider");
     ASSERT_NE(slider, nullptr);
-    EXPECT_EQ(std::vector<std::string>(slider->getParts().begin(), slider->getParts().end()), (std::vector<std::string>{"track", "fill", "knob"}));
+    EXPECT_EQ(std::vector<std::string>(slider->getParts().begin(), slider->getParts().end()), (std::vector<std::string>{"focusRing", "track", "fill", "knob"}));
     const core::TypeDescriptor::Property* value = slider->getType().findProperty("value");
     ASSERT_NE(value, nullptr);
     EXPECT_TRUE(value->getFlags().animate);

@@ -32,8 +32,9 @@ math::Vec2 ColorField::measureContent(LayoutContext& layout, const Constraints& 
     return {std::min(constraints.getAvailableWidth(), 280.0F), height};
 }
 
-void ColorField::render(Context& context, const math::Rect& bounds) {
-    const Widgets::Interaction state = Widgets::interact(context, bounds, context.getMetric(Theme::Metric::ControlRadius), "##color");
+void ColorField::render(Context& context, const math::Rect&) {
+    const math::Rect& field = getBounds();
+    const Widgets::Interaction state = Widgets::interact(context, field, context.getMetric(Theme::Metric::ControlRadius), "##color");
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
@@ -47,7 +48,7 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
         return;
     }
 
-    if (const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, context.getMetric(Theme::Metric::PanelPadding), {kPickerWidth, pickerHeight}, bounds, kPickerWidth)) {
+    if (const std::optional<math::Rect> box = popup.begin(context, "##picker", ImGuiWindowFlags_None, context.getMetric(Theme::Metric::PanelPadding), {kPickerWidth, pickerHeight}, field, kPickerWidth)) {
         std::array<float, 4> channels{value.r, value.g, value.b, value.a};
         const ImGuiColorEditFlags flags = ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoSmallPreview | (alpha ? ImGuiColorEditFlags_AlphaBar : ImGuiColorEditFlags_NoAlpha);
         ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(box->getMin()));
@@ -72,9 +73,9 @@ void ColorField::render(Context& context, const math::Rect& bounds) {
 // The swatch and the color in text paint over the field, whose fill follows the pointer and paints as the highlight.
 void ColorField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& content = paintContext.getContent();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
-    const math::Rect swatch = context.mirror({bounds.x + padding, bounds.y + padding, bounds.height - padding * 2.0F, bounds.height - padding * 2.0F}, bounds);
+    const math::Rect swatch = context.mirror({content.x + padding, content.y + padding, content.height - padding * 2.0F, content.height - padding * 2.0F}, content);
     const float radius = context.getMetric(Theme::Metric::ControlRadius) * 0.5F;
     painter.drawShape({.bounds = swatch, .radii = {radius, radius, radius, radius}, .color = value, .borderWidth = 1.0F, .borderColor = context.getColor(Theme::Color::BorderStrong)});
 
@@ -85,7 +86,7 @@ void ColorField::paint(PaintContext& paintContext, Painter& painter) {
         text.erase(1, 2);
     }
 
-    const math::Rect textBounds = context.mirror(math::Rect::fromMinMax({bounds.x + bounds.height, bounds.y}, {bounds.getRight() - padding, bounds.getBottom()}), bounds);
+    const math::Rect textBounds = context.mirror(math::Rect::fromMinMax({content.x + content.height, content.y}, {content.getRight() - padding, content.getBottom()}), content);
     Typography::drawAligned(painter, context, Theme::Font::Monospace, textBounds, context.getColor(Theme::Color::Text), text, Alignment::Start);
 }
 

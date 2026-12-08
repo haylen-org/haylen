@@ -77,7 +77,7 @@ void FormField::render(Context& context, const math::Rect&) {
 // The label paints above the control and the note below it, around the place of the children.
 void FormField::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     if (!label.isEmpty()) {
         std::string& labelText = context.getFrameText();
         labelText.append(context.getText(label));

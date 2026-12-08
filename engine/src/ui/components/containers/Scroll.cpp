@@ -156,7 +156,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
 
     auto visible = getLayoutChildren();
     Component* child = visible.empty() ? nullptr : visible.front();
-    const math::Rect box = contentBox.translated(bounds.getMin() - getLayoutBounds().getMin());
+    const math::Rect box = contentBox.translated(getBounds().getMin() - getLayoutBounds().getMin());
     const math::Rect arranged = child != nullptr ? child->getArrangedRect() : math::Rect{};
 
     ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(bounds.getMin()));
@@ -235,7 +235,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
 
             Context::popClip();
             ImGui::SetCursorScreenPos(start);
-            const math::Vec2 extent = math::Vec2::max(arranged.getMax() + math::Vec2{0.0F, cover}, contentBox.getMax()) - getLayoutBounds().getMin();
+            const math::Vec2 extent = math::Vec2::max(arranged.getMax() + math::Vec2{0.0F, cover}, contentBox.getMax()) - getLayoutBounds().inset(getStylePadding()).getMin();
             ImGui::Dummy(ImGuiConverter::toImVec2(extent));
 
             // The items of the child are the places snapping settles on, measured from the start of the content where the layout placed them.
@@ -273,7 +273,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
             context.requestFrame();
         }
 
-        const Scrollbar::Look look = overflowing ? scrollbar.getLook(bounds.getMin() - getLayoutBounds().getMin(), 1.0F) : Scrollbar::Look{.alpha = 0.0F};
+        const Scrollbar::Look look = overflowing ? scrollbar.getLook(getBounds().getMin() - getLayoutBounds().getMin(), 1.0F) : Scrollbar::Look{.alpha = 0.0F};
         if (look != barLook) {
             barLook = look;
             invalidateHighlight();
