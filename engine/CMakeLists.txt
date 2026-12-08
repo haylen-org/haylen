@@ -92,6 +92,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/StateGraph.cpp
   src/2d/animation/StateGraphPlayer.cpp
   src/2d/graphics/Box2D.cpp
+  src/2d/graphics/Filter2D.cpp
   src/2d/graphics/BoxInstance.cpp
   src/2d/graphics/Camera.cpp
   src/2d/graphics/CameraRig.cpp
@@ -940,6 +941,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/motion/Transition.cpp
   src/ui/style/BoxStyle.cpp
   src/ui/style/ComponentStyle.cpp
+  src/ui/style/Effects.cpp
   src/ui/style/PartStyle.cpp
   src/ui/style/ResolvedStyle.cpp
   src/ui/style/StyleBlock.cpp

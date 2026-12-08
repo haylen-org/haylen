@@ -23,7 +23,7 @@ const PostProcess FrameSubmitter::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter::applyBlock(int slot, const Block& block) {
     static_assert(sizeof(VertexParams) == RendererState::kVertexBlockSize && sizeof(DrawParams) == RendererState::kDrawBlockSize && sizeof(LitParams) == RendererState::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 176 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
-    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 80 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 16 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(GlassParams) == 48);
+    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(GlassParams) == 128);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
@@ -515,6 +515,10 @@ void FrameSubmitter::renderCanvasOffscreen(Canvas& canvas) {
             endPass();
         }
 
+        if (canvas.group) {
+            blurGroup(canvas);
+        }
+
         return;
     }
 
@@ -831,6 +835,82 @@ void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::
     endPass();
 }
 
+// The blurs of the filter of a group work on the pixels its draws cover alone, so their cost follows that area and not the radius.
+void FrameSubmitter::blurGroup(const Canvas& canvas) {
+    if (canvas.blurPixels <= 0.0F && canvas.shadowPixels <= 0.0F) {
+        return;
+    }
+
+    GroupTargets& targets = state.groupTargets[canvas.groupTarget];
+    const std::optional<math::Rect> region = getDrawnPixels(canvas, state.getPassRect(canvas));
+    if (canvas.blurPixels > 0.0F) {
+        blurInto(targets.image, targets.blur, -1.0F, canvas.blurPixels, region);
+    }
+
+    if (canvas.shadowPixels > 0.0F) {
+        blurInto(targets.image, targets.shadow, -1.0F, canvas.shadowPixels, region);
+    }
+}
+
+// The pixels of the pass that the draws of a canvas may change, or nothing when a draw cannot tell or no draw changes a pixel, where the blur works on the whole image, so no blur keeps what an earlier frame left.
+std::optional<math::Rect> FrameSubmitter::getDrawnPixels(const Canvas& canvas, const math::Rect& passRect) const {
+    std::optional<math::Rect> drawn;
+    for (std::size_t index = canvas.sceneBegin; index < canvas.sceneEnd; ++index) {
+        const std::optional<math::Rect> pixels = getCommandPixels(canvas, state.commands[index], passRect);
+        if (!pixels) {
+            return std::nullopt;
+        }
+
+        if (pixels->isEmpty()) {
+            continue;
+        }
+
+        drawn = drawn ? math::Rect::fromMinMax(math::Vec2::min(drawn->getMin(), pixels->getMin()), math::Vec2::max(drawn->getMax(), pixels->getMax())) : *pixels;
+    }
+
+    return drawn;
+}
+
+// The image of a group that a draw reads: the image itself, its blur or the blur of its drop shadow, each the first size of its chain.
+const graphics::TextureResource& FrameSubmitter::getGroupImage(const BlendDraw& draw) const {
+    switch (draw.source) {
+    case BlendDraw::Source::Blur:
+        return *state.groupTargets[draw.group].blur.front()[0].getTexture().getResource();
+    case BlendDraw::Source::Shadow:
+        return *state.groupTargets[draw.group].shadow.front()[0].getTexture().getResource();
+    case BlendDraw::Source::Image:
+        break;
+    }
+
+    return *draw.blend.from.getResource();
+}
+
+FrameSubmitter::GradeParams FrameSubmitter::getGradeParams(const Filter2D::ColorMatrix& matrix) noexcept {
+    const std::array<float, 20>& values = matrix.values;
+    return {
+        .red = {values[0], values[1], values[2], values[3]},
+        .green = {values[5], values[6], values[7], values[8]},
+        .blue = {values[10], values[11], values[12], values[13]},
+        .alpha = {values[15], values[16], values[17], values[18]},
+        .offset = {values[4], values[9], values[14], values[19]},
+    };
+}
+
+// The saturation mixes each color with its gray, the brightness scales the result, and the colors of the glass grade what they make.
+Filter2D::ColorMatrix FrameSubmitter::getGlassGrade(const Glass& glass) noexcept {
+    const float keep = 1.0F - glass.saturation;
+    const std::array<float, 3> gray{0.2126F * keep, 0.7152F * keep, 0.0722F * keep};
+    Filter2D::ColorMatrix saturation;
+    for (std::size_t row = 0; row < 3; ++row) {
+        for (std::size_t column = 0; column < 3; ++column) {
+            saturation.values[row * 5 + column] = gray[column] + (row == column ? glass.saturation : 0.0F);
+        }
+    }
+
+    const Filter2D::ColorMatrix brightness = Filter2D::getMatrix({.kind = Filter2D::Kind::Brightness, .amount = glass.brightness});
+    return saturation.then(brightness).then(glass.colors);
+}
+
 // Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart and leave no gap for rings, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
 void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region) {
     const std::size_t level = getBlurLevel(image.getWidth(), image.getHeight(), radius);
@@ -987,7 +1067,7 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
 
         if (command.program == Program::ImageBlend || command.program == Program::Metaball) {
             // These apply their own pipeline, uniforms and clip, so the next command applies them again.
-            state.getGpu().applyPipeline(state.getPipeline(command.program, static_cast<std::uint8_t>(command.blend), pass, passLayout));
+            state.getGpu().applyPipeline(state.getPipeline(command.program, static_cast<std::uint8_t>(command.blend), pass, passLayout, command.features));
             applyClip(canvas, command.clip, passRect);
             applyShade(shade, pass, command.program, command.blend);
 
@@ -1123,7 +1203,7 @@ gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const
 void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix) {
     const BlendDraw& draw = state.blends[command.first];
     const ImageBlend& blend = draw.blend;
-    const graphics::TextureResource& from = *blend.from.getResource();
+    const graphics::TextureResource& from = getGroupImage(draw);
     const graphics::TextureResource& to = *blend.to.getResource();
 
     gpu::Device::Bindings bindings;
@@ -1152,6 +1232,7 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
         .color = {blend.color.r, blend.color.g, blend.color.b, blend.color.a},
         .image = {static_cast<float>(from.getWidth()), static_cast<float>(from.getHeight()), columns > 0.0F ? rows / columns : 1.0F, 0.0F},
         .fade = {draw.opacity, draw.straighten ? 1.0F : 0.0F, draw.dither, 0.0F},
+        .grade = getGradeParams(draw.colors),
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
     state.getGpu().draw(0, 4, 1);
@@ -1165,11 +1246,11 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
     copy(targets.scene, targets.backdrop);
     beginOffscreenPass(targets.scene, std::nullopt);
     state.getGpu().applyViewport(passRect);
-    state.getGpu().applyPipeline(state.getPipeline(Program::Backdrop, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
+    state.getGpu().applyPipeline(state.getPipeline(Program::Backdrop, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout, command.features));
     applyClip(canvas, command.clip, passRect);
 
     const BlendDraw& draw = state.blends[command.first];
-    const graphics::TextureResource& image = *draw.blend.from.getResource();
+    const graphics::TextureResource& image = getGroupImage(draw);
     const graphics::TextureResource& mask = *draw.blend.to.getResource();
     gpu::Device::Bindings bindings;
     bindings.vertexBuffers[0] = state.quad.get();
@@ -1191,6 +1272,7 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
     const float mode = static_cast<float>(static_cast<int>(command.blend) - static_cast<int>(graphics::BlendMode::Type::Overlay));
     const BackdropFragmentParams fragment{
         .settings = {mode, draw.blend.progress, draw.blend.reversed ? 1.0F : 0.0F, draw.opacity},
+        .grade = getGradeParams(draw.colors),
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
     state.getGpu().draw(0, 4, 1);
@@ -1387,9 +1469,10 @@ void FrameSubmitter::drawGlass(const Canvas& canvas, const Command& command, con
         bindings.samplers[RendererState::kSpriteSampler] = behind.getSampler();
         const Glass& glass = draw.glass;
         const GlassParams params{
-            .look = {glass.saturation, glass.brightness, glass.refraction, glass.rim},
+            .look = {0.0F, 0.0F, glass.refraction, glass.rim},
             .tint = {glass.tint.r, glass.tint.g, glass.tint.b, glass.tint.a},
             .rim = {glass.rimWidth, 0.0F, 0.0F, 0.0F},
+            .grade = getGradeParams(getGlassGrade(glass)),
         };
         applyBlock(RendererState::kFragmentBlock, params);
     }

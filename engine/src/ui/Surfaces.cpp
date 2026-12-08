@@ -89,6 +89,15 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect& bou
     }
 
     const std::array<math::Vec2, 4> radii = part.radius.resolve({bounds.width, bounds.height}, context.isRightToLeft());
+
+    // The backdrop shows what lies behind the box through its glass, within the corners of the box, under everything the box paints.
+    if (part.backdrop) {
+        painter.drawGlass({.bounds = bounds, .radii = getShapeRadii(bounds, radii)}, *part.backdrop);
+        if (!part.isBoxPainted()) {
+            return;
+        }
+    }
+
     if (part.image != nullptr) {
         drawNineSlice(painter, context, *part.image, bounds, part.box.background.color);
         if (part.imageCover.a > 0.0F) {

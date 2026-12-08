@@ -78,6 +78,7 @@ class StyleResolver final {
     static void writeTransitions(const Context& context, const MotionStyle& motion, const MotionStyle* node, ResolvedStyle::Part& part, ResolvedStyle& out);
     static void flatten(Context& context, const StyleBlock& values, ResolvedStyle::Part& out);
     static void writeBackground(Context& context, const BoxStyle& box, float tint, ResolvedStyle::Part& out);
+    static void writeEffects(const Context& context, const Effects& effects, ResolvedStyle::Part& out);
     static void writeBorder(const Context& context, const BoxStyle& box, ResolvedStyle::Part& out);
     static void writeShadows(const Context& context, const BoxStyle& box, const std::optional<Theme::Elevation>& elevation, ResolvedStyle::Part& out);
     [[nodiscard]] static graphics::Gradient toGradient(const Context& context, const Paint::Gradient& gradient);

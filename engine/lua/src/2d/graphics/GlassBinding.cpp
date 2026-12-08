@@ -2,6 +2,9 @@
 
 #include <lua.hpp>
 
+#include <stdexcept>
+
+#include "2d/graphics/FilterBinding.hpp"
 #include "2d/graphics/Graphics2DBinding.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
@@ -26,6 +29,19 @@ int GlassBinding::drawGlass(lua_State* L) {
             Graphics2DBinding::readShapeField(L, key, shape);
         });
         // clang-format on
+
+        // The filter reads after every other option, so its blur takes the place of the blur whatever the order of the keys.
+        if (lua_getfield(L, 2, "filter") != LUA_TNIL) {
+            const haylen::graphics2d::Filter2D filter = FilterBinding::read(L, "filter");
+            if (filter.dropShadow) {
+                throw std::invalid_argument("The option \"filter\" of a glass takes no drop shadow, since a glass shows what lies behind it.");
+            }
+
+            glass.colors = filter.colors;
+            glass.blur = filter.blur > 0.0F ? filter.blur : glass.blur;
+        }
+
+        lua_pop(L, 1);
     }
 
     lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawGlass(shape, glass, lua::TypeConverter2D::readDrawOrder(L, 2, {kGlassFields}));

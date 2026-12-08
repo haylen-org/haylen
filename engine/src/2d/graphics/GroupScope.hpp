@@ -4,11 +4,12 @@
 #include <cstdint>
 
 #include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics2d {
 
-// An open group or mask: the canvas it draws over, where its draws start in the lists of the frame, the parts of the state of that canvas it set aside, and how it composites when it ends.
+// An open group or mask: the canvas it draws over, where its draws start in the lists of the frame, the parts of the state of that canvas it set aside, and how it composites when it ends, with the filter of a group.
 struct GroupScope {
     enum class Stage : std::uint8_t {
         Group,
@@ -30,6 +31,11 @@ struct GroupScope {
     float dither = 0.0F;
     bool outside = false;
     DrawOrder order{};
+    Filter2D filter{};
+
+    // Whether the mask belongs to a group, which `endGroup` closes, and whether that group has a scope of its own around the mask, which `endGroup` closes after it, as a group whose blur or drop shadow falls under the masked image does.
+    bool groupMask = false;
+    bool innerMask = false;
 
     // The image the shape of a mask drew, which its content shows through.
     graphics::Texture shape{};

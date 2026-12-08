@@ -1,6 +1,7 @@
 @include haylen/output.glsl
 
 @feature lit HAYLEN_LIT
+@feature filtered HAYLEN_BLEND_FILTERED
 
 @vs blend_vs
 layout(binding=0) uniform blend_vs_params {
@@ -37,6 +38,12 @@ layout(binding=1) uniform blend_fs_params {
     vec4 image;
     // Fade: x is the opacity the whole result takes, y is 1 when the first image holds premultiplied colors that the blend of the draw takes straight, as the image of a group, and z the size in units of the canvas of the cells that dither the share of a mask that shows, or 0.
     vec4 fade;
+    // The rows of the color matrix of the filter of a group, which the `filtered` variant applies to the straight colors of the first image, and its offsets.
+    vec4 grade_red;
+    vec4 grade_green;
+    vec4 grade_blue;
+    vec4 grade_alpha;
+    vec4 grade_offset;
 };
 layout(binding=0) uniform texture2D from_texture;
 layout(binding=1) uniform texture2D to_texture;
@@ -49,8 +56,15 @@ in vec2 uv;
 const float PI = 3.14159265;
 const float EDGE = 0.04;
 
+// The `filtered` variant grades the premultiplied colors of the first image through the color matrix of the filter of a group, on their straight colors, so the colors of a group cost no pass of their own.
 vec4 sample_from(vec2 point) {
-    return texture(sampler2D(from_texture, blend_sampler), point);
+    vec4 color = texture(sampler2D(from_texture, blend_sampler), point);
+#ifdef HAYLEN_BLEND_FILTERED
+    vec4 straight = vec4(color.rgb / max(color.a, 0.0001), color.a);
+    vec4 graded = clamp(vec4(dot(grade_red, straight), dot(grade_green, straight), dot(grade_blue, straight), dot(grade_alpha, straight)) + grade_offset, 0.0, 1.0);
+    color = vec4(graded.rgb * graded.a, graded.a);
+#endif
+    return color;
 }
 
 vec4 sample_to(vec2 point) {
@@ -191,4 +205,4 @@ void main() {
 @end
 
 @program blend blend_vs blend_fs
-@variants blend [lit]
+@variants blend [filtered] [lit]

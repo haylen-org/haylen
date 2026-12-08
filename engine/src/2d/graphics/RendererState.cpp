@@ -366,9 +366,11 @@ std::size_t RendererState::acquireGroupTarget(math::Vec2 size) {
         groupTargets.resize(index + 1);
     }
 
-    graphics::RenderTarget& target = groupTargets[index];
-    if (!target.isValid() || target.getWidth() != width || target.getHeight() != height) {
-        target = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
+    // A new size starts over, and the chains of the blurs grow the first time the group blurs at that size.
+    GroupTargets& targets = groupTargets[index];
+    if (!targets.image.isValid() || targets.image.getWidth() != width || targets.image.getHeight() != height) {
+        targets = {};
+        targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear});
     }
 
     return index;
@@ -1137,7 +1139,7 @@ void RendererState::loadPrograms() {
     }
 }
 
-// The box programs name a variant for each set of their features, and every other program has one.
+// The box programs name a variant for each set of their features, the image blends and the backdrops of groups one with the color matrix of a filter and one without, and every other program has one.
 std::string_view RendererState::getProgramName(Program program, bool lit, std::uint8_t features) {
     const std::size_t half = lit ? 1U : 0U;
     if (program == Program::Box) {
@@ -1146,6 +1148,14 @@ std::string_view RendererState::getProgramName(Program program, bool lit, std::u
 
     if (program == Program::BoxShadow) {
         return kBoxShadowVariants[half * 2U + ((features & BoxInstance::kShapeFeature) != 0 ? 1U : 0U)];
+    }
+
+    if ((features & BlendDraw::kFilteredFeature) != 0 && program == Program::ImageBlend) {
+        return lit ? "blend_filtered_lit" : "blend_filtered";
+    }
+
+    if ((features & BlendDraw::kFilteredFeature) != 0 && program == Program::Backdrop) {
+        return "backdrop_filtered";
     }
 
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];

@@ -13,11 +13,11 @@ namespace haylen::lua::graphics2d {
 // The function of `haylen.graphics2d` that draws glass over what lies behind it.
 class GlassBinding final {
   public:
-    // Draws glass with `drawGlass(rect, {blur, saturation, brightness, tint, rim, rimWidth, refraction, kind, radius, rotation, ..., layer, material, ...})`, whose options join those of the glass, those of the shape of `drawShape` without a texture and the draw order.
+    // Draws glass with `drawGlass(rect, {blur, saturation, brightness, filter, tint, rim, rimWidth, refraction, kind, radius, rotation, ..., layer, material, ...})`, whose options join those of the glass, those of the shape of `drawShape` without a texture and the draw order. The color functions of `filter` grade the image behind after the saturation and the brightness, and a blur of the filter takes the place of `blur`.
     static int drawGlass(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 16> kGlassFields{"blur", "saturation", "brightness", "tint", "rim", "rimWidth", "refraction", "kind", "radius", "rotation", "startAngle", "sweep", "color", "borderWidth", "borderColor", "softness"};
+    static constexpr std::array<std::string_view, 17> kGlassFields{"blur", "saturation", "brightness", "filter", "tint", "rim", "rimWidth", "refraction", "kind", "radius", "rotation", "startAngle", "sweep", "color", "borderWidth", "borderColor", "softness"};
 
     static void readGlassField(lua_State* L, std::string_view key, haylen::graphics2d::Glass& glass);
 };

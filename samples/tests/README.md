@@ -941,6 +941,7 @@ Every component of "haylen.ui" with its themes, focus navigation, tweens, text e
 | `GUI-040` | Tokens and themes | A theme built from tokens, whose palette, density, scale of elevation and look, dark, light, high contrast or forced colors, a panel changes through an animated switch, with a card that prints the part of the theme file that the panel changed. |  |
 | `GUI-041` | Transitions and springs | Buttons that move along each easing of the theme and a curve of their own, cards and toggles on springs, and boxes on springs that keep their speed when a second press turns them around. |  |
 | `GUI-042` | Layout motion | A list whose items fade in as they come, fade out as they leave and slide to their new places with one layout for each change, and a grid of photos that grow into their detail through a shared element. |  |
+| `GUI-043` | Effects | A photo card whose filter functions follow sliders, a blurred backdrop and a frosted one over the moving landscape, a list that a gradient mask fades at its ends, a tile for each blend mode, and a plain opacity beside one that fades its card as one image. |  |
 
 #### Accessibility (ACC)
 

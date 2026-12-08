@@ -11,6 +11,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRigTests.cpp
   2d/graphics/CameraTests.cpp
+  2d/graphics/Filter2DTests.cpp
   2d/graphics/GlassTests.cpp
   2d/graphics/GpuInstanceTests.cpp
   2d/graphics/GroupTests.cpp
@@ -355,6 +356,7 @@ set(HAYLEN_TEST_SOURCES
   ui/motion/InterpolationTests.cpp
   ui/motion/MotionTests.cpp
   ui/style/ComponentStyleTests.cpp
+  ui/style/EffectsTests.cpp
   ui/style/StyleKeyTests.cpp
   ui/style/ThemeTokenTests.cpp
   ui/TextFieldLayoutTests.cpp
