@@ -137,7 +137,10 @@ if(EMSCRIPTEN)
     "--preload-file=${haylen_tests_dir}/data/gpu@/gpu"
     "--preload-file=${HAYLEN_SHADERS_DIR}@/shaders/haylen-shaders"
   )
-  set_property(TARGET haylen-gpu-tests APPEND PROPERTY LINK_DEPENDS "${haylen_tests_dir}/web/gpu-tests.html")
+  # The link writes the preloaded files into the data file of the page, so a change to a reference image or a shader package links the page again.
+  file(GLOB_RECURSE haylen_gpu_web_references CONFIGURE_DEPENDS "${haylen_tests_dir}/data/gpu/*")
+  get_target_property(haylen_gpu_web_shaders haylen-engine HAYLEN_SHADER_FILES)
+  set_property(TARGET haylen-gpu-tests APPEND PROPERTY LINK_DEPENDS "${haylen_tests_dir}/web/gpu-tests.html" ${haylen_gpu_web_references} ${haylen_gpu_web_shaders})
   add_custom_command(TARGET haylen-gpu-tests POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${haylen_tests_dir}/web/gpu-tests.html" "$<TARGET_FILE_DIR:haylen-gpu-tests>/gpu-tests.html"
     VERBATIM
