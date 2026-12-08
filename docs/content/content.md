@@ -664,7 +664,7 @@ if (!content.isLocal("world/asia/maps/tokyo.tmj")) {
 
 ### What the manager does on its own
 
-When the app starts, the manager looks on a worker thread for required content that the device lacks, while the engine holds the start of the app with `Engine::holdStart`. Content that ships with the app is there, so the app starts in the next frames. Content that is not there, as on a web page or on a device that cleared its downloads, downloads from the server first, and the app starts once all of it is verified. The download starts only on a device with room for it and the margin of an install, and otherwise fails with `InsufficientStorage` and the room it needs. When downloaded content cannot come back, the manager plays the content that ships with the app instead.
+When the app starts, the manager looks on a worker thread for required content that the device lacks, while the engine holds the start of the app through `Engine::getStartHolds`. Content that ships with the app is there, so the app starts in the next frames. Content that is not there, as on a web page or on a device that cleared its downloads, downloads from the server first, and the app starts once all of it is verified. The download starts only on a device with room for it and the margin of an install, and otherwise fails with `InsufficientStorage` and the room it needs. When downloaded content cannot come back, the manager plays the content that ships with the app instead.
 
 The engine reads a few files of the content before any Lua runs, and it reads each of them only once the manager has it on the device:
 

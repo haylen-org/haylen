@@ -17,7 +17,9 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/StartHolds.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::content {
@@ -149,7 +151,8 @@ void ContentManager::start() {
     }
 
     listen();
-    startHold = engine.holdStart();
+    startHold = std::make_shared<core::LifetimeSource>();
+    engine.getStartHolds().hold({.owner = startHold->getLifetime(), .seconds = 0.0, .reason = "the content that the app needs to start"});
     holdingStart = true;
     bringRequired();
 }
@@ -263,7 +266,9 @@ void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::funct
 
     // Without a start that waits for required files, as in development, the start holds for these files alone.
     // clang-format off
-    acquire(paths, {}, [this, owner = lifetime.getLifetime(), hold = engine.holdStart(), ready = std::move(ready)](std::optional<Error> failure) mutable {
+    auto hold = std::make_shared<core::LifetimeSource>();
+    engine.getStartHolds().hold({.owner = hold->getLifetime(), .seconds = 0.0, .reason = "the files that the app needs to start"});
+    acquire(paths, {}, [this, owner = lifetime.getLifetime(), hold = std::move(hold), ready = std::move(ready)](std::optional<Error> failure) mutable {
         if (owner.isEnded()) {
             return;
         }

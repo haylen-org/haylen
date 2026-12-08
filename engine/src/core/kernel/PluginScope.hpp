@@ -16,6 +16,7 @@
 
 namespace haylen::core {
 
+class Frames;
 class ServiceRegistry;
 
 // Runs the plugins of one scope, the process or an engine: it registers their services with the wrappers stacked, starts each plugin after the providers of what it requires with those providers written into its requirements, runs the hooks of the started plugins, and stops them in reverse order. The scope of an engine also runs the parts of the engine of the plugins of the process, first.
@@ -75,6 +76,11 @@ class PluginScope final {
     // Runs the hooks of the started plugins in a stage of the frame, with the stages that plugins add inside it in their places.
     void runStage(Stage stage, HaylenStageContext context);
 
+    // Names each stage whose hooks run in the markers of the frames, which the scope of an engine moves.
+    void setMarkers(Frames* value) noexcept {
+        markers = value;
+    }
+
   private:
     void runSteps(std::size_t stage, HaylenStageContext context);
     void registerServices();
@@ -87,6 +93,7 @@ class PluginScope final {
     std::vector<Member> members;
     std::vector<StageRunner::Participant> participants;
     std::unique_ptr<StageRunner> runner;
+    Frames* markers = nullptr;
 };
 
 } // namespace haylen::core

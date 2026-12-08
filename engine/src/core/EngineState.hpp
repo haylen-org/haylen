@@ -11,9 +11,15 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
+#include "core/kernel/EventsService.hpp"
+#include "core/kernel/FramesService.hpp"
+#include "core/kernel/JobsService.hpp"
 #include "core/kernel/PluginScope.hpp"
 #include "core/kernel/PluginsService.hpp"
+#include "core/kernel/ProfilerService.hpp"
 #include "core/kernel/ServiceRegistry.hpp"
+#include "core/kernel/StartHoldsService.hpp"
+#include "core/kernel/TypesService.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/content/ContentManager.hpp"
@@ -28,6 +34,7 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/StartHolds.hpp"
 #include "haylen/core/TimerScheduler.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/core/TypeRegistry.hpp"
@@ -68,6 +75,13 @@ struct EngineState {
     // The services of the engine, which find the services of the process when the engine has no provider of its own.
     ServiceRegistry services;
     PluginsService pluginsService;
+    // The services of the contract that belong to this engine, made once the parts they serve exist.
+    std::unique_ptr<TypesService> typesService;
+    std::unique_ptr<EventsService> eventsService;
+    std::unique_ptr<JobsService> jobsService;
+    std::unique_ptr<FramesService> framesService;
+    std::unique_ptr<ProfilerService> profilerService;
+    std::unique_ptr<StartHoldsService> startHoldsService;
     std::shared_ptr<io::Package> package;
     AppConfig config;
     std::unique_ptr<Application> application;
@@ -179,7 +193,7 @@ struct EngineState {
     bool started = false;
 
     // The holds that keep the app from starting, and whether the app waits for them to end.
-    std::vector<Lifetime> startHolds;
+    StartHolds startHolds{clock};
     bool applicationPending = false;
 
     // Whether the app starts, from the start of the engine until the start of the application and the steps it began finished, which the reports of its errors tell.

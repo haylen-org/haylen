@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1363edf2c72cce0a6e78b84b3ef857e6bc9f7740e882eab17843b40b6ecca832`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4a1a08d22c2efcd7284ca23dfcd8f63760f2e222e19ea73b21261cabc192f6f0`.
 #pragma once
 
 #include <algorithm>
@@ -16,7 +16,7 @@
 
 namespace haylen::core {
 
-// The client of the service `haylen.core.Log`, which calls the table of its provider. The log of the engine, which writes every record to the log of the platform and the recent log of the debug tools.
+// The client of the service `haylen.core.Log`, which calls the table of its provider. The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add.
 class LogClient final {
   public:
     // How serious a record is.
@@ -50,6 +50,46 @@ class LogClient final {
         }
     };
 
+    // Chains to a record the plugin that writes it, whose id the log puts in brackets in front of the message.
+    struct Context {
+        std::string_view plugin{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreLogContext toC(const Context& value) noexcept {
+            HaylenCoreLogContext result{};
+            result.header.type = HAYLEN_CORE_LOG_CONTEXT_TYPE;
+            result.header.next = value.next;
+            result.plugin = core::ContractValues::toC(value.plugin);
+            return result;
+        }
+        [[nodiscard]] static Context fromC(const HaylenCoreLogContext& value) noexcept {
+            Context result;
+            result.plugin = core::ContractValues::fromC(value.plugin);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a sink receives the records.
+    struct SinkOptions {
+        HaylenOwner owner{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreLogSinkOptions toC(const SinkOptions& value) noexcept {
+            HaylenCoreLogSinkOptions result{};
+            result.header.type = HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.owner = value.owner;
+            return result;
+        }
+        [[nodiscard]] static SinkOptions fromC(const HaylenCoreLogSinkOptions& value) noexcept {
+            SinkOptions result;
+            result.owner = value.owner;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.core.Log";
 
     LogClient() = default;
@@ -62,9 +102,18 @@ class LogClient final {
         return {table, self};
     }
 
-    void write(const LogClient::Record& record) const noexcept {
+    void write(const LogClient::Record& record) const {
         const HaylenCoreLogRecord recordValue = LogClient::Record::toC(record);
-        table->write(self, &recordValue);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->write(self, &recordValue, failure.getError());
+        failure.check(code, kName, "write");
+    }
+
+    void addSink(HaylenCallback sink, const LogClient::SinkOptions& options) const {
+        const HaylenCoreLogSinkOptions optionsValue = LogClient::SinkOptions::toC(options);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addSink(self, sink, &optionsValue, failure.getError());
+        failure.check(code, kName, "addSink");
     }
 
   private:

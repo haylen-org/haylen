@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `65ebf7260a8700b84e48163c701715843a1387c552e126812860e4af806b7e96`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1d35ac2e60500cc0bfe7d0bdbe1ef9b17c610af77ea80a3f8663cbbfb76af349`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory and the process.
+// The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.
 
 // Runs first in every frame: the covers of native screens, the viewport and the safe area, the news of the window and the devices, the events that plugins of the process published and the replies of the platform.
 static const char HAYLEN_STAGE_PLATFORM[] = "haylen.stage.platform";
@@ -72,6 +72,24 @@ typedef struct HaylenCoreLogRecord {
 // The id of the type of `HaylenCoreLogRecord`, the hash of `haylen.core.Log.Record`.
 static const uint64_t HAYLEN_CORE_LOG_RECORD_TYPE = 0xF5476F33AC7C9F28ULL;
 
+// Chains to a record the plugin that writes it, whose id the log puts in brackets in front of the message.
+typedef struct HaylenCoreLogContext {
+    HaylenStruct header;
+    HaylenString plugin;
+} HaylenCoreLogContext;
+
+// The id of the type of `HaylenCoreLogContext`, the hash of `haylen.core.Log.Context`.
+static const uint64_t HAYLEN_CORE_LOG_CONTEXT_TYPE = 0x627E997C55931A40ULL;
+
+// How a sink receives the records.
+typedef struct HaylenCoreLogSinkOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+} HaylenCoreLogSinkOptions;
+
+// The id of the type of `HaylenCoreLogSinkOptions`, the hash of `haylen.core.Log.SinkOptions`.
+static const uint64_t HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE = 0x7A0BAEB55F97B1B0ULL;
+
 // The memory of one category.
 typedef struct HaylenCoreMemoryUsage {
     HaylenStruct header;
@@ -81,6 +99,202 @@ typedef struct HaylenCoreMemoryUsage {
 
 // The id of the type of `HaylenCoreMemoryUsage`, the hash of `haylen.core.Memory.Usage`.
 static const uint64_t HAYLEN_CORE_MEMORY_USAGE_TYPE = 0x67FD1D12DDCB7D03ULL;
+
+// How an owner is made.
+typedef struct HaylenCoreLifetimesOptions {
+    HaylenStruct header;
+    HaylenOwner parent;
+} HaylenCoreLifetimesOptions;
+
+// The id of the type of `HaylenCoreLifetimesOptions`, the hash of `haylen.core.Lifetimes.Options`.
+static const uint64_t HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE = 0x3E4F661C9143748BULL;
+
+// What a type describes.
+enum HaylenCoreTypesCategory { HAYLEN_CORE_TYPES_CATEGORY_OBJECT = 0, HAYLEN_CORE_TYPES_CATEGORY_EVENT = 1 };
+
+// The kind of the values of a property.
+enum HaylenCoreTypesKind { HAYLEN_CORE_TYPES_KIND_BOOL = 0, HAYLEN_CORE_TYPES_KIND_INTEGER = 1, HAYLEN_CORE_TYPES_KIND_NUMBER = 2, HAYLEN_CORE_TYPES_KIND_STRING = 3, HAYLEN_CORE_TYPES_KIND_VEC2 = 4, HAYLEN_CORE_TYPES_KIND_VEC3 = 5, HAYLEN_CORE_TYPES_KIND_VEC4 = 6, HAYLEN_CORE_TYPES_KIND_QUAT = 7, HAYLEN_CORE_TYPES_KIND_COLOR = 8 };
+
+// Whether tools write a property.
+enum HaylenCoreTypesAccess { HAYLEN_CORE_TYPES_ACCESS_READ_WRITE = 0, HAYLEN_CORE_TYPES_ACCESS_READ_ONLY = 1 };
+
+// What tools do with a property.
+enum HaylenCoreTypesMark { HAYLEN_CORE_TYPES_MARK_SERIALIZE = 0, HAYLEN_CORE_TYPES_MARK_ANIMATE = 1, HAYLEN_CORE_TYPES_MARK_INSPECT = 2 };
+
+// The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.
+typedef struct HaylenCoreTypesRange {
+    HaylenStruct header;
+    double minimum;
+    double maximum;
+    double step;
+} HaylenCoreTypesRange;
+
+// The id of the type of `HaylenCoreTypesRange`, the hash of `haylen.core.Types.Range`.
+static const uint64_t HAYLEN_CORE_TYPES_RANGE_TYPE = 0x7F565D1DDB3F9945ULL;
+
+// A property of a type.
+typedef struct HaylenCoreTypesProperty {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t kind;
+    uint32_t access;
+    const uint32_t* marks;
+    size_t marksCount;
+    HaylenString unit;
+    HaylenCoreTypesRange range;
+} HaylenCoreTypesProperty;
+
+// The id of the type of `HaylenCoreTypesProperty`, the hash of `haylen.core.Types.Property`.
+static const uint64_t HAYLEN_CORE_TYPES_PROPERTY_TYPE = 0x40E1FC5BC8B88B19ULL;
+
+// A method of a type that the console calls.
+typedef struct HaylenCoreTypesMethod {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t arity;
+} HaylenCoreTypesMethod;
+
+// The id of the type of `HaylenCoreTypesMethod`, the hash of `haylen.core.Types.Method`.
+static const uint64_t HAYLEN_CORE_TYPES_METHOD_TYPE = 0x481C30319B25D791ULL;
+
+// Everything that a type declares when it registers.
+typedef struct HaylenCoreTypesDefinition {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t category;
+    const HaylenCoreTypesProperty* properties;
+    size_t propertiesCount;
+    const HaylenCoreTypesMethod* methods;
+    size_t methodsCount;
+} HaylenCoreTypesDefinition;
+
+// The id of the type of `HaylenCoreTypesDefinition`, the hash of `haylen.core.Types.Definition`.
+static const uint64_t HAYLEN_CORE_TYPES_DEFINITION_TYPE = 0x7E864D9A6161E711ULL;
+
+// An event that reaches a listener, valid while the listener runs.
+typedef struct HaylenCoreEventsDelivery {
+    HaylenStruct header;
+    HaylenInstance event;
+    HaylenString channel;
+} HaylenCoreEventsDelivery;
+
+// The id of the type of `HaylenCoreEventsDelivery`, the hash of `haylen.core.Events.Delivery`.
+static const uint64_t HAYLEN_CORE_EVENTS_DELIVERY_TYPE = 0xC1AA276A7A1E087AULL;
+
+// How a listener hears an event.
+typedef struct HaylenCoreEventsListenOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+    int32_t priority;
+    HaylenString channel;
+} HaylenCoreEventsListenOptions;
+
+// The id of the type of `HaylenCoreEventsListenOptions`, the hash of `haylen.core.Events.ListenOptions`.
+static const uint64_t HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE = 0x5197D76ED1AB2E7DULL;
+
+// The pool of a job.
+enum HaylenCoreJobsPool { HAYLEN_CORE_JOBS_POOL_TASK = 0, HAYLEN_CORE_JOBS_POOL_IO = 1 };
+
+// How a job ended.
+enum HaylenCoreJobsOutcome { HAYLEN_CORE_JOBS_OUTCOME_COMPLETED = 0, HAYLEN_CORE_JOBS_OUTCOME_FAILED = 1, HAYLEN_CORE_JOBS_OUTCOME_CANCELLED = 2 };
+
+// What the work of a job receives on the thread of its pool.
+typedef struct HaylenCoreJobsRun {
+    HaylenStruct header;
+    HaylenHandle job;
+} HaylenCoreJobsRun;
+
+// The id of the type of `HaylenCoreJobsRun`, the hash of `haylen.core.Jobs.Run`.
+static const uint64_t HAYLEN_CORE_JOBS_RUN_TYPE = 0x5DC1F5BA15CF8492ULL;
+
+// How a job ended, which its completion receives on the frame thread.
+typedef struct HaylenCoreJobsCompletion {
+    HaylenStruct header;
+    HaylenHandle job;
+    uint32_t outcome;
+    HaylenString message;
+} HaylenCoreJobsCompletion;
+
+// The id of the type of `HaylenCoreJobsCompletion`, the hash of `haylen.core.Jobs.Completion`.
+static const uint64_t HAYLEN_CORE_JOBS_COMPLETION_TYPE = 0x976B94458B9D940FULL;
+
+// How a job runs.
+typedef struct HaylenCoreJobsOptions {
+    HaylenStruct header;
+    uint32_t pool;
+    HaylenHandle queue;
+    const HaylenHandle* after;
+    size_t afterCount;
+    HaylenOwner owner;
+    HaylenCallback completion;
+} HaylenCoreJobsOptions;
+
+// The id of the type of `HaylenCoreJobsOptions`, the hash of `haylen.core.Jobs.Options`.
+static const uint64_t HAYLEN_CORE_JOBS_OPTIONS_TYPE = 0x7FAF48DEE6A68AFDULL;
+
+// How a serial queue runs its jobs.
+typedef struct HaylenCoreJobsQueueOptions {
+    HaylenStruct header;
+    uint32_t pool;
+} HaylenCoreJobsQueueOptions;
+
+// The id of the type of `HaylenCoreJobsQueueOptions`, the hash of `haylen.core.Jobs.QueueOptions`.
+static const uint64_t HAYLEN_CORE_JOBS_QUEUE_OPTIONS_TYPE = 0x8C0B4C6EC679DB0EULL;
+
+// Where the engine is in its frames.
+typedef struct HaylenCoreFramesMarker {
+    HaylenStruct header;
+    uint64_t frame;
+    HaylenName stage;
+    uint64_t drawn;
+} HaylenCoreFramesMarker;
+
+// The id of the type of `HaylenCoreFramesMarker`, the hash of `haylen.core.Frames.Marker`.
+static const uint64_t HAYLEN_CORE_FRAMES_MARKER_TYPE = 0x1B845E28F7C46A35ULL;
+
+// A zone that closed.
+typedef struct HaylenCoreProfilerZone {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t depth;
+    double start;
+    double seconds;
+} HaylenCoreProfilerZone;
+
+// The id of the type of `HaylenCoreProfilerZone`, the hash of `haylen.core.Profiler.Zone`.
+static const uint64_t HAYLEN_CORE_PROFILER_ZONE_TYPE = 0x00F15F02A9C042A4ULL;
+
+// How a sink receives the zones.
+typedef struct HaylenCoreProfilerSinkOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+} HaylenCoreProfilerSinkOptions;
+
+// The id of the type of `HaylenCoreProfilerSinkOptions`, the hash of `haylen.core.Profiler.SinkOptions`.
+static const uint64_t HAYLEN_CORE_PROFILER_SINK_OPTIONS_TYPE = 0x45DAD4ADFFFCE131ULL;
+
+// How a hold keeps the start of the app.
+typedef struct HaylenCoreStartHoldsOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+    double seconds;
+    HaylenString reason;
+} HaylenCoreStartHoldsOptions;
+
+// The id of the type of `HaylenCoreStartHoldsOptions`, the hash of `haylen.core.StartHolds.Options`.
+static const uint64_t HAYLEN_CORE_START_HOLDS_OPTIONS_TYPE = 0xC59DD80028E36473ULL;
+
+// The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.
+typedef struct HaylenCoreTypeAccessorsTable {
+    // Reads a property of the object.
+    HaylenResult (*read)(void* self, HaylenInstance target, uint32_t property, HaylenVariant* result, HaylenError* error);
+    // Writes a property of the object, which the engine calls only for a property that is not read-only, with a value of the kind of the property.
+    HaylenResult (*write)(void* self, HaylenInstance target, uint32_t property, HaylenVariant value, HaylenError* error);
+    // Calls a method of the object with as many arguments as the method takes.
+    HaylenResult (*invoke)(void* self, HaylenInstance target, uint32_t method, const HaylenVariant* arguments, size_t argumentsCount, HaylenVariant* result, HaylenError* error);
+    // Tells whether the object is still usable, such as an object whose resource went away, and nothing else of it is read when it is not.
+    bool (*isValid)(void* self, HaylenInstance target);
+} HaylenCoreTypeAccessorsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCorePluginsTable`.
 static const char HAYLEN_CORE_PLUGINS_SERVICE[] = "haylen.core.Plugins";
@@ -96,10 +310,12 @@ typedef struct HaylenCorePluginsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreLogTable`.
 static const char HAYLEN_CORE_LOG_SERVICE[] = "haylen.core.Log";
 
-// The log of the engine, which writes every record to the log of the platform and the recent log of the debug tools.
+// The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add.
 typedef struct HaylenCoreLogTable {
-    // Writes a record.
-    void (*write)(void* self, const HaylenCoreLogRecord* record);
+    // Writes a record. A record may chain a `Context`.
+    HaylenResult (*write)(void* self, const HaylenCoreLogRecord* record, HaylenError* error);
+    // Adds a sink that receives every record that reaches the log from now on, of the engine, the scripts and the plugins, with its message as the log prints it, on the thread that writes the record, until its owner ends. The sink neither writes to the log nor adds or removes sinks.
+    HaylenResult (*addSink)(void* self, HaylenCallback sink, const HaylenCoreLogSinkOptions* options, HaylenError* error);
 } HaylenCoreLogTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreMemoryTable`.
@@ -121,6 +337,105 @@ typedef struct HaylenCoreProcessTable {
     // Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns.
     HaylenResult (*exit)(void* self, int32_t status, HaylenString reason, HaylenError* error);
 } HaylenCoreProcessTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreLifetimesTable`.
+static const char HAYLEN_CORE_LIFETIMES_SERVICE[] = "haylen.core.Lifetimes";
+
+// The owners of what plugins register, each one a lifetime of the kernel. When an owner ends, every registration, listener, sink, task and hold made under it ends and its callbacks are released once, on the frame thread. An owner of 0 belongs to nothing and never ends.
+typedef struct HaylenCoreLifetimesTable {
+    // Makes an owner, which lasts until it is ended or its parent ends.
+    HaylenResult (*create)(void* self, const HaylenCoreLifetimesOptions* options, HaylenOwner* result, HaylenError* error);
+    // Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing.
+    void (*end)(void* self, HaylenOwner target);
+    // Tells whether an owner ended.
+    bool (*isEnded)(void* self, HaylenOwner target);
+} HaylenCoreLifetimesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreTypesTable`.
+static const char HAYLEN_CORE_TYPES_SERVICE[] = "haylen.core.Types";
+
+// The type registry of the engine, which the inspector, tweens by property, serializers and the bindings of every language read: a plugin registers its types with their properties, methods and events, and reads and writes the properties of any registered type by their names, found once.
+typedef struct HaylenCoreTypesTable {
+    // Registers a type for the engine that runs, whose properties and methods the accessors read, write and call, and returns its id. The type lasts as long as the engine.
+    HaylenResult (*add)(void* self, const HaylenCoreTypesDefinition* definition, HaylenObject accessors, uint32_t* result, HaylenError* error);
+    // Finds a registered type by its name, such as `Camera2D` or `maps.MapView`.
+    HaylenResult (*find)(void* self, HaylenString name, uint32_t* result, HaylenError* error);
+    // Finds a property of a type or of one of its bases once, so later reads and writes name it by its id without looking it up.
+    HaylenResult (*findProperty)(void* self, uint32_t type, HaylenString name, uint32_t* result, HaylenError* error);
+    // Finds a method of a type or of one of its bases once.
+    HaylenResult (*findMethod)(void* self, uint32_t type, HaylenString name, uint32_t* result, HaylenError* error);
+    // Reads a property of an object, whose text stays valid until the next call of the service.
+    HaylenResult (*read)(void* self, HaylenInstance target, uint32_t property, HaylenVariant* result, HaylenError* error);
+    // Writes a property of an object. The object that an event delivery hands out is read-only.
+    HaylenResult (*write)(void* self, HaylenInstance target, uint32_t property, HaylenVariant value, HaylenError* error);
+    // Calls a method of an object, whose result text stays valid until the next call of the service.
+    HaylenResult (*invoke)(void* self, HaylenInstance target, uint32_t method, const HaylenVariant* arguments, size_t argumentsCount, HaylenVariant* result, HaylenError* error);
+} HaylenCoreTypesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreEventsTable`.
+static const char HAYLEN_CORE_EVENTS_SERVICE[] = "haylen.core.Events";
+
+// The event bus of the engine: plugins hear the events of the engine, of other plugins and of the app by the ids of their types, with owners and priorities, and publish the events of their own types. One listener that fails keeps no other from hearing the event.
+typedef struct HaylenCoreEventsTable {
+    // Listens to the events of a registered event type, delivered on the frame thread.
+    HaylenResult (*listen)(void* self, uint32_t type, HaylenCallback listener, const HaylenCoreEventsListenOptions* options, HaylenError* error);
+    // Delivers an event of a type that a plugin registered right away.
+    HaylenResult (*emit)(void* self, HaylenInstance event, HaylenString channel, bool* result, HaylenError* error);
+    // Consumes the event that reaches the listener that calls it, so the listeners after it skip it.
+    HaylenResult (*consume)(void* self, HaylenError* error);
+} HaylenCoreEventsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreJobsTable`.
+static const char HAYLEN_CORE_JOBS_SERVICE[] = "haylen.core.Jobs";
+
+// The job system of the engine, which runs the work of plugins on the task pool and the I/O pool, one job after another on serial queues and after the jobs it names, so a plugin never makes threads of its own for engine work. A job is an asynchronous operation: its completion reaches the frame thread once, and its handle cancels it.
+typedef struct HaylenCoreJobsTable {
+    // Runs work on a pool, which never runs on the frame thread except on the web, where one thread runs every job. The work of a job is released on the frame thread once the job ended.
+    HaylenResult (*schedule)(void* self, HaylenCallback work, const HaylenCoreJobsOptions* options, HaylenHandle* result, HaylenError* error);
+    // Fails the job whose work calls it, with the sentence of the failure, which its completion receives.
+    HaylenResult (*fail)(void* self, HaylenString message, HaylenError* error);
+    // Cancels a job that has not started, whose completion then receives `cancelled`. A job that started runs to its end.
+    HaylenResult (*cancel)(void* self, HaylenHandle job, HaylenError* error);
+    // Makes a serial queue, which runs its jobs one at a time in the order they were scheduled.
+    HaylenResult (*createQueue)(void* self, const HaylenCoreJobsQueueOptions* options, HaylenHandle* result, HaylenError* error);
+    // Lets a serial queue go once its jobs ended.
+    HaylenResult (*destroyQueue)(void* self, HaylenHandle queue, HaylenError* error);
+} HaylenCoreJobsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreFramesTable`.
+static const char HAYLEN_CORE_FRAMES_SERVICE[] = "haylen.core.Frames";
+
+// The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame.
+typedef struct HaylenCoreFramesTable {
+    // Asks an app that redraws on change for the next frame for an owner whose drawing moves by itself. The owner asks again in every frame while what it shows moves, and a request whose owner ended before the next frame lapses.
+    HaylenResult (*requestFrame)(void* self, HaylenOwner target, HaylenError* error);
+    // Marks the frame that draws as incomplete, from a hook of a stage that draws, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame.
+    void (*markIncomplete)(void* self);
+    // Returns where the engine is in its frames.
+    void (*getMarker)(void* self, HaylenCoreFramesMarker* result);
+} HaylenCoreFramesTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreProfilerTable`.
+static const char HAYLEN_CORE_PROFILER_SERVICE[] = "haylen.core.Profiler";
+
+// The profiler of the frame thread, whose zones the statistics of the engine show and whose sinks receive every zone that closes, such as a profiler of a plugin that sends them to a tool.
+typedef struct HaylenCoreProfilerTable {
+    // Opens a zone of the frame thread inside the zone that is open.
+    HaylenResult (*beginZone)(void* self, HaylenString name, HaylenError* error);
+    // Closes the zone that `beginZone` opened last.
+    HaylenResult (*endZone)(void* self, HaylenError* error);
+    // Adds a sink that receives every zone that closes on the frame thread, of the engine, the scripts and the plugins.
+    HaylenResult (*addSink)(void* self, HaylenCallback sink, const HaylenCoreProfilerSinkOptions* options, HaylenError* error);
+} HaylenCoreProfilerTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreStartHoldsTable`.
+static const char HAYLEN_CORE_START_HOLDS_SERVICE[] = "haylen.core.StartHolds";
+
+// The holds of the start of the app: while a hold lasts, the engine and its plugins run frames and the app waits, such as while the content that it needs downloads or a plugin signs in, and the app starts in the first frame after the last hold ends.
+typedef struct HaylenCoreStartHoldsTable {
+    // Keeps the app from starting until the owner ends or the bound passes.
+    HaylenResult (*hold)(void* self, const HaylenCoreStartHoldsOptions* options, HaylenError* error);
+} HaylenCoreStartHoldsTable;
 
 #ifdef __cplusplus
 }

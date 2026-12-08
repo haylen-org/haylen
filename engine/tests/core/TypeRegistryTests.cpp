@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -291,7 +292,11 @@ TEST_F(TypeRegistryTest, FindsTypesByTypeNameAndEventName) {
 
 TEST_F(TypeRegistryTest, RefusesTypesThatCannotRegister) {
     EXPECT_EQ(messageOf([this] { registry.add<Marker>(); }), "The type \"TestMarker\" is registered already.");
-    EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "lowercase"}); }), "The name \"lowercase\" is not the name of a type. Name a type after its C++ class, such as \"Camera2D\".");
+    const std::string_view refusal = "is not the name of a type. Name a type after its C++ class, such as \"Camera2D\", with the id of its plugin and a dot in front for the type of a plugin, such as \"maps.MapView\".";
+    EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "lowercase"}); }), std::format("The name \"lowercase\" {}", refusal));
+    EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "Maps.MapView"}); }), std::format("The name \"Maps.MapView\" {}", refusal));
+    EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "maps.mapView"}); }), std::format("The name \"maps.mapView\" {}", refusal));
+    EXPECT_EQ(registry.add(TypeDescriptor::Definition{.name = "maps-2.Moved", .category = TypeDescriptor::Category::Event}).getEventName(), "maps-2.moved");
     EXPECT_EQ(messageOf([this] { registry.add(TypeDescriptor::Definition{.name = "Other", .type = &typeid(Marker)}); }), "The C++ type of \"Other\" is registered already under another name.");
     EXPECT_EQ(messageOf([this] { (void)registry.get<Resized>(); }), "A type was used before it was registered. Register every type in the start of the plugin or the application that owns it.");
 

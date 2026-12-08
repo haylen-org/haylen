@@ -13,6 +13,7 @@
 
 namespace haylen::core {
 
+class LifetimesService;
 class PluginScope;
 class PluginSet;
 class ServiceRegistry;
@@ -70,6 +71,9 @@ class Kernel final {
     [[nodiscard]] bool provides(std::string_view service) const;
     [[nodiscard]] std::vector<std::string_view> getConfigSections() const;
     [[nodiscard]] ServiceRegistry& getServices() noexcept;
+
+    // The owners of the process, which the services of the kernel and of every engine turn into the lifetimes of their registrations.
+    [[nodiscard]] LifetimesService& getLifetimes() noexcept;
 
     // The plugins of the process that started, whose parts of the engine every engine starts first.
     [[nodiscard]] PluginScope* getScope() noexcept;

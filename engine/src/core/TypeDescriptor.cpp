@@ -34,7 +34,7 @@ std::optional<std::int64_t> TypeDescriptor::Property::findEnumValue(std::string_
 }
 
 Variant TypeDescriptor::Property::read(const void* object) const {
-    return access.reader(object);
+    return access.reader(access.context, object);
 }
 
 void TypeDescriptor::Property::write(void* object, const Variant& value) const {
@@ -42,7 +42,7 @@ void TypeDescriptor::Property::write(void* object, const Variant& value) const {
         throw std::logic_error(std::format("The property \"{}\" of \"{}\" is read-only.", name, owner->getName()));
     }
 
-    access.writer(object, convert(value));
+    access.writer(access.context, object, convert(value));
 }
 
 // Scripts and files do not always tell an integer from a number, and they name the values of enums, so a write takes those forms too.
@@ -85,7 +85,7 @@ Variant TypeDescriptor::Property::convert(const Variant& value) const {
     return value;
 }
 
-TypeDescriptor::Method::Method(std::string methodName, std::size_t methodArity, Invoker methodInvoker) : name(std::move(methodName)), arity(methodArity), invoker(methodInvoker) {
+TypeDescriptor::Method::Method(std::string methodName, std::size_t methodArity, Invoker methodInvoker, const void* methodContext) : name(std::move(methodName)), arity(methodArity), invoker(methodInvoker), context(methodContext) {
     if (invoker == nullptr) {
         throw std::invalid_argument(std::format("The method \"{}\" needs an invoker.", name));
     }
@@ -96,13 +96,15 @@ Variant TypeDescriptor::Method::invoke(void* object, std::span<const Variant> ar
         throw std::invalid_argument(std::format("The method \"{}\" of \"{}\" takes {} arguments, not {}.", name, owner->getName(), arity, arguments.size()));
     }
 
-    return invoker(object, arguments);
+    return invoker(context, object, arguments);
 }
 
-TypeDescriptor::TypeDescriptor(Id typeId, Definition definition, const TypeDescriptor* baseType) : id(typeId), name(std::move(definition.name)), category(definition.category), type(definition.type), base(baseType), upcast(definition.upcast), constUpcast(definition.constUpcast), validity(definition.validity), properties(std::move(definition.properties)), methods(std::move(definition.methods)) {
+TypeDescriptor::TypeDescriptor(Id typeId, Definition definition, const TypeDescriptor* baseType) : id(typeId), name(std::move(definition.name)), category(definition.category), origin(definition.origin), type(definition.type), base(baseType), upcast(definition.upcast), constUpcast(definition.constUpcast), validity(definition.validity), context(definition.context), properties(std::move(definition.properties)), methods(std::move(definition.methods)) {
     if (category == Category::Event) {
+        // The type of a plugin keeps the id of its plugin in front of its name, as its event name does, such as `maps.regionChanged`.
         eventName = name;
-        eventName.front() = static_cast<char>(std::tolower(static_cast<unsigned char>(eventName.front())));
+        const std::size_t last = eventName.rfind('.') + 1;
+        eventName[last] = static_cast<char>(std::tolower(static_cast<unsigned char>(eventName[last])));
     }
 
     for (Property& property : properties) {
@@ -149,7 +151,7 @@ bool TypeDescriptor::isA(const TypeDescriptor& other) const noexcept {
 bool TypeDescriptor::isValid(const void* object) const {
     const void* current = object;
     for (const TypeDescriptor* level = this; level != nullptr; level = level->base) {
-        if (level->validity != nullptr && !level->validity(current)) {
+        if (level->validity != nullptr && !level->validity(level->context, current)) {
             return false;
         }
 
@@ -213,6 +215,16 @@ std::string_view TypeDescriptor::categoryName(Category value) noexcept {
 std::optional<TypeDescriptor::Category> TypeDescriptor::categoryFromName(std::string_view value) noexcept {
     const auto found = std::ranges::find(kCategoryNames, value, &std::pair<std::string_view, Category>::first);
     return found != kCategoryNames.end() ? std::optional(found->second) : std::nullopt;
+}
+
+std::string_view TypeDescriptor::originName(Origin value) noexcept {
+    const auto found = std::ranges::find(kOriginNames, value, &std::pair<std::string_view, Origin>::second);
+    return found != kOriginNames.end() ? found->first : std::string_view{};
+}
+
+std::optional<TypeDescriptor::Origin> TypeDescriptor::originFromName(std::string_view value) noexcept {
+    const auto found = std::ranges::find(kOriginNames, value, &std::pair<std::string_view, Origin>::first);
+    return found != kOriginNames.end() ? std::optional(found->second) : std::nullopt;
 }
 
 } // namespace haylen::core

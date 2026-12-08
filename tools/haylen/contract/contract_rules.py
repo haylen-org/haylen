@@ -5,7 +5,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a stage has one name, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -134,6 +134,10 @@ class ContractRules:
                 found.append(
                     f'The file `{file}` describes {place}, which creates or configures something, without an options struct. Take its options in a last parameter "options" of a struct type, so options grow without a new function.'
                 )
+        if "errors" in function and "unsupported" not in function["errors"] and any(kind is not None and kind.kind == "struct" for kind in kinds):
+            found.append(
+                f'The file `{file}` describes {place}, which takes a struct, without the error "unsupported". A plugin may chain a struct that the provider does not know and mark it as required, which fails the call, so add "unsupported" to its errors.'
+            )
         for parameter, kind in zip(parameters, kinds, strict=True):
             if kind is not None and kind.kind == "bool" and len(parameters) > 1:
                 found.append(

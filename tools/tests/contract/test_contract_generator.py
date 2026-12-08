@@ -42,6 +42,7 @@ class ContractGeneratorTest:
         ("variant", "HaylenVariant value", "core::Variant value{};"),
         ("view", "varn_dataview* memory", "varn_dataview* memory = nullptr;"),
         ("owner", "HaylenOwner lifetime", "HaylenOwner lifetime{};"),
+        ("instance", "HaylenInstance target", "HaylenInstance target{};"),
         ("handle<Shape>", "HaylenHandle shape", "HaylenHandle shape{};"),
         ("enum<Mode>", "uint32_t mode", "ShapesClient::Mode mode{};"),
         ("struct<Point>", "HaylenTestShapesPoint corner", "ShapesClient::Point corner{};"),
@@ -75,7 +76,7 @@ class ContractGeneratorTest:
                             "name": "paint",
                             "documentation": "Paints a point.",
                             "thread": "frame",
-                            "errors": [],
+                            "errors": ["unsupported"],
                             "parameters": [{"name": "point", "type": "struct<Shapes.Point>", "documentation": "The point."}],
                         }
                     ],
@@ -105,12 +106,13 @@ class ContractGeneratorTest:
                             "name": "createShape",
                             "documentation": "Creates.",
                             "thread": "frame",
-                            "errors": ["invalid"],
+                            "errors": ["invalid", "unsupported"],
                             "parameters": [{"name": "options", "type": "struct<Everything>", "documentation": "The options."}],
                             "returns": {"type": "handle<Shape>", "documentation": "The shape."},
                         },
                         {"name": "fill", "documentation": "Fills.", "thread": "frame", "errors": [], "parameters": [{"name": "indices", "type": "list<u32>", "documentation": "The indices."}]},
                         {"name": "getBounds", "documentation": "Measures.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Point>", "documentation": "The bounds."}},
+                        {"name": "getValue", "documentation": "Reads.", "thread": "frame", "errors": ["invalid"], "parameters": [], "returns": {"type": "variant", "documentation": "The value."}},
                     ],
                 }
             ],
@@ -165,7 +167,7 @@ class ContractGeneratorTest:
         assert "    HaylenResult (*createShape)(void* self, const HaylenTestShapesEverything* options, HaylenHandle* result, HaylenError* error);" in header
         assert "    void (*fill)(void* self, const uint32_t* indices, size_t indicesCount);" in header
         assert "    void (*getBounds)(void* self, HaylenTestShapesPoint* result);" in header
-        assert "    void (*paint)(void* self, const HaylenTestShapesPoint* point);" in header
+        assert "    HaylenResult (*paint)(void* self, const HaylenTestShapesPoint* point, HaylenError* error);" in header
 
         client = files["haylen/test/ShapesClient.hpp"]
         provider = files["haylen/test/ShapesProvider.hpp"]
@@ -178,6 +180,9 @@ class ContractGeneratorTest:
             '        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ShapesClient::kName, "find", {}}, [&] { *result = ShapesClient::Point::toC(static_cast<ShapesProvider*>(self)->find(core::ContractValues::fromC(label))); });'
             in provider
         )
+        assert "    [[nodiscard]] virtual const core::Variant& getValue() = 0;" in provider
+        assert "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {" in provider
+        assert 'core::ContractChain::requireKnown(options->header.next, static_cast<ShapesProvider*>(self)->getKnownChains(), ShapesClient::kName, "createShape");' in provider
         assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> {" in client
         assert "enum class Side : std::uint32_t {" in files["haylen/test/Side.hpp"]
 
@@ -221,6 +226,7 @@ class ContractGeneratorTest:
             'The file `broken.json` describes the function "Things.run" without its errors. Add "errors" with the codes it fails with, or an empty list when it cannot fail.',
             'The file `broken.json` describes the function "Things.createThing", which creates or configures something, without an options struct. Take its options in a last parameter "options" of a struct type, so options grow without a new function.',
             'The file `broken.json` gives the function "Things.move" the boolean parameter "fast" next to other parameters. A boolean is only the one switch of a function, so move it into an options struct or make it an enum.',
+            'The file `broken.json` describes the function "Things.use", which takes a struct, without the error "unsupported". A plugin may chain a struct that the provider does not know and mark it as required, which fails the call, so add "unsupported" to its errors.',
             'The file `broken.json` describes the function "Things.store" without errors, but it carries a variant, whose conversion fails with "invalid" for a value that a language cannot hold. Add "invalid" to its errors.',
         ]
 

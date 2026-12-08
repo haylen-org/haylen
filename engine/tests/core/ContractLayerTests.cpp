@@ -6,6 +6,7 @@
 #include <string>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/LogClient.hpp"
 #include "haylen/core/LogProvider.hpp"
@@ -49,6 +50,11 @@ class ContractLayerTest : public ::testing::Test {
         void write(const LogClient::Record& record) noexcept override {
             level = record.level;
             message = std::string(record.message);
+        }
+
+        // The log of the test keeps no sinks, so it releases each one at once.
+        void addSink(HaylenCallback sink, const LogClient::SinkOptions&) override {
+            const ContractCallback released(sink);
         }
 
         LogClient::Level level = LogClient::Level::Debug;

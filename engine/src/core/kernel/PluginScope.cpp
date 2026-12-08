@@ -7,6 +7,7 @@
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Frames.hpp"
 
 namespace haylen::core {
 
@@ -179,6 +180,10 @@ void PluginScope::runStage(Stage stage, HaylenStageContext context) {
 void PluginScope::runSteps(std::size_t stage, HaylenStageContext context) {
     const StageRunner::StagePlan& plan = runner->getStage(stage);
     context.stage = plan.interned;
+    if (markers != nullptr) {
+        markers->enterStage(plan.interned);
+    }
+
     for (const StageRunner::Step& step : plan.steps) {
         Member& member = members[step.participant];
         if (!member.started) {

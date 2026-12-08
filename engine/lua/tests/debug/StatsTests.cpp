@@ -570,7 +570,7 @@ TEST(StatsTest, DrawsTheOverlayWithoutAllocating) {
     double now = 0.0;
     test::LuaFixture fixture;
     // clang-format off
-    fixture.engine().getProfiler() = haylen::debug::Profiler(haylen::debug::Profiler::kHistoryFrames, [&now] {
+    fixture.engine().getProfiler().setClock([&now] {
         now += 0.0001;
         return now;
     });

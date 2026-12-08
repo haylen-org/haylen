@@ -180,7 +180,7 @@ TEST_F(EventBusTest, OwnersClearAndStatistics) {
     EXPECT_EQ(topics[0].name, "testDamage");
 }
 
-// An event of a C++ type is a fact that every listener hears, so a listener that fails keeps no other from hearing it, and the first failure reaches the emitter at the end. An event without a C++ type, which a script runs as it calls it, stops at a failure.
+// An event of a C++ type or of a plugin is a fact that every listener hears, so a listener that fails keeps no other from hearing it, and the first failure reaches the emitter at the end. An event that a script declared, which the script runs as it calls it, stops at a failure.
 TEST_F(EventBusTest, EventsOfCppTypesReachEveryListenerPastAFailure) {
     std::vector<std::string> calls;
     bus.on<Damage>(failing(calls, "first"), {.priority = 2});
@@ -196,7 +196,14 @@ TEST_F(EventBusTest, EventsOfCppTypesReachEveryListenerPastAFailure) {
 
     EXPECT_EQ(calls, (std::vector<std::string>{"first", "second", "third"}));
 
-    const TypeDescriptor& declared = registry.add(TypeDescriptor::Definition{.name = "TestScripted", .category = TypeDescriptor::Category::Event});
+    const TypeDescriptor& published = registry.add(TypeDescriptor::Definition{.name = "maps.RegionChanged", .category = TypeDescriptor::Category::Event});
+    calls.clear();
+    bus.on(published, failing(calls, "failing"), {.priority = 1});
+    bus.on(published, [&](EventBus::Event&) { calls.emplace_back("heard"); });
+    EXPECT_THROW((void)bus.emit(published, nullptr), std::runtime_error);
+    EXPECT_EQ(calls, (std::vector<std::string>{"failing", "heard"}));
+
+    const TypeDescriptor& declared = registry.add(TypeDescriptor::Definition{.name = "TestScripted", .category = TypeDescriptor::Category::Event, .origin = TypeDescriptor::Origin::Script});
     calls.clear();
     bus.on(declared, failing(calls, "failing"), {.priority = 1});
     bus.on(declared, [&](EventBus::Event&) { calls.emplace_back("skipped"); });

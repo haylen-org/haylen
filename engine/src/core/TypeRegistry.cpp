@@ -6,6 +6,7 @@
 #include <limits>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 namespace haylen::core {
@@ -88,11 +89,18 @@ const TypeDescriptor& TypeRegistry::at(TypeDescriptor::Id id) const {
     return *descriptors[id];
 }
 
-// The name of a type is the name of its C++ class, which also names its Lua type, so it starts with an uppercase letter and holds only letters and digits.
+// The name of a type is the name of its C++ class, which also names its Lua type, so it starts with an uppercase letter and holds only letters and digits. The type of a plugin puts the id of its plugin and a dot in front of it, such as `maps.MapView`, so the types of two plugins never meet.
 void TypeRegistry::requireTypeName(const std::string& name) {
+    const std::size_t dot = name.rfind('.');
+    const std::string_view plugin = dot == std::string::npos ? std::string_view() : std::string_view(name).substr(0, dot);
+    const std::string_view type = dot == std::string::npos ? std::string_view(name) : std::string_view(name).substr(dot + 1);
+
     const auto alphanumeric = [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; };
-    if (name.empty() || std::isupper(static_cast<unsigned char>(name.front())) == 0 || !std::ranges::all_of(name, alphanumeric)) {
-        throw std::invalid_argument(std::format("The name \"{}\" is not the name of a type. Name a type after its C++ class, such as \"Camera2D\".", name));
+    const auto pluginLetter = [](char letter) { return std::islower(static_cast<unsigned char>(letter)) != 0 || std::isdigit(static_cast<unsigned char>(letter)) != 0 || letter == '-'; };
+    const bool validType = !type.empty() && std::isupper(static_cast<unsigned char>(type.front())) != 0 && std::ranges::all_of(type, alphanumeric);
+    const bool validPlugin = dot == std::string::npos || (!plugin.empty() && std::islower(static_cast<unsigned char>(plugin.front())) != 0 && std::ranges::all_of(plugin, pluginLetter));
+    if (!validType || !validPlugin) {
+        throw std::invalid_argument(std::format("The name \"{}\" is not the name of a type. Name a type after its C++ class, such as \"Camera2D\", with the id of its plugin and a dot in front for the type of a plugin, such as \"maps.MapView\".", name));
     }
 }
 

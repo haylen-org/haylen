@@ -1,18 +1,53 @@
 {
   "context": "core",
-  "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory and the process.",
+  "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.",
   "stages": [
-    {"name": "platform", "documentation": "Runs first in every frame: the covers of native screens, the viewport and the safe area, the news of the window and the devices, the events that plugins of the process published and the replies of the platform."},
-    {"name": "input", "documentation": "Runs in every frame after `platform`: the input of the player reaches the listeners of the input in the order it arrived, then the gamepads, the action map and the gestures update."},
-    {"name": "preUpdate", "documentation": "Runs in every frame of an app in the foreground after `input`, also in a frame that an app that redraws on change skips: the start of the app once its holds ended, the assets that finished loading and the event loop of the scheduler."},
-    {"name": "fixedUpdate", "documentation": "Runs once for each fixed step that the clock owes, with the seconds of the step, before the scenes take the same step."},
-    {"name": "update", "documentation": "Runs once in each frame that updates the app, after the timers and the tweens and before the scenes update."},
-    {"name": "lateUpdate", "documentation": "Runs after the scenes updated, such as for the transforms of nodes that the scenes moved."},
-    {"name": "prepareRender", "documentation": "Runs once in each frame that draws, before any view draws, once the views of the frame are known."},
-    {"name": "render", "documentation": "Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view.", "perView": true},
-    {"name": "ui", "documentation": "Runs once for each view of the frame after the interface of its scenes, with the view.", "perView": true},
-    {"name": "overlay", "documentation": "Runs once in each frame that draws, above every view, the error screen and the status bar."},
-    {"name": "endFrame", "documentation": "Runs once in each frame that draws, after the frame was submitted to the GPU."}
+    {
+      "name": "platform",
+      "documentation": "Runs first in every frame: the covers of native screens, the viewport and the safe area, the news of the window and the devices, the events that plugins of the process published and the replies of the platform."
+    },
+    {
+      "name": "input",
+      "documentation": "Runs in every frame after `platform`: the input of the player reaches the listeners of the input in the order it arrived, then the gamepads, the action map and the gestures update."
+    },
+    {
+      "name": "preUpdate",
+      "documentation": "Runs in every frame of an app in the foreground after `input`, also in a frame that an app that redraws on change skips: the start of the app once its holds ended, the assets that finished loading and the event loop of the scheduler."
+    },
+    {
+      "name": "fixedUpdate",
+      "documentation": "Runs once for each fixed step that the clock owes, with the seconds of the step, before the scenes take the same step."
+    },
+    {
+      "name": "update",
+      "documentation": "Runs once in each frame that updates the app, after the timers and the tweens and before the scenes update."
+    },
+    {
+      "name": "lateUpdate",
+      "documentation": "Runs after the scenes updated, such as for the transforms of nodes that the scenes moved."
+    },
+    {
+      "name": "prepareRender",
+      "documentation": "Runs once in each frame that draws, before any view draws, once the views of the frame are known."
+    },
+    {
+      "name": "render",
+      "documentation": "Runs once for each view of the frame that shows the current scene, after the scenes of the view drew, with the view.",
+      "perView": true
+    },
+    {
+      "name": "ui",
+      "documentation": "Runs once for each view of the frame after the interface of its scenes, with the view.",
+      "perView": true
+    },
+    {
+      "name": "overlay",
+      "documentation": "Runs once in each frame that draws, above every view, the error screen and the status bar."
+    },
+    {
+      "name": "endFrame",
+      "documentation": "Runs once in each frame that draws, after the frame was submitted to the GPU."
+    }
   ],
   "services": [
     {
@@ -24,8 +59,14 @@
           "name": "Scope",
           "documentation": "Whether a plugin starts with each engine or once for the process.",
           "values": [
-            {"name": "engine", "documentation": "The plugin starts and stops with each engine."},
-            {"name": "process", "documentation": "The plugin starts once for the process and outlives every engine."}
+            {
+              "name": "engine",
+              "documentation": "The plugin starts and stops with each engine."
+            },
+            {
+              "name": "process",
+              "documentation": "The plugin starts once for the process and outlives every engine."
+            }
           ]
         }
       ],
@@ -34,11 +75,31 @@
           "name": "Info",
           "documentation": "What the plugin set knows of a plugin, whose texts stay valid while the plugin is loaded.",
           "fields": [
-            {"name": "id", "type": "string", "documentation": "The id of the plugin, such as `haylen.ui`."},
-            {"name": "name", "type": "string", "documentation": "The name of the plugin that people read."},
-            {"name": "version", "type": "string", "documentation": "The version of the plugin."},
-            {"name": "scope", "type": "enum<Scope>", "documentation": "The scope of the plugin."},
-            {"name": "started", "type": "bool", "documentation": "Whether the plugin runs now."}
+            {
+              "name": "id",
+              "type": "string",
+              "documentation": "The id of the plugin, such as `haylen.ui`."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the plugin that people read."
+            },
+            {
+              "name": "version",
+              "type": "string",
+              "documentation": "The version of the plugin."
+            },
+            {
+              "name": "scope",
+              "type": "enum<Scope>",
+              "documentation": "The scope of the plugin."
+            },
+            {
+              "name": "started",
+              "type": "bool",
+              "documentation": "Whether the plugin runs now."
+            }
           ]
         }
       ],
@@ -49,31 +110,57 @@
           "thread": "frame",
           "errors": [],
           "parameters": [],
-          "returns": {"type": "u32", "documentation": "The number of plugins."}
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of plugins."
+          }
         },
         {
           "name": "describe",
           "documentation": "Describes the plugin at a place of the start order.",
           "thread": "frame",
-          "errors": ["notFound"],
-          "parameters": [{"name": "index", "type": "u32", "documentation": "The place of the plugin, from 0."}],
-          "returns": {"type": "struct<Info>", "documentation": "The plugin at that place."}
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "index",
+              "type": "u32",
+              "documentation": "The place of the plugin, from 0."
+            }
+          ],
+          "returns": {
+            "type": "struct<Info>",
+            "documentation": "The plugin at that place."
+          }
         }
       ]
     },
     {
       "name": "Log",
       "kind": "singleton",
-      "documentation": "The log of the engine, which writes every record to the log of the platform and the recent log of the debug tools.",
+      "documentation": "The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add.",
       "enums": [
         {
           "name": "Level",
           "documentation": "How serious a record is.",
           "values": [
-            {"name": "debug", "documentation": "Details for whoever debugs the plugin."},
-            {"name": "info", "documentation": "What happened."},
-            {"name": "warning", "documentation": "Something that may be wrong."},
-            {"name": "error", "documentation": "Something that failed."}
+            {
+              "name": "debug",
+              "documentation": "Details for whoever debugs the plugin."
+            },
+            {
+              "name": "info",
+              "documentation": "What happened."
+            },
+            {
+              "name": "warning",
+              "documentation": "Something that may be wrong."
+            },
+            {
+              "name": "error",
+              "documentation": "Something that failed."
+            }
           ]
         }
       ],
@@ -82,18 +169,77 @@
           "name": "Record",
           "documentation": "One record of the log.",
           "fields": [
-            {"name": "level", "type": "enum<Level>", "documentation": "How serious the record is."},
-            {"name": "message", "type": "string", "documentation": "The sentence of the record."}
+            {
+              "name": "level",
+              "type": "enum<Level>",
+              "documentation": "How serious the record is."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of the record."
+            }
+          ]
+        },
+        {
+          "name": "Context",
+          "documentation": "Chains to a record the plugin that writes it, whose id the log puts in brackets in front of the message.",
+          "fields": [
+            {
+              "name": "plugin",
+              "type": "string",
+              "documentation": "The id of the plugin, such as `maps`."
+            }
+          ]
+        },
+        {
+          "name": "SinkOptions",
+          "documentation": "How a sink receives the records.",
+          "fields": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the sink, or 0 for a sink that lasts as long as the process."
+            }
           ]
         }
       ],
       "functions": [
         {
           "name": "write",
-          "documentation": "Writes a record.",
+          "documentation": "Writes a record. A record may chain a `Context`.",
           "thread": "any",
-          "errors": [],
-          "parameters": [{"name": "record", "type": "struct<Record>", "documentation": "The record to write."}]
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "record",
+              "type": "struct<Record>",
+              "documentation": "The record to write."
+            }
+          ]
+        },
+        {
+          "name": "addSink",
+          "documentation": "Adds a sink that receives every record that reaches the log from now on, of the engine, the scripts and the plugins, with its message as the log prints it, on the thread that writes the record, until its owner ends. The sink neither writes to the log nor adds or removes sinks.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "sink",
+              "type": "callback<Record>",
+              "documentation": "The sink, which receives each record."
+            },
+            {
+              "name": "options",
+              "type": "struct<SinkOptions>",
+              "documentation": "How the sink receives the records."
+            }
+          ]
         }
       ]
     },
@@ -106,8 +252,16 @@
           "name": "Usage",
           "documentation": "The memory of one category.",
           "fields": [
-            {"name": "bytes", "type": "i64", "documentation": "The bytes that the category holds now."},
-            {"name": "peak", "type": "i64", "documentation": "The most bytes that the category held at once."}
+            {
+              "name": "bytes",
+              "type": "i64",
+              "documentation": "The bytes that the category holds now."
+            },
+            {
+              "name": "peak",
+              "type": "i64",
+              "documentation": "The most bytes that the category held at once."
+            }
           ]
         }
       ],
@@ -118,17 +272,36 @@
           "thread": "any",
           "errors": [],
           "parameters": [
-            {"name": "category", "type": "name", "documentation": "The category of the bytes."},
-            {"name": "bytes", "type": "i64", "documentation": "The bytes allocated, or released when negative."}
+            {
+              "name": "category",
+              "type": "name",
+              "documentation": "The category of the bytes."
+            },
+            {
+              "name": "bytes",
+              "type": "i64",
+              "documentation": "The bytes allocated, or released when negative."
+            }
           ]
         },
         {
           "name": "getUsage",
           "documentation": "Returns the memory of a category.",
           "thread": "any",
-          "errors": ["notFound"],
-          "parameters": [{"name": "category", "type": "name", "documentation": "The category."}],
-          "returns": {"type": "struct<Usage>", "documentation": "The memory of the category."}
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "category",
+              "type": "name",
+              "documentation": "The category."
+            }
+          ],
+          "returns": {
+            "type": "struct<Usage>",
+            "documentation": "The memory of the category."
+          }
         }
       ]
     },
@@ -141,11 +314,1089 @@
           "name": "exit",
           "documentation": "Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns.",
           "thread": "any",
-          "errors": ["invalid", "unsupported"],
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
           "parameters": [
-            {"name": "status", "type": "i32", "documentation": "The exit status of the process, 0 for success."},
-            {"name": "reason", "type": "string", "documentation": "The sentence that tells why the process ends."}
+            {
+              "name": "status",
+              "type": "i32",
+              "documentation": "The exit status of the process, 0 for success."
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "documentation": "The sentence that tells why the process ends."
+            }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Lifetimes",
+      "kind": "singleton",
+      "documentation": "The owners of what plugins register, each one a lifetime of the kernel. When an owner ends, every registration, listener, sink, task and hold made under it ends and its callbacks are released once, on the frame thread. An owner of 0 belongs to nothing and never ends.",
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How an owner is made.",
+          "fields": [
+            {
+              "name": "parent",
+              "type": "owner",
+              "documentation": "The owner whose end also ends the new owner, or 0 for an owner that ends only when it is ended."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "create",
+          "documentation": "Makes an owner, which lasts until it is ended or its parent ends.",
+          "thread": "frame",
+          "errors": [
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the owner is made."
+            }
+          ],
+          "returns": {
+            "type": "owner",
+            "documentation": "The new owner."
+          }
+        },
+        {
+          "name": "end",
+          "documentation": "Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner to end."
+            }
+          ]
+        },
+        {
+          "name": "isEnded",
+          "documentation": "Tells whether an owner ended.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the owner ended, which is true for an owner that the kernel never made."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Types",
+      "kind": "registry",
+      "documentation": "The type registry of the engine, which the inspector, tweens by property, serializers and the bindings of every language read: a plugin registers its types with their properties, methods and events, and reads and writes the properties of any registered type by their names, found once.",
+      "enums": [
+        {
+          "name": "Category",
+          "documentation": "What a type describes.",
+          "values": [
+            {
+              "name": "object",
+              "documentation": "Something that lives in the app, such as a camera."
+            },
+            {
+              "name": "event",
+              "documentation": "Something that the event bus publishes, such as a resized window."
+            }
+          ]
+        },
+        {
+          "name": "Kind",
+          "documentation": "The kind of the values of a property.",
+          "values": [
+            {
+              "name": "bool",
+              "documentation": "A boolean."
+            },
+            {
+              "name": "integer",
+              "documentation": "A whole number."
+            },
+            {
+              "name": "number",
+              "documentation": "A number with a fraction."
+            },
+            {
+              "name": "string",
+              "documentation": "A text."
+            },
+            {
+              "name": "vec2",
+              "documentation": "A 2D vector."
+            },
+            {
+              "name": "vec3",
+              "documentation": "A 3D vector."
+            },
+            {
+              "name": "vec4",
+              "documentation": "A 4D vector."
+            },
+            {
+              "name": "quat",
+              "documentation": "A rotation."
+            },
+            {
+              "name": "color",
+              "documentation": "A color."
+            }
+          ]
+        },
+        {
+          "name": "Access",
+          "documentation": "Whether tools write a property.",
+          "values": [
+            {
+              "name": "readWrite",
+              "documentation": "Tools read and write the property."
+            },
+            {
+              "name": "readOnly",
+              "documentation": "Tools only read the property."
+            }
+          ]
+        },
+        {
+          "name": "Mark",
+          "documentation": "What tools do with a property.",
+          "values": [
+            {
+              "name": "serialize",
+              "documentation": "Save it with the object."
+            },
+            {
+              "name": "animate",
+              "documentation": "Animate it with tweens and tracks."
+            },
+            {
+              "name": "inspect",
+              "documentation": "Show it in the inspector."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Range",
+          "documentation": "The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.",
+          "fields": [
+            {
+              "name": "minimum",
+              "type": "f64",
+              "documentation": "The smallest value."
+            },
+            {
+              "name": "maximum",
+              "type": "f64",
+              "documentation": "The largest value."
+            },
+            {
+              "name": "step",
+              "type": "f64",
+              "documentation": "The step between two values."
+            }
+          ]
+        },
+        {
+          "name": "Property",
+          "documentation": "A property of a type.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the property, in `camelCase`."
+            },
+            {
+              "name": "kind",
+              "type": "enum<Kind>",
+              "documentation": "The kind of its values."
+            },
+            {
+              "name": "access",
+              "type": "enum<Access>",
+              "documentation": "Whether tools write it."
+            },
+            {
+              "name": "marks",
+              "type": "list<enum<Mark>>",
+              "documentation": "What tools do with it."
+            },
+            {
+              "name": "unit",
+              "type": "string",
+              "documentation": "The unit that people read next to the value, such as `meters`, or an empty text."
+            },
+            {
+              "name": "range",
+              "type": "struct<Range>",
+              "documentation": "The values that a number property takes."
+            }
+          ]
+        },
+        {
+          "name": "Method",
+          "documentation": "A method of a type that the console calls.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the method, in `camelCase`."
+            },
+            {
+              "name": "arity",
+              "type": "u32",
+              "documentation": "The number of arguments it takes."
+            }
+          ]
+        },
+        {
+          "name": "Definition",
+          "documentation": "Everything that a type declares when it registers.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the type, in `PascalCase` and qualified by the id of the plugin with a dot, such as `maps.MapView`."
+            },
+            {
+              "name": "category",
+              "type": "enum<Category>",
+              "documentation": "What the type describes."
+            },
+            {
+              "name": "properties",
+              "type": "list<struct<Property>>",
+              "documentation": "The properties of the type."
+            },
+            {
+              "name": "methods",
+              "type": "list<struct<Method>>",
+              "documentation": "The methods of the type."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Registers a type for the engine that runs, whose properties and methods the accessors read, write and call, and returns its id. The type lasts as long as the engine.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "definition",
+              "type": "struct<Definition>",
+              "documentation": "The definition of the type."
+            },
+            {
+              "name": "accessors",
+              "type": "object<TypeAccessors>",
+              "documentation": "The table of the accessors of the objects of the type, whose `self` the engine ignores, since every call names its object."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The id of the type."
+          }
+        },
+        {
+          "name": "find",
+          "documentation": "Finds a registered type by its name, such as `Camera2D` or `maps.MapView`.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the type."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The id of the type."
+          }
+        },
+        {
+          "name": "findProperty",
+          "documentation": "Finds a property of a type or of one of its bases once, so later reads and writes name it by its id without looking it up.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the type."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the property."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The id of the property."
+          }
+        },
+        {
+          "name": "findMethod",
+          "documentation": "Finds a method of a type or of one of its bases once.",
+          "thread": "frame",
+          "errors": [
+            "notFound"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the type."
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the method."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The id of the method."
+          }
+        },
+        {
+          "name": "read",
+          "documentation": "Reads a property of an object, whose text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object, of the type of the property or a type that extends it."
+            },
+            {
+              "name": "property",
+              "type": "u32",
+              "documentation": "The id of the property."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The value."
+          }
+        },
+        {
+          "name": "write",
+          "documentation": "Writes a property of an object. The object that an event delivery hands out is read-only.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object, of the type of the property or a type that extends it."
+            },
+            {
+              "name": "property",
+              "type": "u32",
+              "documentation": "The id of the property."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "The value, of the kind of the property."
+            }
+          ]
+        },
+        {
+          "name": "invoke",
+          "documentation": "Calls a method of an object, whose result text stays valid until the next call of the service.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "notFound",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "method",
+              "type": "u32",
+              "documentation": "The id of the method."
+            },
+            {
+              "name": "arguments",
+              "type": "list<variant>",
+              "documentation": "The arguments of the call."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The result, or null for a method without one."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "kind": "singleton",
+      "documentation": "The event bus of the engine: plugins hear the events of the engine, of other plugins and of the app by the ids of their types, with owners and priorities, and publish the events of their own types. One listener that fails keeps no other from hearing the event.",
+      "structs": [
+        {
+          "name": "Delivery",
+          "documentation": "An event that reaches a listener, valid while the listener runs.",
+          "fields": [
+            {
+              "name": "event",
+              "type": "instance",
+              "documentation": "The value of the event, whose fields the service `Types` reads."
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "documentation": "The channel the event was published on, or an empty text."
+            }
+          ]
+        },
+        {
+          "name": "ListenOptions",
+          "documentation": "How a listener hears an event.",
+          "fields": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the engine."
+            },
+            {
+              "name": "priority",
+              "type": "i32",
+              "documentation": "The order among the listeners, the highest first, such as `EventBus::kBeforeApp` for a listener that acts before the app."
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "documentation": "The channel the listener hears, or an empty text for every channel."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "listen",
+          "documentation": "Listens to the events of a registered event type, delivered on the frame thread.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the event type, which the service `Types` finds by its name."
+            },
+            {
+              "name": "listener",
+              "type": "callback<Delivery>",
+              "documentation": "The listener."
+            },
+            {
+              "name": "options",
+              "type": "struct<ListenOptions>",
+              "documentation": "How the listener hears the event."
+            }
+          ]
+        },
+        {
+          "name": "emit",
+          "documentation": "Delivers an event of a type that a plugin registered right away.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "event",
+              "type": "instance",
+              "documentation": "The value of the event, which the accessors of its type read."
+            },
+            {
+              "name": "channel",
+              "type": "string",
+              "documentation": "The channel, or an empty text."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether a listener consumed the event."
+          }
+        },
+        {
+          "name": "consume",
+          "documentation": "Consumes the event that reaches the listener that calls it, so the listeners after it skip it.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": []
+        }
+      ]
+    },
+    {
+      "name": "Jobs",
+      "kind": "singleton",
+      "documentation": "The job system of the engine, which runs the work of plugins on the task pool and the I/O pool, one job after another on serial queues and after the jobs it names, so a plugin never makes threads of its own for engine work. A job is an asynchronous operation: its completion reaches the frame thread once, and its handle cancels it.",
+      "enums": [
+        {
+          "name": "Pool",
+          "documentation": "The pool of a job.",
+          "values": [
+            {
+              "name": "task",
+              "documentation": "The task pool, for work of the processor."
+            },
+            {
+              "name": "io",
+              "documentation": "The I/O pool, for work that blocks, such as reading files."
+            }
+          ]
+        },
+        {
+          "name": "Outcome",
+          "documentation": "How a job ended.",
+          "values": [
+            {
+              "name": "completed",
+              "documentation": "The work ran and returned."
+            },
+            {
+              "name": "failed",
+              "documentation": "The work failed, with the sentence of the failure."
+            },
+            {
+              "name": "cancelled",
+              "documentation": "The job never ran, since it was cancelled or its owner ended first."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Run",
+          "documentation": "What the work of a job receives on the thread of its pool.",
+          "fields": [
+            {
+              "name": "job",
+              "type": "handle<Job>",
+              "documentation": "The handle of the job."
+            }
+          ]
+        },
+        {
+          "name": "Completion",
+          "documentation": "How a job ended, which its completion receives on the frame thread.",
+          "fields": [
+            {
+              "name": "job",
+              "type": "handle<Job>",
+              "documentation": "The handle of the job."
+            },
+            {
+              "name": "outcome",
+              "type": "enum<Outcome>",
+              "documentation": "How it ended."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of a failure, or an empty text."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "How a job runs.",
+          "fields": [
+            {
+              "name": "pool",
+              "type": "enum<Pool>",
+              "documentation": "The pool that runs it, unless it runs on a queue."
+            },
+            {
+              "name": "queue",
+              "type": "handle<Queue>",
+              "documentation": "The serial queue that runs it after the jobs posted to the queue before it, or 0."
+            },
+            {
+              "name": "after",
+              "type": "list<handle<Job>>",
+              "documentation": "The jobs that must end, in any way, before it starts."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end cancels the job before it starts and drops its completion, or 0."
+            },
+            {
+              "name": "completion",
+              "type": "callback<Completion>",
+              "documentation": "The callback that receives how the job ended on the frame thread, or an empty callback."
+            }
+          ]
+        },
+        {
+          "name": "QueueOptions",
+          "documentation": "How a serial queue runs its jobs.",
+          "fields": [
+            {
+              "name": "pool",
+              "type": "enum<Pool>",
+              "documentation": "The pool that runs the jobs of the queue, one at a time."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "schedule",
+          "documentation": "Runs work on a pool, which never runs on the frame thread except on the web, where one thread runs every job. The work of a job is released on the frame thread once the job ended.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "work",
+              "type": "callback<Run>",
+              "documentation": "The work, which runs on a thread of the pool and returns a failure through `Jobs.fail`."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the job runs."
+            }
+          ],
+          "returns": {
+            "type": "handle<Job>",
+            "documentation": "The handle of the job, which `cancel` takes."
+          }
+        },
+        {
+          "name": "fail",
+          "documentation": "Fails the job whose work calls it, with the sentence of the failure, which its completion receives.",
+          "thread": "worker",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of the failure."
+            }
+          ]
+        },
+        {
+          "name": "cancel",
+          "documentation": "Cancels a job that has not started, whose completion then receives `cancelled`. A job that started runs to its end.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "job",
+              "type": "handle<Job>",
+              "documentation": "The job."
+            }
+          ]
+        },
+        {
+          "name": "createQueue",
+          "documentation": "Makes a serial queue, which runs its jobs one at a time in the order they were scheduled.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<QueueOptions>",
+              "documentation": "How the queue runs its jobs."
+            }
+          ],
+          "returns": {
+            "type": "handle<Queue>",
+            "documentation": "The handle of the queue."
+          }
+        },
+        {
+          "name": "destroyQueue",
+          "documentation": "Lets a serial queue go once its jobs ended.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "queue",
+              "type": "handle<Queue>",
+              "documentation": "The queue."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Frames",
+      "kind": "singleton",
+      "documentation": "The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame.",
+      "structs": [
+        {
+          "name": "Marker",
+          "documentation": "Where the engine is in its frames.",
+          "fields": [
+            {
+              "name": "frame",
+              "type": "u64",
+              "documentation": "The number of the frame that runs, or of the last one that ran, from 1."
+            },
+            {
+              "name": "stage",
+              "type": "name",
+              "documentation": "The stage that runs now, or 0 between frames."
+            },
+            {
+              "name": "drawn",
+              "type": "u64",
+              "documentation": "The number of the last frame that drew."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "requestFrame",
+          "documentation": "Asks an app that redraws on change for the next frame for an owner whose drawing moves by itself. The owner asks again in every frame while what it shows moves, and a request whose owner ended before the next frame lapses.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner of the request."
+            }
+          ]
+        },
+        {
+          "name": "markIncomplete",
+          "documentation": "Marks the frame that draws as incomplete, from a hook of a stage that draws, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "getMarker",
+          "documentation": "Returns where the engine is in its frames.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Marker>",
+            "documentation": "The marker of the frame."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profiler",
+      "kind": "singleton",
+      "documentation": "The profiler of the frame thread, whose zones the statistics of the engine show and whose sinks receive every zone that closes, such as a profiler of a plugin that sends them to a tool.",
+      "structs": [
+        {
+          "name": "Zone",
+          "documentation": "A zone that closed.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the zone, such as `update`."
+            },
+            {
+              "name": "depth",
+              "type": "u32",
+              "documentation": "How many zones it closed inside, 0 for a zone of the frame."
+            },
+            {
+              "name": "start",
+              "type": "f64",
+              "documentation": "When it opened, in seconds of the steady clock."
+            },
+            {
+              "name": "seconds",
+              "type": "f64",
+              "documentation": "How long it lasted."
+            }
+          ]
+        },
+        {
+          "name": "SinkOptions",
+          "documentation": "How a sink receives the zones.",
+          "fields": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the sink, or 0 for a sink that lasts as long as the engine."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "beginZone",
+          "documentation": "Opens a zone of the frame thread inside the zone that is open.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the zone."
+            }
+          ]
+        },
+        {
+          "name": "endZone",
+          "documentation": "Closes the zone that `beginZone` opened last.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "addSink",
+          "documentation": "Adds a sink that receives every zone that closes on the frame thread, of the engine, the scripts and the plugins.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "sink",
+              "type": "callback<Zone>",
+              "documentation": "The sink."
+            },
+            {
+              "name": "options",
+              "type": "struct<SinkOptions>",
+              "documentation": "How the sink receives the zones."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "StartHolds",
+      "kind": "singleton",
+      "documentation": "The holds of the start of the app: while a hold lasts, the engine and its plugins run frames and the app waits, such as while the content that it needs downloads or a plugin signs in, and the app starts in the first frame after the last hold ends.",
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How a hold keeps the start of the app.",
+          "fields": [
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end ends the hold."
+            },
+            {
+              "name": "seconds",
+              "type": "f64",
+              "documentation": "The longest the hold keeps the start, after which the log names its reason and the app starts, or 0 for a hold without a bound."
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "documentation": "What the hold waits for, in a sentence that the log shows when the bound passes."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "hold",
+          "documentation": "Keeps the app from starting until the owner ends or the bound passes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the hold keeps the start."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "TypeAccessors",
+      "documentation": "The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.",
+      "functions": [
+        {
+          "name": "read",
+          "documentation": "Reads a property of the object.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "property",
+              "type": "u32",
+              "documentation": "The place of the property in the definition of the type, from 0."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The value, whose text stays valid until the next call of an accessor of the object."
+          }
+        },
+        {
+          "name": "write",
+          "documentation": "Writes a property of the object, which the engine calls only for a property that is not read-only, with a value of the kind of the property.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "property",
+              "type": "u32",
+              "documentation": "The place of the property in the definition of the type, from 0."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "The value to write."
+            }
+          ]
+        },
+        {
+          "name": "invoke",
+          "documentation": "Calls a method of the object with as many arguments as the method takes.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object."
+            },
+            {
+              "name": "method",
+              "type": "u32",
+              "documentation": "The place of the method in the definition of the type, from 0."
+            },
+            {
+              "name": "arguments",
+              "type": "list<variant>",
+              "documentation": "The arguments of the call."
+            }
+          ],
+          "returns": {
+            "type": "variant",
+            "documentation": "The result of the method, or null for a method without one."
+          }
+        },
+        {
+          "name": "isValid",
+          "documentation": "Tells whether the object is still usable, such as an object whose resource went away, and nothing else of it is read when it is not.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "instance",
+              "documentation": "The object."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the object is usable."
+          }
         }
       ]
     }

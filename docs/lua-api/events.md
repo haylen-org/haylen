@@ -412,7 +412,7 @@ class LevelTracker final {
 };
 ```
 
-The type registers before anything listens to it or publishes it, usually in the `start` of the plugin that owns it, and before scripts run, since a script that listens to a name that no type has declares an event of scripts under that name. Emitting an event to C++ listeners allocates nothing. The function `EventBus::post` queues an event from any thread with a copy of its value, and a scripting layer listens and publishes through the descriptor of an event with `on(type, handler)` and `emit(type, value)`.
+The type registers before anything listens to it or publishes it, usually in the `start` of the plugin that owns it, and before scripts run, since a script that listens to a name that no type has declares an event of scripts under that name. Emitting an event to C++ listeners allocates nothing. The function `EventBus::post` queues an event from any thread with a copy of its value, and a scripting layer listens and publishes through the descriptor of an event with `on(type, handler)` and `emit(type, value)`. A plugin of any language registers its event types through the service `haylen.core.Types` of the [plugin contract](../core/plugins.md#services), with the id of the plugin in front of the name, and scripts hear them by their event names, such as `events.on('maps.regionChanged', function(change) print(change.region) end)`.
 
 ## Errors
 

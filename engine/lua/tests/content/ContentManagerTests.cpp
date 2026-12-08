@@ -20,6 +20,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/core/StartHolds.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
@@ -439,7 +440,7 @@ TEST(ContentDevelopmentTest, HoldsTheStartForTheLanguagesThatARuleDeliversLater)
     haylen::core::Engine engine(host, package, std::move(config), std::move(application), std::move(plugins));
     engine.start();
 
-    EXPECT_TRUE(engine.isStartHeld());
+    EXPECT_TRUE(engine.getStartHolds().isHeld());
     engine.frame(1.0 / 60.0);
     engine.frame(1.0 / 60.0);
     lua_State* L = engine.getService<lua::ScriptPlugin>().getState();

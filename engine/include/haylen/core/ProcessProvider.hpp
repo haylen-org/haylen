@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `681f7d176ca7df260445e4d143d81dfd1b51dd05038f06db93fa57b8e2bd89c5`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `129351f6fa3028f26028df3eee9b25313a0965bce7def11d3183ef7e9ebf4df4`.
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
@@ -21,6 +22,11 @@ class ProcessProvider {
 
     [[nodiscard]] HaylenObject getObject() noexcept {
         return {&getTable(), this};
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
     }
 
     virtual void exit(std::int32_t status, std::string_view reason) = 0;

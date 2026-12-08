@@ -1,0 +1,232 @@
+#include "core/kernel/TypesService.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/TypeRegistry.hpp"
+
+namespace haylen::core {
+
+std::uint32_t TypesService::add(const TypesClient::Definition& definition, TypeAccessorsClient accessorsOfType) {
+    const HaylenObject table = accessorsOfType.getObject();
+    if (table.table == nullptr) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The type \"{}\" needs the accessors that read its objects.", definition.name));
+    }
+
+    const TypeDescriptor::Category category = definition.category == TypesClient::Category::Event ? TypeDescriptor::Category::Event : TypeDescriptor::Category::Object;
+    // The contexts of the type learn its id once the registry gave it one, so the accessors receive their objects with it.
+    const std::size_t first = accessors.size();
+    const Accessor& typeContext = accessors.emplace_back(Accessor{.accessors = table, .type = 0, .index = 0});
+    TypeDescriptor::Definition described{.name = std::string(definition.name), .category = category, .origin = TypeDescriptor::Origin::Native, .type = nullptr, .base = nullptr, .upcast = nullptr, .constUpcast = nullptr, .validity = &TypesService::validityEntry, .context = &typeContext, .properties = {}, .methods = {}};
+    described.properties.reserve(definition.properties.size());
+    for (std::size_t index = 0; index < definition.properties.size(); ++index) {
+        described.properties.push_back(makeProperty(TypesClient::Property::fromC(definition.properties[index]), Accessor{.accessors = table, .type = 0, .index = static_cast<std::uint32_t>(index)}));
+    }
+
+    described.methods.reserve(definition.methods.size());
+    for (std::size_t index = 0; index < definition.methods.size(); ++index) {
+        const TypesClient::Method method = TypesClient::Method::fromC(definition.methods[index]);
+        const Accessor& context = accessors.emplace_back(Accessor{.accessors = table, .type = 0, .index = static_cast<std::uint32_t>(index)});
+        described.methods.emplace_back(std::string(method.name), method.arity, &TypesService::invokeEntry, &context);
+    }
+
+    std::uint32_t id = 0;
+    try {
+        id = types.add(std::move(described)).getId();
+    } catch (const std::invalid_argument& failure) {
+        accessors.resize(first);
+        throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+
+    for (std::size_t index = first; index < accessors.size(); ++index) {
+        accessors[index].type = id;
+    }
+
+    return id;
+}
+
+std::uint32_t TypesService::find(std::string_view name) {
+    const TypeDescriptor* found = types.find(name);
+    if (found == nullptr) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No type is named \"{}\".", name));
+    }
+
+    return found->getId();
+}
+
+std::uint32_t TypesService::findProperty(std::uint32_t type, std::string_view name) {
+    const TypeDescriptor& owner = requireType(type);
+    const TypeDescriptor::Property* found = owner.findProperty(name);
+    if (found == nullptr) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The type \"{}\" has no property \"{}\".", owner.getName(), name));
+    }
+
+    const auto [entry, added] = propertyIds.try_emplace(found, static_cast<std::uint32_t>(properties.size()));
+    if (added) {
+        properties.push_back(found);
+    }
+
+    return entry->second;
+}
+
+std::uint32_t TypesService::findMethod(std::uint32_t type, std::string_view name) {
+    const TypeDescriptor& owner = requireType(type);
+    const TypeDescriptor::Method* found = owner.findMethod(name);
+    if (found == nullptr) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The type \"{}\" has no method \"{}\".", owner.getName(), name));
+    }
+
+    const auto [entry, added] = methodIds.try_emplace(found, static_cast<std::uint32_t>(methods.size()));
+    if (added) {
+        methods.push_back(found);
+    }
+
+    return entry->second;
+}
+
+const Variant& TypesService::read(HaylenInstance target, std::uint32_t property) {
+    if (property >= properties.size()) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, "The property was never found. Find it with \"Types.findProperty\" first.");
+    }
+
+    const TypeDescriptor::Property& found = *properties[property];
+    const TypeDescriptor& type = requireInstance(target, found.getOwner());
+    result = type.read(target.pointer, found);
+    return result;
+}
+
+// The value of an event belongs to whoever published it, so a listener reads it and never changes it.
+void TypesService::write(HaylenInstance target, std::uint32_t property, const Variant& value) {
+    if (property >= properties.size()) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, "The property was never found. Find it with \"Types.findProperty\" first.");
+    }
+
+    const TypeDescriptor::Property& found = *properties[property];
+    const TypeDescriptor& type = requireInstance(target, found.getOwner());
+    if (type.getCategory() == TypeDescriptor::Category::Event) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The event \"{}\" is read-only.", type.getName()));
+    }
+
+    if (found.isReadOnly()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The property \"{}\" of \"{}\" is read-only.", found.getName(), found.getOwner().getName()));
+    }
+
+    try {
+        type.write(target.pointer, found, value);
+    } catch (const std::invalid_argument& failure) {
+        throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+const Variant& TypesService::invoke(HaylenInstance target, std::uint32_t method, std::span<const HaylenVariant> arguments) {
+    if (method >= methods.size()) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, "The method was never found. Find it with \"Types.findMethod\" first.");
+    }
+
+    const TypeDescriptor::Method& found = *methods[method];
+    const TypeDescriptor& type = requireInstance(target, found.getOwner());
+    if (arguments.size() != found.getArity()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The method \"{}\" of \"{}\" takes {} arguments, not {}.", found.getName(), found.getOwner().getName(), found.getArity(), arguments.size()));
+    }
+
+    given.clear();
+    for (const HaylenVariant& argument : arguments) {
+        given.push_back(ContractValues::fromC(argument));
+    }
+
+    result = type.invoke(target.pointer, found, given);
+    return result;
+}
+
+Variant TypesService::readEntry(const void* context, const void* object) {
+    return toClient(context).read(toInstance(context, object), static_cast<const Accessor*>(context)->index);
+}
+
+void TypesService::writeEntry(const void* context, void* object, const Variant& value) {
+    toClient(context).write(toInstance(context, object), static_cast<const Accessor*>(context)->index, value);
+}
+
+Variant TypesService::invokeEntry(const void* context, void* object, std::span<const Variant> arguments) {
+    std::vector<HaylenVariant> values;
+    values.reserve(arguments.size());
+    for (const Variant& argument : arguments) {
+        values.push_back(ContractValues::toC(argument));
+    }
+
+    return toClient(context).invoke(toInstance(context, object), static_cast<const Accessor*>(context)->index, values);
+}
+
+bool TypesService::validityEntry(const void* context, const void* object) {
+    return toClient(context).isValid(toInstance(context, object));
+}
+
+TypeAccessorsClient TypesService::toClient(const void* context) noexcept {
+    return TypeAccessorsClient(static_cast<const Accessor*>(context)->accessors);
+}
+
+// The accessors of a type receive each object with the id of the type, so one object of accessors serves every object of the type.
+HaylenInstance TypesService::toInstance(const void* context, const void* object) noexcept {
+    return {.type = static_cast<const Accessor*>(context)->type, .pointer = const_cast<void*>(object)};
+}
+
+TypeDescriptor::Property TypesService::makeProperty(const TypesClient::Property& property, Accessor place) {
+    const auto kind = static_cast<std::size_t>(property.kind);
+    if (kind >= kKinds.size()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The property \"{}\" has no kind that the engine knows.", property.name));
+    }
+
+    TypeDescriptor::PropertyOptions options{.flags = {}, .range = std::nullopt, .unit = std::string(property.unit)};
+    for (const std::uint32_t mark : property.marks) {
+        options.flags.serialize = options.flags.serialize || mark == static_cast<std::uint32_t>(TypesClient::Mark::Serialize);
+        options.flags.animate = options.flags.animate || mark == static_cast<std::uint32_t>(TypesClient::Mark::Animate);
+        options.flags.inspect = options.flags.inspect || mark == static_cast<std::uint32_t>(TypesClient::Mark::Inspect);
+    }
+
+    if (property.range.minimum != 0.0 || property.range.maximum != 0.0) {
+        options.range = TypeDescriptor::Range{.min = property.range.minimum, .max = property.range.maximum, .step = property.range.step};
+    }
+
+    const Accessor& context = accessors.emplace_back(place);
+    const bool readOnly = property.access == TypesClient::Access::ReadOnly;
+    const TypeDescriptor::Property::Access access{.kind = kKinds[kind], .nullable = false, .objectType = nullptr, .reader = &TypesService::readEntry, .writer = readOnly ? nullptr : &TypesService::writeEntry, .enumName = nullptr, .enumValue = nullptr, .context = &context};
+    try {
+        return {std::string(property.name), access, std::move(options)};
+    } catch (const std::invalid_argument& failure) {
+        throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
+    }
+}
+
+const TypeDescriptor& TypesService::requireType(std::uint32_t type) const {
+    if (type >= types.size()) {
+        throw ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No type has the id {}.", type));
+    }
+
+    return types.at(type);
+}
+
+const TypeDescriptor& TypesService::requireInstance(HaylenInstance target, const TypeDescriptor& owner) const {
+    if (target.pointer == nullptr || target.type >= types.size()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, "The object is no object of a registered type.");
+    }
+
+    const TypeDescriptor& type = types.at(target.type);
+    if (!type.isA(owner)) {
+        throw ContractError(HAYLEN_RESULT_INVALID, std::format("The type \"{}\" does not have the members of \"{}\".", type.getName(), owner.getName()));
+    }
+
+    if (!type.isValid(target.pointer)) {
+        throw ContractError(HAYLEN_RESULT_STALE, std::format("The object of the type \"{}\" is no longer usable.", type.getName()));
+    }
+
+    return type;
+}
+
+} // namespace haylen::core

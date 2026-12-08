@@ -242,10 +242,51 @@ The kernel provides these services, which no plugin removes:
 | Service | What it offers |
 | --- | --- |
 | `haylen.core.Kernel` | The kernel of the process itself, for the plugins of C++. |
-| `haylen.core.Log` | Writes records into the log of the engine from any thread. |
+| `haylen.core.Lifetimes` | Makes the owners of the registrations of plugins and ends them, with every owner it made under them. |
+| `haylen.core.Log` | Writes records into the log of the engine from any thread, with the plugin that writes them when it chains a `Context`, and hands every line to the sinks of plugins until their owners end. |
 | `haylen.core.Memory` | Counts the memory that plugins allocate themselves by category, with its usage and its peak. |
 | `haylen.core.Plugins` | The plugins of the set of the process and of the engine, in the order they start. |
 | `haylen.core.Process` | Ends the process while it launches, as [the early exit](#the-early-exit) describes. |
+
+Each engine provides these services to the plugins of the engine:
+
+| Service | What it offers |
+| --- | --- |
+| `haylen.core.Events` | Hears the events of the event bus by the ids of their types, with an owner, a priority and a channel, consumes the event that reaches a listener and publishes the events of the types of the plugin. |
+| `haylen.core.Frames` | Asks for frames in an app that redraws on change, marks a frame incomplete and reads the marker of the frame and the stage that runs. |
+| `haylen.core.Jobs` | Runs work on the task pool and the I/O pool, after other jobs or on serial queues, and hands how each job ended to its completion on the frame thread. |
+| `haylen.core.Profiler` | Opens and closes the zones of a plugin in the profiler of the engine, and hands every zone that closes to the sinks of plugins. |
+| `haylen.core.StartHolds` | Holds the start of the app with an owner, a reason and a bound, as [the start holds](architecture.md#resource-ownership) describe. |
+| `haylen.core.Types` | Registers the types of a plugin with their properties, methods and events, and reads, writes and calls the members of any registered type, as [the types guide](types.md#types-of-plugins) describes. |
+
+## Owners, callbacks and jobs
+
+Everything that a plugin registers through the contract, a listener, a sink, a hold or a job, names an owner of `haylen.core.Lifetimes`, whose end removes it and releases its callback once, on the frame thread. The owner 0 lasts as long as the engine, and an owner that ended fails a new registration with `stale`. A callback that the engine calls where no caller hears its failure, such as a sink of the log on the thread that writes a line, hands the failure to the frame thread, where it becomes an error of the engine.
+
+```cpp
+// The plugin requires both services in its definition.
+definition.require(haylen::core::LifetimesClient::kName, lifetimesObject);
+definition.require(haylen::core::JobsClient::kName, jobsObject);
+
+// Once it starts, it makes an owner and runs a job under it.
+const haylen::core::LifetimesClient lifetimes(lifetimesObject);
+const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+const haylen::core::JobsClient jobs(jobsObject);
+// clang-format off
+const HaylenCallback work = haylen::core::ContractCallback::make<haylen::core::JobsClient::Run>([](const haylen::core::JobsClient::Run&) {
+    // Runs on the task pool.
+});
+const HaylenCallback completion = haylen::core::ContractCallback::make<haylen::core::JobsClient::Completion>([](const haylen::core::JobsClient::Completion& ended) {
+    // Runs on the frame thread with how the job ended.
+});
+// clang-format on
+const HaylenHandle job = jobs.schedule(work, {.pool = haylen::core::JobsClient::Pool::Task, .queue = 0, .after = {}, .owner = owner, .completion = completion, .next = nullptr});
+
+lifetimes.end(owner);
+// The job no longer starts if it had not started, and its completion never runs.
+```
+
+A job ends once: `completed`, `failed` with the sentence that its work gave to `fail` or threw, or `cancelled` when `cancel` or the end of its owner came before it started. Both of its callbacks are released on the frame thread once it ended, and the end of the engine releases those of the jobs that never ended.
 
 ## Wrapping a service
 

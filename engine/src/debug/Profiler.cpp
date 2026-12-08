@@ -15,6 +15,10 @@ Profiler::Profiler(std::size_t historySize, Clock source) : clock(source ? std::
     }
 }
 
+void Profiler::setClock(Clock value) {
+    clock = value ? std::move(value) : Clock(&getSteadySeconds);
+}
+
 double Profiler::getSteadySeconds() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -121,6 +125,12 @@ void Profiler::endScope() {
     if (tracer) {
         tracer->record(sample.name, scope.start, end);
     }
+
+    sinks.emit(Zone{.name = sample.name, .depth = static_cast<std::uint32_t>(open.size()), .start = scope.start, .seconds = end - scope.start});
+}
+
+core::Connection Profiler::addSink(std::function<void(const Zone&)> sink, core::Lifetime owner) {
+    return sinks.connect(std::move(sink), {.priority = 0, .once = false, .owner = std::move(owner), .queue = nullptr});
 }
 
 void Profiler::endScopesTo(std::size_t depth) noexcept {

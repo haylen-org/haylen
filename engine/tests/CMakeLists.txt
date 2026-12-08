@@ -145,6 +145,7 @@ set(HAYLEN_TEST_SOURCES
   core/JobSystemTests.cpp
   core/JsonValidatorTests.cpp
   core/kernel/ContractChecksTests.cpp
+  core/kernel/ContractServicesTests.cpp
   core/kernel/EnginePluginsTests.cpp
   core/kernel/KernelTests.cpp
   core/kernel/PluginSetTests.cpp

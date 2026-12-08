@@ -22,6 +22,9 @@ class BoundaryEntriesTest:
         "Library::reallocate": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
         "Library::release": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
         "Library::releaseAligned": "Jolt Physics, a library of C++, calls its allocation hooks, which throw nothing.",
+        "TypesService::invokeEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
+        "TypesService::readEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
+        "TypesService::validityEntry": "The type registry of the engine, C++ that carries the errors of the plugin of the type to the tween, the inspector or the plugin that reached the object, calls it.",
         "PosixCrashHandlers::handleSignal": "A handler of a fatal signal runs only what a signal handler may run, which logging is not.",
     }
 

@@ -2,11 +2,11 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 3 of the contract.
+The engine follows version 4 of the contract.
 
 ## The context core
 
-The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory and the process.
+The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.
 
 ### The stages of core
 
@@ -23,6 +23,17 @@ The kernel, which every plugin reaches and none removes: the stages of the frame
 | `haylen.stage.ui` | Yes | Runs once for each view of the frame after the interface of its scenes, with the view. |
 | `haylen.stage.overlay` | No | Runs once in each frame that draws, above every view, the error screen and the status bar. |
 | `haylen.stage.endFrame` | No | Runs once in each frame that draws, after the frame was submitted to the GPU. |
+
+### `haylen.core.TypeAccessors`
+
+An interface. The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type. The C++ layer calls it through `core::TypeAccessorsClient` and implements it through `core::TypeAccessorsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `read(target: instance, property: u32)` | `variant` | `frame` | `invalid`, `stale` | Reads a property of the object. |
+| `write(target: instance, property: u32, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Writes a property of the object, which the engine calls only for a property that is not read-only, with a value of the kind of the property. |
+| `invoke(target: instance, method: u32, arguments: list<variant>)` | `variant` | `frame` | `invalid`, `stale`, `failed` | Calls a method of the object with as many arguments as the method takes. |
+| `isValid(target: instance)` | `bool` | `frame` | None | Tells whether the object is still usable, such as an object whose resource went away, and nothing else of it is read when it is not. |
 
 ### `haylen.core.Plugins`
 
@@ -56,11 +67,12 @@ What the plugin set knows of a plugin, whose texts stay valid while the plugin i
 
 ### `haylen.core.Log`
 
-A singleton service. The log of the engine, which writes every record to the log of the platform and the recent log of the debug tools. The C++ layer calls it through `core::LogClient` and implements it through `core::LogProvider`.
+A singleton service. The log of the engine, which writes every record to the log of the platform, the recent log of the debug tools and the sinks that plugins add. The C++ layer calls it through `core::LogClient` and implements it through `core::LogProvider`.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `write(record: struct<Record>)` | Nothing | `any` | None | Writes a record. |
+| `write(record: struct<Record>)` | Nothing | `any` | `unsupported` | Writes a record. A record may chain a `Context`. |
+| `addSink(sink: callback<Record>, options: struct<SinkOptions>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds a sink that receives every record that reaches the log from now on, of the engine, the scripts and the plugins, with its message as the log prints it, on the thread that writes the record, until its owner ends. The sink neither writes to the log nor adds or removes sinks. |
 
 #### The enum `Log.Level` of core
 
@@ -81,6 +93,22 @@ One record of the log.
 | --- | --- | --- |
 | `level` | `enum<Level>` | How serious the record is. |
 | `message` | `string` | The sentence of the record. |
+
+#### The struct `Log.Context` of core
+
+Chains to a record the plugin that writes it, whose id the log puts in brackets in front of the message.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `plugin` | `string` | The id of the plugin, such as `maps`. |
+
+#### The struct `Log.SinkOptions` of core
+
+How a sink receives the records.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end removes the sink, or 0 for a sink that lasts as long as the process. |
 
 ### `haylen.core.Memory`
 
@@ -107,3 +135,287 @@ A singleton service. The process that plays the apps, which outlives every engin
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `exit(status: i32, reason: string)` | Nothing | `any` | `invalid`, `unsupported` | Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns. |
+
+### `haylen.core.Lifetimes`
+
+A singleton service. The owners of what plugins register, each one a lifetime of the kernel. When an owner ends, every registration, listener, sink, task and hold made under it ends and its callbacks are released once, on the frame thread. An owner of 0 belongs to nothing and never ends. The C++ layer calls it through `core::LifetimesClient` and implements it through `core::LifetimesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `create(options: struct<Options>)` | `owner` | `frame` | `stale`, `unsupported` | Makes an owner, which lasts until it is ended or its parent ends. |
+| `end(target: owner)` | Nothing | `frame` | None | Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing. |
+| `isEnded(target: owner)` | `bool` | `any` | None | Tells whether an owner ended. |
+
+#### The struct `Lifetimes.Options` of core
+
+How an owner is made.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `parent` | `owner` | The owner whose end also ends the new owner, or 0 for an owner that ends only when it is ended. |
+
+### `haylen.core.Types`
+
+A registry service. The type registry of the engine, which the inspector, tweens by property, serializers and the bindings of every language read: a plugin registers its types with their properties, methods and events, and reads and writes the properties of any registered type by their names, found once. The C++ layer calls it through `core::TypesClient` and implements it through `core::TypesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(definition: struct<Definition>, accessors: object<TypeAccessors>)` | `u32` | `frame` | `invalid`, `unsupported` | Registers a type for the engine that runs, whose properties and methods the accessors read, write and call, and returns its id. The type lasts as long as the engine. |
+| `find(name: string)` | `u32` | `frame` | `notFound` | Finds a registered type by its name, such as `Camera2D` or `maps.MapView`. |
+| `findProperty(type: u32, name: string)` | `u32` | `frame` | `notFound` | Finds a property of a type or of one of its bases once, so later reads and writes name it by its id without looking it up. |
+| `findMethod(type: u32, name: string)` | `u32` | `frame` | `notFound` | Finds a method of a type or of one of its bases once. |
+| `read(target: instance, property: u32)` | `variant` | `frame` | `invalid`, `notFound`, `stale` | Reads a property of an object, whose text stays valid until the next call of the service. |
+| `write(target: instance, property: u32, value: variant)` | Nothing | `frame` | `invalid`, `notFound`, `stale` | Writes a property of an object. The object that an event delivery hands out is read-only. |
+| `invoke(target: instance, method: u32, arguments: list<variant>)` | `variant` | `frame` | `invalid`, `notFound`, `stale`, `failed` | Calls a method of an object, whose result text stays valid until the next call of the service. |
+
+#### The enum `Types.Category` of core
+
+What a type describes.
+
+| Value | Description |
+| --- | --- |
+| `object` | Something that lives in the app, such as a camera. |
+| `event` | Something that the event bus publishes, such as a resized window. |
+
+#### The enum `Types.Kind` of core
+
+The kind of the values of a property.
+
+| Value | Description |
+| --- | --- |
+| `bool` | A boolean. |
+| `integer` | A whole number. |
+| `number` | A number with a fraction. |
+| `string` | A text. |
+| `vec2` | A 2D vector. |
+| `vec3` | A 3D vector. |
+| `vec4` | A 4D vector. |
+| `quat` | A rotation. |
+| `color` | A color. |
+
+#### The enum `Types.Access` of core
+
+Whether tools write a property.
+
+| Value | Description |
+| --- | --- |
+| `readWrite` | Tools read and write the property. |
+| `readOnly` | Tools only read the property. |
+
+#### The enum `Types.Mark` of core
+
+What tools do with a property.
+
+| Value | Description |
+| --- | --- |
+| `serialize` | Save it with the object. |
+| `animate` | Animate it with tweens and tracks. |
+| `inspect` | Show it in the inspector. |
+
+#### The struct `Types.Range` of core
+
+The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `minimum` | `f64` | The smallest value. |
+| `maximum` | `f64` | The largest value. |
+| `step` | `f64` | The step between two values. |
+
+#### The struct `Types.Property` of core
+
+A property of a type.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the property, in `camelCase`. |
+| `kind` | `enum<Kind>` | The kind of its values. |
+| `access` | `enum<Access>` | Whether tools write it. |
+| `marks` | `list<enum<Mark>>` | What tools do with it. |
+| `unit` | `string` | The unit that people read next to the value, such as `meters`, or an empty text. |
+| `range` | `struct<Range>` | The values that a number property takes. |
+
+#### The struct `Types.Method` of core
+
+A method of a type that the console calls.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the method, in `camelCase`. |
+| `arity` | `u32` | The number of arguments it takes. |
+
+#### The struct `Types.Definition` of core
+
+Everything that a type declares when it registers.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the type, in `PascalCase` and qualified by the id of the plugin with a dot, such as `maps.MapView`. |
+| `category` | `enum<Category>` | What the type describes. |
+| `properties` | `list<struct<Property>>` | The properties of the type. |
+| `methods` | `list<struct<Method>>` | The methods of the type. |
+
+### `haylen.core.Events`
+
+A singleton service. The event bus of the engine: plugins hear the events of the engine, of other plugins and of the app by the ids of their types, with owners and priorities, and publish the events of their own types. One listener that fails keeps no other from hearing the event. The C++ layer calls it through `core::EventsClient` and implements it through `core::EventsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `listen(type: u32, listener: callback<Delivery>, options: struct<ListenOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Listens to the events of a registered event type, delivered on the frame thread. |
+| `emit(event: instance, channel: string)` | `bool` | `frame` | `invalid` | Delivers an event of a type that a plugin registered right away. |
+| `consume()` | Nothing | `frame` | `invalid` | Consumes the event that reaches the listener that calls it, so the listeners after it skip it. |
+
+#### The struct `Events.Delivery` of core
+
+An event that reaches a listener, valid while the listener runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `event` | `instance` | The value of the event, whose fields the service `Types` reads. |
+| `channel` | `string` | The channel the event was published on, or an empty text. |
+
+#### The struct `Events.ListenOptions` of core
+
+How a listener hears an event.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end removes the listener, or 0 for a listener that lasts as long as the engine. |
+| `priority` | `i32` | The order among the listeners, the highest first, such as `EventBus::kBeforeApp` for a listener that acts before the app. |
+| `channel` | `string` | The channel the listener hears, or an empty text for every channel. |
+
+### `haylen.core.Jobs`
+
+A singleton service. The job system of the engine, which runs the work of plugins on the task pool and the I/O pool, one job after another on serial queues and after the jobs it names, so a plugin never makes threads of its own for engine work. A job is an asynchronous operation: its completion reaches the frame thread once, and its handle cancels it. The C++ layer calls it through `core::JobsClient` and implements it through `core::JobsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `schedule(work: callback<Run>, options: struct<Options>)` | `handle<Job>` | `frame` | `invalid`, `stale`, `unsupported` | Runs work on a pool, which never runs on the frame thread except on the web, where one thread runs every job. The work of a job is released on the frame thread once the job ended. |
+| `fail(message: string)` | Nothing | `worker` | `invalid` | Fails the job whose work calls it, with the sentence of the failure, which its completion receives. |
+| `cancel(job: handle<Job>)` | Nothing | `frame` | `stale` | Cancels a job that has not started, whose completion then receives `cancelled`. A job that started runs to its end. |
+| `createQueue(options: struct<QueueOptions>)` | `handle<Queue>` | `frame` | `unsupported` | Makes a serial queue, which runs its jobs one at a time in the order they were scheduled. |
+| `destroyQueue(queue: handle<Queue>)` | Nothing | `frame` | `stale` | Lets a serial queue go once its jobs ended. |
+
+#### The enum `Jobs.Pool` of core
+
+The pool of a job.
+
+| Value | Description |
+| --- | --- |
+| `task` | The task pool, for work of the processor. |
+| `io` | The I/O pool, for work that blocks, such as reading files. |
+
+#### The enum `Jobs.Outcome` of core
+
+How a job ended.
+
+| Value | Description |
+| --- | --- |
+| `completed` | The work ran and returned. |
+| `failed` | The work failed, with the sentence of the failure. |
+| `cancelled` | The job never ran, since it was cancelled or its owner ended first. |
+
+#### The struct `Jobs.Run` of core
+
+What the work of a job receives on the thread of its pool.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `job` | `handle<Job>` | The handle of the job. |
+
+#### The struct `Jobs.Completion` of core
+
+How a job ended, which its completion receives on the frame thread.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `job` | `handle<Job>` | The handle of the job. |
+| `outcome` | `enum<Outcome>` | How it ended. |
+| `message` | `string` | The sentence of a failure, or an empty text. |
+
+#### The struct `Jobs.Options` of core
+
+How a job runs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pool` | `enum<Pool>` | The pool that runs it, unless it runs on a queue. |
+| `queue` | `handle<Queue>` | The serial queue that runs it after the jobs posted to the queue before it, or 0. |
+| `after` | `list<handle<Job>>` | The jobs that must end, in any way, before it starts. |
+| `owner` | `owner` | The owner whose end cancels the job before it starts and drops its completion, or 0. |
+| `completion` | `callback<Completion>` | The callback that receives how the job ended on the frame thread, or an empty callback. |
+
+#### The struct `Jobs.QueueOptions` of core
+
+How a serial queue runs its jobs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `pool` | `enum<Pool>` | The pool that runs the jobs of the queue, one at a time. |
+
+### `haylen.core.Frames`
+
+A singleton service. The frames of the engine: the requests of frames of an app that redraws on change, the completeness of the frame that draws, and the markers of the frame, which any thread reads, such as the profiler of a GPU that names its captures by frame. The C++ layer calls it through `core::FramesClient` and implements it through `core::FramesProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `requestFrame(target: owner)` | Nothing | `frame` | `stale` | Asks an app that redraws on change for the next frame for an owner whose drawing moves by itself. The owner asks again in every frame while what it shows moves, and a request whose owner ended before the next frame lapses. |
+| `markIncomplete()` | Nothing | `frame` | None | Marks the frame that draws as incomplete, from a hook of a stage that draws, so the platform keeps showing its splash screen and an app that redraws on change draws the next frame. |
+| `getMarker()` | `struct<Marker>` | `any` | None | Returns where the engine is in its frames. |
+
+#### The struct `Frames.Marker` of core
+
+Where the engine is in its frames.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `frame` | `u64` | The number of the frame that runs, or of the last one that ran, from 1. |
+| `stage` | `name` | The stage that runs now, or 0 between frames. |
+| `drawn` | `u64` | The number of the last frame that drew. |
+
+### `haylen.core.Profiler`
+
+A singleton service. The profiler of the frame thread, whose zones the statistics of the engine show and whose sinks receive every zone that closes, such as a profiler of a plugin that sends them to a tool. The C++ layer calls it through `core::ProfilerClient` and implements it through `core::ProfilerProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `beginZone(name: string)` | Nothing | `frame` | `failed` | Opens a zone of the frame thread inside the zone that is open. |
+| `endZone()` | Nothing | `frame` | `invalid` | Closes the zone that `beginZone` opened last. |
+| `addSink(sink: callback<Zone>, options: struct<SinkOptions>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Adds a sink that receives every zone that closes on the frame thread, of the engine, the scripts and the plugins. |
+
+#### The struct `Profiler.Zone` of core
+
+A zone that closed.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the zone, such as `update`. |
+| `depth` | `u32` | How many zones it closed inside, 0 for a zone of the frame. |
+| `start` | `f64` | When it opened, in seconds of the steady clock. |
+| `seconds` | `f64` | How long it lasted. |
+
+#### The struct `Profiler.SinkOptions` of core
+
+How a sink receives the zones.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end removes the sink, or 0 for a sink that lasts as long as the engine. |
+
+### `haylen.core.StartHolds`
+
+A singleton service. The holds of the start of the app: while a hold lasts, the engine and its plugins run frames and the app waits, such as while the content that it needs downloads or a plugin signs in, and the app starts in the first frame after the last hold ends. The C++ layer calls it through `core::StartHoldsClient` and implements it through `core::StartHoldsProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `hold(options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Keeps the app from starting until the owner ends or the bound passes. |
+
+#### The struct `StartHolds.Options` of core
+
+How a hold keeps the start of the app.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the hold. |
+| `seconds` | `f64` | The longest the hold keeps the start, after which the log names its reason and the app starts, or 0 for a hold without a bound. |
+| `reason` | `string` | What the hold waits for, in a sentence that the log shows when the bound passes. |

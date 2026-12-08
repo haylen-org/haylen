@@ -1,0 +1,65 @@
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `82b7cb1d2feb47845175a70ca3ff455bfb9a4decabb8feb496b1587847c6a45b`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EventsClient.hpp"
+
+namespace haylen::core {
+
+// The base of an implementation of `haylen.core.Events`, whose object fills the table of the contract with the functions of the class.
+class EventsProvider {
+  public:
+    virtual ~EventsProvider() = default;
+
+    EventsProvider(const EventsProvider&) = delete;
+    EventsProvider& operator=(const EventsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    virtual void listen(std::uint32_t type, HaylenCallback listener, const EventsClient::ListenOptions& options) = 0;
+    [[nodiscard]] virtual bool emit(HaylenInstance event, std::string_view channel) = 0;
+    virtual void consume() = 0;
+
+  protected:
+    EventsProvider() = default;
+
+  private:
+    static HaylenResult listenEntry(void* self, uint32_t type, HaylenCallback listener, const HaylenCoreEventsListenOptions* options, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE, "haylen.core.Events.ListenOptions"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<EventsProvider*>(self)->getKnownChains(), EventsClient::kName, "listen");
+            static_cast<EventsProvider*>(self)->listen(type, listener, EventsClient::ListenOptions::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult emitEntry(void* self, HaylenInstance event, HaylenString channel, bool* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "emit", {}}, [&] { *result = static_cast<EventsProvider*>(self)->emit(event, core::ContractValues::fromC(channel)); });
+    }
+
+    static HaylenResult consumeEntry(void* self, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "consume", {}}, [&] { static_cast<EventsProvider*>(self)->consume(); });
+    }
+
+    [[nodiscard]] static const HaylenCoreEventsTable& getTable() noexcept {
+        static constexpr HaylenCoreEventsTable table{.listen = &EventsProvider::listenEntry, .emit = &EventsProvider::emitEntry, .consume = &EventsProvider::consumeEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::core

@@ -1,10 +1,12 @@
 #include "haylen/core/Kernel.hpp"
 
 #include <array>
+#include <exception>
 #include <format>
 #include <mutex>
 #include <utility>
 
+#include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/LogService.hpp"
 #include "core/kernel/MemoryService.hpp"
 #include "core/kernel/PluginScope.hpp"
@@ -13,6 +15,7 @@
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
 #include "haylen/core/MemoryClient.hpp"
@@ -23,9 +26,15 @@
 namespace haylen::core {
 
 struct Kernel::State {
-    explicit State(Kernel& kernel) : process(kernel) {}
+    // A sink of the log that fails reaches the frame thread of the engine that runs as the failure of a delivery of the process.
+    // clang-format off
+    explicit State(Kernel& kernel) : log(lifetimes, [&kernel](std::exception_ptr failure) {
+        kernel.post([failure](EventBus&) { std::rethrow_exception(failure); });
+    }), process(kernel) {}
+    // clang-format on
 
     ServiceRegistry services;
+    LifetimesService lifetimes;
     LogService log;
     MemoryService memory;
     PluginsService plugins;
@@ -47,6 +56,7 @@ Kernel::Kernel() : state(std::make_unique<State>(*this)) {
 
     ServiceRegistry& services = state->services;
     services.set(kService, {nullptr, this});
+    services.set(LifetimesClient::kName, state->lifetimes.getObject());
     services.set(LogClient::kName, state->log.getObject());
     services.set(MemoryClient::kName, state->memory.getObject());
     services.set(PluginsClient::kName, state->plugins.getObject());
@@ -182,6 +192,10 @@ std::vector<std::string_view> Kernel::getConfigSections() const {
 
 ServiceRegistry& Kernel::getServices() noexcept {
     return state->services;
+}
+
+LifetimesService& Kernel::getLifetimes() noexcept {
+    return state->lifetimes;
 }
 
 PluginScope* Kernel::getScope() noexcept {

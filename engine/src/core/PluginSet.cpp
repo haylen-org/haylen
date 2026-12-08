@@ -10,6 +10,7 @@
 #include "core/kernel/StageRunner.hpp"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
 
 namespace haylen::core {
@@ -247,8 +248,12 @@ void PluginSet::checkRequirements() const {
                 throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which only the plugin \"{}\" of the engine provides. A plugin of the process requires only services of the process, since it starts before any engine.", entry->id, service, provider->id));
             }
 
+            if (provider == nullptr && isProcess(*entry) && Engine::provides(service)) {
+                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which each engine provides. A plugin of the process requires only services of the process, since it starts before any engine.", entry->id, service));
+            }
+
             const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
-            if (provider == nullptr && !optional && !kernel->provides(service)) {
+            if (provider == nullptr && !optional && !kernel->provides(service) && !Engine::provides(service)) {
                 throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
             }
         }

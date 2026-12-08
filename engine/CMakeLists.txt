@@ -458,6 +458,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/Base64.cpp
   src/core/Application.cpp
   src/core/ConnectionScope.cpp
+  src/core/ContractChain.cpp
   src/core/Engine.cpp
   src/core/ErrorScreen.cpp
   src/core/EventBus.cpp
@@ -470,13 +471,20 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonNumber.cpp
   src/core/JsonValidator.cpp
   src/core/Kernel.cpp
+  src/core/kernel/EventsService.cpp
+  src/core/kernel/FramesService.cpp
+  src/core/kernel/JobsService.cpp
+  src/core/kernel/LifetimesService.cpp
   src/core/kernel/LogService.cpp
   src/core/kernel/MemoryService.cpp
   src/core/kernel/PluginScope.cpp
   src/core/kernel/PluginsService.cpp
   src/core/kernel/ProcessService.cpp
+  src/core/kernel/ProfilerService.cpp
   src/core/kernel/ServiceRegistry.cpp
   src/core/kernel/StageRunner.cpp
+  src/core/kernel/StartHoldsService.cpp
+  src/core/kernel/TypesService.cpp
   src/core/LifetimeSource.cpp
   src/core/LoadingView.cpp
   src/core/Log.cpp
@@ -493,6 +501,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/SceneManager.cpp
   src/core/ScheduledTask.cpp
   src/core/SerialQueue.cpp
+  src/core/StartHolds.cpp
   src/core/TaskHandle.cpp
   src/core/TaskStore.cpp
   src/core/Timeline.cpp

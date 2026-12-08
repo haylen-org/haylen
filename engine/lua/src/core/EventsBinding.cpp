@@ -45,7 +45,7 @@ const haylen::core::TypeDescriptor& EventsBinding::findEvent(lua_State* L, std::
         throw std::invalid_argument(std::format("The name \"{}\" belongs to a type of the engine that is not an event. Give the event another name.", name));
     }
 
-    const haylen::core::TypeDescriptor& declared = types.add(haylen::core::TypeDescriptor::Definition{.name = std::move(typeName), .category = haylen::core::TypeDescriptor::Category::Event});
+    const haylen::core::TypeDescriptor& declared = types.add(haylen::core::TypeDescriptor::Definition{.name = std::move(typeName), .category = haylen::core::TypeDescriptor::Category::Event, .origin = haylen::core::TypeDescriptor::Origin::Script});
     lua_rawgetp(L, LUA_REGISTRYINDEX, &kScriptEvents);
     lua_pushboolean(L, 1);
     lua_rawseti(L, -2, static_cast<lua_Integer>(declared.getId()));
@@ -55,7 +55,7 @@ const haylen::core::TypeDescriptor& EventsBinding::findEvent(lua_State* L, std::
 
 const haylen::core::TypeDescriptor& EventsBinding::findScriptEvent(lua_State* L, std::string_view name) {
     const haylen::core::TypeDescriptor& type = findEvent(L, name);
-    if (type.getType() != nullptr) {
+    if (type.getOrigin() != haylen::core::TypeDescriptor::Origin::Script) {
         throw std::invalid_argument(std::format("The event \"{}\" belongs to the engine or a plugin, so only they publish it. Emit an event of the app under a name of its own.", name));
     }
 
@@ -64,7 +64,7 @@ const haylen::core::TypeDescriptor& EventsBinding::findScriptEvent(lua_State* L,
 
 const EventsBinding::Arguments* EventsBinding::getArguments(lua_State* L, const haylen::core::EventBus::Event& event) noexcept {
     const haylen::core::TypeDescriptor& type = event.getType();
-    if (type.getType() != nullptr) {
+    if (type.getOrigin() != haylen::core::TypeDescriptor::Origin::Script) {
         return nullptr;
     }
 
@@ -76,7 +76,7 @@ const EventsBinding::Arguments* EventsBinding::getArguments(lua_State* L, const 
 
 int EventsBinding::pushPayload(lua_State* L, const haylen::core::EventBus::Event& event) {
     const haylen::core::TypeDescriptor& type = event.getType();
-    if (type.getType() == nullptr) {
+    if (type.getOrigin() == haylen::core::TypeDescriptor::Origin::Script) {
         const Arguments* arguments = getArguments(L, event);
         if (arguments == nullptr) {
             return 0;
@@ -101,7 +101,8 @@ int EventsBinding::pushPayload(lua_State* L, const haylen::core::EventBus::Event
         return arguments->count;
     }
 
-    if (const auto payload = payloads.find(std::type_index(*type.getType())); payload != payloads.end()) {
+    const auto payload = type.getType() != nullptr ? payloads.find(std::type_index(*type.getType())) : payloads.end();
+    if (payload != payloads.end()) {
         payload->second(L, event.getValue());
         return 1;
     }

@@ -96,7 +96,7 @@ class Kernel;
 class FrameQueue;
 class JobSystem;
 class SceneManager;
-class LifetimeSource;
+class StartHolds;
 class TimerScheduler;
 class TweenManager;
 class TypeRegistry;
@@ -411,6 +411,9 @@ class Engine final {
     // Makes the plugin set of an engine of an app: the built-ins, then the plugins that the application adds in `Application::configurePlugins`. The sections of `haylen.json` that they read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`.
     [[nodiscard]] static PluginSet createPlugins(platform::Host& host, Application& application);
 
+    // Whether every engine provides the service to the plugins of its set, such as `haylen.core.Types`, which no plugin of the process reaches since it starts before any engine.
+    [[nodiscard]] static bool provides(std::string_view service) noexcept;
+
     // Checks the plugin set, which fails the engine with `PluginSet::Error`, and makes the services of its plugins, which start with `start`.
     Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins);
     ~Engine();
@@ -538,11 +541,8 @@ class Engine final {
     [[nodiscard]] bool isRunning() const noexcept;
     [[nodiscard]] std::uint8_t getExitStatus() const noexcept;
 
-    // Keeps the app from starting until the lifetime of the returned hold ends, which happens when its last copy goes or it ends, while the engine and its plugins run frames, such as while the content the app needs to start downloads. The app starts in the first frame after the last hold ends, or at once when no hold was taken before `start`.
-    [[nodiscard]] std::shared_ptr<LifetimeSource> holdStart();
-
-    // Whether the app waits for a hold before it starts.
-    [[nodiscard]] bool isStartHeld() const noexcept;
+    // The holds that keep the app from starting while the engine and its plugins run frames, such as while the content the app needs to start downloads. The app starts in the first frame after the last hold ends or passes its bound, or at once when no hold was taken before `start`.
+    [[nodiscard]] StartHolds& getStartHolds() noexcept;
 
     // Asks the runtime to start the app again from its package once this frame ends, which is how edited scripts reload.
     void requestRestart() noexcept;

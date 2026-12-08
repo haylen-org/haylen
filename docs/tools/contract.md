@@ -67,6 +67,7 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `variant` | `HaylenVariant` | `core::Variant` |
 | `view` | `varn_dataview*`, memory that every language shares | `varn_dataview*` |
 | `owner` | `HaylenOwner`, the lifetime that ends what a plugin registered | `HaylenOwner` |
+| `instance` | `HaylenInstance`, an object of a registered type that a call hands out for its duration | `HaylenInstance` |
 | `handle<T>` | `HaylenHandle`, which detects a destroyed object | `HaylenHandle` |
 | `enum<E>` | `uint32_t` | The nested enum class of the client |
 | `struct<S>` | The struct of the C header, by pointer in parameters | The nested struct of the client |
@@ -76,6 +77,27 @@ Every field, parameter and return names one kind. A type of the same holder or c
 | `list<T>` | A pointer and a count | `std::span<const T>` |
 
 Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, so a struct gains fields in a later version without breaking a plugin built against an earlier one. The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`.
+
+A provider reads the structs it knows in a chain with `core::ContractChain::find` and lists their types in `getKnownChains`. The generated provider skips a chained struct that it does not know, unless the struct is marked `HAYLEN_STRUCT_REQUIRED`, and then the call fails with `unsupported` and names the struct, so a plugin built for a later version learns that a feature it needs is missing.
+
+```cpp
+class Log final : public haylen::core::LogProvider {
+  public:
+    std::span<const std::uint64_t> getKnownChains() const noexcept override {
+        return kChains;
+    }
+
+    void write(const haylen::core::LogClient::Record& record) override {
+        const HaylenCoreLogContext* context = haylen::core::ContractChain::find<HaylenCoreLogContext>(record.next, HAYLEN_CORE_LOG_CONTEXT_TYPE);
+        // A context, when a plugin chained one, names the plugin that writes the line.
+    }
+
+  private:
+    static constexpr std::array<std::uint64_t, 1> kChains{HAYLEN_CORE_LOG_CONTEXT_TYPE};
+};
+```
+
+A callback that crosses the contract is held by a `core::ContractCallback`, which releases it exactly once, and `ContractCallback::make` turns a C++ function into a callback whose failure reaches the code that invoked it as the exception it threw.
 
 ## The rules of the entries
 
@@ -89,6 +111,7 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - No field takes a name that the C form of a struct keeps for itself: `header`, `next`, `self`, `error` and `result`.
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
+- A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
 - Every documentation is a sentence that starts with a capital letter or a backtick and ends with a period.
 
 ## The generated layers
@@ -113,7 +136,7 @@ try {
 }
 ```
 
-The provider of the C++ layer is a base class whose virtual functions a plugin implements. Its table runs every function through `core::ContractGuard`, so no C++ exception crosses the boundary: a `core::ContractError` keeps its result and code, any other exception becomes `failed` with its sentence, and a function without errors is `noexcept`.
+The provider of the C++ layer is a base class whose virtual functions a plugin implements. Its table runs every function through `core::ContractGuard`, so no C++ exception crosses the boundary: a `core::ContractError` keeps its result and code, any other exception becomes `failed` with its sentence, and a function without errors is `noexcept`. A provider returns a variant as a reference to a value that it keeps until its next call, so the text of the value stays valid while the caller reads it.
 
 ```cpp
 class Memory final : public haylen::core::MemoryProvider {

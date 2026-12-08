@@ -374,7 +374,7 @@ The worker layer in `engine/src/platform/worker/` runs the web runtime in the Wo
 `Engine::frame(frameSeconds)` in `engine/src/core/Engine.cpp` runs one frame as a list of stages, which the [plugins guide](plugins.md#stages-of-the-frame) describes for the plugins that hook them. In each stage the engine runs its own steps and then the hooks of the plugins, in the order that their `before` and `after` give and otherwise in the order of the plugin set. Before the first stage, the app takes the covers of the host and of native libraries and the screen of a plugin that shows, so native UI that started or stopped covering the app makes it inactive, halted and muted, or brings it back. The viewport updates from the framebuffer size, the design size, the scaling policy and the safe area, widened by the edges that native views reserve, and the frame clock advances with the frame time, cut to `maxFrameTime` and scaled by the time scale, or by zero while the app is halted.
 
 1. **`haylen.stage.platform`.**
-    - An app that leaves the error screen publishes `appRecovered` here. An app whose start waited for its holds starts in the first frame after they end, as [`Engine::holdStart`](#resource-ownership) describes.
+    - An app that leaves the error screen publishes `appRecovered` here. An app whose start waited for its holds starts in the first frame after they end, as [the start holds](#resource-ownership) describe.
     - The engine publishes changes of fullscreen, orientation, safe area, the fold and the cutouts on its `EventBus`, and the events that the plugins of the process queued.
     - `Bridge::pump()` delivers bridge replies and native events, with the batched events of a name as one list. `System::pump()` delivers the answers of opened urls and publishes the changes of the theme and the battery. The links, the media session and the accessibility of the app deliver their commands and changes, and tweens learn whether the system asks for reduced motion. `Screens::pump()` delivers the ends of screens, their cancellations and their timeouts, and sends the end of a screen that an earlier app opened as the retained event `<plugin>.screenRestored`. The engine applies the cover of the app again after it, so a task that awaits a screen sees the app uncovered once the screen ended.
     - The hooks of the plugins run. There the plugins that move something by themselves ask for the frame through `Frames::requestFrame`.
@@ -681,7 +681,13 @@ One `Engine` owns every service of one running app: the job system with the Varn
 
 The GPU device, the renderer and the interface keep state of the process, so only one engine runs at a time. Creating another while one runs throws `Only one engine can run at a time. Destroy the engine that runs before creating another.`.
 
-The engine holds the start of an app with `Engine::holdStart` while the content it needs to start downloads behind the update screen. A hold is a shared `core::LifetimeSource`, which ends when it ends or when its last copy goes. The app then starts in the first frame after the lifetime of the last hold ends.
+The engine holds the start of an app through `Engine::getStartHolds`, a `core::StartHolds`, while the content it needs to start downloads behind the update screen. A hold names an owner, whose end lets the app start, the reason it waits, and a bound in seconds, or 0 for none. A hold whose bound passes lets the app start and logs its reason, so a hold that never ends never keeps an app from starting without a word. The app starts in the first frame after the last hold ends or passes its bound. A plugin holds the start through the service `haylen.core.StartHolds`, from its start, since the app starts right after its plugins. Scripts run only once the app starts, so no Lua function holds the start.
+
+```cpp
+auto download = std::make_shared<haylen::core::LifetimeSource>();
+engine.getStartHolds().hold({.owner = download->getLifetime(), .seconds = 30.0, .reason = "the catalog of the store"});
+// The app starts once the download lets the source go, or after 30 seconds.
+```
 
 ### Shutting down
 

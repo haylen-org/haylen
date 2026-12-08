@@ -1,0 +1,80 @@
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `78dc08276cb5c309f65ad611adefcc1ebb1d86e0ae84c1d62d2a014e08f7f5ee`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/JobsClient.hpp"
+
+namespace haylen::core {
+
+// The base of an implementation of `haylen.core.Jobs`, whose object fills the table of the contract with the functions of the class.
+class JobsProvider {
+  public:
+    virtual ~JobsProvider() = default;
+
+    JobsProvider(const JobsProvider&) = delete;
+    JobsProvider& operator=(const JobsProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle schedule(HaylenCallback work, const JobsClient::Options& options) = 0;
+    virtual void fail(std::string_view message) = 0;
+    virtual void cancel(HaylenHandle job) = 0;
+    [[nodiscard]] virtual HaylenHandle createQueue(const JobsClient::QueueOptions& options) = 0;
+    virtual void destroyQueue(HaylenHandle queue) = 0;
+
+  protected:
+    JobsProvider() = default;
+
+  private:
+    static HaylenResult scheduleEntry(void* self, HaylenCallback work, const HaylenCoreJobsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "schedule", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_JOBS_OPTIONS_TYPE, "haylen.core.Jobs.Options"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<JobsProvider*>(self)->getKnownChains(), JobsClient::kName, "schedule");
+            *result = static_cast<JobsProvider*>(self)->schedule(work, JobsClient::Options::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult failEntry(void* self, HaylenString message, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, [&] { static_cast<JobsProvider*>(self)->fail(core::ContractValues::fromC(message)); });
+    }
+
+    static HaylenResult cancelEntry(void* self, HaylenHandle job, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "cancel", {}}, [&] { static_cast<JobsProvider*>(self)->cancel(job); });
+    }
+
+    static HaylenResult createQueueEntry(void* self, const HaylenCoreJobsQueueOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "createQueue", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_JOBS_QUEUE_OPTIONS_TYPE, "haylen.core.Jobs.QueueOptions"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<JobsProvider*>(self)->getKnownChains(), JobsClient::kName, "createQueue");
+            *result = static_cast<JobsProvider*>(self)->createQueue(JobsClient::QueueOptions::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult destroyQueueEntry(void* self, HaylenHandle queue, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "destroyQueue", {}}, [&] { static_cast<JobsProvider*>(self)->destroyQueue(queue); });
+    }
+
+    [[nodiscard]] static const HaylenCoreJobsTable& getTable() noexcept {
+        static constexpr HaylenCoreJobsTable table{.schedule = &JobsProvider::scheduleEntry, .fail = &JobsProvider::failEntry, .cancel = &JobsProvider::cancelEntry, .createQueue = &JobsProvider::createQueueEntry, .destroyQueue = &JobsProvider::destroyQueueEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::core

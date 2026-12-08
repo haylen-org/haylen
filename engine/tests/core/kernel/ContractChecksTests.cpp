@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "core/kernel/ServiceRegistry.hpp"
@@ -15,6 +16,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
@@ -56,8 +58,14 @@ class ContractChecksTest : public ::testing::Test {
         return *found;
     }
 
-    // Writes a record into the log of the kernel through its table, as a plugin of C does, and returns the lines that the log printed meanwhile.
-    [[nodiscard]] std::vector<std::string> writeRecord(const HaylenCoreLogRecord& record) {
+    // What a write of a record did: the lines that the log printed meanwhile, and the sentence of the refusal that the plugin received, or an empty text when the call passed.
+    struct Written {
+        std::vector<std::string> lines;
+        std::string refusal;
+    };
+
+    // Writes a record into the log of the kernel through its table, as a plugin of C does.
+    [[nodiscard]] Written writeRecord(const HaylenCoreLogRecord& record) {
         std::mutex mutex;
         std::vector<std::string> lines;
         // clang-format off
@@ -68,9 +76,10 @@ class ContractChecksTest : public ::testing::Test {
         // clang-format on
 
         const HaylenObject log = findService(LogClient::kName);
-        static_cast<const HaylenCoreLogTable*>(log.table)->write(log.self, &record);
+        ContractGuard::Collector collector;
+        const HaylenResult result = static_cast<const HaylenCoreLogTable*>(log.table)->write(log.self, &record, collector.getError());
         listener.stop();
-        return lines;
+        return {.lines = std::move(lines), .refusal = result == HAYLEN_RESULT_OK ? std::string() : collector.getMessage()};
     }
 
     [[nodiscard]] static HaylenCoreLogRecord makeRecord(std::string_view message) {
@@ -143,10 +152,10 @@ TEST_F(ContractChecksTest, RefusesAStructOfAnotherType) {
     HaylenCoreLogRecord record = makeRecord(kMessage);
     record.header.type = HAYLEN_CORE_PLUGINS_INFO_TYPE;
 
-    const std::vector<std::string> lines = writeRecord(record);
+    const Written written = writeRecord(record);
 
-    EXPECT_TRUE(holds(lines, "The function \"write\" of the service \"haylen.core.Log\" takes the struct \"haylen.core.Log.Record\", and a plugin passed another one."));
-    EXPECT_FALSE(holds(lines, kMessage));
+    EXPECT_EQ(written.refusal, "The function \"write\" of the service \"haylen.core.Log\" takes the struct \"haylen.core.Log.Record\", and a plugin passed another one.");
+    EXPECT_FALSE(holds(written.lines, kMessage));
 }
 
 TEST_F(ContractChecksTest, RefusesARequiredStructThatTheServiceDoesNotRead) {
@@ -154,10 +163,10 @@ TEST_F(ContractChecksTest, RefusesARequiredStructThatTheServiceDoesNotRead) {
     HaylenCoreLogRecord record = makeRecord(kMessage);
     record.header.next = &required;
 
-    const std::vector<std::string> lines = writeRecord(record);
+    const Written written = writeRecord(record);
 
-    EXPECT_TRUE(holds(lines, "The function \"write\" of the service \"haylen.core.Log\" received a struct of the type 0x7175892b14356917 chained to \"haylen.core.Log.Record\" and marked as required, which the service does not read."));
-    EXPECT_FALSE(holds(lines, kMessage));
+    EXPECT_EQ(written.refusal, "The function \"write\" of the service \"haylen.core.Log\" received a struct of the type 0x7175892b14356917 chained to \"haylen.core.Log.Record\" and marked as required, which the service does not read.");
+    EXPECT_FALSE(holds(written.lines, kMessage));
 }
 
 TEST_F(ContractChecksTest, PassesAChainedStructThatTheServiceMayIgnore) {
@@ -165,9 +174,10 @@ TEST_F(ContractChecksTest, PassesAChainedStructThatTheServiceMayIgnore) {
     HaylenCoreLogRecord record = makeRecord(kMessage);
     record.header.next = &optional;
 
-    const std::vector<std::string> lines = writeRecord(record);
+    const Written written = writeRecord(record);
 
-    EXPECT_TRUE(holds(lines, kMessage));
+    EXPECT_EQ(written.refusal, "");
+    EXPECT_TRUE(holds(written.lines, kMessage));
 }
 
 } // namespace haylen::core

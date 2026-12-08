@@ -35,6 +35,7 @@ class ContractType:
         "variant": "HaylenVariant",
         "view": "varn_dataview*",
         "owner": "HaylenOwner",
+        "instance": "HaylenInstance",
     }
     # The C++ type of each kind that takes no argument.
     CPP_SCALARS: ClassVar[dict[str, str]] = {
@@ -60,6 +61,7 @@ class ContractType:
         "variant": "core::Variant",
         "view": "varn_dataview*",
         "owner": "HaylenOwner",
+        "instance": "HaylenInstance",
     }
     # The kinds whose C and C++ forms differ, which `core::ContractValues` converts.
     CONVERTED: ClassVar[frozenset[str]] = frozenset({"string", "bytes", "vec2", "vec3", "vec4", "quat", "mat3", "mat4", "rect", "color", "transform2d", "variant"})

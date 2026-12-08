@@ -27,10 +27,10 @@ EventBus::Listeners* EventBus::State::find(const TypeDescriptor& type) const noe
     return found == nullptr || found->empty() ? nullptr : found;
 }
 
-// An event of a C++ type is a fact of the engine, a plugin or the app, which reaches every listener even when one of them fails. An event that a script declared runs its listeners as the script calls them, so a failure stops the emit and reaches the script.
+// An event of the engine, a plugin or the app in C++ or through the contract is a fact, which reaches every listener even when one of them fails. An event that a script declared runs its listeners as the script calls them, so a failure stops the emit and reaches the script.
 bool EventBus::State::run(Listeners& found, const TypeDescriptor& type, const void* value, std::string_view channel) {
     Event event(type, channel, value);
-    if (type.getType() != nullptr) {
+    if (type.getOrigin() == TypeDescriptor::Origin::Native) {
         found.emitToAll(event);
     } else {
         found.emit(event);

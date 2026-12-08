@@ -1,6 +1,7 @@
 #include "haylen/core/Engine.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -17,14 +18,21 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "core/EngineState.hpp"
+#include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/PluginScope.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/EventsClient.hpp"
+#include "haylen/core/FramesClient.hpp"
+#include "haylen/core/JobsClient.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/PluginsClient.hpp"
+#include "haylen/core/ProfilerClient.hpp"
+#include "haylen/core/StartHoldsClient.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/platform/Event.hpp"
@@ -58,6 +66,11 @@ PluginSet Engine::createPlugins(platform::Host& host, Application& application) 
     plugins::BuiltInPlugins::addAll(set, host);
     application.configurePlugins(set);
     return set;
+}
+
+bool Engine::provides(std::string_view service) noexcept {
+    static constexpr std::array<std::string_view, 8> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName};
+    return std::ranges::find(kServices, service) != kServices.end();
 }
 
 Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppConfig config, std::unique_ptr<Application> application, PluginSet plugins) {
@@ -157,10 +170,24 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.safeRect = current.viewport.getSafeRect();
     current.fold = getFold();
 
-    // The engine and its plugin set are services of the engine, and the plugins of the process start their parts of the engine first.
+    // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
+    LifetimesService& lifetimes = current.kernel.getLifetimes();
+    current.typesService = std::make_unique<TypesService>(current.types);
+    current.eventsService = std::make_unique<EventsService>(current.events, current.types, lifetimes);
+    current.jobsService = std::make_unique<JobsService>(*current.jobs, lifetimes);
+    current.framesService = std::make_unique<FramesService>(current.frames, lifetimes);
+    current.profilerService = std::make_unique<ProfilerService>(current.profiler, lifetimes, *current.jobs);
+    current.startHoldsService = std::make_unique<StartHoldsService>(current.startHolds, lifetimes);
     current.services.set(kService, {nullptr, this});
     current.services.set(PluginsClient::kName, current.pluginsService.getObject());
+    current.services.set(TypesClient::kName, current.typesService->getObject());
+    current.services.set(EventsClient::kName, current.eventsService->getObject());
+    current.services.set(JobsClient::kName, current.jobsService->getObject());
+    current.services.set(FramesClient::kName, current.framesService->getObject());
+    current.services.set(ProfilerClient::kName, current.profilerService->getObject());
+    current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
     current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.kernel.getScope());
+    current.plugins->setMarkers(&current.frames);
     current.pluginsService.setScope(current.plugins.get());
 }
 
@@ -207,6 +234,7 @@ Engine::~Engine() {
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, audio and assets outlive it, since its owners still end their requests while it closes.
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
+    current.jobsService.reset();
     current.gamepadMotion.reset();
     current.audio.reset();
     current.assets.reset();
@@ -238,7 +266,7 @@ void Engine::start() {
         }
 
         const EntryScope entry(*this, "start");
-        if (isStartHeld()) {
+        if (current.startHolds.isHeld()) {
             current.applicationPending = true;
             current.starting = false;
             return;
@@ -259,15 +287,8 @@ void Engine::startApplication() {
     current.starting = false;
 }
 
-std::shared_ptr<LifetimeSource> Engine::holdStart() {
-    auto hold = std::make_shared<LifetimeSource>();
-    state->startHolds.push_back(hold->getLifetime());
-    return hold;
-}
-
-bool Engine::isStartHeld() const noexcept {
-    std::erase_if(state->startHolds, [](const Lifetime& hold) { return hold.isEnded(); });
-    return !state->startHolds.empty();
+StartHolds& Engine::getStartHolds() noexcept {
+    return state->startHolds;
 }
 
 // Every start applies the window options of haylen.json again, so an app that restarts from its package gets the window it asks for, with the mouse, the cursor and the keyboard as a new window has them. The position only applies when the window opens, so a restart leaves the window where the player moved it.
@@ -375,6 +396,7 @@ void Engine::frame(double frameSeconds) {
 
     debug::Profiler& profiler = current.profiler;
     profiler.beginFrame(frameSeconds);
+    current.frames.beginFrame();
     current.lifecycleFailed = false;
 
     try {
@@ -443,6 +465,7 @@ void Engine::frame(double frameSeconds) {
     current.graphics->collectGarbage();
     current.graphics->followSpareMemory(frameSeconds);
     current.input.endFrame();
+    current.frames.endFrame(current.drawing);
     profiler.endFrame();
 }
 
@@ -453,7 +476,7 @@ void Engine::runPlatformStage(float delta) {
         leaveErrorScreen();
     }
 
-    if (current.applicationPending && !current.errorScreen && !isStartHeld()) {
+    if (current.applicationPending && !current.errorScreen && !current.startHolds.isHeld()) {
         const PhaseScope scope(*this, Phase::Lifecycle);
         startApplication();
     }

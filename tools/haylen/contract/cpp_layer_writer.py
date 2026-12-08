@@ -150,11 +150,13 @@ class CppLayerWriter:
         name = holder["name"]
         provider = ContractNames.provider(name)
         table = ContractNames.c_type(context, name, "Table")
-        uses = {'"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{context}/{ContractNames.client(name)}.hpp"'}
+        uses = {"<cstdint>", "<span>", '"haylen/contract/HaylenContract.h"', '"haylen/core/ContractGuard.hpp"', f'"haylen/{context}/{ContractNames.client(name)}.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function)
             if self.checked(context, name, function):
                 uses.add('"haylen/core/ContractChecks.hpp"')
+            if self.chained(context, name, function):
+                uses.add('"haylen/core/ContractChain.hpp"')
         lines = [
             "#pragma once",
             "",
@@ -172,6 +174,11 @@ class CppLayerWriter:
             "",
             "    [[nodiscard]] HaylenObject getObject() noexcept {",
             "        return {&getTable(), this};",
+            "    }",
+            "",
+            "    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.",
+            "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {",
+            "        return {};",
             "    }",
         ]
         functions = holder.get("functions", [])
@@ -342,6 +349,9 @@ class CppLayerWriter:
         fails = bool(function.get("errors"))
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
         result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
+        # A provider keeps the variant it returns, whose text the caller borrows until the next call of the provider.
+        if returned is not None and returned.kind == "variant":
+            result_type = f"const {result_type}&"
         parameters = ", ".join(self.parameter(context, owner, parameter) for parameter in function["parameters"])
         nodiscard = "[[nodiscard]] " if returned is not None else ""
         qualifier = "" if fails else " noexcept"
@@ -376,7 +386,13 @@ class CppLayerWriter:
         if declared_fails:
             body = f"*result = {self.to_c(context, owner, returned, call)};" if out and returned is not None else f"{call};"
             checked = "" if checks is None else f"{{{checks}}}, "
-            return [f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        return core::ContractGuard::run(error, {checked}[&] {{ {body} }});", "    }"]
+            head = f"    static HaylenResult {function['name']}Entry({', '.join(parameters)}) noexcept {{"
+            chain_checks = self.chain_checks(context, owner, provider, function)
+            if not chain_checks:
+                return [head, f"        return core::ContractGuard::run(error, {checked}[&] {{ {body} }});", "    }"]
+            # The lambda of an entry that checks chains holds several statements, which the markers keep as the generator lays them out.
+            lambda_lines = [f"            {statement}" for statement in [*chain_checks, body]]
+            return [head, "        // clang-format off", f"        return core::ContractGuard::run(error, {checked}[&] {{", *lambda_lines, "        });", "        // clang-format on", "    }"]
         c_result = "void" if returned is None or out else self.c_type(context, owner, returned)
         if out and returned is not None:
             body = f"*result = {self.to_c(context, owner, returned, call)};"
@@ -387,6 +403,20 @@ class CppLayerWriter:
         checked = "" if checks is None else f"{{{checks}}}, "
         returning = "return " if c_result != "void" else ""
         return [f"    static {c_result} {function['name']}Entry({', '.join(parameters)}) noexcept {{", f"        {returning}core::ContractGuard::call({checked}[&]() noexcept {{ {body} }});", "    }"]
+
+    def chained(self, context: str, owner: str, function: dict[str, Any]) -> bool:
+        """Whether the provider checks the chains of the structs that a call passes, which every function with errors that takes a struct does."""
+        return bool(function.get("errors")) and any(ContractType.parse(parameter["type"]).kind == "struct" for parameter in function["parameters"])
+
+    def chain_checks(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
+        if not self.chained(context, owner, function):
+            return []
+        checks = []
+        for parameter in function["parameters"]:
+            if ContractType.parse(parameter["type"]).kind == "struct":
+                name = parameter["name"]
+                checks.append(f'core::ContractChain::requireKnown({name}->header.next, static_cast<{provider}*>(self)->getKnownChains(), {ContractNames.client(owner)}::kName, "{function["name"]}");')
+        return checks
 
     def checked(self, context: str, owner: str, function: dict[str, Any]) -> bool:
         """Whether the provider checks a call of the function in development: one that runs on the frame thread or that passes a struct."""

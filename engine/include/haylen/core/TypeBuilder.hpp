@@ -19,7 +19,7 @@
 
 namespace haylen::core {
 
-// Writes the definition of the C++ type `T` for the type registry, through the static method `describe(TypeBuilder<T>&)` that the type declares next to its class. Fields, getters, setters and methods are named by their member pointers, so the builder makes plain functions that read and write them without allocating.
+// Writes the definition of the C++ type `T` for the type registry, through the static method `describe(TypeBuilder<T>&)` that the type declares next to its class. Fields, getters, setters and methods are named by their member pointers, so the builder makes the accessors of the type registry, the same accessors that the types of plugins hand through the contract, as plain functions that read and write them without allocating.
 template <typename T> class TypeBuilder final {
   public:
     // Names the type with the name of its C++ type, such as `Camera2D`.
@@ -93,7 +93,7 @@ template <typename T> class TypeBuilder final {
     // Declares a member function that the console calls, whose arguments and result are values that a variant holds.
     template <auto Function> TypeBuilder& method(std::string methodName) {
         constexpr std::size_t kArity = std::tuple_size_v<typename FunctionTraits<decltype(Function)>::Arguments>;
-        definition.methods.emplace_back(std::move(methodName), kArity, &invokeMethod<Function>);
+        definition.methods.emplace_back(std::move(methodName), kArity, &invokeMethod<Function>, nullptr);
         return *this;
     }
 
@@ -149,34 +149,34 @@ template <typename T> class TypeBuilder final {
         return static_cast<const Base*>(static_cast<const T*>(object));
     }
 
-    template <auto Check> [[nodiscard]] static bool checkValidity(const void* object) {
+    template <auto Check> [[nodiscard]] static bool checkValidity(const void*, const void* object) {
         return std::invoke(Check, *static_cast<const T*>(object));
     }
 
-    template <auto Member> [[nodiscard]] static Variant readField(const void* object) {
+    template <auto Member> [[nodiscard]] static Variant readField(const void*, const void* object) {
         return Variant::of(static_cast<const T*>(object)->*Member);
     }
-    template <auto Member> static void writeField(void* object, const Variant& value) {
+    template <auto Member> static void writeField(const void*, void* object, const Variant& value) {
         using Field = std::remove_cv_t<typename FunctionTraits<decltype(Member)>::Field>;
         static_cast<T*>(object)->*Member = value.to<Field>();
     }
 
-    template <auto Outer, auto Inner> [[nodiscard]] static Variant readNested(const void* object) {
+    template <auto Outer, auto Inner> [[nodiscard]] static Variant readNested(const void*, const void* object) {
         return Variant::of((static_cast<const T*>(object)->*Outer).*Inner);
     }
-    template <auto Outer, auto Inner> static void writeNested(void* object, const Variant& value) {
+    template <auto Outer, auto Inner> static void writeNested(const void*, void* object, const Variant& value) {
         using Field = std::remove_cv_t<typename FunctionTraits<decltype(Inner)>::Field>;
         (static_cast<T*>(object)->*Outer).*Inner = value.to<Field>();
     }
 
-    template <auto Getter> [[nodiscard]] static Variant readGetter(const void* object) {
+    template <auto Getter> [[nodiscard]] static Variant readGetter(const void*, const void* object) {
         return Variant::of(std::invoke(Getter, *static_cast<const T*>(object)));
     }
-    template <auto Setter> static void writeSetter(void* object, const Variant& value) {
+    template <auto Setter> static void writeSetter(const void*, void* object, const Variant& value) {
         std::invoke(Setter, *static_cast<T*>(object), value.to<Stored<SetterValue<Setter>>>());
     }
 
-    template <auto Function> [[nodiscard]] static Variant invokeMethod(void* object, std::span<const Variant> arguments) {
+    template <auto Function> [[nodiscard]] static Variant invokeMethod(const void*, void* object, std::span<const Variant> arguments) {
         using Arguments = typename FunctionTraits<decltype(Function)>::Arguments;
         return callWith<Function>(*static_cast<T*>(object), arguments, std::make_index_sequence<std::tuple_size_v<Arguments>>{});
     }

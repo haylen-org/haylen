@@ -185,6 +185,15 @@ TEST_F(PluginSetTest, StopsAPluginOfTheProcessThatRequiresAServiceOfAnEngine) {
     expectProblem(set, PluginDefinition::Scope::Process, PluginSet::Error::Problem::EngineService, {"\"test.store\"", "\"test.ui\"", "\"test.Ui\""});
 }
 
+TEST_F(PluginSetTest, StopsAPluginOfTheProcessThatRequiresAServiceThatEachEngineProvides) {
+    set.add(makePlugin("test.store", {}, {"haylen.core.Types"}, PluginDefinition::Scope::Process));
+    expectProblem(set, PluginDefinition::Scope::Process, PluginSet::Error::Problem::EngineService, {"\"test.store\"", "\"haylen.core.Types\"", "each engine provides"});
+
+    PluginSet engine(kernel);
+    engine.add(makePlugin("test.inspector", {}, {"haylen.core.Types"}));
+    EXPECT_NO_THROW(engine.check(PluginDefinition::Scope::Engine));
+}
+
 TEST_F(PluginSetTest, StopsHooksOfStagesAndPhasesThatDoNotExist) {
     // clang-format off
     set.add(std::make_unique<test::DefinedPlugin>([](PluginDefinition& definition) {

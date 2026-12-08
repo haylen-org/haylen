@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <span>
@@ -8,6 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/Signal.hpp"
 #include "haylen/debug/ProfileSample.hpp"
 #include "haylen/debug/TraceRecorder.hpp"
 
@@ -19,10 +23,21 @@ class Profiler final {
     // Returns the current time in seconds. Without one, the profiler reads the steady clock.
     using Clock = std::function<double()>;
 
+    // A scope that closed, which the sinks receive: its name, how many scopes it closed inside, when it opened and how long it lasted, in seconds of the clock of the profiler.
+    struct Zone {
+        std::string_view name;
+        std::uint32_t depth = 0;
+        double start = 0.0;
+        double seconds = 0.0;
+    };
+
     // The frames that the history keeps by default, the newest ones.
     static constexpr std::size_t kHistoryFrames = 240;
 
     explicit Profiler(std::size_t historySize = kHistoryFrames, Clock source = {});
+
+    // Measures with the clock from now on, such as one of fixed steps that makes every frame show the same times. An empty clock reads the steady clock.
+    void setClock(Clock value);
 
     // Starts a frame that the display showed `shownSeconds` after the one before, where zero records no interval, such as for the first frame.
     void beginFrame(double shownSeconds);
@@ -59,6 +74,9 @@ class Profiler final {
     // Fills `frames` with the frame times of the history, oldest first, in the storage it holds, so a reader that keeps the vector allocates nothing once it grew.
     void readFrameHistory(std::vector<float>& frames) const;
 
+    // Hands every scope that closes from now on to the sink, until the owner ends. The sink runs on the frame thread where the scope closes, so it neither throws nor opens or closes scopes.
+    core::Connection addSink(std::function<void(const Zone&)> sink, core::Lifetime owner);
+
     // Records every scope that closes and every frame into the recorder, until it is set to null.
     void setTraceRecorder(std::shared_ptr<TraceRecorder> value) noexcept {
         tracer = std::move(value);
@@ -78,6 +96,7 @@ class Profiler final {
 
     Clock clock;
     std::shared_ptr<TraceRecorder> tracer;
+    core::Signal<const Zone&> sinks;
     // The samples of a frame keep their storage for the frames after it, which use the first entries, so a frame of the same scopes allocates nothing.
     std::vector<ProfileSample> current;
     std::vector<ProfileSample> finished;

@@ -1,13 +1,22 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/EventsClient.hpp"
+#include "haylen/core/Names.hpp"
+#include "haylen/core/TypeAccessorsClient.hpp"
+#include "haylen/core/TypeAccessorsProvider.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/core/TypesClient.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -173,6 +182,25 @@ class EventsLuaPluginTest : public ::testing::Test {
             type.name("TestScored").category(haylen::core::TypeDescriptor::Category::Event).field<&Scored::points>("points").field<&Scored::player>("player");
         }
     };
+
+    // The accessors of the event `maps.RegionChanged` of a plugin, whose value is the number of the region, which the engine hands them in `target`.
+    class RegionAccessors final : public haylen::core::TypeAccessorsProvider {
+      public:
+        const haylen::core::Variant& read(HaylenInstance target, std::uint32_t) override {
+            value = haylen::core::Variant::fromInteger(*static_cast<const std::int64_t*>(target.pointer));
+            return value;
+        }
+        void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {}
+        const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+            return value;
+        }
+        bool isValid(HaylenInstance) noexcept override {
+            return true;
+        }
+
+      private:
+        haylen::core::Variant value;
+    };
 };
 
 TEST_F(EventsLuaPluginTest, HearsTheEventsOfCppByTheirName) {
@@ -190,6 +218,23 @@ TEST_F(EventsLuaPluginTest, HearsTheEventsOfCppByTheirName) {
     EXPECT_NE(fixture.lua("events.post('appActive')").find("The event \"appActive\" belongs to the engine or a plugin"), std::string::npos);
     EXPECT_NE(fixture.lua("events.on('player.died', function() end)").find("The name \"player.died\" is not the name of an event. Name an event in camelCase with letters and digits, such as \"scoreChanged\"."), std::string::npos);
     EXPECT_NE(fixture.lua("events.emit('Score')").find("The name \"Score\" is not the name of an event."), std::string::npos);
+}
+
+// A plugin of any language registers an event type through the contract, and scripts hear it by its event name with the fields that its accessors read.
+TEST_F(EventsLuaPluginTest, HearsTheEventsThatAPluginRegistersThroughTheContract) {
+    test::LuaFixture fixture;
+    haylen::core::Engine& engine = fixture.engine();
+    const haylen::core::TypesClient types(engine.findObject(haylen::core::Names::intern(haylen::core::TypesClient::kName)));
+    const haylen::core::EventsClient events(engine.findObject(haylen::core::Names::intern(haylen::core::EventsClient::kName)));
+    RegionAccessors accessors;
+    const std::array properties{haylen::core::TypesClient::Property::toC({.name = "region", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly, .marks = {}, .unit = "", .range = {}, .next = nullptr})};
+    const std::uint32_t changed = types.add({.name = "maps.RegionChanged", .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}, .next = nullptr}, haylen::core::TypeAccessorsClient(accessors.getObject()));
+
+    fixture.runLua("events = require('haylen.events') heard = {} events.on('maps.regionChanged', function(change) heard[#heard + 1] = change.region end)");
+    std::int64_t region = 7;
+    EXPECT_FALSE(events.emit({.type = changed, .pointer = &region}, ""));
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "7");
+    EXPECT_NE(fixture.lua("events.emit('maps.regionChanged', 1)").find("belongs to the engine or a plugin, so only they publish it."), std::string::npos);
 }
 
 TEST(EventsLuaTest, ScenesListenForAsLongAsTheyLive) {

@@ -135,7 +135,23 @@ A field that holds what a variant cannot hold, such as a list, stays a plain mem
 
 ## Types without a C++ type
 
-A scripting layer or a plugin registers a type that has no C++ type with `TypeRegistry::add` and a `TypeDescriptor::Definition` whose `type` is null, and gives its properties readers and writers of its own.
+A scripting layer registers a type that has no C++ type with `TypeRegistry::add` and a `TypeDescriptor::Definition` whose `type` is null, and gives its properties readers and writers of its own. Each reader, writer and method receives the `context` of its access first, so one function serves every property of such a type.
+
+## Types of plugins
+
+A plugin of any language registers its types through the service `haylen.core.Types` of its engine, with a name that starts with the id of the plugin and a dot, such as `maps.MapView`, so the types of two plugins never meet. The definition lists the properties and the methods, and an object of `haylen.core.TypeAccessors` reads, writes and calls them with the object in `target` and each member by its place in the definition. The inspector, tweens by property and scripts then reach the type as they reach the types of the engine. An event type of a plugin is heard by scripts by its event name, such as `maps.regionChanged`, and the plugin publishes it with `Events.emit`.
+
+```cpp
+const std::array marks{static_cast<std::uint32_t>(haylen::core::TypesClient::Mark::Inspect), static_cast<std::uint32_t>(haylen::core::TypesClient::Mark::Animate)};
+const std::array properties{haylen::core::TypesClient::Property::toC({.name = "zoom", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadWrite, .marks = marks, .unit = "", .range = {.minimum = 1.0, .maximum = 20.0, .step = 0.0, .next = nullptr}, .next = nullptr})};
+const std::uint32_t mapView = types.add({.name = "maps.MapView", .category = haylen::core::TypesClient::Category::Object, .properties = properties, .methods = {}, .next = nullptr}, accessors);
+
+// Any plugin reads a property of any registered type by its id, found once.
+const std::uint32_t zoom = types.findProperty(mapView, "zoom");
+const haylen::core::Variant value = types.read({.type = mapView, .pointer = &view}, zoom);
+```
+
+The services `Types` and `Events` hand an object out as a `HaylenInstance`, the id of its type and its address, which stays valid for the call that hands it out. The value of an event that reaches a listener is read-only, so `Types.write` refuses it.
 
 ## From Lua
 

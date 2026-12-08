@@ -1,9 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `203266b8c2a2ac238af416fc9008cf9bbde8060163c0040c4568ab395a2088fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4affa00785aae71e1e88531a7087adc37b025e0a0692f5c115f68bff770f2fbc`.
 #pragma once
 
 #include <cstdint>
+#include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/LogClient.hpp"
@@ -22,18 +24,38 @@ class LogProvider {
         return {&getTable(), this};
     }
 
-    virtual void write(const LogClient::Record& record) noexcept = 0;
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    virtual void write(const LogClient::Record& record) = 0;
+    virtual void addSink(HaylenCallback sink, const LogClient::SinkOptions& options) = 0;
 
   protected:
     LogProvider() = default;
 
   private:
-    static void writeEntry(void* self, const HaylenCoreLogRecord* record) noexcept {
-        core::ContractGuard::call({core::ContractChecks::Thread::Any, LogClient::kName, "write", {{record == nullptr ? nullptr : &record->header, HAYLEN_CORE_LOG_RECORD_TYPE, "haylen.core.Log.Record"}}}, [&]() noexcept { static_cast<LogProvider*>(self)->write(LogClient::Record::fromC(*record)); });
+    static HaylenResult writeEntry(void* self, const HaylenCoreLogRecord* record, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, LogClient::kName, "write", {{record == nullptr ? nullptr : &record->header, HAYLEN_CORE_LOG_RECORD_TYPE, "haylen.core.Log.Record"}}}, [&] {
+            core::ContractChain::requireKnown(record->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "write");
+            static_cast<LogProvider*>(self)->write(LogClient::Record::fromC(*record));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult addSinkEntry(void* self, HaylenCallback sink, const HaylenCoreLogSinkOptions* options, HaylenError* error) noexcept {
+        // clang-format off
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LogClient::kName, "addSink", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_LOG_SINK_OPTIONS_TYPE, "haylen.core.Log.SinkOptions"}}}, [&] {
+            core::ContractChain::requireKnown(options->header.next, static_cast<LogProvider*>(self)->getKnownChains(), LogClient::kName, "addSink");
+            static_cast<LogProvider*>(self)->addSink(sink, LogClient::SinkOptions::fromC(*options));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenCoreLogTable& getTable() noexcept {
-        static constexpr HaylenCoreLogTable table{.write = &LogProvider::writeEntry};
+        static constexpr HaylenCoreLogTable table{.write = &LogProvider::writeEntry, .addSink = &LogProvider::addSinkEntry};
         return table;
     }
 };

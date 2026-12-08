@@ -36,6 +36,12 @@ typedef uint64_t HaylenHandle;
 // A lifetime that `haylen.core.Lifetimes` makes, which ends every registration, callback, task and listener made under it.
 typedef uint64_t HaylenOwner;
 
+// An object of a type of the type registry that a call hands out for its duration: the id of its type and its address, which only the accessors of its type read through the service `haylen.core.Types`.
+typedef struct HaylenInstance {
+    uint32_t type;
+    void* pointer;
+} HaylenInstance;
+
 // An implementation of an interface that a plugin hands over: the table of its functions and its own pointer, which the receiver never reads inside.
 typedef struct HaylenObject {
     const void* table;

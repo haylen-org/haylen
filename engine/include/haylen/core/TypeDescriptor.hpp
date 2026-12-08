@@ -29,6 +29,14 @@ class TypeDescriptor final {
 
     static constexpr std::array<std::pair<std::string_view, Category>, 2> kCategoryNames{{{"object", Category::Object}, {"event", Category::Event}}};
 
+    // Where a type comes from: the engine, a plugin or the app in C++ or through the contract, or a script that declares an event whose listeners run as the script calls them.
+    enum class Origin : std::uint8_t {
+        Native,
+        Script,
+    };
+
+    static constexpr std::array<std::pair<std::string_view, Origin>, 2> kOriginNames{{{"native", Origin::Native}, {"script", Origin::Script}}};
+
     // What the tools do with a property: save it with the object, animate it with tweens and tracks, and show it in the inspector.
     struct Flags {
         bool serialize = false;
@@ -57,8 +65,9 @@ class TypeDescriptor final {
 
     class Property final {
       public:
-        using Reader = Variant (*)(const void* object);
-        using Writer = void (*)(void* object, const Variant& value);
+        // The accessors receive the context of the property, such as the accessors of a type that a plugin registers, which the accessors that `TypeBuilder` makes leave null.
+        using Reader = Variant (*)(const void* context, const void* object);
+        using Writer = void (*)(const void* context, void* object, const Variant& value);
         using EnumName = std::string_view (*)(std::int64_t value);
         using EnumValue = std::optional<std::int64_t> (*)(std::string_view name);
 
@@ -71,6 +80,7 @@ class TypeDescriptor final {
             Writer writer = nullptr;
             EnumName enumName = nullptr;
             EnumValue enumValue = nullptr;
+            const void* context = nullptr;
         };
 
         Property(std::string name, Access access, PropertyOptions options);
@@ -131,9 +141,9 @@ class TypeDescriptor final {
 
     class Method final {
       public:
-        using Invoker = Variant (*)(void* object, std::span<const Variant> arguments);
+        using Invoker = Variant (*)(const void* context, void* object, std::span<const Variant> arguments);
 
-        Method(std::string name, std::size_t arity, Invoker invoker);
+        Method(std::string name, std::size_t arity, Invoker invoker, const void* context);
 
         [[nodiscard]] const std::string& getName() const noexcept {
             return name;
@@ -154,17 +164,19 @@ class TypeDescriptor final {
         std::string name;
         std::size_t arity;
         Invoker invoker;
+        const void* context;
         const TypeDescriptor* owner = nullptr;
     };
 
     using Upcast = void* (*)(void* object);
     using ConstUpcast = const void* (*)(const void* object);
-    using Validity = bool (*)(const void* object);
+    using Validity = bool (*)(const void* context, const void* object);
 
     // Everything that a type declares when it registers. A type without a C++ type, such as an event that a script declares, leaves `type` null.
     struct Definition {
         std::string name{};
         Category category = Category::Object;
+        Origin origin = Origin::Native;
         const std::type_info* type = nullptr;
 
         // The base type, registered before, and the conversions of a pointer to the type into a pointer to its base.
@@ -174,6 +186,9 @@ class TypeDescriptor final {
 
         // Tells whether an object is still usable, such as a handle whose object went away, and nothing else of it is read when it is not.
         Validity validity = nullptr;
+
+        // The context that the validity check receives.
+        const void* context = nullptr;
 
         std::vector<Property> properties{};
         std::vector<Method> methods{};
@@ -188,17 +203,20 @@ class TypeDescriptor final {
         return id;
     }
 
-    // Returns the name of the type, which is the name of its C++ type and of its Lua type alike, such as `Camera2D`.
+    // Returns the name of the type, which is the name of its C++ type and of its Lua type alike, such as `Camera2D`, with the id of its plugin in front for the type of a plugin, such as `maps.MapView`.
     [[nodiscard]] const std::string& getName() const noexcept {
         return name;
     }
 
-    // Returns the name that scripts listen to an event by, the name of the type with a lowercase first letter, such as `windowResized`, or an empty name for an object.
+    // Returns the name that scripts listen to an event by, the name of the type with a lowercase first letter, such as `windowResized` or `maps.regionChanged` for the type `maps.RegionChanged` of a plugin, or an empty name for an object.
     [[nodiscard]] const std::string& getEventName() const noexcept {
         return eventName;
     }
     [[nodiscard]] Category getCategory() const noexcept {
         return category;
+    }
+    [[nodiscard]] Origin getOrigin() const noexcept {
+        return origin;
     }
     [[nodiscard]] const std::type_info* getType() const noexcept {
         return type;
@@ -232,6 +250,8 @@ class TypeDescriptor final {
 
     [[nodiscard]] static std::string_view categoryName(Category value) noexcept;
     [[nodiscard]] static std::optional<Category> categoryFromName(std::string_view value) noexcept;
+    [[nodiscard]] static std::string_view originName(Origin value) noexcept;
+    [[nodiscard]] static std::optional<Origin> originFromName(std::string_view value) noexcept;
 
   private:
     void requireMembers(const void* object, const TypeDescriptor& owner) const;
@@ -242,11 +262,13 @@ class TypeDescriptor final {
     std::string name;
     std::string eventName;
     Category category;
+    Origin origin;
     const std::type_info* type;
     const TypeDescriptor* base;
     Upcast upcast;
     ConstUpcast constUpcast;
     Validity validity;
+    const void* context;
     std::vector<Property> properties;
     std::vector<Method> methods;
 };
@@ -257,6 +279,15 @@ template <> struct EnumNames<TypeDescriptor::Category> {
     }
     static std::string_view name(TypeDescriptor::Category value) {
         return TypeDescriptor::categoryName(value);
+    }
+};
+
+template <> struct EnumNames<TypeDescriptor::Origin> {
+    static std::optional<TypeDescriptor::Origin> fromName(std::string_view name) {
+        return TypeDescriptor::originFromName(name);
+    }
+    static std::string_view name(TypeDescriptor::Origin value) {
+        return TypeDescriptor::originName(value);
     }
 };
 
