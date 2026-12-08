@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (376 tasks) | DOING (53 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (53 tasks) | DONE (114 tasks, 30 days) |
+| TODO (377 tasks) | DOING (53 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (53 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-480 · Bloco 4 da GUI: o motor de layout por restrições](#kb-480)**<br>🔴 critical · `refactor` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-517 · Contrato de plugins, bloco 1: a descrição do contrato, os geradores e as checagens](#kb-517)**<br>🔴 critical · `feature` · 7/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -122,6 +122,7 @@
 | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o…](#kb-586)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o…](#kb-588)**<br>🟠 high · `test` · 5/10 | — | — | — | — | — |
 | **[KB-604 · Builds do Windows com o MSVC em outro idioma guardam as dependências dos headers](#kb-604)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | — |
+| **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -16808,6 +16809,28 @@ No notebook Windows do dono, o MSVC em português escreve a linha das dependênc
 
 - None
 
+### KB-605
+
+- **Title:** A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 4
+
+#### Description
+
+No notebook Windows do dono, o teste `GpuTextureTest.ReadsTheFirstSliceOfAVolumeRenderTarget/vulkan` falha na GeForce MX110 com o Vulkan 1.2 e render passes: a primeira fatia volta `#00000000` onde o teste espera `#FFFF0000`. O mesmo teste falha igual no `main` 9dee1b7fa, num build limpo, então a falha não vem de nenhuma linha em andamento. Ele passa no Metal, no lavapipe, no Direct3D 11 e 12 da mesma máquina e no CI. A causa é achada na raiz no dispositivo Vulkan: a fatia que a passada desenha, a camada da view do framebuffer de uma imagem 3D (`VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT`), as barreiras e a cópia para o buffer de leitura, conferidas com as camadas de validação. Um defeito do driver só vira uma entrada da tabela de problemas de drivers com a prova e a versão do driver.
+
+#### Acceptance criteria
+
+- [ ] O teste passa no Vulkan da MX110 sem mudar o teste nem a sua tolerância.
+- [ ] As camadas de validação do Vulkan não acusam nada no teste.
+- [ ] Um teste de regressão falha sem a correção, ou a entrada da tabela de problemas de drivers tem a prova e a versão do driver.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -16830,7 +16853,7 @@ No notebook Windows do dono, o MSVC em português escreve a linha das dependênc
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-605. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-606. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
