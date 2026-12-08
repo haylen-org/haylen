@@ -1,10 +1,11 @@
 #pragma once
 
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::graphics2d {
 
-// How a glass draw shows what its canvas and the canvases before it drew behind its shape this frame: blurred over a radius, with its saturation and brightness changed, a tint mixed over it, a rim of light along its edge and a bend near the edge like the rim of a lens. Distances are in units of the canvas. A glass with every value at its default shows the image behind it blurred and nothing else.
+// How a glass draw shows what its canvas and the canvases before it drew behind its shape this frame: blurred over a radius, with its saturation and brightness changed and its colors graded, a tint mixed over it, a rim of light along its edge and a bend near the edge like the rim of a lens. Distances are in units of the canvas. A glass with every value at its default shows the image behind it blurred and nothing else.
 struct Glass {
     // Blurs the image behind over this radius, where 0 keeps it sharp.
     float blur = 16.0F;
@@ -14,6 +15,9 @@ struct Glass {
 
     // Multiplies the colors, where values above 1 make the glass lighter.
     float brightness = 1.0F;
+
+    // Grades the colors after the saturation and the brightness, such as the color functions of a backdrop filter folded into one matrix.
+    Filter2D::ColorMatrix colors{};
 
     // Mixes this color over the image behind by its alpha, such as a white haze of frosted glass.
     math::Color tint = math::Color::transparent();
@@ -26,6 +30,8 @@ struct Glass {
 
     // Bends the image near the edge, which shows what lies up to this far past the edge at the edge itself, fading inward over three times the distance.
     float refraction = 0.0F;
+
+    friend bool operator==(const Glass&, const Glass&) = default;
 };
 
 } // namespace haylen::graphics2d

@@ -19,7 +19,7 @@ The values fall into three groups:
 
 - Box values paint the box of the node or of a part: the background layers, the border with its sides, the corner radii and the corner shape, the shadows, the elevation and the outline. Padding, margin and sizes take room in the layout. Everything a node holds lies inside its padding: its children, its text, its pictures and the parts of a control, such as the track of a slider. The background of the node, the surface of a control, such as the field of a text field or the pill of a chip, and the press of a control take its whole box, so a button with a padding presses anywhere on it.
 - Text values are `color`, `font`, `size`, `bold` and `italic`. They pass to every node inside, as the text of nested elements does.
-- Effects are `opacity`, `tint` and `transform`, which apply to the node and everything it draws.
+- Effects are `opacity`, `tint`, `transform`, `filter`, `backdrop`, `blendMode`, `mask` and `clip`, which apply to the node and everything it draws, as [effects](#effects) explains.
 - Motion is `transition` and `transitions`, which move the other values when the style changes, as [motion](#motion) explains.
 
 A color is a color of its own, such as `'#FF2E9E62'` or `'oklch(0.7 0.15 250)'`, or the name of a theme color role, such as `'accent'`. A role takes its color from the theme each frame, so a style follows `ui.setTheme`, higher contrast and reduced transparency without being built again.
@@ -197,6 +197,37 @@ When the system asks for reduced motion, a transition whose `motion` is `'decora
 ### Cost
 
 Each GUI keeps one pool of motion, and a node takes a slot of it only while it moves. A motion that runs allocates nothing after its first frame and asks for the next frame until it settles, so an app whose `window.redraw` is `onChange` draws exactly the frames the motion needs. A color, a shadow or a radius that moves records the box of the node again, the opacity, the tint and the transform replay its paint as it is, and a padding, a margin or a size that moves lays the node out in each frame of its motion.
+
+## Effects
+
+The effects of a style change how the node and every node inside it draw together. A plain `opacity` or `tint` multiplies the colors of each draw, which costs nothing. The other effects draw the node and its subtree as one group, an image that the 2D renderer then draws as one, through the [groups of the renderer](../2d/graphics.md#filters-and-masks-of-groups).
+
+- `opacity` fades the node. While nothing the node draws lies over something else it draws, such as labels side by side, the opacity multiplies each draw. A node that paints a box under its content, or whose children overlap or overlap themselves, fades as one group, so the box never shows through the text above it. A node with more than eight visible children fades as one group without comparing them.
+- `tint` multiplies the colors of the node and everything inside it, which is the same for each draw and for a group.
+- `filter` is a list of filter functions that apply in their order, such as `{{saturate = 0}, {blur = 2}}`: `blur`, `brightness`, `contrast`, `saturate`, `grayscale`, `sepia`, `invert`, `hueRotate`, `colorMatrix` and one `dropShadow`, whose shadow follows the shape of everything the node draws. The [`haylen.graphics2d` reference](../lua-api/graphics2d.md#filters) explains each function.
+- `backdrop` blurs what lies behind the box of the node, within its corners, under everything the node paints. It is `'glass'` for the glass of the theme, a table of the values of a glass, or a list of filter functions without a drop shadow, such as `{{blur = 16}, {saturate = 1.4}}`.
+- `blendMode` mixes the image of the node with what lies below, such as `'multiply'`, `'screen'` or `'overlay'`, as a layer of a drawing program does.
+- `mask` cuts the node by a gradient or a picture over its box, such as a gradient from white to transparent that fades a list out at its bottom. A mask whose picture is still loading shows nothing of the node.
+- `clip` keeps the content of the node and the nodes inside it within its box: `'bounds'` clips to its rectangle and `'shape'` to its corners and corner shapes. The shadows and the outline of the box stay whole, and a clip alone draws no group.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 16, padding = 24,
+    ui.panel{style = {radius = 16, clip = 'shape', filter = {{sepia = 0.4}, {dropShadow = {y = 8, blur = 16}}}},
+        ui.image{image = 'images/photo.png', width = 320, height = 200},
+        ui.label{text = 'Old photograph'},
+    },
+    ui.panel{style = {backdrop = {{blur = 20}, {saturate = 1.6}}, background = '#33FFFFFF', radius = 12},
+        ui.label{text = 'Frosted'},
+    },
+    ui.scroll{height = 300, style = {mask = {gradient = 'linear', angle = 90, stops = {'#FFFFFFFF', {color = '#FFFFFFFF', at = 0.8}, '#00FFFFFF'}}},
+        ui.column{ui.label{text = 'Row 1'}, ui.label{text = 'Row 2'}, ui.label{text = 'Row 3'}},
+    },
+})
+```
+
+A group costs the image of the node in a pass of its own, and a blur or a blurred shadow renders that image again into smaller images over the area the node covers. So effects suit cards, photographs and panels, and a list of many rows fades with one `mask` on the list, never one on each row. Groups and their images live as long as the node draws, so a node that draws the same effects every frame allocates nothing.
 
 ## Theme roles in a style
 

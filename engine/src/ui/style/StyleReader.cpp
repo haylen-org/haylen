@@ -8,6 +8,7 @@
 #include <memory>
 #include <numbers>
 #include <span>
+#include <string>
 #include <system_error>
 #include <tuple>
 #include <utility>
@@ -230,6 +231,183 @@ void StyleReader::readEffects(PropertyReader& reader, Effects& effects) {
     if (const core::Json* value = reader.take("transform", none)) {
         readTransform(reader, *value, effects);
     }
+
+    if (const core::Json* value = reader.take("filter", none)) {
+        effects.filter = readFilter(reader, "filter", *value);
+    }
+
+    if (const core::Json* value = reader.take("backdrop", none)) {
+        effects.backdrop = readBackdrop(reader, *value);
+    }
+
+    if (const core::Json* value = reader.take("blendMode", none)) {
+        const std::optional<graphics::BlendMode::Type> mode = value->is_string() ? graphics::BlendMode::parse(value->get_ref<const std::string&>()) : std::nullopt;
+        if (!mode) {
+            reader.fail("blendMode", "must be a blend mode such as \"alpha\", \"multiply\", \"screen\" or \"overlay\"");
+        }
+
+        effects.blendMode = *mode;
+    }
+
+    if (const core::Json* value = reader.take("mask", none)) {
+        effects.mask = readMask(reader, *value);
+    }
+
+    reader.readChoice<Effects::Clip>("clip", none, effects.clip, Effects::kClipNames);
+}
+
+// A filter is a list of functions, each a table with one key that names it, such as `{{blur = 4}, {saturate = 0.5}}`, with one drop shadow at most, as the renderer folds them.
+std::vector<Effects::FilterFunction> StyleReader::readFilter(const PropertyReader& reader, std::string_view key, const core::Json& value) {
+    if (!PropertyReader::isList(value)) {
+        reader.fail(key, "must be a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}");
+    }
+
+    std::vector<Effects::FilterFunction> functions;
+    for (const core::Json& entry : value) {
+        functions.push_back(readFilterFunction(reader, key, entry));
+    }
+
+    const auto shadows = std::ranges::count_if(functions, [](const Effects::FilterFunction& entry) { return entry.function.kind == graphics2d::Filter2D::Kind::DropShadow; });
+    if (shadows > 1) {
+        reader.fail(key, "takes one drop shadow, so a node that needs another one wraps its content in a node with a filter of its own");
+    }
+
+    return functions;
+}
+
+Effects::FilterFunction StyleReader::readFilterFunction(const PropertyReader& reader, std::string_view key, const core::Json& value) {
+    constexpr std::string_view kProblem = "must hold filter functions, each a table with one key that names it: \"blur\", \"brightness\", \"contrast\", \"saturate\", \"grayscale\", \"hueRotate\", \"invert\", \"sepia\", \"dropShadow\" or \"colorMatrix\"";
+    if (!value.is_object() || value.size() != 1) {
+        reader.fail(key, kProblem);
+    }
+
+    const std::string name = value.begin().key();
+    const core::Json& argument = value.begin().value();
+    const std::optional<graphics2d::Filter2D::Kind> kind = graphics2d::Filter2D::kindFromName(name);
+    if (!kind) {
+        reader.fail(key, kProblem);
+    }
+
+    Effects::FilterFunction function{.function = {.kind = *kind}};
+    if (*kind == graphics2d::Filter2D::Kind::DropShadow) {
+        constexpr std::string_view kShadowProblem = "must give a drop shadow as a table with \"x\", \"y\", \"blur\" and \"color\"";
+        if (!argument.is_object()) {
+            reader.fail(key, kShadowProblem);
+        }
+
+        requireKeys(reader, key, argument, {"x", "y", "blur", "color"});
+        graphics2d::Filter2D::DropShadow& shadow = function.function.shadow;
+        for (const auto& [field, target, minimum] : {std::tuple{"x", &shadow.offset.x, -1.0e9F}, std::tuple{"y", &shadow.offset.y, -1.0e9F}, std::tuple{"blur", &shadow.blur, 0.0F}}) {
+            if (argument.contains(field)) {
+                *target = readNumber(reader, key, argument.at(field), kShadowProblem, minimum);
+            }
+        }
+
+        function.shadowColor = argument.contains("color") ? requireColor(reader, key, argument.at("color")) : Style::Color(math::Color{0.0F, 0.0F, 0.0F, 0.4F});
+        return function;
+    }
+
+    if (*kind == graphics2d::Filter2D::Kind::ColorMatrix) {
+        constexpr std::string_view kMatrixProblem = "must give a color matrix as a list of 20 numbers, four rows of five";
+        if (!PropertyReader::isList(argument) || argument.size() != function.function.matrix.values.size()) {
+            reader.fail(key, kMatrixProblem);
+        }
+
+        for (std::size_t index = 0; index < function.function.matrix.values.size(); ++index) {
+            function.function.matrix.values[index] = readNumber(reader, key, argument.at(index), kMatrixProblem, -1.0e9F);
+        }
+
+        return function;
+    }
+
+    const bool turns = *kind == graphics2d::Filter2D::Kind::HueRotate;
+    const bool share = *kind == graphics2d::Filter2D::Kind::Grayscale || *kind == graphics2d::Filter2D::Kind::Invert || *kind == graphics2d::Filter2D::Kind::Sepia;
+    const std::string problem = std::format("must give \"{}\" {}", name, turns ? "an angle in radians" : (share ? "an amount from 0 to 1" : "an amount of zero or more"));
+    function.function.amount = readNumber(reader, key, argument, problem, turns ? -1.0e9F : 0.0F);
+    if (share && function.function.amount > 1.0F) {
+        reader.fail(key, problem);
+    }
+
+    return function;
+}
+
+// A backdrop is `"glass"`, a table of the values of the glass, or a list of filter functions.
+Effects::Backdrop StyleReader::readBackdrop(const PropertyReader& reader, const core::Json& value) {
+    constexpr std::string_view kProblem = "must be \"glass\", a table of glass with \"blur\", \"saturation\", \"brightness\", \"tint\", \"rim\", \"rimWidth\" and \"refraction\", or a list of filter functions";
+    Effects::Backdrop backdrop;
+    if (value.is_string() && value.get_ref<const std::string&>() == "glass") {
+        backdrop.glass.emplace();
+        return backdrop;
+    }
+
+    if (PropertyReader::isList(value)) {
+        backdrop.filter = readFilter(reader, "backdrop", value);
+        if (std::ranges::any_of(backdrop.filter, [](const Effects::FilterFunction& entry) { return entry.function.kind == graphics2d::Filter2D::Kind::DropShadow; })) {
+            reader.fail("backdrop", "takes no drop shadow, since it shows what lies behind the node");
+        }
+
+        return backdrop;
+    }
+
+    if (!value.is_object()) {
+        reader.fail("backdrop", kProblem);
+    }
+
+    requireKeys(reader, "backdrop", value, {"blur", "saturation", "brightness", "tint", "rim", "rimWidth", "refraction"});
+    graphics2d::Glass& glass = backdrop.glass.emplace();
+    for (const auto& [field, target] : {std::pair{"blur", &glass.blur}, std::pair{"saturation", &glass.saturation}, std::pair{"brightness", &glass.brightness}, std::pair{"rim", &glass.rim}, std::pair{"rimWidth", &glass.rimWidth}, std::pair{"refraction", &glass.refraction}}) {
+        if (value.contains(field)) {
+            *target = readNumber(reader, "backdrop", value.at(field), kProblem, 0.0F);
+        }
+    }
+
+    if (glass.rim > 1.0F) {
+        reader.fail("backdrop", "takes a rim from 0 to 1");
+    }
+
+    if (value.contains("tint")) {
+        backdrop.tint = requireColor(reader, "backdrop", value.at("tint"));
+    }
+
+    return backdrop;
+}
+
+// A mask is a gradient, as a background takes it, or `{image = "path"}`, each with an optional `mode`.
+Effects::Mask StyleReader::readMask(const PropertyReader& reader, const core::Json& value) {
+    constexpr std::string_view kProblem = "must be a gradient such as {gradient = \"linear\", stops = {...}} or a picture such as {image = \"images/fade.png\"}, each with an optional \"mode\" of \"inside\" or \"outside\"";
+    if (!value.is_object()) {
+        reader.fail("mask", kProblem);
+    }
+
+    Effects::Mask mask;
+    core::Json shape = value;
+    if (shape.contains("mode")) {
+        const core::Json& mode = shape.at("mode");
+        const std::optional<graphics2d::Renderer2D::MaskMode> found = mode.is_string() ? graphics2d::Renderer2D::maskModeFromName(mode.get_ref<const std::string&>()) : std::nullopt;
+        if (!found) {
+            reader.fail("mask", kProblem);
+        }
+
+        mask.mode = *found;
+        shape.erase("mode");
+    }
+
+    if (shape.contains("image")) {
+        requireKeys(reader, "mask", shape, {"image"});
+        if (!shape.at("image").is_string() || shape.at("image").get_ref<const std::string&>().empty()) {
+            reader.fail("mask", kProblem);
+        }
+
+        mask.image = shape.at("image").get<std::string>();
+        return mask;
+    }
+
+    if (!shape.contains("gradient")) {
+        reader.fail("mask", kProblem);
+    }
+
+    mask.gradient = readGradient(reader, "mask", shape);
+    return mask;
 }
 
 // A transform moves the node by `translateX` and `translateY` and scales it around its center by `scale`, or by `scaleX` and `scaleY` apart.

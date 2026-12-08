@@ -30,8 +30,8 @@ class StyleReader final {
     [[nodiscard]] static std::optional<Style::Color> readColor(const core::Json& value);
 
     // The keys of a style table that hold values, in the order the docs list them.
-    static constexpr std::array<std::string_view, 26> kValueKeys{
-        "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions",
+    static constexpr std::array<std::string_view, 31> kValueKeys{
+        "background", "border", "borderAlign", "radius", "cornerShape", "shadows", "elevation", "outline", "padding", "margin", "width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "color", "font", "size", "bold", "italic", "opacity", "tint", "transform", "transition", "transitions", "filter", "backdrop", "blendMode", "mask", "clip",
     };
 
     // The keys of a node or a part that hold the values it appears from as it mounts and disappears to as it leaves its GUI.
@@ -61,6 +61,10 @@ class StyleReader final {
     [[nodiscard]] static Theme::SpringValues readSpring(const PropertyReader& reader, std::string_view key, const core::Json& value, Transition& transition);
     [[nodiscard]] static float readSeconds(const PropertyReader& reader, std::string_view key, const core::Json& value, std::optional<Theme::Duration>& token);
     [[nodiscard]] static bool isEdgeKey(std::string_view key) noexcept;
+    [[nodiscard]] static std::vector<Effects::FilterFunction> readFilter(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Effects::FilterFunction readFilterFunction(const PropertyReader& reader, std::string_view key, const core::Json& value);
+    [[nodiscard]] static Effects::Backdrop readBackdrop(const PropertyReader& reader, const core::Json& value);
+    [[nodiscard]] static Effects::Mask readMask(const PropertyReader& reader, const core::Json& value);
 
     [[nodiscard]] static bool isValueKey(std::string_view key) noexcept;
     [[nodiscard]] static bool isRoleKey(std::string_view key) noexcept;

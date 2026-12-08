@@ -2736,6 +2736,7 @@ Draws a surface of glass in a shape over what lies behind it: what the canvas dr
 | `rim` | number | `0` | Brightens a band along the edge as if light caught it, strongest where the edge faces the top-left, from 0 for none to 1. |
 | `rimWidth` | number | `2` | The width of the band of the rim, at least one pixel. |
 | `refraction` | number | `0` | Bends the image near the edge. The edge shows what lies this far past it, and the bend fades inward over three times the distance. |
+| `filter` | list | none | A [filter](#filters) for the image behind, such as `{{blur = 12}, {grayscale = 0.5}}`. Its colors grade the image after the saturation and the brightness, and its blur replaces `blur`. A glass takes no drop shadow. |
 
 The `color` of the shape multiplies the glass, and its alpha fades the whole glass. Its `borderWidth` and `borderColor` draw a border over the glass along the edge. Its `kind`, `radius`, `rotation`, `startAngle`, `sweep` and `softness` shape it like any shape, and the edge fades over one pixel of the destination.
 
@@ -2743,7 +2744,7 @@ A [material](#material) in the options replaces the look of the glass with a sha
 
 Each glass ends the pass of its destination, renders what lies behind it into smaller images and draws in a new pass, so it costs a few passes over its own area whatever its blur, and nothing over the rest of the screen. A screen whose canvases hold glass draws into an image of its own, which reaches the swapchain at the end of the frame. A glass in a [group or mask](#groups-and-masks) reads what the group drew before it. A glass in a canvas with ambient light raises `A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.`.
 
-A shape with a `texture` raises `Unknown option "texture".`. A negative radius, border width or softness raises `A glass needs corner radii, a border width and a softness of zero or more.`. A negative `blur`, `saturation`, `brightness`, `rimWidth` or `refraction` raises `A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.`, and a `rim` outside 0 to 1 raises `A glass needs a rim from 0 to 1.`.
+A shape with a `texture` raises `Unknown option "texture".`. A negative radius, border width or softness raises `A glass needs corner radii, a border width and a softness of zero or more.`. A negative `blur`, `saturation`, `brightness`, `rimWidth` or `refraction` raises `A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.`, and a `rim` outside 0 to 1 raises `A glass needs a rim from 0 to 1.`. A filter with a drop shadow raises `The option "filter" of a glass takes no drop shadow, since a glass shows what lies behind it.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -3843,6 +3844,8 @@ Starts a group in the open canvas. The group sorts its draws among themselves li
 | --- | --- | --- | --- |
 | `opacity` | number | `1` | The opacity of the whole image, from 0 to 1. |
 | `dither` | number | `0` | Shows the opacity as a pattern of square cells of this size in units of the canvas, each of which shows whole or not at all, in the ordered pattern of four by four cells. The pattern stays put on what the canvas shows, so it moves with the world. The value `0` blends the opacity smoothly. |
+| `filter` | list | none | A [filter](#filters) of the image, such as `{{blur = 4}, {saturate = 0.5}}`. |
+| `mask` | table | none | A [mask](#group-masks) that cuts the image by a gradient or a texture. |
 
 The image composites with the `blend` of the options, plain transparency by default. A blend from `'overlay'` on mixes the image with what the canvas drew below the group, as a layer of a drawing program does. A canvas with ambient light cannot do that and raises `A group that blends with what lies below draws in a canvas without ambient light.`. A group with `'opaque'` replaces everything below it with its image, transparent parts included. An opacity outside 0 to 1 raises `A group needs an opacity from 0 to 1.`, and a negative dither raises `A group needs a dither of zero or more.`.
 
@@ -3865,6 +3868,72 @@ scene.push({
     end,
 })
 ```
+
+### Filters
+
+A filter changes what a group shows of what it drew. It is a list of functions, each a table with one key that names it, and they apply in their order, as the filters of a drawing program do:
+
+| Function | Value | Meaning |
+| --- | --- | --- |
+| `blur` | number | Blurs the image over this radius in units of the canvas. |
+| `brightness` | number | Multiplies the colors. The value `1` keeps them, `0` makes them black and values above 1 make them lighter. |
+| `contrast` | number | Moves the colors away from the middle gray. The value `1` keeps them and `0` makes them all gray. |
+| `saturate` | number | Scales the colors away from their gray. The value `1` keeps them, `0` makes them gray and values above 1 make them richer. |
+| `grayscale` | number | Turns the colors gray, from `0`, which keeps them, to `1`. |
+| `sepia` | number | Turns the colors brown like an old photograph, from `0` to `1`. |
+| `invert` | number | Inverts the colors, from `0` to `1`, where `0.5` makes them all gray. |
+| `hueRotate` | number | Turns every hue by an angle in radians. |
+| `colorMatrix` | list | Twenty numbers, four rows of five. Each row gives the red, green, blue or alpha of the result as the sum of the red, green, blue and alpha of the color, each by its number, and the fifth number. |
+| `dropShadow` | table | A shadow of the shape of the image under it, with `x` and `y`, the offset in units of the canvas, `blur`, its radius, and `color`, black by default. |
+
+The color functions fold into one color matrix, blurs add up into one blur and the shadow stays apart, so a long list costs as much as one function of each kind. The colors grade the image first, the blur blurs the graded image and the shadow falls under the blurred one. A filter takes one drop shadow, so a second shadow is a group inside another group with a shadow of its own. A group with only colors costs nothing more than a plain group. A blur and a blurred shadow each render the image into smaller images over the area the group drew, as a [glass](#graphics2ddrawglassrect-options) does, so their cost follows that area and not the blur. The [rendering guide](../2d/graphics.md#filters-and-masks-of-groups) explains the cost on modest GPUs.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local photo = require('haylen.assets').texture('images/photo.png')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.beginGroup({filter = {{sepia = 0.6}, {contrast = 1.2}, {dropShadow = {y = 8, blur = 16, color = '#66000000'}}}})
+        graphics2d.drawShape({40, 40, 320, 200}, {radius = 16, texture = photo})
+        graphics2d.endGroup()
+    end,
+})
+```
+
+An item that is not a table raises the error of a wrong item type. A table that names no function, or more than one, raises `Item <n> of the option "filter" must name one filter function, such as {blur = 4}.` or `Item <n> of the option "filter" must name one filter function, and it names more.`, and an unknown name raises `Item <n> of the option "filter" names the unknown filter function "<name>".` with the names. A filter that is no list, such as `{blur = 4}`, raises `The option "filter" takes a list of filter functions, such as {{blur = 4}, {saturate = 0.5}}.`. A negative amount raises `The filter function "<name>" needs an amount of zero or more.`, and an amount of `grayscale`, `invert` or `sepia` past 1 adds `, up to 1`. A shadow with a negative blur raises `A drop shadow needs a finite offset and a blur of zero or more.`, a second shadow raises `A filter takes one drop shadow. Draw the group inside another group to give it a second one.`, and a color matrix of another length raises `The filter function "colorMatrix" takes a list of 20 numbers, four rows of five for the red, green, blue and alpha of the result.`.
+
+### Group masks
+
+The `mask` of a group cuts its image by a gradient or a texture over an area, without a shape function of [`graphics2d.pushMask`](#graphics2dpushmaskdrawshape-options). The alpha of the gradient or the texture covers the image, so a gradient from white to transparent fades a list out at its end. The mask cuts the image before its filter, so a blurred and masked group blurs the cut edge too. The table takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | `{0, 0, 0, 0}` | Where the gradient or the texture lies, in units of the canvas. |
+| `gradient` | table | none | A gradient table, as [`image:fillGradient`](graphics.md#imagefillgradientgradient-area) takes it, laid over the area. |
+| `image` | Texture | none | A texture stretched over the area. |
+| `mode` | string | `'inside'` | `'inside'` shows the image where the mask covers, and `'outside'` where it does not. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+scene.push({
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.beginGroup({mask = {area = {40, 40, 300, 400}, gradient = {angle = math.pi / 2, colors = {'#FFFFFFFF', '#FFFFFFFF', '#00FFFFFF'}}}})
+        for row = 0, 9 do
+            graphics2d.drawText(nil, 'Row ' .. row, 60, 60 + row * 40, {size = 24})
+        end
+        graphics2d.endGroup()
+    end,
+})
+```
+
+A mask that is not a table raises `The option "mask" of a group takes a table, such as {area = rect, gradient = {colors = {'#FFFFFFFF', '#00FFFFFF'}}}.`, and a mask with both a gradient and a texture, or with neither, raises `The mask of a group needs a gradient or an image, and only one of them.`.
 
 ### graphics2d.endGroup()
 
@@ -4314,6 +4383,10 @@ These messages come from the functions and methods of the module, besides the er
 | `A glass needs a blur, a saturation, a brightness, a rim width and a refraction of zero or more.` | A value of the glass of `graphics2d.drawGlass` is negative. |
 | `A glass needs a rim from 0 to 1.` | The `rim` of a glass is out of range. |
 | `A glass draws in a canvas without ambient light. Draw it in a canvas that begins after the lit one.` | The function `graphics2d.drawGlass` ran in a lit canvas. |
+| `The option "filter" of a glass takes no drop shadow, since a glass shows what lies behind it.` | The filter of `graphics2d.drawGlass` has a drop shadow. |
+| `The filter function "<name>" needs an amount of zero or more.` | An amount of a filter is negative, or past 1 for `grayscale`, `invert` and `sepia`. |
+| `A filter takes one drop shadow. Draw the group inside another group to give it a second one.` | A filter has two drop shadows. |
+| `The mask of a group needs a gradient or an image, and only one of them.` | The `mask` of `graphics2d.beginGroup` has both or neither. |
 | `The option "radius" of a shape takes one radius for every corner or four, from the top-left corner clockwise.` | The `radius` table of a shape has another length. |
 | `Points take either one "color" or "colors" for each point.` | The function `graphics2d.drawPoints` got both. |
 | `Points take one color for each of their <count> points.` | The `colors` of `graphics2d.drawPoints` have another count. |

@@ -15,6 +15,7 @@
 
 #include <imgui.h>
 
+#include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/MeshVertex.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -29,6 +30,7 @@
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "haylen/ui/paint/NodeEffect.hpp"
 
 struct ImGuiWindow;
 
@@ -219,6 +221,19 @@ class Backend final {
     void pushFade(const Fade& fade);
     void popFade();
 
+    // Keeps the effects of a node for the frame and returns their place among those of the frame. Effects that group draw what the window being built draws from here until `popEffect` as one image, the child windows it begins included, within the clip of the window.
+    std::size_t pushEffect(std::shared_ptr<const NodeEffect> effect);
+    void popEffect(std::size_t index);
+
+    // Clips what the window being built draws from here until `popEffectClip` by the clip of the effects at the place `index`, the child windows it begins included.
+    void pushEffectClip(std::size_t index);
+    void popEffectClip(std::size_t index);
+
+    // The effects the frame pushed so far, in the order they were pushed.
+    [[nodiscard]] std::span<const std::shared_ptr<const NodeEffect>> getEffects() const noexcept {
+        return effects;
+    }
+
     // The fades the frame pushed so far, in the order they were pushed.
     [[nodiscard]] std::span<const Fade> getFades() const noexcept {
         return fades;
@@ -306,6 +321,11 @@ class Backend final {
         std::size_t index = 0;
     };
 
+    struct EffectCall {
+        Backend* owner = nullptr;
+        std::size_t index = 0;
+    };
+
     // An input of the mouse for ImGui: a position or the steps of a wheel in `value`, or a button that goes down or up where the mouse stands at `value`.
     struct MouseInput {
         enum class Kind : std::uint8_t { Position, Button, Wheel };
@@ -345,6 +365,13 @@ class Backend final {
     static void runChildCall(const ImDrawList* list, const ImDrawCmd* command);
     static void runPushFade(const ImDrawList* list, const ImDrawCmd* command);
     static void runPopFade(const ImDrawList* list, const ImDrawCmd* command);
+    static void runPushGroup(const ImDrawList* list, const ImDrawCmd* command);
+    static void runPopGroup(const ImDrawList* list, const ImDrawCmd* command);
+    static void runPushEffectClip(const ImDrawList* list, const ImDrawCmd* command);
+    static void runPopEffectClip(const ImDrawList* list, const ImDrawCmd* command);
+
+    // Whether every corner of the shape of a clip rounds alike along both axes, which the rounded clip of the renderer draws.
+    [[nodiscard]] static bool isRoundClip(const graphics2d::Box2D& shape) noexcept;
 
     [[nodiscard]] Face addFace(const std::string& name, std::vector<std::uint8_t> bytes, std::span<const std::span<std::uint8_t>> fallbacks);
     [[nodiscard]] const Face& findFace(std::string_view name, bool bold, bool italic) const;
@@ -385,6 +412,7 @@ class Backend final {
     std::vector<graphics::Texture> frameTextures;
     DrawListPlayer player;
     std::vector<Fade> fades;
+    std::vector<std::shared_ptr<const NodeEffect>> effects;
     std::vector<const ImDrawList*> renderedLists;
     std::vector<const ImDrawList*> drawnLists;
     // The lists of the windows that wait for `renderDeferred`, each with its group.

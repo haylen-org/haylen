@@ -23,6 +23,7 @@
 #include "2d/graphics/GpuVertex.hpp"
 #include "2d/graphics/GradientRamps.hpp"
 #include "2d/graphics/GroupScope.hpp"
+#include "2d/graphics/GroupTargets.hpp"
 #include "2d/graphics/LightDraw.hpp"
 #include "2d/graphics/LightInstance.hpp"
 #include "2d/graphics/LitTargets.hpp"
@@ -208,7 +209,10 @@ struct RendererState {
     std::vector<FadeEdge> savedFadeEdges;
     std::vector<std::uint32_t> savedFadeMarks;
     std::vector<int> savedLayerOffsets;
-    std::vector<graphics::RenderTarget> groupTargets;
+    std::vector<GroupTargets> groupTargets;
+
+    // The box that draws the gradient of the mask of a group, kept so the stops of a gradient drawn every frame allocate nothing once they have grown.
+    Box2D maskBox;
     std::size_t groupTargetsUsed = 0;
     std::vector<graphics::RenderTarget> fields;
     std::vector<std::shared_ptr<StaticBatchResource>> retainedBatches;

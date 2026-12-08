@@ -41,7 +41,11 @@ class GroupBinding final {
         bool shapeOpen = false;
     };
 
-    static constexpr std::array<std::string_view, 2> kGroupFields{"opacity", "dither"};
+    static constexpr std::array<std::string_view, 4> kGroupFields{"opacity", "dither", "filter", "mask"};
+    static constexpr std::array<std::string_view, 4> kMaskOptionFields{"area", "gradient", "image", "mode"};
+
+    // Reads the table of the mask of a group on top of the stack.
+    static void readMask(lua_State* L, haylen::graphics2d::Renderer2D::GroupMask& mask);
     static constexpr std::array<std::string_view, 2> kMaskFields{"mode", "dither"};
     static constexpr const char* kClosersKey = "haylen.maskClosers";
 

@@ -3,12 +3,18 @@
 @fs glass_fs
 @include_block haylen_fragment
 layout(binding=1) uniform glass_fs_params {
-    // Look: x is the saturation, y the brightness, z the distance of the refraction and w the strength of the rim, with distances in units of the canvas.
+    // Look: z is the distance of the refraction and w the strength of the rim, with distances in units of the canvas.
     vec4 look;
     // The tint, mixed over the image behind by its alpha.
     vec4 tint;
     // Rim: x is the width of the band of the rim.
     vec4 rim;
+    // The rows of the color matrix that grades the straight colors behind, with the saturation and the brightness folded in, and its offsets.
+    vec4 grade_red;
+    vec4 grade_green;
+    vec4 grade_blue;
+    vec4 grade_alpha;
+    vec4 grade_offset;
 };
 
 // The direction away from the edge at a point of the frame of the shape, from the rounded corner the point lies by or the side it lies nearest to, or across the ellipse.
@@ -52,10 +58,10 @@ void main() {
     }
     vec4 behind = haylen_backdrop(shift);
 
-    vec3 straight = behind.rgb / max(behind.a, 0.0001);
-    float gray = dot(straight, vec3(0.2126, 0.7152, 0.0722));
-    straight = max(mix(vec3(gray), straight, look.x) * look.y, vec3(0.0));
-    vec4 glass = vec4(straight * behind.a, behind.a);
+    vec4 straight = vec4(behind.rgb / max(behind.a, 0.0001), behind.a);
+    vec4 graded = vec4(dot(grade_red, straight), dot(grade_green, straight), dot(grade_blue, straight), dot(grade_alpha, straight)) + grade_offset;
+    float alpha = clamp(graded.a, 0.0, 1.0);
+    vec4 glass = vec4(max(graded.rgb, vec3(0.0)) * alpha, alpha);
     glass = vec4(tint.rgb * tint.a, tint.a) + glass * (1.0 - tint.a);
     glass = vec4(light) + glass * (1.0 - light);
 

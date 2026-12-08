@@ -3,28 +3,65 @@
 #include <lua.hpp>
 
 #include <new>
+#include <stdexcept>
+#include <string_view>
+
+#include "2d/graphics/FilterBinding.hpp"
+#include "graphics/ImageBinding.hpp"
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/2d/TypeConverter2D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 
 namespace haylen::lua::graphics2d {
 
-// Begins with `beginGroup({opacity, dither, layer, ...})`, whose table also takes the keys of the draw order of the image.
+// Begins with `beginGroup({opacity, dither, filter, mask, layer, ...})`, whose table also takes the keys of the draw order of the image.
 int GroupBinding::beginGroup(lua_State* L) {
     haylen::graphics2d::Renderer2D::GroupOptions options;
     if (!lua_isnoneornil(L, 1)) {
         options.order = lua::TypeConverter2D::readDrawOrder(L, 1, {kGroupFields});
         lua::Table::readField(L, 1, "opacity", options.opacity);
         lua::Table::readField(L, 1, "dither", options.dither);
+        if (lua_getfield(L, 1, "filter") != LUA_TNIL) {
+            options.filter = FilterBinding::read(L, "filter");
+        }
+
+        lua_pop(L, 1);
+        if (lua_getfield(L, 1, "mask") != LUA_TNIL) {
+            readMask(L, options.mask.emplace());
+        }
+
+        lua_pop(L, 1);
     }
 
     lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginGroup(options);
     return 0;
+}
+
+// A mask is `{area, gradient, image, mode}`, with a gradient table of `graphics.Image:fillGradient` or a texture.
+void GroupBinding::readMask(lua_State* L, haylen::graphics2d::Renderer2D::GroupMask& mask) {
+    if (!lua_istable(L, -1)) {
+        throw std::invalid_argument("The option \"mask\" of a group takes a table, such as {area = rect, gradient = {colors = {'#FFFFFFFF', '#00FFFFFF'}}}.");
+    }
+
+    // clang-format off
+    lua::Table::readFields(L, -1, kMaskOptionFields, {}, [L, &mask](std::string_view key) {
+        if (key == "area") {
+            lua::Table::readValue(L, key, mask.area);
+        } else if (key == "gradient") {
+            mask.gradient = lua::graphics::ImageBinding::readGradient(L, lua_absindex(L, -1));
+        } else if (key == "image") {
+            mask.image = lua::Stack::read<haylen::graphics::Texture>(L, -1);
+        } else if (key == "mode") {
+            lua::Table::readValue(L, key, mask.mode);
+        }
+    });
+    // clang-format on
 }
 
 int GroupBinding::endGroup(lua_State* L) {

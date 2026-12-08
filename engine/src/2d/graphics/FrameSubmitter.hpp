@@ -15,6 +15,8 @@
 #include "2d/graphics/PassLayout2D.hpp"
 #include "2d/graphics/PassTarget2D.hpp"
 #include "2d/graphics/Program.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
+#include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/PostProcess.hpp"
 #include "haylen/2d/lighting/Light.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -33,6 +35,7 @@ class TextureResource;
 
 namespace haylen::graphics2d {
 
+struct BlendDraw;
 struct Command;
 struct GlassDraw;
 struct RendererState;
@@ -141,12 +144,22 @@ class FrameSubmitter final {
         std::array<float, 3> padding{};
     };
 
+    // The rows of a color matrix and its offsets, as the programs that grade colors read them.
+    struct GradeParams {
+        Vector red{};
+        Vector green{};
+        Vector blue{};
+        Vector alpha{};
+        Vector offset{};
+    };
+
     struct BlendFragmentParams {
         Vector settings{};
         Vector shape{};
         Vector color{};
         Vector image{};
         Vector fade{};
+        GradeParams grade{};
     };
 
     struct BackdropVertexParams {
@@ -157,6 +170,7 @@ class FrameSubmitter final {
 
     struct BackdropFragmentParams {
         Vector settings{};
+        GradeParams grade{};
     };
 
     struct MetaballVertexParams {
@@ -175,6 +189,7 @@ class FrameSubmitter final {
         Vector look{};
         Vector tint{};
         Vector rim{};
+        GradeParams grade{};
     };
 
     // The parts of the composite of a canvas: everything in one pass, the image before bloom and blur, or what comes after them.
@@ -262,6 +277,13 @@ class FrameSubmitter final {
     // Blurs the image over the radius in its pixels into the first target of the chain, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one.
     void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region = std::nullopt);
     void growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height);
+
+    // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
+    void blurGroup(const Canvas& canvas);
+    [[nodiscard]] std::optional<math::Rect> getDrawnPixels(const Canvas& canvas, const math::Rect& passRect) const;
+    [[nodiscard]] const graphics::TextureResource& getGroupImage(const BlendDraw& draw) const;
+    [[nodiscard]] static GradeParams getGradeParams(const Filter2D::ColorMatrix& matrix) noexcept;
+    [[nodiscard]] static Filter2D::ColorMatrix getGlassGrade(const Glass& glass) noexcept;
 
     // Returns how many times a blur of the radius halves its image after the first half size, until the radius spans at most `kBlurReach` texels.
     [[nodiscard]] static std::size_t getBlurLevel(int width, int height, float radius) noexcept;

@@ -39,7 +39,7 @@ struct DrawItem {
     // A distortion draw goes into the distortion map of its canvas instead of its image.
     bool distortion = false;
 
-    // The features of the variant of the program that draws it, which only boxes take.
+    // The features of the variant of the program that draws it, which boxes and the images of groups with a filter take.
     std::uint8_t features = 0;
 
     // Orders draws by layer, shifted by the layer offset in effect, and inside a layer by depth or by the y the draw stands on, moved by its sort offset, when the canvas sorts that way.

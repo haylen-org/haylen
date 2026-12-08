@@ -2,14 +2,22 @@
 
 #include <array>
 #include <functional>
+#include <initializer_list>
+#include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "2d/graphics/BlendDraw.hpp"
+#include "2d/graphics/Program.hpp"
+#include "2d/graphics/RendererState.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/graphics/Gradient.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/text/Font.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -29,6 +37,35 @@ class GroupTest : public ::testing::Test {
         } catch (const std::exception& error) {
             errors.emplace_back(error.what());
         }
+    }
+
+    // Returns the stats of a frame that draws two overlapping squares inside a group with the options.
+    [[nodiscard]] Renderer2D::Stats renderGroup(const Renderer2D::GroupOptions& options) {
+        // clang-format off
+        return test::FrameRenderer::renderOnce(fixture, [this, options](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            renderer.beginWorld(camera);
+            renderer.drawRect({-60.0F, -60.0F, 120.0F, 120.0F}, math::Color::white());
+            renderer.beginGroup(options);
+            renderer.drawRect({-20.0F, -20.0F, 40.0F, 40.0F}, math::Color(0.9F, 0.3F, 0.1F, 1.0F));
+            renderer.drawRect({0.0F, 0.0F, 40.0F, 40.0F}, math::Color(0.1F, 0.3F, 0.9F, 1.0F));
+            renderer.endGroup();
+        });
+        // clang-format on
+    }
+
+    [[nodiscard]] static Filter2D makeFilter(std::initializer_list<Filter2D::Function> functions) {
+        return Filter2D::fold(std::span<const Filter2D::Function>(functions.begin(), functions.size()));
+    }
+
+    [[nodiscard]] static Filter2D::Function makeShadow(math::Vec2 offset, float blur) {
+        Filter2D::Function shadow{.kind = Filter2D::Kind::DropShadow};
+        shadow.shadow = {.offset = offset, .blur = blur, .color = math::Color(0.0F, 0.0F, 0.0F, 0.5F)};
+        return shadow;
+    }
+
+    [[nodiscard]] static graphics::Gradient makeFade() {
+        return graphics::Gradient({{.offset = 0.0F, .color = math::Color::white()}, {.offset = 1.0F, .color = math::Color::transparent()}});
     }
 
     test::EngineFixture fixture;
@@ -211,6 +248,99 @@ TEST_F(GroupTest, DropsAFrameWhoseGroupsCannotCloseAtItsEnd) {
     // clang-format on
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_THROW((void)fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().isCanvasLit(), std::logic_error);
+}
+
+// The colors of a filter grade the image of the group as it composites, in a variant of the program that only groups with colors take, so they cost no pass and no draw.
+TEST_F(GroupTest, GradesTheColorsOfAGroupAsItComposites) {
+    const Renderer2D::Stats plain = renderGroup({});
+    const Renderer2D::Stats graded = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Sepia, .amount = 1.0F}, {.kind = Filter2D::Kind::Contrast, .amount = 1.5F}})});
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(graded.passes, plain.passes);
+    EXPECT_EQ(graded.drawCalls, plain.drawCalls);
+
+    EXPECT_EQ(RendererState::getProgramName(Program::ImageBlend, false, 0), "blend");
+    EXPECT_EQ(RendererState::getProgramName(Program::ImageBlend, false, BlendDraw::kFilteredFeature), "blend_filtered");
+    EXPECT_EQ(RendererState::getProgramName(Program::ImageBlend, true, BlendDraw::kFilteredFeature), "blend_filtered_lit");
+    EXPECT_EQ(RendererState::getProgramName(Program::Backdrop, false, BlendDraw::kFilteredFeature), "backdrop_filtered");
+
+    // A group that blends with what lies below grades its image in the variant of the program of backdrops.
+    (void)renderGroup({.order = {.layer = 1, .blend = graphics::BlendMode::Type::Overlay}, .filter = makeFilter({{.kind = Filter2D::Kind::Invert, .amount = 1.0F}})});
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A blur and a drop shadow blur the image of the group through images of their own, and the shadow draws once more under the group.
+TEST_F(GroupTest, BlursAGroupAndCastsItsShadowUnderIt) {
+    const Renderer2D::Stats plain = renderGroup({});
+    const Renderer2D::Stats blurred = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}})});
+    const Renderer2D::Stats shadowed = renderGroup({.filter = makeFilter({makeShadow({4.0F, 6.0F}, 0.0F)})});
+    const Renderer2D::Stats both = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})});
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_GT(blurred.passes, plain.passes);
+    EXPECT_GT(blurred.drawCalls, plain.drawCalls);
+
+    // A sharp shadow reads the image of the group as it is, so it adds a draw and no pass.
+    EXPECT_EQ(shadowed.passes, plain.passes);
+    EXPECT_EQ(shadowed.drawCalls, plain.drawCalls + 1U);
+
+    // A blurred shadow blurs apart from the group, over a radius that holds the blur of the group too.
+    EXPECT_GT(both.passes, blurred.passes);
+    EXPECT_GT(both.drawCalls, blurred.drawCalls + 1U);
+}
+
+// A mask cuts the group by a gradient or a picture, through the shape of a mask that the group draws for it.
+TEST_F(GroupTest, MasksAGroupByAGradientOrAPicture) {
+    const Renderer2D::Stats plain = renderGroup({});
+    const Renderer2D::Stats masked = renderGroup({.mask = Renderer2D::GroupMask{.area = {-40.0F, -40.0F, 80.0F, 80.0F}, .gradient = makeFade()}});
+    const Renderer2D::Stats blurred = renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 4.0F}}), .mask = Renderer2D::GroupMask{.area = {-40.0F, -40.0F, 80.0F, 80.0F}, .gradient = makeFade(), .mode = Renderer2D::MaskMode::Outside}});
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    // The shape of the mask renders in a canvas of its own next to the content.
+    EXPECT_EQ(masked.canvases, plain.canvases + 1U);
+
+    // A blurred group cuts its content by the mask before it blurs, so the mask lies inside a group of its own.
+    EXPECT_EQ(blurred.canvases, masked.canvases + 1U);
+
+    std::vector<std::string> errors;
+    // clang-format off
+    test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginWorld(camera);
+        record(errors, [&renderer] { renderer.beginGroup({.mask = Renderer2D::GroupMask{.area = {0.0F, 0.0F, 10.0F, 10.0F}}}); });
+        renderer.beginGroup({.mask = Renderer2D::GroupMask{.area = {0.0F, 0.0F, 10.0F, 10.0F}, .gradient = makeFade()}});
+        record(errors, [&renderer] { renderer.popMask(); });
+        renderer.endGroup();
+    });
+    // clang-format on
+    ASSERT_EQ(errors.size(), 2U);
+    EXPECT_EQ(errors[0], "The mask of a group needs a gradient or an image, and only one of them.");
+    EXPECT_EQ(errors[1], "The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\".");
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A group keeps its images and the images of its blurs, so a frame that draws a blurred, shadowed and masked group again allocates nothing.
+TEST_F(GroupTest, DrawsABlurredGroupEveryFrameWithoutAllocating) {
+    const Renderer2D::GroupOptions options{
+        .opacity = 0.8F,
+        .filter = makeFilter({{.kind = Filter2D::Kind::Saturate, .amount = 0.4F}, {.kind = Filter2D::Kind::Blur, .amount = 8.0F}, makeShadow({0.0F, 6.0F}, 12.0F)}),
+        .mask = Renderer2D::GroupMask{.area = {-60.0F, -60.0F, 120.0F, 120.0F}, .gradient = makeFade()},
+    };
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &options](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginWorld(camera);
+        renderer.drawRect({-80.0F, -80.0F, 160.0F, 160.0F}, math::Color::white());
+        renderer.beginGroup(options);
+        renderer.drawRect({-20.0F, -20.0F, 40.0F, 40.0F}, math::Color(0.9F, 0.3F, 0.1F, 1.0F));
+        renderer.drawCircle({10.0F, 10.0F}, 24.0F, math::Color(0.1F, 0.3F, 0.9F, 1.0F));
+        renderer.endGroup();
+    }));
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    const test::AllocationTracker tracker;
+    fixture.frames(5);
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 TEST_F(GroupTest, DrawsTheSameGroupsEveryFrameWithoutAllocating) {

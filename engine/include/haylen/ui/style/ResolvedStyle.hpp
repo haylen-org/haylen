@@ -5,10 +5,16 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
+#include "haylen/2d/graphics/Glass.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/graphics/BlendMode.hpp"
+#include "haylen/graphics/Gradient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -16,12 +22,20 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/style/Corners.hpp"
+#include "haylen/ui/style/Effects.hpp"
 
 namespace haylen::ui {
 
 // The look of a node and of each of its parts for one set of states and conditions, resolved from every layer of its style into plain values, so painting reads members and never a table. The node comes first and its parts follow in the order its kind names them.
 class ResolvedStyle final {
   public:
+    // The mask of a part with the gradient its colors resolve to, or the path of its picture.
+    struct Mask {
+        std::optional<graphics::Gradient> gradient;
+        std::string image;
+        graphics2d::Renderer2D::MaskMode mode = graphics2d::Renderer2D::MaskMode::Inside;
+    };
+
     struct Part {
         // The box with its background color and gradient, border, corner shapes, shadows and outline, whose corners take their radii from `radius` once the size of the box is known.
         graphics2d::Box2D box;
@@ -51,8 +65,21 @@ class ResolvedStyle final {
         // The transition of each property as a place in the transitions of the style counted from 1, where 0 changes the property at once.
         std::array<std::uint8_t, Transition::kPropertyCount> transitions{};
 
-        // Whether the box paints anything.
+        // The effects that draw the node and every node inside it as one group: the filter folded from its functions, the blend mode and the mask. The clip lies around the group, and the glass of the backdrop draws behind the box.
+        graphics2d::Filter2D filter;
+        graphics::BlendMode::Type blendMode = graphics::BlendMode::Type::Alpha;
+        std::optional<Mask> mask;
+        Effects::Clip clip = Effects::Clip::None;
+        std::optional<graphics2d::Glass> backdrop;
+
+        // Whether the box paints anything, without its backdrop or with it.
+        [[nodiscard]] bool isBoxPainted() const noexcept;
         [[nodiscard]] bool isPainted() const noexcept;
+
+        // Whether the effects of the part draw its subtree as a group whatever its children, which a filter, a blend mode other than plain transparency or a mask does.
+        [[nodiscard]] bool isGrouped() const noexcept {
+            return !filter.isEmpty() || blendMode != graphics::BlendMode::Type::Alpha || mask.has_value();
+        }
     };
 
     ResolvedStyle() : parts(1) {}

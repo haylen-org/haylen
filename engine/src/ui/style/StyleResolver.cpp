@@ -159,6 +159,51 @@ void StyleResolver::flatten(Context& context, const StyleBlock& values, Resolved
     out.tint = values.effects.tint ? toColor(context, *values.effects.tint) : math::Color::white();
     out.translate = values.effects.translate.value_or(math::Vec2{});
     out.scale = values.effects.scale.value_or(math::Vec2{1.0F, 1.0F});
+    writeEffects(context, values.effects, out);
+}
+
+// The functions of a filter fold in their order with the colors of their drop shadows, and a backdrop of filter functions is a glass that shows what lies behind through them alone.
+void StyleResolver::writeEffects(const Context& context, const Effects& effects, ResolvedStyle::Part& out) {
+    out.filter = {};
+    for (const Effects::FilterFunction& entry : effects.filter ? std::span<const Effects::FilterFunction>(*effects.filter) : std::span<const Effects::FilterFunction>()) {
+        graphics2d::Filter2D::Function function = entry.function;
+        if (entry.shadowColor) {
+            function.shadow.color = toColor(context, *entry.shadowColor);
+        }
+
+        out.filter.add(function);
+    }
+
+    out.blendMode = effects.blendMode.value_or(graphics::BlendMode::Type::Alpha);
+    out.clip = effects.clip.value_or(Effects::Clip::None);
+    out.mask.reset();
+    if (effects.mask) {
+        ResolvedStyle::Mask& mask = out.mask.emplace();
+        mask.mode = effects.mask->mode;
+        mask.image = effects.mask->image;
+        if (effects.mask->gradient) {
+            mask.gradient = toGradient(context, *effects.mask->gradient);
+        }
+    }
+
+    out.backdrop.reset();
+    if (!effects.backdrop) {
+        return;
+    }
+
+    const Effects::Backdrop& backdrop = *effects.backdrop;
+    if (backdrop.glass) {
+        graphics2d::Glass& glass = out.backdrop.emplace(*backdrop.glass);
+        glass.tint = backdrop.tint ? toColor(context, *backdrop.tint) : glass.tint;
+        return;
+    }
+
+    graphics2d::Filter2D filter;
+    for (const Effects::FilterFunction& entry : backdrop.filter) {
+        filter.add(entry.function);
+    }
+
+    out.backdrop = graphics2d::Glass{.blur = filter.blur, .colors = filter.colors};
 }
 
 // The color layers blend from the bottom one up, each over the color below it by its alpha, the first one as it is, and the first surface layer splits them. The image of a theme surface frames the box when the theme has one, the top one that it has, the colors under the surface layers fill the box or tint that image, and the colors over them paint over the image and paint nothing without one. The tint of the elevation lays the color `surfaceTint` over the colors under the surface layers by its share, and a gradient layer paints over the color of the box.

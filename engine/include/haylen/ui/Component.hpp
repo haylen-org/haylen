@@ -43,6 +43,7 @@
 #include "haylen/ui/layout/LayoutCache.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/NodeEffect.hpp"
 #include "haylen/ui/paint/PaintLayer.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
@@ -710,6 +711,13 @@ class Component {
     void drawTooltip(Context& context, const math::Rect& bounds);
 
     void renderPainted(Context& context, const math::Rect& bounds);
+
+    // Whether what the node and the nodes inside it draw lies over itself, where an opacity below 1 draws them as one group, since a plain opacity on each draw would show the lower ones through the upper ones.
+    [[nodiscard]] bool drawsOverlapping() const noexcept;
+    [[nodiscard]] math::Rect getPlacedArea() const noexcept;
+
+    // Updates the effects of the node in place for the bounds it draws in, hands them to the backend and returns their place among the effects of the frame.
+    std::size_t pushEffect(Context& context, const math::Rect& bounds, const ResolvedStyle::Part& own, std::optional<float> groupOpacity);
     void noticeStoppedDrawing(Context& context);
     void recordPaint(Context& context);
     [[nodiscard]] math::Rect getPaintArea() const noexcept;
@@ -732,6 +740,9 @@ class Component {
     // The node that holds this one, which is null for the root of a GUI and of a collection cell.
     Component* parent = nullptr;
     math::Rect drawnBounds;
+
+    // The effects of the node, made the first time they draw and kept, so the effects of a node allocate only once.
+    std::shared_ptr<NodeEffect> effect;
 
     // What the layout keeps of the node, the bounds it was arranged in and the baseline of its last measure, and the baseline that its content reports while it measures.
     LayoutCache layoutCache;

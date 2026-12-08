@@ -14,6 +14,7 @@
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
 #include "haylen/2d/graphics/Mesh.hpp"
@@ -31,6 +32,7 @@
 #include "haylen/2d/graphics/Stroke.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/graphics/FrameSource.hpp"
+#include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -69,6 +71,7 @@ struct Layout;
 namespace haylen::graphics2d {
 
 class FrameSubmitter;
+struct CompositeLook;
 struct GroupScope;
 struct RendererState;
 
@@ -115,11 +118,21 @@ class Renderer2D final : public graphics::FrameSource {
         Outside,
     };
 
-    // How a group draws once it ends: the opacity of the whole image and its place among the draws of its canvas. A dither above 0 shows the opacity as a pattern of cells of that size in units of the canvas that show whole or not at all, which stays put on what the canvas shows, instead of blending it.
+    // The mask of a group: the alpha of a gradient laid over the area, or of an image stretched over it, in the coordinates of the transforms pushed when the group begins, where nothing past the area covers. The group shows inside what the mask covers, or outside it.
+    struct GroupMask {
+        math::Rect area{};
+        std::optional<graphics::Gradient> gradient{};
+        graphics::Texture image{};
+        MaskMode mode = MaskMode::Inside;
+    };
+
+    // How a group draws once it ends: the opacity of the whole image, its place among the draws of its canvas, with the blend that mixes it with what lies below, its filter and its mask. A dither above 0 shows the opacity as a pattern of cells of that size in units of the canvas that show whole or not at all, which stays put on what the canvas shows, instead of blending it.
     struct GroupOptions {
         float opacity = 1.0F;
         float dither = 0.0F;
         DrawOrder order{};
+        Filter2D filter{};
+        std::optional<GroupMask> mask{};
     };
 
     // How a mask draws: inside its shape or outside it, its place among the draws of its canvas, and the dither that shows its coverage as whole cells of that size in units of the canvas, such as the soft edge of a shape turned into a pattern of pixels.
@@ -312,7 +325,7 @@ class Renderer2D final : public graphics::FrameSource {
     void pushTint(math::Color tint);
     void popTint();
 
-    // Draws what follows until `endGroup` into an image of the open canvas, which then draws as one with the opacity, the dither and the draw order of the options, so overlapping parts fade together. A group sorts its draws among themselves like a canvas of its own and composites with the blend of its order, unlit and without post-processing of its own, a blend that mixes with what lies below reads a copy of what its canvas drew before it, and a canvas that ends closes the groups and masks it has open.
+    // Draws what follows until `endGroup` into an image of the open canvas, which then draws as one with the opacity, the dither and the draw order of the options, so overlapping parts fade together. A group sorts its draws among themselves like a canvas of its own and composites with the blend of its order, unlit and without post-processing of its own, a blend that mixes with what lies below reads a copy of what its canvas drew before it, and a canvas that ends closes the groups and masks it has open. The colors of its filter grade the image as it composites, at no cost beyond the group, its blur and its drop shadow blur the image through images of half its size and smaller over the pixels its draws cover, so their cost follows that area and not the radius, and its mask cuts what it drew before its filter, so a drop shadow falls under the masked image. Throws `std::invalid_argument` for an opacity outside 0 to 1, a negative dither, or a mask with neither a gradient nor an image or with both.
     void beginGroup(const GroupOptions& options);
     void endGroup();
 
@@ -385,7 +398,12 @@ class Renderer2D final : public graphics::FrameSource {
     // Opens the canvas of a group over the open canvas, and closes it again, moving its draws ahead of those of the canvas it drew over, which then opens again, and returns its image.
     void openGroup(GroupScope scope);
     graphics::Texture closeGroup();
+
+    // Draws the image of a group that ended into the canvas it drew over, under its drop shadow when its filter has one, and draws the mask of a group as the shape of its mask.
     void composite(const GroupScope& scope, const graphics::Texture& image);
+    void addComposite(const GroupScope& scope, const graphics::Texture& image, const DrawOrder& order, bool backdrop, const CompositeLook& look);
+    void drawGroupMask(const GroupMask& mask);
+    [[nodiscard]] static Filter2D::ColorMatrix getShadowMatrix(math::Color color) noexcept;
 
     // Ends every group and mask the open canvas has.
     void closeGroups();

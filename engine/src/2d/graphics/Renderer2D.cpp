@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "2d/graphics/BoxInstance.hpp"
+#include "2d/graphics/CompositeLook.hpp"
 #include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/FrameSubmitter.hpp"
 #include "2d/graphics/PathTessellation.hpp"
@@ -933,7 +934,16 @@ void Renderer2D::openGroup(GroupScope scope) {
     next.options.ambientLight.reset();
     next.options.postProcess.reset();
     scope.target = state->acquireGroupTarget(state->getPassRect(parent).getSize());
-    next.target = state->groupTargets[scope.target];
+    next.target = state->groupTargets[scope.target].image;
+    next.groupTarget = scope.target;
+
+    // The drop shadow falls under the blurred image, so its blur adds to the blur of the group as two Gaussian blurs do.
+    const float pixels = scope.filter.isEmpty() ? 0.0F : state->getPixelsPerUnit();
+    next.blurPixels = scope.filter.blur * pixels;
+    if (scope.filter.dropShadow && scope.filter.dropShadow->blur > 0.0F) {
+        const float shadowBlur = scope.filter.dropShadow->blur;
+        next.shadowPixels = std::sqrt(scope.filter.blur * scope.filter.blur + shadowBlur * shadowBlur) * pixels;
+    }
 
     scope.parent = state->canvases.size() - 1;
     scope.itemStart = state->items.size();
@@ -1005,10 +1015,10 @@ graphics::Texture Renderer2D::closeGroup() {
     state->savedLayerOffsets.resize(scope.layerOffsetStart);
     state->layerOffset = scope.layerOffset;
     state->canvasOpen = true;
-    return state->groupTargets[scope.target].getTexture();
+    return state->groupTargets[scope.target].image.getTexture();
 }
 
-// The image covers the view of the canvas, so its corners follow the view however it turns or stretches, and it draws in the coordinates of the canvas without the transforms and tints its draws took. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
+// The drop shadow of a filter draws under the image, in the blend of plain transparency, and the image draws with its blend.
 void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& image) {
     using Mode = graphics::BlendMode::Type;
     DrawOrder order = scope.order;
@@ -1018,15 +1028,30 @@ void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& ima
         order.blend = Mode::Premultiplied;
     }
 
-    const bool straighten = !backdrop && order.blend != Mode::Premultiplied;
-
     if (!state->accepts(order)) {
         return;
     }
 
+    const Filter2D& filter = scope.filter;
+    if (filter.dropShadow) {
+        const Filter2D::DropShadow& shadow = *filter.dropShadow;
+        const BlendDraw::Source blurred = filter.blur > 0.0F ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
+        const BlendDraw::Source source = shadow.blur > 0.0F ? BlendDraw::Source::Shadow : blurred;
+        DrawOrder under = order;
+        under.blend = Mode::Premultiplied;
+        addComposite(scope, image, under, false, {.colors = filter.colors.then(getShadowMatrix(shadow.color)), .source = source, .offset = shadow.offset});
+    }
+
+    const BlendDraw::Source source = filter.blur > 0.0F ? BlendDraw::Source::Blur : BlendDraw::Source::Image;
+    addComposite(scope, image, order, backdrop, {.colors = filter.colors, .source = source});
+}
+
+// The image covers the view of the canvas, moved by the offset, so its corners follow the view however it turns or stretches, and it draws in the coordinates of the canvas without the transforms and tints its draws took. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
+void Renderer2D::addComposite(const GroupScope& scope, const graphics::Texture& image, const DrawOrder& order, bool backdrop, const CompositeLook& look) {
+    const bool straighten = !backdrop && order.blend != graphics::BlendMode::Type::Premultiplied;
     const Canvas& canvas = state->getCanvas();
     const math::Transform2D inverse = canvas.view.getInverse();
-    const math::Vec2 origin = inverse.apply(math::Vec2{});
+    const math::Vec2 origin = inverse.apply(math::Vec2{}) + look.offset;
     const math::Vec2 rows = inverse.applyVector({canvas.viewSize.x, 0.0F});
     const math::Vec2 columns = inverse.applyVector({0.0F, canvas.viewSize.y});
     const bool masked = scope.shape.isValid();
@@ -1040,9 +1065,16 @@ void Renderer2D::composite(const GroupScope& scope, const graphics::Texture& ima
     item.tint = math::Color::white();
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
-    FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten});
+    item.features = look.colors.isIdentity() ? 0 : BlendDraw::kFilteredFeature;
+    FrameStorage::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .group = scope.target});
 }
 
+// The shadow keeps the coverage of the image in its own color.
+Filter2D::ColorMatrix Renderer2D::getShadowMatrix(math::Color color) noexcept {
+    return {{0.0F, 0.0F, 0.0F, 0.0F, color.r, 0.0F, 0.0F, 0.0F, 0.0F, color.g, 0.0F, 0.0F, 0.0F, 0.0F, color.b, 0.0F, 0.0F, 0.0F, color.a, 0.0F}};
+}
+
+// A group with a mask draws the mask first as the shape of a mask that belongs to the group, inside a group of its own when its blur or its drop shadow must fall under the masked image, and otherwise as the one scope of the group.
 void Renderer2D::beginGroup(const GroupOptions& options) {
     if (!(options.opacity >= 0.0F && options.opacity <= 1.0F)) {
         throw std::invalid_argument("A group needs an opacity from 0 to 1.");
@@ -1052,11 +1084,73 @@ void Renderer2D::beginGroup(const GroupOptions& options) {
         throw std::invalid_argument("A group needs a dither of zero or more.");
     }
 
-    openGroup({.stage = GroupScope::Stage::Group, .opacity = options.opacity, .dither = options.dither, .order = options.order});
+    if (options.mask && options.mask->gradient.has_value() == options.mask->image.isValid()) {
+        throw std::invalid_argument("The mask of a group needs a gradient or an image, and only one of them.");
+    }
+
+    const GroupScope group{.stage = GroupScope::Stage::Group, .opacity = options.opacity, .dither = options.dither, .order = options.order, .filter = options.filter};
+    if (!options.mask) {
+        openGroup(group);
+        return;
+    }
+
+    const bool outside = options.mask->mode == MaskMode::Outside;
+    if (options.filter.blur > 0.0F || options.filter.dropShadow) {
+        openGroup(group);
+        openGroup({.stage = GroupScope::Stage::MaskShape, .outside = outside, .groupMask = true, .innerMask = true});
+    } else {
+        GroupScope masked = group;
+        masked.stage = GroupScope::Stage::MaskShape;
+        masked.outside = outside;
+        masked.groupMask = true;
+        openGroup(masked);
+    }
+
+    drawGroupMask(*options.mask);
+    endMaskShape();
 }
 
+// The mask covers by its alpha alone, whatever the tint of the draws around it, and an image stretches over the area without the fade of the edges of a mesh, so its edges stay where its pixels end.
+void Renderer2D::drawGroupMask(const GroupMask& mask) {
+    static constexpr std::array<std::uint32_t, 6> kIndices{0, 1, 2, 0, 2, 3};
+    const math::Color tint = state->tint;
+    state->tint = math::Color::white();
+    if (mask.gradient) {
+        Box2D& box = state->maskBox;
+        box.background.color = math::Color::transparent();
+        box.background.gradient = *mask.gradient;
+        drawBox(mask.area, box);
+    } else {
+        const math::Vec2 min = mask.area.getMin();
+        const math::Vec2 max = mask.area.getMax();
+        const std::array<MeshVertex, 4> vertices{{
+            {.position = min, .uv = {0.0F, 0.0F}, .color = math::Color::white()},
+            {.position = {max.x, min.y}, .uv = {1.0F, 0.0F}, .color = math::Color::white()},
+            {.position = max, .uv = {1.0F, 1.0F}, .color = math::Color::white()},
+            {.position = {min.x, max.y}, .uv = {0.0F, 1.0F}, .color = math::Color::white()},
+        }};
+        drawMesh(mask.image, vertices, kIndices, {}, false);
+    }
+
+    state->tint = tint;
+}
+
+// The mask of a group closes first, and the group around it after it when the mask has one.
 void Renderer2D::endGroup() {
-    if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::Group) {
+    if (state->groups.empty()) {
+        throw std::logic_error("The \"endGroup\" call has no matching \"beginGroup\".");
+    }
+
+    const GroupScope& open = state->groups.back();
+    if (open.stage == GroupScope::Stage::MaskContent && open.groupMask) {
+        const GroupScope mask = open;
+        const graphics::Texture image = closeGroup();
+        state->groups.pop_back();
+        composite(mask, image);
+        if (!mask.innerMask) {
+            return;
+        }
+    } else if (open.stage != GroupScope::Stage::Group) {
         throw std::logic_error("The \"endGroup\" call has no matching \"beginGroup\".");
     }
 
@@ -1087,7 +1181,7 @@ void Renderer2D::endMaskShape() {
 }
 
 void Renderer2D::popMask() {
-    if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::MaskContent) {
+    if (state->groups.empty() || state->groups.back().stage != GroupScope::Stage::MaskContent || state->groups.back().groupMask) {
         throw std::logic_error("The \"popMask\" call has no matching \"pushMask\" whose shape ended with \"endMaskShape\".");
     }
 
@@ -1107,7 +1201,11 @@ void Renderer2D::closeGroups() {
             endMaskShape();
             break;
         case GroupScope::Stage::MaskContent:
-            popMask();
+            if (state->groups.back().groupMask) {
+                endGroup();
+            } else {
+                popMask();
+            }
             break;
         }
     }
