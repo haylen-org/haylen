@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "2d/graphics/BlendDraw.hpp"
+#include "2d/graphics/BoxInstance.hpp"
 #include "2d/graphics/Canvas.hpp"
 #include "2d/graphics/Command.hpp"
 #include "2d/graphics/DrawItem.hpp"
@@ -20,6 +21,7 @@
 #include "2d/graphics/GlassTargets.hpp"
 #include "2d/graphics/GpuInstance.hpp"
 #include "2d/graphics/GpuVertex.hpp"
+#include "2d/graphics/GradientRamps.hpp"
 #include "2d/graphics/GroupScope.hpp"
 #include "2d/graphics/LightDraw.hpp"
 #include "2d/graphics/LightInstance.hpp"
@@ -36,6 +38,7 @@
 #include "2d/graphics/TextPainter.hpp"
 #include "2d/graphics/VectorAtlas.hpp"
 #include "2d/lighting/ShadowMap.hpp"
+#include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/ImageBlend.hpp"
@@ -74,7 +77,7 @@ struct RendererState {
     static constexpr std::size_t kParallelGrain = 4096;
     static constexpr int kLightTextureSize = 128;
     static constexpr int kMetaballTextureSize = 64;
-    static constexpr std::size_t kProgramCount = 21;
+    static constexpr std::size_t kProgramCount = 23;
 
     // The bind slots of the programs of the renderer, which their sources declare with `layout(binding = ...)` and `getProgram` checks against the reflection of their packages. Every program reads its view projection from the vertex block slot, its fade and the form of its texture from the draw block slot and the lighting of lit passes from the lit block slot, which the shader library reserves.
     static constexpr int kVertexBlock = 0;
@@ -236,6 +239,9 @@ struct RendererState {
 
     VectorAtlas vectors;
 
+    // The ramps of the gradients that boxes draw.
+    GradientRamps ramps;
+
     StrokeBuilder strokes;
     PolygonMesh polygons;
     MeshFringe meshFringe;
@@ -258,7 +264,7 @@ struct RendererState {
     bool canvasOpen = false;
     Renderer2D::Stats stats{};
 
-    RendererState(graphics::Device& graphicsDevice, core::JobSystem& jobSystem, graphics::FrameComposer& frameComposer, graphics::FrameSource& renderer) : device(graphicsDevice), jobs(jobSystem), composer(frameComposer), frameSource(renderer), white(graphicsDevice.getWhiteTexture()), vectors(graphicsDevice, jobSystem), painter(white, vectors) {}
+    RendererState(graphics::Device& graphicsDevice, core::JobSystem& jobSystem, graphics::FrameComposer& frameComposer, graphics::FrameSource& renderer) : device(graphicsDevice), jobs(jobSystem), composer(frameComposer), frameSource(renderer), white(graphicsDevice.getWhiteTexture()), vectors(graphicsDevice, jobSystem), ramps(graphicsDevice), painter(white, vectors) {}
 
     [[nodiscard]] gpu::Device& getGpu() noexcept {
         return device.getGpu();
@@ -320,10 +326,13 @@ struct RendererState {
     // Scales the coverage of the instances or vertices a distortion draw recorded by its distortion, so their alpha adds up in the distortion map.
     static void scaleCoverage(std::span<GpuInstance> data, Program program, float distortion) noexcept;
     static void scaleCoverage(std::span<GpuVertex> data, float distortion) noexcept;
-    void addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY);
+    void addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features = 0);
 
     // Records a shape whose quad reaches a pixel of the destination past its edge, where the edge fades out, and half its softness further. A shape stands on the lowest point of its turned rectangle.
     void addShape(const Shape& shape, const DrawOrder& order);
+
+    // Records a box: its outer shadows from the last one up, its body, its inner shadows from the last one up and its outline, each with the shape program where it can and otherwise with the variant of the box program of its features. Every part stands on the bottom of the body.
+    void addBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order);
 
     // Records a glass of the shape, which stands where the shape would and reads the corners of the shape moved out by the reach of its quad and of its refraction.
     void addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order);
@@ -344,7 +353,10 @@ struct RendererState {
     [[nodiscard]] static gpu::Device::Blend blendState(graphics::BlendMode::Type mode) noexcept;
 
     // Returns the pipeline of a program, blend mode and pass target, creating it on first use. The light program takes the blend of the light instead.
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0);
+
+    // Returns the name in its package of the program, its version for lit canvases and its variant of the features.
+    [[nodiscard]] static std::string_view getProgramName(Program program, bool lit, std::uint8_t features);
 
     // Returns the pipeline of a material for the program it replaces, which lives with the material's shader, and the program with its bind slots.
     [[nodiscard]] gpu::Device::Pipeline getMaterialPipeline(MaterialResource& material, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout);
@@ -372,11 +384,11 @@ struct RendererState {
         gpu::Device::VertexFormat format = gpu::Device::VertexFormat::Float;
     };
 
-    // The vertex buffers, inputs and primitive of the programs that share a layout.
+    // The vertex buffers, inputs and primitive of the programs that share a layout, whose inputs come in groups, since the variants of the box program read the inputs of their features.
     struct Layout {
         std::array<gpu::Device::VertexBufferLayout, gpu::Device::kMaxVertexBuffers> buffers{};
         std::size_t bufferCount = 0;
-        std::span<const Input> inputs;
+        std::array<std::span<const Input>, 5> inputs{};
         gpu::Device::Primitive primitive = gpu::Device::Primitive::TriangleStrip;
         gpu::Device::IndexType indexType = gpu::Device::IndexType::None;
     };
@@ -387,7 +399,7 @@ struct RendererState {
         std::size_t count = 1;
     };
 
-    static const std::array<std::span<const std::uint8_t> (*)(), 13> kPackages;
+    static const std::array<std::span<const std::uint8_t> (*)(), 14> kPackages;
     static const std::array<ProgramSource, kProgramCount> kPrograms;
     static const std::array<Input, 9> kSpriteInputs;
     static const std::array<Input, 11> kBatchInputs;
@@ -398,9 +410,20 @@ struct RendererState {
     static const std::array<Input, 10> kLightInputs;
     static const std::array<Input, 3> kMeshInputs;
     static const std::array<Input, 1> kQuadInputs;
+    static const std::array<Input, 7> kBoxInputs;
+    static const std::array<Input, 1> kBoxBorderInputs;
+    static const std::array<Input, 4> kBoxSideInputs;
+    static const std::array<Input, 1> kBoxShapeInputs;
+    static const std::array<Input, 1> kBoxDashInputs;
+    static const std::array<Input, 3> kBoxGradientInputs;
+    static const std::array<Input, 7> kBoxShadowInputs;
 
-    [[nodiscard]] const graphics::Shader::Program& getProgram(Program program, bool lit);
-    [[nodiscard]] static std::uint64_t pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) noexcept;
+    // The variants of the box program by their features, the second half lit, and those of the shadow program by whether their corners take a shape, the second half lit.
+    static const std::array<std::string_view, 32> kBoxVariants;
+    static const std::array<std::string_view, 4> kBoxShadowVariants;
+
+    [[nodiscard]] const graphics::Shader::Program& getProgram(Program program, bool lit, std::uint8_t features);
+    [[nodiscard]] static std::uint64_t pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0) noexcept;
     [[nodiscard]] static gpu::Device::Blend lightBlend(std::uint8_t blend) noexcept;
     [[nodiscard]] static std::size_t materialVariant(Program program, PassTarget2D target);
 
@@ -413,12 +436,17 @@ struct RendererState {
     // Returns the index of the shade of a draw, reusing the last shade when the draw shades the same way.
     [[nodiscard]] std::uint32_t getShade(Program program, const DrawOrder& order, std::span<const graphics::Texture> textures);
     [[nodiscard]] std::uint32_t pushShade(Shade shade, const Material& material);
-    [[nodiscard]] static Layout describeLayout(Program program);
+    [[nodiscard]] static Layout describeLayout(Program program, std::uint8_t features);
+    [[nodiscard]] static Layout describeBoxLayout(Program program, std::uint8_t features);
+
+    // Records one part of a box and one shadow of a box.
+    void addBoxPart(const BoxInstance::Part& part, float margin, const DrawOrder& order, float standingY);
+    void addBoxShadow(const BoxInstance::Part& part, const Box2D::Shadow& shadow, float margin, const DrawOrder& order, float standingY);
     [[nodiscard]] static std::span<const Input> getPairedInputs(Program program) noexcept;
     [[nodiscard]] Targets describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const;
 
     // Makes a pipeline of a program of a package with the layout of a program of the renderer and the colors of a pass target.
-    [[nodiscard]] gpu::Device::Pipeline makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::string_view label);
+    [[nodiscard]] gpu::Device::Pipeline makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::string_view label, std::uint8_t features = 0);
 };
 
 } // namespace haylen::graphics2d

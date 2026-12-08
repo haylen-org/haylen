@@ -23,6 +23,7 @@
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Material.hpp"
@@ -39,6 +40,7 @@
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -742,6 +744,191 @@ TEST_P(GpuRenderer2DTest, PlacesTintsAndClipsDraws) {
         renderer.drawText(*layout, {0.0F, 0.0F}, style);
         renderer.popTint();
         renderer.popTransform();
+    });
+    // clang-format on
+}
+
+// Boxes whose corners take a horizontal and a vertical radius of their own, which the box program fades over one pixel along the whole curve, and a corner whose radius reaches past half a side next to one without a radius.
+TEST_P(GpuRenderer2DTest, DrawsBoxesWithEllipticalCorners) {
+    // clang-format off
+    expectScene("box-corners", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        graphics2d::Box2D wide;
+        wide.background.color = math::Color::fromHex(0xE8A33DFFU);
+        for (graphics2d::Box2D::Corner& corner : wide.corners) {
+            corner.radius = {24.0F, 10.0F};
+        }
+        renderer.drawBox({8.0F, 8.0F, 52.0F, 40.0F}, wide);
+
+        graphics2d::Box2D tall = wide;
+        tall.background.color = math::Color::fromHex(0x4FA3E0FFU);
+        tall.setBorder(3.0F, math::Color::fromHex(0xF2F2F2FFU));
+        for (graphics2d::Box2D::Corner& corner : tall.corners) {
+            corner.radius = {10.0F, 22.0F};
+        }
+        renderer.drawBox({68.0F, 8.0F, 52.0F, 52.0F}, tall);
+
+        graphics2d::Box2D leaf;
+        leaf.background.color = math::Color::fromHex(0x7BC67BFFU);
+        leaf.corners[0].radius = {56.0F, 40.0F};
+        leaf.corners[2].radius = {30.0F, 20.0F};
+        renderer.drawBox({8.0F, 68.0F, 56.0F, 52.0F}, leaf);
+
+        graphics2d::Box2D tab;
+        tab.background.color = math::Color::fromHex(0xB07CC6FFU);
+        tab.corners[0].radius = {16.0F, 16.0F};
+        tab.corners[1].radius = {16.0F, 16.0F};
+        renderer.drawBox({72.0F, 76.0F, 48.0F, 44.0F}, tab);
+    });
+    // clang-format on
+}
+
+// Borders with a width and a color for each side, whose colors meet along the line from the outer corner to the inner one, inside, across and outside the rectangle of the box.
+TEST_P(GpuRenderer2DTest, DrawsBoxesWithAColorForEachSide) {
+    // clang-format off
+    expectScene("box-sides", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        graphics2d::Box2D box;
+        box.background.color = math::Color::fromHex(0x2E4A62FFU);
+        box.border.sides = {{
+            {.width = 6.0F, .color = math::Color::fromHex(0xD9534FFFU)},
+            {.width = 3.0F, .color = math::Color::fromHex(0x5BC0BEFFU)},
+            {.width = 10.0F, .color = math::Color::fromHex(0xF5D547FFU)},
+            {.width = 1.0F, .color = math::Color::fromHex(0x7BC67BFFU)},
+        }};
+        box.setRadius(12.0F);
+        renderer.drawBox({10.0F, 10.0F, 50.0F, 50.0F}, box);
+
+        box.border.align = graphics2d::Box2D::BorderAlign::Center;
+        renderer.drawBox({74.0F, 14.0F, 42.0F, 42.0F}, box);
+
+        box.border.align = graphics2d::Box2D::BorderAlign::Outside;
+        box.setRadius(0.0F);
+        renderer.drawBox({16.0F, 80.0F, 36.0F, 30.0F}, box);
+
+        graphics2d::Box2D underline;
+        underline.background.color = math::Color::fromHex(0xF2F2F2FFU);
+        underline.border.sides[2] = {.width = 4.0F, .color = math::Color::fromHex(0xE8A33DFFU)};
+        renderer.drawBox({72.0F, 84.0F, 48.0F, 24.0F}, underline);
+    });
+    // clang-format on
+}
+
+// Dashed and dotted borders, which fit a whole number of dashes or dots on every side, with gaps that show the background, and a dashed outline at its offset.
+TEST_P(GpuRenderer2DTest, DrawsBoxesWithDashedAndDottedBorders) {
+    // clang-format off
+    expectScene("box-dashes", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        graphics2d::Box2D dashed;
+        dashed.background.color = math::Color::fromHex(0x2E4A62FFU);
+        dashed.setBorder(3.0F, math::Color::fromHex(0xF2F2F2FFU));
+        dashed.border.style = graphics2d::Box2D::BorderStyle::Dashed;
+        renderer.drawBox({8.0F, 8.0F, 52.0F, 40.0F}, dashed);
+
+        graphics2d::Box2D dotted = dashed;
+        dotted.border.style = graphics2d::Box2D::BorderStyle::Dotted;
+        dotted.setBorder(5.0F, math::Color::fromHex(0xF5D547FFU));
+        dotted.setRadius(14.0F);
+        renderer.drawBox({68.0F, 8.0F, 52.0F, 52.0F}, dotted);
+
+        graphics2d::Box2D focused;
+        focused.background.color = math::Color::fromHex(0x4FA3E0FFU);
+        focused.setRadius(8.0F);
+        focused.outline = {.width = 2.0F, .color = math::Color::fromHex(0xF2F2F2FFU), .style = graphics2d::Box2D::BorderStyle::Dashed, .offset = 3.0F, .dash = 4.0F, .gap = 3.0F};
+        renderer.drawBox({18.0F, 72.0F, 92.0F, 40.0F}, focused);
+    });
+    // clang-format on
+}
+
+// Each shape of corner: round, cut, superellipses of two exponents and continuous, with a border that follows the shape.
+TEST_P(GpuRenderer2DTest, DrawsBoxesWithEveryCornerShape) {
+    // clang-format off
+    expectScene("box-shapes", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        const std::array<std::pair<graphics2d::Box2D::CornerShape, float>, 5> shapes{{
+            {graphics2d::Box2D::CornerShape::Round, 2.0F},
+            {graphics2d::Box2D::CornerShape::Cut, 2.0F},
+            {graphics2d::Box2D::CornerShape::Superellipse, 4.0F},
+            {graphics2d::Box2D::CornerShape::Superellipse, 8.0F},
+            {graphics2d::Box2D::CornerShape::Continuous, 2.0F},
+        }};
+        for (std::size_t index = 0; index < shapes.size(); ++index) {
+            graphics2d::Box2D box;
+            box.background.color = math::Color::fromHex(0x4FA3E0FFU);
+            box.setBorder(3.0F, math::Color::fromHex(0xF2F2F2FFU));
+            for (graphics2d::Box2D::Corner& corner : box.corners) {
+                corner = {.radius = {16.0F, 16.0F}, .shape = shapes[index].first, .exponent = shapes[index].second};
+            }
+            const auto column = static_cast<float>(index % 3);
+            const auto row = static_cast<float>(index / 3);
+            renderer.drawBox({4.0F + column * 42.0F, 8.0F + row * 60.0F, 36.0F, 52.0F}, box);
+        }
+    });
+    // clang-format on
+}
+
+// Linear, radial and conic gradients over the background and a gradient over the border, from the ramps that the renderer keeps.
+TEST_P(GpuRenderer2DTest, DrawsBoxesWithGradients) {
+    // clang-format off
+    expectScene("box-gradients", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        const std::array<math::Color, 3> colors{math::Color::fromHex(0xD9534FFFU), math::Color::fromHex(0xF5D547FFU), math::Color::fromHex(0x4FA3E0FFU)};
+
+        graphics2d::Box2D linear;
+        linear.background.gradient = graphics::Gradient::fromColors(colors);
+        linear.background.gradient->setAngle(0.5F);
+        linear.setRadius(10.0F);
+        renderer.drawBox({8.0F, 8.0F, 52.0F, 52.0F}, linear);
+
+        graphics2d::Box2D radial;
+        radial.background.gradient = graphics::Gradient::fromColors(colors, graphics::Gradient::Kind::Radial);
+        radial.setRadius(26.0F);
+        renderer.drawBox({68.0F, 8.0F, 52.0F, 52.0F}, radial);
+
+        graphics2d::Box2D conic;
+        conic.background.gradient = graphics::Gradient::fromColors(colors, graphics::Gradient::Kind::Conic);
+        renderer.drawBox({8.0F, 68.0F, 52.0F, 52.0F}, conic);
+
+        graphics2d::Box2D bordered;
+        bordered.background.color = math::Color::fromHex(0x2E4A62FFU);
+        bordered.setBorder(6.0F, math::Color::white());
+        bordered.border.gradient = graphics::Gradient::fromColors(colors);
+        bordered.setRadius(14.0F);
+        renderer.drawBox({68.0F, 68.0F, 52.0F, 52.0F}, bordered);
+    });
+    // clang-format on
+}
+
+// Outer shadows that blur, move and spread below their boxes, inner shadows inside the border, and the shadow of a box with cut corners, each an analytic blur of one quad.
+TEST_P(GpuRenderer2DTest, DrawsBoxesWithOuterAndInnerShadows) {
+    // clang-format off
+    expectScene("box-shadows", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xE6E9EDFFU)});
+        graphics2d::Box2D card;
+        card.background.color = math::Color::white();
+        card.setRadius(10.0F);
+        card.shadows = {{.offset = {0.0F, 4.0F}, .blur = 12.0F, .color = math::Color::fromHex(0x00000060U)}, {.offset = {0.0F, 1.0F}, .blur = 2.0F, .color = math::Color::fromHex(0x00000040U)}};
+        renderer.drawBox({14.0F, 14.0F, 40.0F, 36.0F}, card);
+
+        graphics2d::Box2D spread;
+        spread.background.color = math::Color::fromHex(0x4FA3E0FFU);
+        spread.shadows = {{.offset = {6.0F, 6.0F}, .blur = 0.0F, .spread = 2.0F, .color = math::Color::fromHex(0x1B2A3AFFU)}};
+        renderer.drawBox({72.0F, 14.0F, 38.0F, 34.0F}, spread);
+
+        graphics2d::Box2D well;
+        well.background.color = math::Color::fromHex(0xF2F2F2FFU);
+        well.setRadius(12.0F);
+        well.setBorder(2.0F, math::Color::fromHex(0x8899AAFFU));
+        well.shadows = {{.offset = {0.0F, 3.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x00000080U), .inset = true}};
+        renderer.drawBox({12.0F, 70.0F, 46.0F, 46.0F}, well);
+
+        graphics2d::Box2D cut;
+        cut.background.color = math::Color::fromHex(0xE8A33DFFU);
+        for (graphics2d::Box2D::Corner& corner : cut.corners) {
+            corner = {.radius = {10.0F, 10.0F}, .shape = graphics2d::Box2D::CornerShape::Cut};
+        }
+        cut.shadows = {{.offset = {0.0F, 4.0F}, .blur = 10.0F, .spread = -1.0F, .color = math::Color::fromHex(0x00000070U)}};
+        renderer.drawBox({72.0F, 70.0F, 40.0F, 40.0F}, cut);
     });
     // clang-format on
 }

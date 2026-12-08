@@ -91,12 +91,15 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/animation/SpriteAtlas.cpp
   src/2d/animation/StateGraph.cpp
   src/2d/animation/StateGraphPlayer.cpp
+  src/2d/graphics/Box2D.cpp
+  src/2d/graphics/BoxInstance.cpp
   src/2d/graphics/Camera.cpp
   src/2d/graphics/CameraRig.cpp
   src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DrawItem.cpp
   src/2d/graphics/FrameSubmitter.cpp
   src/2d/graphics/GpuInstance.cpp
+  src/2d/graphics/GradientRamps.cpp
   src/2d/graphics/LightInstance.cpp
   src/2d/graphics/Material.cpp
   src/2d/graphics/MaterialResource.cpp
@@ -1012,6 +1015,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/sprite.glsl" SYMBOL ge
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/text.glsl" SYMBOL getTextShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/mesh.glsl" SYMBOL getMeshShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/shape.glsl" SYMBOL getShapeShader)
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/box.glsl" SYMBOL getBoxShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/blend.glsl" SYMBOL getBlendShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/backdrop.glsl" SYMBOL getBackdropShader)
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/glass.glsl" SYMBOL getGlassShader)

@@ -78,6 +78,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawRing(x, y, radius, thickness, color, order)`](#graphics2ddrawringx-y-radius-thickness-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawArc(x, y, radius, thickness, startAngle, endAngle, color, order)`](#graphics2ddrawarcx-y-radius-thickness-startangle-endangle-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawShape(rect, options)`](#graphics2ddrawshaperect-options) | Nothing | [Shapes and lines](#shapes-and-lines) |
+| [`graphics2d.drawBox(rect, options)`](#graphics2ddrawboxrect-options) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawGlass(rect, options)`](#graphics2ddrawglassrect-options) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawPolygon(points, color, order)`](#graphics2ddrawpolygonpoints-color-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
 | [`graphics2d.drawPolyline(points, thickness, color, closed, order)`](#graphics2ddrawpolylinepoints-thickness-color-closed-order) | Nothing | [Shapes and lines](#shapes-and-lines) |
@@ -2420,7 +2421,7 @@ scene.push({
 
 ## Shapes and lines
 
-Rectangles and lines draw with the white texture and keep hard edges. Circles, ellipses, points, rings, arcs and shapes draw as one quad each, whose edge the shader covers exactly. So the edge fades over one pixel of the screen or of the render target at any radius, zoom and density. Polygons and strokes fade their edges over a fringe one pixel wide. The [rendering guide](../2d/graphics.md#shapes-and-smooth-edges) explains how. Every function here takes an optional [draw order](#draw-order).
+Rectangles and lines draw with the white texture and keep hard edges. Circles, ellipses, points, rings, arcs, shapes and boxes draw as one quad each, whose edge the shader covers exactly. So the edge fades over one pixel of the screen or of the render target at any radius, zoom and density. Polygons and strokes fade their edges over a fringe one pixel wide. The [rendering guide](../2d/graphics.md#shapes-and-smooth-edges) explains how. Every function here takes an optional [draw order](#draw-order).
 
 ### graphics2d.drawRect(rect, color, order)
 
@@ -2613,6 +2614,111 @@ scene.push({
         graphics2d.drawShape({600, 200, 120, 120}, {radius = 60, startAngle = -math.pi / 2, sweep = math.pi * 1.5, color = '#FF6FDCA0'})
         graphics2d.drawShape({600, 360, 160, 100}, {kind = 'ellipse', rotation = 0.3, color = '#00000000', borderWidth = 4, borderColor = '#FFF2B23A'})
         graphics2d.drawShape({800, 200, 96, 96}, {kind = 'ellipse', texture = portrait, borderWidth = 3, borderColor = '#FFFFFFFF'})
+    end,
+})
+```
+
+### graphics2d.drawBox(rect, options)
+
+Draws a box of an interface over `rect`, such as a card, a button, a chip or a panel: a background, a border with a width and a color for each side, corners with two radii and a shape each, outer and inner shadows and an outline. The [rendering guide](../2d/graphics.md#boxes) explains how a box draws and what each feature costs. The argument `options` is optional and also takes the keys of the [draw order](#draw-order) but `material` and `distortion`:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `background` | Color or table | `'#00000000'` | The fill inside the border, a color or a [gradient](graphics.md#gradients) table laid over `rect`. |
+| `border` | table | none | The border, with the keys of the next table. |
+| `radius` | number or table | `0` | One radius for both axes of every corner, a pair `{x, y}` of a horizontal and a vertical radius for every corner, or four corners from the top-left one clockwise, each a radius or a pair. Radii that do not fit a side shrink together, and a corner without a radius on one axis is sharp. |
+| `cornerShape` | string, number or table | `'round'` | The shape of every corner, or a list of four from the top-left corner clockwise. The shape `'round'` follows an ellipse, `'cut'` a straight line, `'superellipse'` the curve of exponent 4 and `'continuous'` a smooth curve that starts a little further along the sides. A number is the exponent of a superellipse from 1 to 32, where 2 is round and a larger one squarer. |
+| `shadows` | list | none | The shadows from the one on top, each a table with the keys of the shadow table below. |
+| `outline` | table | none | A line around the box outside the border, with the keys of the outline table below. |
+
+The table `border` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | number | `0` | The width of every side. |
+| `color` | Color or table | `'#FF000000'` | The color of every side, or a [gradient](graphics.md#gradients) table laid over `rect` that paints the whole border. |
+| `style` | string | `'solid'` | The style `'solid'`, `'dashed'` or `'dotted'`. Dashes and dots fit a whole number of times on every side, and their gaps show the background. |
+| `align` | string | `'inside'` | Where the border lies: `'inside'` the rectangle, `'center'` across its edge or `'outside'` it. A border across or outside the edge grows the box and its round corners by as much. |
+| `dash` | number | `0` | The length of a dash, 3 times the widest side when it is 0. |
+| `gap` | number | `0` | The length of a gap, 2 times the widest side for dashes and the widest side for dots when it is 0. |
+| `top`, `right`, `bottom`, `left` | number or table | none | One side with its own width, or a table with its `width` and `color`, which take the place of the ones of the border. |
+
+Each table of `shadows` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | number | `0` | The offset of the shadow. |
+| `blur` | number | `0` | The blur, a Gaussian whose deviation is half of it. A blur of 0 still fades over one pixel. |
+| `spread` | number | `0` | Grows an outer shadow on every side, or moves an inner one further in. A negative spread does the opposite. |
+| `color` | Color | `'#FF000000'` | The color of the shadow. |
+| `inset` | boolean | `false` | Draws the shadow inside the border over the background, as a pressed field shows, instead of under the box. |
+
+The table `outline` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | number | `0` | The width of the outline. |
+| `color` | Color | `'#FF000000'` | The color of the outline. |
+| `style` | string | `'solid'` | The style `'solid'`, `'dashed'` or `'dotted'`. |
+| `offset` | number | `0` | The room between the outer edge of the box and the outline, which follows the corners of the box. |
+| `dash` | number | `0` | The length of a dash, 3 times the width when it is 0. |
+| `gap` | number | `0` | The length of a gap, 2 times the width for dashes and the width for dots when it is 0. |
+
+A box that only rounds its corners alike and draws one solid border draws as a [shape](#graphics2ddrawshaperect-options) and merges with the shapes around it. Any other box and each of its shadows is one quad, and a box without a positive width and height draws nothing. The colors of a gradient come from a ramp of 256 colors, so two stops at one offset blend over one 255th of the gradient. A frame draws at most 128 different gradients on boxes. Boxes with gradients read their tables in every draw, which allocates, while a box without a gradient whose tables the app keeps draws every frame without allocating.
+
+These errors come from a wrong box:
+
+| Error | Cause |
+| --- | --- |
+| `A box needs corner radii of zero or more.` | A radius is negative or not finite. |
+| `A superellipse corner of a box needs an exponent from 1 to 32.` | The exponent of a corner is out of range. |
+| `A box needs border widths, a dash and a gap of zero or more.` | A width, the dash or the gap of the border is negative or not finite. |
+| `A shadow of a box needs a blur of zero or more and a finite offset and spread.` | The blur is negative, or a value of a shadow is not finite. |
+| `The outline of a box needs a width, a dash and a gap of zero or more and a finite offset.` | A value of the outline is negative or not finite. |
+| `The option "border" of a box takes a table, such as {width = 2, color = '#FF202020'}.` | The border is not a table. |
+| `The side "<side>" of the border of a box takes a width or a table, such as {width = 2, color = '#FFFF0000'}.` | A side is neither a number nor a table. |
+| `The option "radius" of a box takes one radius for every corner, a pair {x, y} for every corner or four corners from the top-left one clockwise, each a radius or a pair.` | The radius is a table of another length. |
+| `A corner of the option "radius" of a box takes a radius or a pair {x, y} of a horizontal and a vertical radius.` | A corner of the list is neither a number nor a pair. |
+| `The option "cornerShape" of a box takes one shape for every corner or four from the top-left one clockwise.` | The list of shapes has another length. |
+| `The option "shadows" of a box takes a list of shadows, such as {{y = 4, blur = 12, color = '#40000000'}}.` | The shadows are not a table. |
+| `The option "outline" of a box takes a table, such as {width = 2, color = '#FF3080FF', offset = 2}.` | The outline is not a table. |
+| `A box draws no distortion. Draw a shape with the distortion instead.` | The draw order has a `distortion`. |
+| `A box draws with the programs of the renderer and takes no material. Draw a shape with the material instead.` | The draw order has a `material`. |
+| `The boxes of one frame draw more than 128 different gradients, which is the most a frame draws. Share gradients between boxes or draw fewer of them.` | The frame drew too many different gradients on boxes. |
+| `Unknown option "<key>".` | A table has another key. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local button = {
+    background = {kind = 'linear', colors = {'#FF4FA3E0', '#FF2A9D8F'}, angle = math.pi / 2},
+    radius = 22,
+    cornerShape = 'continuous',
+    shadows = {{y = 6, blur = 16, color = '#50000000'}},
+    outline = {width = 2, color = '#FF8FB0FF', offset = 3},
+}
+
+local field = {
+    background = '#FFF4F6FA',
+    radius = 10,
+    border = {width = 1, color = '#FFB0BAC8', bottom = {width = 2, color = '#FF457B9D'}},
+    shadows = {{y = 2, blur = 6, color = '#30000000', inset = true}},
+}
+
+local ticket = {
+    background = '#FFFFF1D6',
+    radius = {{28, 14}, 0, {28, 14}, 0},
+    cornerShape = {'round', 'cut', 'round', 'cut'},
+    border = {width = 3, color = '#FFE76F51', style = 'dashed', align = 'center'},
+}
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawBox({100, 100, 240, 64}, button)
+        graphics2d.drawBox({100, 200, 320, 56}, field)
+        graphics2d.drawBox({100, 300, 280, 140}, ticket)
     end,
 })
 ```

@@ -8,6 +8,7 @@ set(HAYLEN_TEST_SOURCES
   2d/animation/Animation2DTests.cpp
   2d/animation/SkeletonTests.cpp
   2d/animation/SpriteAtlasTests.cpp
+  2d/graphics/BoxTests.cpp
   2d/graphics/CameraRigTests.cpp
   2d/graphics/CameraTests.cpp
   2d/graphics/GlassTests.cpp

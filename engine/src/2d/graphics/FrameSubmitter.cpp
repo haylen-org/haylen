@@ -7,6 +7,7 @@
 #include <numeric>
 #include <optional>
 
+#include "2d/graphics/BoxInstance.hpp"
 #include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/MaterialResource.hpp"
 #include "2d/graphics/RendererState.hpp"
@@ -53,7 +54,7 @@ FrameSubmitter::Matrix FrameSubmitter::projection(const math::Transform2D& view,
 }
 
 bool FrameSubmitter::isInstanced(const DrawItem& item) noexcept {
-    return (item.program == Program::Sprite || item.program == Program::Text || item.program == Program::PlainText || item.program == Program::Recolor || item.program == Program::Effect || item.program == Program::Shape || item.program == Program::Batch || item.program == Program::GradientText) && item.batch == nullptr;
+    return (item.program == Program::Sprite || item.program == Program::Text || item.program == Program::PlainText || item.program == Program::Recolor || item.program == Program::Effect || item.program == Program::Shape || item.program == Program::Batch || item.program == Program::GradientText || item.program == Program::Box || item.program == Program::BoxShadow) && item.batch == nullptr;
 }
 
 // The vector images and the shadow atlas of the frame reach the GPU with the dynamic textures, which the composer uploads once for every renderer.
@@ -63,6 +64,7 @@ void FrameSubmitter::prepare() {
     castShadows();
     buildCommands();
     state.vectors.stage();
+    state.ramps.stage();
     if (shadowWrite) {
         composer.addImageWrite(*shadowWrite);
     }
@@ -372,7 +374,7 @@ void FrameSubmitter::appendCanvas(const std::vector<std::uint32_t>& order, bool 
 }
 
 void FrameSubmitter::append(const DrawItem& item) {
-    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .transform = item.transform, .tint = item.tint, .count = item.count};
+    Command command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .transform = item.transform, .tint = item.tint, .count = item.count, .features = item.features};
 
     if (item.program == Program::Mesh) {
         command.first = static_cast<std::uint32_t>(state.uploadIndices.size());
@@ -392,7 +394,7 @@ void FrameSubmitter::append(const DrawItem& item) {
         Command& previous = state.commands.back();
         const bool sameShade = previous.shade == command.shade || state.shades[previous.shade].matches(state.shades[command.shade]);
         const bool samePlacement = previous.transform == command.transform && previous.tint == command.tint;
-        const bool sameState = previous.program == command.program && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement;
+        const bool sameState = previous.program == command.program && previous.features == command.features && previous.blend == command.blend && previous.clip == command.clip && previous.fade == command.fade && sameShade && previous.texture == command.texture && samePlacement;
         const bool single = command.program == Program::ImageBlend || command.program == Program::Backdrop || command.program == Program::Metaball || command.program == Program::Glass;
         const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.first + previous.count == command.first;
         if (sameState && mergeable) {
@@ -1002,7 +1004,7 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
         }
 
         const auto blend = static_cast<std::uint8_t>(command.blend);
-        const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout);
+        const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout, command.features);
         const bool fresh = pipeline.id != currentPipeline.id;
         if (fresh) {
             state.getGpu().applyPipeline(pipeline);
@@ -1041,18 +1043,48 @@ void FrameSubmitter::drawCommands(const Canvas& canvas, std::size_t begin, std::
         if (command.program == Program::Mesh) {
             state.getGpu().draw(static_cast<int>(command.first), static_cast<int>(command.count), 1);
         } else {
-            state.getGpu().draw(0, 4, static_cast<int>(isPaired(command.program) ? command.count / 2 : command.count));
+            state.getGpu().draw(0, 4, static_cast<int>(command.count / getStride(command)));
         }
 
         ++state.stats.drawCalls;
     }
 }
 
-bool FrameSubmitter::isPaired(Program program) noexcept {
-    return program == Program::Recolor || program == Program::Effect || program == Program::Batch || program == Program::GradientText;
+// A recolored sprite, a sprite with an effect, a sprite of a batch and a glyph with a gradient read the record after their own, a box one more with a gradient, and a shadow of a box the record after its own.
+std::size_t FrameSubmitter::getStride(const Command& command) noexcept {
+    switch (command.program) {
+    case Program::Recolor:
+    case Program::Effect:
+    case Program::Batch:
+    case Program::GradientText:
+    case Program::BoxShadow:
+        return 2;
+    case Program::Box:
+        return BoxInstance::getRecordCount(command.features);
+    case Program::Sprite:
+    case Program::Text:
+    case Program::Mesh:
+    case Program::ImageBlend:
+    case Program::Composite:
+    case Program::Light:
+    case Program::Metaball:
+    case Program::Filter:
+    case Program::Shape:
+    case Program::Backdrop:
+    case Program::Glass:
+    case Program::LitComposite:
+    case Program::PlainComposite:
+    case Program::ShadowedLight:
+    case Program::UniformLight:
+    case Program::ShadowedUniformLight:
+    case Program::PlainText:
+        break;
+    }
+
+    return 1;
 }
 
-// A paired program reads the record after each instance through a second buffer of the same instances.
+// A program that reads several records of each instance reads each one after the first through another buffer of the same instances.
 gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const Shade& shade, PassTarget2D pass) {
     gpu::Device::Bindings bindings;
     if (command.program == Program::Mesh) {
@@ -1064,9 +1096,10 @@ gpu::Device::Bindings FrameSubmitter::makeBindings(const Command& command, const
         bindings.vertexOffsets[1] = static_cast<int>(command.first * sizeof(GpuInstance));
     }
 
-    if (isPaired(command.program)) {
-        bindings.vertexBuffers[2] = state.instanceBuffer.get();
-        bindings.vertexOffsets[2] = static_cast<int>((command.first + 1) * sizeof(GpuInstance));
+    const std::size_t stride = getStride(command);
+    for (std::size_t record = 1; record < stride; ++record) {
+        bindings.vertexBuffers[record + 1] = state.instanceBuffer.get();
+        bindings.vertexOffsets[record + 1] = static_cast<int>((command.first + record) * sizeof(GpuInstance));
     }
 
     if (command.program == Program::Recolor) {
@@ -1293,9 +1326,18 @@ std::optional<math::Rect> FrameSubmitter::getCommandBounds(const Command& comman
     case Program::Recolor:
     case Program::Batch:
     case Program::GradientText: {
-        const std::size_t stride = isPaired(command.program) ? 2 : 1;
+        const std::size_t stride = getStride(command);
         for (std::size_t index = command.first; index < command.first + command.count; index += stride) {
             merge(uploaded[index].getBounds());
+        }
+
+        return bounds;
+    }
+    case Program::Box:
+    case Program::BoxShadow: {
+        const std::size_t stride = getStride(command);
+        for (std::size_t index = command.first; index < command.first + command.count; index += stride) {
+            merge(BoxInstance::getBounds(uploaded.subspan(index, stride), command.program == Program::BoxShadow));
         }
 
         return bounds;

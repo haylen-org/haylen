@@ -75,6 +75,9 @@ class ImageBinding final {
     // Reads the light of a render target as its format holds it with `graphics.readTargetLight(target)`, which returns a promise of a table of its `width`, its `height` and a float buffer of four floats a pixel in `light`.
     static int readTargetLight(lua_State* L);
 
+    // Reads the gradient table at the index, `{kind, stops, colors, angle, center, radius, dither}`, which `Image:fillGradient` and the boxes of `haylen.graphics2d` take.
+    [[nodiscard]] static haylen::graphics::Gradient readGradient(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 2> kBlitFields{"source", "blend"};
 
@@ -97,7 +100,6 @@ class ImageBinding final {
     static constexpr int kSwatchColors = 16;
 
     [[nodiscard]] static haylen::graphics::Image::Area readArea(lua_State* L, int index, const haylen::graphics::Image& image);
-    [[nodiscard]] static haylen::graphics::Gradient readGradient(lua_State* L, int index);
     static void readStops(lua_State* L, std::vector<haylen::graphics::Gradient::Stop>& stops);
 
     // Returns the callback of a read that settles the promise with the image or the failure.

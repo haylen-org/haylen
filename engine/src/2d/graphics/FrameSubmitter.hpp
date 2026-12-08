@@ -277,7 +277,8 @@ class FrameSubmitter final {
 
     // Draws the commands of a canvas into the pass, which draws into the image, or into the swapchain without one, where no glass draws.
     void drawCommands(const Canvas& canvas, std::size_t begin, std::size_t end, PassTarget2D pass, const math::Rect& passRect, const graphics::RenderTarget* image);
-    [[nodiscard]] static bool isPaired(Program program) noexcept;
+    // Returns how many records of the instance stream each instance of a command reads.
+    [[nodiscard]] static std::size_t getStride(const Command& command) noexcept;
     [[nodiscard]] gpu::Device::Bindings makeBindings(const Command& command, const Shade& shade, PassTarget2D pass);
     void drawImageBlend(const Command& command, const Matrix& matrix);
     void drawBackdrop(const Canvas& canvas, const Command& command, const Matrix& matrix, const math::Rect& passRect);

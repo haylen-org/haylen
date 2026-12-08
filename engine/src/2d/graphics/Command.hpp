@@ -28,6 +28,7 @@ struct Command {
     math::Color tint = math::Color::white();
     std::uint32_t first = 0;
     std::uint32_t count = 0;
+    std::uint8_t features = 0;
 };
 
 } // namespace haylen::graphics2d

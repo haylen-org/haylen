@@ -43,6 +43,7 @@ The shaders of the engine live in `engine/shaders`. They are written in the [Hay
 | `text.glsl` | The text program. |
 | `mesh.glsl` | The mesh program for meshes, polygons and strokes. |
 | `shape.glsl` | The program of [shapes](#shapes-and-smooth-edges). |
+| `box.glsl` | The program of [boxes](#boxes) and of their shadows, in a variant for each mix of the features a box shows. |
 | `recolor.glsl` | The program that [recolors sprites by parts](#recoloring-by-parts). |
 | `effect.glsl` | The program of [sprite effects](#sprite-effects). |
 | `blend.glsl` | The image blend patterns of scene transitions, groups and masks. |
@@ -54,7 +55,7 @@ The shaders of the engine live in `engine/shaders`. They are written in the [Hay
 
 A modest phone fills its screen with these programs at a cost that matters, so the fragment stage of each draw does only the work that the draw needs. The renderer hands every draw the form of its texture and the count of the edges of its fade. A draw of the white texture, such as a rectangle, a line or a shape without a texture, skips its lookups, since every texel is 1. A texture of a single level, such as the atlas of text, a vector image, a render target or a texture without mipmaps, is read without the slopes that pick a level, and a glyph finds the texels of its source once for the five lookups of its distance field. A draw outside every fade skips the fade, and a fade of four edges or fewer reads only the first four. A shape measures its coverage once for each pixel, a circle measures it from its center, and shapes never take the flash of sprites. The values that hold across the quad of an instance, such as its color, its flash and the radii of a shape, reach the fragment stage flat, without the work of interpolating them. The [performance guidance](#performance-guidance) lists what a layer of each kind costs.
 
-The programs that draw into lit canvases compile a second time with `HAYLEN_LIT`, which makes twenty-three programs in all. Every program shares the shader library in `engine/shaders/include/haylen`, which the custom shaders of apps include too, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The renderer makes each program the first time a draw needs it. Some graphics APIs compile a program when the program is made, such as Metal. On those, the GPU device starts compiling every source on its queue of preparations when the renderer starts, as [shader load time](../graphics/shaders.md#load-time) explains.
+The programs that draw into lit canvases compile a second time with `HAYLEN_LIT`, which makes twenty-three programs in all. The box program adds sixteen variants of boxes and two of shadows, each also for lit canvases. Every program shares the shader library in `engine/shaders/include/haylen`, which the custom shaders of apps include too, as the [shader guide](../graphics/shaders.md#the-shader-library) explains. The renderer makes each program the first time a draw needs it. Some graphics APIs compile a program when the program is made, such as Metal. On those, the GPU device starts compiling every source on its queue of preparations when the renderer starts, as [shader load time](../graphics/shaders.md#load-time) explains.
 
 ## Canvases
 
@@ -493,6 +494,113 @@ scene.push({
     end,
 })
 ```
+
+## Boxes
+
+A box, `graphics2d::Box2D` (`engine/include/haylen/2d/graphics/Box2D.hpp`), is the look of a rectangle of an interface, such as a card, a button, a chip, a tab or a panel. [`graphics2d.drawBox`](../lua-api/graphics2d.md#graphics2ddrawboxrect-options) draws it from Lua, and `Renderer2D::drawBox` from C++. A box has these parts:
+
+- A background, a color or a gradient that lies over the rectangle of the box. Linear, radial and conic gradients take the same table as [`image:fillGradient`](../lua-api/graphics.md#gradients).
+- A border with a width and a color for each side, or a gradient for all of them. It is solid, dashed or dotted, and it lies inside the rectangle, across its edge or outside it.
+- Four corners, each with a horizontal and a vertical radius and a shape. A round corner follows an ellipse, a cut corner a straight line and a superellipse corner the curve of its exponent, where 2 is round and a larger one squarer. A continuous corner is a superellipse that starts a little further along the sides than its radius, so the sides flow into the curve without a kink, as the corners of app icons do.
+- Outer shadows that fall under the box, and inner shadows that fall inside the border over the background. Each has an offset, a blur and a spread.
+- An outline at an offset outside the border, such as the ring of the focus.
+
+Radii follow the rules of CSS. Radii that do not fit a side shrink together by one share, so the corners keep their proportions, and a corner without a radius on one axis is sharp. A border that lies across or outside the edge grows the box and the radii of its round corners by as much, so the curve keeps its center. Dashes and dots fit a whole number of times on every side. A dash is 3 times the widest side and a gap 2 times when the border names neither, and dots are as wide as their side with gaps as wide as the widest side.
+
+This is how a box draws:
+
+- A box whose corners are all round with one radius on both axes and whose border is solid, one color and one width draws as a [shape](#shapes-and-smooth-edges). It records the very instance that `drawShape` records and merges with the other shapes.
+- Any other box is one quad of the box program, whose fragment stage measures the distance to the edge from the radii and exponents of the nearest corner and fades it over one pixel, as shapes do. The fill, the border and the dashes come from the same distance, so they meet without seams. Where two sides of different colors meet, the colors change along the line from the outer corner to the inner one.
+- Each shadow is one more quad of the same program, which blurs the box analytically with a Gaussian whose deviation is half the blur, sampled four times across the corner. No shadow renders into an image of its own, and the cost of a shadow follows its area. The quad of an outer shadow reaches three deviations past the box, and an inner shadow covers only the box inside the border.
+- Outer shadows draw first, the last one at the bottom, then the body, then the inner shadows and the outline. Every part stands on the bottom of the body, so a canvas sorted by y keeps the parts of a box together.
+
+Each feature that costs work compiles into a variant of its own, so a box pays only for what it shows:
+
+| Feature | Chosen by |
+| --- | --- |
+| `shape` | A corner with a radius that is cut, a superellipse or continuous. |
+| `sides` | Sides that show with different colors, and no gradient on the border. |
+| `dashed` | A dashed or dotted border or outline. |
+| `gradient` | A gradient on the background or on the border. |
+| `shadow` | A shadow, which takes `shape` too when the corners need it. |
+
+A box with corners of two radii, or with sides of different widths in one color, needs no feature and draws with the plain `box` variant. The variants of lit canvases add the feature `lit`.
+
+The renderer keeps the colors of the gradients of boxes in one texture of 256 by 128 texels, one row for each gradient. A gradient keeps its row from frame to frame while it draws, so a frame that draws the gradients of the frame before it uploads nothing. A frame can draw 128 different gradients on boxes, and one more raises an error. A row holds 256 colors from the first stop to the last, so two stops at one offset blend over one 255th of the gradient.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local card = {
+    background = '#FFFFFFFF',
+    radius = 16,
+    cornerShape = 'continuous',
+    border = {width = 1, color = '#FFD5DBE5'},
+    shadows = {{y = 8, blur = 24, color = '#40000000'}, {y = 1, blur = 3, color = '#30000000'}},
+}
+
+local tab = {
+    background = {kind = 'linear', colors = {'#FF4FA3E0', '#FF2A9D8F'}, angle = math.pi / 2},
+    radius = {{24, 12}, {24, 12}, 0, 0},
+    border = {width = 3, color = '#FFFFFFFF', bottom = 0},
+    outline = {width = 2, color = '#FF3080FF', offset = 3, style = 'dashed'},
+}
+
+scene.push({
+    renderUi = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawBox({200, 200, 320, 180}, card)
+        graphics2d.drawBox({600, 200, 200, 64}, tab)
+    end,
+})
+```
+
+In C++, `Renderer2D::drawBox` draws a `Box2D` with a draw order. This scene keeps a card and draws it every frame, which allocates nothing:
+
+```cpp
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Scene.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
+
+class CardScene final : public haylen::core::Scene {
+  public:
+    void enter(haylen::core::Engine&) override {
+        card.background.color = haylen::math::Color::white();
+        card.setRadius(16.0F);
+        card.setBorder(1.0F, haylen::math::Color::fromHex(0xD5DBE5FFU));
+        for (haylen::graphics2d::Box2D::Corner& corner : card.corners) {
+            corner.shape = haylen::graphics2d::Box2D::CornerShape::Continuous;
+        }
+
+        card.shadows = {{.offset = {0.0F, 8.0F}, .blur = 24.0F, .color = haylen::math::Color::fromHex(0x00000040U)}};
+    }
+
+    void renderUi(haylen::core::Engine& engine) override {
+        haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+        renderer.beginScreen();
+        renderer.drawBox({200.0F, 200.0F, 320.0F, 180.0F}, card);
+    }
+
+  private:
+    haylen::graphics2d::Box2D card;
+};
+```
+
+### GPU time of boxes
+
+The table below is for the GPU time of a box that covers a screen of 1080 by 2280 pixels in each variant. Nobody measured it yet on the two modest devices it is for, so every cell is empty until a run on them fills it.
+
+| Variant | Adreno 610 | iPhone 13 |
+| --- | --- | --- |
+| `box` | Not measured | Not measured |
+| `box_shape` | Not measured | Not measured |
+| `box_sides` | Not measured | Not measured |
+| `box_dashed` | Not measured | Not measured |
+| `box_gradient` | Not measured | Not measured |
+| `box_shadow` | Not measured | Not measured |
 
 ## Paths
 

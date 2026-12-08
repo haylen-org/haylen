@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "2d/graphics/BoxInstance.hpp"
 #include "2d/graphics/FrameStorage.hpp"
 #include "2d/graphics/FrameSubmitter.hpp"
 #include "2d/graphics/PathTessellation.hpp"
@@ -777,6 +778,21 @@ void Renderer2D::drawShape(const Shape& shape, const DrawOrder& order) {
 
     if (shape.bounds.width > 0.0F && shape.bounds.height > 0.0F && state->accepts(order)) {
         state->addShape(shape, order);
+    }
+}
+
+void Renderer2D::drawBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order) {
+    BoxInstance::check(box);
+    if (order.material.isValid()) {
+        throw std::invalid_argument("A box draws with the programs of the renderer and takes no material. Draw a shape with the material instead.");
+    }
+
+    if (order.distortion > 0.0F) {
+        throw std::invalid_argument("A box draws no distortion. Draw a shape with the distortion instead.");
+    }
+
+    if (rect.width > 0.0F && rect.height > 0.0F && state->accepts(order)) {
+        state->addBox(rect, box, order);
     }
 }
 

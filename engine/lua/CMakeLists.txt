@@ -6,6 +6,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/animation/ChainBinding.cpp
   src/2d/animation/SkeletonBinding.cpp
   src/2d/animation/StateGraphBinding.cpp
+  src/2d/graphics/BoxBinding.cpp
   src/2d/graphics/CameraBinding.cpp
   src/2d/graphics/CameraRigBinding.cpp
   src/2d/graphics/GlassBinding.cpp

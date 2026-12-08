@@ -22,7 +22,7 @@ debug::ObjectCounter& RendererState::bufferCounter = *new debug::ObjectCounter("
 
 std::uint64_t RendererState::submissions = 0;
 
-const std::array<std::span<const std::uint8_t> (*)(), 13> RendererState::kPackages{&core::EmbeddedFiles::getSpriteShader, &core::EmbeddedFiles::getTextShader, &core::EmbeddedFiles::getMeshShader, &core::EmbeddedFiles::getBlendShader, &core::EmbeddedFiles::getCompositeShader, &core::EmbeddedFiles::getLightShader, &core::EmbeddedFiles::getMetaballShader, &core::EmbeddedFiles::getRecolorShader, &core::EmbeddedFiles::getEffectShader, &core::EmbeddedFiles::getShapeShader, &core::EmbeddedFiles::getBackdropShader, &core::EmbeddedFiles::getGlassShader, &core::EmbeddedFiles::getFilterShader};
+const std::array<std::span<const std::uint8_t> (*)(), 14> RendererState::kPackages{&core::EmbeddedFiles::getSpriteShader, &core::EmbeddedFiles::getTextShader, &core::EmbeddedFiles::getMeshShader, &core::EmbeddedFiles::getBlendShader, &core::EmbeddedFiles::getCompositeShader, &core::EmbeddedFiles::getLightShader, &core::EmbeddedFiles::getMetaballShader, &core::EmbeddedFiles::getRecolorShader, &core::EmbeddedFiles::getEffectShader, &core::EmbeddedFiles::getShapeShader, &core::EmbeddedFiles::getBackdropShader, &core::EmbeddedFiles::getGlassShader, &core::EmbeddedFiles::getFilterShader, &core::EmbeddedFiles::getBoxShader};
 
 // clang-format off
 const std::array<RendererState::ProgramSource, RendererState::kProgramCount> RendererState::kPrograms{{
@@ -47,7 +47,18 @@ const std::array<RendererState::ProgramSource, RendererState::kProgramCount> Ren
     {.package = 5, .program = "light_uniform", .lit = ""},
     {.package = 5, .program = "light_uniform_shadowed", .lit = ""},
     {.package = 1, .program = "text_plain", .lit = "text_plain_lit"},
+    {.package = 13, .program = "box", .lit = "box_lit"},
+    {.package = 13, .program = "box_shadow", .lit = "box_shadow_lit"},
 }};
+
+const std::array<std::string_view, 32> RendererState::kBoxVariants{
+    "box", "box_shape", "box_sides", "box_shape_sides", "box_dashed", "box_shape_dashed", "box_sides_dashed", "box_shape_sides_dashed",
+    "box_gradient", "box_shape_gradient", "box_sides_gradient", "box_shape_sides_gradient", "box_dashed_gradient", "box_shape_dashed_gradient", "box_sides_dashed_gradient", "box_shape_sides_dashed_gradient",
+    "box_lit", "box_shape_lit", "box_sides_lit", "box_shape_sides_lit", "box_dashed_lit", "box_shape_dashed_lit", "box_sides_dashed_lit", "box_shape_sides_dashed_lit",
+    "box_gradient_lit", "box_shape_gradient_lit", "box_sides_gradient_lit", "box_shape_sides_gradient_lit", "box_dashed_gradient_lit", "box_shape_dashed_gradient_lit", "box_sides_dashed_gradient_lit", "box_shape_sides_dashed_gradient_lit",
+};
+
+const std::array<std::string_view, 4> RendererState::kBoxShadowVariants{"box_shadow", "box_shape_shadow", "box_shadow_lit", "box_shape_shadow_lit"};
 // clang-format on
 
 // The vertex layouts below read these records at fixed offsets.
@@ -164,6 +175,53 @@ const std::array<RendererState::Input, 3> RendererState::kMeshInputs{{
 
 const std::array<RendererState::Input, 1> RendererState::kQuadInputs{{
     {.name = "corner", .buffer = 0, .offset = 0, .format = gpu::Device::VertexFormat::Float2},
+}};
+
+// A box reads its frame, its colors, the widths of its sides and the horizontal radii of its corners from its first record, the vertical radii, the exponents of its corners, the colors of its sides and its dashes from its second one, and the places of its gradients from its third one.
+const std::array<RendererState::Input, 7> RendererState::kBoxInputs{{
+    {.name = "corner", .buffer = 0, .offset = 0, .format = gpu::Device::VertexFormat::Float2},
+    {.name = "box_frame", .buffer = 1, .offset = 0, .format = gpu::Device::VertexFormat::Float4},
+    {.name = "box_form", .buffer = 1, .offset = 16, .format = gpu::Device::VertexFormat::Float2},
+    {.name = "box_fill", .buffer = 1, .offset = 24, .format = gpu::Device::VertexFormat::UByte4Normalized},
+    {.name = "box_widths", .buffer = 1, .offset = 32, .format = gpu::Device::VertexFormat::UShort4Normalized},
+    {.name = "box_radii_x", .buffer = 1, .offset = 40, .format = gpu::Device::VertexFormat::UShort4Normalized},
+    {.name = "box_radii_y", .buffer = 2, .offset = 0, .format = gpu::Device::VertexFormat::UShort4Normalized},
+}};
+
+const std::array<RendererState::Input, 1> RendererState::kBoxBorderInputs{{
+    {.name = "box_border", .buffer = 1, .offset = 28, .format = gpu::Device::VertexFormat::UByte4Normalized},
+}};
+
+const std::array<RendererState::Input, 4> RendererState::kBoxSideInputs{{
+    {.name = "box_side_top", .buffer = 2, .offset = 16, .format = gpu::Device::VertexFormat::UInt},
+    {.name = "box_side_right", .buffer = 2, .offset = 20, .format = gpu::Device::VertexFormat::UInt},
+    {.name = "box_side_bottom", .buffer = 2, .offset = 24, .format = gpu::Device::VertexFormat::UInt},
+    {.name = "box_side_left", .buffer = 2, .offset = 28, .format = gpu::Device::VertexFormat::UInt},
+}};
+
+const std::array<RendererState::Input, 1> RendererState::kBoxShapeInputs{{
+    {.name = "box_exponents", .buffer = 2, .offset = 8, .format = gpu::Device::VertexFormat::Half4},
+}};
+
+const std::array<RendererState::Input, 1> RendererState::kBoxDashInputs{{
+    {.name = "box_dash", .buffer = 2, .offset = 32, .format = gpu::Device::VertexFormat::Float4},
+}};
+
+const std::array<RendererState::Input, 3> RendererState::kBoxGradientInputs{{
+    {.name = "box_fill_paint", .buffer = 3, .offset = 0, .format = gpu::Device::VertexFormat::Float4},
+    {.name = "box_border_paint", .buffer = 3, .offset = 16, .format = gpu::Device::VertexFormat::Float4},
+    {.name = "box_paints", .buffer = 3, .offset = 32, .format = gpu::Device::VertexFormat::Float4},
+}};
+
+// A shadow reads the frame and the horizontal radii of its box and its color from its first record, and the vertical radii, the exponents of its corners and its offset, blur and spread from its second one.
+const std::array<RendererState::Input, 7> RendererState::kBoxShadowInputs{{
+    {.name = "corner", .buffer = 0, .offset = 0, .format = gpu::Device::VertexFormat::Float2},
+    {.name = "box_frame", .buffer = 1, .offset = 0, .format = gpu::Device::VertexFormat::Float4},
+    {.name = "box_form", .buffer = 1, .offset = 16, .format = gpu::Device::VertexFormat::Float2},
+    {.name = "box_fill", .buffer = 1, .offset = 24, .format = gpu::Device::VertexFormat::UByte4Normalized},
+    {.name = "box_radii_x", .buffer = 1, .offset = 40, .format = gpu::Device::VertexFormat::UShort4Normalized},
+    {.name = "box_radii_y", .buffer = 2, .offset = 0, .format = gpu::Device::VertexFormat::UShort4Normalized},
+    {.name = "shadow_shape", .buffer = 2, .offset = 16, .format = gpu::Device::VertexFormat::Float4},
 }};
 
 Canvas& RendererState::getCanvas() {
@@ -660,9 +718,10 @@ DrawItem& RendererState::addItem(Program program, const DrawOrder& order, graphi
     return FrameStorage::append(items, item);
 }
 
-void RendererState::addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY) {
+void RendererState::addInstances(Program program, const DrawOrder& order, const graphics::Texture& texture, std::span<const GpuInstance> data, float standingY, std::uint8_t features) {
     retain(texture);
     DrawItem& item = addItem(program, order, texture.getResource().get(), standingY);
+    item.features = features;
     item.first = static_cast<std::uint32_t>(instances.size());
     item.count = static_cast<std::uint32_t>(data.size());
     FrameStorage::reserveFor(instances, instances.size() + data.size());
@@ -671,7 +730,7 @@ void RendererState::addInstances(Program program, const DrawOrder& order, const 
         scaleCoverage(std::span(instances).subspan(item.first), program, order.distortion);
     }
 
-    if (program != Program::Shape) {
+    if (program != Program::Shape && program != Program::Box && program != Program::BoxShadow) {
         stats.sprites += program == Program::Recolor || program == Program::Effect || program == Program::GradientText ? data.size() / 2 : data.size();
     }
 }
@@ -682,6 +741,69 @@ void RendererState::addShape(const Shape& shape, const DrawOrder& order) {
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     const float lowest = shape.bounds.getCenter().y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y;
     addInstances(Program::Shape, order, texture, std::span(&packed, 1), lowest);
+}
+
+void RendererState::addBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order) {
+    const float margin = getPixelSize();
+    const BoxInstance::Part body = BoxInstance::layOut(rect, box);
+    const float standing = body.frame.getBottom();
+    for (auto shadow = box.shadows.rbegin(); shadow != box.shadows.rend(); ++shadow) {
+        if (!shadow->inset) {
+            addBoxShadow(body, *shadow, margin, order, standing);
+        }
+    }
+
+    if (BoxInstance::isVisible(body)) {
+        addBoxPart(body, margin, order, standing);
+    }
+
+    const bool insets = std::ranges::any_of(box.shadows, &Box2D::Shadow::inset);
+    const BoxInstance::Part padding = insets ? BoxInstance::getPadding(body) : BoxInstance::Part{};
+    for (auto shadow = box.shadows.rbegin(); shadow != box.shadows.rend() && !padding.frame.isEmpty(); ++shadow) {
+        if (shadow->inset) {
+            addBoxShadow(padding, *shadow, margin, order, standing);
+        }
+    }
+
+    if (const std::optional<BoxInstance::Part> outline = BoxInstance::layOutOutline(body, box.outline); outline && BoxInstance::isVisible(*outline)) {
+        addBoxPart(*outline, margin, order, standing);
+    }
+}
+
+// A part that the shape program draws records the instance of its shape, as `drawShape` does, and any other part records the records of the variant of its features, with the ramps of its gradients as its texture.
+void RendererState::addBoxPart(const BoxInstance::Part& part, float margin, const DrawOrder& order, float standingY) {
+    if (const std::optional<Shape> shape = BoxInstance::asShape(part)) {
+        const GpuInstance packed = GpuInstance::makeShape(*shape, margin, false);
+        addInstances(Program::Shape, order, white, std::span(&packed, 1), standingY);
+        return;
+    }
+
+    const std::uint8_t features = BoxInstance::getFeatures(part);
+    const bool gradient = (features & BoxInstance::kGradientFeature) != 0;
+    BoxInstance::Rows rows;
+    if (gradient && part.fillGradient != nullptr) {
+        rows.fill = GradientRamps::getRowCenter(ramps.find(*part.fillGradient, frame));
+    }
+
+    if (gradient && part.borderGradient != nullptr) {
+        rows.border = GradientRamps::getRowCenter(ramps.find(*part.borderGradient, frame));
+    }
+
+    std::array<GpuInstance, 3> records{};
+    const std::span<GpuInstance> packed = std::span(records).first(BoxInstance::getRecordCount(features));
+    BoxInstance::pack(packed, part, features, margin, rows);
+    addInstances(Program::Box, order, gradient ? ramps.getTexture() : white, packed, standingY, features);
+}
+
+void RendererState::addBoxShadow(const BoxInstance::Part& part, const Box2D::Shadow& shadow, float margin, const DrawOrder& order, float standingY) {
+    if (!(shadow.color.a > 0.0F)) {
+        return;
+    }
+
+    std::array<GpuInstance, BoxInstance::kShadowRecords> records{};
+    BoxInstance::packShadow(records, part, shadow, margin);
+    const auto features = static_cast<std::uint8_t>(BoxInstance::getFeatures(part) & BoxInstance::kShapeFeature);
+    addInstances(Program::BoxShadow, order, white, records, standingY, features);
 }
 
 // The glass reads the corners of its turned rectangle, moved out by the reach of its quad, where its edge fades, and by its refraction, which reads that far past the edge, placed in its canvas by the transform of the draw.
@@ -763,11 +885,12 @@ void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<co
     addMesh(texture, packed, meshIndices, order);
 }
 
-// The program, the blend, the target and the color format and sample count of the pass each take a byte of the key, so no value of one reaches the bits of another.
-std::uint64_t RendererState::pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) noexcept {
+// The program, the blend, the target, the color format and sample count of the pass and the features of the variant each take a byte of the key, so no value of one reaches the bits of another.
+std::uint64_t RendererState::pipelineKey(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features) noexcept {
     const std::uint64_t format = static_cast<std::uint64_t>(layout.color) << 24U;
     const std::uint64_t samples = static_cast<std::uint64_t>(layout.samples) << 32U;
-    return static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(blend) << 8U) | (static_cast<std::uint64_t>(target) << 16U) | format | samples;
+    const std::uint64_t variant = static_cast<std::uint64_t>(features) << 40U;
+    return static_cast<std::uint64_t>(program) | (static_cast<std::uint64_t>(blend) << 8U) | (static_cast<std::uint64_t>(target) << 16U) | format | samples | variant;
 }
 
 bool RendererState::expectsPremultiplied(graphics::BlendMode::Type mode) noexcept {
@@ -822,7 +945,7 @@ gpu::Device::Blend RendererState::lightBlend(std::uint8_t blend) noexcept {
 }
 
 // A recolored sprite, a sprite with an effect, a sprite of a batch and a glyph with a gradient take two records of the instance stream, the sprite or glyph and then its part colors, its effect, its data or its gradient, which two buffers read at the same instance.
-RendererState::Layout RendererState::describeLayout(Program program) {
+RendererState::Layout RendererState::describeLayout(Program program, std::uint8_t features) {
     constexpr int kCorner = 8;
     constexpr int kInstance = static_cast<int>(sizeof(GpuInstance));
     constexpr int kPaired = 2 * kInstance;
@@ -831,16 +954,19 @@ RendererState::Layout RendererState::describeLayout(Program program) {
     case Program::Mesh:
         layout.buffers[0] = {.stride = static_cast<int>(sizeof(GpuVertex))};
         layout.bufferCount = 1;
-        layout.inputs = kMeshInputs;
+        layout.inputs[0] = kMeshInputs;
         layout.primitive = gpu::Device::Primitive::Triangles;
         layout.indexType = gpu::Device::IndexType::UInt32;
         return layout;
+    case Program::Box:
+    case Program::BoxShadow:
+        return describeBoxLayout(program, features);
     case Program::ImageBlend:
     case Program::Backdrop:
     case Program::Metaball:
         layout.buffers[0] = {.stride = kCorner};
         layout.bufferCount = 1;
-        layout.inputs = kQuadInputs;
+        layout.inputs[0] = kQuadInputs;
         return layout;
     case Program::Light:
     case Program::ShadowedLight:
@@ -849,7 +975,7 @@ RendererState::Layout RendererState::describeLayout(Program program) {
         layout.buffers[0] = {.stride = kCorner};
         layout.buffers[1] = {.stride = static_cast<int>(sizeof(LightInstance)), .perInstance = true};
         layout.bufferCount = 2;
-        layout.inputs = kLightInputs;
+        layout.inputs[0] = kLightInputs;
         return layout;
     case Program::Composite:
     case Program::LitComposite:
@@ -865,7 +991,7 @@ RendererState::Layout RendererState::describeLayout(Program program) {
         layout.buffers[1] = {.stride = kPaired, .perInstance = true};
         layout.buffers[2] = {.stride = kPaired, .perInstance = true};
         layout.bufferCount = 3;
-        layout.inputs = getPairedInputs(program);
+        layout.inputs[0] = getPairedInputs(program);
         return layout;
     case Program::Shape:
     case Program::Glass:
@@ -878,7 +1004,44 @@ RendererState::Layout RendererState::describeLayout(Program program) {
     layout.buffers[0] = {.stride = kCorner};
     layout.buffers[1] = {.stride = kInstance, .perInstance = true};
     layout.bufferCount = 2;
-    layout.inputs = program == Program::Shape || program == Program::Glass ? std::span<const Input>(kShapeInputs) : std::span<const Input>(kSpriteInputs);
+    layout.inputs[0] = program == Program::Shape || program == Program::Glass ? std::span<const Input>(kShapeInputs) : std::span<const Input>(kSpriteInputs);
+    return layout;
+}
+
+// A box reads two records of the instance stream, or three with a gradient, and a shadow two, which buffers of the same instances read one record apart. Each feature adds the inputs of its variant.
+RendererState::Layout RendererState::describeBoxLayout(Program program, std::uint8_t features) {
+    constexpr int kCorner = 8;
+    constexpr int kInstance = static_cast<int>(sizeof(GpuInstance));
+    const bool shadow = program == Program::BoxShadow;
+    const std::size_t records = shadow ? BoxInstance::kShadowRecords : BoxInstance::getRecordCount(features);
+    const int stride = static_cast<int>(records) * kInstance;
+
+    Layout layout;
+    layout.buffers[0] = {.stride = kCorner};
+    for (std::size_t record = 0; record < records; ++record) {
+        layout.buffers[record + 1] = {.stride = stride, .perInstance = true};
+    }
+
+    layout.bufferCount = records + 1;
+    std::size_t group = 0;
+    layout.inputs[group++] = shadow ? std::span<const Input>(kBoxShadowInputs) : std::span<const Input>(kBoxInputs);
+    if ((features & BoxInstance::kShapeFeature) != 0) {
+        layout.inputs[group++] = kBoxShapeInputs;
+    }
+
+    if (shadow) {
+        return layout;
+    }
+
+    layout.inputs[group++] = (features & BoxInstance::kSidesFeature) != 0 ? std::span<const Input>(kBoxSideInputs) : std::span<const Input>(kBoxBorderInputs);
+    if ((features & BoxInstance::kDashedFeature) != 0) {
+        layout.inputs[group++] = kBoxDashInputs;
+    }
+
+    if ((features & BoxInstance::kGradientFeature) != 0) {
+        layout.inputs[group] = kBoxGradientInputs;
+    }
+
     return layout;
 }
 
@@ -931,18 +1094,20 @@ RendererState::Targets RendererState::describeTargets(std::uint8_t blend, PassTa
 }
 
 // Every input of the layout reads the vertex attribute of the program that has its name, wherever the compiler placed it.
-gpu::Device::Pipeline RendererState::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::string_view label) {
-    const Layout layout = describeLayout(program);
+gpu::Device::Pipeline RendererState::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::string_view label, std::uint8_t features) {
+    const Layout layout = describeLayout(program, features);
     const Targets targets = describeTargets(blend, target, passLayout);
     std::array<gpu::Device::VertexAttribute, gpu::Device::kMaxAttributes> attributes{};
     std::size_t count = 0;
-    for (const Input& input : layout.inputs) {
-        const std::optional<int> location = package.findAttribute(programName, input.name);
-        if (!location) {
-            throw std::invalid_argument(std::format("The program \"{}/{}\" has no vertex input \"{}\". Compile it again with the shader library of this engine.", package.getName(), programName, input.name));
-        }
+    for (const std::span<const Input> group : layout.inputs) {
+        for (const Input& input : group) {
+            const std::optional<int> location = package.findAttribute(programName, input.name);
+            if (!location) {
+                throw std::invalid_argument(std::format("The program \"{}/{}\" has no vertex input \"{}\". Compile it again with the shader library of this engine.", package.getName(), programName, input.name));
+            }
 
-        attributes[count++] = {.location = *location, .buffer = input.buffer, .offset = input.offset, .format = input.format};
+            attributes[count++] = {.location = *location, .buffer = input.buffer, .offset = input.offset, .format = input.format};
+        }
     }
 
     const bool swapchain = target == PassTarget2D::Swapchain || target == PassTarget2D::TransparentSwapchain;
@@ -968,25 +1133,40 @@ void RendererState::loadPrograms() {
     }
 }
 
-const graphics::Shader::Program& RendererState::getProgram(Program program, bool lit) {
+// The box programs name a variant for each set of their features, and every other program has one.
+std::string_view RendererState::getProgramName(Program program, bool lit, std::uint8_t features) {
+    const std::size_t half = lit ? 1U : 0U;
+    if (program == Program::Box) {
+        return kBoxVariants[half * 16U + (features & 15U)];
+    }
+
+    if (program == Program::BoxShadow) {
+        return kBoxShadowVariants[half * 2U + ((features & BoxInstance::kShapeFeature) != 0 ? 1U : 0U)];
+    }
+
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     if (lit && source.lit.empty()) {
         throw std::logic_error("The program has no version for lit canvases.");
     }
 
-    return packages[source.package].getProgram(device, lit ? source.lit : source.program);
+    return lit ? source.lit : source.program;
 }
 
-gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) {
-    const std::uint64_t key = pipelineKey(program, blend, target, layout);
+const graphics::Shader::Program& RendererState::getProgram(Program program, bool lit, std::uint8_t features) {
+    const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
+    return packages[source.package].getProgram(device, getProgramName(program, lit, features));
+}
+
+gpu::Device::Pipeline RendererState::getPipeline(Program program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features) {
+    const std::uint64_t key = pipelineKey(program, blend, target, layout, features);
     if (const auto found = pipelines.find(key); found != pipelines.end()) {
         return found->second.get();
     }
 
     const bool lit = target == PassTarget2D::LitScene;
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
-    const graphics::Shader::Program& made = getProgram(program, lit);
-    const gpu::Device::Pipeline created = makePipeline(packages[source.package], lit ? source.lit : source.program, made.program.get(), program, blend, target, layout, "haylen-pipeline");
+    const graphics::Shader::Program& made = getProgram(program, lit, features);
+    const gpu::Device::Pipeline created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, "haylen-pipeline", features);
     pipelines.emplace(key, device.own(created));
     return created;
 }
@@ -1022,6 +1202,8 @@ std::size_t RendererState::materialVariant(Program program, PassTarget2D target)
     case Program::Filter:
     case Program::Effect:
     case Program::GradientText:
+    case Program::Box:
+    case Program::BoxShadow:
         break;
     }
 

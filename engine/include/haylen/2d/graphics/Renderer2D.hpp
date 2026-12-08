@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/DrawOrder.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
@@ -241,6 +242,9 @@ class Renderer2D final : public graphics::FrameSource {
     void drawRing(math::Vec2 center, float radius, float thickness, math::Color color, const DrawOrder& order = {});
     void drawArc(math::Vec2 center, float radius, float thickness, float startAngle, float endAngle, math::Color color, const DrawOrder& order = {});
     void drawShape(const Shape& shape, const DrawOrder& order = {});
+
+    // Draws a box over the rectangle with its background, border, corners, shadows and outline, each as one quad whose edges the shader covers, so they fade over one pixel of the destination at any size. A box that only rounds its corners alike and has one solid border draws as a shape with the shape program, and any other box draws with the variant of the box program that its features need, so it pays only for what it shows. Throws `std::invalid_argument` for negative radii, widths, dashes, gaps or blurs, an exponent of a superellipse corner outside `Box2D::kMinExponent` to `Box2D::kMaxExponent`, values that are not finite, a material or a distortion.
+    void drawBox(const math::Rect& rect, const Box2D& box, const DrawOrder& order = {});
 
     // Draws glass in the shape over what the canvas and the canvases before it in its destination drew behind it this frame, which a glass inside a group reads from the image of the group alone. The color of the shape multiplies the glass, its border draws over it and its texture stays empty, since the glass shows the image behind it. A material shades the glass with its shape program, which reads the image behind with `haylen_backdrop`. Each glass ends the pass of its destination, blurs what it reads in smaller images and goes on in a new pass, and a screen whose canvases hold glass draws into an image of its own that reaches the swapchain at the end of the frame. Throws `std::invalid_argument` for a shape with a texture, values the shape cannot draw, a negative blur, saturation, brightness, rim width or refraction, a rim outside 0 to 1, or a canvas with ambient light.
     void drawGlass(const Shape& shape, const Glass& glass, const DrawOrder& order = {});

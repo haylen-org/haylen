@@ -247,6 +247,7 @@ Sprites, atlases, animation, batches, pools, render targets, shapes, paths and t
 | `SPR-021` | Paths | Shapes of lines, curves and arcs filled by the nonzero or the even-odd rule and stroked with joins and dashes, a kept gear drawn turned and zoomed and a wave given again every frame. |  |
 | `SPR-022` | Untrusted images | A picture decoded only within the longest side the app accepts, and two damaged files, a header that declares a huge image and data that inflates past its image, refused before they take memory. |  |
 | `SPR-023` | Transforms, tints and clips | Badges that pushed transforms turn and scale, nested transforms that compose, a group colored by one tint, stripes cut by a clip with rounded corners and a turned clip, and a text laid out once and drawn at several places. |  |
+| `SPR-024` | Boxes | A box shaped by the panel, with corners of two radii and four shapes, borders inside, across or outside the edge, solid, dashed or dotted, gradients and outer and inner shadows, beside a grid of boxes that each show one feature. |  |
 
 #### Animation (ANI)
 
