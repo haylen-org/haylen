@@ -11,7 +11,7 @@
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the deletion of the second demos3d batch
+Last updated: 2026-12-08, at the extension of world3d
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-08, at the deletion of the second demos3d batch
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | world3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back the spot machine | us-east-1 | 2026-12-08 13:30 | A terminating timer 6 hours after the start | The gates of the world 3D block, the golden hash of the deterministic physics on Android on KVM and each commit alone | About US$0.85 an hour | Running |
+| 🟢 | world3d | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back the spot machine | us-east-1 | 2026-12-08 13:30 | A terminating timer at 22:02 UTC, extended for the instancing gates | The gates of the world 3D block, the golden hash of the deterministic physics on Android on KVM and each commit alone | About US$0.85 an hour | Running |
 | 🟢 | renderer3d | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 15:05 | A terminating timer 4 hours after the start | The gate of the 3D renderer block rebased on the plugin contract: clang, Vulkan, OpenGL, the test project in shards, GCC, both sanitizers, WebGPU and WebGL2 | About US$0.85 an hour | Running |
 | 🟢 | gui2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | Spot | us-east-1 | 2026-12-08 | A terminating timer 6 hours after the start | The build and test rounds of GUI blocks 3 to 11 and 13 | About US$0.30 an hour | Running |
 
