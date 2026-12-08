@@ -122,7 +122,7 @@ void Window::render(Context& context, const math::Rect&) {
         // The children lie in the coordinates of the layout, which the translation of the context moves to the screen as they draw.
         const math::Rect content{frame.x, frame.y + header, frame.width, std::max(0.0F, frame.height - header)};
         Linear::arrangeContent(layout, content.translated(-context.getTranslation()));
-        Linear::render(context, content);
+        drawClipped(context, content);
 
         if (open && closable && context.getFocus().answerCancel(ImGui::GetCurrentWindow())) {
             close(context);

@@ -75,7 +75,7 @@ void SettingsRow::render(Context& context, const math::Rect&) {
 
 void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const float padding = context.getMetric(Theme::Metric::ControlPaddingY);
     const math::Rect inner = bounds.inset({0.0F, padding, 0.0F, padding});
     const float labelWidth = std::min(context.getMetric(Theme::Metric::SettingsLabelWidth), bounds.width * 0.5F);

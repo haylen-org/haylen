@@ -16,6 +16,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
@@ -25,8 +26,11 @@
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/PaintLayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/ComponentFixture.hpp"
@@ -90,6 +94,19 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
         fixture->frames(1);
         renderer.removeCanvasOverlay(overlay);
         return drawn;
+    }
+
+    // Returns whether the box of a node paints a shape of the color over the framed image of its theme surface.
+    [[nodiscard]] static bool coversImage(const Component& component, math::Color color) {
+        const std::span<const DrawList::Command> commands = component.getLayer(PaintLayer::Highlight).getCommands();
+        const auto isImage = [](const DrawList::Command& command) { return std::holds_alternative<DrawList::NineSlice>(command); };
+        const auto image = std::ranges::find_if(commands, isImage);
+        // clang-format off
+        return std::any_of(image, commands.end(), [color](const DrawList::Command& command) {
+            const auto* shape = std::get_if<DrawList::Shape>(&command);
+            return shape != nullptr && shape->shape.color == color;
+        });
+        // clang-format on
     }
 };
 
@@ -254,6 +271,30 @@ TEST_F(ComponentAssetTest, KeepsTheTrackOfASwitchStillWhileItTurns) {
     EXPECT_GT(faded, 0);
     EXPECT_FALSE(drawFrame().contains("ui/fill.png"));
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"sound:change"}));
+}
+
+// The image of a theme surface that does not colorize shows no tint, so a toolbar button that is checked paints the selection over its image, while one that is not checked paints the image alone. A theme without the image fills the box with the selection once.
+TEST_F(ComponentAssetTest, PaintsTheSelectionOverTheImageOfACheckedToolbarButton) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "padding": 20, "gap": 20, "children": [
+        {"kind": "button", "id": "bold", "text": "Bold", "variant": "toolbar", "checked": true},
+        {"kind": "button", "id": "plain", "text": "Plain", "variant": "toolbar"}
+    ]})");
+    // clang-format on
+    frames(2);
+    const Component& bold = test::UiFixture::getComponent(*gui, "bold");
+    const Component& plain = test::UiFixture::getComponent(*gui, "plain");
+    EXPECT_EQ(bold.getStyle().getNode().box.background.color, getUi().getContext().getColor(Theme::Color::Selection));
+    EXPECT_EQ(bold.getStyle().getNode().imageCover, math::Color::transparent());
+
+    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/panel.png"); }));
+    EXPECT_EQ(bold.getLayer(PaintLayer::Highlight).count<DrawList::NineSlice>(), 1U);
+    EXPECT_EQ(plain.getLayer(PaintLayer::Highlight).count<DrawList::NineSlice>(), 1U);
+
+    const math::Color selection = getUi().getContext().getColor(Theme::Color::Selection);
+    EXPECT_TRUE(coversImage(bold, selection));
+    EXPECT_FALSE(coversImage(plain, selection));
 }
 
 TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {

@@ -10,8 +10,8 @@ void TextField::describe(KindBuilder<TextField>& builder) {
     builder.choice<kKeyboards, &TextField::keyboard>("keyboard", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }
 
-void TextField::render(Context& context, const math::Rect& bounds) {
-    drawEntry(context, bounds);
+void TextField::render(Context& context, const math::Rect&) {
+    drawEntry(context);
 }
 
 } // namespace haylen::ui

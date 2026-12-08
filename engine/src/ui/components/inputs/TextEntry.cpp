@@ -25,11 +25,12 @@ platform::TextInput::Options TextEntry::getInputOptions(platform::TextInput::Key
     return {.keyboard = keyboard, .returnKey = returnKey, .capitalization = capitalization.value_or(prose ? platform::TextInput::Capitalization::Sentences : platform::TextInput::Capitalization::None), .autocorrect = autocorrect, .maxLength = maxLength};
 }
 
-void TextEntry::drawEntry(Context& context, const math::Rect& bounds, float reserveStart, float reserveEnd, TextEditor::Scrolling* scrolling) {
+// The field takes the whole box of the node, and its text lies inside the padding of its style.
+void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd, TextEditor::Scrolling* scrolling) {
     const std::string_view hint = context.getText(placeholder);
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
-    const TextEditor::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .scrolling = scrolling};
-    const TextEditor::Result result = TextEditor::update(context, bounds, offset, value, options, look);
+    const TextEditor::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .padding = getStylePadding(), .scrolling = scrolling};
+    const TextEditor::Result result = TextEditor::update(context, getBounds(), offset, value, options, look);
     if (result.fieldChanged) {
         invalidatePaint();
     }

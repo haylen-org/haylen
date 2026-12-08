@@ -49,8 +49,9 @@ math::Vec2 Combo::measureContent(LayoutContext& layout, const Constraints&) {
     return {widest + context.getMetric(Theme::Metric::ControlPaddingX) * 2.0F + height * 0.5F, height};
 }
 
-void Combo::render(Context& context, const math::Rect& bounds) {
-    const Widgets::Interaction state = Widgets::interact(context, bounds, context.getMetric(Theme::Metric::ControlRadius), "##combo");
+void Combo::render(Context& context, const math::Rect&) {
+    const math::Rect& box = getBounds();
+    const Widgets::Interaction state = Widgets::interact(context, box, context.getMetric(Theme::Metric::ControlRadius), "##combo");
 
     if (takeFocusRequest()) {
         Widgets::focusItem(context);
@@ -67,7 +68,7 @@ void Combo::render(Context& context, const math::Rect& bounds) {
         ImGui::OpenPopup("##list");
     }
 
-    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##list", items, selected, bounds, bounds.width); picked && *picked != selected) {
+    if (const std::optional<std::string> picked = PopupList::draw(context, popup, "##list", items, selected, box, box.width); picked && *picked != selected) {
         selected = *picked;
         invalidatePaint();
         context.playSound(Theme::Sound::Toggle);
@@ -77,13 +78,13 @@ void Combo::render(Context& context, const math::Rect& bounds) {
 
 void Combo::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& content = paintContext.getContent();
     const int index = ChoiceItem::indexOf(items, selected);
     const bool empty = index < 0;
     const std::string_view shown = empty ? context.getText(placeholder) : context.getText(items[static_cast<std::size_t>(index)].text);
     const float padding = context.getMetric(Theme::Metric::ControlPaddingX) * 0.5F;
-    const float chevron = bounds.height * 0.5F;
-    const math::Rect inner = bounds.inset(Surfaces::getPadding(context, Theme::Surface::Field));
+    const float chevron = content.height * 0.5F;
+    const math::Rect inner = content.inset(Surfaces::getPadding(context, Theme::Surface::Field));
     Typography::drawAligned(painter, context, Theme::Font::Body, context.mirror({inner.x + padding, inner.y, inner.width - padding * 2.0F - chevron, inner.height}, inner), context.getColor(empty ? Theme::Color::TextMuted : Theme::Color::Text), shown, Alignment::Start);
     const math::Vec2 center = context.mirror({inner.getRight() - padding - chevron, inner.y, chevron, inner.height}, inner).getCenter();
     Widgets::arrow(painter, context, center, chevron * 0.5F, ImGuiDir_Down, context.getColor(Theme::Color::TextMuted));

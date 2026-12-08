@@ -344,6 +344,8 @@ set(HAYLEN_TEST_SOURCES
   ui/ScrollerTests.cpp
   ui/SizeCacheTests.cpp
   ui/SmoothEdgeTests.cpp
+  ui/style/ComponentStyleTests.cpp
+  ui/style/StyleKeyTests.cpp
   ui/TextFieldLayoutTests.cpp
   ui/ThemeTests.cpp
   ui/UiRedrawTests.cpp

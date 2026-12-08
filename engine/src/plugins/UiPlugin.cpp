@@ -40,6 +40,8 @@
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/Theme.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/LocalizationPlugin.hpp"
 #include "haylen/plugins/TextPlugin.hpp"
@@ -50,6 +52,14 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/style/BorderSide.hpp"
+#include "haylen/ui/style/BoxStyle.hpp"
+#include "haylen/ui/style/ComponentStyle.hpp"
+#include "haylen/ui/style/Corners.hpp"
+#include "haylen/ui/style/Edges.hpp"
+#include "haylen/ui/style/Effects.hpp"
+#include "haylen/ui/style/Shadow.hpp"
+#include "haylen/ui/style/TextStyle.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
@@ -90,6 +100,13 @@ ui::ComponentRegistry& UiPlugin::getComponents() const {
 void UiPlugin::start(core::Engine& engine) {
     engine.getTypes().add<GuiMounted>();
     engine.getTypes().add<GuiUnmounted>();
+    engine.getTypes().add<ui::Edges>();
+    engine.getTypes().add<ui::Corners>();
+    engine.getTypes().add<ui::BorderSide>();
+    engine.getTypes().add<ui::Shadow>();
+    engine.getTypes().add<ui::BoxStyle>();
+    engine.getTypes().add<ui::TextStyle>();
+    engine.getTypes().add<ui::Effects>();
     components = std::make_unique<ui::ComponentRegistry>(engine.getTypes());
     ui::BuiltInComponents::registerAll(*components);
     owner = &engine;
@@ -246,6 +263,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     }
 
     context->setTextScale(textScale.value_or(settings.textScale));
+    context->setSystemConditions(getSystemConditions(engine));
     backend->beginFrame(delta, viewport, engine.getInput(), navigationInput);
     context->noticeScreen(backend->getDensity(), backend->getPointsPerUnit());
 
@@ -1040,7 +1058,90 @@ std::shared_ptr<ui::Gui> UiPlugin::findMounted(const ui::Gui* gui) const {
     return found != guis.end() ? found->gui : nullptr;
 }
 
+ui::StyleKey UiPlugin::getSystemConditions(core::Engine& engine) {
+    using Condition = ui::StyleKey::Condition;
+    const platform::System& system = engine.getSystem();
+    const platform::AccessibilitySettings& settings = engine.getAccessibility().getSettings();
+    ui::StyleKey conditions = ui::StyleKey::of(system.getTheme() == platform::Theme::Dark ? Condition::Dark : Condition::Light);
+
+    if (settings.highContrast) {
+        conditions |= ui::StyleKey::of(Condition::HighContrast);
+    }
+
+    if (settings.reducedMotion) {
+        conditions |= ui::StyleKey::of(Condition::ReducedMotion);
+    }
+
+    if (settings.reducedTransparency) {
+        conditions |= ui::StyleKey::of(Condition::ReducedTransparency);
+    }
+
+    if (settings.screenReader) {
+        conditions |= ui::StyleKey::of(Condition::ScreenReader);
+    }
+
+    return conditions | getPlatformConditions(system.getInfo());
+}
+
+ui::StyleKey UiPlugin::getPlatformConditions(const platform::SystemInfo& info) {
+    using Condition = ui::StyleKey::Condition;
+    using Kind = platform::SystemInfo::DeviceKind;
+
+    // A desktop and a browser point with a mouse or a trackpad that hovers, a phone and a tablet with a finger, and a TV moves the focus with its remote.
+    ui::StyleKey conditions;
+    if (info.deviceKind == Kind::Desktop || info.deviceKind == Kind::Browser) {
+        conditions = ui::StyleKey::of(Condition::FinePointer) | ui::StyleKey::of(Condition::HoverCapable);
+    } else if (info.deviceKind == Kind::Phone || info.deviceKind == Kind::Tablet) {
+        conditions = ui::StyleKey::of(Condition::CoarsePointer);
+    }
+
+    switch (info.os) {
+    case platform::SystemInfo::Os::MacOs:
+        return conditions | ui::StyleKey::of(Condition::Macos);
+    case platform::SystemInfo::Os::Windows:
+        return conditions | ui::StyleKey::of(Condition::Windows);
+    case platform::SystemInfo::Os::Linux:
+        return conditions | ui::StyleKey::of(Condition::Linux);
+    case platform::SystemInfo::Os::Ios:
+        return conditions | ui::StyleKey::of(Condition::Ios);
+    case platform::SystemInfo::Os::IpadOs:
+        return conditions | ui::StyleKey::of(Condition::Ipados);
+    case platform::SystemInfo::Os::TvOs:
+        return conditions | ui::StyleKey::of(Condition::Tvos);
+    case platform::SystemInfo::Os::Android:
+        return conditions | ui::StyleKey::of(info.deviceKind == Kind::Tv ? Condition::AndroidTv : Condition::Android);
+    case platform::SystemInfo::Os::Web:
+        return conditions | ui::StyleKey::of(Condition::Web);
+    case platform::SystemInfo::Os::Port:
+        return conditions;
+    }
+
+    return conditions;
+}
+
+void UiPlugin::checkComponentStyles(const ui::Theme& theme) const {
+    for (const auto& [kind, styles] : theme.getComponentStyles()) {
+        const ui::KindDescriptor* descriptor = components->findKind(kind);
+        if (descriptor == nullptr) {
+            throw std::invalid_argument("The theme \"" + theme.getName() + "\" styles the component \"" + kind + "\", which the UI does not know.");
+        }
+
+        const std::string path = "theme.components." + kind;
+        if (styles.style) {
+            styles.style->requireParts(*descriptor, path);
+        }
+
+        for (const auto& [variant, style] : styles.variants) {
+            style->requireParts(*descriptor, path + ".variants." + variant);
+        }
+    }
+}
+
 void UiPlugin::addTheme(ui::Theme theme) {
+    if (components) {
+        checkComponentStyles(theme);
+    }
+
     const std::string name = theme.getName();
     const auto added = themes.insert_or_assign(name, std::move(theme)).first;
     if (sounds) {

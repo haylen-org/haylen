@@ -922,6 +922,7 @@ Every component of "haylen.ui" with its themes, focus navigation, tweens, text e
 | `GUI-036` | Presentations | Sheets that rest at their detents, a page and a form sheet, a sheet beside the app, a cover, a dialog, a drawer, a popover, an alert, an action sheet, a picker that returns its color and a note that asks before it closes. |  |
 | `GUI-037` | Routes and links | Links of the scheme of the native demo plugin that open a place with the places under it, a chat in the detail of a split and a new post in a sheet, a link that no route matches, and the state that the router keeps. |  |
 | `GUI-038` | Layout | Text lined up by its baseline, a badge with an absolute position at the end corner of a card with logical sides, siblings ordered by their z-index for drawing and presses, a row that wraps as it narrows, and the counters of the layout. |  |
+| `GUI-039` | Style playground | A button, a card, a toggle and a slider whose sides, corners, corner shape, borders, shadows, outline and gradient a panel changes live, keys that show each state and a card that prints the style table. |  |
 
 #### Accessibility (ACC)
 

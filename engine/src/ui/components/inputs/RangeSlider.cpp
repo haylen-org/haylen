@@ -110,7 +110,7 @@ void RangeSlider::paint(PaintContext& paintContext, Painter& painter) {
     }
 
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const Parts parts = place(context, bounds);
     std::string& range = context.getFrameText();
     Typography::appendNumber(range, low, decimals);
@@ -121,7 +121,7 @@ void RangeSlider::paint(PaintContext& paintContext, Painter& painter) {
 
 void RangeSlider::paintHighlight(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const Parts parts = place(context, paintContext.getBounds());
+    const Parts parts = place(context, paintContext.getContent());
     const float trackHeight = parts.track.height;
     const math::Rect groove = parts.track.inset(Surfaces::getPadding(context, Theme::Surface::Track));
     Surfaces::draw(painter, context, Theme::Surface::Track, parts.track, context.getColor(Theme::Color::BorderStrong), std::nullopt, trackHeight * 0.5F);

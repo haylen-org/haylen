@@ -1176,7 +1176,7 @@ void Collection::render(Context& context, const math::Rect& bounds) {
     }
 
     drawContent(context, bounds);
-    context.blockPointer(bounds);
+    context.blockPointer(getBounds());
     report(context);
     noticeHiddenCells(context);
     noteContentSize();

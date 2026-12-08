@@ -41,7 +41,7 @@ void Badge::render(Context&, const math::Rect&) {}
 
 void Badge::paint(PaintContext& paintContext, Painter& painter) {
     Context& context = paintContext.getContext();
-    const math::Rect& bounds = paintContext.getBounds();
+    const math::Rect& bounds = paintContext.getContent();
     const Widgets::ToneColors colors = Widgets::getToneColors(tone);
     Surfaces::draw(painter, context, Theme::Surface::Badge, bounds, context.getColor(solid ? colors.fill : colors.background), std::nullopt, bounds.height * 0.5F);
     Typography::drawAligned(painter, context, Theme::Font::Caption, bounds.inset(Surfaces::getPadding(context, Theme::Surface::Badge)), context.getColor(solid ? colors.ink : colors.text), context.getText(text), Alignment::Center);

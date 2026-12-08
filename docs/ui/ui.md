@@ -406,7 +406,7 @@ The parts of a node that follow the player live in small lists of their own, its
 
 The highlight replays under the paint of the node, and the selection, the caret and the focus ring replay over it, under the children of the node. The function `Component::getPaintRecords` counts how many times a node recorded its paint, so a test or a tool can check that a frame records only what changed.
 
-A kind of C++ records its paint by overriding `paint` and, for what follows the player, `paintHighlight`. Both receive a `ui::PaintContext` with the bounds of the node and a `ui::Painter` that records into its list. The method `render` runs only the items of the node, which take the pointer, the keyboard and the focus, and calls `invalidatePaint` or `invalidateHighlight` when something that its properties do not tell changes what it paints, such as a value that a drag moves.
+A kind of C++ records its paint by overriding `paint` and, for what follows the player, `paintHighlight`. Both receive a `ui::PaintContext` with the bounds of the node, its content inside the padding of its style (`getContent`) and a `ui::Painter` that records into its list. A kind paints its own surface on the bounds and everything it holds on the content. The method `render` receives the content too and runs only the items of the node, which take the pointer, the keyboard and the focus, and calls `invalidatePaint` or `invalidateHighlight` when something that its properties do not tell changes what it paints, such as a value that a drag moves.
 
 ```cpp
 // The gauge draws its children, such as a label, between its track and its frame. A change of its `value` property invalidates its paint, so the gauge records its list again in that frame alone.

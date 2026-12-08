@@ -53,6 +53,8 @@ class Linear : public Component {
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
     void arrangeContent(LayoutContext& layout, const math::Rect& bounds) override;
     void render(Context& context, const math::Rect& bounds) override;
+    // Draws the children inside the clip of the container, which a window that keeps its title bar apart gives as its body.
+    void drawClipped(Context& context, const math::Rect& clip);
 
   private:
     static constexpr double kMaxGap = 10000.0;
