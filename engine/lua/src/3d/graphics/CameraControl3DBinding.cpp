@@ -269,6 +269,16 @@ int CameraControl3DBinding::setTarget(lua_State* L) {
     return 0;
 }
 
+int CameraControl3DBinding::lookFrom(lua_State* L) {
+    Control3D& control = check(L);
+    if (control.kind != Kind::Orbit) {
+        return luaL_error(L, "Only an orbit control looks from a side of its target. Use \"graphics3d.newOrbitControl\" to turn a camera to an axis.");
+    }
+
+    static_cast<OrbitControl3D&>(*control.control).lookFrom(lua::Stack::read<haylen::math::Vec3>(L, 2));
+    return 0;
+}
+
 void CameraControl3DBinding::assignTarget(lua_State* L, Control3D& control, int value) {
     switch (control.kind) {
     case Kind::Orbit:
@@ -431,7 +441,7 @@ int CameraControl3DBinding::framingDistance(lua_State* L) {
 }
 
 void CameraControl3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).install();
+    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).function("lookFrom", &lua::Binding::native<&lookFrom>).install();
     lua::ClassBuilder<CameraShake3D>(L).property("trauma", &lua::Binding::native<&getTrauma>, &lua::Binding::native<&setTrauma>).function("addTrauma", &lua::Binding::native<&addTrauma>).function("apply", &lua::Binding::native<&applyShake>).install();
     lua::ClassBuilder<CameraTransition3D>(L).property("finished", &lua::Binding::native<&getFinished>).property("progress", &lua::Binding::native<&getProgress>).function("apply", &lua::Binding::native<&applyTransition>).install();
 }

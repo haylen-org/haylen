@@ -78,6 +78,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/CameraEffects3DBinding.cpp
   src/3d/graphics/ContactShadows3DBinding.cpp
   src/3d/graphics/Fxaa3DBinding.cpp
+  src/3d/graphics/Gizmo3DBinding.cpp
   src/3d/graphics/Graphics3DBinding.cpp
   src/3d/graphics/Material3DBinding.cpp
   src/3d/graphics/Mesh3DBinding.cpp
@@ -90,6 +91,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/Smaa3DBinding.cpp
   src/3d/graphics/TemporalAntialiasing3DBinding.cpp
   src/3d/graphics/ViewEffect3DBinding.cpp
+  src/3d/graphics/ViewGizmo3DBinding.cpp
   src/3d/navigation/CrowdBinding.cpp
   src/3d/navigation/GeometryBinding.cpp
   src/3d/navigation/NavMeshBinding.cpp
@@ -176,6 +178,7 @@ set(HAYLEN_LUA_SOURCES
   src/development/ModuleSnapshot.cpp
   src/development/ValueRemap.cpp
   src/graphics/FontBinding.cpp
+  src/graphics/GizmoPointHandleBinding.cpp
   src/graphics/GraphicsBinding.cpp
   src/graphics/ImageBinding.cpp
   src/graphics/VideoBinding.cpp

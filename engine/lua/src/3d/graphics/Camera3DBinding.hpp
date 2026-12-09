@@ -28,6 +28,9 @@ class Camera3DBinding final {
     // Creates a camera with `newCamera([options])`, whose options are the properties of a camera.
     static int create(lua_State* L);
 
+    // Reads the destination at the index, or the visible design area of the screen when the call names none, for every binding that places points through a camera.
+    [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 38> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "depthPrepass", "transparency", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "postEffects", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
@@ -37,9 +40,6 @@ class Camera3DBinding final {
     static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
     static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
     static constexpr std::array<std::string_view, 11> kGradingFields{"temperature", "tint", "hue", "saturation", "contrast", "brightness", "lift", "gamma", "gain", "lut", "lutStrength"};
-
-    // Reads the destination at the index, or the visible design area of the screen when the call names none.
-    [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);
 
     static int getEdges(lua_State* L);
     static int setEdges(lua_State* L);
