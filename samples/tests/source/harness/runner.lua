@@ -60,19 +60,20 @@ function runner.reset()
     scene.push(runner.screen)
 end
 
--- The option "quit" ends the app once every test ran, with the status 1 when any test failed.
+-- The option "quit" ends the app once every test ran, with the status 1 when any test failed, and the option "test" runs that test of the catalog alone.
 function runner.start(options)
     runner.quits = options ~= nil and options.quit == true
+    local only = options and options.test
     runner.queue = {}
     for _, test in ipairs(catalog.tests) do
-        if not catalog.unsupported(test) then
+        if not catalog.unsupported(test) and (only == nil or test == only) then
             runner.queue[#runner.queue + 1] = test
         end
     end
 
     -- The headless player runs only the categories of its shard when several machines share the run.
     local shardIndex, shardCount = nil, nil
-    if haylen.platform == 'headless' then
+    if haylen.platform == 'headless' and only == nil then
         shardIndex, shardCount = shard.read()
     end
     if shardIndex then
