@@ -9,6 +9,7 @@
 #include "debug/SelectionOverlay.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/plugins/DebugPlugin.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
@@ -105,19 +106,25 @@ TEST_F(PickingTest, SelectsASpriteAndMovesItWithTheFinger) {
     EXPECT_NEAR(number("box.y"), 30.0, 0.01);
 }
 
-// The square on the corner of the outline scales the sprite along its own axes, and the ring past the outline turns it around its position.
+// R shows the handles that scale, whose handle along `x` doubles the scale of the sprite when the finger drags it its length again, and E shows the ring that turns it, which a quarter turn of the finger around the position turns by a quarter turn.
 TEST_F(PickingTest, ScalesAndTurnsTheSelection) {
     tap(screenOf({40.0F, 20.0F}));
     ASSERT_EQ(getFixture().lua("return tostring(debug.selected() == box)"), "true");
 
-    slide(screenOf({60.0F, 30.0F}), screenOf({80.0F, 30.0F}));
+    const haylen::math::Vec2 origin = screenOf({40.0F, 20.0F});
+    const haylen::math::Vec2 middle = toUi(origin);
+    const float designPerPoint = (fromUi(middle + haylen::math::Vec2{1.0F, 0.0F}) - fromUi(middle)).getLength();
+    const float size = haylen::debug::SelectionOverlay::kGizmoSize * designPerPoint;
+
+    key(haylen::input::Key::R);
+    const haylen::math::Vec2 scaleTip = origin + haylen::math::Vec2{0.85F * size, 0.0F};
+    slide(scaleTip, scaleTip + haylen::math::Vec2{0.85F * size, 0.0F});
     EXPECT_NEAR(number("box.scaleX"), 2.0, 0.01);
     EXPECT_NEAR(number("box.scaleY"), 1.0, 0.01);
 
-    // The ring lies along the first axis of the sprite, past the farthest corner of its outline, and a quarter turn of the finger around the position turns the sprite by a quarter turn.
-    const haylen::math::Vec2 origin = toUi(screenOf({40.0F, 20.0F}));
-    const float reach = (toUi(screenOf({80.0F, 30.0F})) - origin).getLength() + haylen::debug::SelectionOverlay::kTurnGap;
-    slide(fromUi(origin + haylen::math::Vec2{reach, 0.0F}), fromUi(origin + haylen::math::Vec2{0.0F, reach}));
+    key(haylen::input::Key::E);
+    const float ring = 0.8F * size;
+    slide(origin + haylen::math::Vec2{ring, 0.0F}, origin + haylen::math::Vec2{0.0F, ring});
     EXPECT_NEAR(number("box.rotation"), std::numbers::pi / 2.0, 0.01);
 }
 
