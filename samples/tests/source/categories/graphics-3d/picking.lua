@@ -33,6 +33,9 @@ Picking.sweepSide = 3
 Picking.sweepNear = -1
 Picking.sweepFar = -30
 
+-- The height of the caption of the hit in the units of the screen, which goes below the marker where the room above it is shorter.
+Picking.captionHeight = 22
+
 -- The size of the field: its columns and rows of rocks and the room between them, in meters.
 Picking.columns = 9
 Picking.rows = 24
@@ -165,7 +168,7 @@ function Picking:checkLevels()
     self.results:set('levels', passed and 'pass' or 'fail', 'The rocks draw at each level of detail', string.format('Of the rocks in sight, %d draw at full detail, %d at the middle level and %d at the coarsest.', counts[1], counts[2], counts[3]))
 end
 
--- The legend names the color of each level and the beam, and a caption next to the marker names the level of the rock that the beam hits and how far along the beam it lies.
+-- The legend names the color of each level and the beam, and a caption next to the marker names the level of the rock that the beam hits and how far along the beam it lies, above the marker or below it where the top of the view would cut it.
 function Picking:draw()
     local stage = self.stage
     local x, y = stage.x + 16, stage.y + 18
@@ -184,7 +187,9 @@ function Picking:draw()
     local hx, hy, depth = self:eye():project(self.hit.point)
     if depth > 0 then
         local level = Picking.levels[self.hit.instance.lodLevel + 1]
-        Test.caption(string.format('%s, %.1f m', level.name, self.hit.distance), hx + 14, hy - 14, {size = 18, color = '#FFFFFFFF', anchor = {0, 1}, wrap = false, layer = 52})
+        local above = hy - 14 - Picking.captionHeight >= stage.y
+        local captionY = above and hy - 14 or hy + 14
+        Test.caption(string.format('%s, %.1f m', level.name, self.hit.distance), hx + 14, captionY, {size = 18, color = '#FFFFFFFF', anchor = {0, above and 1 or 0}, wrap = false, layer = 52})
     end
 end
 
