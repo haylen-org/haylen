@@ -323,8 +323,10 @@ Joints::JointId Joints::create(Joint::Type type, BodyId firstId, std::optional<B
     return id;
 }
 
+// The bodies of a joint wake as it goes, so a body that a joint held up while it slept falls instead of hanging where the joint left it.
 void Joints::destroy(JointId id) {
     Record& record = getRecord(id);
+    system.GetBodyInterfaceNoLock().ActivateConstraint(record.constraint);
     system.RemoveConstraint(record.constraint);
     if (record.second && !record.collideConnected) {
         contacts.removePair(record.first, *record.second);
