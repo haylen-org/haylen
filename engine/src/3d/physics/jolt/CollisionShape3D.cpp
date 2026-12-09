@@ -1,9 +1,17 @@
 #include "3d/physics/jolt/CollisionShape3D.hpp"
 
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/CompoundShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/DecoratedShape.h>
+#include <Jolt/Physics/Collision/Shape/PlaneShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/SubShapeID.h>
+#include <Jolt/Physics/Collision/Shape/TaperedCapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/TaperedCylinderShape.h>
 #include <Jolt/Physics/Collision/ShapeFilter.h>
 #include <Jolt/Physics/Collision/TransformedShape.h>
 
@@ -77,6 +85,74 @@ std::vector<math::Vec3> CollisionShape3D::getTriangles() const {
     }
 
     return corners;
+}
+
+bool CollisionShape3D::keepsSource(Kind kind) noexcept {
+    return kind == Kind::HeightField || kind == Kind::StaticCompound || kind == Kind::MutableCompound || kind == Kind::Scaled || kind == Kind::OffsetCenterOfMass;
+}
+
+// Jolt keeps the points of a hull around its center of mass.
+CollisionShape3D::ConvexHull CollisionShape3D::readHull() const {
+    const auto& hull = static_cast<const JPH::ConvexHullShape&>(*shape);
+    const JPH::Vec3 center = hull.GetCenterOfMass();
+    ConvexHull geometry{.convexRadius = hull.GetConvexRadius()};
+    geometry.points.reserve(hull.GetNumPoints());
+    for (JPH::uint point = 0; point < hull.GetNumPoints(); ++point) {
+        geometry.points.push_back(Converter::fromJolt(hull.GetPoint(point) + center));
+    }
+
+    return geometry;
+}
+
+CollisionShape3D::Geometry CollisionShape3D::getGeometry() const {
+    switch (getKind()) {
+    case Kind::Sphere:
+        return Sphere{.radius = static_cast<const JPH::SphereShape&>(*shape).GetRadius()};
+    case Kind::Box: {
+        const auto& box = static_cast<const JPH::BoxShape&>(*shape);
+        return Box{.size = Converter::fromJolt(box.GetHalfExtent() * 2.0F), .convexRadius = box.GetConvexRadius()};
+    }
+    case Kind::Capsule: {
+        const auto& capsule = static_cast<const JPH::CapsuleShape&>(*shape);
+        return Capsule{.height = (capsule.GetHalfHeightOfCylinder() + capsule.GetRadius()) * 2.0F, .radius = capsule.GetRadius()};
+    }
+    case Kind::TaperedCapsule: {
+        const auto& capsule = static_cast<const JPH::TaperedCapsuleShape&>(*shape);
+        return TaperedCapsule{.height = capsule.GetHalfHeight() * 2.0F + capsule.GetTopRadius() + capsule.GetBottomRadius(), .topRadius = capsule.GetTopRadius(), .bottomRadius = capsule.GetBottomRadius()};
+    }
+    case Kind::Cylinder: {
+        const auto& cylinder = static_cast<const JPH::CylinderShape&>(*shape);
+        return Cylinder{.height = cylinder.GetHalfHeight() * 2.0F, .radius = cylinder.GetRadius(), .convexRadius = cylinder.GetConvexRadius()};
+    }
+    case Kind::TaperedCylinder: {
+        const auto& cylinder = static_cast<const JPH::TaperedCylinderShape&>(*shape);
+        return TaperedCylinder{.height = cylinder.GetHalfHeight() * 2.0F, .topRadius = cylinder.GetTopRadius(), .bottomRadius = cylinder.GetBottomRadius(), .convexRadius = cylinder.GetConvexRadius()};
+    }
+    case Kind::ConvexHull:
+        return readHull();
+    case Kind::Mesh: {
+        const std::vector<math::Vec3> corners = getTriangles();
+        Mesh mesh;
+        mesh.positions.reserve(corners.size() * 3);
+        for (const math::Vec3 corner : corners) {
+            mesh.positions.insert(mesh.positions.end(), {corner.x, corner.y, corner.z});
+        }
+
+        return mesh;
+    }
+    case Kind::Plane: {
+        const auto& plane = static_cast<const JPH::PlaneShape&>(*shape);
+        return Plane{.normal = Converter::fromJolt(plane.GetPlane().GetNormal()), .distance = -plane.GetPlane().GetConstant(), .halfExtent = plane.GetHalfExtent()};
+    }
+    case Kind::HeightField:
+    case Kind::StaticCompound:
+    case Kind::MutableCompound:
+    case Kind::Scaled:
+    case Kind::OffsetCenterOfMass:
+        break;
+    }
+
+    return *source;
 }
 
 } // namespace haylen::physics3d::jolt

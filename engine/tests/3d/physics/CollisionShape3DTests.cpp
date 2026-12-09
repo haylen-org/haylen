@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
@@ -19,6 +20,7 @@
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/PhysicsShapeInputs.hpp"
 
@@ -263,6 +265,134 @@ TEST_F(CollisionShape3DTest, CombinesScalesAndOffsetsShapes) {
 
     const std::shared_ptr<const CollisionShape3D> floor = make(floorMesh());
     EXPECT_FALSE(make(CollisionShape3D::StaticCompound{.children = {{.shape = box}, {.shape = floor, .position = {0.0F, -1.0F, 0.0F}}}})->isSolid());
+}
+
+// A drawing of a shape matches what collides only with the sizes and the convex radius that the physics resolved, such as the rounded edges of a small box.
+TEST_F(CollisionShape3DTest, DescribesThePrimitivesWithTheSizesAndRoundingThePhysicsHolds) {
+    const CollisionShape3D::Geometry sphere = make(CollisionShape3D::Sphere{.radius = 0.4F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Sphere>(sphere));
+    EXPECT_NEAR(std::get<CollisionShape3D::Sphere>(sphere).radius, 0.4F, 1.0e-6F);
+
+    const CollisionShape3D::Geometry box = make(CollisionShape3D::Box{.size = {2.0F, 1.0F, 0.5F}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Box>(box));
+    EXPECT_NEAR(std::get<CollisionShape3D::Box>(box).size.x, 2.0F, 1.0e-5F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Box>(box).size.z, 0.5F, 1.0e-5F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Box>(box).convexRadius.value_or(-1.0F), CollisionShape3D::kDefaultConvexRadius, 1.0e-6F);
+
+    const CollisionShape3D::Geometry tile = make(CollisionShape3D::Box{.size = {1.0F, 0.04F, 1.0F}})->getGeometry();
+    EXPECT_NEAR(std::get<CollisionShape3D::Box>(tile).convexRadius.value_or(-1.0F), 0.02F, 1.0e-6F);
+
+    const CollisionShape3D::Geometry capsule = make(CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Capsule>(capsule));
+    EXPECT_NEAR(std::get<CollisionShape3D::Capsule>(capsule).height, 1.8F, 1.0e-5F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Capsule>(capsule).radius, 0.3F, 1.0e-6F);
+
+    const CollisionShape3D::Geometry taperedCapsule = make(CollisionShape3D::TaperedCapsule{.height = 2.0F, .topRadius = 0.2F, .bottomRadius = 0.4F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::TaperedCapsule>(taperedCapsule));
+    EXPECT_NEAR(std::get<CollisionShape3D::TaperedCapsule>(taperedCapsule).height, 2.0F, 1.0e-5F);
+    EXPECT_NEAR(std::get<CollisionShape3D::TaperedCapsule>(taperedCapsule).topRadius, 0.2F, 1.0e-6F);
+    EXPECT_NEAR(std::get<CollisionShape3D::TaperedCapsule>(taperedCapsule).bottomRadius, 0.4F, 1.0e-6F);
+
+    const CollisionShape3D::Geometry cylinder = make(CollisionShape3D::Cylinder{.height = 0.06F, .radius = 0.5F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Cylinder>(cylinder));
+    EXPECT_NEAR(std::get<CollisionShape3D::Cylinder>(cylinder).height, 0.06F, 1.0e-6F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Cylinder>(cylinder).radius, 0.5F, 1.0e-6F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Cylinder>(cylinder).convexRadius.value_or(-1.0F), 0.03F, 1.0e-6F);
+
+    const CollisionShape3D::Geometry cone = make(CollisionShape3D::TaperedCylinder{.height = 1.0F, .topRadius = 0.0F, .bottomRadius = 0.5F, .convexRadius = 0.0F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::TaperedCylinder>(cone));
+    EXPECT_NEAR(std::get<CollisionShape3D::TaperedCylinder>(cone).height, 1.0F, 1.0e-5F);
+    EXPECT_EQ(std::get<CollisionShape3D::TaperedCylinder>(cone).topRadius, 0.0F);
+    EXPECT_NEAR(std::get<CollisionShape3D::TaperedCylinder>(cone).bottomRadius, 0.5F, 1.0e-6F);
+    EXPECT_EQ(std::get<CollisionShape3D::TaperedCylinder>(cone).convexRadius.value_or(-1.0F), 0.0F);
+
+    const CollisionShape3D::Geometry plane = make(CollisionShape3D::Plane{.normal = {0.0F, 2.0F, 0.0F}, .distance = 1.5F, .halfExtent = 40.0F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Plane>(plane));
+    EXPECT_NEAR(std::get<CollisionShape3D::Plane>(plane).normal.y, 1.0F, 1.0e-6F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Plane>(plane).distance, 1.5F, 1.0e-6F);
+    EXPECT_NEAR(std::get<CollisionShape3D::Plane>(plane).halfExtent, 40.0F, 1.0e-4F);
+}
+
+// A hull keeps the corners of its solid where they stand in its own space, whatever its center of mass, and leaves out the points inside it.
+TEST_F(CollisionShape3DTest, DescribesHullsMeshesAndHeightFieldsInTheirOwnSpace) {
+    std::vector<math::Vec3> points = box({1.0F, 2.0F, 1.0F});
+    for (math::Vec3& point : points) {
+        point.y += 3.0F;
+    }
+    points.push_back({0.0F, 3.0F, 0.0F});
+    const CollisionShape3D::Geometry hull = make(CollisionShape3D::ConvexHull{.points = points, .convexRadius = 0.02F})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::ConvexHull>(hull));
+    const CollisionShape3D::ConvexHull& corners = std::get<CollisionShape3D::ConvexHull>(hull);
+    EXPECT_NEAR(corners.convexRadius, 0.02F, 1.0e-6F);
+    ASSERT_EQ(corners.points.size(), 8U);
+    for (const math::Vec3 corner : corners.points) {
+        EXPECT_NEAR(std::abs(corner.x), 0.5F, 1.0e-4F);
+        EXPECT_NEAR(std::abs(corner.y - 3.0F), 1.0F, 1.0e-4F);
+    }
+
+    const CollisionShape3D::Geometry mesh = make(floorMesh())->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Mesh>(mesh));
+    EXPECT_EQ(std::get<CollisionShape3D::Mesh>(mesh).positions.size(), 18U);
+    EXPECT_TRUE(std::get<CollisionShape3D::Mesh>(mesh).indices.empty());
+
+    // The physics keeps the grid in blocks of two samples on a side and its heights in steps, so a grid of three would come back as one of four with heights off by millimeters.
+    const std::vector<float> heights{0.0F, 0.5F, 1.0F, 0.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0.0F};
+    const CollisionShape3D::Geometry field = make(CollisionShape3D::HeightField{.heights = heights, .sampleCount = 3, .scale = {2.0F, 1.5F, 3.0F}, .offset = {-1.0F, 0.5F, 4.0F}, .holes = {8}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::HeightField>(field));
+    const CollisionShape3D::HeightField& grid = std::get<CollisionShape3D::HeightField>(field);
+    EXPECT_EQ(grid.sampleCount, 3);
+    EXPECT_EQ(grid.heights, heights);
+    EXPECT_EQ(grid.scale, (math::Vec3{2.0F, 1.5F, 3.0F}));
+    EXPECT_EQ(grid.offset, (math::Vec3{-1.0F, 0.5F, 4.0F}));
+    EXPECT_EQ(grid.holes, std::vector<std::uint32_t>{8});
+}
+
+// The children of a compound come back where they stand in the space of the compound, although the physics keeps them around its center of mass, and every decorated shape hands the shape it was made from.
+TEST_F(CollisionShape3DTest, DescribesCompoundsScalesAndOffsetsWithTheirParts) {
+    const std::shared_ptr<const CollisionShape3D> box = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
+    const std::shared_ptr<const CollisionShape3D> cone = make(CollisionShape3D::TaperedCylinder{.height = 1.0F, .topRadius = 0.0F, .bottomRadius = 0.5F});
+    const math::Quat turn = math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, math::Math::kPi * 0.5F);
+    const CollisionShape3D::Geometry compound = make(CollisionShape3D::StaticCompound{.children = {{.shape = box, .position = {0.0F, 0.5F, 0.0F}}, {.shape = cone, .position = {3.0F, 1.0F, 0.0F}, .rotation = turn}}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::StaticCompound>(compound));
+    const std::vector<CollisionShape3D::Child>& children = std::get<CollisionShape3D::StaticCompound>(compound).children;
+    ASSERT_EQ(children.size(), 2U);
+    ASSERT_TRUE(children[0].shape);
+    ASSERT_TRUE(children[1].shape);
+    EXPECT_EQ(children[0].shape, box);
+    EXPECT_NEAR(children[0].position.y, 0.5F, 1.0e-4F);
+    EXPECT_EQ(children[1].shape->getKind(), CollisionShape3D::Kind::TaperedCylinder);
+    EXPECT_NEAR(children[1].position.x, 3.0F, 1.0e-4F);
+    EXPECT_NEAR(children[1].position.y, 1.0F, 1.0e-4F);
+    EXPECT_NEAR(std::abs(math::Quat::dot(children[1].rotation, turn)), 1.0F, 1.0e-4F);
+    EXPECT_NEAR(std::get<CollisionShape3D::TaperedCylinder>(children[1].shape->getGeometry()).bottomRadius, 0.5F, 1.0e-6F);
+
+    // The physics holds a compound of one child as the child alone, turned and moved where it stands, and the compound still gives that child back.
+    const CollisionShape3D::Geometry alone = make(CollisionShape3D::StaticCompound{.children = {{.shape = box}}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::StaticCompound>(alone));
+    ASSERT_EQ(std::get<CollisionShape3D::StaticCompound>(alone).children.size(), 1U);
+    EXPECT_EQ(std::get<CollisionShape3D::StaticCompound>(alone).children[0].shape, box);
+    const CollisionShape3D::Geometry moved = make(CollisionShape3D::StaticCompound{.children = {{.shape = cone, .position = {0.0F, 0.9F, 0.0F}, .rotation = turn}}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::StaticCompound>(moved));
+    ASSERT_EQ(std::get<CollisionShape3D::StaticCompound>(moved).children.size(), 1U);
+    EXPECT_EQ(std::get<CollisionShape3D::StaticCompound>(moved).children[0].shape, cone);
+    EXPECT_EQ(std::get<CollisionShape3D::StaticCompound>(moved).children[0].position, (math::Vec3{0.0F, 0.9F, 0.0F}));
+
+    const CollisionShape3D::Geometry kept = make(CollisionShape3D::MutableCompound{.children = {{.shape = box, .position = {1.0F, 0.0F, 0.0F}}}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::MutableCompound>(kept));
+    ASSERT_EQ(std::get<CollisionShape3D::MutableCompound>(kept).children.size(), 1U);
+    EXPECT_NEAR(std::get<CollisionShape3D::MutableCompound>(kept).children[0].position.x, 1.0F, 1.0e-4F);
+
+    const CollisionShape3D::Geometry scaled = make(CollisionShape3D::Scaled{.shape = box, .scale = {2.0F, 3.0F, 4.0F}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::Scaled>(scaled));
+    ASSERT_TRUE(std::get<CollisionShape3D::Scaled>(scaled).shape);
+    EXPECT_EQ(std::get<CollisionShape3D::Scaled>(scaled).shape->getKind(), CollisionShape3D::Kind::Box);
+    EXPECT_NEAR(std::get<CollisionShape3D::Scaled>(scaled).scale.z, 4.0F, 1.0e-6F);
+
+    const CollisionShape3D::Geometry offset = make(CollisionShape3D::OffsetCenterOfMass{.shape = cone, .offset = {0.0F, -0.4F, 0.0F}})->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::OffsetCenterOfMass>(offset));
+    ASSERT_TRUE(std::get<CollisionShape3D::OffsetCenterOfMass>(offset).shape);
+    EXPECT_EQ(std::get<CollisionShape3D::OffsetCenterOfMass>(offset).shape->getKind(), CollisionShape3D::Kind::TaperedCylinder);
+    EXPECT_NEAR(std::get<CollisionShape3D::OffsetCenterOfMass>(offset).offset.y, -0.4F, 1.0e-6F);
 }
 
 TEST_F(CollisionShape3DTest, RefusesShapesThatHoldNoSolidWithASentence) {

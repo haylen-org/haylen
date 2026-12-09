@@ -189,7 +189,12 @@ std::shared_ptr<const CollisionShape3D> ShapeBuilder::build(const Settings& sett
     }, settings.geometry);
     // clang-format on
 
-    return std::make_shared<const CollisionShape3D>(settings.getKind(), made, CollisionShape3D::isSolid(*made));
+    const physics3d::CollisionShape3D::Kind kind = settings.getKind();
+    if (!CollisionShape3D::keepsSource(kind)) {
+        return std::make_shared<const CollisionShape3D>(kind, made, CollisionShape3D::isSolid(*made));
+    }
+
+    return std::make_shared<const CollisionShape3D>(kind, made, CollisionShape3D::isSolid(*made), settings.geometry);
 }
 
 } // namespace haylen::physics3d::jolt

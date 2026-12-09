@@ -154,6 +154,16 @@ A triangle mesh takes its positions and triangles from a `FloatBuffer`, from lis
 
 A model of a [glTF document](../lua-api/gltf.md) gives its shapes too: `physics3d.newMesh(document, node)` takes the triangles of the mesh of a node, and `physics3d.newConvexHull(document, node)` the hull of its positions. The shape keeps the space of the node, with the morph weights of the node applied and the size of the node in the world, so a body placed at the node lines up with what the model draws.
 
+A shape tells how the physics holds it with `shape:geometry()`, the sizes, the convex radius it resolved to, the corners of a hull and the children of a compound, so a drawing of the shape matches what collides instead of guessing its rounded edges. The shape also gives the triangles of its surface with `shape:triangles()`, which the [reference](../lua-api/physics3d.md#shapegeometry) lists with the fields of each kind.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local crate = physics3d.newBox({1, 0.5, 1})
+local box = crate:geometry()
+local drawn = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = box.size, radius = box.convexRadius}))
+```
+
 ```lua
 local level = gltf.read('models/level.glb')
 local walls = world:addBody({type = 'static', shape = physics3d.newMesh(level, level.nodes[2])})
