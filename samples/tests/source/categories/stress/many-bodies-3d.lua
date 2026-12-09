@@ -1,4 +1,4 @@
--- Many 3D bodies: thousands of toy blocks, balls and pills poured into a wooden bin as a cloud of layers that drops onto the pile, every one a rigid body of 3D physics. Each frame one call reads the place and turn of every body into a float buffer, Lua turns each quaternion into a matrix, and one call hands every matrix to the render world, so the pile draws as instances of three meshes. The panel pours and removes toys a thousand at a time and sets off blasts, and a tap blasts the pile where it lands, so the readout shows the bodies that are awake, the time of the step and the time of the hand-over.
+-- Many 3D bodies: thousands of toy blocks, balls and pills poured into a wooden bin as a cloud of layers that drops onto the pile, every one a rigid body of 3D physics. Each frame one call reads the place and turn of every body into a float buffer and one call places every mesh instance from it, so no Lua runs for each body, the renderer sends the GPU only the toys that moved, and the pile draws as instances of three meshes. The panel pours and removes toys a thousand at a time and sets off blasts, and a tap blasts the pile where it lands, so the readout shows the bodies that are awake, the time of the step and the time of the hand-over.
 local collections = require('haylen.collections')
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
@@ -53,8 +53,7 @@ ManyBodies3D.code = [[
 local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072, maxContactConstraints = 65536})
 bodies[index] = world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5})
 world:readTransforms(bodies, places, 1, true)  -- 7 floats for each body.
-buffer[base + 1], buffer[base + 2], buffer[base + 3] = 1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)
-view:setTransforms(meshes, buffer)  -- 2,000 bodies in one call.
+view:writeTransforms(meshes, places)  -- 2,000 bodies in one call.
 print(world:stats().activeBodies, world:stats().stepMilliseconds)]]
 
 function ManyBodies3D:enter()
@@ -70,8 +69,6 @@ function ManyBodies3D:enter()
     self.random = m.random(31)
     self.bodies, self.meshes = {}, {}
     self.places = collections.newFloatBuffer(7 * ManyBodies3D.maximum)
-    self.buffer = collections.newFloatBuffer(16 * ManyBodies3D.maximum)
-    self.stepTotal, self.steps = 0, 0
     self:pour(ManyBodies3D.start)
     self.orbit:frame(m.box({-ManyBodies3D.half - 1, 0, -ManyBodies3D.half - 1}, {ManyBodies3D.half + 1, ManyBodies3D.wallHeight + 2, ManyBodies3D.half + 1}))
 
@@ -154,7 +151,6 @@ function ManyBodies3D:pour(count)
         local rotation = m.fromAxisAngle(random:onSphere(1), random:range(0, math.pi * 2))
         self.bodies[index] = self.world:addBody({shape = kind.shape, position = {x, bottom + layer * spacing, z}, rotation = rotation, angularVelocity = random:inSphere(2), friction = 0.5})
         self.meshes[index] = view:add({mesh = kind.mesh, materials = {kind.material}, tint = ManyBodies3D.tints[random:integer(1, #ManyBodies3D.tints)]})
-        self.buffer[index * 16] = 1
     end
     self:showCode()
 end
@@ -204,26 +200,14 @@ function ManyBodies3D:act(ray)
     end
 end
 
--- Reads every body in one call, turns each quaternion into the columns of a matrix and hands every matrix to the render world in one call.
+-- Reads every body into the float buffer in one call and places every mesh instance from it in one call, which takes the toys at rest as no change.
 function ManyBodies3D:handOver()
-    local count = #self.bodies
-    self.shown = count
-    if count == 0 then
+    self.shown = #self.bodies
+    if self.shown == 0 then
         return
     end
-    local places, out = self.places, self.buffer
-    self.world:readTransforms(self.bodies, places, 1, true)
-    for index = 1, count do
-        local p, o = (index - 1) * 7, (index - 1) * 16
-        local x, y, z, w = places[p + 4], places[p + 5], places[p + 6], places[p + 7]
-        local xx, yy, zz = x * x, y * y, z * z
-        local xy, xz, yz, wx, wy, wz = x * y, x * z, y * z, w * x, w * y, w * z
-        out[o + 1], out[o + 2], out[o + 3] = 1 - 2 * (yy + zz), 2 * (xy + wz), 2 * (xz - wy)
-        out[o + 5], out[o + 6], out[o + 7] = 2 * (xy - wz), 1 - 2 * (xx + zz), 2 * (yz + wx)
-        out[o + 9], out[o + 10], out[o + 11] = 2 * (xz + wy), 2 * (yz - wx), 1 - 2 * (xx + yy)
-        out[o + 13], out[o + 14], out[o + 15] = places[p + 1], places[p + 2], places[p + 3]
-    end
-    self:renderWorld():setTransforms(self.meshes, out)
+    self.world:readTransforms(self.bodies, self.places, 1, true)
+    self:renderWorld():writeTransforms(self.meshes, self.places)
 end
 
 -- The flash of a blast grows and fades.
@@ -250,17 +234,16 @@ function ManyBodies3D:showCode()
         'local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072, maxContactConstraints = 65536})',
         'bodies[index] = world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5})',
         'world:readTransforms(bodies, places, 1, true)  -- 7 floats for each body.',
-        'buffer[base + 1], buffer[base + 2], buffer[base + 3] = 1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)',
-        string.format('view:setTransforms(meshes, buffer)  -- %s bodies in one call.', Readout.count(#self.bodies)),
+        string.format('view:writeTransforms(meshes, places)  -- %s bodies in one call.', Readout.count(#self.bodies)),
         'print(world:stats().activeBodies, world:stats().stepMilliseconds)',
     }
     self:setCode(table.concat(lines, '\n'))
 end
 
 function ManyBodies3D:fixedUpdate(step)
+    debugging.beginScope('physicsStep')
     self.world:step(step)
-    self.stepTotal = self.stepTotal + self.world:stats().stepMilliseconds
-    self.steps = self.steps + 1
+    debugging.endScope()
 end
 
 function ManyBodies3D:update(dt)
@@ -282,15 +265,15 @@ function ManyBodies3D:update(dt)
 
     if self.readout:update(dt) then
         local stats = self.world:stats()
-        local step = self.steps > 0 and self.stepTotal / self.steps or 0
+        local step = Readout.scope('physicsStep')
         local readout = self.readout
         readout:show('bodies', Readout.count(#self.bodies))
         readout:show('awake', Readout.count(stats.activeBodies))
         readout:show('stepTime', Readout.milliseconds(step))
         readout:show('threads', tostring(stats.stepThreads))
         readout:show('handOverTime', Readout.milliseconds(Readout.scope('handOver')))
-        self.stepTotal, self.steps = 0, 0
-        self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms on %d threads, at %.0f frames per second.', Readout.count(#self.bodies), Readout.count(stats.activeBodies), step, stats.stepThreads, readout.stats.frame.fps))
+        local threads = stats.stepThreads == 1 and '1 thread' or string.format('%d threads', stats.stepThreads)
+        self:status(string.format('%s toys, %s of them awake, stepped in %.2f ms on %s, at %.0f frames per second.', Readout.count(#self.bodies), Readout.count(stats.activeBodies), step, threads, readout.stats.frame.fps))
     end
 end
 
