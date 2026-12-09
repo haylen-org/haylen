@@ -84,7 +84,7 @@ function Test:frame(options)
         ui.row{gap = 24, alignItems = 'start',
             ui.button{id = 'back', text = 'Back', onClick = function() self:cancel() end},
             ui.column{grow = 1, gap = 4,
-                ui.row{gap = 16, minHeight = ui.themeMetric('controlHeight'), ui.badge{text = entry.code, tone = 'accent', solid = true}, ui.label{text = entry.title, font = 'heading', grow = 1, style = catalog.titleStyle}},
+                ui.row{gap = 16, minHeight = ui.themeMetric('controlHeight'), children = Test.titleRow(entry)},
                 ui.label{text = entry.description, color = 'textMuted'},
             },
         },
@@ -100,6 +100,17 @@ function Test:frame(options)
     end, {owner = self})
     self.gui:command(options.focus or (stage and options.play and 'stage') or 'back', 'focus')
     log.info(string.format('[%s] Started.', entry.code))
+end
+
+-- The code of the test, the mark of its dimension, which the list of its category shows too, and its title.
+function Test.titleRow(entry)
+    local nodes = {ui.badge{text = entry.code, tone = 'accent', solid = true}}
+    local badge = catalog.badge(entry, entry.category.mixed)
+    if badge then
+        nodes[2] = ui.badge{text = badge, tone = 'accent'}
+    end
+    nodes[#nodes + 1] = ui.label{text = entry.title, font = 'heading', grow = 1, style = catalog.titleStyle}
+    return nodes
 end
 
 -- The region of the test fills the room between the header and the code card: the play area, rounded like the cards around it, with the overlays anchored to it, or the content in a scroll that fills the region and scrolls once the content is taller, or fixed content that fills it and scrolls inside itself, so nothing of the test ever runs under the card.

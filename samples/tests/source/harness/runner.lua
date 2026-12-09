@@ -1,4 +1,4 @@
--- Runs every test that this platform supports, one after the other for a few seconds each, and lists the tests that raised an error, failed a check or whose scene failed to load with their codes. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The run takes no input, so it keeps the screen on until it ends.
+-- Runs every test that this platform supports and that the filter of the menu shows, one after the other for a few seconds each, and lists the tests that raised an error, failed a check or whose scene failed to load with their codes. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The run takes no input, so it keeps the screen on until it ends.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local log = require('haylen.log')
@@ -16,6 +16,9 @@ local runner = {}
 
 runner.seconds = 2
 
+-- The words of the caption of the run that name the tests of the filter of the menu.
+runner.dimensionWords = {all = '', ['2d'] = '2D ', ['3d'] = '3D '}
+
 -- The screen under the tests while they run, with the progress, and the failures once every test ran.
 local Progress = haylen.class('Progress', scene.Scene)
 
@@ -27,7 +30,7 @@ function Progress:enter()
         onCancel = function() runner.stop() end,
         ui.row{gap = 24, align = 'start',
             ui.button{id = 'back', text = 'Back', onClick = function() runner.stop() end},
-            ui.pageHeader{title = 'Run all', caption = string.format('Every test that runs on "%s", for %d seconds each.', haylen.platform, runner.seconds), grow = 1},
+            ui.pageHeader{title = 'Run all', caption = string.format('Every %stest that runs on "%s", for %d seconds each.', runner.dimensionWords[catalog.filter], haylen.platform, runner.seconds), grow = 1},
         },
         ui.label{id = 'progress', text = '', font = 'heading'},
         ui.scroll{grow = 1, ui.column{id = 'failures', gap = 8, padding = {0, 24, 0, 0}}},
@@ -66,7 +69,7 @@ function runner.start(options)
     local only = options and options.test
     runner.queue = {}
     for _, test in ipairs(catalog.tests) do
-        if not catalog.unsupported(test) and (only == nil or test == only) then
+        if not catalog.unsupported(test) and catalog.shows(test) and (only == nil or test == only) then
             runner.queue[#runner.queue + 1] = test
         end
     end

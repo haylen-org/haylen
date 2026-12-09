@@ -41,6 +41,21 @@ function navigation.launchedTest()
     return nil
 end
 
+-- The filter of the menu that the launch arguments "--dimension <filter>" name, "all", "2d" or "3d", such as the address of the web page that opens the menu on the tests of 3D, or nil. A name of no filter stops the project with the name.
+function navigation.launchedFilter()
+    local arguments = haylen.launchArguments()
+    for index, argument in ipairs(arguments) do
+        if argument == '--dimension' then
+            local filter = arguments[index + 1]
+            if not catalog.filterShows[filter or ''] then
+                error(string.format('The launch argument "--dimension" names "%s", which is none of "all", "2d" and "3d".', tostring(filter)), 0)
+            end
+            return filter
+        end
+    end
+    return nil
+end
+
 -- Whether the launch argument "--run-all" asks for the automatic run, such as a machine of the cloud that runs every test in a window without a person.
 function navigation.launchedRunAll()
     for _, argument in ipairs(haylen.launchArguments()) do

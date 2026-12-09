@@ -1,4 +1,4 @@
--- Every category of the project in menu order, grouped by section, with the tests that the manifest of each category folder lists. A manifest returns its `prefix`, `title`, `description` and `tests`, and each test has a `code`, a `title`, a `description`, the `module` of its file in the folder, and optionally the `platforms` it runs on with the `unsupported` reason of every other platform.
+-- Every category of the project in menu order, grouped by section, with the tests that the manifest of each category folder lists. A manifest returns its `prefix`, `title`, `description` and `tests`, and each test has a `code`, its `dimension`, a `title`, a `description`, the `module` of its file in the folder, and optionally the `platforms` it runs on with the `unsupported` reason of every other platform. The dimension of a test is `2d` for a test that uses no module of 3D, `3d` for a test of 3D and `both` for a test that mixes the 2D and the 3D renderers, and the filter of the menu shows the tests of one dimension.
 local haylen = require('haylen')
 
 local catalog = {}
@@ -6,12 +6,27 @@ local catalog = {}
 catalog.platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web', 'headless'}
 
 catalog.sections = {
-    {title = 'Graphics', folders = {'sprites', 'animation', 'nodes', 'camera', 'text', 'lighting', 'nine-slice', 'particles', 'effects', 'scenes', 'shaders', 'video', 'graphics-3d', 'animation-3d', 'nodes-3d', 'models-3d', 'hybrid'}},
-    {title = 'Gameplay', folders = {'algorithms', 'audio', 'audio-3d', 'components', 'events', 'input', 'navigation', 'physics', 'physics-3d', 'procedural', 'tiled', 'tween'}},
+    {title = 'Graphics 2D', folders = {'sprites', 'animation', 'nodes', 'camera', 'text', 'lighting', 'nine-slice', 'particles', 'effects', 'scenes', 'shaders', 'video'}},
+    {title = 'Graphics 3D', folders = {'graphics-3d', 'animation-3d', 'nodes-3d', 'models-3d'}},
+    {title = 'Gameplay 2D', folders = {'algorithms', 'audio', 'components', 'events', 'input', 'physics', 'procedural', 'tiled', 'tween'}},
+    {title = 'Gameplay 3D', folders = {'audio-3d', 'navigation', 'physics-3d'}},
+    {title = '2D and 3D', folders = {'hybrid'}},
     {title = 'Interface', folders = {'interface', 'accessibility', 'orientation', 'safe-area'}},
     {title = 'System', folders = {'delivery', 'development', 'files', 'localization', 'native', 'network', 'platform', 'plugins', 'preferences', 'varn'}},
     {title = 'Stress', folders = {'stress'}},
 }
+
+catalog.dimensions = {['2d'] = true, ['3d'] = true, both = true}
+
+-- The filters of the menu by the dimension of the tests. A test of both dimensions shows under each of them.
+catalog.filters = {{id = 'all', text = 'All'}, {id = '2d', text = '2D'}, {id = '3d', text = '3D'}}
+catalog.filterShows = {all = catalog.dimensions, ['2d'] = {['2d'] = true, both = true}, ['3d'] = {['3d'] = true, both = true}}
+
+-- The mark of a test in its list row and its header. A test of 2D carries its mark only next to tests of another dimension, so no list leaves a dimension to be guessed from a missing mark.
+catalog.dimensionBadges = {['2d'] = '2D', ['3d'] = '3D', both = '2D and 3D'}
+
+-- The filter that the menu shows, which lasts while the project runs.
+catalog.filter = 'all'
 
 catalog.categories = {}
 catalog.tests = {}
@@ -28,6 +43,9 @@ function catalog.check(category, test)
     end
     if catalog.byCode[code] then
         error(string.format('The code "%s" is used by more than one test.', code), 0)
+    end
+    if not catalog.dimensions[test.dimension] then
+        error(string.format('The test "%s" needs a "dimension" of "2d", "3d" or "both".', code), 0)
     end
     for _, field in ipairs({'title', 'description', 'module'}) do
         if type(test[field]) ~= 'string' or test[field] == '' then
@@ -60,10 +78,53 @@ function catalog.load()
                 catalog.byCode[test.code] = test
                 catalog.tests[#catalog.tests + 1] = test
             end
+            category.mixed = catalog.mixes(category.tests)
             section.categories[#section.categories + 1] = category
             catalog.categories[#catalog.categories + 1] = category
         end
     end
+end
+
+-- Picks the filter of the menu by its id, which is "all", "2d" or "3d".
+function catalog.setFilter(filter)
+    if not catalog.filterShows[filter] then
+        error(string.format('The filter "%s" is none of "all", "2d" and "3d".', tostring(filter)), 0)
+    end
+    catalog.filter = filter
+end
+
+-- Whether the filter of the menu shows the test.
+function catalog.shows(test)
+    return catalog.filterShows[catalog.filter][test.dimension] == true
+end
+
+-- The tests of the category that the filter of the menu shows, in menu order.
+function catalog.shownTests(category)
+    local tests = {}
+    for _, test in ipairs(category.tests) do
+        if catalog.shows(test) then
+            tests[#tests + 1] = test
+        end
+    end
+    return tests
+end
+
+-- Whether the tests are of more than one dimension.
+function catalog.mixes(tests)
+    for _, test in ipairs(tests) do
+        if test.dimension ~= tests[1].dimension then
+            return true
+        end
+    end
+    return false
+end
+
+-- The mark of the dimension of a test, or nil for a test of 2D among tests of 2D alone. The flag `mixed` tells that the test is shown among tests of another dimension.
+function catalog.badge(test, mixed)
+    if test.dimension == '2d' and not mixed then
+        return nil
+    end
+    return catalog.dimensionBadges[test.dimension]
 end
 
 -- Returns the reason the test cannot run on this platform, or nothing when it runs here.
@@ -79,7 +140,7 @@ function catalog.unsupported(test)
     return test.unsupported[haylen.platform]
 end
 
--- Returns the tests whose code or title contains every word of the query, ignoring case.
+-- Returns the tests that the filter of the menu shows and whose code or title contains every word of the query, ignoring case.
 function catalog.search(query)
     local words = {}
     for word in query:lower():gmatch('%S+') do
@@ -88,7 +149,7 @@ function catalog.search(query)
     local found = {}
     for _, test in ipairs(catalog.tests) do
         local text = (test.code .. ' ' .. test.title):lower()
-        local matches = true
+        local matches = catalog.shows(test)
         for _, word in ipairs(words) do
             if not text:find(word, 1, true) then
                 matches = false

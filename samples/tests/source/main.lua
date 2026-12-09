@@ -1,4 +1,4 @@
--- Haylen Tests: every feature test of the engine, in a menu of categories, with a code per test. The headless platform and the launch argument "--run-all" run every test by itself and quit, and the launch arguments "--test <code>" open one test, the way the UI tests do, or make the headless run that test alone.
+-- Haylen Tests: every feature test of the engine, in a menu of categories, with a code per test. The headless platform and the launch argument "--run-all" run every test by itself and quit, the launch arguments "--test <code>" open one test, the way the UI tests do, or make the headless run that test alone, and the launch arguments "--dimension <filter>" open the menu on the tests of one dimension, or make the automatic run take only those.
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 
@@ -9,7 +9,11 @@ catalog.load()
 navigation.install()
 navigation.useActions(nil)
 
+catalog.setFilter(navigation.launchedFilter() or 'all')
 local launched = navigation.launchedTest()
+if launched and not catalog.shows(launched) then
+    error(string.format('The launch argument "--test" names "%s", which the launch argument "--dimension %s" hides.', launched.code, catalog.filter), 0)
+end
 if haylen.platform == 'headless' or navigation.launchedRunAll() then
     require('harness.runner').start({quit = true, test = launched})
     return

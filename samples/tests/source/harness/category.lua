@@ -1,4 +1,4 @@
--- The tests of one category, each with its code, its title and its description, and a mark on the tests that cannot run on this platform.
+-- The tests of one category that the filter of the menu shows, each with its code, its title, the mark of its dimension and its description, and a mark on the tests that cannot run on this platform.
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
@@ -9,32 +9,59 @@ local navigation = require('harness.navigation')
 
 local Category = haylen.class('Category', scene.Scene)
 
--- Takes the test to focus, the one the player comes back from.
+Category.buttonWidth = 560
+
+-- The width of the cell that holds the mark of the dimension in the row of a test, which the rows of a list share so their descriptions line up.
+Category.badgeWidth = 132
+
+-- Takes the test to focus, the one the player comes back from, or else the test opened last while the list shows it.
 function Category:init(category, selected)
     self.category = category
+    self.tests = catalog.shownTests(category)
     local last = navigation.lastTest()
-    self.selected = selected or (last and last.category == category and last) or category.tests[1]
+    self.selected = selected or (last and last.category == category and catalog.shows(last) and last) or self.tests[1]
+end
+
+-- The row of a test in a list: the button with the `id`, the code and the title of the `test`, the mark of its dimension in a cell of its own when `badges` keeps the cell for the list, with the marks of 2D when `mixed` tells that the list mixes dimensions, and the `description` in the `color`.
+function Category.testRow(options)
+    local test = options.test
+    local cells = {ui.button{id = options.id, text = string.format('%s  %s', test.code, test.title), width = Category.buttonWidth, style = catalog.titleStyle, onClick = options.onClick}}
+    if options.badges then
+        local badge = catalog.badge(test, options.mixed)
+        cells[2] = ui.row{width = Category.badgeWidth, children = badge and {ui.badge{text = badge, tone = 'accent'}} or {}}
+    end
+    cells[#cells + 1] = ui.label{text = options.description, color = options.color, grow = 1}
+    return ui.row{gap = 24, alignItems = 'center', children = cells}
+end
+
+-- Whether any test of a list carries the mark of its dimension, so the rows of the list keep a cell for it.
+function Category.hasBadges(tests, mixed)
+    for _, test in ipairs(tests) do
+        if catalog.badge(test, mixed) then
+            return true
+        end
+    end
+    return false
 end
 
 function Category:enter()
     window.setBackLeavesApp(false)
     local rows = {}
-    if #self.category.tests == 0 then
+    if #self.tests == 0 then
         rows[1] = ui.emptyState{title = 'No tests yet', message = 'The manifest of this category lists no tests.'}
     end
-    for _, test in ipairs(self.category.tests) do
+    local mixed = catalog.mixes(self.tests)
+    local badges = Category.hasBadges(self.tests, mixed)
+    for _, test in ipairs(self.tests) do
         local description = test.description
         local reason = catalog.unsupported(test)
         if reason then
             description = string.format('Unsupported on "%s". %s', haylen.platform, description)
         end
-        rows[#rows + 1] = ui.row{gap = 24,
-            ui.button{id = test.code, text = string.format('%s  %s', test.code, test.title), width = 560, style = catalog.titleStyle, onClick = function()
-                self.selected = test
-                navigation.openTest(test)
-            end},
-            ui.label{text = description, color = reason and 'warningText' or 'textMuted', grow = 1},
-        }
+        rows[#rows + 1] = Category.testRow{id = test.code, test = test, badges = badges, mixed = mixed, description = description, color = reason and 'warningText' or 'textMuted', onClick = function()
+            self.selected = test
+            navigation.openTest(test)
+        end}
     end
 
     self.gui = ui.mount(ui.column{
