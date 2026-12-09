@@ -11,7 +11,7 @@
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-09, at the deletion of renderer3d-dev
+Last updated: 2026-12-09, at the extension of gui6
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-09, at the deletion of renderer3d-dev
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | gui6 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand | us-east-1 | 2026-12-08 19:08 | A terminating timer 6 hours after the start | The first build and the fixes of GUI blocks 6 and 7 while gui4 and gui5 run the gates of blocks 3, 4 and 5 | About US$0.85 an hour | Running |
+| 🟢 | gui6 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand | us-east-1 | 2026-12-08 19:08 | A terminating timer at 06:08 UTC on 2026-12-09, extended by 2 hours | The gates of GUI blocks 7 to 13, each commit alone and the head on every GPU API, with the sanitizers | About US$0.85 an hour | Running |
 
 ### 🟣 Scaleway
 
