@@ -239,9 +239,29 @@ end
 world:setTransforms(rocks, buffer)
 ```
 
+Bodies of [3D physics](physics.md) and [3D nodes](nodes.md) hand over their transforms as 7 floats each, the position and the rotation, which `world:writeTransforms` reads as they are. Each instance keeps its scale, the one of the last matrix it took, so a crate mesh made at one size and scaled up stays scaled, and the option `scale` places the bodies of a world built at another scale than meters, moving and sizing every instance by the same factor. So one call reads every body into a buffer, one call places every instance from it, and no Lua runs for each body. The bodies at rest hold their transforms, so they cost the GPU nothing, as the `STR-008` test of the test project shows with thousands of toys in a bin.
+
+```lua
+local collections = require('haylen.collections')
+local physics3d = require('haylen.physics3d')
+
+local physics = physics3d.newWorld({interpolate = true})
+local crates, meshes = {}, {}
+for index = 1, 64 do
+    crates[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}})
+    meshes[index] = world:add({mesh = mesh, materials = {red}})
+end
+local places = collections.newFloatBuffer(7 * 64)
+
+function scene:update()
+    physics:readTransforms(crates, places, 1, true)
+    world:writeTransforms(meshes, places)
+end
+```
+
 ## From C++
 
-`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last.
+`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::writeTransforms` takes a span of 7 floats for each instance in the layout of `RenderWorld3D::kTransformFloats` and a `RenderWorld3D::TransformOptions` with its `scale`, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"

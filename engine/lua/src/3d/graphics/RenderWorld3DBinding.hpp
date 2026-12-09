@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -50,6 +52,7 @@ class RenderWorld3DBinding final {
   private:
     static constexpr std::array<std::string_view, 10> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
+    static constexpr std::array<std::string_view, 1> kTransformFields{"scale"};
     static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
     static constexpr std::array<std::string_view, 20> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "visible"};
 
@@ -72,7 +75,10 @@ class RenderWorld3DBinding final {
     static int getMaxDistance(lua_State* L);
     static int setMaxDistance(lua_State* L);
     template <typename Handle, auto Contains> static int contains(lua_State* L);
+    [[nodiscard]] static std::span<const haylen::graphics3d::MeshInstance3D> readInstances(lua_State* L, int index);
+    [[nodiscard]] static std::span<const float> readPlaces(lua_State* L, int index, std::size_t instances, std::size_t floats);
     static int setTransforms(lua_State* L);
+    static int writeTransforms(lua_State* L);
 
     // Gives an instance copies with `world:setBatch(instance, transforms[, tints])`, a float buffer of 16 floats for each copy and one of 4 floats for each tint, and draws it at its own transform again with `world:clearBatch(instance)`.
     static int setBatch(lua_State* L);
@@ -106,6 +112,9 @@ class RenderWorld3DBinding final {
     // The properties of an occluder, which read and write one field of its options in its world.
     template <auto Field> static int getOccluderField(lua_State* L);
     template <auto Field> static int setOccluderField(lua_State* L);
+
+    // The handles of the last list of instances that a call placed, which the frame thread reuses.
+    inline static std::vector<haylen::graphics3d::MeshInstance3D> handles;
 };
 
 } // namespace haylen::lua::graphics3d

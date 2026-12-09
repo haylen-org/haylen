@@ -1,11 +1,15 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <limits>
 #include <stdexcept>
 #include <utility>
+
+#include "haylen/math/Mat3.hpp"
+#include "haylen/math/Quat.hpp"
 
 namespace haylen::graphics3d {
 
@@ -23,6 +27,8 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     meshes.push_back(options.mesh);
     materials.push_back(options.materials);
     transforms.push_back(options.transform);
+    scales.emplace_back();
+    sheared.push_back(0);
     bounds.push_back(placeBounds(options.mesh.getSphere(), options.transform));
     tints.push_back(options.tint);
     layers.push_back(options.layers);
@@ -34,6 +40,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     lodLevels.push_back(0);
     batches.emplace_back();
     changedEntryOfPlace.push_back(kUnchanged);
+    holdScale(place, options.transform);
     const auto [slot, generation] = instanceSlots.claim(place);
     markChanged(place);
     return {.slot = slot, .generation = generation};
@@ -57,6 +64,8 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     meshes.pop_back();
     materials.pop_back();
     transforms.pop_back();
+    scales.pop_back();
+    sheared.pop_back();
     bounds.pop_back();
     tints.pop_back();
     layers.pop_back();
@@ -78,6 +87,7 @@ bool RenderWorld3D::contains(MeshInstance3D instance) const noexcept {
 void RenderWorld3D::setTransform(MeshInstance3D instance, const math::Mat4& value) {
     const std::uint32_t place = placeOf(instance);
     checkTransform(value);
+    holdScale(place, value);
     placeTransform(place, value);
 }
 
@@ -88,6 +98,7 @@ void RenderWorld3D::teleport(MeshInstance3D instance, const math::Mat4& value) {
         return;
     }
 
+    holdScale(place, value);
     placeTransform(place, value);
     teleported[place] = 1;
 }
@@ -104,7 +115,9 @@ void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std
     }
 
     for (std::size_t index = 0; index < instances.size(); ++index) {
-        placeTransform(instanceSlots.getPlace(instances[index].slot), values[index]);
+        const std::uint32_t place = instanceSlots.getPlace(instances[index].slot);
+        holdScale(place, values[index]);
+        placeTransform(place, values[index]);
     }
 }
 
@@ -122,7 +135,32 @@ void RenderWorld3D::setTransforms(std::span<const MeshInstance3D> instances, std
 
     for (std::size_t index = 0; index < instances.size(); ++index) {
         std::ranges::copy(values.subspan(index * 16, 16), matrix.values.begin());
-        placeTransform(instanceSlots.getPlace(instances[index].slot), matrix);
+        const std::uint32_t place = instanceSlots.getPlace(instances[index].slot);
+        holdScale(place, matrix);
+        placeTransform(place, matrix);
+    }
+}
+
+void RenderWorld3D::writeTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values, const TransformOptions& options) {
+    if (!std::isfinite(options.scale) || options.scale <= 0.0F) {
+        throw std::invalid_argument("The scale of placed mesh instances must be a finite number above 0.");
+    }
+
+    if (values.size() != instances.size() * kTransformFloats) {
+        throw std::invalid_argument(std::format("Placing mesh instances needs 7 floats for each instance, {} floats against {} instances.", values.size(), instances.size()));
+    }
+
+    for (std::size_t index = 0; index < instances.size(); ++index) {
+        if (sheared[placeOf(instances[index])] != 0) {
+            throw std::invalid_argument("A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.");
+        }
+
+        checkPlacement(values.subspan(index * kTransformFloats, kTransformFloats));
+    }
+
+    for (std::size_t index = 0; index < instances.size(); ++index) {
+        const std::uint32_t place = instanceSlots.getPlace(instances[index].slot);
+        placeTransform(place, composeTransform(values.subspan(index * kTransformFloats, kTransformFloats), scales[place], options.scale));
     }
 }
 
@@ -566,6 +604,8 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     meshes[to] = std::move(meshes[from]);
     materials[to] = std::move(materials[from]);
     transforms[to] = transforms[from];
+    scales[to] = scales[from];
+    sheared[to] = sheared[from];
     bounds[to] = bounds[from];
     tints[to] = tints[from];
     layers[to] = layers[from];
@@ -588,6 +628,36 @@ void RenderWorld3D::checkDrawDistance(float minDistance, float maxDistance) {
 void RenderWorld3D::checkLodBias(float value) {
     if (!(std::isfinite(value) && value > 0.0F)) {
         throw std::invalid_argument("The bias of the levels of detail of a mesh instance must be a finite number above 0.");
+    }
+}
+
+// The same floats and the same kept scale always make the same matrix, so an instance whose position and rotation hold still keeps its transform.
+math::Mat4 RenderWorld3D::composeTransform(std::span<const float> values, math::Vec3 scale, float factor) {
+    const math::Vec3 position = math::Vec3{values[0], values[1], values[2]} * factor;
+    const math::Quat rotation{values[3], values[4], values[5], values[6]};
+    return math::Mat4::compose(position, rotation.getNormalized(), scale * factor);
+}
+
+// Keeps the scale of a matrix that the app hands over, the length of each column of its linear part, with a negative scale on x for a mirrored matrix as `Mat4::decompose` gives it, and 0 for an axis that the matrix flattens. The world reads it only from the matrices that the app gives, never from those it composed, so the scale it keeps never drifts. A matrix whose axes do not meet at right angles, or that is not affine, holds more than a position, a rotation and a scale, which the world marks, so `writeTransforms` refuses the instance instead of dropping its shear.
+void RenderWorld3D::holdScale(std::uint32_t place, const math::Mat4& value) noexcept {
+    const math::Mat3 linear = value.getLinear();
+    const std::array<math::Vec3, 3> axes{linear.getColumn(0), linear.getColumn(1), linear.getColumn(2)};
+    const math::Vec3 scale{axes[0].getLength(), axes[1].getLength(), axes[2].getLength()};
+    scales[place] = linear.getDeterminant() < 0.0F ? math::Vec3{-scale.x, scale.y, scale.z} : scale;
+    const bool square = isSquare(axes[0], axes[1], scale.x * scale.y) && isSquare(axes[0], axes[2], scale.x * scale.z) && isSquare(axes[1], axes[2], scale.y * scale.z);
+    sheared[place] = value.isAffine() && square ? 0 : 1;
+}
+
+// Two axes meet at a right angle when their dot product is a negligible share of the product of their lengths.
+bool RenderWorld3D::isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept {
+    return std::abs(math::Vec3::dot(first, second)) <= kShearTolerance * lengths;
+}
+
+void RenderWorld3D::checkPlacement(std::span<const float> values) {
+    const math::Vec3 position{values[0], values[1], values[2]};
+    const float length = math::Quat{values[3], values[4], values[5], values[6]}.getLength();
+    if (!position.isFinite() || !std::isfinite(length) || length <= 0.0F) {
+        throw std::invalid_argument("Placing mesh instances takes finite positions and rotations that are not zero.");
     }
 }
 

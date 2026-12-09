@@ -126,6 +126,14 @@ class RenderWorld3D final {
     // The most copies of one batch.
     static constexpr std::size_t kMaxBatchSize = 65536;
 
+    // How `writeTransforms` reads the transforms it takes: a uniform scale for transforms of a world built at another scale than meters, which multiplies their positions and the scale that each instance keeps.
+    struct TransformOptions {
+        float scale = 1.0F;
+    };
+
+    // The floats of one instance in `writeTransforms`: the position and the rotation as `x`, `y`, `z` and `w`, the layout in which 3D physics bodies and 3D nodes hand over their transforms.
+    static constexpr std::size_t kTransformFloats = 7;
+
     // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
@@ -164,6 +172,9 @@ class RenderWorld3D final {
     // Places many instances at once, one matrix for each handle, or 16 floats for each handle that hold its matrix by columns, as a float buffer shared with Lua does. Nothing moves when one handle or matrix is refused.
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const math::Mat4> values);
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values);
+
+    // Places many instances at once from seven floats for each handle, in the order of `kTransformFloats`, so the transforms that `physics3d::World::readTransforms` or `nodes3d::NodeTree3D::readTransforms` write place the instances as they are. Each instance takes the position times the scale of the options and the normalized rotation and keeps its scale, the one of the last matrix that `add`, `setTransform`, `setTransforms` or `teleport` gave it times the scale of the options, so an instance whose position and rotation hold still keeps its transform exactly. Throws `std::invalid_argument` for a scale of the options that is not finite or not above 0, unless the values hold seven floats for each handle, for a handle that names no instance, for an instance whose last matrix held a shear, which a position and a rotation cannot keep, and for a position that is not finite or a rotation that is not finite or has a length of 0, before it moves any instance.
+    void writeTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values, const TransformOptions& options);
 
     // Moves the instance to the transform without motion, as a jump to another place, so the views that follow the motion of their surfaces, such as temporal antialiasing and the effects of the screen, take it as new where it lands instead of smearing it from where it was. A teleport to the transform that the instance holds changes nothing, so a view that stands still keeps its history.
     void teleport(MeshInstance3D instance, const math::Mat4& value);
@@ -298,11 +309,18 @@ class RenderWorld3D final {
 
     static constexpr std::uint32_t kUnchanged = 0xFFFFFFFFU;
 
+    // The share of the product of the lengths of two axes of a matrix that their dot product may reach while they still meet at a right angle.
+    static constexpr float kShearTolerance = 1e-4F;
+
     [[nodiscard]] std::uint32_t placeOf(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
     [[nodiscard]] static Occluder placeOccluder(const OccluderOptions& value);
     void placeTransform(std::uint32_t place, const math::Mat4& value);
+    [[nodiscard]] static math::Mat4 composeTransform(std::span<const float> values, math::Vec3 scale, float factor);
+    void holdScale(std::uint32_t place, const math::Mat4& value) noexcept;
+    [[nodiscard]] static bool isSquare(math::Vec3 first, math::Vec3 second, float lengths) noexcept;
+    static void checkPlacement(std::span<const float> values);
     void markChanged(std::uint32_t place);
     void unmarkChanged(std::uint32_t place) noexcept;
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
@@ -321,6 +339,8 @@ class RenderWorld3D final {
     std::vector<Mesh3D> meshes;
     std::vector<std::vector<Material3D>> materials;
     std::vector<math::Mat4> transforms;
+    std::vector<math::Vec3> scales;
+    std::vector<std::uint8_t> sheared;
     std::vector<math::Sphere> bounds;
     std::vector<math::Color> tints;
     std::vector<std::uint32_t> layers;

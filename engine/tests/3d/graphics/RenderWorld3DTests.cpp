@@ -179,6 +179,86 @@ TEST_F(RenderWorld3DTest, TakesAValueThatAnInstanceHoldsAsNoChange) {
     EXPECT_EQ(world.getInstances().teleported[0], 1);
 }
 
+// Seven floats of a position and a rotation place each instance with the scale of the last matrix it took, mirrored or flat on an axis alike, as the transforms of bodies and nodes come, and the same floats again change nothing.
+TEST_F(RenderWorld3DTest, WritesPositionsAndRotationsAndKeepsTheScaleOfEachInstance) {
+    const MeshInstance3D plain = addAt(0.0F);
+    const MeshInstance3D large = world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(0.0F, {2.0F, 2.0F, 2.0F})});
+    const MeshInstance3D mirrored = world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(0.0F, {-1.0F, 1.0F, 1.0F})});
+    const MeshInstance3D flat = world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(0.0F, {1.0F, 0.0F, 1.0F})});
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 2.0F);
+    const std::array instances{plain, large, mirrored, flat};
+    std::array<float, 28> values{};
+    for (std::size_t index = 0; index < instances.size(); ++index) {
+        const std::span<float> place = std::span(values).subspan(index * 7, 7);
+        place[0] = static_cast<float>(index);
+        place[3] = turn.x * 3.0F;
+        place[4] = turn.y * 3.0F;
+        place[5] = turn.z * 3.0F;
+        place[6] = turn.w * 3.0F;
+    }
+
+    world.writeTransforms(instances, values, {});
+    const math::Quat rotation = math::Quat{turn.x * 3.0F, turn.y * 3.0F, turn.z * 3.0F, turn.w * 3.0F}.getNormalized();
+    EXPECT_EQ(world.getTransform(plain), math::Mat4::compose({0.0F, 0.0F, 0.0F}, rotation, {1.0F, 1.0F, 1.0F}));
+    EXPECT_EQ(world.getTransform(large), math::Mat4::compose({1.0F, 0.0F, 0.0F}, rotation, {2.0F, 2.0F, 2.0F}));
+    EXPECT_EQ(world.getTransform(mirrored), math::Mat4::compose({2.0F, 0.0F, 0.0F}, rotation, {-1.0F, 1.0F, 1.0F}));
+    EXPECT_EQ(world.getTransform(flat), math::Mat4::compose({3.0F, 0.0F, 0.0F}, rotation, {1.0F, 0.0F, 1.0F}));
+
+    world.clearChanged();
+    for (int frame = 0; frame < 3; ++frame) {
+        world.writeTransforms(instances, values, {});
+    }
+    EXPECT_TRUE(world.getChanged().empty());
+}
+
+// A world built in centimeters reaches a scene in meters through a scale that moves the positions and sizes the instances by the same factor, while the scale that each instance keeps stays its own.
+TEST_F(RenderWorld3DTest, WritesTheTransformsOfAWorldAtAnotherScale) {
+    const MeshInstance3D crate = world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(0.0F, {2.0F, 1.0F, 1.0F})});
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi / 2.0F);
+    const std::array instances{crate};
+    const std::array values{300.0F, 50.0F, -100.0F, turn.x, turn.y, turn.z, turn.w};
+
+    world.writeTransforms(instances, values, {.scale = 0.01F});
+    EXPECT_EQ(world.getTransform(crate), math::Mat4::compose(math::Vec3{300.0F, 50.0F, -100.0F} * 0.01F, turn.getNormalized(), math::Vec3{2.0F, 1.0F, 1.0F} * 0.01F));
+    world.writeTransforms(instances, values, {});
+    EXPECT_EQ(world.getTransform(crate), math::Mat4::compose({300.0F, 50.0F, -100.0F}, turn.getNormalized(), {2.0F, 1.0F, 1.0F}));
+
+    for (const float scale : {0.0F, -1.0F, std::numeric_limits<float>::infinity()}) {
+        EXPECT_THROW(world.writeTransforms(instances, values, {.scale = scale}), std::invalid_argument);
+    }
+    EXPECT_EQ(world.getTransform(crate), math::Mat4::compose({300.0F, 50.0F, -100.0F}, turn.getNormalized(), {2.0F, 1.0F, 1.0F}));
+}
+
+// An instance placed by a matrix with a shear holds more than a position, a rotation and a scale, so seven floats refuse it instead of dropping the shear, and nothing moves when one handle or number is refused.
+TEST_F(RenderWorld3DTest, WritesPositionsAndRotationsOrNoneOfThem) {
+    const MeshInstance3D first = addAt(0.0F);
+    math::Mat4 slanted = placedAt(0.0F);
+    slanted.values[4] = 0.5F;
+    const MeshInstance3D second = world.add({.mesh = mesh, .materials = {material}, .transform = slanted});
+    std::array<float, 14> values{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 2.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    const std::array both{first, second};
+    try {
+        world.writeTransforms(both, values, {});
+        ADD_FAILURE() << "A sheared instance took a position and a rotation.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.");
+    }
+    EXPECT_EQ(world.getTransform(first), placedAt(0.0F));
+
+    world.setTransform(second, placedAt(5.0F, {1.0F, 3.0F, 1.0F}));
+    world.writeTransforms(both, values, {});
+    EXPECT_EQ(world.getTransform(second), math::Mat4::compose({2.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 3.0F, 1.0F}));
+
+    values[0] = 9.0F;
+    values[13] = 0.0F;
+    EXPECT_THROW(world.writeTransforms(both, values, {}), std::invalid_argument);
+    EXPECT_FLOAT_EQ(world.getTransform(first).getTranslation().x, 1.0F);
+    EXPECT_THROW(world.writeTransforms(both, std::span(values).first(7), {}), std::invalid_argument);
+    world.remove(first);
+    values[13] = 1.0F;
+    EXPECT_THROW(world.writeTransforms(both, values, {}), std::invalid_argument);
+}
+
 TEST_F(RenderWorld3DTest, RefusesInstancesWithoutAMeshOrMaterialsOrWithAnInfiniteTransform) {
     EXPECT_THROW(static_cast<void>(world.add({.materials = {material}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.add({.mesh = mesh})), std::invalid_argument);
