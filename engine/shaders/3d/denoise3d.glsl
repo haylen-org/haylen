@@ -4,7 +4,7 @@
 @include haylen/view3d.glsl
 
 @fs denoise3d_fs
-// The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface.
+// The numbers of the view that place its pixels, the depth numbers of the frame before in the same four rows, the settings: the share of the history that a pixel keeps, the depth that the depth image holds where no surface drew, 1 when the view holds its frame before, and the step of the blur in pixels, the size of the image and the pixels of the view across each of its pixels, and 1 when the blur narrows with the roughness of each surface, with 1 when the view holds still, so the history holds what the frame shows.
 layout(binding=0) uniform denoise3d_params {
     vec4 view_size;
     vec4 view_projection;
@@ -104,18 +104,31 @@ void main() {
     frag_color = weights > 0.0 ? sum / weights : own;
 }
 #else
-// The history follows the motion of the pixel to where its surface lay in the frame before, and holds only where the depth of that frame shows the same surface there and the view held its frame before. It is clipped to the mean of the values around the pixel within the spread they show, so a surface that changed takes its new values at once.
+// The history follows the motion of the pixel to where its surface lay in the frame before, and holds only where the depth of that frame shows the same surface there and the view held its frame before. It is clipped to the mean of the values around the pixel within the spread they show, so a surface that changed takes its new values at once. While the view holds still, the history holds the same surfaces as the frame, whose noise alone changed, so it gathers their plain average without a test or a clip.
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
     vec4 current = read_noisy(texel);
-    ivec2 center = view_texel(texel);
-    float depth = read_depth(center);
-    if (depth == settings.y || settings.z < 0.5) {
+    if (settings.z < 0.5) {
         frag_color = current;
         return;
     }
 
+    // A pixel of a view that holds still keeps its place, and gathers whatever it shows, since the jitter of the antialiasing may move it between a surface and the sky from one frame to the next.
+    if (blur.y > 0.5) {
+        frag_color = mix(current, texelFetch(sampler2D(history_image, history_sampler), texel, 0), settings.x);
+        return;
+    }
+
+    ivec2 center = view_texel(texel);
+    float depth = read_depth(center);
+    if (depth == settings.y) {
+        frag_color = current;
+        return;
+    }
+
+    // The history reads between its pixels at the place of the frame before, which a pixel that held still finds at its own middle, kept half a pixel inside the image.
     vec4 motion = texelFetch(sampler2D(motion_image, motion_sampler), center, 0);
+    vec2 place = clamp(vec2(texel) + 0.5 - motion.xy / image_size.zw, vec2(0.5), image_size.xy - 0.5) / image_size.xy;
     vec2 previous_pixel = vec2(center) + 0.5 - motion.xy;
     if (any(lessThan(previous_pixel, vec2(0.0))) || any(greaterThanEqual(previous_pixel, view_size.xy)) || motion.z <= 0.0) {
         frag_color = current;
@@ -141,8 +154,6 @@ void main() {
     mean /= 9.0;
     vec4 spread = sqrt(max(square / 9.0 - mean * mean, vec4(0.0)));
 
-    // The history reads between its pixels at the place of the frame before, which a pixel that held still finds at its own middle, kept half a pixel inside the image.
-    vec2 place = clamp(vec2(texel) + 0.5 - motion.xy / image_size.zw, vec2(0.5), image_size.xy - 0.5) / image_size.xy;
     vec4 history = textureLod(sampler2D(history_image, history_sampler), place, 0.0);
     history = clamp(history, mean - spread * 1.5, mean + spread * 1.5);
     frag_color = mix(current, history, settings.x);

@@ -88,6 +88,10 @@ PostEffect3D::Needs Lens3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) c
     return {};
 }
 
+PostEffect3D::Stage Lens3D::getStage() const noexcept {
+    return Stage::Lens;
+}
+
 std::vector<std::string> Lens3D::getTileChanges(int reach) const {
     const Options& options = state->options;
     if (reach <= 0 || (options.distortion == 0.0F && options.chromaticAberration == 0.0F)) {

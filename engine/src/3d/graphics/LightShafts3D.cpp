@@ -22,12 +22,13 @@
 
 namespace haylen::graphics3d {
 
-// The programs of the effect and the images of half the size of a view that it keeps for each slot: two that the glow of each light spreads between, and one that sums the shafts of every light.
+// The programs of the effect and the images of half the size of a view that it keeps for each slot: two that the glow of each light spreads between, and one that sums the shafts of every light, with the options that the slot drew with last.
 struct LightShafts3D::State {
     struct Images {
         std::array<graphics::GpuObject<gpu::Device::Image>, 3> images{};
         int width = 0;
         int height = 0;
+        std::optional<Options> drawn;
     };
 
     // The block of `shafts3d_mask`, laid out under the std140 rules, whose rows `shafts3d.glsl` describes.
@@ -61,8 +62,11 @@ struct LightShafts3D::State {
     // Each lookup of a pass lies nearer to the light than the one before by the same share of the distance that is left, and each step of a pass spans the eight lookups of the pass before, so the three passes gather the glow at 512 places along the way that follow each other without gaps.
     static constexpr std::array<float, 3> kSpreads{1.0F / 64.0F, 1.0F / 8.0F, 1.0F};
 
-    // The share of the way to the light that the lookups stop short of, which a length of 1 reaches, since steps by a share of the distance that is left never reach the light itself.
+    // The share of the way to the light that the lookups stop short of, since steps by a share of the distance that is left never reach the light itself.
     static constexpr float kClosest = 1.0F / 256.0F;
+
+    // How far the weight of a lookup falls by the `length` of the way, as a power of e.
+    static constexpr float kWeightFall = 3.0F;
 
     // The shafts add light far above white, so their images take half floats.
     static constexpr gpu::Device::PixelFormat kShaftFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -73,6 +77,7 @@ struct LightShafts3D::State {
     [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
     [[nodiscard]] gpu::Device::Pipeline getSumPipeline();
     [[nodiscard]] static bool isCasting(const RenderWorld3D::LightOptions& light) noexcept;
+    [[nodiscard]] static float findWeightPower(float length) noexcept;
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -146,6 +151,12 @@ bool LightShafts3D::State::isCasting(const RenderWorld3D::LightOptions& light) n
     return light.lightShafts && ViewLight3D::isPlaceable(light);
 }
 
+// The lookups of a pixel weigh their share of the distance to the light to this power, whose weight falls to about a twentieth, e to the power of -3, at the `length` of the way. The weights fade smoothly toward the light instead of ending at a share of the way, where the edges of the surfaces near the light would end the shafts in hard bands.
+float LightShafts3D::State::findWeightPower(float length) noexcept {
+    const float reach = -std::log(std::max(1.0F - length, kClosest));
+    return kWeightFall / reach;
+}
+
 LightShafts3D::LightShafts3D(graphics::Device& device) : LightShafts3D(device, Options{}) {}
 
 LightShafts3D::LightShafts3D(graphics::Device& device, const Options& options) {
@@ -177,6 +188,11 @@ PostEffect3D::Needs LightShafts3D::getNeeds(Tier3D, const gpu::Device::Capabilit
     return {.depth = true};
 }
 
+// The shafts are light that the air of the scene scatters, so the antialiasing gathers the edges of their glow with the jitter of its frames.
+PostEffect3D::Stage LightShafts3D::getStage() const noexcept {
+    return Stage::Scene;
+}
+
 std::vector<std::string> LightShafts3D::getTileChanges(int reach) const {
     return {std::format("Light shafts gather the glow at most {} pixels toward the light, so a shaft whose length reaches farther ends there.", reach)};
 }
@@ -189,7 +205,9 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     }
 
     current.loadShader(frame.shaders);
-    const State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
+    State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
+    const bool changed = images.drawn != current.options;
+    images.drawn = current.options;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Pipeline masking = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], State::kShaftFormat, gpu::Device::ColorMask::All);
@@ -233,7 +251,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
         const std::array<std::size_t, 3> targets{State::kSpreadImage, State::kGlowImage, State::kSumImage};
         for (std::size_t pass = 0; pass < State::kSpreads.size(); ++pass) {
             const bool last = pass + 1 == State::kSpreads.size();
-            const State::BlurBlock blur{.light = place, .settings = {area[0], area[1], State::kSpreads[pass], 0.0F}, .way = {options.length, State::kClosest, static_cast<float>(frame.tile.reach) * 0.5F, 0.0F}};
+            const State::BlurBlock blur{.light = place, .settings = {area[0], area[1], State::kSpreads[pass], 0.0F}, .way = {State::findWeightPower(options.length), State::kClosest, static_cast<float>(frame.tile.reach) * 0.5F, 0.0F}};
             gpu::Device::Bindings bindings;
             bindings.textures[State::kSourceSlot] = images.images[sources[pass]].get();
             bindings.samplers[State::kSourceSlot] = linear;
@@ -262,7 +280,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-pass");
-    return {.light = frame.output};
+    return {.light = frame.output, .settling = changed};
 }
 
 } // namespace haylen::graphics3d

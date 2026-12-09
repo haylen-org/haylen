@@ -52,9 +52,6 @@ struct AmbientOcclusion3D::State {
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kHalfSlot = 2;
 
-    // The turns of the slices of the horizons repeat after this many frames.
-    static constexpr std::uint64_t kNoiseFrames = 64;
-
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
@@ -184,7 +181,7 @@ std::vector<std::string> AmbientOcclusion3D::getTileChanges(int reach) const {
     return {std::format("Ambient occlusion reads the surfaces at most {} pixels around each pixel, so its radius ends there where it covers more pixels.", reach)};
 }
 
-// The occlusion takes a pass at half the size of the view, which reads the depth and the normals of the G-buffer, the denoiser for the horizons, and a pass at the size of the view, which blurs the result into the red channel of the occlusion image and keeps its other channels.
+// The occlusion takes a pass at half the size of the view, which reads the depth and the normals of the G-buffer, the denoiser for the horizons, and a pass at the size of the view, which blurs the result into the red channel of the occlusion image and keeps its other channels. The horizons of a view whose denoiser keeps its result measure nothing.
 bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
@@ -206,7 +203,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
         .viewZ = {view[2], view[6], view[10], 0.0F},
         .settings = {options.radius, options.intensity, options.bias, surfaces.farDepth},
         .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), horizonReach, static_cast<float>(tile.reach)},
-        .noise = {turns ? static_cast<float>(surfaces.frame % State::kNoiseFrames) : 0.0F, place[0], place[1], 0.0F},
+        .noise = {turns ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, place[0], place[1], 0.0F},
     };
 
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -217,7 +214,9 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     measure.samplers[State::kNormalsSlot] = nearest;
     const std::size_t program = horizons ? State::kHorizonsProgram : State::kHemisphereProgram;
     const gpu::Device::ColorAttachment measured{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(current.device, surfaces.composer, measured, half.width, half.height, current.getPipeline(program, half.format, gpu::Device::ColorMask::All), measure, std::as_bytes(std::span(&block, 1)), "haylen-occlusion3d-pass");
+    if (!horizons || !current.getDenoiser().keeps(surfaces)) {
+        ScreenPass3D::draw(current.device, surfaces.composer, measured, half.width, half.height, current.getPipeline(program, half.format, gpu::Device::ColorMask::All), measure, std::as_bytes(std::span(&block, 1)), "haylen-occlusion3d-pass");
+    }
 
     gpu::Device::Image blurred = half.image.get();
     if (horizons) {

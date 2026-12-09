@@ -13,15 +13,15 @@ local shapes = require('categories.graphics-3d.shapes')
 local LightShafts = haylen.class('LightShafts', Stage3D)
 
 LightShafts.yaw = math.rad(-10)
-LightShafts.pitch = math.rad(8)
+LightShafts.pitch = math.rad(4)
 
 -- The middle of the colonnade, which the sun shines toward.
 LightShafts.center = m.vec3(0, 2, 0)
 
 LightShafts.code = [[
 sun.lightShafts = true
-sun.direction = m.vec3(0.20, -0.12, 0.97)
-local shafts = graphics3d.newLightShafts({intensity = 1.00, radius = 0.25, length = 0.80})
+sun.direction = m.vec3(-0.14, -0.06, 0.99)
+local shafts = graphics3d.newLightShafts({intensity = 1.00, radius = 0.40, length = 0.80})
 graphics3d.addPostEffect('shafts', shafts, {owner = self})
 camera.postEffects = {'shafts'}]]
 
@@ -44,9 +44,9 @@ function LightShafts:enter()
     pane.sky.intensity = 0.5
     pane.sun.color = {r = 1, g = 0.82, b = 0.6, a = 1}
     pane.sun.lightShafts = true
-    self.sun = LowSun(pane.sun, LightShafts.center, m.vec3(0.2, -0.12, 0.97))
+    self.sun = LowSun(pane.sun, LightShafts.center, m.vec3(-0.14, -0.06, 0.99))
 
-    self.shafts = graphics3d.newLightShafts()
+    self.shafts = graphics3d.newLightShafts({radius = 0.4})
     graphics3d.addPostEffect('shafts', self.shafts, {owner = self})
     local eye = self:eye()
     eye.clear = 'color'

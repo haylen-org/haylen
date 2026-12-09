@@ -124,7 +124,7 @@ class Renderer3DTest : public ::testing::Test {
         std::vector<ViewTile3D> tiles;
     };
 
-    // An antialiasing that records what each run handed it, which asks for the motion of the G-buffer and a jitter of its own, and returns the light of the view.
+    // An antialiasing that records what each run handed it, which asks for the motion of the G-buffer and a jitter of its own, and returns the light of the view while it settles, so its jitter turns in every frame. With `keepsAfter` set, it stops settling once the view held still for that many frames, as a method that keeps its image does.
     class RecordingAntialiasing final : public Antialiasing3D {
       public:
         [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
@@ -143,21 +143,27 @@ class Renderer3DTest : public ::testing::Test {
             jitter = frame.jitter;
             previousJitter = frame.previousJitter;
             history = frame.history;
-            return {.light = frame.light, .settling = false};
+            light = frame.light;
+            stillFrames = frame.stillFrames;
+            const bool keeps = keepsAfter > 0 && frame.stillFrames >= keepsAfter;
+            return {.light = frame.light, .settling = !keeps};
         }
 
         [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
             return {};
         }
 
+        std::uint64_t keepsAfter = 0;
         int runs = 0;
         bool images = false;
+        std::uint64_t stillFrames = 0;
         math::Vec2 jitter;
         math::Vec2 previousJitter;
         bool history = false;
+        gpu::Device::Image light;
     };
 
-    // An antialiasing whose jitter tells the frame it was asked for, which records the jitter of each run by the slot of its view.
+    // An antialiasing whose jitter tells the frame it was asked for, which records the jitter of each run by the slot of its view and settles in every frame, so its jitter turns in every frame.
     class JitterRecording final : public Antialiasing3D {
       public:
         [[nodiscard]] static math::Vec2 getJitterOf(std::uint64_t frame) {
@@ -176,7 +182,7 @@ class Renderer3DTest : public ::testing::Test {
 
         Result render(const Frame& frame) override {
             jitters[frame.view].push_back(frame.jitter);
-            return {.light = frame.light, .settling = false};
+            return {.light = frame.light, .settling = true};
         }
 
         [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
@@ -189,13 +195,16 @@ class Renderer3DTest : public ::testing::Test {
     // An effect of the lens that records what each run handed it, which asks for the G-buffer that the options name and returns the light it took or writes into its output.
     class RecordingPostEffect final : public PostEffect3D {
       public:
-        explicit RecordingPostEffect(Needs read, bool writes) : needs(read), writesOutput(writes) {}
+        explicit RecordingPostEffect(Needs read, bool writes, Stage place = Stage::Lens) : needs(read), writesOutput(writes), stage(place) {}
 
         [[nodiscard]] Support getSupport(Tier3D, const gpu::Device::Capabilities&) const override {
             return {};
         }
         [[nodiscard]] Needs getNeeds(Tier3D, const gpu::Device::Capabilities&) const override {
             return needs;
+        }
+        [[nodiscard]] Stage getStage() const noexcept override {
+            return stage;
         }
 
         Result render(const Frame& frame) override {
@@ -205,6 +214,7 @@ class Renderer3DTest : public ::testing::Test {
             output = frame.output;
             gBuffer = frame.depth.isValid() && frame.normals.isValid();
             tile = frame.tile;
+            projection = frame.projection;
             return {.light = writesOutput ? frame.output : frame.light, .settling = false};
         }
 
@@ -214,12 +224,14 @@ class Renderer3DTest : public ::testing::Test {
 
         Needs needs;
         bool writesOutput = false;
+        Stage stage = Stage::Lens;
         int runs = 0;
         std::string name;
         gpu::Device::Image light;
         gpu::Device::Image output;
         bool gBuffer = false;
         ViewTile3D tile;
+        math::Mat4 projection;
     };
 
     void SetUp() override {
@@ -592,6 +604,57 @@ TEST_F(Renderer3DTest, DrawsTheLightShaftsOfTheLightsThatAskForThem) {
     world->setLight(lamp, casting);
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), without + 9U);
+}
+
+// A view whose antialiasing stopped settling while the view holds still draws without jitter, so what reads its depth after the antialiasing holds as still as the image it kept, and the jitter turns again once something the view draws changes.
+TEST_F(Renderer3DTest, DrawsWithoutJitterWhileTheAntialiasingKeepsItsImage) {
+    Material3D material = Material3D::create();
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    const auto antialiasing = std::make_shared<RecordingAntialiasing>();
+    antialiasing->keepsAfter = 3;
+    const core::Connection connection = getRenderer().addAntialiasing("recording", antialiasing);
+    camera.antialiasing = "recording";
+    renderWorldEachFrame();
+    fixture.frames(4);
+    ASSERT_EQ(antialiasing->stillFrames, 3U);
+    EXPECT_NE(antialiasing->jitter, math::Vec2{});
+
+    fixture.frames(2);
+    EXPECT_EQ(antialiasing->jitter, math::Vec2{});
+    EXPECT_EQ(antialiasing->previousJitter, math::Vec2{});
+
+    Material3D::Options options = material.getOptions();
+    options.roughness = 0.9F;
+    material.setOptions(options);
+    fixture.frames(2);
+    EXPECT_NE(antialiasing->jitter, math::Vec2{});
+}
+
+// An effect of the scene runs on the light of the view before its antialiasing, through the projection with the jitter of the frame, and an effect of the lens after it, through the projection without the jitter, whatever order the camera names them in.
+TEST_F(Renderer3DTest, RunsTheEffectsOfTheSceneBeforeTheAntialiasing) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto antialiasing = std::make_shared<RecordingAntialiasing>();
+    const auto lens = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, false);
+    const auto scene = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{.depth = true}, true, PostEffect3D::Stage::Scene);
+    const core::Connection antialiasingConnection = getRenderer().addAntialiasing("recording", antialiasing);
+    const core::Connection lensConnection = getRenderer().addPostEffect("grading", lens);
+    const core::Connection sceneConnection = getRenderer().addPostEffect("scene", scene);
+    camera.antialiasing = "recording";
+    camera.postEffects = {"grading", "scene"};
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    EXPECT_EQ(antialiasing->light, scene->output);
+    EXPECT_EQ(lens->light, scene->output);
+    EXPECT_NE(scene->light, scene->output);
+    EXPECT_NE(scene->projection, lens->projection);
+
+    // The jitter of the next frame moves the projection of the effect of the scene alone.
+    const math::Mat4 sceneProjection = scene->projection;
+    const math::Mat4 lensProjection = lens->projection;
+    fixture.frames(1);
+    EXPECT_NE(scene->projection, sceneProjection);
+    EXPECT_EQ(lens->projection, lensProjection);
 }
 
 // The effects of the lens of a camera run in the order it names them, each on the light that the one before returned, under their names, with the G-buffer where one asks for it, and the built-in bloom draws its chain of passes, while a camera that names an effect that nobody added cannot draw.
@@ -1850,6 +1913,70 @@ TEST_F(Renderer3DTest, GivesItsEffectsTheMotionAndTheLightOfTheFrameBefore) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
+// The frames in a row that a view holds still start over when a material, the visibility of an instance, the camera, a light, the pixels of a texture or the draw range of a mesh that the view reads change, and never count while the view reads a render target, which the GPU may draw in any frame, so a view that keeps its image never hides a change.
+TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    graphics::Device& graphics = fixture.engine().getGraphics();
+    const graphics::Texture painted = graphics.createDynamicTexture(2, 2, math::Color::white());
+    Material3D material = Material3D::create({.baseColorTexture = painted});
+    const MeshInstance3D instance = addAt({}, material);
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, 0.0F}});
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    fixture.frames(3);
+    ASSERT_EQ(effect->stillFrames, 2U);
+
+    Material3D::Options options = material.getOptions();
+    options.roughness = 0.9F;
+    material.setOptions(options);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    world->setVisible(instance, false);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    world->setVisible(instance, true);
+    fixture.frames(2);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    camera.exposure = 2.0F;
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    RenderWorld3D::LightOptions sunOptions = world->getLight(sun);
+    sunOptions.lightShafts = true;
+    world->setLight(sun, sunOptions);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+
+    const std::vector<std::uint8_t> black(16, 0);
+    graphics.updateTexture(painted, black);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+
+    mesh.setDrawRange(Mesh3D::DrawRange{.firstIndex = 0, .indexCount = 3});
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 1U);
+
+    world->removeLight(sun);
+    fixture.frames(1);
+    EXPECT_EQ(effect->stillFrames, 0U);
+
+    const graphics::RenderTarget drawn = graphics.createRenderTarget(2, 2);
+    options.baseColorTexture = drawn.getTexture();
+    material.setOptions(options);
+    fixture.frames(3);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
 // The first three directional, spot and point lights of a view that ask for contact shadows reach the effects that write the channels of contact shadows, and no light reaches an effect of a view whose effects write none.
 TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem) {
     using Mask = gpu::Device::ColorMask;
@@ -1981,23 +2108,22 @@ TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocati
     EXPECT_EQ(getRenderer().getStats().effects, 5U);
 }
 
-// A still view with the ambient occlusion of horizons settles once their history gathered the plain average of 9 frames, as the default history of 0.9 keeps, so a tile of a capture waits for 9 frames instead of the frames that a first frame took to fade below a 255th.
-TEST_F(Renderer3DTest, SettlesTheHistoryOfTheAmbientOcclusionOnceItGatheredItsFrames) {
+// A still view with the ambient occlusion of horizons settles once their history gathered every pattern of its noise, `ViewEffect3D::kNoiseFrames` frames after its first one, and then keeps its result, so a tile of a capture waits for those frames.
+TEST_F(Renderer3DTest, SettlesTheHistoryOfTheAmbientOcclusionOnceItGatheredEveryPatternOfItsNoise) {
     static_cast<void>(addAt({}, Material3D::create()));
     camera.effects = {"ambientOcclusion"};
     renderWorldEachFrame();
     fixture.frames(1);
     ASSERT_TRUE(getRenderer().isSettling());
 
-    int frames = 1;
-    while (getRenderer().isSettling() && frames < Renderer3D::kMaxTileFrames) {
+    std::uint64_t frames = 1;
+    while (getRenderer().isSettling() && frames < static_cast<std::uint64_t>(Renderer3D::kMaxTileFrames)) {
         fixture.frames(1);
         ++frames;
     }
 
     EXPECT_FALSE(getRenderer().isSettling());
-    EXPECT_GE(frames, 9);
-    EXPECT_LE(frames, 11);
+    EXPECT_EQ(frames, ViewEffect3D::kNoiseFrames + 1);
 }
 
 // An instance draws only between its least and most distance from the camera, and the instances past them count as culled by distance.

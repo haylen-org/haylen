@@ -236,6 +236,10 @@ PostEffect3D::Needs LensFlares3D::getNeeds(Tier3D, const gpu::Device::Capabiliti
     return {.depth = true};
 }
 
+PostEffect3D::Stage LensFlares3D::getStage() const noexcept {
+    return Stage::Lens;
+}
+
 // The tiles place every element in the whole image and draw the part of it that falls inside them, while the depth around a light far past a tile lies outside it, so the view of the whole image that a capture draws first measures what it sees of each light, at most `Renderer3D::kExposureSide` pixels on a side.
 std::vector<std::string> LensFlares3D::getTileChanges(int) const {
     return {std::format("Lens flares fade by what a view of the whole image of at most {} pixels on a side sees of each light, the same in every tile.", Renderer3D::kExposureSide)};

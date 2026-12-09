@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -17,7 +18,7 @@
 
 namespace haylen::graphics3d {
 
-// The program of the method and the two images of the history that it keeps for each slot of a view, which take turns: one holds the frame before while the other takes the frame.
+// The program of the method and the two images of the history that it keeps for each slot of a view, which take turns: one holds the frame before while the other takes the frame, with the frames that the history weighs as and the frames in a row that it gathered while the view held still.
 struct TemporalAntialiasing3D::State {
     struct History {
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> images;
@@ -25,6 +26,8 @@ struct TemporalAntialiasing3D::State {
         int width = 0;
         int height = 0;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        std::uint64_t gathered = 0;
+        std::uint64_t still = 0;
         bool fresh = true;
     };
 
@@ -39,14 +42,11 @@ struct TemporalAntialiasing3D::State {
     static constexpr std::size_t kMotionSlot = 2;
     static constexpr std::size_t kDepthSlot = 3;
 
-    // The share of a level of 255 under which the history of a view that holds still no longer moves its light.
-    static constexpr float kSettledShare = 1.0F / 255.0F;
-
     State(graphics::Device& graphics, const Options& settings);
 
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] History& prepareHistory(std::size_t view, int width, int height, gpu::Device::PixelFormat format);
-    [[nodiscard]] std::uint64_t getSettleFrames() const noexcept;
+    [[nodiscard]] std::uint64_t getGatheringFrames() const noexcept;
     [[nodiscard]] static float getRadicalInverse(std::uint64_t index, std::uint64_t base) noexcept;
 
     graphics::Device& device;
@@ -98,13 +98,9 @@ TemporalAntialiasing3D::State::History& TemporalAntialiasing3D::State::prepareHi
     return history;
 }
 
-// The light of the first frame of a still view keeps a share of feedback to the power of the frames in the history, so the history settles once that share falls under a level of 255.
-std::uint64_t TemporalAntialiasing3D::State::getSettleFrames() const noexcept {
-    if (options.feedback <= 0.0F) {
-        return 1;
-    }
-
-    return static_cast<std::uint64_t>(std::ceil(std::log(kSettledShare) / std::log(options.feedback)));
+// A history that keeps the share of the feedback in every frame weighs as much as the feedback over 1 minus the feedback frames, 9 for 0.9, which a view that starts holding still gathers on from.
+std::uint64_t TemporalAntialiasing3D::State::getGatheringFrames() const noexcept {
+    return static_cast<std::uint64_t>(std::ceil(static_cast<double>(options.feedback) / (1.0 - static_cast<double>(options.feedback))));
 }
 
 // The digits of the index in the base, mirrored behind the point, which spreads the points of a sequence evenly over 0 to 1.
@@ -150,8 +146,9 @@ Antialiasing3D::Needs TemporalAntialiasing3D::getNeeds(Tier3D, const gpu::Device
     return {.motion = true, .jitter = true};
 }
 
-// The points of the sequence of Halton in bases 2 and 3 from its second point, moved around the middle of the pixel.
+// The points of the sequence of Halton in bases 2 and 3 from its second point, moved around the middle of the pixel, whose cycle fits the frames that a still view gathers whole times.
 math::Vec2 TemporalAntialiasing3D::getJitter(std::uint64_t frame) const {
+    static_assert(ViewEffect3D::kNoiseFrames % kJitterFrames == 0);
     const std::uint64_t index = frame % kJitterFrames + 1;
     return {State::getRadicalInverse(index, 2) - 0.5F, State::getRadicalInverse(index, 3) - 0.5F};
 }
@@ -161,16 +158,38 @@ std::vector<std::string> TemporalAntialiasing3D::getTileChanges(int) const {
     return {};
 }
 
-// The light of the frame and the history of the frame before blend into the other image of the history, which the view then shows and which the next frame reads.
+// The light of the frame and the history of the frame before blend into the other image of the history, which the view then shows and which the next frame reads. While the view holds still, the history gathers the plain average of the frames without following motion or clipping, and once it gathered `ViewEffect3D::kNoiseFrames` frames in a row, which hold every offset of the jitter and every pattern of the noise of the effects, the view shows that history while it holds still.
 Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
     State::History& history = current.prepareHistory(frame.view, frame.width, frame.height, frame.format);
-    const std::size_t next = history.index ^ 1U;
     const bool kept = frame.history && !history.fresh;
+    const bool holds = kept && frame.stillFrames > 0 && current.options.feedback > 0.0F;
+    if (holds && history.still >= ViewEffect3D::kNoiseFrames) {
+        ++history.still;
+        return {.light = history.images[history.index].get(), .settling = false};
+    }
+
+    float share = 0.0F;
+    if (holds) {
+        // The history of the frames before the view held still weighs as one of the frames that it gathers.
+        history.gathered = history.still == 0 ? 1 : history.gathered;
+        share = static_cast<float>(history.gathered) / static_cast<float>(history.gathered + 1);
+        history.gathered += 1;
+        history.still += 1;
+    } else if (kept) {
+        share = current.options.feedback;
+        history.gathered = current.getGatheringFrames();
+        history.still = 0;
+    } else {
+        history.gathered = 1;
+        history.still = 0;
+    }
+
+    const std::size_t next = history.index ^ 1U;
     const State::Block block{
-        .settings = {current.options.feedback, current.options.varianceClip, kept ? 1.0F : 0.0F, frame.farDepth < 0.5F ? 1.0F : 0.0F},
-        .size = {static_cast<float>(frame.width), static_cast<float>(frame.height), frame.compresses ? 1.0F : 0.0F, 0.0F},
+        .settings = {share, current.options.varianceClip, kept ? 1.0F : 0.0F, frame.farDepth < 0.5F ? 1.0F : 0.0F},
+        .size = {static_cast<float>(frame.width), static_cast<float>(frame.height), frame.compresses ? 1.0F : 0.0F, holds ? 1.0F : 0.0F},
     };
 
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -189,7 +208,7 @@ Antialiasing3D::Result TemporalAntialiasing3D::render(const Frame& frame) {
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-taa3d-pass");
     history.index = next;
     history.fresh = false;
-    return {.light = history.images[next].get(), .settling = frame.stillFrames < current.getSettleFrames()};
+    return {.light = history.images[next].get(), .settling = history.still < ViewEffect3D::kNoiseFrames};
 }
 
 } // namespace haylen::graphics3d

@@ -21,6 +21,8 @@ class ScreenTrace3D final {
         float distance = 1.0F;
         float thickness = 0.3F;
         float maxRoughness = 1.0F;
+
+        friend bool operator==(const Settings&, const Settings&) = default;
     };
 
     // Traces the indirect light when it spreads its rays over the hemisphere, and the reflections otherwise.
@@ -55,7 +57,6 @@ class ScreenTrace3D final {
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kHalfSlot = 2;
     static constexpr std::size_t kPreviousSlot = 3;
-    static constexpr std::uint64_t kNoiseFrames = 64;
 
     [[nodiscard]] const Half& prepareHalf(std::size_t view, int width, int height);
 
@@ -63,6 +64,7 @@ class ScreenTrace3D final {
     bool indirect = false;
     std::optional<graphics::Shader> shader;
     Denoiser3D denoiser;
+    std::optional<Settings> traced;
     std::vector<Half> halves;
 };
 
