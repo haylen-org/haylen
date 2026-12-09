@@ -9,6 +9,7 @@ This guide maps the 3D graphics of Haylen, the module `haylen.graphics3d` and it
 | Anchors | GUIs of `haylen.ui` placed over points of the world as a camera sees them, scaled by the distance, kept to the edge of the view and hidden or faded behind surfaces. | [Anchors](anchors.md) |
 | Cameras | A point of view with its projection, viewport, layers and exposure, which turns points of the world into points of a destination and back. | [Cameras](cameras.md) |
 | Camera controls | Orbit, map, arcball, trackball, fly, first-person, follow and rail controls that move a camera from every input device, with shakes and transitions. | [Cameras](cameras.md#camera-controls) |
+| Gizmos | The transform gizmo that moves, rotates and scales a thing with handles drawn through the renderer, and the view gizmo in a corner that turns an orbit to an axis. The gizmo itself, `haylen::graphics::Gizmo`, knows no dimension, and `Gizmo3D` draws it. | [Gizmos](gizmos.md) |
 | Lights | Directional, point, spot, ambient, hemisphere and rectangle lights of a render world in physical units, which light every lit surface of it. | [Render worlds](render-worlds.md#lights) |
 | Shadows | The shadows of directional lights through cascades and of spot and point lights, drawn into one shadow atlas before each view. | [Rendering](rendering.md#shadows) |
 | Materials | How a surface draws: its base color, its texture, how it reflects light and its alpha mode, shared by every instance that names it. | [Render worlds](render-worlds.md#materials) |

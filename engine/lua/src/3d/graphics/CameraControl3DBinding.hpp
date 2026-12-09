@@ -76,6 +76,9 @@ class CameraControl3DBinding final {
     static int attach(lua_State* L);
     static int getTarget(lua_State* L);
     static int setTarget(lua_State* L);
+
+    // Eases an orbit control to look at its target from the side that a direction points to with `lookFrom(direction)`, such as the axis that a view gizmo picks.
+    static int lookFrom(lua_State* L);
     static void assignTarget(lua_State* L, Control3D& control, int value);
     static int getFollow(lua_State* L);
     static int setFollow(lua_State* L);

@@ -47,6 +47,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Camera3DLuaTests.cpp
   3d/graphics/CameraControl3DLuaTests.cpp
   3d/graphics/CameraEffects3DLuaTests.cpp
+  3d/graphics/Gizmo3DLuaTests.cpp
   3d/graphics/Mesh3DLuaTests.cpp
   3d/graphics/MeshTools3DLuaTests.cpp
   3d/graphics/Primitives3DLuaTests.cpp
