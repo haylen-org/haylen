@@ -24,6 +24,7 @@
 #include "3d/graphics/AnchorProbes3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
+#include "3d/graphics/Outline3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "core/EmbeddedFiles.hpp"
@@ -55,6 +56,9 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/Frustum.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Sphere.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -121,6 +125,7 @@ struct Renderer3D::State {
         gpu::Device::Bindings bindings{};
         const Material3D* material = nullptr;
         std::uint32_t version = 0;
+        float outline = -1.0F;
     };
 
     // The record of an instance in the vertex stream of the instances of its world, or of a copy in the stream of its batch: the three rows of its world matrix, its tint in linear light and the three rows of its world matrix in the frame before.
@@ -466,6 +471,11 @@ struct Renderer3D::State {
 
         // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
         const Camera3D* anchorCamera = nullptr;
+
+        // The outlines of the view, the draws of the outlined instances of the frame one instance each, and the style of each draw.
+        Outline3D outline;
+        std::vector<Draw> outlineDraws;
+        std::vector<float> outlineStyles;
     };
 
     // The material block of the standard surface, `mesh3d_material` of `mesh3d.glsl`, laid out under the std140 rules.
@@ -484,19 +494,21 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera with the time of the world, and the numbers that turn a depth of the view into a distance along its camera.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera with the time of the world, the numbers that turn a depth of the view into a distance along its camera, and in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it.
     struct DrawBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> eye{};
         std::array<float, 4> depth{};
+        std::array<float, 4> outline{};
     };
 
-    // The passes that a surface program draws in: the views, the G-buffer and the depth prepass, the revealage of weighted transparency and the shadow maps.
+    // The passes that a surface program draws in: the views, the G-buffer and the depth prepass, the revealage of weighted transparency, the shadow maps and the mask of outlines.
     enum class Pass : std::uint8_t {
         View,
         Surfaces,
         Reveal,
         Caster,
+        Outline,
     };
 
     // The blocks of the output program: the settings of its fragment stage, with the area that the view covers in pixels of the destination, and the turn of the pass in clip space of its vertex stage. The resolve program takes the turn block too, and the settings of its fragment stage hold the count of samples in their first number.
@@ -623,6 +635,7 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kPrepassKey = 1ULL << 41U;
     static constexpr std::uint64_t kCasterKey = 1ULL << 50U;
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
+    static constexpr std::uint64_t kOutlineKey = 1ULL << 52U;
 
     // The formats of the images of weighted transparency: half floats for the sums of the light and the alpha that each surface adds, and bytes for the revealage, the product of 1 minus the alpha of every surface.
     static constexpr gpu::Device::PixelFormat kSumsFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -692,7 +705,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass, std::vector<std::string_view>& asked) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view);
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 4>& outline = {});
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
 
     // Binds the textures that the surface shader of a material declares, each with its sampler at its slot, and the white texture for a flat texture that the material lacks.
@@ -779,6 +792,13 @@ struct Renderer3D::State {
     void drawDepthSurfaces(const View& view, Queue last, std::uint32_t passBits, bool prepass);
     void drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
+    void collectOutlines(View& view);
+    [[nodiscard]] static math::Rect getPixelBounds(const math::Mat4& viewProjection, const math::Sphere& sphere, int width, int height) noexcept;
+    [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
+    void prepareOutlines(View& view);
+    void drawOutlines(View& view);
+    void drawOutline(const View& view, const ViewBlock& block, std::size_t index, Applied& applied);
+    [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, int samples);
     [[nodiscard]] static bool isWeighted(const View& view, const Material3D& material) noexcept;
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
     void prepareTransparency(View& view);
@@ -848,6 +868,9 @@ struct Renderer3D::State {
     graphics::GpuObject<gpu::Device::Image> shadowStandIn;
     float frameSeconds = 0.0F;
     bool reducedMotion = false;
+    float pixelsPerPoint = 1.0F;
+    std::optional<graphics::Shader> outlineShader;
+    bool outlinesWarned = false;
     bool exposureWarned = false;
     bool eightBitsNoted = false;
     bool prepassNoted = false;
@@ -1134,6 +1157,8 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         asked.emplace_back("reveal");
     } else if (pass == Pass::Caster) {
         asked.emplace_back("caster");
+    } else if (pass == Pass::Outline) {
+        asked.emplace_back("outline");
     }
 
     for (const auto& [bit, feature] : kFeatureBits) {
@@ -1167,14 +1192,14 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view) {
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 4>& outline) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
     const std::uint8_t blocks = declared != programBlocks.end() ? declared->second : 0U;
     const auto declares = [blocks](int slot) { return (blocks & (1U << static_cast<unsigned>(slot))) != 0; };
     if (declares(kDrawBlock)) {
-        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .depth = view.depthNumbers};
+        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .depth = view.depthNumbers, .outline = outline};
         gpu.applyUniforms(kDrawBlock, std::as_bytes(std::span(&block, 1)));
     }
 
@@ -1737,7 +1762,7 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
 
 // A view draws a G-buffer when its effects read it, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr;
+    return view.softDraws > 0 || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty();
 }
 
 // Every effect of the lens that the camera names must be connected.
@@ -2769,6 +2794,193 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
     ++stats.drawCalls;
+}
+
+// The outlined instances of a view draw their mask one instance at a time, each with the style of its outline, after the view culled and sorted its draws, and the view keeps the part of its image that they reach, so the search and the edge stay inside it. The mask compares its surfaces with the depth of the G-buffer, so a device that samples no depth image draws no outline.
+void Renderer3D::State::collectOutlines(View& view) {
+    view.outlineDraws.clear();
+    view.outlineStyles.clear();
+    view.outline.begin();
+    if (view.world->getOutlinedCount() == 0) {
+        return;
+    }
+
+    if (!device.getGpu().getCapabilities().getFormat(depthFormat).sample) {
+        if (!outlinesWarned) {
+            outlinesWarned = true;
+            core::Log::warning("This device samples no depth image that it draws into, which the outlines of mesh instances read to tell the parts in sight from the hidden ones, so 3D views draw no outlines.");
+        }
+
+        return;
+    }
+
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const math::Mat4 steady = view.steadyProjection * view.viewMatrix;
+    for (const Draw& draw : view.draws) {
+        for (std::uint32_t member = 0; member < draw.copies; ++member) {
+            const std::uint32_t place = draw.copies > 1 ? view.runPlaces[draw.first + member] : draw.place;
+            const std::optional<RenderWorld3D::Outline>& outline = instances.outlines[place];
+            if (!outline) {
+                continue;
+            }
+
+            view.outlineDraws.push_back({.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order});
+            view.outlineStyles.push_back(view.outline.addStyle(*outline));
+            const math::Rect reach = getPixelBounds(steady, instances.bounds[place], view.width, view.height);
+            if (!reach.isEmpty()) {
+                view.outline.addBounds(reach);
+            }
+        }
+    }
+}
+
+// The rectangle in pixels from the top-left corner of the view that holds the box around the sphere, or the whole view when a corner of the box lies behind the camera.
+math::Rect Renderer3D::State::getPixelBounds(const math::Mat4& viewProjection, const math::Sphere& sphere, int width, int height) noexcept {
+    const math::Rect whole{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(height)};
+    math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+    math::Vec2 high{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
+    for (int corner = 0; corner < 8; ++corner) {
+        const math::Vec3 offset{(corner & 1) != 0 ? sphere.radius : -sphere.radius, (corner & 2) != 0 ? sphere.radius : -sphere.radius, (corner & 4) != 0 ? sphere.radius : -sphere.radius};
+        const math::Vec3 point = sphere.center + offset;
+        const math::Vec4 clip = viewProjection * math::Vec4::fromVec3(point, 1.0F);
+        if (clip.w <= 0.0F) {
+            return whole;
+        }
+
+        const math::Vec2 device{clip.x / clip.w, clip.y / clip.w};
+        low = {std::min(low.x, device.x), std::min(low.y, device.y)};
+        high = {std::max(high.x, device.x), std::max(high.y, device.y)};
+    }
+
+    const math::Vec2 topLeft{(low.x * 0.5F + 0.5F) * whole.width, (0.5F - high.y * 0.5F) * whole.height};
+    const math::Vec2 bottomRight{(high.x * 0.5F + 0.5F) * whole.width, (0.5F - low.y * 0.5F) * whole.height};
+    return math::Rect::fromMinMax(topLeft, bottomRight).intersection(whole);
+}
+
+// The widths of outlines are in points of the screen, and a view drawn at a resolution scale has fewer pixels in each of them.
+float Renderer3D::State::getViewPixelsPerPoint(const View& view) const noexcept {
+    return pixelsPerPoint * static_cast<float>(view.width) / static_cast<float>(view.areaWidth);
+}
+
+// A view without outlines keeps none of their images. The mask takes the samples of the view where the device draws them in its format, so the outline meets the smoothed edge of the instance.
+void Renderer3D::State::prepareOutlines(View& view) {
+    if (view.outlineDraws.empty()) {
+        view.outline.release();
+        return;
+    }
+
+    if (!outlineShader) {
+        outlineShader = shaders.get("outline3d");
+    }
+
+    const int samples = drawsSamples(view.samples, Outline3D::kMaskFormat) ? view.samples : 1;
+    view.outline.prepare(device, view.width, view.height, samples, depthFormat);
+}
+
+// The mask draws through the projection of the view without the jitter of its antialiasing, so the outline holds still while the antialiasing gathers frames, and its own depth keeps the nearest outlined surface of each sample.
+void Renderer3D::State::drawOutlines(View& view) {
+    if (view.outlineDraws.empty()) {
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    const gpu::Device::ColorAttachment color = view.outline.getMaskAttachment();
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask"});
+    ++stats.passes;
+
+    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    ViewBlock block = view.block;
+    block.viewProjection = (view.steadyProjection * view.viewMatrix).values;
+    Applied applied;
+    for (std::size_t index = 0; index < view.outlineDraws.size(); ++index) {
+        drawOutline(view, block, index, applied);
+    }
+
+    composer.endPass();
+    view.outline.search(device, composer, *outlineShader, getViewPixelsPerPoint(view));
+    ++stats.passes;
+    ++stats.drawCalls;
+}
+
+// A surface of the overlay queue draws over everything in its view, so its outline stays in sight wherever it lies.
+void Renderer3D::State::drawOutline(const View& view, const ViewBlock& block, std::size_t index, Applied& applied) {
+    gpu::Device& gpu = device.getGpu();
+    const Draw& draw = view.outlineDraws[index];
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const Mesh3D& mesh = instances.meshes[draw.place];
+    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
+    const Material3D& material = getMaterial(instances.materials[draw.place], submesh.material);
+    const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
+    if (!range) {
+        return;
+    }
+
+    const std::uint32_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | (view.logarithmicDepth ? kLogDepthBit : 0U);
+    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, view.outline.getSamples());
+    if (pipeline != applied.pipeline) {
+        gpu.applyPipeline(pipeline);
+        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&block, 1)));
+        applied = {.pipeline = pipeline};
+        ++stats.pipelineChanges;
+    }
+
+    gpu::Device::Bindings bindings;
+    const int copies = bindMesh(bindings, mesh, view, draw, instances);
+    bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
+    bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
+    bindings.samplers[kViewDepthSamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    if (material.hasShader()) {
+        bindMaterialTextures(bindings, material);
+    } else if ((bits & kTextureBit) != 0) {
+        bindTexture(bindings, 0, material.getOptions().baseColorTexture);
+    }
+
+    if (bindings != applied.bindings) {
+        gpu.applyBindings(bindings);
+        applied.bindings = bindings;
+    }
+
+    const float style = view.outlineStyles[index];
+    if (applied.material != &material || applied.version != material.getVersion() || applied.outline != style) {
+        const float tolerance = material.getOptions().overlay ? 1.0F : Outline3D::kDepthTolerance;
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, {style, tolerance, 0.0F, 0.0F});
+        applied.material = &material;
+        applied.version = material.getVersion();
+        applied.outline = style;
+    }
+
+    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
+    ++stats.drawCalls;
+}
+
+// The pipelines of the mask of outlines live with the surface shader, one for each set of surface bits and count of samples, and write the share that the surface covers, the share in sight and its style with depth.
+gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, int samples) {
+    const std::uint64_t key = kOutlineKey | bits | (static_cast<std::uint64_t>(samples) << 23U);
+    if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    const std::string name = getVariant(shader, bits & ~kLayoutBits, Pass::Outline);
+    const graphics::Shader::Program& program = shader.getProgram(device, name);
+    const VertexInputs inputs = getVertexInputs(shader, name, mesh);
+    const gpu::Device::ColorTarget color{.format = Outline3D::kMaskFormat};
+    const bool doubleSided = ((bits >> 8U) & 1U) != 0;
+    const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
+        .program = program.program.get(),
+        .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
+        .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
+        .indexType = mesh.getIndexType(),
+        .colors = std::span(&color, 1),
+        .depthStencil = depthStencil,
+        .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
+        .frontFace = gpu::Device::FrontFace::CounterClockwise,
+        .sampleCount = samples,
+        .label = "haylen-outline3d-mask",
+    }));
+    return keepPipeline(shader, key, program, std::move(made));
 }
 
 // The effects run in the order that the camera names them, on the G-buffer of the view and the images of the frame before, and write the light of its screen, which its lit surfaces then read.
@@ -4391,10 +4603,11 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
         current.keepLevels(current.views[index]);
     }
 
-    // The image of a view follows what its draws need, so it comes after the draws of the frame are known.
-    // The image of a view and its G-buffer follow what its draws need, such as soft surfaces, so they come after the draws of the frame are known.
+    // The image of a view and its G-buffer follow what its draws need, such as soft surfaces and outlines, so they come after the draws of the frame are known.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
+        current.collectOutlines(current.views[index]);
         current.prepareSurfaces(current.views[index]);
+        current.prepareOutlines(current.views[index]);
         current.prepareTarget(current.views[index]);
         current.prepareTransparency(current.views[index]);
     }
@@ -4468,6 +4681,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
         state->anchors.measure({.composer = state->composer, .shaders = state->shaders, .camera = *view.anchorCamera, .depth = view.surfaceDepths[view.depthIndex].get(), .farDepth = state->depth.reversedDepth ? 0.0F : 1.0F, .viewMatrix = view.viewMatrix, .reconstruction = state->makeReconstruction(view)});
     }
 
+    state->drawOutlines(view);
     state->runEffects(view);
     state->drawView(view);
     state->antialias(view);
@@ -4486,6 +4700,14 @@ void Renderer3D::setFrameSeconds(float seconds) noexcept {
 
 void Renderer3D::setReducedMotion(bool value) noexcept {
     state->reducedMotion = value;
+}
+
+void Renderer3D::setPixelsPerPoint(float value) {
+    if (!std::isfinite(value) || value <= 0.0F) {
+        throw std::invalid_argument("The pixels in a point of the screen that the 3D renderer draws outlines with must be a number above 0.");
+    }
+
+    state->pixelsPerPoint = value;
 }
 
 bool Renderer3D::isSettling() const noexcept {
@@ -4532,6 +4754,26 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu.applyUniforms(State::kOutputBlock, std::as_bytes(std::span(&output, 1)));
     gpu.draw(0, 3, 1);
     ++current.stats.drawCalls;
+    if (view.outlineDraws.empty()) {
+        return;
+    }
+
+    const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
+    const Outline3D::Edge edge{
+        .pass = pass,
+        .area = view.area,
+        .clip = clip,
+        .rowsFromBottom = rowsFromBottom > 0.5F,
+        .pixelsPerPoint = current.getViewPixelsPerPoint(view),
+        .lines = static_cast<float>(view.lines),
+        .parity = static_cast<float>(view.parity),
+        .toOutput = State::getOutputSpace(view.camera.outputColorSpace).toOutput,
+        .encodes = encodes,
+        .channels = view.channels,
+    };
+    if (view.outline.drawEdge(current.device, *current.outlineShader, edge)) {
+        ++current.stats.drawCalls;
+    }
 }
 
 // The views let go of their worlds, and the buffers of worlds that no longer exist go back to the device.

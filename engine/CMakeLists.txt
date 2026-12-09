@@ -276,6 +276,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/MotionBlur3D.cpp
   src/3d/graphics/OcclusionVolume3D.cpp
   src/3d/graphics/OrbitControl3D.cpp
+  src/3d/graphics/Outline3D.cpp
   src/3d/graphics/Primitives3D.cpp
   src/3d/graphics/RadialBlur3D.cpp
   src/3d/graphics/RailControl3D.cpp
@@ -1077,6 +1078,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/outline3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")

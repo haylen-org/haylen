@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,6 +30,7 @@
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
@@ -200,7 +202,7 @@ class RenderBenchmark final {
         std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), drawCalls, instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
     }
 
-    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.
+    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, then with an outline around every surface, which adds the G-buffer, the mask, the search and the edge over the whole screen, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.
     static void measureViews3D(core::Engine& engine, BenchmarkGpu& gpu) {
         graphics3d::MeshData3D data;
         const std::array<math::Vec3, 6> normals{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
@@ -223,10 +225,11 @@ class RenderBenchmark final {
         const auto world = std::make_shared<graphics3d::RenderWorld3D>();
         const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), data);
         const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
-        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}}));
+        std::vector<graphics3d::MeshInstance3D> instances;
+        instances.push_back(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}}));
         for (int index = 0; index < 768; ++index) {
             const math::Vec3 place{static_cast<float>(index % 32) * 1.6F - 25.0F, 0.5F + static_cast<float>(index % 3) * 0.4F, -static_cast<float>(index / 32) * 1.6F};
-            static_cast<void>(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.37F), {1.0F, 1.0F, 1.0F})}));
+            instances.push_back(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.37F), {1.0F, 1.0F, 1.0F})}));
         }
 
         static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
@@ -254,6 +257,22 @@ class RenderBenchmark final {
             current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, occluded);
         });
         // clang-format on
+
+        // Every surface of the view draws an outline of 3 points, so the mask, the search and the edge cover the whole screen.
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setOutline(instance, graphics3d::RenderWorld3D::Outline{.color = {1.0F, 0.8F, 0.2F, 1.0F}, .width = 3.0F});
+        }
+
+        camera.samples = samples;
+        // clang-format off
+        measure(engine, gpu, std::format("3D view, 768 lit boxes with outlines, {} samples", samples), [world, camera](core::Engine& current) {
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
+
+        for (const graphics3d::MeshInstance3D instance : instances) {
+            world->setOutline(instance, std::nullopt);
+        }
 
         measureScreenLight(engine, gpu);
 

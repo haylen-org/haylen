@@ -1,6 +1,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -18,6 +19,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     checkTransform(options.transform);
     checkDrawDistance(options.minDistance, options.maxDistance);
     checkLodBias(options.lodBias);
+    checkOutline(options.outline);
 
     const auto place = static_cast<std::uint32_t>(meshes.size());
     meshes.push_back(options.mesh);
@@ -33,6 +35,8 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     lodBiases.push_back(options.lodBias);
     lodLevels.push_back(0);
     batches.emplace_back();
+    outlines.push_back(options.outline);
+    outlinedCount += options.outline ? 1U : 0U;
     changedEntryOfPlace.push_back(kUnchanged);
     const auto [slot, generation] = instanceSlots.claim(place);
     markChanged(place);
@@ -47,6 +51,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     // The last instance moves into the place that the removed one leaves, so the arrays stay contiguous.
     const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
+    outlinedCount -= outlines[place] ? 1U : 0U;
     unmarkChanged(place);
     if (place != last) {
         unmarkChanged(last);
@@ -67,6 +72,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     lodBiases.pop_back();
     lodLevels.pop_back();
     batches.pop_back();
+    outlines.pop_back();
     changedEntryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
@@ -179,6 +185,18 @@ math::Vec2 RenderWorld3D::getDrawDistance(MeshInstance3D instance) const {
 
 float RenderWorld3D::getLodBias(MeshInstance3D instance) const {
     return lodBiases[placeOf(instance)];
+}
+
+void RenderWorld3D::setOutline(MeshInstance3D instance, const std::optional<Outline>& value) {
+    const std::uint32_t place = placeOf(instance);
+    checkOutline(value);
+    outlinedCount -= outlines[place] ? 1U : 0U;
+    outlines[place] = value;
+    outlinedCount += value ? 1U : 0U;
+}
+
+const std::optional<RenderWorld3D::Outline>& RenderWorld3D::getOutline(MeshInstance3D instance) const {
+    return outlines[placeOf(instance)];
 }
 
 std::uint32_t RenderWorld3D::getLodLevel(MeshInstance3D instance) const {
@@ -369,7 +387,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .outlines = outlines};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -563,6 +581,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     lodBiases[to] = lodBiases[from];
     lodLevels[to] = lodLevels[from];
     batches[to] = std::move(batches[from]);
+    outlines[to] = outlines[from];
     instanceSlots.move(from, to);
 }
 
@@ -575,6 +594,27 @@ void RenderWorld3D::checkDrawDistance(float minDistance, float maxDistance) {
 void RenderWorld3D::checkLodBias(float value) {
     if (!(std::isfinite(value) && value > 0.0F)) {
         throw std::invalid_argument("The bias of the levels of detail of a mesh instance must be a finite number above 0.");
+    }
+}
+
+void RenderWorld3D::checkOutline(const std::optional<Outline>& value) {
+    if (!value) {
+        return;
+    }
+
+    const math::Color& color = value->color;
+    for (const float channel : std::array{color.r, color.g, color.b, color.a}) {
+        if (!(channel >= 0.0F && channel <= 1.0F)) {
+            throw std::invalid_argument("The color of the outline of a mesh instance must have channels from 0 to 1.");
+        }
+    }
+
+    if (!(std::isfinite(value->width) && value->width > 0.0F && value->width <= kMaxOutlineWidth)) {
+        throw std::invalid_argument(std::format("The width of the outline of a mesh instance must be a number of points above 0 and at most {}.", kMaxOutlineWidth));
+    }
+
+    if (!(value->hiddenOpacity >= 0.0F && value->hiddenOpacity <= 1.0F)) {
+        throw std::invalid_argument("The hidden opacity of the outline of a mesh instance must be a number from 0 to 1, the share of the outline that shows where the instance lies behind other surfaces.");
     }
 }
 

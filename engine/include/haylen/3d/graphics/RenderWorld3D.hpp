@@ -67,6 +67,18 @@ class RenderWorld3D final {
         bool visible = true;
     };
 
+    // A line of constant width around the silhouette of an instance as a view sees it, such as the mark of a selected object: its color in sRGB, its width in points of the screen, at most `kMaxOutlineWidth`, and the share of its alpha where the instance lies behind other surfaces, so 0 hides that part and 1 draws it like the part in sight.
+    struct Outline {
+        math::Color color = math::Color::white();
+        float width = 2.0F;
+        float hiddenOpacity = 0.35F;
+
+        friend bool operator==(const Outline&, const Outline&) = default;
+    };
+
+    // The widest outline in points of the screen.
+    static constexpr float kMaxOutlineWidth = 32.0F;
+
     // A mesh placed by a world matrix, drawn with the material of each submesh slot, the last material for the slots past the list, tinted by a color, seen by the cameras whose layers share a bit with its own between its least and most distance from the camera in meters, and casting the shadows of the lights that cast them when it asks, which every instance does unless it asks otherwise. The bias of the levels of detail scales the share of the view that the instance takes when the renderer picks its level, so a bias above 1 keeps the finer levels longer.
     struct InstanceOptions {
         Mesh3D mesh{};
@@ -79,6 +91,7 @@ class RenderWorld3D final {
         float minDistance = 0.0F;
         float maxDistance = std::numeric_limits<float>::infinity();
         float lodBias = 1.0F;
+        std::optional<Outline> outline{};
     };
 
     // A rectangle that hides what lies behind it from the cameras whose layers share a bit with its own, such as a wall, a floor or a large rock, whose shape the app gives without a mesh and draws through instances of its own: the rectangle of `size` meters centered on the origin of the plane of `x` and `y` of its transform, which may scale, turn and move it. A camera skips every instance whose sphere lies wholly behind an occluder as seen from it, and an occluder hides from both of its sides. A rectangle covers no more than what it hides, so a wall with a door is two or three occluders around the door.
@@ -142,6 +155,7 @@ class RenderWorld3D final {
         std::span<const math::Vec2> drawDistances;
         std::span<const float> lodBiases;
         std::span<const Batch> batches;
+        std::span<const std::optional<Outline>> outlines;
     };
 
     RenderWorld3D() = default;
@@ -180,6 +194,9 @@ class RenderWorld3D final {
     // Throws also for a bias that is not a finite number above 0.
     void setLodBias(MeshInstance3D instance, float value);
 
+    // Draws the outline around the instance in every view that sees it, or none. Throws also for a color whose channels are not finite numbers from 0 to 1, a width that is not a finite number above 0 and at most `kMaxOutlineWidth`, or a share of the hidden part that is not a finite number from 0 to 1.
+    void setOutline(MeshInstance3D instance, const std::optional<Outline>& value);
+
     [[nodiscard]] const Mesh3D& getMesh(MeshInstance3D instance) const;
     [[nodiscard]] const std::vector<Material3D>& getMaterials(MeshInstance3D instance) const;
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
@@ -189,6 +206,12 @@ class RenderWorld3D final {
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
     [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
+    [[nodiscard]] const std::optional<Outline>& getOutline(MeshInstance3D instance) const;
+
+    // How many instances draw an outline, so a renderer whose worlds draw none pays nothing for outlines.
+    [[nodiscard]] std::size_t getOutlinedCount() const noexcept {
+        return outlinedCount;
+    }
 
     // The level of detail that the renderer drew the instance with last, 0 for the first, which it keeps for each instance so a level changes only past a margin around its screen size.
     [[nodiscard]] std::uint32_t getLodLevel(MeshInstance3D instance) const;
@@ -315,6 +338,7 @@ class RenderWorld3D final {
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
     static void checkDrawDistance(float minDistance, float maxDistance);
     static void checkLodBias(float value);
+    static void checkOutline(const std::optional<Outline>& value);
     static void checkMaterials(const std::vector<Material3D>& value);
     [[nodiscard]] static LightOptions checkLight(const LightOptions& value);
 
@@ -331,6 +355,8 @@ class RenderWorld3D final {
     std::vector<float> lodBiases;
     std::vector<std::uint8_t> lodLevels;
     std::vector<Batch> batches;
+    std::vector<std::optional<Outline>> outlines;
+    std::size_t outlinedCount = 0;
 
     Slots instanceSlots;
     std::vector<LightOptions> lights;

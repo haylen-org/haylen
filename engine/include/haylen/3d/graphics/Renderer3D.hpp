@@ -148,6 +148,9 @@ class Renderer3D final : public graphics::FrameSource {
     // Whether the person asked the system for less motion, which the effects of the lens of the views follow. The 3D plugin hands the renderer the setting of the accessibility of the platform in every frame.
     void setReducedMotion(bool value) noexcept;
 
+    // The pixels of the destination in a point of the screen, which the widths of the outlines of mesh instances are in. The 3D plugin hands the renderer the density of the window in every frame. Throws `std::invalid_argument` for a number that is not above 0.
+    void setPixelsPerPoint(float value);
+
     [[nodiscard]] const Stats& getStats() const noexcept;
     void reportStats(debug::Counters& counters) const override;
 

@@ -1361,6 +1361,94 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     EXPECT_EQ(drawn, empty);
 }
 
+// An outlined instance draws its mask after the G-buffer of its view, which it compares with, the search runs on the mask, and the edge draws over the image of the view on the screen, one draw for each outlined instance of a run. A view whose world has no outline pays nothing: no pass, no draw and no image of outlines.
+TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D first = addAt({-1.0F, 0.0F, 0.0F}, material);
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, material));
+    const MeshInstance3D third = addAt({1.0F, 0.0F, 0.0F}, material);
+    renderWorldEachFrame();
+    fixture.frames(2);
+    const std::size_t bareImages = getGpu().getImageCount();
+    ASSERT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+    const Renderer3D::Stats bare = getRenderer().getStats();
+
+    world->setOutline(first, RenderWorld3D::Outline{});
+    world->setOutline(third, RenderWorld3D::Outline{.color = math::Color::black()});
+    fixture.frames(2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr);
+
+    // The G-buffer, the mask with a draw for each outlined instance, the search, the view and its resolve, and the screen with the image of the view and its edge.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 6U);
+    EXPECT_EQ(frame.passes[0].draws, 1);
+    EXPECT_EQ(frame.passes[1].draws, 2);
+    EXPECT_EQ(frame.passes[2].draws, 1);
+    EXPECT_EQ(frame.passes[3].instances, 3);
+    EXPECT_TRUE(frame.passes[5].swapchain);
+    EXPECT_EQ(frame.passes[5].draws, 2);
+    EXPECT_EQ(getRenderer().getStats().passes, bare.passes + 3U);
+    EXPECT_EQ(getRenderer().getStats().drawCalls, bare.drawCalls + 5U);
+    const std::size_t outlinedImages = getGpu().getImageCount();
+    EXPECT_GT(outlinedImages, bareImages);
+
+    // The mask, its samples, its depth and the image of the search leave with the last outline, while the G-buffer stays for the next one.
+    world->setOutline(first, std::nullopt);
+    world->setOutline(third, std::nullopt);
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
+    EXPECT_EQ(getRenderer().getStats().passes, bare.passes);
+    EXPECT_EQ(getRenderer().getStats().drawCalls, bare.drawCalls);
+    EXPECT_EQ(getGpu().getImageCount(), outlinedImages - 4U);
+}
+
+// The mask tells the outlines of one view apart by the bits of one channel, so a frame whose instances ask for more different outlines than a view draws fails with the bound, while equal outlines share one.
+TEST_F(Renderer3DTest, RefusesMoreDifferentOutlinesThanAViewDraws) {
+    const Material3D material = Material3D::create();
+    for (std::size_t index = 0; index <= 16; ++index) {
+        const MeshInstance3D instance = addAt({static_cast<float>(index) * 0.1F - 0.8F, 0.0F, 0.0F}, material);
+        world->setOutline(instance, RenderWorld3D::Outline{.width = 1.0F + static_cast<float>(index % 16)});
+    }
+
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .outline = RenderWorld3D::Outline{.width = 20.0F}}));
+    fixture.frames(1);
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(std::string(fixture.engine().getError()->what()), "A 3D view draws at most 16 different outlines in a frame, and its mesh instances ask for more. Give more of them the same outline, with the same color, width and hidden opacity.");
+}
+
+// A frame that draws the outlines of the frame before, while an outlined instance and a light change, allocates nothing more than an empty frame.
+TEST_F(Renderer3DTest, DrawsTheOutlinesOfAFrameThatRepeatsWithoutAllocating) {
+    const Material3D material = Material3D::create();
+    std::vector<MeshInstance3D> instances;
+    for (int index = 0; index < 12; ++index) {
+        instances.push_back(addAt({static_cast<float>(index % 4) * 0.5F - 0.75F, static_cast<float>(index / 4) * 0.5F - 0.5F, 0.0F}, material));
+        world->setOutline(instances.back(), RenderWorld3D::Outline{.width = index % 2 == 0 ? 2.0F : 4.0F, .hiddenOpacity = 0.0F});
+    }
+
+    camera.antialiasing = "temporal";
+    std::size_t frame = 0;
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) {
+        world->setTransform(instances[frame++ % instances.size()], placedAt({0.0F, 0.0F, -1.0F}));
+        getRenderer().render(world, camera);
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(drawn, empty);
+}
+
 // A camera that names effects draws its opaque and masked surfaces into a G-buffer of one sample before its view, without the blended ones, the effects run in the order it names them with the images and the numbers of the view, and the lit surfaces read the occlusion image only once an effect wrote it.
 TEST_F(Renderer3DTest, RunsTheEffectsOfACameraOnTheSurfacesOfItsGBuffer) {
     const auto first = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{});

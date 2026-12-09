@@ -1487,6 +1487,33 @@ TEST_P(GpuRenderer3DTest, DrawsTheOverlayQueueOverEverySurface) {
     expectColor(image, kSize / 2, kSize / 2 + 14, math::Color::fromHex(0x0000FFFFU));
 }
 
+// An outline of 3 points draws around the silhouette of a cube in its color where the cube is in sight, at its hidden opacity over the wall that hides the other half of the cube, and leaves the cube itself and what lies farther than its width untouched.
+TEST_P(GpuRenderer3DTest, DrawsTheOutlineOfAnInstanceInSightAndFainterBehindAWall) {
+    const graphics3d::Mesh3D cube = makeCube(1.0F);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xFF0000FFU)});
+    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x0000FFFFU)});
+    const math::Color yellow = math::Color::fromHex(0xFFFF00FFU);
+    static_cast<void>(world->add({.mesh = cube, .materials = {red}, .outline = graphics3d::RenderWorld3D::Outline{.color = yellow, .width = 3.0F, .hiddenOpacity = 0.5F}}));
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {blue}, .transform = math::Mat4::compose({10.0F, 0.0F, 1.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image image = readScene();
+
+    // The cube spans the middle of the row alike on both sides, so its right edge, which the wall hides, mirrors the left one. Its left edge is the first red pixel, past the yellow of the outline.
+    const int row = kSize / 2;
+    int left = 0;
+    while (left < kSize / 2 && (image.getPixel(left, row).r < 0.9F || image.getPixel(left, row).g > 0.1F)) {
+        ++left;
+    }
+
+    ASSERT_LT(left, kSize / 2) << "The cube does not show on the left half of the image.";
+    const int right = kSize - 1 - left;
+    expectColor(image, left + 2, row, math::Color::fromHex(0xFF0000FFU));
+    expectColor(image, left - 2, row, yellow);
+    expectColor(image, left - 6, row, math::Color::black());
+    expectColor(image, right + 2, row, math::Color{.r = 0.5F, .g = 0.5F, .b = 0.5F, .a = 1.0F});
+    expectColor(image, right - 2, row, math::Color::fromHex(0x0000FFFFU));
+    expectColor(image, right + 6, row, math::Color::fromHex(0x0000FFFFU));
+}
+
 // A view that draws the depth of its opaque surfaces before it lights them shows the same image as one that does not, with every surface lit once and no surface hidden by its own depth, also with logarithmic depth, whose depth every program takes from the position of the fragment, and through an orthographic projection, which keeps the depth of clip space with logarithmic depth.
 TEST_P(GpuRenderer3DTest, DrawsTheSameImageWithADepthPrepass) {
     addLit(makeSphere(0.8F), math::Mat4::compose({0.4F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));

@@ -3,6 +3,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -54,6 +55,24 @@ class Shaders3DTest : public ::testing::Test {
     [[nodiscard]] static std::string features(std::string_view list) {
         return std::string(R"({"name": "Test App", "identifier": "com.haylen.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
     }
+
+    // Draws an outlined instance for two frames in an app with the features of the list, and returns the sentence of the error of the engine, or nothing.
+    [[nodiscard]] static std::string drawOutlined(std::string_view list) {
+        test::EngineFixture fixture({{"haylen.json", features(list)}});
+        const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+        EXPECT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
+        const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = makeMesh(fixture.engine(), false), .materials = {Material3D::create()}, .outline = RenderWorld3D::Outline{}}));
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 10.0F};
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([world, camera](core::Engine& engine) {
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        }));
+        // clang-format on
+        fixture.frames(2);
+        return fixture.engine().getError() != nullptr ? std::string(fixture.engine().getError()->what()) : std::string();
+    }
 };
 
 // The first view of 3D never reads or parses a shader package on the frame thread: the packages read on the I/O pool when the plugin starts, which `ShaderTest` shows decode only the chunks of the programs a draw asks for.
@@ -103,6 +122,12 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing("vertexColors"));
 }
 
+// The outlines of mesh instances draw with the packages that the feature `outlines` keeps, beside the G-buffer of `screenEffects`, and a view whose instance draws one in an app that leaves the feature out fails with the sentence that names it.
+TEST_F(Shaders3DTest, DrawsOutlinesOnlyInAnAppThatDeclaresThem) {
+    EXPECT_EQ(drawOutlined(R"(["outlines", "screenEffects"])"), "");
+    EXPECT_EQ(drawOutlined(R"(["screenEffects"])"), Features3D::describeMissing("outlines"));
+}
+
 // An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
 TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     test::EngineFixture fixture({{"haylen.json", features("[]")}});
@@ -146,7 +171,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"screenEffects\", \"shadows\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"outlines\", \"screenEffects\", \"shadows\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
     EXPECT_EQ(error(R"({"variants": []})"), "Unknown key \"variants\" in the \"graphics3d\" section of \"haylen.json\". The section takes \"features\".");
 }

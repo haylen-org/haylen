@@ -18,10 +18,10 @@ class Features3D final {
     // The keys of the `graphics3d` section of `haylen.json`.
     static constexpr std::array<std::string_view, 1> kKeys{"features"};
 
-    static constexpr std::array<std::string_view, 8> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"};
+    static constexpr std::array<std::string_view, 9> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "outlines", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"};
 
     // The feature of an app that each feature of the shaders of 3D needs. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 12> kShaderFeatures{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 13> kShaderFeatures{{
         {"caster", "shadows"},
         {"color", "vertexColors"},
         {"gbuffer", "screenEffects"},
@@ -30,6 +30,7 @@ class Features3D final {
         {"mask", "alphaMask"},
         {"motion", "screenEffects"},
         {"occlusion", "screenEffects"},
+        {"outline", "outlines"},
         {"reveal", "weightedTransparency"},
         {"shadows", "shadows"},
         {"tangent", "materialTextures"},
@@ -42,8 +43,8 @@ class Features3D final {
         std::array<std::string_view, 2> needs{};
     };
 
-    static constexpr std::array<Package, 31> kPackages{{
-        {"anchor3d", {"screenEffects"}}, {"bloom3d", {}}, {"camera3d", {}}, {"contact3d", {"screenEffects"}}, {"denoise3d", {"screenEffects"}}, {"exposure3d", {}}, {"flare3d", {}}, {"foliage3d", {}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"particle3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
+    static constexpr std::array<Package, 32> kPackages{{
+        {"anchor3d", {"screenEffects"}}, {"bloom3d", {}}, {"camera3d", {}}, {"contact3d", {"screenEffects"}}, {"denoise3d", {"screenEffects"}}, {"exposure3d", {}}, {"flare3d", {}}, {"foliage3d", {}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"outline3d", {"outlines", "screenEffects"}}, {"particle3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
     }};
 
     // The features of an app without the key, which keeps every feature.

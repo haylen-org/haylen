@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -48,7 +49,8 @@ class RenderWorld3DBinding final {
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 10> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias"};
+    static constexpr std::array<std::string_view, 11> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias", "outline"};
+    static constexpr std::array<std::string_view, 3> kOutlineFields{"color", "width", "hiddenOpacity"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
     static constexpr std::array<std::string_view, 20> kLightFields{"type", "color", "groundColor", "intensity", "position", "direction", "range", "innerConeAngle", "outerConeAngle", "castsShadows", "shadowCascades", "shadowDistance", "shadowBias", "shadowNormalBias", "contactShadows", "lensFlare", "lightShafts", "size", "widthAxis", "visible"};
@@ -96,6 +98,11 @@ class RenderWorld3DBinding final {
     template <auto Setter, typename Value> static int setProperty(lua_State* L);
     static int getMaterials(lua_State* L);
     static int setMaterials(lua_State* L);
+
+    // Reads the outline on top of the stack: `true` for the outline of the defaults, a table of its color, width and hidden opacity, or `false` or nil for none.
+    [[nodiscard]] static std::optional<haylen::graphics3d::RenderWorld3D::Outline> readOutline(lua_State* L);
+    static int getOutline(lua_State* L);
+    static int setOutline(lua_State* L);
     template <typename Handle, auto Contains> static int getValid(lua_State* L);
     template <typename Handle> static int equal(lua_State* L);
 

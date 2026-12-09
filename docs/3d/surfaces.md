@@ -117,9 +117,9 @@ The options of the material still decide how the surface draws: its model, lit o
 
 ## Variants
 
-The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps and soft surfaces. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once.
+The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps, soft surfaces and the mask of [outlines](rendering.md#outlines). The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once.
 
-A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `occlusion`, `transmission`, `motion`, `logdepth` and `soft`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have:
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `occlusion`, `transmission`, `motion`, `logdepth`, `soft` and `outline`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have:
 
 ```glsl
 // Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
@@ -129,6 +129,8 @@ A source that only draws some of them declares them with `@variants surface3d`, 
 @variants surface3d (gbuffer) (normal) [motion] [logdepth]
 @variants surface3d (caster)
 ```
+
+An instance with an outline draws its mask with the variant of `outline`, which takes what the G-buffer takes but the motion, so a source that declares its own variants and draws outlined instances declares it too, such as `@variants surface3d (outline) [normal] [uv] [mask] [logdepth]`.
 
 A draw that needs a variant the package lacks raises `The surface shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/surface3d.glsl".` at its first draw.
 

@@ -39,8 +39,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Particles draw lit or unlit, soft or with hard edges, in the views, the revealage of weighted transparency and the shadow maps.
+// Particles draw lit or unlit, soft or with hard edges, in the views, the revealage of weighted transparency, the mask of outlines and the shadow maps.
 @variants surface3d (lit) (normal) (uv) [shadows] [occlusion] [soft] [logdepth]
 @variants surface3d (uv) [soft] [logdepth]
 @variants surface3d (reveal) (uv) [logdepth]
 @variants surface3d (caster) (uv) [mask]
+@variants surface3d (outline) (uv) [mask] [logdepth]
