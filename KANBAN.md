@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (379 tasks) | DOING (30 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (77 tasks) | DONE (114 tasks, 30 days) |
+| TODO (380 tasks) | DOING (30 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (77 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -372,6 +372,7 @@
 | **[KB-595 · A grade de referência 7×7 dos materiais desenhada na GPU e comparada com a imagem de referência](#kb-595)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | — |
 | **[KB-597 · Clusters de luz por compute no nível moderno](#kb-597)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-600 · Tipos avançados de sombra: coloridas dos transmissivos, intensidade por luz, face projetora, malhas só de som…](#kb-600)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-609 · Desenhar o mesmo texto igual onde quer que seus glifos fiquem no atlas](#kb-609)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -17000,6 +17001,28 @@ O renderizador 2D libera os alvos de renderização de um grupo no primeiro quad
 
 - None
 
+### KB-609
+
+- **Title:** Desenhar o mesmo texto igual onde quer que seus glifos fiquem no atlas
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 4
+
+#### Description
+
+As capturas do teste TXT-006 mudam até 2 níveis nas bordas suavizadas dos glifos da fonte Crimson entre duas execuções do mesmo código no player de desktop, enquanto o que a GPU recebe pela mesma ordem de testes é idêntico. A causa provável é o histórico do atlas de glifos dentro de uma execução do player: os glifos entram no atlas na ordem do primeiro uso, e a presença da fonte de um teste anterior pode depender do momento da coleta de lixo. Um mesmo texto deve sair igual pixel a pixel onde quer que seus glifos fiquem no atlas, e as capturas de regressão precisam ser deterministas para mostrar só mudanças reais.
+
+#### Acceptance criteria
+
+- [ ] A causa é medida: o lugar dos glifos no atlas, a margem entre eles ou a amostragem, conferido com o dispositivo nulo e com uma GPU real.
+- [ ] Um teste desenha o mesmo texto com os glifos em lugares diferentes do atlas e compara os pixels, falhando antes da correção.
+- [ ] Duas execuções seguidas das capturas das categorias de texto dão imagens iguais.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17022,7 +17045,7 @@ O renderizador 2D libera os alvos de renderização de um grupo no primeiro quad
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-609. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-610. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
