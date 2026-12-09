@@ -214,6 +214,24 @@ TEST(Physics3DLuaTest, PushesMovesAndTeleportsBodies) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() platform:applyForce({1, 0, 0}) end) return message:match('Only.*')"), "Only a dynamic 3D body takes forces.");
 }
 
+// A body gives the inverse of its inertia in the axes of the world as it is turned now, so an app can find how a push at a point moves that point.
+TEST(Physics3DLuaTest, ReadsTheInverseInertiaOfABodyInTheAxesOfTheWorld) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        m = require('haylen.math')
+        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        hull = world:addBody({shape = physics3d.newBox({2, 1, 1}), inertia = {1, 2, 4}})
+        wall = world:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1}), position = {0, 5, 0}})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("local inverse = hull.inverseInertia return string.format('%.2f %.2f %.2f', inverse:column(1).x, inverse:column(2).y, inverse:column(3).z)"), "1.00 0.50 0.25");
+    EXPECT_EQ(fixture.lua("hull:setTransform({0, 0, 0}, m.fromAxisAngle({0, 0, 1}, math.pi / 2)) local inverse = hull.inverseInertia return string.format('%.2f %.2f', inverse:column(1).x, inverse:column(2).y)"), "0.50 1.00");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return wall.inverseInertia end) return message:match('Only.*')"), "Only a dynamic 3D body has an inverse inertia.");
+}
+
 TEST(Physics3DLuaTest, TweensTheTransformOfABodyNatively) {
     test::LuaFixture fixture;
     // clang-format off

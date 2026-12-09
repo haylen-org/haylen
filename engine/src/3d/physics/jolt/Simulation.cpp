@@ -661,6 +661,11 @@ math::Vec3 Simulation::getVelocityAt(BodyId id, math::Vec3 point) const {
     return Converter::fromJolt(getBody(id).GetPointVelocity(Converter::toJolt(point)));
 }
 
+math::Mat3 Simulation::getBodyInverseInertia(BodyId id) const {
+    const JPH::Mat44 inverse = getBody(id).GetInverseInertia();
+    return math::Mat3::fromColumns(Converter::fromJolt(inverse.GetColumn3(0)), Converter::fromJolt(inverse.GetColumn3(1)), Converter::fromJolt(inverse.GetColumn3(2)));
+}
+
 void Simulation::pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) {
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
     const JPH::BodyID body(id);

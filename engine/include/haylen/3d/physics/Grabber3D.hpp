@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "haylen/3d/physics/Body.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -11,7 +12,7 @@ namespace haylen::physics3d {
 
 class World;
 
-// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, whose force stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
+// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
 class Grabber3D final {
   public:
     // The spring pulls with its frequency in hertz and its damping ratio, where 1 stops without a swing.
@@ -68,6 +69,7 @@ class Grabber3D final {
 
   private:
     static void check(const Options& value);
+    [[nodiscard]] static math::Mat3 getEffectiveMass(const Body& body, math::Vec3 arm);
     void update(float deltaSeconds);
 
     World& world;

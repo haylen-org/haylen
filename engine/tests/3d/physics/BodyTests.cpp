@@ -13,7 +13,9 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::physics3d {
@@ -165,6 +167,25 @@ TEST_F(PhysicsBody3DTest, TakesTheMassInertiaAndCenterOfMassItIsGiven) {
     EXPECT_NEAR(body.getMass(), 1000.0F, 0.5F);
     EXPECT_NEAR(body.getCenterOfMass().y, 0.0F, 1.0e-5F);
     EXPECT_NEAR(body.getInertia().y, 1000.0F / 6.0F, 1.0F);
+}
+
+// The inverse inertia turns with the body into the axes of the world, so a quarter turn around up swaps its values along x and z, and an axis that a lock holds turns with nothing.
+TEST_F(PhysicsBody3DTest, ReadsItsInverseInertiaInTheAxesOfTheWorld) {
+    World world({.gravity = {}}, backend);
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
+    const Body turned = world.addBody({.shape = crate, .rotation = turn, .inertia = math::Vec3{1.0F, 2.0F, 4.0F}});
+    const math::Mat3 inverse = turned.getInverseInertia();
+    EXPECT_NEAR(inverse.getColumn(0).x, 0.25F, 1.0e-4F);
+    EXPECT_NEAR(inverse.getColumn(1).y, 0.5F, 1.0e-4F);
+    EXPECT_NEAR(inverse.getColumn(2).z, 1.0F, 1.0e-4F);
+    EXPECT_NEAR(inverse.getColumn(0).z, 0.0F, 1.0e-4F);
+
+    const Body locked = world.addBody({.shape = crate, .locks = {.rotationX = true}, .inertia = math::Vec3{1.0F, 2.0F, 4.0F}});
+    EXPECT_NEAR(locked.getInverseInertia().getColumn(0).x, 0.0F, 1.0e-6F);
+    EXPECT_NEAR(locked.getInverseInertia().getColumn(2).z, 0.25F, 1.0e-4F);
+
+    const Body floor = addFloor(world);
+    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(floor.getInverseInertia()); }), "Only a dynamic 3D body has an inverse inertia.");
 }
 
 TEST_F(PhysicsBody3DTest, BouncesAndSlidesByTheRulesThatCombineItsMaterial) {

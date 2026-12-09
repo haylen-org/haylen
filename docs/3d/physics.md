@@ -225,6 +225,8 @@ The position, the rotation and the velocities of a body are native properties, s
 
 A dynamic body takes its mass and inertia from its shape and density. The options `mass`, `inertia` and `centerOfMass` set them instead, and `body:resetMass` takes them from the shape again. Setting the mass alone keeps the form of the inertia and scales it, so the body turns as a body of that shape does. A low center of mass keeps a car or a boat upright.
 
+The property `inverseInertia` gives the inverse of the inertia around the center of mass as a `Mat3` in the axes of the world as the body is turned now, with nothing on the axes that its locks hold, which a drag or a constraint of an app needs to find how a push at a point moves that point.
+
 The option `locks` keeps axes still. A body locked on `z` and around `x` and `y` moves in the plane `x`, `y` like a 2D body, and a body locked around every axis never tips over, such as a character that only slides.
 
 ### Materials
@@ -665,7 +667,7 @@ local sea = world:addForceField({
 
 ### Dragging bodies
 
-A grabber pulls the point of a body it took toward its target with a soft spring, whose force stays below a multiple of the weight of the body. A heavy body therefore follows slower than a light one, and a body caught behind a wall never flies off when the target moves far away. The ray under the pointer takes the body, and the target is the point at the same distance along the ray in the next frames.
+A grabber pulls the point of a body it took toward its target with a soft spring, whose push stays below a multiple of the weight of the body. A heavy body therefore follows slower than a light one, and a body caught behind a wall never flies off when the target moves far away. The spring is implicit, as a solver solves a soft joint, and acts on the point with the mass that the point has: a push at a point far from the center of mass also turns the body, so that point moves more easily than the whole mass says, and the grabber takes that turn from the inertia of the body. So a long boat held by its bow or a plank held by a corner follows the hand as calmly as a crate held by its middle, at any frequency and any step. The ray under the pointer takes the body, and the target is the point at the same distance along the ray in the next frames.
 
 ## Fracture
 

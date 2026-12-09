@@ -76,6 +76,7 @@ class Simulation final : public physics3d::Simulation {
     void setCombineRule(BodyId id, Body::Material which, Body::CombineRule value) override;
     void resetMass(BodyId id) override;
     [[nodiscard]] math::Vec3 getVelocityAt(BodyId id, math::Vec3 point) const override;
+    [[nodiscard]] math::Mat3 getBodyInverseInertia(BodyId id) const override;
     void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) override;
     [[nodiscard]] math::Box getBodyBounds(BodyId id) const override;
     bool applyBuoyancy(BodyId id, const Body::Water& water, math::Vec3 gravity, float deltaSeconds, bool wake) override;
