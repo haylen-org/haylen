@@ -376,6 +376,14 @@ TEST_F(WebSocketTest, ReportsServerClosesAndFailures) {
     EXPECT_EQ(WebSocket::stateName(WebSocket::State::Closing), "closing");
 }
 
+// The refused address takes a port that no bind to port 0 hands out, so no server of a test that runs beside it takes the port.
+TEST_F(WebSocketTest, TakesTheRefusedPortBelowThePortsThatTheSystemHandsOut) {
+    const std::string url = refusedUrl();
+    const int port = std::stoi(url.substr(url.rfind(':') + 1));
+    EXPECT_GE(port, kFirstRefusedPort);
+    EXPECT_LT(port, kFirstEphemeralPort);
+}
+
 TEST_F(WebSocketTest, ExplainsWhyAConnectionFailed) {
     const std::string url = refusedUrl();
     WebSocket refused(url);
