@@ -1,4 +1,5 @@
 #include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/Chain3DBinding.hpp"
 
 #include <cstdint>
 #include <string>
@@ -142,6 +143,7 @@ void Physics3DBinding::install(lua_State* L) {
     GltfPhysics3DBinding::install(L);
     SoftBody3DBinding::install(L);
     Ragdoll3DBinding::install(L);
+    Chain3DBinding::install(L);
     lua::Binding::preload(L, "haylen.physics3d", &open);
 }
 
