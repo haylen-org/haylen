@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -65,6 +66,7 @@
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "platform/SdkShaders.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -79,7 +81,14 @@ class RenderBenchmark final {
         std::map<std::string, std::vector<std::uint8_t>> files;
         files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
-        const auto package = std::make_shared<io::MemoryPackage>("render-benchmark", std::move(files));
+        // The benchmark plays its package as the players of an SDK do, with the shader packages of 3D that the build keeps next to its folder `bin`, since rows of 3D without them would time frames that draw nothing.
+        const std::optional<std::filesystem::path> shaders = platform::SdkShaders::find();
+        if (!shaders) {
+            std::fprintf(stderr, "The render benchmark found no shader packages of 3D in \"share/haylen/shaders\" next to its folder \"bin\". Run it with \"haylen engine bench\", which builds them with it.\n");
+            return 1;
+        }
+
+        const std::shared_ptr<io::Package> package = platform::SdkShaders::mount(std::make_shared<io::MemoryPackage>("render-benchmark", std::move(files)), shaders);
         auto application = std::make_unique<lua::Application>();
         core::PluginSet plugins = core::Engine::createPlugins(host, *application);
         core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
@@ -199,6 +208,12 @@ class RenderBenchmark final {
             counters.clear();
             engine.getFrameComposer().reportStats(counters);
             uploaded += counters.get("uploadedBytes");
+        }
+
+        // A frame of an app that stopped draws nothing, so its row would time an empty frame.
+        if (engine.getError() != nullptr) {
+            std::printf("%-44.*s Failed, the app stopped with the error above.\n", static_cast<int>(name.size()), name.data());
+            return;
         }
 
         const std::size_t drawCalls = counters.get("drawCalls");
