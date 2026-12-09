@@ -439,7 +439,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
     layer.beginWindows();
 
     if (surface) {
-        selectionOverlay->draw(picker, *inspectorWindow, inspector, backend);
+        selectionOverlay->draw(picker, *inspectorWindow, inspector, backend, engine.getInput());
     }
 
     if (statsMode == debug::StatsDisplay::Mode::Full && !overlayWindow->draw(engine, backend, *this)) {

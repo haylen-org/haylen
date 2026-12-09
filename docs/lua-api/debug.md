@@ -928,13 +928,15 @@ print(debug.inspectorKey()) -- f2
 
 In development, the inspector picks what the app draws. Its check box `Pick on the screen`, or `debug.setPicking(true)`, turns the pick on while the window shows. A tap or a click on the app then selects the sprite or the node that draws on top under it, instead of reaching the app, and the root `selected` of the inspector shows it, with the values of its properties. A press where nothing draws clears the selection. The windows of the tools stay above, and they take their presses as before.
 
-The selection shows its outline and three handles in the colors of the windows of the tools, and a finger or the mouse drags them:
+The selection shows its outline and the [transform gizmo](../3d/gizmos.md) of the engine on its plane, with the handles of one mode at a time, and a finger or the mouse drags them, a finger with a wider reach:
 
-| Handle | Where | What a drag does |
+| Mode | Handles | What a drag does |
 | --- | --- | --- |
-| A dot | At the position of the selection. | Moves it by the distance of the pointer on the screen, through the camera, so a camera that zooms by 2 moves it by half that distance in the world. |
-| A ring | Past the outline, along the first axis of the selection. | Turns it around its position by the angle that the pointer turns. |
-| A square | On the corner of the outline that its width and height reach. | Scales it along its own axes by how far the pointer moves from the position. |
+| Move | An arrow along each axis of the selection, the square between them and a dot at its position. | An arrow moves it along its axis and the square or the dot across the screen, through the camera, so a camera that zooms by 2 moves it by half that distance in the world. |
+| Rotate | A ring around its position. | Turns it by the angle that the pointer turns around its position. |
+| Scale | A handle along each axis and a cube at its position. | A handle scales it along its axis, and the cube on both axes at once. |
+
+A bar at the top of the safe area shows the buttons `Move`, `Rotate` and `Scale` and the button of the space, `World` or `Local`, and the keys W, E, R and T do the same while no text field edits. In `World` space the arrows run along the axes of the space that holds the selection, such as its parent, and in `Local` space along the axes of the selection.
 
 Every drag sets `selected.x`, `selected.y`, `selected.rotation`, `selected.scaleX` or `selected.scaleY`, the path of the other edits of the inspector, so the setters of Lua check each value and the line of the window says what the drag set. A node keeps its position, rotation and scale in the space of its parent, and the handles move it there. The handles stay inside the safe area.
 
