@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | renderer3d-gate on demand, one Linux machine | US$89.20 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d-gate and gui7 on demand, two Linux machines | US$89.20 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-09, at the deletion of gui6
+Last updated: 2026-12-09, at the launch of gui7
 
 ## 🏃 Running Now
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-09, at the deletion of gui6
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | renderer3d-gate | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand | us-east-1 | 2026-12-09 03:07 | A terminating timer at 11:07 UTC, extended by 4 hours | The adaptation of the anchored GUIs of 3D, the gates of the six commits of the second 3D renderer block that land first, then the port of skins, soft shadows and mirrors onto the surface shaders with the origin of render targets | About US$0.85 an hour | Running |
+| 🟢 | gui7 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand | us-east-1 | 2026-12-09 07:17 | A terminating timer at 12:17 UTC | The gates of GUI blocks 7 to 13 on top of the 3D world block, blocks 7, 8 and 9 alone and the head on every GPU API with the sanitizers, and the captures of the base and of every block | About US$1.70 an hour | Running |
 
 ### 🟣 Scaleway
 
