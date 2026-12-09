@@ -294,7 +294,14 @@ end, {owner = self})
 
 ### Joints that stretch or shake
 
-A joint between a heavy body and a light one, such as a wrecking ball on a thin chain, holds poorly, since the solver moves the light body much more than the heavy one. Keep the masses of joined bodies within about ten times of each other, raise `velocitySteps` and `positionSteps` of the joint, or give it a higher `priority`. A long chain holds better as fewer, longer links, and a rope that must never stretch past its length takes a distance joint from its start to its end next to its links.
+A joint between a heavy body and a light one, such as a weight on a chain of thin links, holds poorly, since the solver moves the light body much more than the heavy one. A chain of twelve links of 0.2 kilograms that holds a weight of 20 kilograms hangs about 20 centimeters longer than its length, with gaps at every joint, a weight of 50 kilograms throws its links meters apart, and a hand that pulls the weight makes every link tremble and tear away, while more passes of the solver or more collision steps barely help under the pull. A [`Chain3D`](../lua-api/physics3d.md#chain3d), which `world:addChain` makes, solves it: a chain that hangs from a body or from the world ties each of its links and the body at its end to its start with a tether, a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do. A tether to the start never fights a light link against a heavy one, so the same chain hangs at its length and stays at it, without a tremble, under a pull along it. A hard pull across the chain, such as a hand that drags the weight aside, still opens its joints by one to three centimeters each, half of what they open without tethers, since a tether limits how far a link goes from the start and not how it turns. A joint of the chain that breaks takes the tethers past it with it, so the pieces of a broken chain fall apart, and the property `tethered` turns them off for a chain that should stretch on purpose.
+
+```lua
+local weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
+local chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
+```
+
+Joints that a chain does not hold, such as the parts of a machine, hold better with the masses of joined bodies within about ten times of each other, more `velocitySteps` and `positionSteps` of the joint or a higher `priority`, and fewer, longer links.
 
 ## Who collides with whom
 
@@ -642,6 +649,7 @@ The engine builds common objects on the step hooks of a world. Each helper runs 
 | [`world:addForceField`](../lua-api/physics3d.md#worldaddforcefieldoptions) | An area that pulls toward a point, like a small planet, pushes one way or replaces gravity, swirls, blows wind, slows the bodies inside it or floats them as water. |
 | [`world:explode`](../lua-api/physics3d.md#worldexplodeoptions) | A blast that pushes bodies away from a point, which bodies behind others can be spared from. |
 | [`world:addGrabber`](../lua-api/physics3d.md#worldaddgrabberoptions) | A hand that drags a body with a mouse, a finger or a controller. |
+| [`world:addChain`](../lua-api/physics3d.md#worldaddchainoptions) | A chain of rigid links whose tethers hold it at its length under a heavy load, as [joints that stretch or shake](#joints-that-stretch-or-shake) explains. |
 | [`world:addCharacter`](../lua-api/physics3d.md#worldaddcharacteroptions) | A character that walks on slopes and stairs, rides platforms and pushes bodies, as [Characters](#characters) explains. |
 | [`world:addRaycast`](../lua-api/physics3d.md#worldaddraycastoptions) and `world:addShapeCast` | A ray or a shape that checks after every step, such as the ground under a character. |
 

@@ -333,6 +333,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/Boat3D.cpp
   src/3d/physics/Body.cpp
   src/3d/physics/CastBodies3D.cpp
+  src/3d/physics/Chain3D.cpp
   src/3d/physics/Character3D.cpp
   src/3d/physics/CharacterChecks3D.cpp
   src/3d/physics/CharacterGround3D.cpp

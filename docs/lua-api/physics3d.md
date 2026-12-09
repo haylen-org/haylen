@@ -51,7 +51,7 @@ The module has these functions. Each one is described in the section of what it 
 
 ## PhysicsWorld3D
 
-A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`. The world keeps every helper that it makes, a ray or shape cast, a force field, a grabber, a character, a vehicle, a boat, a ragdoll or the physics of a glTF document, until the helper is destroyed or the world ends, so a helper acts while the app keeps no handle of it, and the `valid` of the helper turns false after either.
+A `PhysicsWorld3D`, named `haylen.PhysicsWorld3D` in messages, holds the bodies of a 3D simulation and moves them when the app steps it. Every member of a destroyed world, but `destroyed` and `destroy`, raises `The 3D physics world was destroyed.`. The world keeps every helper that it makes, a ray or shape cast, a force field, a grabber, a character, a vehicle, a boat, a ragdoll, a chain or the physics of a glTF document, until the helper is destroyed or the world ends, so a helper acts while the app keeps no handle of it, and the `valid` of the helper turns false after either.
 
 ### physics3d.newWorld(options)
 
@@ -1549,6 +1549,57 @@ Takes the bodies and joints of the ragdoll out of the world at once. Destroying 
 | `kinematic` | boolean | read and write | Whether the parts move as kinematic bodies along `ragdoll:moveToPose`, or fall and follow their motors as dynamic bodies. |
 | `motorStrength` | number | read and write | How hard the motors follow the target pose, from 0, which leaves the ragdoll limp, to 1, which drives at `maxMotorTorque`. A value outside 0 to 1 raises `The motor strength of a 3D ragdoll goes from 0, limp, to 1, which drives at its max motor torque.`. |
 | `valid` | boolean | read | Whether the ragdoll and its world live. |
+
+## Chain3D
+
+A `Chain3D`, named `haylen.Chain3D` in messages, is a chain of rigid links, such as a chain, a rope of segments or a cable: links of one shape in a line, each a dynamic body joined to the next by a point joint at the end they share. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, so a chain that hangs from something ties each link and its end body to its start with a tether, a distance joint that lets it come no farther than its length along the chain, which holds the chain at its length under a heavy load and a hard pull along it. The [guide](../3d/physics.md#joints-that-stretch-or-shake) explains why. Links count from one, from the start. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D chain was destroyed.` once it is gone, and `The 3D physics world of the chain was destroyed.` once its world is gone.
+
+### world:addChain(options)
+
+Makes a chain of links from `start` to `end` and returns it. An unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `start`, `end` | Vec3 or `{x, y, z}` | `{0, 0, 0}`, `{0, -1, 0}` | The ends of the chain, which it splits into links of one length. |
+| `links` | integer | `10` | The links, from 1 to 4096. |
+| `shape` | CollisionShape3D | a capsule | The shape of every link, which stands along its own `y` from one joint to the next. |
+| `radius` | number | `0.05` | The radius of the capsules of the links without a `shape`. |
+| `mass` | number | the mass of the shape | The mass of each link in kilograms. |
+| `linearDamping`, `angularDamping` | number | `0.05`, `0.2` | The damping of every link. |
+| `startBody`, `endBody` | Body3D | none | A body that the start hangs from, or that hangs from the end, joined at that end. |
+| `pinStart`, `pinEnd` | boolean | `false` | Pins an end without a body to the world where it lies. |
+| `tethers` | boolean | `true` | Ties each link and the end body to the start of a chain that hangs from a body or is pinned, so it never hangs longer than its length. |
+| `breakForce` | number | none | The force in newtons that breaks a joint of the chain. The tethers past a joint that breaks or goes leave after that step, so the pieces fall apart. |
+| `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every link. |
+
+- A count of links out of range raises `A 3D chain needs from 1 to 4096 "links", and it has <count>.`.
+- Ends in one place raise `A 3D chain needs a "start" and an "end" of finite numbers in two different places.`, and a capsule without a radius raises `A 3D chain without a "shape" needs a "radius" above zero for the capsules of its links.`.
+- An end with a body that is also pinned raises `An end of a 3D chain hangs from a body or is pinned to the world, so give it "startBody" or "pinStart", and "endBody" or "pinEnd", but not both.`, and an end body of another world or a destroyed one raises `The "startBody" and "endBody" of a 3D chain must be live bodies of its world.`.
+- A value that a body or a joint refuses raises the sentence of [`world:addBody`](#worldaddbodyoptions) or of [`world:addJoint`](#worldaddjointtype-first-second-options).
+
+```lua
+local weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
+local chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
+print(chain.stretch) -- about 0.0
+```
+
+### chain:link(index) and chain:joint(index)
+
+Return the [`Body3D`](#body3d) of a link, and the [`Joint3D`](#joint3d) before it, which holds it to the link before it or the first link to the start, or `nil` at a start that hangs free. The index one past the last link gives the joint to the end, or `nil` at an end that hangs free. An index outside the chain raises a bad argument error with `the link is outside the chain` or `the joint is outside the chain`.
+
+### chain:destroy()
+
+Takes the links and joints of the chain out of the world at once. Destroying a destroyed chain does nothing.
+
+### Chain3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `linkCount` | integer | read | The links. |
+| `linkLength`, `length` | number | read | The length of a link and of the whole chain at rest, in meters. |
+| `stretch` | number | read | How much longer than at rest the chain hangs: the sum of the gaps that its joints opened between the ends they join, in meters. |
+| `tethered` | boolean | read and write | Whether the tethers hold the chain at its length. A chain made without tethers, or one that hangs free, raises `This 3D chain was made without tethers, or hangs free, so it has none to turn on or off.` when it is set. |
+| `valid` | boolean | read | Whether the chain and its world live. |
 
 ## GltfPhysics3D
 
