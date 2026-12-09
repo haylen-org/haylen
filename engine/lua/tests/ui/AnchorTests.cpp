@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -11,11 +12,13 @@
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "platform/headless/HeadlessHost.hpp"
+#include "support/DrawingScene.hpp"
 #include "support/LuaUiFixture.hpp"
 
 namespace haylen::lua::ui {
@@ -124,6 +127,26 @@ TEST_F(AnchorTest, SimulatesTheSafeAreaOfDevices) {
     getEngine().setSafeAreaSimulation(std::nullopt);
     frames();
     EXPECT_EQ(getEngine().getViewport().getSafeRect(), (haylen::math::Rect{100.0F, 50.0F, 1740.0F, 990.0F}));
+}
+
+// A safe area that the frame changes after the UI began it, as a scene does that simulates a device as it starts, places the anchored nodes in that same frame, so nothing moves a frame later.
+TEST_F(AnchorTest, LaysOutTheSafeAreaThatTheFrameChangedBeforeItsGuisDrew) {
+    auto gui = mount(R"({"kind": "button", "id": "pause", "text": "Pause", "width": 120, "height": 60, "anchor": "topLeft"})", haylen::ui::Placement::Safe);
+    frames();
+    ASSERT_EQ(getBounds(*gui, "pause").getMin(), haylen::math::Vec2(100.0F, 50.0F));
+
+    // clang-format off
+    getEngine().getScenes().replace(std::make_shared<test::DrawingScene>([](haylen::core::Engine& engine) {
+        engine.setSafeAreaSimulation(haylen::platform::SafeAreaSimulation::fromJson("television"));
+    }));
+    // clang-format on
+    const haylen::math::Rect television{80.0F, 60.0F, 1760.0F, 960.0F};
+    for (int frame = 0; frame < 4 && getEngine().getViewport().getSafeRect() != television; ++frame) {
+        frames();
+    }
+
+    ASSERT_EQ(getEngine().getViewport().getSafeRect(), television);
+    EXPECT_EQ(getBounds(*gui, "pause").getMin(), haylen::math::Vec2(80.0F, 60.0F));
 }
 
 // The overlay of the safe area writes its insets in a band outside the safe area, where they cover no interface.
