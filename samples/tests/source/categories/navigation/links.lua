@@ -17,7 +17,7 @@ Links.yaw = math.rad(-35)
 Links.pitch = math.rad(32)
 
 -- The ground and the cliff, in meters, and the ends and the options of each link.
-Links.ground = {center = {-1, -0.25, 0}, half = {9, 0.25, 6}}
+Links.floor = {center = {-1, -0.25, 0}, half = {9, 0.25, 6}}
 Links.cliff = {center = {4, 1.5, 0}, half = {4, 1.5, 4}}
 Links.links = {
     {key = 'ladder', text = 'Ladder', from = m.vec3(-0.8, 0, -2.5), to = m.vec3(0.8, 3, -2.5), options = {kind = 'ladder'}},
@@ -63,7 +63,7 @@ function Links:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     self.box = box
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Links.ground.center, Links.ground.half, geometry)
+    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Links.floor.center, Links.floor.half, geometry)
     NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.wall), Links.cliff.center, Links.cliff.half, geometry)
     local ladder = Links.links[1]
     geometry:addLink(ladder.from, ladder.to, ladder.options)

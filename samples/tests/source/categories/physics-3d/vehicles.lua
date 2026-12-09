@@ -64,8 +64,8 @@ function Vehicles:enter()
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:restart() end},
         },
         overlay = {
-            ui.touchStick{action = 'drive', radius = 110, mode = 'floating', touchOnly = true, anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 24, 24}, width = 360, height = 300},
-            ui.touchButton{action = 'brake', text = 'Brake', size = 150, touchOnly = true, anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 24, 24, 0}},
+            ui.touchStick{id = 'driveStick', action = 'drive', radius = 110, mode = 'floating', touchOnly = true, anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 24, 24}, width = 360, height = 300},
+            ui.touchButton{id = 'brakeButton', action = 'brake', text = 'Brake', size = 150, touchOnly = true, anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 24, 24, 0}},
         },
     })
 end
@@ -138,13 +138,13 @@ end
 function Vehicles:showHalves()
     for _, half in ipairs(self.halves) do
         self:showAll(half.statics, {pane = half.pane})
-        self:show(half.vehicle.body, {pane = half.pane, color = 'hot'})
+        self:show(half.vehicle.body, {pane = half.pane, color = 'accent'})
         local mesh = self:wheelMesh(half.wheelWidth)
         for index = 1, half.vehicle.wheelCount do
             self:showPart(function()
                 local wheel = half.vehicle:wheel(index)
                 return wheel.position, wheel.rotation
-            end, {mesh = mesh, pane = half.pane, color = 'wheel'})
+            end, {mesh = mesh, pane = half.pane, color = 'rubber'})
         end
     end
 end
@@ -154,14 +154,15 @@ function Vehicles:replaceVehicle(half, position, rotation)
     self:forget(half.vehicle.body)
     half.vehicle:destroy()
     self:addVehicle(half, position, rotation)
-    self:show(half.vehicle.body, {pane = half.pane, color = 'hot'})
+    self:show(half.vehicle.body, {pane = half.pane, color = 'accent'})
 end
 
 -- The mesh of a wheel of the width, with its axle along `x`, made once for each width.
 function Vehicles:wheelMesh(width)
     local mesh = self.wheelMeshes[width]
     if not mesh then
-        mesh = graphics3d.newMesh({positions = PhysicsView3D.along(physics3d.newCylinder(width, 0.4):triangles(), 'x'), generateNormals = PhysicsView3D.smoothing})
+        local tire = graphics3d.primitives.cylinder({topRadius = 0.4, bottomRadius = 0.4, height = width})
+        mesh = graphics3d.newMesh(graphics3d.meshTools.merge({tire}, {m.compose({0, 0, 0}, m.fromAxisAngle(m.forward(), math.pi / 2))}))
         self.wheelMeshes[width] = mesh
     end
     return mesh

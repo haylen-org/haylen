@@ -29,7 +29,7 @@ function FastRotation:enter()
         end
         local rotor = world:addBody(options)
         local hinge = world:addJoint('hinge', rotor, nil, {point = {0, 3, 0}, axis = {0, 0, 1}, normal = {1, 0, 0}, motor = self:motor()})
-        self:show(rotor, {pane = index, color = 'hot'})
+        self:show(rotor, {pane = index, color = 'accent'})
         self:reach(world, {pane = index})
         self.halves[index] = {world = world, rotor = rotor, hinge = hinge}
     end

@@ -1,74 +1,277 @@
--- The base of the tests of 3D: a play area that shows one render world, or several that a test compares, through the cameras of an orbit view, with handles that the person drags through the world, such as a lamp, the sun or a box, and an action at a point of the world, such as throwing a ball. Every device reaches all of it. The mouse and a finger drag a handle they press on, turn the camera when they press elsewhere and act where they tap, and the wheel and a pinch move the camera closer. The arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the camera or a handle, while the play area has the focus, the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the cross in the middle of the view. Play and Pause, Tab or the View button move the focus to the controls, where the stepper `Move` picks a handle too.
+-- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with a grid under a studio backdrop, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger drag a handle they press on, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press` and `hint` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
+local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
-local input = require('haylen.input')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local OrbitView = require('harness.orbit-view')
+local Results = require('harness.results')
+local StageInput = require('harness.stage-input')
 local Test = require('harness.test')
 
 local Stage3D = haylen.class('Stage3D', Test)
 
--- How many worlds the test shows, each in a pane of its own, and the height of the caption over each pane when there are several, in the units of the screen.
+-- How many worlds the test shows, each in a pane of its own, and the height of the band over each pane that holds its title, its plate or the legend, in the units of the screen.
 Stage3D.panes = 1
-Stage3D.caption = 40
+Stage3D.caption = 52
 
 -- The turn of the camera around the vertical and the angle it looks down at the start, in radians.
 Stage3D.yaw = math.rad(-25)
 Stage3D.pitch = math.rad(28)
 
--- The distance in points within which a press takes a handle, the radius of its ring, and the speed of a handle that a stick or the keys move, in shares of the distance of the camera each second.
-Stage3D.handleReach = 44
-Stage3D.handleRadius = 16
-Stage3D.handleSpeed = 0.5
-
--- How long a press of the action button may last to count as a tap rather than a hold.
-Stage3D.tapTime = 0.3
-
--- The actions of the play area that move what the stepper `Move` picks, act and pick the next handle.
-Stage3D.actions = {
-    {name = 'stageMove', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
-    {name = 'stageAct', type = 'button', bindings = {'key:space', 'key:enter', 'button:south'}},
-    {name = 'stageNext', type = 'button', bindings = {'key:c', 'button:rightShoulder'}},
-    {name = 'stagePrevious', type = 'button', bindings = {'button:leftShoulder'}},
+-- The palette of the stage in the art style of the repository: the base color of each material in sRGB, its roughness and its metalness, which the swatches of the legend take too, so a color means the same in the world and in the legend.
+Stage3D.palette = {
+    ground = {color = '#FFC9C2B6', roughness = 0.85},
+    scenery = {color = '#FF7A8296', roughness = 0.8},
+    body = {color = '#FF4D8FE8', roughness = 0.55},
+    resting = {color = '#FF8FA3C4', roughness = 0.6},
+    accent = {color = '#FFFFC93C', roughness = 0.45},
+    good = {color = '#FF3BB88F', roughness = 0.55},
+    bad = {color = '#FFF0473E', roughness = 0.55},
+    soft = {color = '#FF9B6FE0', roughness = 0.65},
+    wood = {color = '#FFB07A45', roughness = 0.7},
+    metal = {color = '#FFD6D9DE', roughness = 0.35, metallic = 1},
+    rubber = {color = '#FF2A2C33', roughness = 0.9},
+    glass = {color = '#59C8E6FF', roughness = 0.1},
+    water = {color = '#9E3E8AD9', roughness = 0.15},
 }
+
+-- The plinth under the subject: its height, the radius of its edges and the room it leaves around the footprint of the subject, in meters.
+Stage3D.plinthHeight = 0.25
+Stage3D.plinthRadius = 0.06
+Stage3D.plinthRoom = 1.5
+
+-- The room in points between a label and the subject it names, the widest a label grows before its text wraps, and the most labels a scene keeps.
+Stage3D.labelGap = 20
+Stage3D.labelWidth = 240
+Stage3D.maxLabels = 4
+
+-- The share of the larger side of the free part of a pane that a framed subject fills at the least and at the most.
+Stage3D.leastFill = 0.4
+Stage3D.mostFill = 0.7
+
+-- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press` and `hint`.
+Stage3D.owned = {'checkOwned', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'screenBox', 'placeLabels', 'legend', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
+    self:checkOwned(Stage3D)
     self.orbit = OrbitView({panes = self.panes, caption = self.panes > 1 and self.caption or 0, yaw = self.yaw, pitch = self.pitch})
-    self.handles = {}
-    self.moving = 'camera'
-    self.dragged = nil
-    self.held = nil
-    self.reticle = false
-    self.orbit.claim = function(x, y) return self:claim(x, y) end
-    self.orbit.drag = function(x, y) self:drag(x, y) end
-    self.orbit.drop = function(x, y) self:drop(x, y) end
+    self.input = StageInput(self)
+    self.stageMaterials = {}
+    self.stageLabels = {}
+    self.stageLegend = nil
+    self.stageTitles = {}
+    self.stageOverlays = {}
+    self.stageFramings = 0
 end
 
--- Mounts the frame with the play area as the first focus, and loads the actions of the stage, the orbit view and the test. The table `options` takes what `Test:frame` takes and `actions`, the actions of the test, `move = false` for a test whose own actions take the directions, such as one that drives a character, `act`, the sentence of what the action does, which the hint names, and `orbit`, the options of `OrbitView.actions`. A test with handles gets the stepper `Move` at the top of its panel.
+-- A test that names a method of its own after a method that the harness calls breaks the stage, so the harness stops it at once with the name to change, on every platform and on the headless player alike. The `owner` is the stage class whose list `owned` names its methods, such as `Stage3D` or a stage that extends it.
+function Stage3D:checkOwned(owner)
+    for _, name in ipairs(owner.owned) do
+        if self[name] ~= owner[name] then
+            error(string.format('The test %s defines the method "%s", which the 3D stage of the harness calls. Give the method of the test another name.', self.entry.code, name), 3)
+        end
+    end
+end
+
+-- Names the subject of the test, which the camera frames whole: the table `options` takes the `bounds`, the box of what the test is about without the plinth and the scenery around it, the `yaw` and the `pitch` the camera starts at, and the fixed `distance` of a test whose checks measure what the camera sees at a known distance.
+function Stage3D:look(options)
+    local orbit = self.orbit
+    orbit.yaw = options.yaw or orbit.yaw
+    orbit.pitch = options.pitch or orbit.pitch
+    orbit.distance = options.distance
+    self.subjectBounds = options.bounds
+    for _, pane in ipairs(orbit.panes) do
+        pane.sun.direction = OrbitView.sunDirection(orbit.yaw)
+    end
+    orbit:frame(options.bounds)
+end
+
+-- Puts the plinth under the subject in a pane, or in every pane: a slab with rounded edges whose top lies at the ground, as large as the footprint of the subject with room around it, or as the `size` of the options, a `Vec2` of meters along `x` and `z`, around the `center` of the options. Its top shows a grid of 1 meter and 5 meters that tells scale and motion. Returns the instance of the first pane.
+function Stage3D:ground(options)
+    options = options or {}
+    local bounds = self.subjectBounds
+    local size = options.size
+    local center = options.center
+    if not size then
+        local room = Stage3D.plinthRoom * 2
+        size = m.vec2(bounds.max.x - bounds.min.x + room, bounds.max.z - bounds.min.z + room)
+    end
+    if not center then
+        center = bounds and m.vec2((bounds.min.x + bounds.max.x) / 2, (bounds.min.z + bounds.max.z) / 2) or m.vec2(0, 0)
+    end
+    local height = Stage3D.plinthHeight
+    local mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(size.x, height, size.y), radius = Stage3D.plinthRadius, segments = 4}))
+    local material = self:material('ground')
+    local first
+    for index = 1, #self.orbit.panes do
+        if not options.pane or options.pane == index then
+            local instance = self:renderWorld(index):add({mesh = mesh, materials = {material}, transform = m.compose({center.x, -height / 2, center.y})})
+            first = first or instance
+        end
+    end
+    return first
+end
+
+-- The sun and the sky of a pane, the first by default, which a test changes where its idea needs other light. A test that takes the rig of a pane sets its shadows itself, and the stage no longer fits them to the subject.
+function Stage3D:rig(pane)
+    local each = self.orbit.panes[pane or 1]
+    each.ownRig = true
+    return {sun = each.sun, sky = each.sky}
+end
+
+-- The material of a name of the palette, made once for each name and options: `doubleSided`, `alphaMode`, `emissive`, the strength in candela per square meter by which the material glows in its own color, and `opacity`, the alpha of a material that shows what lies behind it. The ground takes the surface with its grid.
+function Stage3D:material(name, options)
+    options = options or {}
+    local key = string.format('%s %s %s %s %s', name, tostring(options.doubleSided or false), options.alphaMode or '', tostring(options.emissive or 0), tostring(options.opacity or 1))
+    local material = self.stageMaterials[key]
+    if material then
+        return material
+    end
+    local entry = Stage3D.palette[name]
+    if not entry then
+        error(string.format('The palette of the 3D stage has no color "%s".', name), 2)
+    end
+    local base = m.color(entry.color)
+    if options.opacity then
+        base = {r = base.r, g = base.g, b = base.b, a = options.opacity}
+    end
+    local alphaMode = options.alphaMode or (base.a < 1 and 'blend' or 'opaque')
+    local settings = {baseColor = base, roughness = entry.roughness, metallic = entry.metallic or 0, alphaMode = alphaMode, doubleSided = options.doubleSided or false}
+    if options.emissive then
+        settings.emissiveColor = {r = base.r, g = base.g, b = base.b, a = 1}
+        settings.emissiveStrength = options.emissive
+    end
+    if name == 'ground' then
+        settings.shader = assets.shader('shaders/stage-ground.shader')
+    end
+    material = graphics3d.newMaterial(settings)
+    self.stageMaterials[key] = material
+    return material
+end
+
+-- Names a point of the world with a label beside what it names. The table `options` takes the `text`, the point `at` in meters, the `around`, the box of the subject that the label stays off, a small box around the point by default, and the `pane`. The stage places the label beside the subject on the side with the most room in the free part of the view, joined to the point by a leader line, so a label never covers what it names. Returns the label, whose text `setLabel` changes.
+function Stage3D:label(options)
+    if #self.stageLabels >= Stage3D.maxLabels then
+        error(string.format('The test %s shows more than %d labels, which crowd the scene. Name fewer parts, or move what they say into the legend.', self.entry.code, Stage3D.maxLabels), 2)
+    end
+    local pane = options.pane or 1
+    local at = options.at
+    local reach = 0.15
+    local around = options.around or m.box(at - m.vec3(reach, reach, reach), at + m.vec3(reach, reach, reach))
+    local anchor = graphics3d.newAnchor(self:eye(pane), at, {leader = true, pivot = m.vec2(0, 0.5)})
+    local id = 'label-' .. (#self.stageLabels + 1)
+    local gui = ui.mount(ui.panel{padding = {6, 10}, maxWidth = Stage3D.labelWidth, ui.label{id = id, text = options.text, font = 'caption', wrap = true}}, {owner = self})
+    gui:anchorTo(anchor)
+    local label = {anchor = anchor, gui = gui, id = id, at = at, around = around, pane = pane, text = options.text}
+    self.stageLabels[#self.stageLabels + 1] = label
+    return label
+end
+
+-- Changes the text of a label.
+function Stage3D.setLabel(label, text)
+    if label.text ~= text then
+        label.text = text
+        label.gui:set(label.id, {text = text})
+    end
+end
+
+-- The rectangle of the screen that the eight corners of a box cover in a pane, or `nil` when a corner lies behind the camera.
+function Stage3D:screenBox(box, pane)
+    local eye = self:eye(pane)
+    local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+    for _, x in ipairs({box.min.x, box.max.x}) do
+        for _, y in ipairs({box.min.y, box.max.y}) do
+            for _, z in ipairs({box.min.z, box.max.z}) do
+                local sx, sy, depth = eye:project(m.vec3(x, y, z))
+                if depth <= 0 then
+                    return nil
+                end
+                left, top, right, bottom = math.min(left, sx), math.min(top, sy), math.max(right, sx), math.max(bottom, sy)
+            end
+        end
+    end
+    return m.rect(left, top, right - left, bottom - top)
+end
+
+-- Sets every label beside its subject as the camera sees it now: on the right of the subject when the free part of the view has the room there, else on its left, else above it, at the depth of its point, so the leader stays short and the label never lies over the subject.
+function Stage3D:placeLabels()
+    for _, label in ipairs(self.stageLabels) do
+        local pane = self.orbit.panes[label.pane]
+        local covered = pane.free and self:screenBox(label.around, label.pane)
+        if covered then
+            local free = pane.free
+            local shown = label.gui:bounds(label.id)
+            local width = shown and shown.width + 20 or Stage3D.labelWidth
+            local gap = Stage3D.labelGap
+            local middle = covered.y + covered.height / 2
+            local x, y, pivot
+            if free.x + free.width - (covered.x + covered.width) >= width + gap then
+                x, y, pivot = covered.x + covered.width + gap, middle, m.vec2(0, 0.5)
+            elseif covered.x - free.x >= width + gap then
+                x, y, pivot = covered.x - gap, middle, m.vec2(1, 0.5)
+            else
+                x, y, pivot = covered.x + covered.width / 2, covered.y - gap, m.vec2(0.5, 1)
+            end
+            local eye = self:eye(label.pane)
+            local depth = (label.at - eye.position):dot(eye.forward)
+            local ray = eye:ray(x, y)
+            local point = ray:at(depth / math.max(ray.direction:dot(eye.forward), 1.0e-3))
+            label.anchor.offset = point - label.at
+            label.anchor.pivot = pivot
+        end
+    end
+end
+
+-- Shows the legend of the scene in the band over the first pane: a list of pairs of a name of the palette and a word, such as `{{'accent', 'Picked'}, {'resting', 'Asleep'}}`, each a chip with the swatch of its color, so nothing that the legend says lies over the subject.
+function Stage3D:legend(items)
+    self.stageLegend = items
+    self:needBand()
+end
+
+-- Titles a pane in its band with a neutral name, such as one of two settings that the panes show side by side.
+function Stage3D:title(pane, text)
+    self.stageTitles[pane] = text
+    self:needBand()
+end
+
+-- The panes take the band over their views once something lives in it.
+function Stage3D:needBand()
+    if self.orbit.caption == 0 then
+        self.orbit.caption = Stage3D.caption
+        self.orbit.arranged = nil
+    end
+end
+
+-- Mounts the frame with the play area as the first focus, and loads the actions of the stage, the orbit view and the test. The table `options` takes what `Test:frame` takes and `actions`, the actions of the test, `move = false` for a test whose own actions take the directions, such as one that drives a character, `act`, the sentence of what the action does, which the hint names, and `orbit`, the options of `OrbitView.actions`. The overlays of the options, which need an `id`, leave the part of the view they cover out of the framing. A test with handles or an action gets the stepper `Move` at the top of its panel.
 function Stage3D:frame(options)
     options.play = true
-    self.moves = options.move ~= false
-    self.acts = options.act ~= nil
+    local stageInput = self.input
+    stageInput.moves = options.move ~= false
+    stageInput.acts = options.act ~= nil
+    stageInput.moving = stageInput.acts and 'aim' or 'camera'
     local controls = {}
-    if #self.handles > 0 and self.moves then
-        local items = {{id = 'camera', text = 'Camera'}}
-        for _, handle in ipairs(self.handles) do
-            items[#items + 1] = {id = handle.id, text = handle.text}
-        end
-        controls[1] = ui.formField{label = 'Move', ui.stepper{id = 'stageMoving', items = items, selected = 'camera', wrap = true, onChange = function(event) self.moving = event.value end}}
+    if (#stageInput.handles > 0 or stageInput.acts) and stageInput.moves then
+        controls[1] = ui.formField{label = 'Move', ui.stepper{id = 'stageMoving', items = stageInput:moveItems(), selected = stageInput.moving, wrap = true, onChange = function(event) stageInput:pick(event.value) end}}
     end
     for _, control in ipairs(options.controls or {}) do
         controls[#controls + 1] = control
+    end
+    for _, node in ipairs(options.overlay or {}) do
+        if not node.id then
+            error(string.format('The test %s hands the 3D stage an overlay without an "id". Give every overlay an id, so the camera frames the subject clear of it.', self.entry.code), 2)
+        end
+        self.stageOverlays[#self.stageOverlays + 1] = node.id
     end
     options.controls = #controls > 0 and controls or nil
     options.hint = self:hint(options)
     Stage3D.super.frame(self, options)
 
     local actions = {}
-    for _, list in ipairs({self.moves and Stage3D.actions or {}, options.actions or {}, OrbitView.actions(options.orbit)}) do
+    for _, list in ipairs({stageInput.moves and StageInput.actions or {}, options.actions or {}, OrbitView.actions(options.orbit)}) do
         for _, action in ipairs(list) do
             actions[#actions + 1] = action
         end
@@ -76,55 +279,22 @@ function Stage3D:frame(options)
     self:loadActions({actions = actions})
 end
 
--- The hint of the test followed by how every device moves the view and the handles and acts.
+-- The hint of the test followed by one sentence of how the device that the person last used acts on the scene.
 function Stage3D:hint(options)
     local parts = {options.hint}
-    if #self.handles > 0 then
-        parts[#parts + 1] = 'Drag a ring to move what it marks, or pick it under Move and move it with the arrows, WASD, the left stick or the remote.'
-        parts[#parts + 1] = 'Drag elsewhere or use the right stick to turn the view, and the wheel, a pinch, Z and X or the triggers to move closer.'
-    else
-        parts[#parts + 1] = 'Drag the view or use the right stick to turn it, and the wheel, a pinch, Z and X or the triggers to move closer.'
+    if #self.input.handles > 0 then
+        parts[#parts + 1] = 'Drag a ring, or pick it under Move and steer it, to move what it marks.'
     end
-    -- A test whose own actions take the directions takes the buttons too, so only a tap acts there.
-    if options.act and not self.moves then
-        parts[#parts + 1] = options.act .. ' with a tap.'
-    elseif options.act then
-        parts[#parts + 1] = options.act .. ' with a tap, Space, Enter, the south button or select.'
+    if options.act then
+        parts[#parts + 1] = options.act .. ' with a tap or at the aim cursor.'
     end
+    parts[#parts + 1] = 'Drag to turn the view, pinch or scroll to zoom, and press F or double tap to frame it again.'
     return table.concat(parts, ' ')
 end
 
--- Adds a handle that the person drags through the world. The table `options` takes the `id` and the `text` of the handle, `get`, a function that returns where it stands, and `set`, a function that moves it there, the `color` of its ring, the index of its `pane`, the first by default, and how it moves: `'ground'` across the level it stands at, `'wall'` up and across a wall that faces the camera, or `'sky'` around the point `center` at its distance, as the sun moves around the scene. The optional `box` keeps it inside a box of the world.
+-- Adds a handle that the person drags through the world. The table `options` takes the `id` and the `text` of the handle, `get`, a function that returns where it stands, and `set`, a function that moves it there, the `color` of its ring, the index of its `pane`, the first by default, the `size`, the radius in meters of what it marks, which its name keeps clear of, and how it moves: `'ground'` across the level it stands at, `'wall'` up and across a wall that faces the camera, or `'sky'` around the point `center` at its distance, as the sun moves around the scene. The optional `box` keeps it inside a box of the world.
 function Stage3D:addHandle(options)
-    local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = options.pane or 1, plane = options.plane or 'ground', center = options.center, box = options.box}
-    self.handles[#self.handles + 1] = handle
-    return handle
-end
-
--- The handle that the stepper `Move` picks, or `nil` for the camera.
-function Stage3D:movingHandle()
-    for _, handle in ipairs(self.handles) do
-        if handle.id == self.moving then
-            return handle
-        end
-    end
-    return nil
-end
-
--- Picks the next handle, or the one before it, after the camera and around again.
-function Stage3D:pickNext(step)
-    local ids = {'camera'}
-    for _, handle in ipairs(self.handles) do
-        ids[#ids + 1] = handle.id
-    end
-    local place = 1
-    for index, id in ipairs(ids) do
-        if id == self.moving then
-            place = index
-        end
-    end
-    self.moving = ids[(place - 1 + step) % #ids + 1]
-    self:set('stageMoving', {selected = self.moving})
+    return self.input:addHandle(options)
 end
 
 -- The camera of the pane of the index.
@@ -137,99 +307,17 @@ function Stage3D:renderWorld(pane)
     return self.orbit.panes[pane or 1].world
 end
 
--- Where a handle lands on the screen, and whether it lies in front of its camera.
-function Stage3D:project(handle)
-    local x, y, depth = self:eye(handle.pane):project(handle.get())
-    return x, y, depth > 0
-end
-
--- The handle within reach of a point of the screen, the nearest when several are.
-function Stage3D:handleAt(x, y)
-    local best, bestDistance = nil, Stage3D.handleReach
-    for _, handle in ipairs(self.handles) do
-        local hx, hy, front = self:project(handle)
-        local distance = math.sqrt((hx - x) ^ 2 + (hy - y) ^ 2)
-        if front and distance < bestDistance then
-            best, bestDistance = handle, distance
-        end
-    end
-    return best
-end
-
--- Where the ray of the screen meets the surface a handle moves on: the level it stands at, the wall through it that faces the camera, or the sphere around its center.
-function Stage3D:dragPoint(handle, ray)
-    local at = handle.get()
-    if handle.plane == 'sky' then
-        local center = handle.center
-        local radius = (at - center):length()
-        local hit = ray:cast(m.sphere(center, radius))
-        if hit then
-            return hit.point
-        end
-        local closest = ray:at(math.max((center - ray.origin):dot(ray.direction), 0))
-        return center + (closest - center):normalized() * radius
-    end
-    local normal = m.vec3(0, 1, 0)
-    if handle.plane == 'wall' then
-        local forward = self:eye(handle.pane).forward
-        normal = m.vec3(forward.x, 0, forward.z):normalized()
-    end
-    local hit = ray:cast(m.planeFromPoint(normal, at))
-    if hit and hit.distance < 1000 then
-        return hit.point
-    end
-    return nil
-end
-
--- Moves a handle to a point, kept inside its box and, for the sky, above the horizon of its center.
-function Stage3D:place(handle, point)
-    if handle.box then
-        point = m.vec3(m.clamp(point.x, handle.box.min.x, handle.box.max.x), m.clamp(point.y, handle.box.min.y, handle.box.max.y), m.clamp(point.z, handle.box.min.z, handle.box.max.z))
-    end
-    if handle.plane == 'sky' and point.y < handle.center.y + 0.05 then
-        local radius = (handle.get() - handle.center):length()
-        local flat = m.vec3(point.x - handle.center.x, 0, point.z - handle.center.z)
-        local level = flat:length() > 1.0e-4 and flat:normalized() or m.vec3(1, 0, 0)
-        point = handle.center + (level * math.cos(0.05) + m.vec3(0, math.sin(0.05), 0)) * radius
-    end
-    handle.set(point)
-end
-
--- Moves the handle that `Move` picks by the stick or the keys: across the ground along the turn of the camera, up and across a wall, or around the sky.
-function Stage3D:steer(handle, x, y, dt)
-    local eye = self:eye(handle.pane)
-    local at = handle.get()
-    local reach = (at - eye.position):length()
-    local step = reach * Stage3D.handleSpeed * dt
-    local right = m.vec3(eye.right.x, 0, eye.right.z):normalized()
-    local ahead = m.vec3(eye.forward.x, 0, eye.forward.z):normalized()
-    if handle.plane == 'sky' then
-        local radius = (at - handle.center):length()
-        local direction = (at - handle.center) / radius
-        local turned = m.fromAxisAngle({0, 1, 0}, -x * dt * 1.2):rotate(direction)
-        local axis = m.vec3(0, 1, 0):cross(turned)
-        if axis:length() > 1.0e-4 then
-            turned = m.fromAxisAngle(axis:normalized(), y * dt * 1.2):rotate(turned)
-        end
-        self:place(handle, handle.center + turned:normalized() * radius)
-    elseif handle.plane == 'wall' then
-        self:place(handle, at + right * (x * step) + m.vec3(0, -y * step, 0))
-    else
-        self:place(handle, at + right * (x * step) - ahead * (y * step))
-    end
-end
-
--- Called with the ray of the world and the pane where the person acts: a tap of the play area, or the action button at the middle of the view. Tests that act override it.
+-- Called with the ray of the world and the pane where the person acts: a tap of the play area, or the action button at the aim cursor. Tests that act override it.
 function Stage3D:act(ray, pane)
 end
 
--- Called while the person holds the action button over the middle of the view, with the phase `began` at the start, which a test answers with `true` when it takes the hold, such as to grab a body, then with `moved` and the ray in every frame while the directions turn the camera and the held thing with it, and once with `ended`. Tests that grab override it.
+-- Called while the person holds the action button over the aim cursor, with the phase `began` at the start, which a test answers with `true` when it takes the hold, such as to grab a body, then with `moved` and the ray in every frame while the directions carry the held thing, and once with `ended`. Tests that grab override it.
 function Stage3D:hold(ray, pane, phase)
     return false
 end
 
--- Called when a press of the mouse or a finger starts over the play area, which a test answers with `true` when it takes the press, such as to grab a body, and then with the ray as the press moves and once more at its end. A press on a handle drags the handle before a test sees it.
-function Stage3D:press(ray, pane, phase)
+-- Called when a press of the mouse or a finger starts over the play area, with the ray, the pane, the phase and the point of the screen, which a test answers with `true` when it takes the press, such as to grab a body, and then with `moved` as the press moves and once more with `ended` at its end. A press on a handle drags the handle before a test sees it.
+function Stage3D:press(ray, pane, phase, x, y)
     return false
 end
 
@@ -243,117 +331,56 @@ function Stage3D:rayAt(x, y)
     return self:eye(1):ray(x, y), 1
 end
 
--- The ray through the middle of the view of the first pane, where the cross of the action stands.
-function Stage3D:centerRay()
-    local view = self.orbit.panes[1].view or self.stage
-    return self:eye(1):ray(view.x + view.width / 2, view.y + view.height / 2), 1
-end
-
--- A press of the mouse or a finger first takes the handle under it, then goes to the test, and else turns the camera.
-function Stage3D:claim(x, y)
-    local handle = self:handleAt(x, y)
-    if handle then
-        self.dragged = handle
-        self.moving = handle.id
-        self:set('stageMoving', {selected = handle.id})
-        return true
-    end
-    local ray, pane = self:rayAt(x, y)
-    if self:press(ray, pane, 'began') then
-        self.pressing = pane
-        return true
-    end
-    return false
-end
-
-function Stage3D:drag(x, y)
-    local ray = self:rayAt(x, y)
-    if self.dragged then
-        local point = self:dragPoint(self.dragged, ray)
-        if point then
-            self:place(self.dragged, point)
+-- The rectangles of the screen that the overlays of the test cover now.
+function Stage3D:covers()
+    local covers = {}
+    for _, id in ipairs(self.stageOverlays) do
+        local rect = self.gui:bounds(id)
+        if rect then
+            covers[#covers + 1] = rect
         end
-    elseif self.pressing then
-        self:press(ray, self.pressing, 'moved')
     end
+    return covers
 end
 
-function Stage3D:drop(x, y)
-    if self.pressing then
-        self:press(self:rayAt(x, y), self.pressing, 'ended')
-    end
-    self.dragged, self.pressing = nil, nil
-end
-
--- Follows the play area, the presses and the devices. Tests call it first from their own update.
+-- Follows the play area, the presses and the devices, places the labels and checks the framing. Tests call it first from their own update.
 function Stage3D:update(dt)
     Stage3D.super.update(self, dt)
-    local orbit = self.orbit
-    orbit:update(dt, self.stage)
     if not self.stage then
         return
     end
-    if orbit.tapped and self.acts then
-        local ray, pane = self:rayAt(orbit.tapX, orbit.tapY)
-        self:act(ray, pane)
+    self.orbit:update(dt, self.stage, self:covers())
+    if self.orbit.doubleTapped and not self.input:handleAt(self.orbit.tapX, self.orbit.tapY) then
+        self.orbit:frameAgain()
     end
-    if not self.moves then
-        return
-    end
-
-    if input.pressed('stageNext') then
-        self:pickNext(1)
-    elseif input.pressed('stagePrevious') then
-        self:pickNext(-1)
-    end
-    local x, y = input.vector('stageMove')
-    local handle = not self.held and self:movingHandle()
-    if handle and (x ~= 0 or y ~= 0) then
-        self:steer(handle, x, y, dt)
-    elseif x ~= 0 or y ~= 0 then
-        orbit.yaw = orbit.yaw - x * OrbitView.stickTurn * dt
-        orbit.pitch = m.clamp(orbit.pitch - y * OrbitView.stickTurn * dt, OrbitView.lowestPitch, OrbitView.highestPitch)
-        orbit:place()
-    end
-    self:followAction(dt)
-    if self.held then
-        self:hold(self:centerRay(), self.held, 'moved')
-    end
+    self.input:update(dt)
+    self:placeLabels()
+    self:checkFraming()
 end
 
--- The action button acts with a short press, and holds what the test takes with a long one, at the cross in the middle of the view.
-function Stage3D:followAction(dt)
-    if not self.acts then
+-- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 40 to 70 percent of its larger side, and whether a label lies over the subject, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay or a label.
+function Stage3D:checkFraming()
+    local orbit = self.orbit
+    if not self.subjectBounds or orbit.framings == self.stageFramings then
         return
     end
-    if input.pressed('stageAct') then
-        self.actTime = 0
-        self.reticle = true
+    self.stageFramings = orbit.framings
+    self.results = self.results or Results(self.entry.code)
+    local free = orbit.panes[1].free
+    local covered = self:screenBox(self.subjectBounds, 1)
+    local name = 'The camera frames the subject'
+    if not covered or not free then
+        self.results:set('stageFraming', 'fail', name, 'A corner of the subject lies behind the camera.')
+        return
     end
-    if input.down('stageAct') and self.actTime then
-        self.actTime = self.actTime + dt
-        if not self.held and self.actTime >= Stage3D.tapTime then
-            local ray, pane = self:centerRay()
-            self.held = self:hold(ray, pane, 'began') and pane or nil
-            if not self.held then
-                self.actTime = nil
-            end
-        end
-    end
-    if input.released('stageAct') then
-        if self.held then
-            self:hold(self:centerRay(), self.held, 'ended')
-        elseif self.actTime and self.actTime < Stage3D.tapTime then
-            self:act(self:centerRay())
-        end
-        self.held, self.actTime = nil, nil
-    end
-    if input.lastDevice() == 'touch' then
-        self.reticle = false
-    end
+    local slack = 1
+    local inside = covered.x >= free.x - slack and covered.y >= free.y - slack and covered.x + covered.width <= free.x + free.width + slack and covered.y + covered.height <= free.y + free.height + slack
+    local share = math.max(covered.width / free.width, covered.height / free.height)
+    local fits = inside and share >= Stage3D.leastFill and share <= Stage3D.mostFill
+    self.results:set('stageFraming', fits and 'pass' or 'fail', name, string.format('The subject fills %.0f percent of the free view, inside it %s.', share * 100, inside and 'whole' or 'only in part'))
 end
 
--- Draws the worlds through the cameras, then the handles, the cross of the action and what the test draws over them in the coordinates of the screen, clipped to the play area, so a handle near its edge never draws over the frame around it.
+-- Draws the worlds through the cameras, then the bands over the panes, the handles, the aim cursor and what the test draws over them in the coordinates of the screen, clipped to the play area, so a handle near its edge never draws over the frame around it.
 function Stage3D:render()
     self.orbit:render(self.stage)
     if not self.area then
@@ -361,34 +388,39 @@ function Stage3D:render()
     end
     graphics2d.beginScreen({order = 1})
     graphics2d.pushClip(self.stage)
-    self:drawHandles()
-    if self.reticle and self.acts then
-        local view = self.orbit.panes[1].view or self.stage
-        local x, y = view.x + view.width / 2, view.y + view.height / 2
-        graphics2d.drawRing(x, y, 14, 3, self.held and Test.warm or '#E6FFFFFF', {layer = 60})
-        graphics2d.drawCircle(x, y, 3, '#E6FFFFFF', {layer = 60})
-    end
+    self:drawBands()
+    self.input:draw()
     self:draw(self.area)
 end
 
--- Each handle shows as a ring with its name, brighter while it moves, with a line down to the level of the ground under it.
-function Stage3D:drawHandles()
-    for _, handle in ipairs(self.handles) do
-        local x, y, front = self:project(handle)
-        if front then
-            local at = handle.get()
-            local active = handle == self.dragged or handle.id == self.moving
-            if handle.plane ~= 'sky' and at.y > 0.05 then
-                local gx, gy, groundFront = self:eye(handle.pane):project(m.vec3(at.x, 0, at.z))
-                if groundFront then
-                    graphics2d.drawLine(x, y, gx, gy, 2, '#80FFFFFF', {layer = 50})
-                    graphics2d.drawCircle(gx, gy, 4, '#80FFFFFF', {layer = 50})
-                end
+-- Draws the title of each pane and the legend in the band over the panes.
+function Stage3D:drawBands()
+    for index, pane in ipairs(self.orbit.panes) do
+        local rect = pane.rect
+        if rect and self.orbit.caption > 0 then
+            local middle = rect.y + self.orbit.caption / 2
+            local x = rect.x + 10
+            if self.stageTitles[index] then
+                Test.caption(self.stageTitles[index], x, middle, {size = 16, color = Test.ink, anchor = {0, 0.5}, wrap = false, layer = 40})
             end
-            graphics2d.drawCircle(x, y, Stage3D.handleRadius, active and '#B0101420' or '#80101420', {layer = 51})
-            graphics2d.drawRing(x, y, Stage3D.handleRadius, active and 5 or 3, handle.color, {layer = 52})
-            Test.caption(handle.text, x + Stage3D.handleRadius + 8, y, {size = 18, color = '#FFFFFFFF', anchor = {0, 0.5}, wrap = false, layer = 52})
+            if index == 1 and self.stageLegend then
+                self:drawLegend(rect, middle)
+            end
         end
+    end
+end
+
+-- The chips of the legend run from the right edge of the band of the first pane, each a swatch of its color and its word.
+function Stage3D:drawLegend(rect, middle)
+    local x = rect.x + rect.width - 10
+    for index = #self.stageLegend, 1, -1 do
+        local item = self.stageLegend[index]
+        local word = item[2]
+        local width = graphics2d.measureText(nil, word, {size = 15})
+        Test.caption(word, x, middle, {size = 15, color = Test.ink, anchor = {1, 0.5}, wrap = false, layer = 41})
+        x = x - width - 8
+        graphics2d.drawCircle(x - 6, middle, 6, Stage3D.palette[item[1]].color, {layer = 41})
+        x = x - 24
     end
 end
 

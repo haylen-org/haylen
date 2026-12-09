@@ -52,7 +52,7 @@ function CamerasLights:enter()
     self:frame({
         hint = 'The fire glows warm and fades within a few meters, the lantern throws a cone of light, and the moon lights everything from one side. A camera of the file shows exactly what its author framed, and the map draws without perspective, so the far trees look as large as the near ones.',
         controls = {
-            ui.formField{label = 'Camera', ui.stepper{id = 'view', items = items, selected = 'orbit', wrap = true, onChange = function(event) self:look(event.value) end}},
+            ui.formField{label = 'Camera', ui.stepper{id = 'view', items = items, selected = 'orbit', wrap = true, onChange = function(event) self:lookThrough(event.value) end}},
             ui.row{gap = 12, wrap = true, children = toggles},
         },
     })
@@ -66,18 +66,15 @@ function CamerasLights:daylight(on)
 end
 
 -- Looks through a camera of the file, or back through the orbit of the test with its own lens.
-function CamerasLights:look(id)
+function CamerasLights:lookThrough(id)
     self.looking = id
-    self.turn = {self.orbit.yaw, self.orbit.pitch, self.orbit.zoom}
     local eye = self:eye()
     local view = self.cameras[id]
     if not view then
-        eye.projection = 'perspective'
         eye.fieldOfView = OrbitView.fieldOfView
         eye.nearPlane = 0.1
         eye.farPlane = 400
-        local box = self.orbit.panes[1].view
-        eye.fovAxis = box and box.width > box.height and 'horizontal' or 'vertical'
+        self.orbit:frame(self.orbit.bounds)
     elseif view.camera.type == 'orthographic' then
         local lens = view.camera.orthographic
         eye.projection = 'orthographic'
@@ -136,9 +133,8 @@ function CamerasLights:update(dt)
     CamerasLights.super.update(self, dt)
 
     -- Turning or moving the view takes the person back to the orbit.
-    local turn = self.turn
-    if self.looking ~= 'orbit' and turn and (turn[1] ~= self.orbit.yaw or turn[2] ~= self.orbit.pitch or turn[3] ~= self.orbit.zoom) then
-        self:look('orbit')
+    if self.looking ~= 'orbit' and self.orbit.moved then
+        self:lookThrough('orbit')
     end
     self:showCode()
 

@@ -1,4 +1,4 @@
--- Shadows: spheres and boxes on a floor cast the shadows of the sun through its cascades, of a spot light and of a lamp, and a glass box casts none. The person drags the sun across the sky, the spot over the floor and the lamp among the shapes, turns each light on and off, sets the cascades of the sun and how far its shadows reach, and taps the floor to put a crate there. The status shows the tiles of the shadow atlas that the frame drew.
+-- Shadows: balls and posts on the plinth of the stage cast the shadows of the sun through its cascades, of a spot light and of a lamp, and a glass box casts none. The person drags the sun across the sky, the spot over the floor and the lamp among the shapes, turns each light on and off, sets the cascades of the sun and how far its shadows reach, and taps the floor to put a crate there. The status shows the tiles of the shadow atlas that the frame drew.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -7,7 +7,6 @@ local ui = require('haylen.ui')
 
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
-local shapes = require('categories.graphics-3d.shapes')
 
 local Shadows = haylen.class('Shadows', Stage3D)
 
@@ -16,12 +15,13 @@ Shadows.cascades = {{id = '1', text = '1 cascade'}, {id = '2', text = '2 cascade
 Shadows.yaw = math.rad(-20)
 Shadows.pitch = math.rad(32)
 
--- The point the sun and the spot shine toward, the heights the spot and the lamp move at, the side of a crate and how many crates the floor holds before the oldest moves.
+-- The point the sun and the spot shine toward, the heights the spot and the lamp move at, the side of a crate, how many crates the plinth holds before the oldest moves, and the box of the scene that the camera frames.
 Shadows.center = m.vec3(0, 0.4, 0)
 Shadows.spotHeight = 4
 Shadows.lampHeight = 0.9
 Shadows.crateSize = 0.6
 Shadows.crateCount = 6
+Shadows.bounds = m.box({-2.7, 0, -1.4}, {2.7, 2.1, 2.5})
 
 Shadows.code = [[
 sun.shadowCascades = 4
@@ -31,36 +31,34 @@ lamp.castsShadows = true
 world:add({mesh = box, materials = {glass}, castsShadows = false})]]
 
 function Shadows:enter()
+    self:look({bounds = Shadows.bounds, yaw = Shadows.yaw, pitch = Shadows.pitch})
+    self.plinth = self:ground()
     local world = self:renderWorld()
-    local pane = self.orbit.panes[1]
-    local red = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.18, b = 0.16, a = 1}, roughness = 0.4})
-    local blue = graphics3d.newMaterial({baseColor = {r = 0.3, g = 0.5, b = 0.8, a = 1}, roughness = 0.6})
-    local glass = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.35}, alphaMode = 'blend', roughness = 0.1})
-    local sphere = shapes.sphere(0.45)
-    self.boxMesh = shapes.box(1)
-    self.wood = graphics3d.newMaterial({baseColor = {r = 0.78, g = 0.55, b = 0.3, a = 1}, roughness = 0.7})
-    world:add({mesh = shapes.floor(24), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
+    local rig = self:rig()
+    local sphere = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.45, widthSegments = 48, heightSegments = 24}))
+    self.boxMesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 4}))
     for index = 1, 5 do
         local x = (index - 3) * 1.1
         local height = 0.8 + (index - 1) * 0.3
-        world:add({mesh = sphere, materials = {red}, transform = m.compose({x, 0.45, 0.7})})
-        world:add({mesh = self.boxMesh, materials = {blue}, transform = m.compose({x, height / 2, -0.9}, nil, {0.8, height, 0.8})})
+        world:add({mesh = sphere, materials = {self:material('body')}, transform = m.compose({x, 0.45, 0.7})})
+        world:add({mesh = self.boxMesh, materials = {self:material('scenery')}, transform = m.compose({x, height / 2, -0.9}, nil, {0.8, height, 0.8})})
     end
     -- A glass box casts no shadow, as a window lets the light through.
-    world:add({mesh = self.boxMesh, materials = {glass}, transform = m.compose({0, 0.4, 2}, nil, {0.8, 0.8, 0.8}), castsShadows = false})
+    local glassBox = m.box({-0.4, 0, 1.6}, {0.4, 0.8, 2.4})
+    world:add({mesh = self.boxMesh, materials = {self:material('glass')}, transform = m.compose({0, 0.4, 2}, nil, {0.8, 0.8, 0.8}), castsShadows = false})
+    self:label({text = 'Glass casts no shadow', at = m.vec3(0, 0.8, 2), around = glassBox})
 
     self.lights = {
-        sun = pane.sun,
+        sun = rig.sun,
         spot = world:addLight({type = 'spot', color = {r = 0.6, g = 0.85, b = 1, a = 1}, intensity = 80, range = 12, innerConeAngle = 0.25, outerConeAngle = 0.5, castsShadows = true, position = m.vec3(-1.5, Shadows.spotHeight, 2)}),
         lamp = world:addLight({type = 'point', color = {r = 1, g = 0.62, b = 0.32, a = 1}, intensity = 15, range = 6, castsShadows = true, position = m.vec3(1.6, Shadows.lampHeight, -0.1)}),
     }
     self.lights.sun.shadowCascades = 4
     self.lights.sun.shadowDistance = 30
-    self.sunPoint = Shadows.center + m.vec3(2.5, 4.5, 2.2)
+    self.sunPoint = Shadows.center + m.vec3(1.3, 2.4, 1.1)
     self:moveSun(self.sunPoint)
     self:aimSpot()
     self.crates = {}
-    self.orbit:frame(m.box({-3, 0, -1.6}, {3, 2, 2.6}))
 
     local box = m.box({-5, 0, -5}, {5, 6, 5})
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = Shadows.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
@@ -75,8 +73,8 @@ function Shadows:enter()
         toggles[#toggles + 1] = ui.toggle{id = key, text = key:sub(1, 1):upper() .. key:sub(2), checked = true, onChange = function(event) self.lights[key].visible = event.checked end}
     end
     self:frame({
-        hint = 'The shadows soften along their edges and hold still while the lights move, the glass box casts none, and each cascade of the sun covers a farther part of the floor at a lower detail, so fewer cascades or a longer reach blur the near shadows.',
-        act = 'Put a crate on the floor',
+        hint = 'Every light casts the shadows of the balls and posts, and each cascade of the sun covers a farther part of the floor at a lower detail.',
+        act = 'Put a crate on the plinth',
         controls = {
             ui.row{gap = 12, wrap = true, children = toggles},
             ui.formField{label = 'Cascades', ui.stepper{id = 'cascades', items = Shadows.cascades, selected = '4', onChange = function(event) self.lights.sun.shadowCascades = tonumber(event.value) end}},
@@ -96,16 +94,18 @@ function Shadows:aimSpot()
     self.lights.spot.direction = (Shadows.center - self.lights.spot.position):normalized()
 end
 
--- A tap or the action button puts a crate where it meets the floor, and once the floor holds every crate, the oldest one moves there instead.
+-- A tap or the action button puts a crate where it meets the top of the plinth, and once the plinth holds every crate, the oldest one moves there instead.
 function Shadows:act(ray)
     local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
-    if not hit or math.abs(hit.point.x) > 6 or math.abs(hit.point.z) > 6 then
+    local reach = Stage3D.plinthRoom + Shadows.crateSize / 2
+    local box = Shadows.bounds
+    if not hit or hit.point.x < box.min.x - reach or hit.point.x > box.max.x + reach or hit.point.z < box.min.z - reach or hit.point.z > box.max.z + reach then
         return
     end
     local size = Shadows.crateSize
     local transform = m.compose({hit.point.x, size / 2, hit.point.z}, m.fromAxisAngle(m.up(), #self.crates * 0.7), {size, size, size})
     if #self.crates < Shadows.crateCount then
-        self.crates[#self.crates + 1] = self:renderWorld():add({mesh = self.boxMesh, materials = {self.wood}, transform = transform})
+        self.crates[#self.crates + 1] = self:renderWorld():add({mesh = self.boxMesh, materials = {self:material('wood')}, transform = transform})
         return
     end
     local oldest = table.remove(self.crates, 1)

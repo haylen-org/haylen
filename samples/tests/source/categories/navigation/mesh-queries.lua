@@ -16,7 +16,7 @@ MeshQueries.yaw = math.rad(-15)
 MeshQueries.pitch = math.rad(48)
 
 -- The ground and the walls, the crate and the pillar of the courtyard, in meters.
-MeshQueries.ground = {center = {0, -0.25, 0}, half = {10, 0.25, 7}}
+MeshQueries.floor = {center = {0, -0.25, 0}, half = {10, 0.25, 7}}
 MeshQueries.walls = {
     {center = {-6, 1, -1}, half = {4, 1, 0.25}},
     {center = {6, 1, -1}, half = {4, 1, 0.25}},
@@ -39,7 +39,7 @@ function MeshQueries:enter()
     self:showLevel()
     self.orbit:frame(m.box({-10, 0, -7}, {10, 2, 7}))
     self:scatterAround(self.walker)
-    self:look()
+    self:castSight()
 
     local reach = m.box({-10, 0, -7}, {10, 0, 7})
     self:addHandle({id = 'walker', text = 'Walker', color = Test.green, box = reach, get = function() return self.walker end, set = function(point) self:steer(point) end})
@@ -65,7 +65,7 @@ function MeshQueries:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     local stone = NavDrawing.material(NavDrawing.colors.wall)
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), MeshQueries.ground.center, MeshQueries.ground.half, geometry)
+    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), MeshQueries.floor.center, MeshQueries.floor.half, geometry)
     for _, wall in ipairs(MeshQueries.walls) do
         NavDrawing.block(world, box, stone, wall.center, wall.half, geometry)
     end
@@ -101,7 +101,7 @@ function MeshQueries:steer(point)
     if moved then
         self.walker = moved.position
     end
-    self:look()
+    self:castSight()
 end
 
 function MeshQueries:placeGuard(point)
@@ -109,11 +109,11 @@ function MeshQueries:placeGuard(point)
     if spot then
         self.guard = spot.position
     end
-    self:look()
+    self:castSight()
 end
 
 -- Casts the ray of the guard toward the walker and finds the nearest wall of the walker, and places the lines and the agents.
-function MeshQueries:look()
+function MeshQueries:castSight()
     local up = m.vec3(0, 0.9, 0)
     self.sightHit = self.mesh:raycast(self.guard, self.walker)
     local hit = self.sightHit

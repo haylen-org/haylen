@@ -65,7 +65,7 @@ function SoftBodies:build()
         self:show(floor, {pane = index})
         self:showSoft(curtain, {pane = index})
         -- The rail holds the curtain, and the line under it marks the length of the curtain at rest.
-        self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'static', index)
+        self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'scenery', index)
         self:showLine(m.vec3(-4.3, SoftBodies.rail - SoftBodies.length, 0), m.vec3(-1.7, SoftBodies.rail - SoftBodies.length, 0), 'good', index)
         if index == 2 then
             half.jelly = world:addSoftBody({shape = physics3d.newSoftBox({size = {0.8, 0.8, 0.8}, resolution = 4, volumeCompliance = 0.0001}), position = {0, 3, 0}})
@@ -73,7 +73,7 @@ function SoftBodies:build()
             half.crane = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = self.craneBase})
             half.rope = world:addSoftBody({shape = physics3d.newRope({start = {4, 5.9, 0}, ['end'] = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
             half.rope:attach(1, half.crane)
-            self:show(half.crane, {pane = index, color = 'hot'})
+            self:show(half.crane, {pane = index, color = 'accent'})
             for _, body in ipairs({half.jelly, half.balloon, half.rope}) do
                 self:showSoft(body, {pane = index})
             end

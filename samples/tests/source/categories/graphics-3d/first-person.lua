@@ -119,7 +119,7 @@ function FirstPerson:press(ray, pane, phase)
         return true
     end
     if not press.walks then
-        self:look((x - press.lastX) * FirstPerson.pointerTurn, (y - press.lastY) * FirstPerson.pointerTurn)
+        self:turnHead((x - press.lastX) * FirstPerson.pointerTurn, (y - press.lastY) * FirstPerson.pointerTurn)
     end
     press.lastX, press.lastY = x, y
     return true
@@ -136,7 +136,7 @@ function FirstPerson.pointer()
 end
 
 -- Turns the eyes by the amounts in radians, to the right and down.
-function FirstPerson:look(right, down)
+function FirstPerson:turnHead(right, down)
     self.lookYaw = self.lookYaw - right
     self.lookPitch = m.clamp(self.lookPitch - down, -FirstPerson.lookLimit, FirstPerson.lookLimit)
 end
@@ -151,7 +151,7 @@ function FirstPerson:walk(dt)
     end
     local turn = input.value('firstPersonTurn')
     local lookX, lookY = input.vector('firstPersonLook')
-    self:look((turn + lookX) * FirstPerson.stickTurn * dt, lookY * FirstPerson.stickTurn * dt)
+    self:turnHead((turn + lookX) * FirstPerson.stickTurn * dt, lookY * FirstPerson.stickTurn * dt)
 
     local ahead = m.vec3(-math.sin(self.lookYaw), 0, -math.cos(self.lookYaw))
     local side = m.vec3(math.cos(self.lookYaw), 0, -math.sin(self.lookYaw))

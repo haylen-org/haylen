@@ -101,7 +101,7 @@ function Ragdolls:hit()
             half.ball:destroy()
         end
         half.ball = half.world:addBody({shape = self.ballShape, position = {-2.5, 1.5, 0}, linearVelocity = {8, 0, 0}, gravityScale = 0, mass = 6})
-        self:show(half.ball, {shape = self.ballShape, pane = half.pane, color = 'hot'})
+        self:show(half.ball, {shape = self.ballShape, pane = half.pane, color = 'accent'})
     end
 end
 

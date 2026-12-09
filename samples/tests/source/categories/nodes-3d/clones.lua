@@ -22,7 +22,7 @@ Clones.parents = {{id = 'street', text = 'Under the street'}, {id = 'root', text
 
 -- The most copies, and the reach of the ground that takes them.
 Clones.maxCopies = 24
-Clones.ground = 3.5
+Clones.floorHalf = 3.5
 
 function Clones:enter()
     self.tree = nodes3d.newTree()
@@ -131,7 +131,7 @@ end
 function Clones:act(ray)
     local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
-        self:place(m.vec3(m.clamp(hit.point.x, -Clones.ground, Clones.ground), 0, m.clamp(hit.point.z, -Clones.ground, Clones.ground)))
+        self:place(m.vec3(m.clamp(hit.point.x, -Clones.floorHalf, Clones.floorHalf), 0, m.clamp(hit.point.z, -Clones.floorHalf, Clones.floorHalf)))
     end
 end
 

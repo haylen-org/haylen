@@ -51,12 +51,12 @@ function Characters:enter()
         self:showAll(half.statics, {pane = index})
         self:show(half.lift, {pane = index, color = 'good'})
         self:show(half.crate, {pane = index})
-        self:show(half.character, {shape = standing, pane = index, color = 'hot'})
+        self:show(half.character, {shape = standing, pane = index, color = 'accent'})
         -- A visor at the height of the head shows which way the character faces.
         self:showPart(function()
             local character = half.character
             return character.position + m.vec3(0, 1.5, 0) + self.facing * 0.27, m.lookRotation(self.facing, m.vec3(0, 1, 0))
-        end, {shape = visor, pane = index, color = 'wheel'})
+        end, {shape = visor, pane = index, color = 'rubber'})
         self:reach(world, {pane = index})
         self.halves[index] = half
     end
@@ -76,8 +76,8 @@ function Characters:enter()
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:startOver() end},
         },
         overlay = {
-            ui.touchStick{action = 'move', radius = 110, mode = 'floating', touchOnly = true, anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 24, 24}, width = 360, height = 300},
-            ui.touchButton{action = 'jump', text = 'Jump', size = 150, touchOnly = true, anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 24, 24, 0}},
+            ui.touchStick{id = 'moveStick', action = 'move', radius = 110, mode = 'floating', touchOnly = true, anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 24, 24}, width = 360, height = 300},
+            ui.touchButton{id = 'jumpButton', action = 'jump', text = 'Jump', size = 150, touchOnly = true, anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 24, 24, 0}},
         },
     })
 end

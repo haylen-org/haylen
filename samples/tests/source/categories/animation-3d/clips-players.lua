@@ -9,7 +9,6 @@ local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local ClipsPlayers = haylen.class('ClipsPlayers3D', Stage3D)
 
@@ -24,6 +23,10 @@ ClipsPlayers.hopTime = 1
 ClipsPlayers.hopHeight = 1
 ClipsPlayers.landingSpeed = 4
 ClipsPlayers.moods = {'calm', 'happy', 'proud', 'sleepy'}
+
+-- The box of the pond with the hops over it, which the camera frames, and the radius of a pad.
+ClipsPlayers.bounds = m.box({-2.8, 0, -2.8}, {2.8, 1.4, 2.8})
+ClipsPlayers.padRadius = 0.45
 
 -- The height of the top of a pad, how many dots trace the curve of the position track, and how long a ripple grows.
 ClipsPlayers.padTop = 0.06
@@ -42,16 +45,18 @@ function ClipsPlayers:enter()
         self.pads[index] = m.vec3(math.cos(angle) * 1.6, 0, math.sin(angle) * 1.6)
     end
 
+    self:look({bounds = ClipsPlayers.bounds})
+    self:ground()
     local world = self:renderWorld()
-    world:add({mesh = shapes.floor(10), materials = {parts.material('grass')}})
-    local disc, sphere = parts.cylinder(), shapes.sphere(1)
+    local disc = parts.cylinder()
+    local sphere = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1, widthSegments = 48, heightSegments = 24}))
     world:add({mesh = disc, materials = {parts.material('pond', {roughness = 0.15})}, transform = m.compose({0, 0.005, 0}, nil, {5.6, 0.01, 5.6})})
     local leaf = parts.material('leaf')
     self.padInstances = {}
     for index = 1, 4 do
         self.padInstances[index] = world:add({mesh = disc, materials = {leaf}})
     end
-    self.body = world:add({mesh = shapes.box(1), materials = {parts.material('mint', {roughness = 0.3})}})
+    self.body = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.12, segments = 4})), materials = {parts.material('mint', {roughness = 0.3})}})
     local ink = parts.material('ink')
     self.eyes = {world:add({mesh = sphere, materials = {ink}}), world:add({mesh = sphere, materials = {ink}})}
     local bead = graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.sun})
@@ -72,13 +77,12 @@ function ClipsPlayers:enter()
     self.player:on('event', function(event) self:land(event.data.pad) end, {owner = self})
     self.player:on('complete', function() self:log('The clip played once to its end.') end, {owner = self})
     self:placeKeys()
-    self.orbit:frame(m.box({-2.4, 0, -2.4}, {2.4, 1.4, 2.4}))
 
     for index = 1, 4 do
-        self:addHandle({id = 'pad' .. index, text = 'Pad ' .. index, color = Test.green, box = m.box({-2.6, 0, -2.6}, {2.6, 0, 2.6}), get = function() return self.pads[index] end, set = function(point) self:movePad(index, point) end})
+        self:addHandle({id = 'pad' .. index, text = 'Pad ' .. index, color = Test.green, size = ClipsPlayers.padRadius, box = m.box({-2.6, 0, -2.6}, {2.6, 0, 2.6}), get = function() return self.pads[index] end, set = function(point) self:movePad(index, point) end})
     end
     self:frame({
-        hint = 'One clip moves the cube, turns it, squashes it, steps its mood, glows the firefly and reports a landing at each pad. Pick how the position runs between its keys, which the beads mark, and drag the pads to build the clip again.',
+        hint = 'One clip of tracks moves, turns and squashes the cube, steps its mood, glows the firefly and reports each landing. The beads mark the keys of its position.',
         code = self:source(),
         controls = {
             ui.formField{label = 'Interpolation of the position', ui.stepper{id = 'interpolation', items = ClipsPlayers.interpolations, selected = self.interpolation, wrap = true, onChange = function(event) self:setInterpolation(event.value) end}},
