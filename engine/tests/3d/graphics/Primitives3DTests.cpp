@@ -72,6 +72,19 @@ TEST_F(Primitives3DTest, PlatonicSolidsAndTheIcosphereAreClosed) {
     EXPECT_GT(test::MeshChecks3D::getVolume(icosphere), 0.0F);
 }
 
+// The last points of a full turn take the very positions of the first, so the seam of each closed primitive shares its positions and the mesh tools see one closed surface.
+TEST_F(Primitives3DTest, ClosedPrimitivesMeetAtTheVeryPositionsOfTheirSeams) {
+    const std::vector<math::Vec2> outline{{0.0F, -0.5F}, {0.4F, -0.3F}, {0.5F, 0.2F}, {0.0F, 0.5F}};
+
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::sphere({.radius = 0.35F, .widthSegments = 24, .heightSegments = 16})));
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::capsule({})));
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::cylinder({.topRadius = 0.3F})));
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::torus({})));
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::torusKnot({})));
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::lathe(outline, {.segments = 20})));
+    EXPECT_TRUE(test::MeshChecks3D::isClosed(Primitives3D::icosphere({.radius = 1.0F, .subdivisions = 3})));
+}
+
 TEST_F(Primitives3DTest, BeveledExtrusionIsAClosedSolid) {
     const std::vector<std::vector<math::Vec2>> outlines{{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}};
     const MeshData3D extruded = Primitives3D::extrude(outlines, {.depth = 0.5F, .bevelThickness = 0.05F, .bevelSize = 0.05F});

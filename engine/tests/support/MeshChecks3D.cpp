@@ -1,6 +1,5 @@
 #include "support/MeshChecks3D.hpp"
 
-#include <cmath>
 #include <cstdint>
 #include <utility>
 
@@ -39,7 +38,7 @@ bool MeshChecks3D::isClosed(const graphics3d::MeshData3D& mesh) {
 
 std::uint32_t MeshChecks3D::keyOf(const graphics3d::MeshData3D& mesh, std::uint32_t vertex, std::map<Key, std::uint32_t>& positions) {
     const math::Vec3 position = mesh.positions[vertex];
-    const Key key{std::lround(position.x / kWeldStep), std::lround(position.y / kWeldStep), std::lround(position.z / kWeldStep)};
+    const Key key{position.x, position.y, position.z};
     return positions.try_emplace(key, static_cast<std::uint32_t>(positions.size())).first->second;
 }
 

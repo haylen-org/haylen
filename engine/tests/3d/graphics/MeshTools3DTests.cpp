@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <vector>
@@ -18,6 +19,16 @@ class MeshTools3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static MeshData3D cube() {
         return Primitives3D::box({.tangents = false});
+    }
+
+    // The triangles of one level of detail of a mesh, `0` for the mesh itself, as a mesh of their own.
+    [[nodiscard]] static MeshData3D levelOf(const MeshData3D& mesh, std::size_t level) {
+        const MeshData3D::Submesh range = level == 0 ? mesh.getSubmeshes().front() : mesh.lods[level - 1].submeshes.front();
+        MeshData3D part;
+        part.positions = mesh.positions;
+        part.normals = mesh.normals;
+        part.indices.assign(mesh.indices.begin() + range.firstIndex, mesh.indices.begin() + range.firstIndex + range.indexCount);
+        return part;
     }
 };
 
@@ -55,6 +66,19 @@ TEST_F(MeshTools3DTest, LevelsOfDetailHalveTheirScreenSizes) {
     EXPECT_FLOAT_EQ(withLods.lods[0].screenSize, 0.4F);
     EXPECT_FLOAT_EQ(withLods.lods[1].screenSize, 0.2F);
     EXPECT_FLOAT_EQ(withLods.lods[2].screenSize, 0.1F);
+}
+
+// Every level of a closed sphere stays one closed surface that faces out, even where the simplifier may move anything, so no level shows a crack or a face turned inside.
+TEST_F(MeshTools3DTest, LevelsOfDetailOfAClosedSolidStayClosedAndFaceOut) {
+    const MeshData3D sphere = Primitives3D::sphere({.radius = 0.35F, .widthSegments = 24, .heightSegments = 16, .tangents = false});
+    const MeshData3D withLods = MeshTools3D::generateLods(sphere, {.levels = 2, .ratio = 0.25F, .maxError = 1.0F, .screenSize = 0.12F});
+
+    ASSERT_EQ(withLods.lods.size(), 2U);
+    for (std::size_t level = 0; level <= withLods.lods.size(); ++level) {
+        const MeshData3D part = levelOf(withLods, level);
+        EXPECT_TRUE(test::MeshChecks3D::isClosed(part)) << "Level " << level;
+        EXPECT_GT(test::MeshChecks3D::getVolume(part), 0.0F) << "Level " << level;
+    }
 }
 
 TEST_F(MeshTools3DTest, SubdivisionMultipliesTheTrianglesAndStaysClosed) {
