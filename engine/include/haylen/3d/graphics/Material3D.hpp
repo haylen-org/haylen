@@ -46,6 +46,13 @@ class Material3D final {
         Prepass,
     };
 
+    // How the light bends through the volume of a transmissive surface: a thin wall lets the light behind it through straight, as a window, a bubble or a leaf does, a sphere bends it in and again out of a round body as wide as its thickness, so the view behind turns over, as a glass ball, a drop or a lens does, and a planar slab bends it into a flat body as deep as its thickness and out again parallel, so the view behind shifts, as a pane of thick glass, an ice block or the surface of water does.
+    enum class Refraction : std::uint8_t {
+        Thin,
+        Sphere,
+        Planar,
+    };
+
     // The metallic share runs from 0 for a dielectric, such as plastic, wood or skin, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. The roughness runs from 0 for a mirror to 1 for a matte surface. The textures follow glTF and the first texture coordinates of the mesh: the base color and emissive textures hold colors and the others hold linear values, the metallic and roughness texture scales the metallic share by its blue channel and the roughness by its green one, the normal texture tilts the normal of the surface in the space of its tangents, by its scale, the occlusion texture darkens the light that comes from every side by its red channel, as much as its strength says, and the emissive texture multiplies the emissive color. The emissive color is sRGB, and the surface gives off that color times its strength in candela per square meter, whatever lights it.
     struct Options {
         Model model = Model::Lit;
@@ -65,9 +72,10 @@ class Material3D final {
         float alphaCutoff = 0.5F;
         DepthWrite depthWrite = DepthWrite::Auto;
 
-        // The light that passes through a lit surface, as glass, water and gems let it, by the transmission of glTF: the share of the light behind the surface that passes, from 0 to 1, which takes the place of the light that the surface scatters, tinted by its base color and bent by its index of refraction, which also sets how much a dielectric reflects, and the thickness in meters, along the scale of its instance, of the volume behind each point that the light crosses, 0 for a thin wall that bends nothing, inside which the light takes the attenuation color after the attenuation distance in meters. A transmissive surface draws after every opaque and masked surface and the sky, which it shows behind it, blurred by its roughness, and draws in the blended queue whatever its alpha mode.
+        // The light that passes through a lit surface, as glass, water and gems let it, by the transmission of glTF: the share of the light behind the surface that passes, from 0 to 1, which takes the place of the light that the surface scatters, tinted by its base color and bent by its index of refraction, which also sets how much a dielectric reflects, the refraction that says the shape of the volume the light crosses, thin by default, and the thickness in meters of that volume, along the scale of its instance, inside which the light takes the attenuation color after the attenuation distance in meters. A thin wall, or a thickness of 0 whatever the refraction, bends and tints nothing, as the thin-walled surfaces of glTF do. A transmissive surface draws after every opaque and masked surface and the sky, which it shows behind it, blurred by its roughness, and draws in the blended queue whatever its alpha mode.
         float transmission = 0.0F;
         float ior = 1.5F;
+        Refraction refraction = Refraction::Thin;
         float thickness = 0.0F;
         math::Color attenuationColor = math::Color::white();
         float attenuationDistance = std::numeric_limits<float>::infinity();
@@ -176,6 +184,20 @@ template <> struct EnumNames<haylen::graphics3d::Material3D::AlphaMode> {
     using Value = haylen::graphics3d::Material3D::AlphaMode;
 
     static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"opaque", Value::Opaque}, {"mask", Value::Mask}, {"hashed", Value::Hashed}, {"blend", Value::Blend}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+template <> struct EnumNames<haylen::graphics3d::Material3D::Refraction> {
+    using Value = haylen::graphics3d::Material3D::Refraction;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"thin", Value::Thin}, {"sphere", Value::Sphere}, {"planar", Value::Planar}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);

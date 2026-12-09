@@ -47,7 +47,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
 | `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
 | `shadows` | The shadows of lights. |
-| `transmission` | Surfaces that let the light behind them through. |
+| `transmission` | Surfaces that let the light behind them through, with the depth of the thin G-buffer that they read. |
 | `vertexColors` | The colors of the vertices of meshes. |
 | `weightedTransparency` | Weighted blended transparency. |
 
@@ -191,16 +191,27 @@ A blended surface that writes its depth, with `depthWrite` of `'always'` or `'pr
 
 ### Transmission and refraction
 
-Glass, water, ice and gems let the light behind them through, bent and tinted, by the transmission of glTF. A lit material with `transmission` above 0 lets that share of the light behind it pass, in place of the light it scatters, tinted by its base color, so a clear glass has a transmission of 1 and a white or tinted base color, and keeps its reflections and highlights on top. Its `ior`, the index of refraction, 1.5 by default for glass, 1.33 for water and 2.4 for diamond, bends the light and also sets how much the surface reflects at a head-on view, 4 percent at 1.5, as it does for every lit material. Its `thickness` in meters, which grows with the scale of its instance, is the depth of the volume behind each point that the light crosses: 0 for a thin wall, such as a window or a bubble, which bends nothing, and the size of the object for a solid one, such as a ball of glass, which turns what lies behind it like a lens. Inside the volume the light takes the `attenuationColor` after `attenuationDistance` meters, so thick parts of a tinted glass look darker than thin ones. Its roughness blurs what shows through it, as frosted glass does.
+Glass, water, ice and gems let the light behind them through, bent and tinted, by the transmission of glTF. A lit material with `transmission` above 0 lets that share of the light behind it pass, in place of the light it scatters, tinted by its base color, so a clear glass has a transmission of 1 and a white or tinted base color, and keeps its reflections and highlights on top. Its `ior`, the index of refraction, 1.5 by default for glass, 1.33 for water and 2.4 for diamond, bends the light and also sets how much the surface reflects at a head-on view, 4 percent at 1.5, as it does for every lit material. Its roughness blurs what shows through it, as frosted glass does.
+
+The `refraction` of the material says the shape of the volume that the light crosses, and its `thickness` in meters, which grows with the scale of its instance, says how deep that volume is:
+
+| Refraction | Shape | What shows through |
+| --- | --- | --- |
+| `'thin'` | A wall with no depth, the default. | What lies behind, straight through, as a window, a bubble or a leaf shows it. The thickness does not matter. |
+| `'sphere'` | A round body as wide as the thickness, touching the surface at each point. | What lies behind, turned over and shrunk like through a lens, as a glass ball, a drop or a marble shows it. The thickness is the width of the object. |
+| `'planar'` | A flat slab as deep as the thickness. | What lies behind, shifted to the side but not turned, as a thick pane, a block of ice or the surface of water shows it. The thickness is the depth of the slab. |
+
+A thickness of 0 makes every refraction thin, as the thin-walled surfaces of glTF are. Inside a sphere or a slab the light takes the `attenuationColor` after `attenuationDistance` meters, so thick parts of a tinted glass look darker than thin ones, while a thin wall keeps the color of the light.
 
 ```lua
 local glass = graphics3d.newMaterial({transmission = 1, ior = 1.5, roughness = 0.05})
-local ice = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.95, b = 1, a = 1}, transmission = 1, ior = 1.31, roughness = 0.3, thickness = 0.4, attenuationColor = {r = 0.6, g = 0.85, b = 1, a = 1}, attenuationDistance = 0.5})
+local marble = graphics3d.newMaterial({transmission = 1, ior = 1.5, roughness = 0, refraction = 'sphere', thickness = 0.03})
+local ice = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.95, b = 1, a = 1}, transmission = 1, ior = 1.31, roughness = 0.3, refraction = 'planar', thickness = 0.4, attenuationColor = {r = 0.6, g = 0.85, b = 1, a = 1}, attenuationDistance = 0.5})
 ```
 
-A view with transmissive surfaces ends its pass after the opaque and masked surfaces and the sky, copies its light into an image with its smaller mip levels, and draws the transmissive surfaces over that copy, from back to front, before the blended ones. So a transmissive surface shows every opaque surface and the sky behind it, but not other transmissive or blended surfaces, which draw after the copy. A transmissive surface draws in the blended queue whatever its alpha mode, writes its depth unless its `depthWrite` or a blended alpha mode says otherwise, casts its shadow as an opaque one does and stays out of the G-buffer of the effects of the screen, so the effects see what lies behind it. Its alpha mode is `'opaque'` or `'blend'`, since light passes through all of it, and an unlit material transmits nothing.
+A view with transmissive surfaces ends its pass after the opaque and masked surfaces and the sky, copies its light into an image with its smaller mip levels, and draws the transmissive surfaces over that copy, from back to front, before the blended ones. So a transmissive surface shows every opaque surface and the sky behind it, but not other transmissive or blended surfaces, which draw after the copy. The view also draws the thin G-buffer, whose depth tells each transmissive pixel how far the scene behind it lies: the light that leaves the volume meets the scene there, and once more where that first guess landed, which places the image behind a sphere or a slab where the rays through it land. Where the light comes from outside the view, or from behind the camera, the surface shows the light of the sky of the ambient and hemisphere lights of the view, which fades in near the edges of the view. Where the volume shrinks what lies behind, as at the rim of a ball, the copy blurs as much as the image shrinks, so it never sparkles. A transmissive surface draws in the blended queue whatever its alpha mode, writes its depth unless its `depthWrite` or a blended alpha mode says otherwise, casts its shadow as an opaque one does and stays out of the G-buffer of the effects of the screen, so the effects see what lies behind it. Its alpha mode is `'opaque'` or `'blend'`, since light passes through all of it, and an unlit material transmits nothing.
 
-Transmissive surfaces draw with programs of their own, which read the copy, the shadows and the light of the screen of the view and every texture of their material, with stand-ins of one texel for what a view lacks, so these programs stay few and only the draws of transmissive surfaces pay for what they read. A device that samples no depth image it draws into, which the shadows that these programs read need, draws transmissive surfaces without the light behind them, and the log says once why.
+Transmissive surfaces draw with programs of their own, which read the copy, the depth of the G-buffer, the shadows and the light of the screen of the view and every texture of their material, with stand-ins of one texel for what a view lacks, so these programs stay few and only the draws of transmissive surfaces pay for what they read. A device that samples no depth image it draws into, which the shadows and the depth that these programs read need, draws transmissive surfaces without the light behind them, and the log says once why.
 
 ### Two-sided transparency
 

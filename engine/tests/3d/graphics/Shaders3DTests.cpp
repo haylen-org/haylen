@@ -117,6 +117,15 @@ TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(""));
 }
 
+TEST_F(Shaders3DTest, KeepsTheGBufferForTheEffectsOfTheScreenOrForTransmission) {
+    const std::vector<std::string_view> gbuffer{"gbuffer", "normal"};
+    EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["transmission"]})")).findMissing(gbuffer), std::nullopt);
+    EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["screenEffects"]})")).findMissing(gbuffer), std::nullopt);
+    EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["shadows"]})")).findMissing(gbuffer), "screenEffects");
+    const std::vector<std::string_view> motion{"gbuffer", "motion"};
+    EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["transmission"]})")).findMissing(motion), "screenEffects");
+}
+
 TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     EXPECT_FALSE(Features3D::readSection(core::Json::object()).isDeclared());
     EXPECT_TRUE(Features3D::readSection(core::Json::object()).has("transmission"));

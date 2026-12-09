@@ -6,7 +6,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "haylen/core/Json.hpp"
 
@@ -20,20 +19,25 @@ class Features3D final {
 
     static constexpr std::array<std::string_view, 8> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"};
 
-    // The feature of an app that each feature of the shaders of 3D needs. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 12> kShaderFeatures{{
-        {"caster", "shadows"},
-        {"color", "vertexColors"},
-        {"gbuffer", "screenEffects"},
-        {"logdepth", "logarithmicDepth"},
-        {"maps", "materialTextures"},
-        {"mask", "alphaMask"},
-        {"motion", "screenEffects"},
-        {"occlusion", "screenEffects"},
-        {"reveal", "weightedTransparency"},
-        {"shadows", "shadows"},
-        {"tangent", "materialTextures"},
-        {"transmission", "transmission"},
+    // A feature of the shaders of 3D with the features of an app that keep it, any one of them, such as the G-buffer, which the effects of the screen and the transmissive surfaces both read. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
+    struct ShaderFeature {
+        std::string_view name;
+        std::array<std::string_view, 2> keptBy{};
+    };
+
+    static constexpr std::array<ShaderFeature, 12> kShaderFeatures{{
+        {"caster", {"shadows"}},
+        {"color", {"vertexColors"}},
+        {"gbuffer", {"screenEffects", "transmission"}},
+        {"logdepth", {"logarithmicDepth"}},
+        {"maps", {"materialTextures"}},
+        {"mask", {"alphaMask"}},
+        {"motion", {"screenEffects"}},
+        {"occlusion", {"screenEffects"}},
+        {"reveal", {"weightedTransparency"}},
+        {"shadows", {"shadows"}},
+        {"tangent", {"materialTextures"}},
+        {"transmission", {"transmission"}},
     }};
 
     // A shader package of 3D, which the folder `haylen-shaders` of a package holds, with the features of an app that the whole package needs, none for a package that every app that draws in 3D carries, such as the trail, whose every variant reads the tangents and the colors of its strip.
@@ -64,10 +68,7 @@ class Features3D final {
         return !declared || kept != 0;
     }
 
-    // The feature of the app that a feature of the shaders of 3D needs, or nothing for one that every app that draws in 3D keeps.
-    [[nodiscard]] static std::optional<std::string_view> getAppFeature(std::string_view shaderFeature) noexcept;
-
-    // The first feature of the app that the features of a variant need and the app lacks, or nothing when the app keeps the variant.
+    // The first feature of the app that the features of a variant need and the app lacks, the first that would keep it where several would, or nothing when the app keeps the variant.
     [[nodiscard]] std::optional<std::string_view> findMissing(std::span<const std::string_view> shaderFeatures) const noexcept;
 
     // The feature of the app that a shader package of 3D needs and the app lacks, or nothing when the app carries the package. Throws `std::invalid_argument` for a name that is no package of 3D.
@@ -78,6 +79,7 @@ class Features3D final {
 
   private:
     [[nodiscard]] static std::optional<std::size_t> find(std::string_view feature) noexcept;
+    [[nodiscard]] bool keeps(const ShaderFeature& feature) const noexcept;
 
     bool declared = false;
     std::uint32_t kept = 0;

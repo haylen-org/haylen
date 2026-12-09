@@ -23,6 +23,26 @@ vec2 haylen_pixel_from_top() {
 }
 #endif
 
+#if defined(HAYLEN_SOFT) || defined(HAYLEN_TRANSMISSION)
+// The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface reads through a sampler of its own and a transmissive surface through the sampler of the occlusion image.
+@sample_type haylen_view_depth depth
+layout(binding=14) uniform texture2D haylen_view_depth;
+
+// 1 over the distance along the camera of a depth of the depth image of the view, through its logarithm for a view of logarithmic depth and otherwise through the four numbers of the draw block, `(z * depth + w) / (x * depth + y)`, so the far plane of a projection without one gives 0, where nothing lies.
+float haylen_scene_inverse_distance(float depth, vec4 numbers) {
+#ifdef HAYLEN_LOG_DEPTH
+    float spread = haylen_log_depth_numbers.z > 0.5 ? 1.0 - depth : depth;
+    return haylen_log_depth_numbers.x * exp2(-spread / haylen_log_depth_numbers.y);
+#else
+    return (numbers.z * depth + numbers.w) / (numbers.x * depth + numbers.y);
+#endif
+}
+#endif
+#ifdef HAYLEN_SOFT
+@sampler_type haylen_view_depth_sampler nonfiltering
+layout(binding=11) uniform sampler haylen_view_depth_sampler;
+#endif
+
 #ifdef HAYLEN_LIT
 // The clusters of the lights with a position: a texel of four bytes for each cluster, the first of its lights in the list in the first three and their count in the fourth, and the list of their places in the lights block, one byte each.
 layout(binding=6) uniform texture2D haylen_cluster_table;
@@ -378,6 +398,16 @@ int haylen_find_cluster(float depth) {
     return (slice * 9 + row) * 16 + column;
 }
 
+// The color of an ambient or hemisphere light, which acts as a sky around the surface, seen when looking along a direction: the color of an ambient light from every side, and the color of the side of the sky of a hemisphere light that the direction points to, blended across the horizon.
+vec3 haylen_sky_color(int index, vec3 facing) {
+    vec4 direction = haylen_light_directions[index];
+    vec3 color = haylen_light_colors[index].rgb;
+    if (int(direction.w + 0.5) == 3) {
+        return color;
+    }
+    return mix(haylen_light_extras[index].rgb, color, 0.5 - 0.5 * dot(facing, direction.xyz));
+}
+
 // The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection.
 vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base, float metallic, float roughness, float occlusion, float transmission, float ior) {
     // A dielectric reflects at a head-on view the share that its index of refraction gives, 0.04 for the default of 1.5, and the light that passes through a transmissive surface takes the place of the light it scatters.
@@ -415,13 +445,9 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
             lit *= haylen_contact_share(index);
 #endif
             direct += haylen_reflect_light(n, v, -direction.xyz, diffuse_color, f0, alpha) * (color * lit);
-        } else if (type == 3) {
-            ambient += color;
-            sky += color;
         } else {
-            vec3 ground = haylen_light_extras[index].rgb;
-            ambient += mix(ground, color, 0.5 - 0.5 * dot(n, direction.xyz));
-            sky += mix(ground, color, 0.5 - 0.5 * dot(reflected, direction.xyz));
+            ambient += haylen_sky_color(index, n);
+            sky += haylen_sky_color(index, reflected);
         }
     }
 
@@ -468,25 +494,108 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #endif
 
 #ifdef HAYLEN_TRANSMISSION
-// The light behind a transmissive surface that passes through it: the ray of the view bends into the surface by the index of refraction and leaves the volume behind it after its thickness, where the copy of the light of the view shows what lies there, blurred by the roughness as the index of refraction spreads it, tinted by the base color, by the attenuation color over the distance the light crossed, and by the share that the surface does not reflect.
-vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float transmission, float ior, float thickness, vec3 attenuation_color, float attenuation) {
-    vec3 ray = refract(-v, n, 1.0 / ior) * thickness;
-    vec4 clip = haylen_transmission_view_projection * vec4(p + ray, 1.0);
+// The share of the half size of the view, from its edges inward, over which the light behind a transmissive surface turns from the copy of the light of the view to the light of the sky, so what bends out of the view never ends at a hard line.
+const float kHaylenTransmissionEdge = 0.1;
+
+// The light of the sky that comes from a direction, the radiance E / pi of the ambient and hemisphere lights of the view, which shows behind a transmissive surface where its light comes from outside the view.
+vec3 haylen_sky_light(vec3 direction) {
+    vec3 sky = vec3(0.0);
+    int count = int(haylen_light_counts.x + 0.5);
+    for (int index = 0; index < 128; ++index) {
+        if (index >= count) {
+            break;
+        }
+
+        if (int(haylen_light_directions[index].w + 0.5) != 0) {
+            sky += haylen_sky_color(index, direction);
+        }
+    }
+    return sky / kHaylenPi;
+}
+
+// Where the light that leaves the volume of a transmissive surface meets the scene, as a point, or as a direction with a w of 0: on the plane that faces the camera at the distance whose reciprocal the scene gives, inside the volume where the scene lies closer than the point where the light leaves, as the floor of a pool does, and along the light where nothing lies or the light runs away from the plane. The distance that the light crossed inside the volume comes back in `crossed`.
+vec4 haylen_transmission_hit(vec3 p, vec3 inside, float chord, vec3 exit_point, vec3 leaving, float scene_inverse, out float crossed) {
+    float exit_depth = dot(haylen_depth_row, vec4(exit_point, 1.0));
+    if (exit_depth * scene_inverse > 1.0) {
+        float entry_depth = dot(haylen_depth_row, vec4(p, 1.0));
+        float inside_along = max(dot(haylen_depth_row.xyz, inside), 1e-4);
+        crossed = clamp((1.0 - entry_depth * scene_inverse) / (inside_along * scene_inverse), 0.0, chord);
+        return vec4(p + inside * crossed, 1.0);
+    }
+
+    crossed = chord;
+    float along = dot(haylen_depth_row.xyz, leaving) * scene_inverse;
+    if (along <= 0.0) {
+        return vec4(leaving, 0.0);
+    }
+    return vec4(exit_point * along + leaving * (1.0 - exit_depth * scene_inverse), along);
+}
+
+// The point of the copy of the light of the view, from 0 to 1, where a point or a direction of the world shows, with the share of the copy it takes in its third number: 1 inside the view, fading to 0 at its edges and behind the camera.
+vec3 haylen_transmission_place(vec4 hit) {
+    vec4 clip = haylen_transmission_view_projection * hit;
     vec2 device = clip.xy / max(clip.w, 1e-6);
     if (haylen_transmission_pixels.z < 0.5) {
         device.y = -device.y;
     }
-    float spread = roughness * clamp(ior * 2.0 - 2.0, 0.0, 1.0);
-    float level = log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * spread;
-    vec3 behind = textureLod(sampler2D(haylen_view_copy, haylen_view_copy_sampler), device * 0.5 + 0.5, min(level, haylen_transmission_pixels.w - 1.0)).rgb;
-    if (haylen_light_counts.z > 0.5) {
-        behind = haylen_expand_light(behind);
+    float inside_view = clamp((1.0 - max(abs(device.x), abs(device.y))) / kHaylenTransmissionEdge, 0.0, 1.0);
+    return vec3(device * 0.5 + 0.5, clip.w > 0.0 ? inside_view : 0.0);
+}
+
+// 1 over the distance of the opaque scene at a point of the view, from 0 to 1, blended between the four pixels of the depth of the G-buffer around it. On a flat surface 1 over the distance changes linearly across the screen, so the blend follows a floor or a wall seen at any angle without steps.
+float haylen_transmission_scene(vec2 place, vec4 depth_numbers) {
+    vec2 texel = place * haylen_transmission_pixels.xy - 0.5;
+    vec2 corner = floor(texel);
+    vec2 weight = texel - corner;
+    ivec2 last = ivec2(haylen_transmission_pixels.xy) - 1;
+    ivec2 first = clamp(ivec2(corner), ivec2(0), last);
+    ivec2 second = clamp(ivec2(corner) + 1, ivec2(0), last);
+    float top_left = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_occlusion_sampler), first, 0).r, depth_numbers);
+    float top_right = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_occlusion_sampler), ivec2(second.x, first.y), 0).r, depth_numbers);
+    float bottom_left = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_occlusion_sampler), ivec2(first.x, second.y), 0).r, depth_numbers);
+    float bottom_right = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_occlusion_sampler), second, 0).r, depth_numbers);
+    return mix(mix(top_left, top_right, weight.x), mix(bottom_left, bottom_right, weight.x), weight.y);
+}
+
+// The light behind a transmissive surface that passes through it. The ray of the view bends into the surface by the index of refraction and crosses the volume that the refraction describes, as thick as the thickness: a thin wall lets it through as it came, a sphere tangent to the surface at the point bends it out again where it leaves, as far from the center as it came in, so it never reflects inside, and a slab lets it out parallel to how it came in. The light that leaves meets the scene on the plane of the opaque surface behind the pixel, which the depth of the G-buffer holds, and once more on the plane of the surface it reached there, and the copy of the light of the view shows what lies at that point, or the light of the sky where the point lies outside the view. The copy blurs by the roughness of the material as the index of refraction spreads it, and by how far the first guess moves across the pixel, so a view that the volume shrinks never sparkles. The light takes the base color, the attenuation color over the distance it crossed, and the share that the surface does not reflect.
+vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, float roughness, float transmission, float ior, int refraction, float thickness, vec3 attenuation_color, float attenuation, vec4 depth_numbers) {
+    vec3 inside = refract(-v, n, 1.0 / ior);
+    float entering = max(-dot(n, inside), 1e-4);
+    float chord = 0.0;
+    vec3 leaving = -v;
+    if (thickness > 0.0 && refraction == kHaylenRefractionSphere) {
+        // Where the rounding of a grazing ray would leave no light, the light leaves along the sphere, the limit of the exact ray.
+        chord = thickness * entering;
+        vec3 exit_normal = normalize(inside * chord + n * (thickness * 0.5));
+        float cosine = dot(inside, exit_normal);
+        float k = max(1.0 - ior * ior * (1.0 - cosine * cosine), 0.0);
+        leaving = normalize(ior * inside + (sqrt(k) - ior * cosine) * exit_normal);
+    } else if (thickness > 0.0 && refraction == kHaylenRefractionPlanar) {
+        chord = thickness / entering;
     }
-    vec3 crossed = attenuation > 0.0 ? pow(attenuation_color, vec3(length(ray) * attenuation)) : vec3(1.0);
+    vec3 exit_point = p + inside * chord;
+
+    float crossed = 0.0;
+    float scene = haylen_scene_inverse_distance(texelFetch(sampler2D(haylen_view_depth, haylen_view_occlusion_sampler), ivec2(gl_FragCoord.xy), 0).r, depth_numbers);
+    vec3 guess = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, scene, crossed));
+    float reached_scene = haylen_transmission_scene(guess.xy, depth_numbers);
+    vec3 place = haylen_transmission_place(haylen_transmission_hit(p, inside, chord, exit_point, leaving, reached_scene, crossed));
+
+    vec2 guess_texels = guess.xy * haylen_transmission_pixels.xy;
+    float footprint = max(length(dFdx(guess_texels)), length(dFdy(guess_texels)));
+    float spread = roughness * clamp(ior * 2.0 - 2.0, 0.0, 1.0);
+    float level = max(log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * spread, log2(max(footprint, 1.0)));
+    vec3 copied = textureLod(sampler2D(haylen_view_copy, haylen_view_copy_sampler), place.xy, min(level, haylen_transmission_pixels.w - 1.0)).rgb;
+    if (haylen_light_counts.z > 0.5) {
+        copied = haylen_expand_light(copied);
+    }
+    vec3 behind = mix(haylen_sky_light(leaving), copied / haylen_eye.w, place.z);
+
+    vec3 tint = attenuation > 0.0 ? pow(attenuation_color, vec3(crossed * attenuation)) : vec3(1.0);
     float reflectance = (ior - 1.0) / (ior + 1.0);
     float f0 = reflectance * reflectance;
     float fresnel = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-    return behind / haylen_eye.w * base * crossed * (transmission * (1.0 - metallic) * (1.0 - fresnel));
+    return behind * base * tint * (transmission * (1.0 - metallic) * (1.0 - fresnel));
 }
 #endif
 @end

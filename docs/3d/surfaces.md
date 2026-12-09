@@ -102,6 +102,7 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `occlusion` | `float` | `1` | The share of the light from every side that reaches the point. |
 | `emission` | `vec3` | black | The light the point gives off in linear light. |
 | `transmission`, `ior`, `thickness` | `float` | `0`, `1.5`, `0` | The light that passes through, as the options of a material describe it. Only the transmissive pass draws it, so the other passes light the surface as if its share were 0. |
+| `refraction` | `int` | `kHaylenRefractionThin` | The volume that the light crosses, `kHaylenRefractionThin`, `kHaylenRefractionSphere` or `kHaylenRefractionPlanar`, as the `refraction` of a material describes it. A surface shader sets it itself, since the options of its material keep only the model, the alpha and the faces. |
 | `attenuation_color`, `attenuation` | `vec3`, `float` | white, `0` | The color that light takes inside the volume, and 1 over the meters after which it takes it, 0 for light that keeps its color. |
 | `additive` | `float` | `0` | The share of the light of a blended surface that adds to what lies behind it instead of covering it, as fire and sparks do. |
 
