@@ -89,7 +89,7 @@ function Test:frame(options)
             },
         },
         ui.row{grow = 1, gap = 16, children = middle},
-        ui.label{id = 'status', text = '', visible = false, color = 'accentText'},
+        ui.label{id = 'status', text = '', color = 'accentText', wrap = false, minScale = 0.5, minHeight = ui.themeFont('body').lineHeight},
         self:footer(options.hint, stage and options.controls ~= nil),
     }
     self.gui = ui.mount(ui.column{id = 'frame', padding = 24, gap = 12, onCancel = function() self:cancel() end, children = children}, {owner = self})
@@ -267,7 +267,7 @@ function Test:toStage(x, y)
     return self.camera:screenToWorld(x, y)
 end
 
--- Shows a line of live values a few times per second, so the numbers stay readable, and always the last line given, which shows once the interval passes. After a change of a control, by the player or through `set`, the line shows at once, so it never disagrees with the control beside it. An empty line hides the status. The optional `value` travels with its line and becomes `statusValue` once the line shows, so plates drawn on the stage read the numbers of the line that shows.
+-- Shows a line of live values a few times per second, so the numbers stay readable, and always the last line given, which shows once the interval passes. After a change of a control, by the player or through `set`, the line shows at once, so it never disagrees with the control beside it. An empty line leaves the row of the status empty. The optional `value` travels with its line and becomes `statusValue` once the line shows, so plates drawn on the stage read the numbers of the line that shows.
 function Test:status(text, value)
     self.pendingStatus, self.pendingValue = text, value
     if self.statusTime >= Test.statusInterval then
@@ -285,7 +285,7 @@ function Test:showStatus()
     end
 end
 
--- Sets properties of a node of the frame. A text given to the status shows the line, and an empty one hides it.
+-- Sets properties of a node of the frame. A text given to the status shows the line, and an empty one leaves its row empty, which keeps its room so the play area never moves.
 function Test:set(id, properties)
     Test.setNode(self, id, properties)
 end
@@ -294,7 +294,6 @@ end
 function Test.setNode(test, id, properties)
     if id == 'status' and properties.text then
         test.statusText = properties.text
-        properties.visible = properties.text ~= ''
     elseif id ~= 'status' then
         Test.statusDue(test)
     end
