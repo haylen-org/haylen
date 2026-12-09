@@ -22,8 +22,8 @@ layout(binding=3) uniform haylen_surface_lights {
 const float kHaylenMomentsExponent = 5.54;
 #endif
 
-#if defined(HAYLEN_SOFT) || defined(HAYLEN_TRANSMISSION)
-// The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface reads through a sampler of its own and a transmissive surface through the sampler of single texels.
+#if defined(HAYLEN_SOFT) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_OUTLINE)
+// The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface and the mask of outlines read through a sampler of their own and a transmissive surface through the sampler of single texels.
 @sample_type haylen_view_depth depth
 layout(binding=14) uniform texture2D haylen_view_depth;
 
@@ -37,7 +37,7 @@ float haylen_scene_inverse_distance(float depth, vec4 numbers) {
 #endif
 }
 #endif
-#ifdef HAYLEN_SOFT
+#if defined(HAYLEN_SOFT) || defined(HAYLEN_OUTLINE)
 @sampler_type haylen_view_depth_sampler nonfiltering
 layout(binding=11) uniform sampler haylen_view_depth_sampler;
 #endif

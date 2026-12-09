@@ -185,13 +185,20 @@ scene.push({
         if input.mousePressed('left') then
             local x, y = input.mousePosition()
             local hit = world:raycast(camera:ray(x, y), {layers = 1})
+            if selected then
+                selected.outline = nil
+            end
+
             selected = hit and hit.instance
+            if selected then
+                selected.outline = {color = {r = 1, g = 0.8, b = 0.2, a = 1}, width = 3}
+            end
         end
     end,
 })
 ```
 
-The [spatial guide](spatial.md#exact-ray-casts-against-meshes) explains the tree of triangles that a ray walks, and the physics casts rays against bodies, which are shapes of their own and not the meshes that draw.
+The selected instance shows by its [outline](rendering.md#outlines), a line of a constant width around its silhouette. The [spatial guide](spatial.md#exact-ray-casts-against-meshes) explains the tree of triangles that a ray walks, and the physics casts rays against bodies, which are shapes of their own and not the meshes that draw.
 
 ## Draw distances and levels of detail
 

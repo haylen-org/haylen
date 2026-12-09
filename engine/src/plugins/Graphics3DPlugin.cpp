@@ -9,6 +9,7 @@
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/Window.hpp"
 
 namespace haylen::plugins {
 
@@ -38,10 +39,11 @@ void Graphics3DPlugin::stop(core::Engine& engine) {
     shaders.reset();
 }
 
-// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, and the effects of the lens follow the motion that the person asked the system for.
+// The exposure adapts in the real time of the frame, so a paused or slowed game still lets an eye adapt, the effects of the lens follow the motion that the person asked the system for, and outlines take the density of the window.
 void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer->setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     renderer->setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
+    renderer->setPixelsPerPoint(engine.getWindow().getDpiScale());
 }
 
 // A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
