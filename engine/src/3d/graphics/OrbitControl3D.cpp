@@ -10,6 +10,7 @@ OrbitControl3D::OrbitControl3D(const Options& value) : options(value) {
     if (!value.target.isFinite()) {
         throw std::invalid_argument("The target of an orbit control must be finite.");
     }
+    checkTargetBounds(value.targetBounds);
     if (!(std::isfinite(value.minDistance) && value.minDistance > 0.0F && std::isfinite(value.maxDistance) && value.maxDistance >= value.minDistance)) {
         throw std::invalid_argument("The distances of an orbit control must be finite numbers above 0, with the least at most the most.");
     }
@@ -25,7 +26,7 @@ OrbitControl3D::OrbitControl3D(const Options& value) : options(value) {
     checkAmount(value.smoothing, "smoothing");
     checkAmount(value.inertia, "inertia");
 
-    goalTarget = target = value.target;
+    goalTarget = target = keepInBounds(value.target);
     setDistance(value.distance);
     distance = goalDistance;
 }
@@ -34,7 +35,28 @@ void OrbitControl3D::setTarget(math::Vec3 value) {
     if (!value.isFinite()) {
         throw std::invalid_argument("The target of an orbit control must be finite.");
     }
-    goalTarget = value;
+    goalTarget = keepInBounds(value);
+}
+
+void OrbitControl3D::setTargetBounds(const std::optional<math::Box>& value) {
+    checkTargetBounds(value);
+    options.targetBounds = value;
+    goalTarget = keepInBounds(goalTarget);
+}
+
+void OrbitControl3D::checkTargetBounds(const std::optional<math::Box>& value) {
+    if (value && !(value->min.isFinite() && value->max.isFinite() && !value->isEmpty())) {
+        throw std::invalid_argument("The target bounds of an orbit control must be a box whose corners are finite, with its least corner at most its most along each axis.");
+    }
+}
+
+math::Vec3 OrbitControl3D::keepInBounds(math::Vec3 point) const noexcept {
+    if (!options.targetBounds) {
+        return point;
+    }
+
+    const math::Box& bounds = *options.targetBounds;
+    return {std::clamp(point.x, bounds.min.x, bounds.max.x), std::clamp(point.y, bounds.min.y, bounds.max.y), std::clamp(point.z, bounds.min.z, bounds.max.z)};
 }
 
 void OrbitControl3D::setDistance(float value) {
@@ -99,6 +121,7 @@ void OrbitControl3D::update(Camera3D& camera, const Input& input, float deltaTim
     const float reach = goalDistance * speed;
     goalTarget = goalTarget + (right * -pan.x + (map ? back * -pan.y : up * pan.y)) * (options.panSpeed * reach);
     goalTarget = goalTarget + (right * input.move.x + up * input.move.y + back * input.move.z) * (options.moveSpeed * reach * deltaTime);
+    goalTarget = keepInBounds(goalTarget);
 
     const float blend = getBlend(options.smoothing, deltaTime);
     target = math::Vec3::lerp(target, goalTarget, blend);

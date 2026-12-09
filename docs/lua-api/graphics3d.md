@@ -350,6 +350,7 @@ A control that moves its camera at each [`control:update`](#controlupdatedt-inpu
 | `camera` | `Camera3D` | The camera it moves, which it keeps alive. |
 | `target` | `Vec3` or `nil` | The point that an orbit control turns around, that a follow control follows and that a rail control follows and looks at, or `nil` for a rail control without one. An orbit control eases toward a new target. A fly control raises `A fly control has no "target". Use an orbit, follow or rail control to look at a point.` |
 | `follow` | table, userdata or `nil` | An object with a `worldPosition`, such as a [node](nodes3d.md), whose position becomes the target at each update, or `nil` to follow nothing. Setting it on a fly control raises `A fly control follows nothing. Use an orbit, follow or rail control to follow an object.` |
+| `targetBounds` | `Box` or `nil` | The box that the target of an orbit control never leaves, or `nil` for a target that goes anywhere. New bounds take the target inside at once. Another control raises `Only orbit controls have "targetBounds".` |
 | `distance` | number | The meters from the target of an orbit control, which it eases toward within its limits, or the meters along the rail of a rail control, which a closed rail wraps and an open rail keeps within its ends. Another control raises `Only orbit and rail controls have a "distance". A follow control has "armLength".` |
 | `armLength` | number | The length that the arm of a follow control reached in the last update, shorter than its distance while its probe hits something. Another control raises `Only follow controls have an "armLength".` |
 | `speed` | number | The meters per second of a fly control, which the zoom raises and lowers. Another control raises `Only fly controls have a "speed".` |
@@ -404,6 +405,7 @@ Returns a [`CameraControl3D`](#cameracontrol3d) that turns the `Camera3D` around
 | --- | --- | --- | --- |
 | `mode` | string | `'orbit'` | `'orbit'` keeps the camera upright between its pitch limits, `'arcball'` turns it freely around the target, `'trackball'` turns it freely and keeps turning after a flick until its inertia runs out, and `'map'` drags the target over the ground with a drag and turns with the pan. |
 | `target` | `Vec3` | `(0, 0, 0)` | The point the camera turns around, in meters. |
+| `targetBounds` | `Box` or `nil` | `nil` | The box that the target never leaves, such as the stage of a scene that a pan must not lose. A target set, panned, moved or followed outside it stays at its nearest point inside. |
 | `follow` | table, userdata or `nil` | `nil` | An object with a `worldPosition` whose position becomes the target at each update. |
 | `distance` | number | the distance of the camera | The meters from the target that the control eases the camera to. Without it, the control keeps the distance of the camera from the target. |
 | `minDistance` | number | `0.1` | The least distance in meters. |
@@ -421,6 +423,7 @@ Returns a [`CameraControl3D`](#cameracontrol3d) that turns the `Camera3D` around
 These raise their sentences:
 
 - `The target of an orbit control must be finite.`
+- `The target bounds of an orbit control must be a box whose corners are finite, with its least corner at most its most along each axis.`
 - `The distances of an orbit control must be finite numbers above 0, with the least at most the most.`
 - `The pitch limits of an orbit control must lie within a right angle up and down, with the least at most the most.`
 - `The <name> of a camera control must be a finite number of 0 or more.`, for the speeds, the `fastFactor`, the `smoothing` and the `inertia`.

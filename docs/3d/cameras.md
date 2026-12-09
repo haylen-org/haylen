@@ -265,7 +265,7 @@ The function `graphics3d.newOrbitControl` turns the camera around a target at a 
 - `'arcball'` turns the camera freely around the target, upside down too, as a tool that inspects a part from every side does.
 - `'trackball'` turns freely as well and keeps spinning after a flick until its `inertia` runs out.
 
-The camera eases toward where the input sends it over `smoothing` seconds, so a jump of the target glides instead of cutting. A zoom never takes the distance past `minDistance` and `maxDistance`. Setting `target` and `distance` moves the goal, and `graphics3d.framingDistance` gives the distance at which a camera sees all of a sphere, so a tap on an object frames it.
+The camera eases toward where the input sends it over `smoothing` seconds, so a jump of the target glides instead of cutting. A zoom never takes the distance past `minDistance` and `maxDistance`, and `targetBounds` keeps the target inside a box, so a pan never loses the scene. Setting `target` and `distance` moves the goal, and `graphics3d.framingDistance` gives the distance at which a camera sees all of a sphere, so a tap on an object frames it.
 
 ```lua
 local m = require('haylen.math')

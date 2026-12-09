@@ -55,7 +55,7 @@ class CameraControl3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 4> kReadFields{"gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
-    static constexpr std::array<std::string_view, 19> kOrbitFields{"mode", "target", "follow", "distance", "minDistance", "maxDistance", "minPitch", "maxPitch", "rotateSpeed", "panSpeed", "moveSpeed", "zoomSpeed", "fastFactor", "smoothing", "inertia", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
+    static constexpr std::array<std::string_view, 20> kOrbitFields{"mode", "target", "targetBounds", "follow", "distance", "minDistance", "maxDistance", "minPitch", "maxPitch", "rotateSpeed", "panSpeed", "moveSpeed", "zoomSpeed", "fastFactor", "smoothing", "inertia", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
     static constexpr std::array<std::string_view, 12> kFlyFields{"mode", "speed", "fastFactor", "rotateSpeed", "minPitch", "maxPitch", "zoomSpeed", "smoothing", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
     static constexpr std::array<std::string_view, 19> kFollowFields{"target", "follow", "pivot", "distance", "minDistance", "maxDistance", "minPitch", "maxPitch", "rotateSpeed", "zoomSpeed", "margin", "followSmoothing", "turnSmoothing", "armSmoothing", "probe", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
     static constexpr std::array<std::string_view, 9> kRailFields{"distance", "speed", "target", "follow", "smoothing", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
@@ -79,6 +79,8 @@ class CameraControl3DBinding final {
     static void assignTarget(lua_State* L, Control3D& control, int value);
     static int getFollow(lua_State* L);
     static int setFollow(lua_State* L);
+    static int getTargetBounds(lua_State* L);
+    static int setTargetBounds(lua_State* L);
     static int getDistance(lua_State* L);
     static int setDistance(lua_State* L);
     static int getArmLength(lua_State* L);

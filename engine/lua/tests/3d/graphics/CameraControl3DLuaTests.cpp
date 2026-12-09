@@ -60,4 +60,11 @@ TEST_F(CameraControl3DLuaTest, RailShakeAndTransitionMoveTheCamera) {
     EXPECT_EQ(lua("return string.format('%.2f', graphics3d.framingDistance(camera, m.sphere(m.vec3(0, 0, 0), 1), 1, 0))"), "2.00");
 }
 
+TEST_F(CameraControl3DLuaTest, OrbitKeepsItsTargetInsideTheBoxOfItsTargetBounds) {
+    fixture.runLua("orbit = graphics3d.newOrbitControl(camera, {targetBounds = m.box({-1, 0, -1}, {1, 2, 1}), smoothing = 0}) orbit.target = m.vec3(4, 5, 0)");
+    EXPECT_EQ(lua("return string.format('%.1f %.1f %.1f %.1f', orbit.target.x, orbit.target.y, orbit.targetBounds.max.x, orbit.targetBounds.min.y)"), "1.0 2.0 1.0 0.0");
+    EXPECT_EQ(lua("orbit.targetBounds = nil orbit.target = m.vec3(4, 5, 0) return string.format('%.1f %s', orbit.target.x, tostring(orbit.targetBounds))"), "4.0 nil");
+    EXPECT_EQ(lua("local ok, message = pcall(function() graphics3d.newFlyControl(camera).targetBounds = m.box({0, 0, 0}, {1, 1, 1}) end) return message:match('Only.*')"), "Only orbit controls have \"targetBounds\".");
+}
+
 } // namespace haylen::lua::graphics3d

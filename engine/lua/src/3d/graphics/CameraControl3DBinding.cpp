@@ -79,6 +79,7 @@ int CameraControl3DBinding::createOrbit(lua_State* L) {
     if (takeOptions(L, 2, kOrbitFields)) {
         lua::Table::readField(L, 2, "mode", options.mode);
         lua::Table::readField(L, 2, "target", options.target);
+        lua::Table::readField(L, 2, "targetBounds", options.targetBounds);
         lua::Table::readField(L, 2, "distance", options.distance);
         lua::Table::readField(L, 2, "minDistance", options.minDistance);
         lua::Table::readField(L, 2, "maxDistance", options.maxDistance);
@@ -303,6 +304,27 @@ int CameraControl3DBinding::setFollow(lua_State* L) {
     return 0;
 }
 
+int CameraControl3DBinding::getTargetBounds(lua_State* L) {
+    const Control3D& control = check(L);
+    if (control.kind != Kind::Orbit) {
+        return luaL_error(L, "Only orbit controls have \"targetBounds\".");
+    }
+
+    lua::Stack::push(L, static_cast<const OrbitControl3D&>(*control.control).getTargetBounds());
+    return 1;
+}
+
+// Keeps the target of an orbit control inside a box, or lets it go anywhere with nil.
+int CameraControl3DBinding::setTargetBounds(lua_State* L) {
+    Control3D& control = check(L);
+    if (control.kind != Kind::Orbit) {
+        return luaL_error(L, "Only orbit controls have \"targetBounds\".");
+    }
+
+    static_cast<OrbitControl3D&>(*control.control).setTargetBounds(lua::Stack::read<std::optional<haylen::math::Box>>(L, 3));
+    return 0;
+}
+
 int CameraControl3DBinding::getDistance(lua_State* L) {
     const Control3D& control = check(L);
     if (control.kind == Kind::Orbit) {
@@ -431,7 +453,7 @@ int CameraControl3DBinding::framingDistance(lua_State* L) {
 }
 
 void CameraControl3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).install();
+    lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("targetBounds", &lua::Binding::native<&getTargetBounds>, &lua::Binding::native<&setTargetBounds>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).install();
     lua::ClassBuilder<CameraShake3D>(L).property("trauma", &lua::Binding::native<&getTrauma>, &lua::Binding::native<&setTrauma>).function("addTrauma", &lua::Binding::native<&addTrauma>).function("apply", &lua::Binding::native<&applyShake>).install();
     lua::ClassBuilder<CameraTransition3D>(L).property("finished", &lua::Binding::native<&getFinished>).property("progress", &lua::Binding::native<&getProgress>).function("apply", &lua::Binding::native<&applyTransition>).install();
 }
