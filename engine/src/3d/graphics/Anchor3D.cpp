@@ -19,6 +19,10 @@ void Anchor3D::Options::check() const {
         throw std::invalid_argument("The offset and the pivot of a 3D anchor must be finite.");
     }
 
+    if (leader && !(std::isfinite(leader->width) && leader->width > 0.0F)) {
+        throw std::invalid_argument("The width of the leader of a 3D anchor must be a finite number above 0.");
+    }
+
     if (!(std::isfinite(scaleDistance) && scaleDistance >= 0.0F)) {
         throw std::invalid_argument("The scale distance of a 3D anchor must be a finite number of meters of at least 0.");
     }
@@ -111,6 +115,10 @@ ui::GuiAnchor::Spot Anchor3D::locate(const Frame& frame) {
         spot.point = area.getCenter() + direction * ((area.width + area.height) * 4.0F);
     }
 
+    if (inFront && options.leader) {
+        spot.leader = getLeader(*point - options.offset, frame);
+    }
+
     if (options.scaleDistance > 0.0F) {
         spot.scale = std::clamp(options.scaleDistance / std::max(spot.distance, 1e-3F), options.minScale, options.maxScale);
     }
@@ -122,6 +130,16 @@ ui::GuiAnchor::Spot Anchor3D::locate(const Frame& frame) {
     spot.opacity = *opacity;
     spot.moving = std::fabs(*opacity - goal) > 1e-3F;
     return spot;
+}
+
+std::optional<ui::GuiAnchor::Leader> Anchor3D::getLeader(math::Vec3 point, const Frame& frame) const {
+    const math::Vec3 local = camera.getViewMatrix().apply(point);
+    const math::Vec3 projected = camera.project(point, frame.display);
+    if (!(-local.z > 0.0F && projected.isFinite())) {
+        return std::nullopt;
+    }
+
+    return Leader{.point = {projected.x, projected.y}, .color = options.leader->color, .width = options.leader->width};
 }
 
 float Anchor3D::getOccludedOpacity() const noexcept {

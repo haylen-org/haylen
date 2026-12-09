@@ -13,6 +13,7 @@
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
@@ -31,9 +32,16 @@ class Anchor3D final : public ui::GuiAnchor {
         Fade,
     };
 
-    // The offset in meters in the world from the target to the point, the occlusion, whether the GUI keeps to the edge of the view of the camera within the safe area and shows an arrow there, the pivot of the GUI as a share of its size from its top-left corner, the distance in meters at which the GUI keeps its size, 0 for a GUI that never scales, and the limits of that scale, the seconds that the opacity takes to follow the occlusion, and the radius in pixels of the points around the anchor that the occlusion measures.
+    // The line from the GUI down to its target, such as a label lifted above a part by the offset, in its color or the text color of the theme without one, and its width in UI units.
+    struct LeaderStyle {
+        std::optional<math::Color> color{};
+        float width = 1.5F;
+    };
+
+    // The offset in meters in the world from the target to the point, the leader that joins the GUI to its target, or none, the occlusion, whether the GUI keeps to the edge of the view of the camera within the safe area and shows an arrow there, the pivot of the GUI as a share of its size from its top-left corner, the distance in meters at which the GUI keeps its size, 0 for a GUI that never scales, and the limits of that scale, the seconds that the opacity takes to follow the occlusion, and the radius in pixels of the points around the anchor that the occlusion measures.
     struct Options {
         math::Vec3 offset{};
+        std::optional<LeaderStyle> leader{};
         Occlusion occlusion = Occlusion::None;
         bool clampToScreen = false;
         bool arrow = true;
@@ -44,7 +52,7 @@ class Anchor3D final : public ui::GuiAnchor {
         float fadeTime = 0.15F;
         float occlusionRadius = 4.0F;
 
-        // Throws `std::invalid_argument` for an offset or a pivot that is not finite, a scale distance that is not a finite number of 0 or more, scales that are not finite numbers above 0 in order, or a fade time or an occlusion radius that is not a finite number of 0 or more.
+        // Throws `std::invalid_argument` for an offset or a pivot that is not finite, a leader whose width is not a finite number above 0, a scale distance that is not a finite number of 0 or more, scales that are not finite numbers above 0 in order, or a fade time or an occlusion radius that is not a finite number of 0 or more.
         void check() const;
     };
 
@@ -84,6 +92,9 @@ class Anchor3D final : public ui::GuiAnchor {
     void setVisibility(float value);
 
   private:
+    // The leader of the frame, from the target as the camera projects it onto the display, while the target lies in front of the camera.
+    [[nodiscard]] std::optional<Leader> getLeader(math::Vec3 point, const Frame& frame) const;
+
     // The opacity that the occlusion asks for while the point lies in front of the camera and inside the view.
     [[nodiscard]] float getOccludedOpacity() const noexcept;
 

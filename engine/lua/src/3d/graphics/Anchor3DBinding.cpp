@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <memory>
+#include <optional>
 #include <variant>
 
 #include "3d/graphics/Camera3DBinding.hpp"
@@ -44,6 +45,23 @@ Anchor3D::Target Anchor3DBinding::readTarget(lua_State* L, int index) {
     return lua::Stack::read<haylen::math::Vec3>(L, index);
 }
 
+std::optional<Anchor3D::LeaderStyle> Anchor3DBinding::readLeader(lua_State* L, int index) {
+    if (lua_isnoneornil(L, index) || (lua_isboolean(L, index) && lua_toboolean(L, index) == 0)) {
+        return std::nullopt;
+    }
+
+    Anchor3D::LeaderStyle leader;
+    if (lua_isboolean(L, index)) {
+        return leader;
+    }
+
+    lua::Table::requireType(L, "leader", LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kLeaderFields});
+    lua::Table::readField(L, index, "color", leader.color);
+    lua::Table::readField(L, index, "width", leader.width);
+    return leader;
+}
+
 int Anchor3DBinding::create(lua_State* L) {
     haylen::graphics3d::Camera3D& camera = lua::Userdata::check<haylen::graphics3d::Camera3D>(L, 1);
     Anchor3D::Target target = readTarget(L, 2);
@@ -52,6 +70,9 @@ int Anchor3DBinding::create(lua_State* L) {
         luaL_checktype(L, 3, LUA_TTABLE);
         lua::Table::checkFields(L, 3, {kFields});
         lua::Table::readField(L, 3, "offset", options.offset);
+        lua_getfield(L, 3, "leader");
+        options.leader = readLeader(L, lua_gettop(L));
+        lua_pop(L, 1);
         lua::Table::readField(L, 3, "occlusion", options.occlusion);
         lua::Table::readField(L, 3, "clampToScreen", options.clampToScreen);
         lua::Table::readField(L, 3, "arrow", options.arrow);
@@ -102,12 +123,36 @@ int Anchor3DBinding::getVisibility(lua_State* L) {
     return 1;
 }
 
+int Anchor3DBinding::getLeader(lua_State* L) {
+    const std::optional<Anchor3D::LeaderStyle>& leader = lua::Userdata::check<Anchor3D>(L, 1).getOptions().leader;
+    if (!leader) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, leader->color);
+    lua_setfield(L, -2, "color");
+    lua_pushnumber(L, leader->width);
+    lua_setfield(L, -2, "width");
+    return 1;
+}
+
+int Anchor3DBinding::setLeader(lua_State* L) {
+    Anchor3D& anchor = lua::Userdata::check<Anchor3D>(L, 1);
+    Anchor3D::Options options = anchor.getOptions();
+    options.leader = readLeader(L, 3);
+    anchor.setOptions(options);
+    return 0;
+}
+
 void Anchor3DBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<Anchor3D>(L)
         .property("camera", &lua::Binding::native<&getCamera>)
         .property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>)
         .property("offset", &lua::Binding::native<&ViewEffect3DBinding::getOption<Anchor3D, &Anchor3D::Options::offset>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Anchor3D, &Anchor3D::Options::offset>>)
+        .property("leader", &lua::Binding::native<&getLeader>, &lua::Binding::native<&setLeader>)
         .property("occlusion", &lua::Binding::native<&ViewEffect3DBinding::getOption<Anchor3D, &Anchor3D::Options::occlusion>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Anchor3D, &Anchor3D::Options::occlusion>>)
         .property("clampToScreen", &lua::Binding::native<&ViewEffect3DBinding::getOption<Anchor3D, &Anchor3D::Options::clampToScreen>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Anchor3D, &Anchor3D::Options::clampToScreen>>)
         .property("arrow", &lua::Binding::native<&ViewEffect3DBinding::getOption<Anchor3D, &Anchor3D::Options::arrow>>, &lua::Binding::native<&ViewEffect3DBinding::setOption<Anchor3D, &Anchor3D::Options::arrow>>)

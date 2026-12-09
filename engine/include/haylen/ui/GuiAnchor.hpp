@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -18,7 +20,14 @@ class GuiAnchor {
         float seconds = 0.0F;
     };
 
-    // Where the GUI goes in the frame: whether it shows, the point in UI units that its pivot sits on, the pivot as a share of its size from its top-left corner, so (0.5, 1) puts the middle of its bottom edge on the point, the scale it draws at around the pivot, its opacity and its distance from the viewer, by which nearer GUIs draw over farther ones. The GUI draws cut to its area, the part of the screen that the viewer covers, such as the part that a camera of a split screen covers, or the whole screen when the area is empty. A GUI clamped to the screen stays inside its area within the safe area, the whole safe area when the area is empty, and once its point leaves that area it slides along the edge toward the point, with an arrow that points at it when it asks for one. A point behind the viewer lies far past the edge in the direction the viewer would turn to see it. An anchor that still moves by itself, such as one that fades, asks for the next frame.
+    // Where the GUI goes in the frame: whether it shows, the point in UI units that its pivot sits on, the pivot as a share of its size from its top-left corner, so (0.5, 1) puts the middle of its bottom edge on the point, the scale it draws at around the pivot, its opacity and its distance from the viewer, by which nearer GUIs draw over farther ones. The GUI draws cut to its area, the part of the screen that the viewer covers, such as the part that a camera of a split screen covers, or the whole screen when the area is empty. A GUI clamped to the screen stays inside its area within the safe area, the whole safe area when the area is empty, and once its point leaves that area it slides along the edge toward the point, with an arrow that points at it when it asks for one. A point behind the viewer lies far past the edge in the direction the viewer would turn to see it. A leader joins the GUI to the point it names. An anchor that still moves by itself, such as one that fades, asks for the next frame.
+    // A line from the pivot of the GUI to a point in UI units, such as the point of the world that a label lifted above it names, with a dot on the point, in its color or the text color of the theme without one, and its width in UI units. The UI draws it under the GUI while the GUI shows by its point, and none while the GUI slides along the edge of its area, where the arrow points instead.
+    struct Leader {
+        math::Vec2 point{};
+        std::optional<math::Color> color{};
+        float width = 1.5F;
+    };
+
     struct Spot {
         bool visible = false;
         math::Vec2 point{};
@@ -30,6 +39,7 @@ class GuiAnchor {
         math::Rect area{};
         bool arrow = false;
         bool moving = false;
+        std::optional<Leader> leader{};
     };
 
     GuiAnchor() = default;

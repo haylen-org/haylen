@@ -17,6 +17,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect.hpp"
@@ -57,6 +58,28 @@ TEST_F(Anchor3DTest, ProjectsItsPointThroughTheCameraOntoTheDisplay) {
     const ui::GuiAnchor::Spot raised = anchor.locate(frame(2));
     EXPECT_LT(raised.point.y, 540.0F);
     EXPECT_EQ(anchor.getWorldPoint(), math::Vec3(0.0F, 1.0F, 0.0F));
+}
+
+// A leader runs from the GUI to where the camera sees the target itself, below the offset that raises the GUI, while the target lies in front of the camera.
+TEST_F(Anchor3DTest, DrawsALeaderToTheTargetBelowTheOffset) {
+    Anchor3D anchor(camera, math::Vec3{0.0F, 0.0F, 0.0F}, {.offset = {0.0F, 1.0F, 0.0F}});
+    EXPECT_FALSE(anchor.locate(frame(1)).leader.has_value());
+
+    anchor.setOptions({.offset = {0.0F, 1.0F, 0.0F}, .leader = Anchor3D::LeaderStyle{.color = math::Color{1.0F, 0.5F, 0.0F, 1.0F}, .width = 2.0F}});
+    const ui::GuiAnchor::Spot raised = anchor.locate(frame(2));
+    ASSERT_TRUE(raised.leader.has_value());
+    EXPECT_NEAR(raised.leader->point.x, 960.0F, kTolerance);
+    EXPECT_NEAR(raised.leader->point.y, 540.0F, kTolerance);
+    EXPECT_LT(raised.point.y, raised.leader->point.y);
+    EXPECT_EQ(raised.leader->color, (math::Color{1.0F, 0.5F, 0.0F, 1.0F}));
+    EXPECT_FLOAT_EQ(raised.leader->width, 2.0F);
+
+    // A target behind the camera has no point on the display to lead to.
+    anchor.setOptions({.leader = Anchor3D::LeaderStyle{}, .clampToScreen = true});
+    anchor.setTarget(math::Vec3{0.0F, 0.0F, 10.0F});
+    const ui::GuiAnchor::Spot behind = anchor.locate(frame(3));
+    EXPECT_TRUE(behind.visible);
+    EXPECT_FALSE(behind.leader.has_value());
 }
 
 // A point behind the camera shows only on a GUI that keeps to the screen, far past the edge of the side the camera would turn to.
@@ -164,6 +187,7 @@ TEST_F(Anchor3DTest, RefusesOptionsAndPointsItCannotUse) {
     EXPECT_THROW(static_cast<void>(Anchor3D(camera, math::Vec3{}, {.occlusionRadius = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
     Anchor3D anchor(camera, math::Vec3{});
     EXPECT_THROW(anchor.setOptions({.pivot = {std::numeric_limits<float>::infinity(), 0.0F}}), std::invalid_argument);
+    EXPECT_THROW(anchor.setOptions({.leader = Anchor3D::LeaderStyle{.width = 0.0F}}), std::invalid_argument);
     EXPECT_THROW(anchor.setTarget(math::Vec3{std::numeric_limits<float>::quiet_NaN(), 0.0F, 0.0F}), std::invalid_argument);
 }
 

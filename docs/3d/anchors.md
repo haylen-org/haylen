@@ -1,6 +1,6 @@
 # 📍 Anchors
 
-This guide explains anchors of 3D: GUIs of `haylen.ui` that follow a point of a 3D world as a camera sees it, such as a name over a character, a price over a product or the marker of an objective. It covers what an anchor follows, how it scales with the distance, how it keeps to the edge of the view with an arrow, how it hides or fades behind walls, and how the UI and the 3D renderer share the work.
+This guide explains anchors of 3D: GUIs of `haylen.ui` that follow a point of a 3D world as a camera sees it, such as a name over a character, a price over a product or the marker of an objective. It covers what an anchor follows, how it points at its target with a leader, how it scales with the distance, how it keeps to the edge of the view with an arrow, how it hides or fades behind walls, and how the UI and the 3D renderer share the work.
 
 ## What an anchor is
 
@@ -31,6 +31,15 @@ The option `offset` moves the point by meters of the world, such as `m.vec3(0, 1
 ```lua
 local anchor = graphics3d.newAnchor(camera, hero, {offset = m.vec3(0, 1.8, 0)})
 anchor.target = villain
+```
+
+## Point with a leader
+
+A callout that names a part of a model sits a little away from the part, so the label does not cover what it names. The option `leader` draws a line from the pivot of the GUI down to the target itself, under the `offset`, with a dot on the target. The value `true` takes the text color of the theme, and a table takes its own `color` and `width` in UI units. The UI draws the line under the GUI and cut to the view of the camera, while the target lies in front of the camera. A GUI that slides along the edge of the view shows its arrow instead.
+
+```lua
+local hinge = graphics3d.newAnchor(camera, m.vec3(0.4, 1, 0), {offset = m.vec3(0.3, 0.5, 0), leader = true})
+ui.mount(ui.panel{padding = 6, ui.label{text = 'Hinge'}}):anchorTo(hinge)
 ```
 
 ## Scale with the distance

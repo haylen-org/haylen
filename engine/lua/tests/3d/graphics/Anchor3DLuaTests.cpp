@@ -29,6 +29,17 @@ TEST_F(Anchor3DLuaTest, CreatesAnchorsWhoseOptionsAreTheirProperties) {
     EXPECT_EQ(lua("anchor.occlusion = 'hide' anchor.fadeTime = 0.5 return anchor.occlusion .. ' ' .. anchor.fadeTime"), "hide 0.5");
 }
 
+// A leader is `true` for the style of the theme or a table of its color and width, reads back as that table and goes away with `false`.
+TEST_F(Anchor3DLuaTest, TakesALeaderAsAnOptionAndAProperty) {
+    getFixture().runLua("anchor = graphics3d.newAnchor(camera, m.vec3(0, 0, 0), {offset = m.vec3(0, 1, 0), leader = true})");
+    EXPECT_EQ(lua("return string.format('%s %.1f', tostring(anchor.leader.color), anchor.leader.width)"), "nil 1.5");
+    EXPECT_EQ(lua("anchor.leader = {color = m.color(1, 0.5, 0, 1), width = 3} return string.format('%.1f %.1f', anchor.leader.color.g, anchor.leader.width)"), "0.5 3.0");
+    EXPECT_EQ(lua("anchor.leader = false return tostring(anchor.leader)"), "nil");
+    EXPECT_NE(lua("anchor.leader = {width = 0}").find("The width of the leader of a 3D anchor must be a finite number above 0."), std::string::npos);
+    EXPECT_NE(lua("anchor.leader = {thickness = 2}").find("Unknown option \"thickness\"."), std::string::npos);
+    EXPECT_NE(lua("anchor.leader = 2").find("leader"), std::string::npos);
+}
+
 TEST_F(Anchor3DLuaTest, RefusesTargetsAndOptionsItCannotUse) {
     EXPECT_NE(lua("graphics3d.newAnchor(camera, m.vec3(0, 0, 0), {colour = 1})").find("Unknown option \"colour\"."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newAnchor(camera, m.vec3(0, 0, 0), {occlusion = 'blur'})").find("blur"), std::string::npos);

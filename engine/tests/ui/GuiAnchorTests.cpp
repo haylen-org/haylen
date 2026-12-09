@@ -1,12 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
 
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -47,6 +50,12 @@ class GuiAnchorTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] static std::shared_ptr<FixedAnchor> at(math::Vec2 point, float distance = 1.0F) {
         return std::make_shared<FixedAnchor>(GuiAnchor::Spot{.visible = true, .point = point, .distance = distance});
+    }
+
+    // Runs a frame and counts the instances that the 2D renderer drew in it.
+    [[nodiscard]] std::size_t countInstances() {
+        frames();
+        return getEngine().getService<plugins::Graphics2DPlugin>().getRenderer().getStats().instances;
     }
 };
 
@@ -132,6 +141,22 @@ TEST_F(GuiAnchorTest, RefusesAnAnchorOnAGuiOfARegion) {
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Region"})"), Placement::Region);
     EXPECT_THROW(gui->setAnchor(at({0.0F, 0.0F})), std::invalid_argument);
     EXPECT_EQ(gui->getAnchor(), nullptr);
+}
+
+// A leader draws as a line from the GUI to its point with a dot on the point, and none while the GUI slides along the edge of the safe area, where the arrow points instead.
+TEST_F(GuiAnchorTest, DrawsTheLeaderOfTheSpotWhileTheGuiStaysByItsPoint) {
+    const std::shared_ptr<FixedAnchor> anchor = at({400.0F, 300.0F});
+    const std::shared_ptr<Gui> gui = mountAnchored("labelled", anchor);
+    const std::size_t bare = countInstances();
+
+    anchor->spot.leader = GuiAnchor::Leader{.point = {420.0F, 420.0F}};
+    EXPECT_EQ(countInstances(), bare + 2);
+
+    const math::Rect safe = getUi().getBackend().getSafeRect();
+    anchor->spot.point = {safe.getRight() + 5000.0F, safe.getCenter().y};
+    anchor->spot.clampToScreen = true;
+    anchor->spot.arrow = false;
+    EXPECT_EQ(countInstances(), bare);
 }
 
 } // namespace haylen::ui
