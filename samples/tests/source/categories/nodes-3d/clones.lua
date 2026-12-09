@@ -42,7 +42,7 @@ function Clones:enter()
     self.prefab = self:makePrefab()
 
     for index = 1, 3 do
-        self:place(m.vec3(index * 1.5 - 3, 0, 0))
+        self:cloneAt(m.vec3(index * 1.5 - 3, 0, 0))
     end
     self:addHandle({id = 'street', text = 'Street', color = Test.green, box = m.box({-2, 0, -2}, {2, 0, 2}), get = function() return self.street.position end, set = function(point) self.street.position = m.vec3(point.x, 0, point.z) end})
     self.orbit:frame(m.box({-3.5, 0, -2.5}, {3.5, 2.2, 2.5}))
@@ -82,7 +82,7 @@ function Clones:makePrefab()
 end
 
 -- Clones the prefab or the last copy at a point of the world, turns the copy on and numbers it.
-function Clones:place(point)
+function Clones:cloneAt(point)
     if #self.copies >= Clones.maxCopies then
         self:log(string.format('The street holds %d copies, the most it takes. Clear them first.', Clones.maxCopies))
         return
@@ -131,7 +131,7 @@ end
 function Clones:act(ray)
     local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
-        self:place(m.vec3(m.clamp(hit.point.x, -Clones.ground, Clones.ground), 0, m.clamp(hit.point.z, -Clones.ground, Clones.ground)))
+        self:cloneAt(m.vec3(m.clamp(hit.point.x, -Clones.ground, Clones.ground), 0, m.clamp(hit.point.z, -Clones.ground, Clones.ground)))
     end
 end
 

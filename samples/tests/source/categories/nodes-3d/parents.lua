@@ -108,7 +108,7 @@ end
 
 function Parents:carry()
     if self.crate.parent then
-        self:drop()
+        self:release()
         return
     end
     self:pick()
@@ -131,7 +131,7 @@ function Parents:pick()
 end
 
 -- The crate leaves the hook where it is in the world and falls to the ground through a tween of its world position.
-function Parents:drop()
+function Parents:release()
     self.crate:setParent(nil, {keepWorld = true})
     local place = self.crate.worldPosition
     local ground = m.vec3(place.x, Parents.crateSize / 2 * self.crate.worldScale.y, place.z)
