@@ -100,6 +100,7 @@ function TiledCaptures:capture()
         self.shot = shot
         self.shotScale = self.scale
         self:showLoupe()
+        self:checkLoupe()
         for _, change in ipairs(shot.changes) do
             self:log('Change: %s', change)
         end
@@ -107,16 +108,54 @@ function TiledCaptures:capture()
     end)
 end
 
--- The loupe takes the part of the capture around its middle that fills a quarter of the play area at the pixels of the capture, kept inside the capture.
+-- The loupe takes the part of the capture around the point of the view it shows that fills a quarter of the play area at the pixels of the capture, kept inside the capture, and takes it again when the play area changes its size, so it never stretches.
 function TiledCaptures:showLoupe()
     local image = self.shot.image
+    local stage = self.stage
     local ppu = viewport.pixelsPerUnit()
-    local width = math.min(image.width, math.floor(self.stage.width / 2 * ppu))
-    local height = math.min(image.height, math.floor(self.stage.height / 2 * ppu))
-    local x = math.floor(m.clamp(self.loupe.x * image.width - width / 2, 0, image.width - width))
-    local y = math.floor(m.clamp(self.loupe.y * image.height - height / 2, 0, image.height - height))
+    local width = math.min(image.width, math.floor(stage.width / 2 * ppu))
+    local height = math.min(image.height, math.floor(stage.height / 2 * ppu))
+    local middleX, middleY = self:toCapture(stage.x + self.loupe.x * stage.width, stage.y + self.loupe.y * stage.height)
+    local x = math.floor(m.clamp(middleX - width / 2, 0, image.width - width))
+    local y = math.floor(m.clamp(middleY - height / 2, 0, image.height - height))
     self.loupeArea = {x = x, y = y, width = width, height = height}
     self.loupeTexture = graphics.newTexture(image:crop({x, y, width, height}), {filter = 'linear'})
+    self.loupeStage = {width = self.stage.width, height = self.stage.height}
+end
+
+-- The destination whose part under the viewport of the eye is the capture, which draws the whole view of the camera without its viewport.
+function TiledCaptures:captureArea()
+    local image = self.shot.image
+    local part = self:eye().viewport
+    local width, height = image.width / part.width, image.height / part.height
+    return {x = -part.x * width, y = -part.y * height, width = width, height = height}
+end
+
+-- The point of the screen that shows a pixel of the capture, through the eye as it stands, so the frame marks the part of the view that the loupe shows whatever the shapes of the capture and the view.
+function TiledCaptures:toScreen(x, y)
+    local eye = self:eye()
+    local screenX, screenY = eye:project(eye:unproject(x, y, 10, self:captureArea()))
+    return screenX, screenY
+end
+
+-- The pixel of the capture that shows a point of the screen, the way back of `toScreen`.
+function TiledCaptures:toCapture(x, y)
+    local eye = self:eye()
+    local captureX, captureY = eye:project(eye:unproject(x, y, 10), self:captureArea())
+    return captureX, captureY
+end
+
+-- The lantern, placed in the capture as its projection of the whole view draws it, lands through the mapping of the loupe where the view draws it, within a pixel, or the frame would mark another part than the loupe shows.
+function TiledCaptures:checkLoupe()
+    local image = self.shot.image
+    local eye = self:eye()
+    local device = (eye:projectionMatrix(image.width, image.height) * eye.viewMatrix):apply(self.lanternPoint)
+    local mappedX, mappedY = self:toScreen((device.x + 1) / 2 * image.width, (1 - device.y) / 2 * image.height)
+    local viewX, viewY = eye:project(self.lanternPoint)
+    local apart = math.sqrt((mappedX - viewX) ^ 2 + (mappedY - viewY) ^ 2) * viewport.pixelsPerUnit()
+    if apart > 1 then
+        error(string.format('The loupe of G3D-019 maps the capture to the view %.1f pixels away from where the view draws the lantern.', apart))
+    end
 end
 
 -- A tap or the action button picks the part of the capture that the loupe shows, where the ray points in the view.
@@ -163,6 +202,11 @@ function TiledCaptures:update(dt)
         self.started = true
         self:capture()
     end
+    local shown = self.loupeStage
+    if self.shot and self.stage and (shown.width ~= self.stage.width or shown.height ~= self.stage.height) then
+        self:showLoupe()
+        self:checkLoupe()
+    end
     self:showCode()
 end
 
@@ -173,11 +217,12 @@ function TiledCaptures:draw(area)
         return
     end
     local shown = self.loupeArea
-    local scale = self.shot.image.width / stage.width
-    local frame = m.rect(stage.x + shown.x / scale, stage.y + shown.y / scale, shown.width / scale, shown.height / scale)
-    local left = frame.x + frame.width / 2 > stage.x + stage.width / 2 and stage.x or stage.x + stage.width / 2
-    local top = frame.y + frame.height / 2 > stage.y + stage.height / 2 and stage.y or stage.y + stage.height / 2
-    local loupe = m.rect(left, top, stage.width / 2, stage.height / 2)
+    local left, top = self:toScreen(shown.x, shown.y)
+    local right, bottom = self:toScreen(shown.x + shown.width, shown.y + shown.height)
+    local frame = m.rect(left, top, right - left, bottom - top)
+    local loupeX = frame.x + frame.width / 2 > stage.x + stage.width / 2 and stage.x or stage.x + stage.width / 2
+    local loupeY = frame.y + frame.height / 2 > stage.y + stage.height / 2 and stage.y or stage.y + stage.height / 2
+    local loupe = m.rect(loupeX, loupeY, stage.width / 2, stage.height / 2)
     graphics2d.draw(self.loupeTexture, loupe.x, loupe.y, {width = loupe.width, height = loupe.height, pivotX = 0, pivotY = 0, layer = 30})
     graphics2d.drawShape({loupe.x, loupe.y, loupe.width, loupe.height}, {kind = 'rectangle', color = '#00000000', borderColor = Test.warm, borderWidth = 3, layer = 31})
     graphics2d.drawShape({frame.x, frame.y, frame.width, frame.height}, {kind = 'rectangle', color = '#00000000', borderColor = Test.warm, borderWidth = 3, layer = 31})
