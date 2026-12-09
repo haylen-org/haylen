@@ -19,6 +19,7 @@
 #include <imgui_internal.h>
 
 #include "core/EmbeddedFiles.hpp"
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -50,6 +51,8 @@
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/Screen.hpp"
+#include "haylen/ui/paint/DrawList.hpp"
+#include "haylen/ui/paint/Painter.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
@@ -592,6 +595,10 @@ void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
     }
 
     const std::optional<math::Rect> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect>{spot.area};
+    if (spot.leader && !placed.clamped) {
+        drawLeader(*spot.leader, placed.pivot, clip, spot.opacity);
+    }
+
     drawScreenGui(entry, ui::Navigation::Look{.shown = true}, area, {}, clip, inert, spot.opacity);
     if (reshaping) {
         context->popReshape();
@@ -603,6 +610,35 @@ void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
         const std::array<math::Vec2, 3>& arrow = placed.arrow;
         ImGui::GetWindowDrawList()->AddTriangleFilled(ui::ImGuiConverter::toImVec2(arrow[0]), ui::ImGuiConverter::toImVec2(arrow[1]), ui::ImGuiConverter::toImVec2(arrow[2]), color);
     }
+}
+
+// The leader runs under the GUI from its pivot to the point it names, which a dot marks, cut to the area of the viewer. Both draw as shapes, so their edges fade over one pixel at any angle.
+void UiPlugin::drawLeader(const ui::GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity) {
+    const math::Color tone = leader.color.value_or(context->getColor(ui::Theme::Color::Text));
+    const math::Color color = tone.withAlpha(tone.a * opacity);
+    const math::Vec2 span = leader.point - pivot;
+    const float half = leader.width * 0.5F;
+    const float dot = leader.width * kLeaderDotScale;
+    const graphics2d::Shape line{
+        .bounds = math::Rect::fromCenter((pivot + leader.point) * 0.5F, {span.getLength() + leader.width, leader.width}),
+        .radii = {half, half, half, half},
+        .rotation = span.getAngle(),
+        .color = color,
+    };
+
+    ui::DrawList& list = context->getFrameDrawList();
+    ui::Painter painter(list);
+    if (clip) {
+        painter.pushClip(*clip);
+    }
+
+    painter.drawShape(line);
+    painter.drawShape({.kind = graphics2d::Shape::Kind::Ellipse, .bounds = math::Rect::fromCenter(leader.point, {dot * 2.0F, dot * 2.0F}), .color = color});
+    if (clip) {
+        painter.popClip();
+    }
+
+    context->play(list);
 }
 
 // A screen that fades in or out draws at the share of the way it came.

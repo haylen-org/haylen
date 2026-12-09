@@ -1642,6 +1642,7 @@ An anchor places a GUI of [`haylen.ui`](ui.md) over a point of a 3D world as a c
 | `camera` | `Camera3D` | | The camera that sees the point, which the anchor keeps alive. |
 | `target` | `Vec3`, `Node3D` or `MeshInstance3D` | | What the anchor follows: a fixed point in meters, a node by its world position while it is valid and shows, or a mesh instance by the origin of its transform while its world holds and shows it. A target that is gone or hidden hides the GUI. A point that is not finite raises `The point that a 3D anchor follows must be finite.` |
 | `offset` | `Vec3` | `(0, 0, 0)` | The meters in the world from the target to the point, such as `m.vec3(0, 1.8, 0)` over the head of a character. |
+| `leader` | boolean or table | `nil` | A line from the pivot of the GUI down to the target itself, under the `offset`, with a dot on the target, such as a callout that points at a part of a model. `true` takes the text color of the theme and a width of 1.5 UI units, and a table takes `color`, a `Color`, and `width` in UI units. The line shows while the target lies in front of the camera and the GUI stays by its point, and `false` or `nil` removes it. A width that is not a finite number above 0 raises `The width of the leader of a 3D anchor must be a finite number above 0.` |
 | `occlusion` | string | `'none'` | What the GUI does while surfaces cover the point: `'none'` shows it, `'hide'` hides it once more than half of the points around it are covered, and `'fade'` fades it by the share that the view still sees. Occlusion needs the feature `screenEffects` of `graphics3d.features` in `haylen.json`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. |
 | `clampToScreen` | boolean | `false` | Whether the GUI keeps to the view of the camera within the safe area once its point leaves the view or goes behind the camera, sliding along the edge toward the point. |
 | `arrow` | boolean | `true` | Whether a GUI that keeps to the edge shows an arrow toward its point in the accent color of the theme. |
@@ -1672,6 +1673,9 @@ name:anchorTo(graphics3d.newAnchor(camera, hero, {offset = m.vec3(0, 1.8, 0), oc
 
 local goal = graphics3d.newAnchor(camera, m.vec3(-20, 0, 15), {clampToScreen = true})
 ui.mount(ui.label{text = 'Objective'}):anchorTo(goal)
+
+local hinge = graphics3d.newAnchor(camera, m.vec3(0.4, 1, 0), {offset = m.vec3(0.3, 0.5, 0), leader = {width = 2}})
+ui.mount(ui.label{text = 'Hinge'}):anchorTo(hinge)
 ```
 
 ## Effects
