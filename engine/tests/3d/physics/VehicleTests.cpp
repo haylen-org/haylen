@@ -97,6 +97,25 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         }
     }
 
+    // Rolls the car at rest on the floor by a steady torque around its forward axis for six seconds, with anti-roll bars of the stiffness, and returns the angle it settles at.
+    [[nodiscard]] float roll(float barStiffness, float torque) {
+        World world({}, backend);
+        addFloor(world);
+        WheeledVehicle3D::Options options = car();
+        for (WheeledVehicle3D::AntiRollBar& bar : options.antiRollBars) {
+            bar.stiffness = barStiffness;
+        }
+
+        WheeledVehicle3D vehicle(world, options);
+        for (int step = 0; step < 360; ++step) {
+            vehicle.getBody().applyTorque({0.0F, 0.0F, torque});
+            world.step(kStep);
+        }
+
+        const math::Vec3 right = vehicle.getBody().getRotation().rotate({1.0F, 0.0F, 0.0F});
+        return std::asin(right.y);
+    }
+
     template <typename Vehicle> [[nodiscard]] static float uprightness(const Vehicle& vehicle) {
         return vehicle.getBody().getRotation().rotate({0.0F, 1.0F, 0.0F}).y;
     }
@@ -168,6 +187,60 @@ TEST_F(PhysicsVehicle3DTest, CornersStablyWhereItSteers) {
     EXPECT_LT(turned, -1.0F);
 }
 
+// Two bars across the track of 1.8 meters resist a roll with twice their stiffness times the square of the track on top of the springs. The roll stiffness is the slope of the torque over the angle between two torques, so whatever holds the first small roll of the chassis cancels, and the slope that the bars add tells the stiffness they hold.
+TEST_F(PhysicsVehicle3DTest, HoldsTheRollWithTheStiffnessOfItsAntiRollBars) {
+    constexpr float kLight = 2000.0F;
+    constexpr float kHeavy = 4000.0F;
+    constexpr float kTrack = 1.8F;
+    const auto rollStiffness = [this](float barStiffness) { return (kHeavy - kLight) / (roll(barStiffness, kHeavy) - roll(barStiffness, kLight)); };
+    const float bare = rollStiffness(0.0F);
+    ASSERT_GT(bare, 0.0F);
+    for (const float stiffness : {2000.0F, 20000.0F}) {
+        const float held = (rollStiffness(stiffness) - bare) / (2.0F * kTrack * kTrack);
+        EXPECT_NEAR(held, stiffness, stiffness * 0.1F);
+    }
+}
+
+// At rest the steered wheels turn toward a full right at the steering speed, 1.5 radians a second over a lock of 0.5 radians, so they reach the half of the lock in ten steps, the whole lock in twenty and come back the same way, within the lock that the last motion of the chassis as it settles leaves.
+TEST_F(PhysicsVehicle3DTest, TurnsItsWheelsTowardTheSteeringAtTheSteeringSpeed) {
+    World world({}, backend);
+    addFloor(world);
+    WheeledVehicle3D vehicle(world, car());
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    ASSERT_FLOAT_EQ(vehicle.getSteering(), 0.0F);
+
+    drive(world, vehicle, WheeledVehicle3D::Input{.right = 1.0F}, 10);
+    EXPECT_NEAR(vehicle.getSteering(), 0.5F, 1.0e-3F);
+    EXPECT_NEAR(std::abs(vehicle.getWheel(0).steerAngle), 0.25F, 1.0e-3F);
+
+    drive(world, vehicle, WheeledVehicle3D::Input{.right = 1.0F}, 10);
+    EXPECT_NEAR(vehicle.getSteering(), 1.0F, 1.0e-3F);
+    EXPECT_NEAR(std::abs(vehicle.getWheel(0).steerAngle), 0.5F, 1.0e-3F);
+
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 5);
+    EXPECT_NEAR(vehicle.getSteering(), 0.75F, 1.0e-3F);
+    EXPECT_FLOAT_EQ(vehicle.getInput().right, 0.0F);
+}
+
+// A full right at speed turns the wheels only as far as the lock of that speed, which shrinks from the whole lock at rest to the high speed lock at the high speed.
+TEST_F(PhysicsVehicle3DTest, NarrowsItsLockAsItGoesFaster) {
+    World world({}, backend);
+    addFloor(world);
+    WheeledVehicle3D::Options options = car();
+    options.highSpeed = 10.0F;
+    options.highSpeedLock = 0.3F;
+    WheeledVehicle3D vehicle(world, options);
+    drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+    drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, 420);
+    ASSERT_GT(vehicle.getBody().getLinearVelocity().getLength(), 12.0F);
+
+    drive(world, vehicle, WheeledVehicle3D::Input{.right = 1.0F}, 30);
+    const float speed = vehicle.getBody().getLinearVelocity().getLength();
+    const float lock = 1.0F - 0.7F * std::min(speed / 10.0F, 1.0F);
+    EXPECT_NEAR(vehicle.getSteering(), lock, 0.05F);
+    EXPECT_LT(vehicle.getSteering(), 0.6F);
+}
+
 TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
     World world({}, backend);
     addFloor(world);
@@ -228,6 +301,13 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     WheeledVehicle3D::Options limp = car();
     limp.antiRollBars.front().stiffness = -1.0F;
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, limp)); }), "The anti-roll bars of a 3D vehicle need a \"stiffness\" of zero or more.");
+    WheeledVehicle3D::Options sluggish = car();
+    sluggish.steeringSpeed = 0.0F;
+    const std::string steering = "The \"steeringSpeed\" and \"highSpeed\" of a 3D vehicle must be finite numbers above zero, and its \"highSpeedLock\" a share from 0 to 1.";
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, sluggish)); }), steering);
+    WheeledVehicle3D::Options wide = car();
+    wide.highSpeedLock = 1.5F;
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, wide)); }), steering);
     WheeledVehicle3D::Options quad = car();
     quad.lean = WheeledVehicle3D::Lean{};
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(WheeledVehicle3D(world, quad)); }), "A 3D motorcycle needs two wheels, the front wheel first.");

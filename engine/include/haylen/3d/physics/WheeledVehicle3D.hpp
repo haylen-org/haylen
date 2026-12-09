@@ -20,7 +20,7 @@ namespace haylen::physics3d {
 class World;
 class WheeledVehicleMotion3D;
 
-// A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
+// A car or a motorcycle of a 3D world: a dynamic body, its chassis, held up by wheels on springs that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by its front wheels, which turn toward the steering of the driver at a speed and less far as the vehicle goes faster, and kept from rolling by its anti-roll bars. With `lean`, it is a motorcycle of two wheels, front wheel first, which leans into its turns and stays upright as it rides. The vehicle drives every step of its world until it or its world is destroyed, and the object of the world must outlive it.
 class WheeledVehicle3D final {
   public:
     // A wheel, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The wheel turns around `steeringAxis` up to `maxSteerAngle` radians, and its brakes give at most the torques in newton meters. Directions are in the space of the chassis.
@@ -36,7 +36,7 @@ class WheeledVehicle3D final {
         float suspensionDamping = 0.5F;
         float radius = 0.3F;
         float width = 0.1F;
-        float maxSteerAngle = 70.0F * math::Math::kPi / 180.0F;
+        float maxSteerAngle = 35.0F * math::Math::kPi / 180.0F;
         float maxBrakeTorque = 1500.0F;
         float maxHandBrakeTorque = 4000.0F;
     };
@@ -51,11 +51,11 @@ class WheeledVehicle3D final {
         float engineTorqueRatio = 1.0F;
     };
 
-    // An anti-roll bar between two wheels, by their indexes, whose stiffness in newtons per meter keeps the chassis from rolling in turns.
+    // An anti-roll bar between two wheels, by their indexes, whose stiffness in newtons per meter keeps the chassis from rolling in turns: the bar pushes each wheel with its stiffness times the difference between the lengths of their suspensions, and a car of 1500 kilograms takes about 20000.
     struct AntiRollBar {
         std::size_t leftWheel = 0;
         std::size_t rightWheel = 1;
-        float stiffness = 1000.0F;
+        float stiffness = 20000.0F;
     };
 
     // How a motorcycle leans: the most it leans in radians and the spring and damping that keep it at the lean of its turn.
@@ -65,7 +65,7 @@ class WheeledVehicle3D final {
         float springDamping = 1000.0F;
     };
 
-    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass, which a car keeps low so it does not roll over. The up and forward directions are those of the chassis, and the vehicle limits how far it pitches or rolls, a quarter turn and more for no limit. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes.
+    // The chassis is a dynamic body of the shape, the mass in kilograms and the center of mass, which a car keeps low so it does not roll over. The up and forward directions are those of the chassis, and the vehicle limits how far it pitches or rolls, a quarter turn and more for no limit. The category and mask belong to the chassis, and the wheels find the bodies that the mask takes. The steered wheels turn toward the steering of the input at `steeringSpeed` radians per second, and their lock shrinks with the speed of the chassis toward the share `highSpeedLock` of their `maxSteerAngle`, which it reaches at `highSpeed` meters per second, so a sharp input at speed turns the car without rolling it.
     struct Options {
         std::shared_ptr<const CollisionShape3D> shape{};
         math::Vec3 position{};
@@ -84,6 +84,9 @@ class WheeledVehicle3D final {
         float differentialLimitedSlipRatio = 1.4F;
         std::vector<AntiRollBar> antiRollBars{};
         std::optional<Lean> lean{};
+        float steeringSpeed = 1.5F;
+        float highSpeedLock = 0.3F;
+        float highSpeed = 25.0F;
     };
 
     // What the driver does: the throttle from -1 to 1, which reverses an automatic gearbox below 0, the steering from -1, left, to 1, right, and the brake and the hand brake from 0 to 1.
@@ -111,6 +114,9 @@ class WheeledVehicle3D final {
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 
+    // The steering that the wheels follow now, from -1, the full lock to the left, to 1, which eases toward the steering of the input and is held within the lock of the speed.
+    [[nodiscard]] float getSteering() const;
+
     [[nodiscard]] float getEngineRPM() const;
 
     // The gear of the gearbox: above 0 forward, below 0 reverse and 0 for neutral. Setting it shifts a manual gearbox, and throws `std::invalid_argument` for a gear it does not have.
@@ -136,13 +142,19 @@ class WheeledVehicle3D final {
     void check(const Options& value) const;
     static void checkDifferentials(const Options& value);
     void requireLive() const;
+    void steer(float deltaSeconds);
 
     World& world;
     Options options;
     std::uint64_t ending = 0;
+    std::uint64_t steering = 0;
     std::unique_ptr<WheeledVehicleMotion3D> motion;
     Body body;
     Input input{};
+
+    // The steering that the motion drives the wheels with, as a share of their lock, and the largest lock of the wheels in radians.
+    float applied = 0.0F;
+    float largestLock = 0.0F;
 };
 
 } // namespace haylen::physics3d
