@@ -163,6 +163,10 @@ PostEffect3D::Needs DepthOfField3D::getNeeds(Tier3D, const gpu::Device::Capabili
     return {.depth = true};
 }
 
+PostEffect3D::Stage DepthOfField3D::getStage() const noexcept {
+    return Stage::Lens;
+}
+
 std::vector<std::string> DepthOfField3D::getTileChanges(int reach) const {
     if (reach <= 0 || state->options.maxBlur == 0.0F) {
         return {};

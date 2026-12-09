@@ -1,5 +1,6 @@
 #include "haylen/3d/graphics/Denoiser3D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -19,7 +20,7 @@ namespace haylen::graphics3d {
 
 // The programs and pipelines of the denoiser and the images it keeps for each slot of a view.
 struct Denoiser3D::State {
-    // The images of one slot of a view: the history of this frame and of the frame before, which swap every frame, and two images that the passes of the spatial step take turns writing, with the count of the frames that its history gathered in a row.
+    // The images of one slot of a view: the history of this frame and of the frame before, which swap every frame, and two images that the passes of the spatial step take turns writing, with the frames that its history weighs as, the frames in a row that it gathered while the view held still, the image it returned last, and whether the settings of its effect changed since its last frame.
     struct Slot {
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> history;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> passes;
@@ -28,7 +29,10 @@ struct Denoiser3D::State {
         int height = 0;
         std::uint64_t frame = 0;
         std::uint64_t gathered = 0;
+        std::uint64_t still = 0;
+        gpu::Device::Image result{};
         bool filled = false;
+        bool restarted = false;
     };
 
     // The block of both programs, laid out under the std140 rules, whose rows `denoise3d.glsl` describes.
@@ -53,6 +57,9 @@ struct Denoiser3D::State {
 
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Slot& prepareSlot(std::size_t view, int width, int height);
+    [[nodiscard]] const Slot* findSlot(std::size_t view) const noexcept;
+    [[nodiscard]] bool continues(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept;
+    [[nodiscard]] bool holds(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept;
     void drawPass(graphics::FrameComposer& composer, gpu::Device::Image destination, int width, int height, bool spatial, const gpu::Device::Bindings& bindings, const Block& block);
     [[nodiscard]] static std::uint64_t getGatheringFrames(float history) noexcept;
     [[nodiscard]] static float getShare(float history, std::uint64_t gathered) noexcept;
@@ -109,6 +116,20 @@ Denoiser3D::State::Slot& Denoiser3D::State::prepareSlot(std::size_t view, int wi
     return slot;
 }
 
+const Denoiser3D::State::Slot* Denoiser3D::State::findSlot(std::size_t view) const noexcept {
+    return view < slots.size() ? &slots[view] : nullptr;
+}
+
+// A slot goes on from its history where it drew the frame before of a view that holds that frame and the settings of its effect stayed.
+bool Denoiser3D::State::continues(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept {
+    return slot.filled && !slot.restarted && slot.frame + 1 == surfaces.frame && surfaces.history;
+}
+
+// A slot whose view holds still with the settings of its effect kept gathers the plain average of its frames without rejecting or clipping its history, which holds what this frame shows.
+bool Denoiser3D::State::holds(const Slot& slot, const ViewEffect3D::Surfaces& surfaces) const noexcept {
+    return continues(slot, surfaces) && surfaces.stillFrames > 0 && options.history > 0.0F && surfaces.motion.isValid();
+}
+
 // A history gathers the plain average of its frames until that average weighs the history as much as the share of the options, after the share over 1 minus the share frames, 9 for 0.9, so the first frame of a history leaves no trace that must fade.
 std::uint64_t Denoiser3D::State::getGatheringFrames(float history) noexcept {
     return static_cast<std::uint64_t>(std::ceil(static_cast<double>(history) / (1.0 - static_cast<double>(history))));
@@ -149,22 +170,58 @@ const Denoiser3D::Options& Denoiser3D::getOptions() const noexcept {
 void Denoiser3D::setOptions(const Options& value) {
     value.check();
     state->options = value;
+    restart();
 }
 
-// The temporal step writes the history of this frame, which the spatial step then blurs, and a view without motion or a slot that did not draw the frame before takes the image as it is in place of the history.
+void Denoiser3D::restart() noexcept {
+    for (State::Slot& slot : state->slots) {
+        slot.restarted = true;
+    }
+}
+
+bool Denoiser3D::keeps(const ViewEffect3D::Surfaces& surfaces) const noexcept {
+    const State::Slot* slot = state->findSlot(surfaces.view);
+    return slot != nullptr && state->holds(*slot, surfaces) && slot->still >= ViewEffect3D::kNoiseFrames;
+}
+
+// The temporal step writes the history of this frame, which the spatial step then blurs, and a view without motion or a slot that did not draw the frame before takes the image as it is in place of the history. While the view holds still, the history gathers the plain average of the frames, and once it gathered every pattern of the noise of the effects, the slot keeps its result while the view holds still.
 gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, gpu::Device::Image noisy, int width, int height) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
+    if (keeps(surfaces)) {
+        State::Slot& kept = current.slots[surfaces.view];
+        kept.frame = surfaces.frame;
+        ++kept.still;
+        return kept.result;
+    }
+
     State::Slot& slot = current.prepareSlot(surfaces.view, width, height);
-    const bool continues = slot.filled && slot.frame + 1 == surfaces.frame && surfaces.history;
+    const bool continues = current.continues(slot, surfaces);
+    const bool holds = current.holds(slot, surfaces);
+    float share = 0.0F;
+    if (holds) {
+        // The history of the frames before the view held still weighs as one of the frames that it gathers.
+        slot.gathered = slot.still == 0 ? 1 : slot.gathered;
+        share = static_cast<float>(slot.gathered) / static_cast<float>(slot.gathered + 1);
+        slot.gathered += 1;
+        slot.still += 1;
+    } else if (continues) {
+        share = State::getShare(current.options.history, slot.gathered);
+        slot.gathered = std::min(slot.gathered + 1, State::getGatheringFrames(current.options.history));
+        slot.still = 0;
+    } else {
+        slot.gathered = 1;
+        slot.still = 0;
+    }
+
     slot.frame = surfaces.frame;
     slot.filled = true;
-    slot.gathered = continues ? slot.gathered + 1 : 0;
+    slot.restarted = false;
     slot.current ^= 1U;
 
     const float scaleX = static_cast<float>(surfaces.width) / static_cast<float>(width);
     const float scaleY = static_cast<float>(surfaces.height) / static_cast<float>(height);
-    State::Block block{.reconstruction = surfaces.reconstruction, .previous = surfaces.previousReconstruction, .settings = {State::getShare(current.options.history, slot.gathered), surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F}, .imageSize = {static_cast<float>(width), static_cast<float>(height), scaleX, scaleY}, .blur = {current.options.followsRoughness ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}};
+    State::Block block{.reconstruction = surfaces.reconstruction, .previous = surfaces.previousReconstruction, .settings = {share, surfaces.farDepth, continues ? 1.0F : 0.0F, 1.0F}, .imageSize = {static_cast<float>(width), static_cast<float>(height), scaleX, scaleY}, .blur = {current.options.followsRoughness ? 1.0F : 0.0F, holds ? 1.0F : 0.0F, 0.0F, 0.0F}};
 
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
@@ -199,17 +256,18 @@ gpu::Device::Image Denoiser3D::denoise(const ViewEffect3D::Surfaces& surfaces, g
         result = written;
     }
 
+    slot.result = result;
     return result;
 }
 
-// A view that holds still settles once its history gathered its frames, since the history then holds their plain average with nothing of a first frame left to fade.
+// A view settles once the slot keeps its result, and a slot whose noise holds its place has nothing to gather.
 bool Denoiser3D::isSettling(const ViewEffect3D::Surfaces& surfaces) const noexcept {
-    const float history = state->options.history;
-    if (history <= 0.0F || !surfaces.motion.isValid()) {
+    const State::Slot* slot = state->findSlot(surfaces.view);
+    if (state->options.history <= 0.0F || !surfaces.motion.isValid() || slot == nullptr) {
         return false;
     }
 
-    return surfaces.stillFrames < State::getGatheringFrames(history);
+    return slot->still < ViewEffect3D::kNoiseFrames;
 }
 
 } // namespace haylen::graphics3d

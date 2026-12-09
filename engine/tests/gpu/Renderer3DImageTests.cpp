@@ -119,6 +119,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         [[nodiscard]] Needs getNeeds(graphics3d::Tier3D, const Device::Capabilities&) const override {
             return {.motion = true};
         }
+        [[nodiscard]] Stage getStage() const noexcept override {
+            return Stage::Lens;
+        }
 
         Result render(const Frame& frame) override {
             motion = frame.motion;
@@ -500,6 +503,53 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         }
 
         return count;
+    }
+
+    // The frames after which a still view keeps its image: its effects gather every pattern of their noise, and then its antialiasing gathers the frames of its jitter, as the tiles of a capture wait for at most.
+    static constexpr int kKeepFrames = graphics3d::Renderer3D::kMaxTileFrames + 2;
+
+    // The count of the pixels whose color differs between two images of one size.
+    [[nodiscard]] static int countChangedPixels(const graphics::Image& first, const graphics::Image& second) {
+        const std::span<const std::uint8_t> before = first.getPixels();
+        const std::span<const std::uint8_t> after = second.getPixels();
+        int changed = 0;
+        for (std::size_t pixel = 0; pixel + 4 <= before.size(); pixel += 4) {
+            changed += std::equal(before.begin() + static_cast<std::ptrdiff_t>(pixel), before.begin() + static_cast<std::ptrdiff_t>(pixel + 4), after.begin() + static_cast<std::ptrdiff_t>(pixel)) ? 0 : 1;
+        }
+
+        return changed;
+    }
+
+    // Draws the world from a cut of the camera until the view keeps its image, and expects the next frame to hold the same bytes in every pixel.
+    void expectStillImage(const std::string& what) {
+        camera.cut();
+        const graphics::Image kept = readScene({}, kKeepFrames);
+        const graphics::Image next = readScene({}, 1);
+        ASSERT_EQ(kept.getPixels().size(), next.getPixels().size()) << what;
+        EXPECT_EQ(countChangedPixels(kept, next), 0) << what;
+    }
+
+    // A room of a white back wall, a red wall on the left and a green one on the right over a polished floor, with a cube under a spot light with shadows and contact shadows, which the camera sees from the front, as the test of the indirect light of the screen shows it.
+    void addRoom() {
+        const graphics3d::Mesh3D wall = makeWall(true);
+        const graphics3d::Material3D white = graphics3d::Material3D::create({.baseColor = {0.85F, 0.85F, 0.82F, 1.0F}, .roughness = 0.9F});
+        const graphics3d::Material3D floor = graphics3d::Material3D::create({.baseColor = {0.85F, 0.85F, 0.82F, 1.0F}, .roughness = 0.3F});
+        const graphics3d::Material3D red = graphics3d::Material3D::create({.baseColor = {0.85F, 0.15F, 0.12F, 1.0F}, .roughness = 0.9F});
+        const graphics3d::Material3D green = graphics3d::Material3D::create({.baseColor = {0.15F, 0.7F, 0.25F, 1.0F}, .roughness = 0.9F});
+        const float quarter = math::Math::kPi / 2.0F;
+        const math::Vec3 scale{0.2F, 0.2F, 0.2F};
+        static_cast<void>(world->add({.mesh = wall, .materials = {floor}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -quarter), scale)}));
+        static_cast<void>(world->add({.mesh = wall, .materials = {white}, .transform = math::Mat4::compose({0.0F, 2.0F, -2.0F}, math::Quat::identity(), scale)}));
+        static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({-2.0F, 2.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), quarter), scale)}));
+        static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose({2.0F, 2.0F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), -quarter), scale)}));
+        addLit(makeCube(0.8F), math::Mat4::compose({0.4F, 0.4F, -0.6F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {1.0F, 1.0F, 1.0F}));
+        const math::Vec3 spot{0.0F, 3.6F, 0.6F};
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 120.0F, .position = spot, .direction = (math::Vec3{-0.7F, 0.0F, -0.4F} - spot).getNormalized(), .range = 8.0F, .innerConeAngle = 0.4F, .outerConeAngle = 0.7F, .castsShadows = true, .contactShadows = true}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.3F}));
+        camera.position = {0.0F, 2.6F, 5.0F};
+        camera.lookAt({0.0F, 1.0F, 0.0F});
+        camera.samples = 1;
+        camera.toneMapping = "agx";
     }
 
     std::vector<core::Connection> methods;
@@ -3360,6 +3410,130 @@ TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTempor
     expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
     const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.0F}, destination);
     expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
+}
+
+// Every effect of the screen that measures its light with noise that turns from frame to frame, and the temporal antialiasing over it, gather every pattern of the noise and every offset of the jitter of a still view and then keep its image, so a still view shows a still image.
+TEST_P(GpuRenderer3DTest, KeepsTheImageOfAStillViewOnceItsNoiseAndJitterGathered) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    addRoom();
+    addMethods();
+    for (const std::string_view effect : {"horizons", "contactShadows", "screenReflections", "screenGlobalIllumination"}) {
+        for (const std::string_view antialiasing : {"", "temporal"}) {
+            camera.effects = {std::string(effect)};
+            camera.antialiasing = std::string(antialiasing);
+            expectStillImage(std::format("The effect \"{}\" with the antialiasing \"{}\" kept changing.", effect, antialiasing));
+        }
+    }
+
+    camera.effects = {};
+    camera.antialiasing = "temporal";
+    expectStillImage("The temporal antialiasing kept changing.");
+}
+
+// A change of a material in a view that keeps its image shows at once, since the view no longer holds still and gathers its frames again.
+TEST_P(GpuRenderer3DTest, ShowsAChangedMaterialInAViewThatKeptItsImage) {
+    graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = {0.9F, 0.1F, 0.1F, 1.0F}, .roughness = 1.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient}));
+    addMethods();
+    camera.effects = {"horizons"};
+    camera.antialiasing = "temporal";
+    const graphics::Image kept = readScene({}, kKeepFrames);
+    EXPECT_GT(kept.getPixel(kSize / 2, kSize / 2).r, 0.5F);
+
+    graphics3d::Material3D::Options green = material.getOptions();
+    green.baseColor = {0.1F, 0.9F, 0.1F, 1.0F};
+    material.setOptions(green);
+    const math::Color changed = readScene().getPixel(kSize / 2, kSize / 2);
+    EXPECT_GT(changed.g, 0.5F);
+    EXPECT_LT(changed.r, 0.3F);
+}
+
+// The shafts of a sun behind posts and a beam run on the light of the scene before the temporal antialiasing, which gathers the jitter of their edges, so the shafts of a still view keep their place.
+TEST_P(GpuRenderer3DTest, KeepsTheShaftsOfLightOfAStillViewStill) {
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const math::Vec3 toward{0.2F, 0.25F, -1.0F};
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = -toward, .castsShadows = true, .lightShafts = true}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.5F}));
+    const graphics3d::Mesh3D post = makeCube(1.0F);
+    for (int index = -4; index <= 4; ++index) {
+        addLit(post, math::Mat4::compose({static_cast<float>(index) * 1.2F, 1.5F, -6.0F}, math::Quat::identity(), {0.3F, 3.0F, 0.3F}));
+    }
+
+    addLit(post, math::Mat4::compose({0.0F, 3.1F, -6.0F}, math::Quat::fromAxisAngle(math::Vec3::forward(), 0.05F), {11.0F, 0.25F, 0.3F}));
+    addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    camera.position = {0.0F, 1.6F, 2.0F};
+    camera.lookAt({0.0F, 2.0F, -6.0F});
+    camera.samples = 1;
+    camera.toneMapping = "agx";
+    camera.clearColor = {0.6F, 0.7F, 0.9F, 1.0F};
+    camera.postEffects = {"lightShafts"};
+    camera.antialiasing = "temporal";
+    expectStillImage("The shafts of light kept changing.");
+}
+
+// A pixel gathers the glow around the light along the whole way toward it with weights that fade toward the light, so the shafts on a dark wall under a sun just above its top edge fade with the distance from the sun and go on past the place where an even gather over the length of the shafts would no longer reach the glow and would end them in a hard band.
+TEST_P(GpuRenderer3DTest, FadesTheShaftsOfLightSmoothlyAwayFromTheLight) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {black}, .transform = math::Mat4::compose({0.0F, -10.0F, -10.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+
+    // The top edge of the wall lies on the middle row and the sun 8 pixels above it, so an even gather over the default length of 0.8 reaches the glow above the edge only down to 32 pixels under the edge.
+    const float focal = static_cast<float>(kSide / 2) / std::tan(camera.fieldOfView * 0.5F);
+    const float rise = 8.0F / focal;
+    static_cast<void>(world->addLight({.intensity = 8.0F, .direction = math::Vec3{0.0F, -rise, 1.0F}.getNormalized(), .lightShafts = true}));
+    camera.position = {};
+    camera.lookAt({0.0F, 0.0F, -1.0F});
+    camera.samples = 1;
+    camera.toneMapping = "none";
+    camera.postEffects = {"lightShafts"};
+    const graphics::Image image = readScene();
+    const float near = readLight(image, kSide / 2, kSide / 2 + 24);
+    const float far = readLight(image, kSide / 2, kSide / 2 + 56);
+    EXPECT_GT(far, 0.02F);
+    EXPECT_GT(near, far);
+}
+
+// The points of a hashed surface that the noise of the screen turns from frame to frame under temporal antialiasing gather into the share of its alpha, so a still view of a hashed ball and the shadow it casts keep their pixels.
+TEST_P(GpuRenderer3DTest, KeepsAHashedSurfaceOfAStillViewStill) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{-0.3F, -1.0F, -0.4F}.getNormalized(), .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.5F}));
+    addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+    const graphics3d::Material3D hashed = graphics3d::Material3D::create({.baseColor = {0.3F, 0.9F, 0.4F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Hashed});
+    static_cast<void>(world->add({.mesh = makeSphere(0.5F), .materials = {hashed}, .transform = math::Mat4::compose({0.0F, 0.8F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 2.5F, 3.0F};
+    camera.lookAt({0.0F, 0.3F, 0.0F});
+    camera.samples = 1;
+    camera.toneMapping = "agx";
+    camera.antialiasing = "temporal";
+    expectStillImage("The hashed ball kept changing.");
+}
+
+// A still view gathers the noise of a hashed surface over one cycle of its frames, in which every pixel meets each threshold of the noise once, so every pixel holds the alpha of the surface within the share of the first frame and the rounding of the image.
+TEST_P(GpuRenderer3DTest, GathersAStillHashedSurfaceIntoItsAlphaInEveryPixel) {
+    constexpr float kShare = 0.5F;
+    const graphics3d::Mesh3D wall = makeWall(false);
+    addAt(wall, -1.0F, {0.0F, 0.0F, 0.0F, 1.0F});
+    addAt(wall, 0.0F, math::Color::fromLinear({1.0F, 1.0F, 1.0F, kShare}), graphics3d::Material3D::AlphaMode::Hashed);
+    camera.toneMapping = "none";
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+    camera.cut();
+    const graphics::Image gathered = readScene({}, kKeepFrames);
+
+    float farthest = 0.0F;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            farthest = std::max(farthest, std::abs(readLight(gathered, x, y) - kShare));
+        }
+    }
+
+    EXPECT_LT(farthest, 0.02F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

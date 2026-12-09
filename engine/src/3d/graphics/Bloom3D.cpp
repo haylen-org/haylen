@@ -189,6 +189,10 @@ PostEffect3D::Needs Bloom3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) 
     return {};
 }
 
+PostEffect3D::Stage Bloom3D::getStage() const noexcept {
+    return Stage::Lens;
+}
+
 std::vector<std::string> Bloom3D::getTileChanges(int reach) const {
     const int levels = State::getReachedLevels(state->options, reach);
     if (levels == state->options.levels) {

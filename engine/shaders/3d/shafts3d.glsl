@@ -1,4 +1,4 @@
-// The shafts of light of a 3D view, the rays that a bright light casts through a dusty or hazy air past the edges of what hides it. The program `shafts3d_mask` draws, into an image of half the size of the view, the light that the open sky around a light gives off: the light times a glow that fades from its place, where no surface hides it, by the share of the four pixels of the depth image under each pixel. The program `shafts3d_blur` spreads that light along the line from each pixel toward the light with eight lookups, each nearer to the light than the one before by the same share of the distance that is left, and three passes, each of whose steps spans the eight lookups of the pass before, so the lookups of the three passes follow each other without gaps at every distance from the light and add up to the shafts. The program `shafts3d_combine` adds the shafts to the light of the view, expanding and compressing again the light of a view of 8 bits.
+// The shafts of light of a 3D view, the rays that a bright light casts through a dusty or hazy air past the edges of what hides it. The program `shafts3d_mask` draws, into an image of half the size of the view, the light that the open sky around a light gives off: the light times a glow that fades from its place, where no surface hides it, by the share of the four pixels of the depth image under each pixel. The program `shafts3d_blur` spreads that light along the line from each pixel toward the light with eight lookups, each nearer to the light than the one before by the same share of the distance that is left, and three passes, each of whose steps spans the eight lookups of the pass before, so the lookups of the three passes follow each other without gaps at every distance from the light and add up to the shafts. The weight of each lookup is a power of its share of the distance to the light, which fades smoothly toward the light and multiplies across the passes, so the edge of a surface that the lookups of a pixel cross changes its shafts smoothly and no band ends them. The program `shafts3d_combine` adds the shafts to the light of the view, expanding and compressing again the light of a view of 8 bits.
 @include haylen/screen.glsl
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
@@ -41,7 +41,7 @@ void main() {
 @end
 
 @fs shafts3d_blur_fs
-// The light: its place on the images as a share of their size. The settings: 1 over the size of the images, and the share of the stride that each lookup of the pass moves by, which each pass multiplies by 8. The way: the share of the way to the light that the lookups gather the glow along, the share of the way that they stop short of, and the most pixels of the images that a lookup lands away from its pixel, 0 for no bound.
+// The light: its place on the images as a share of their size. The settings: 1 over the size of the images, and the share of the stride that each lookup of the pass moves by, which each pass multiplies by 8. The way: the power of the share of the distance to the light that weighs each lookup, the share of the way to the light that the lookups stop short of, and the most pixels of the images that a lookup lands away from its pixel, 0 for no bound.
 layout(binding=0) uniform shafts3d_blur_params {
     vec4 light;
     vec4 settings;
@@ -56,16 +56,22 @@ void main() {
     // A tile of a capture gathers the glow at most its reach away, which shortens the way of a pixel far from the light alike in every tile.
     vec2 place = gl_FragCoord.xy * settings.xy;
     vec2 away = place - light.xy;
-    float share = way.x;
+    float share = 1.0 - way.y;
     if (way.z > 0.0) {
         share = min(share, way.z / max(length(away / settings.xy), 1e-4));
     }
-    float stride = -log(max(1.0 - share, way.y)) * 0.125 * settings.z;
+    float stride = -log(1.0 - share) * 0.125 * settings.z;
+
+    // A lookup at a share of the distance to the light weighs that share to the power of the way, so the weights of the three passes multiply into the weight of each of the 512 places.
     vec3 sum = vec3(0.0);
+    float weights = 0.0;
     for (int index = 0; index < 8; ++index) {
-        sum += textureLod(sampler2D(source_image, source_sampler), light.xy + away * exp(-stride * float(index)), 0.0).rgb;
+        float steps = stride * float(index);
+        float weight = exp(-steps * way.x);
+        sum += textureLod(sampler2D(source_image, source_sampler), light.xy + away * exp(-steps), 0.0).rgb * weight;
+        weights += weight;
     }
-    frag_color = vec4(sum * 0.125, 1.0);
+    frag_color = vec4(sum / weights, 1.0);
 }
 @end
 

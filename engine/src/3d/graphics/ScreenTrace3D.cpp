@@ -37,7 +37,7 @@ const ScreenTrace3D::Half& ScreenTrace3D::prepareHalf(std::size_t view, int widt
     return half;
 }
 
-// The rays turn every frame while the denoiser gathers them over the frames, and the light of the frame before reaches the rays through the turn of their points from the space of the camera of this frame into the clip space of the frame before.
+// The rays turn every frame while the denoiser gathers them over the frames, and the light of the frame before reaches the rays through the turn of their points from the space of the camera of this frame into the clip space of the frame before. Settings that changed start the gathering of a still view over, and the rays of a view whose denoiser keeps its result trace nothing.
 bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Settings& settings, gpu::Device::Image destination) {
     if (!surfaces.history || !surfaces.previousLight.isValid()) {
         const gpu::Device::ColorAttachment cleared{.image = destination, .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
@@ -49,6 +49,11 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     if (!shader) {
         shader = surfaces.shaders.get("reflection3d");
         shader->prepare(device);
+    }
+
+    if (traced != settings) {
+        traced = settings;
+        denoiser.restart();
     }
 
     const Half& half = prepareHalf(surfaces.view, surfaces.width, surfaces.height);
@@ -65,7 +70,7 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
         .reproject = {{{columns[0], columns[1], columns[2], columns[3]}, {columns[4], columns[5], columns[6], columns[7]}, {columns[8], columns[9], columns[10], columns[11]}, {columns[12], columns[13], columns[14], columns[15]}}},
         .settings = {settings.distance, settings.thickness, settings.maxRoughness, surfaces.farDepth},
         .halfSize = {static_cast<float>(half.width), static_cast<float>(half.height), 0.0F, 0.0F},
-        .noise = {turns ? static_cast<float>(surfaces.frame % kNoiseFrames) : 0.0F, place[0], place[1], static_cast<float>(surfaces.tile.reach)},
+        .noise = {turns ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, place[0], place[1], static_cast<float>(surfaces.tile.reach)},
     };
 
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
@@ -77,8 +82,10 @@ bool ScreenTrace3D::render(const ViewEffect3D::Surfaces& surfaces, const Setting
     trace.textures[kPreviousSlot] = surfaces.previousLight;
     trace.samplers[kPreviousSlot] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const std::string_view program = indirect ? "reflection3d_indirect" : "reflection3d";
-    const gpu::Device::ColorAttachment traced{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
-    ScreenPass3D::draw(device, surfaces.composer, traced, half.width, half.height, ScreenPass3D::getPipeline(device, *shader, indirect ? 1U : 0U, program, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All), trace, std::as_bytes(std::span(&block, 1)), "haylen-reflection3d-pass");
+    const gpu::Device::ColorAttachment rays{.image = half.image.get(), .load = gpu::Device::Load::DontCare};
+    if (!denoiser.keeps(surfaces)) {
+        ScreenPass3D::draw(device, surfaces.composer, rays, half.width, half.height, ScreenPass3D::getPipeline(device, *shader, indirect ? 1U : 0U, program, ViewEffect3D::kLightFormat, gpu::Device::ColorMask::All), trace, std::as_bytes(std::span(&block, 1)), "haylen-reflection3d-pass");
+    }
 
     const gpu::Device::Image denoised = denoiser.denoise(surfaces, half.image.get(), half.width, half.height);
     gpu::Device::Bindings upsample;

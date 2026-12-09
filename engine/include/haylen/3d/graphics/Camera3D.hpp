@@ -93,6 +93,8 @@ class Camera3D final {
         float right = math::Math::kPi / 4.0F;
         float bottom = -math::Math::kPi / 4.0F;
         float top = math::Math::kPi / 4.0F;
+
+        friend bool operator==(const Edges&, const Edges&) = default;
     };
 
     // A camera of the real world: the focal length of its lens and the size of its sensor in millimeters, which give the field of view, and the f-number of its aperture, the seconds its shutter stays open and its sensitivity, which give its exposure. The defaults are a lens of 50 mm on a full frame sensor at f/16, 1/100 s and ISO 100, which exposes a scene under the sun.
@@ -108,6 +110,8 @@ class Camera3D final {
 
         // Throws `std::invalid_argument` for a setting that is not a finite number above 0.
         void check() const;
+
+        friend bool operator==(const Physical&, const Physical&) = default;
     };
 
     // A rectangle of the world in meters, such as a screen or a wall of a projection room, by three of its corners. The default is a screen of 1.6 by 0.9 meters around the origin that faces positive z.
@@ -121,6 +125,8 @@ class Camera3D final {
 
         // Throws `std::invalid_argument` for corners that are not finite or do not form a rectangle.
         void check() const;
+
+        friend bool operator==(const Screen&, const Screen&) = default;
     };
 
     // The grading of the colors of the view around its curve, whose defaults change nothing. Before the curve, in the light of the view: the white balance, which gives the light of the color temperature in kelvin, from 1667 to 25000, the color of light of 6504 kelvin, close to the white of sRGB, as the white balance of a camera does, with a tint from -1, toward green, to 1, toward magenta, then the turn of every hue in radians around the gray axis, the saturation around the gray of the same luminance and the contrast as a factor of the stops away from middle gray. After the curve, in the colors of the screen: the brightness as a factor, the lift that raises the darks, the gamma of the middle tones and the gain of the lights, each for red, green and blue, and last a color table, a volume texture that the asset `colorLut` reads from a `.cube` or `.3dl` file or a strip of tiles, mixed in by its strength from 0 to 1.
@@ -150,6 +156,8 @@ class Camera3D final {
         // Throws `std::invalid_argument` for a temperature outside its range, a tint outside -1 to 1, a saturation, brightness or gain below 0, a contrast or gamma not above 0, a value that is not finite, a color table that is no volume texture with as many slices as its side, or a strength of the table outside 0 to 1.
         void check() const;
 
+        friend bool operator==(const Grading&, const Grading&) = default;
+
       private:
         // The chromaticity of a light of the color temperature on the locus of Planck, with the tint moving it toward green.
         [[nodiscard]] static math::Vec2 getWhite(float kelvin, float shift) noexcept;
@@ -166,6 +174,8 @@ class Camera3D final {
 
         // Throws `std::invalid_argument` for stops that are not finite or whose least lies above their most, or speeds that are not finite numbers above 0.
         void check() const;
+
+        friend bool operator==(const AutoExposure&, const AutoExposure&) = default;
     };
 
     // Two eyes apart by the separation in meters along the right axis of the camera, whose views meet at the convergence distance in meters, where things show at the same place for both eyes, laid out on the display by the layout. A screen projection meets at its screen. The left eye takes the left or upper half, the red, and the first column or row from the left or the top of the display, and swapping the eyes gives them to the right eye, for a display or glasses that take them the other way around.
@@ -177,6 +187,8 @@ class Camera3D final {
 
         // Throws `std::invalid_argument` for a separation or a convergence that is not a finite number above 0.
         void check() const;
+
+        friend bool operator==(const Stereo&, const Stereo&) = default;
     };
 
     // The image that a view whose camera clears to an image shows behind its surfaces, as light of its colors times the intensity, which the exposure and the tone mapping of the view take as they take the light of an unlit surface.
@@ -187,6 +199,8 @@ class Camera3D final {
 
         // Throws `std::invalid_argument` for an image that is no flat texture or an intensity that is not a finite number of at least 0.
         void check() const;
+
+        friend bool operator==(const Background&, const Background&) = default;
     };
 
     math::Vec3 position{};
@@ -282,6 +296,8 @@ class Camera3D final {
 
     // Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before.
     void cut() noexcept;
+
+    friend bool operator==(const Camera3D&, const Camera3D&) = default;
 
     // Turns the camera to look at the point with its up axis as close to `up` as it can. Throws `std::invalid_argument` for a point at the position of the camera or an up axis along the view.
     void lookAt(math::Vec3 target, math::Vec3 up = math::Vec3::up());
