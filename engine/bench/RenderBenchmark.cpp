@@ -96,6 +96,7 @@ class RenderBenchmark final {
         measureRichText(engine, gpu);
         measureInterface(engine, gpu);
         measureViews3D(engine, gpu);
+        measureSpots3D(engine, gpu);
         measureCrowd3D(engine, gpu);
         measureBatches3D(engine, gpu);
         measureSkinning3D(engine, gpu);
@@ -272,6 +273,67 @@ class RenderBenchmark final {
             current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
+    }
+
+    // A hundred spot lights that cast shadows, each over a box on a floor, with the tiles of the atlas that the cache keeps while nothing moves, then with one box that moves in every frame, which draws the tile of its spot alone, then with every spot moving, which draws every tile in every frame, and then still again with the soft shadows of the percentage-closer and variance filters.
+    static void measureSpots3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-40.0F, 0.0F, 40.0F}, {40.0F, 0.0F, 40.0F}, {40.0F, 0.0F, -40.0F}, {-40.0F, 0.0F, -40.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {0.6F, 0.6F, 0.6F}}));
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), floorData), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}}));
+        std::vector<graphics3d::MeshInstance3D> boxes;
+        std::vector<graphics3d::LightInstance3D> spots;
+        for (int index = 0; index < 100; ++index) {
+            const math::Vec3 place{static_cast<float>(index % 10) * 2.5F - 11.25F, 0.0F, -static_cast<float>(index / 10) * 2.5F};
+            boxes.push_back(world->add({.mesh = box, .materials = {clay}, .transform = math::Mat4::compose(place + math::Vec3{0.3F, 0.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+            spots.push_back(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 30.0F, .position = place + math::Vec3{0.0F, 3.0F, 0.0F}, .range = 4.0F, .outerConeAngle = 0.7F, .castsShadows = true}));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 12.0F, 8.0F};
+        camera.lookAt({0.0F, 0.0F, -12.0F});
+        // clang-format off
+        measure(engine, gpu, "3D view, 100 spots with shadows, still", [world, camera](core::Engine& current) {
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
+
+        auto frame = std::make_shared<int>(0);
+        // clang-format off
+        measure(engine, gpu, "3D view, 100 spots with shadows, 1 box moving", [world, camera, boxes, frame](core::Engine& current) {
+            const float lift = 0.5F + 0.2F * static_cast<float>(++*frame % 2);
+            world->setTransform(boxes[0], math::Mat4::compose({-10.95F, lift, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        measure(engine, gpu, "3D view, 100 spots with shadows, all moving", [world, camera, spots, frame](core::Engine& current) {
+            const float sway = ++*frame % 2 == 0 ? 0.05F : -0.05F;
+            for (const graphics3d::LightInstance3D spot : spots) {
+                graphics3d::RenderWorld3D::LightOptions light = world->getLight(spot);
+                light.position.x += sway;
+                world->setLight(spot, light);
+            }
+
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
+
+        for (const graphics3d::RenderWorld3D::ShadowFilter filter : {graphics3d::RenderWorld3D::ShadowFilter::Pcss, graphics3d::RenderWorld3D::ShadowFilter::Vsm}) {
+            for (const graphics3d::LightInstance3D spot : spots) {
+                graphics3d::RenderWorld3D::LightOptions light = world->getLight(spot);
+                light.shadowFilter = filter;
+                world->setLight(spot, light);
+            }
+
+            // clang-format off
+            measure(engine, gpu, std::format("3D view, 100 spots with {} shadows, still", core::EnumNames<graphics3d::RenderWorld3D::ShadowFilter>::name(filter)), [world, camera](core::Engine& current) {
+                current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            });
+            // clang-format on
+        }
     }
 
     // The baseline of a large 3D world: ten thousand instances of a hundred kinds of rocks with three levels of detail each, spread over a field four hundred meters deep under a sun without shadows, seen by a camera that sees about a third of them, then with a draw distance of 80 meters on each rock, so the difference is what the culling by distance saves, and then with a bias of 0.5 on the levels of detail, which turns the far rocks coarse sooner.

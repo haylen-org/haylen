@@ -79,6 +79,8 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Primitives3DTests.cpp
   3d/graphics/Renderer3DTests.cpp
   3d/graphics/Shaders3DTests.cpp
+  3d/graphics/ShadowAtlas3DTests.cpp
+  3d/graphics/ShadowCache3DTests.cpp
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
   3d/navigation/CrowdTests.cpp

@@ -1,4 +1,4 @@
-// The surface contract of 3D, which a surface shader includes to draw in every pass of the 3D renderer: the depth prepass and the G-buffer of a view, its lit and unlit passes, its transparency and the shadow maps of its lights. A source includes this file and defines two blocks: `surface_vertex`, whose `void haylen_vertex(inout HaylenVertex v)` may move each vertex in the world, and `surface_fragment`, whose `void haylen_surface(HaylenFragment f, inout HaylenSurface s)` gives each point its color, alpha, normal and the metallic and roughness model of glTF, with the uniform blocks and textures of the material that each block reads. The library declares the program `surface3d` and the variants of every pass, which the renderer picks by the mesh, the material and the view, so a surface shader of an app or a plugin draws everywhere the surfaces of the engine draw. The renderer compiles it with `HAYLEN_UV` for a mesh with texture coordinates, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_NORMAL` and `HAYLEN_TANGENT` for its normals and tangents, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view, `HAYLEN_SHADOWS`, `HAYLEN_OCCLUSION` and `HAYLEN_TRANSMISSION` for a lit surface that reads the shadows, the light of the screen and the light behind it, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_GBUFFER` and `HAYLEN_MOTION` for the G-buffer and its motion, `HAYLEN_REVEAL` for the revealage of weighted transparency, which writes the alpha alone, `HAYLEN_CASTER` for the shadow maps, which write depth alone, `HAYLEN_SOFT` for a blended surface that fades where it meets the surfaces behind it, as soft particles do, which reads the depth of the G-buffer of its view, and `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, as `haylen/deform3d.glsl` deforms it in every pass before the vertex hook runs.
+// The surface contract of 3D, which a surface shader includes to draw in every pass of the 3D renderer: the depth prepass and the G-buffer of a view, its lit and unlit passes, its transparency and the shadow maps of its lights. A source includes this file and defines two blocks: `surface_vertex`, whose `void haylen_vertex(inout HaylenVertex v)` may move each vertex in the world, and `surface_fragment`, whose `void haylen_surface(HaylenFragment f, inout HaylenSurface s)` gives each point its color, alpha, normal and the metallic and roughness model of glTF, with the uniform blocks and textures of the material that each block reads. The library declares the program `surface3d` and the variants of every pass, which the renderer picks by the mesh, the material and the view, so a surface shader of an app or a plugin draws everywhere the surfaces of the engine draw. The renderer compiles it with `HAYLEN_UV` for a mesh with texture coordinates, `HAYLEN_COLOR` for the colors of the vertices, `HAYLEN_NORMAL` and `HAYLEN_TANGENT` for its normals and tangents, `HAYLEN_MASK` for a surface that draws only where its alpha reaches the cutoff of its material or the threshold of hashed alpha, `HAYLEN_LIT` for a surface that reflects the lights of its view, `HAYLEN_SHADOWS`, `HAYLEN_OCCLUSION` and `HAYLEN_TRANSMISSION` for a lit surface that reads the shadows, the light of the screen and the light behind it, `HAYLEN_PCSS` and `HAYLEN_MOMENTS` for a surface that reads shadows in a view whose lights soften them by the size of their source or filter them through the moments of their depth, `HAYLEN_LOG_DEPTH` for a view of logarithmic depth, `HAYLEN_GBUFFER` and `HAYLEN_MOTION` for the G-buffer and its motion, `HAYLEN_REVEAL` for the revealage of weighted transparency, which writes the alpha alone, `HAYLEN_CASTER` for the shadow maps, which write depth alone, or with `HAYLEN_MOMENTS` also the moments of their depth for the variance filters, `HAYLEN_SOFT` for a blended surface that fades where it meets the surfaces behind it, as soft particles do, which reads the depth of the G-buffer of its view, and `HAYLEN_SKIN` and `HAYLEN_MORPH` for a mesh that the joint palette and the morph weights of its instance deform, as `haylen/deform3d.glsl` deforms it in every pass before the vertex hook runs.
 @feature gbuffer HAYLEN_GBUFFER
 @feature caster HAYLEN_CASTER
 @feature reveal HAYLEN_REVEAL
@@ -9,6 +9,8 @@
 @feature color HAYLEN_COLOR
 @feature mask HAYLEN_MASK
 @feature shadows HAYLEN_SHADOWS
+@feature pcss HAYLEN_PCSS
+@feature moments HAYLEN_MOMENTS
 @feature occlusion HAYLEN_OCCLUSION
 @feature transmission HAYLEN_TRANSMISSION
 @feature motion HAYLEN_MOTION
@@ -233,6 +235,14 @@ layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_depth;
 };
 
+#if defined(HAYLEN_CASTER) && defined(HAYLEN_MOMENTS)
+// The light of the moments of a caster of a variance filter: the position of a spot or point light with 1 over its range, whose casters write their distance from it over its range, or 0 in its fourth number for a cascade of the sun, whose casters write their depth from 0 at its near plane to 1 at its far one, and 1 in the first number of the settings for the exponential variance filter and in the second when depth is reversed.
+layout(binding=3) uniform haylen_surface_moments {
+    vec4 haylen_moments_light;
+    vec4 haylen_moments_settings;
+};
+#endif
+
 #ifdef HAYLEN_SOFT
 // The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel.
 @sample_type haylen_view_depth depth
@@ -275,6 +285,8 @@ layout(location=0) out vec4 haylen_frag_color;
 #ifdef HAYLEN_MOTION
 layout(location=1) out vec4 haylen_frag_motion;
 #endif
+#elif defined(HAYLEN_MOMENTS)
+layout(location=0) out vec4 haylen_frag_moments;
 #endif
 
 @include_block haylen_view3d
@@ -488,18 +500,34 @@ void main() {
         float distance = max(f.view_depth, 0.0);
         haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
     }
+#elif defined(HAYLEN_MOMENTS)
+    float cascade_depth = haylen_moments_settings.y > 0.5 ? 1.0 - gl_FragCoord.z : gl_FragCoord.z;
+    float depth = haylen_moments_light.w > 0.0 ? length(f.world_position - haylen_moments_light.xyz) * haylen_moments_light.w : cascade_depth;
+    if (haylen_moments_settings.x > 0.5) {
+        float warped = depth * 2.0 - 1.0;
+        float positive = exp(kHaylenMomentsExponent * warped);
+        float negative = -exp(-kHaylenMomentsExponent * warped);
+        haylen_frag_moments = vec4(positive, positive * positive, negative, negative * negative);
+    } else {
+        // The square of the depth takes the spread of the depth over the pixel, which keeps a sloped surface from shadowing itself. Each moment keeps the half float nearest to it and what that half float misses, since the variance comes from the difference of two close moments, which one half float would lose, and the blur and the blend of the lookups add both parts alike.
+        float across = dFdx(depth);
+        float down = dFdy(depth);
+        vec2 moments = vec2(depth, depth * depth + 0.25 * (across * across + down * down));
+        vec2 nearest = unpackHalf2x16(packHalf2x16(moments));
+        haylen_frag_moments = vec4(nearest, moments - nearest);
+    }
 #endif
 }
 @end
 
 @program surface3d haylen_surface3d_vs haylen_surface3d_fs
 
-// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads, and soft surfaces, which blend, take no mask. Every variant compiles with and without a skin and morph targets.
+// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, and soft surfaces, which blend, take no mask. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets.
 @variants * [uv] [color] [mask] [logdepth] [skin] [morph]
-@variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows] [occlusion] [logdepth] [skin] [morph]
-@variants * (lit) [normal|normal tangent] [uv] [color] (shadows) (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants * (gbuffer) [normal|normal tangent] [uv] [color] [mask] [motion] [logdepth] [skin] [morph]
 @variants * (reveal) [normal|normal tangent] [uv] [color] [logdepth] [skin] [morph]
-@variants * (caster) [uv] [color] [mask] [skin] [morph]
-@variants * (lit) [normal|normal tangent] [uv] [color] [shadows] [occlusion] (soft) [logdepth] [skin] [morph]
+@variants * (caster) [uv] [color] [mask] [skin] [morph] [moments]
+@variants * (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
 @variants * [uv] [color] (soft) [logdepth] [skin] [morph]

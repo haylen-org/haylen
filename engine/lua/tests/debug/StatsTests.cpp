@@ -378,7 +378,7 @@ TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.drawCalls"), std::to_string(composed.drawCalls + drawn.drawCalls));
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.passes"), std::to_string(composed.passes + drawn.passes));
     EXPECT_EQ(fixture.lua("return debugging.stats().rendering.canvases"), std::to_string(drawn.canvases));
-    EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases culled3D distanceCulled3D drawCalls effects3D indices instances instances3D lights lights3D lightsCut3D lodDraws3D occluders occlusionCulled3D passes pipelineChanges3D shadowTiles3D shadows sprites textureSwitches uploadedBytes vertices views3D");
+    EXPECT_EQ(fixture.lua("local names = {} for name in pairs(debugging.stats().rendering) do names[#names + 1] = name end table.sort(names) return table.concat(names, ' ')"), "canvases culled3D distanceCulled3D drawCalls effects3D indices instances instances3D lights lights3D lightsCut3D lodDraws3D occluders occlusionCulled3D passes pipelineChanges3D shadowTiles3D shadowTilesCached3D shadows sprites textureSwitches uploadedBytes vertices views3D");
 }
 
 // An app that reads the statistics in its first update, before the composer finished a frame, reads the counters of the composer at zero.

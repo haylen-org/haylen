@@ -35,7 +35,7 @@ Features3D Features3D::readSection(const core::Json& section) {
         const core::Json& entry = (*found)[index];
         const std::optional<std::size_t> place = entry.is_string() ? find(entry.get_ref<const std::string&>()) : std::nullopt;
         if (!place) {
-            throw std::invalid_argument(std::format("Item {} of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"morphTargets\", \"screenEffects\", \"shadows\", \"skinning\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".", index + 1));
+            throw std::invalid_argument(std::format("Item {} of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"morphTargets\", \"screenEffects\", \"shadows\", \"skinning\", \"softShadows\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".", index + 1));
         }
 
         const std::uint32_t bit = std::uint32_t{1} << *place;

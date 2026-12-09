@@ -92,6 +92,13 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
         camera.toneMapping = "none";
     }
 
+    // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
+    static constexpr std::string_view kNoShadows = "The device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, which the capability \"depthReadsBesideComparisons\" tells, so its lights cast no shadows and its transmissive surfaces show no light behind them.";
+
+    [[nodiscard]] bool castsShadows() const {
+        return fixture->engine().getGraphics().getGpu().getCapabilities().depthReadsBesideComparisons;
+    }
+
     // The world, the meshes and the engine with its device go before the surface they draw into.
     void TearDown() override {
         world.reset();
@@ -397,6 +404,10 @@ TEST_P(GpuRenderer3DReferenceTest, LightsAWallWithAPointLightAndASpotLight) {
 
 // A floor seen from above and the side under a cube that floats over it, with the shadow of a sun straight above through four cascades, and then with the shadow of a spot light above it.
 TEST_P(GpuRenderer3DReferenceTest, CastsTheShadowsOfTheSunAndOfASpotLight) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     addLit(makeFloor(), math::Mat4::identity());
     addLit(makeCube(1.0F), placedAt({0.0F, 1.5F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.5F)));
     camera.position = {0.0F, 6.0F, 6.0F};

@@ -22,6 +22,10 @@ vec2 haylen_pixel_from_top() {
     return vec2(gl_FragCoord.x, haylen_cluster_tiles.w > 0.5 ? haylen_cluster_tiles.z - gl_FragCoord.y : gl_FragCoord.y);
 }
 #endif
+#ifdef HAYLEN_MOMENTS
+// The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments and the surfaces that read them share.
+const float kHaylenMomentsExponent = 5.54;
+#endif
 
 #ifdef HAYLEN_LIT
 // The clusters of the lights with a position: a texel of four bytes for each cluster, the first of its lights in the list in the first three and their count in the fourth, and the list of their places in the lights block, one byte each.
@@ -30,33 +34,46 @@ layout(binding=6) uniform sampler haylen_cluster_table_sampler;
 layout(binding=7) uniform texture2D haylen_cluster_lights;
 layout(binding=7) uniform sampler haylen_cluster_lights_sampler;
 
-// The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix. Both read through one sampler, since the vertex stage of a skinned or morphed mesh takes the slot of the second.
+// The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix. Both read through the sampler that blends the four nearest texels of one level, which the moments of the shadows read through too, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
 layout(binding=9) uniform texture2D haylen_ltc_matrices;
-layout(binding=9) uniform sampler haylen_ltc_sampler;
+layout(binding=9) uniform sampler haylen_linear_sampler;
 layout(binding=10) uniform texture2D haylen_ltc_amplitudes;
 #endif
 #ifdef HAYLEN_SHADOWS
-// The shadows of the view, at most 20 tiles of the shadow atlas, which match `kMaxShadowTiles` of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, and the rectangle that keeps its lookups inside it.
+// The shadows of the view, at most 132 tiles of the shadow atlas, four cascades of the sun and 128 tiles of spot and point lights, which match `kMaxTiles` of the shadow planner of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, the rectangle that keeps its lookups inside it, and its filter: 0 for the percentage-closer filter, 1 for the percentage-closer soft shadows with the size of the source of the light and the two numbers that turn a depth of the tile into a distance from the light, and 2 or 3 for the variance or exponential variance filter with 1 over the range of a spot or point light, or 0 for a cascade.
 layout(binding=4) uniform haylen_surface_shadows {
     vec4 haylen_shadow_forward;
     vec4 haylen_shadow_splits;
     vec4 haylen_shadow_fade;
     vec4 haylen_shadow_atlas_texel;
-    mat4 haylen_shadow_matrices[20];
-    vec4 haylen_shadow_tiles[20];
-    vec4 haylen_shadow_rects[20];
+    mat4 haylen_shadow_matrices[132];
+    vec4 haylen_shadow_tiles[132];
+    vec4 haylen_shadow_rects[132];
+    vec4 haylen_shadow_filters[132];
 };
 
 @sample_type haylen_shadow_atlas depth
 layout(binding=5) uniform texture2D haylen_shadow_atlas;
 layout(binding=5) uniform samplerShadow haylen_shadow_sampler;
 #endif
+#if defined(HAYLEN_OCCLUSION) || defined(HAYLEN_PCSS)
+// The sampler that reads single texels, of the images of the light of the screen and of the depths of the shadow atlas.
+@sampler_type haylen_nearest_sampler nonfiltering
+layout(binding=8) uniform sampler haylen_nearest_sampler;
+#endif
+#ifdef HAYLEN_PCSS
+// The shadow atlas again, whose depths the search for the casters in front of a point reads one by one.
+@sample_type haylen_shadow_depths depth
+layout(binding=15) uniform texture2D haylen_shadow_depths;
+#endif
+#if defined(HAYLEN_MOMENTS) && !defined(HAYLEN_CASTER)
+// The moments of the depths of the tiles of the variance filters, at half the size of the shadow atlas with the same texture coordinates: the depth and its square, or the two warped depths and their squares of the exponential variance filter.
+layout(binding=16) uniform texture2D haylen_shadow_moments;
+#endif
 #ifdef HAYLEN_OCCLUSION
 // The occlusion image of the view, the share of the light of the sky that reaches each pixel in its red channel and the shares of the direct light of the lights with contact shadows in the others, which the effects of the view wrote at its size.
-@sampler_type haylen_view_occlusion_sampler nonfiltering
 layout(binding=8) uniform texture2D haylen_view_occlusion;
-layout(binding=8) uniform sampler haylen_view_occlusion_sampler;
-// The images of the reflections and the indirect light of the view, light without exposure premultiplied by the share in their alpha that it replaces of the light of the sky, which read at each pixel through the sampler of the occlusion image. A view whose effects write neither of them binds an image of one black texel in its place, which every pixel reads.
+// The images of the reflections and the indirect light of the view, light without exposure premultiplied by the share in their alpha that it replaces of the light of the sky, which read at each pixel through the sampler of single texels. A view whose effects write neither of them binds an image of one black texel in its place, which every pixel reads.
 layout(binding=11) uniform texture2D haylen_view_reflections;
 layout(binding=12) uniform texture2D haylen_view_indirect;
 #endif
@@ -181,8 +198,97 @@ vec3 haylen_project_shadow(int tile, vec3 point) {
     vec4 clip = haylen_shadow_matrices[tile] * vec4(point, 1.0);
     return clip.xyz / clip.w;
 }
+#ifdef HAYLEN_PCSS
+// The lookups of the percentage-closer soft shadows: sixteen points spread evenly over a disk of radius 1, which turn by a noise of the pixel so the steps between their lookups blend into grain, the widest search for casters and the widest penumbra in texels of the tile, and the penumbra below which the tent of the percentage-closer filter takes over.
+const vec2 kHaylenSoftDisk[16] = vec2[16](vec2(-0.9420, -0.3991), vec2(0.9456, -0.7689), vec2(-0.0942, -0.9294), vec2(0.3450, 0.2939), vec2(-0.9159, 0.4577), vec2(-0.8154, -0.8791), vec2(-0.3828, 0.2768), vec2(0.9748, 0.7565), vec2(0.4432, -0.9751), vec2(0.5374, -0.4737), vec2(-0.2650, -0.4189), vec2(0.7920, 0.1909), vec2(-0.2419, 0.9971), vec2(-0.8141, 0.9144), vec2(0.1998, 0.7864), vec2(0.1438, -0.1410));
+const float kHaylenMaxSoftSearch = 16.0;
+const float kHaylenMaxPenumbra = 24.0;
+const float kHaylenHardPenumbra = 1.5;
 
-// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length.
+// The distance from the light of a depth of the tile: `b / (depth - a)` for the perspective of a spot or point light, and `(depth - a) / b` from the near plane of a cascade.
+float haylen_shadow_distance(float depth, vec4 mode, bool perspective) {
+    return perspective ? mode.w / (depth - mode.z) : (depth - mode.z) / mode.w;
+}
+
+// The percentage-closer soft shadows: a search over the disk through which the point sees the source of the light finds the casters in front of it, whose mean distance from the light gives the width of the penumbra by similar triangles, and the comparisons over a disk of that width blend into the share of light. A point without casters around it takes all the light, and a penumbra of a texel or so takes the tent of the percentage-closer filter, so a shadow stays sharp where its caster touches it.
+float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mode, vec4 rect) {
+    bool perspective = info.y > 0.5;
+    bool reversed = haylen_shadow_atlas_texel.z > 0.5;
+    float receiver = haylen_shadow_distance(depth, mode, perspective);
+    float texel = perspective ? info.x * receiver : info.x;
+    float search = min(kHaylenMaxSoftSearch, max(perspective ? mode.y / texel : receiver * mode.y / texel, 1.0));
+    vec2 size = 1.0 / haylen_shadow_atlas_texel.xy;
+    float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+    mat2 spin = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
+
+    float blockers = 0.0;
+    float found = 0.0;
+    for (int index = 0; index < 16; ++index) {
+        vec2 place = clamp(point + spin * kHaylenSoftDisk[index] * (search * haylen_shadow_atlas_texel.xy), rect.xy, rect.zw);
+        float stored = texelFetch(sampler2D(haylen_shadow_depths, haylen_nearest_sampler), ivec2(place * size), 0).r;
+        float plane = depth + dot(slope, place - point);
+        if (reversed ? stored > plane : stored < plane) {
+            blockers += haylen_shadow_distance(stored, mode, perspective);
+            found += 1.0;
+        }
+    }
+
+    if (found < 0.5) {
+        return 1.0;
+    }
+
+    float blocker = blockers / found;
+    float penumbra = perspective ? mode.y * (receiver - blocker) / (max(blocker, 1e-4) * texel) : (receiver - blocker) * mode.y / texel;
+    penumbra = min(penumbra, kHaylenMaxPenumbra);
+    if (penumbra <= kHaylenHardPenumbra) {
+        return haylen_filter_shadow(point, depth, slope);
+    }
+
+    float lit = 0.0;
+    for (int index = 0; index < 16; ++index) {
+        vec2 place = clamp(point + spin * kHaylenSoftDisk[index] * (penumbra * haylen_shadow_atlas_texel.xy), rect.xy, rect.zw);
+        float plane = depth + dot(slope, place - point);
+        lit += textureLod(sampler2DShadow(haylen_shadow_atlas, haylen_shadow_sampler), vec3(place, plane), 0.0);
+    }
+    return lit / 16.0;
+}
+#endif
+#ifdef HAYLEN_MOMENTS
+// The smallest variance of the moments, which keeps flat surfaces from shadowing themselves, and the shares of light below which the variance filter and the exponential one cut the light that leaks around stacked casters.
+const float kHaylenMinVariance = 0.00002;
+const float kHaylenVarianceBleed = 0.25;
+const float kHaylenExponentialBleed = 0.05;
+
+// The upper bound of Chebyshev on the share of light past a depth, from the mean and the mean square of the depths around it.
+float haylen_chebyshev(vec2 moments, float depth, float least, float bleed) {
+    if (depth <= moments.x) {
+        return 1.0;
+    }
+
+    float variance = max(moments.y - moments.x * moments.x, least);
+    float apart = depth - moments.x;
+    float share = variance / (variance + apart * apart);
+    return clamp((share - bleed) / (1.0 - bleed), 0.0, 1.0);
+}
+
+// The variance filter reads the blurred moments of the depths at the point, each kept in two parts that add up, and the exponential one compares the depth warped up and down, whose sharper falls keep less light from leaking.
+float haylen_filter_moments(vec2 place, float depth, bool exponential) {
+    vec4 moments = textureLod(sampler2D(haylen_shadow_moments, haylen_linear_sampler), place, 0.0);
+    if (!exponential) {
+        return haylen_chebyshev(moments.xy + moments.zw, depth, kHaylenMinVariance, kHaylenVarianceBleed);
+    }
+
+    float warped = depth * 2.0 - 1.0;
+    float positive = exp(kHaylenMomentsExponent * warped);
+    float negative = -exp(-kHaylenMomentsExponent * warped);
+    float positive_least = kHaylenMinVariance * kHaylenMomentsExponent * positive;
+    float negative_least = kHaylenMinVariance * kHaylenMomentsExponent * negative;
+    float lit = haylen_chebyshev(moments.xy, positive, positive_least * positive_least, kHaylenExponentialBleed);
+    return min(lit, haylen_chebyshev(moments.zw, negative, negative_least * negative_least, kHaylenExponentialBleed));
+}
+#endif
+
+// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light, through the filter of its light. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length. The variance filters compare the distance of the point from a spot or point light, or its depth in a cascade.
 float haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
     vec4 info = haylen_shadow_tiles[tile];
     float texel = info.y > 0.5 ? info.x * distance : info.x;
@@ -207,7 +313,23 @@ float haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float 
     vec2 place = haylen_project_shadow(tile, receiver + surface_normal * (info.w * texel * kHaylenShadowOffset * angle)).xy;
     vec4 rect = haylen_shadow_rects[tile];
     vec2 clamped = clamp(place, rect.xy, rect.zw);
-    return haylen_filter_shadow(clamped, coordinate.z + spread + dot(slope, clamped - coordinate.xy), slope);
+    float depth = coordinate.z + spread + dot(slope, clamped - coordinate.xy);
+#if defined(HAYLEN_PCSS) || defined(HAYLEN_MOMENTS)
+    vec4 mode = haylen_shadow_filters[tile];
+#endif
+#ifdef HAYLEN_MOMENTS
+    if (mode.x > 1.5) {
+        float cascade_depth = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 - coordinate.z : coordinate.z;
+        float compared = info.y > 0.5 ? (distance - info.z * texel) * mode.y : cascade_depth;
+        return haylen_filter_moments(clamped, compared, mode.x > 2.5);
+    }
+#endif
+#ifdef HAYLEN_PCSS
+    if (mode.x > 0.5) {
+        return haylen_filter_soft(clamped, depth, slope, info, mode, rect);
+    }
+#endif
+    return haylen_filter_shadow(clamped, depth, slope);
 }
 
 // The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.
@@ -307,8 +429,8 @@ vec3 haylen_light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_colo
 
     // The table runs from 0 to 1 across the roughness and down the square root of 1 minus the cosine of the view, through the middles of its 64 cells, and has one level, which the loops of the lights read without the slopes of a pixel.
     vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * (63.0 / 64.0) + 0.5 / 64.0;
-    vec4 matrix = textureLod(sampler2D(haylen_ltc_matrices, haylen_ltc_sampler), cell, 0.0);
-    vec4 amplitude = textureLod(sampler2D(haylen_ltc_amplitudes, haylen_ltc_sampler), cell, 0.0);
+    vec4 matrix = textureLod(sampler2D(haylen_ltc_matrices, haylen_linear_sampler), cell, 0.0);
+    vec4 amplitude = textureLod(sampler2D(haylen_ltc_amplitudes, haylen_linear_sampler), cell, 0.0);
     // The table keeps the inverse by its rows: its first row and first column, first row and last column, last row and first column and last row and last column, and its middle entry with the amplitudes.
     mat3 inverse = mat3(vec3(matrix.x, 0.0, matrix.z), vec3(0.0, amplitude.z, 0.0), vec3(matrix.y, 0.0, matrix.w));
     float specular = haylen_integrate_rectangle(inverse * frame, p, corners);
@@ -391,7 +513,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
 #ifdef HAYLEN_OCCLUSION
-    haylen_screen_shares = texelFetch(sampler2D(haylen_view_occlusion, haylen_view_occlusion_sampler), ivec2(gl_FragCoord.xy), 0);
+    haylen_screen_shares = texelFetch(sampler2D(haylen_view_occlusion, haylen_nearest_sampler), ivec2(gl_FragCoord.xy), 0);
 #endif
 
     for (int index = 0; index < 128; ++index) {
@@ -454,10 +576,10 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 #ifdef HAYLEN_OCCLUSION
     // The indirect light of the screen adds the light it found and keeps the light of the sky for the share of its rays that found nothing, and the reflections of the screen replace the reflection of the sky by the share they found. An image of one texel gives its texel to every pixel.
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    ivec2 bounce_last = textureSize(sampler2D(haylen_view_indirect, haylen_view_occlusion_sampler), 0) - 1;
-    ivec2 found_last = textureSize(sampler2D(haylen_view_reflections, haylen_view_occlusion_sampler), 0) - 1;
-    vec4 bounced = texelFetch(sampler2D(haylen_view_indirect, haylen_view_occlusion_sampler), min(pixel, bounce_last), 0);
-    vec4 found = texelFetch(sampler2D(haylen_view_reflections, haylen_view_occlusion_sampler), min(pixel, found_last), 0);
+    ivec2 bounce_last = textureSize(sampler2D(haylen_view_indirect, haylen_nearest_sampler), 0) - 1;
+    ivec2 found_last = textureSize(sampler2D(haylen_view_reflections, haylen_nearest_sampler), 0) - 1;
+    vec4 bounced = texelFetch(sampler2D(haylen_view_indirect, haylen_nearest_sampler), min(pixel, bounce_last), 0);
+    vec4 found = texelFetch(sampler2D(haylen_view_reflections, haylen_nearest_sampler), min(pixel, found_last), 0);
     diffuse_light = diffuse_light * (1.0 - bounced.a) + bounced.rgb;
     mirrored = mirrored * (1.0 - found.a) + found.rgb;
 #endif

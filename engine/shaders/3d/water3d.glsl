@@ -64,9 +64,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer when it is opaque, and the shadow maps.
-@variants surface3d (lit) (normal) [shadows] [occlusion] [logdepth]
-@variants surface3d (lit) (normal) (shadows) (occlusion) (transmission) [logdepth]
+// Water takes the normals of its grid and the shadows of its lights with their soft filters, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer when it is opaque, and the shadow maps with the moments of the variance filters.
+@variants surface3d (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
+@variants surface3d (lit) (normal) (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth]
 @variants surface3d (reveal) (normal) [logdepth]
 @variants surface3d (gbuffer) (normal) [motion] [logdepth]
-@variants surface3d (caster)
+@variants surface3d (caster) [moments]

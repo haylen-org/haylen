@@ -35,7 +35,7 @@ namespace haylen::graphics3d {
 
 class Anchor3D;
 
-// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh and draws the instances that share a submesh, a mesh and a material in one instanced draw, sorts the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces and wrote the light of its screen, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, smooths the edges of its light with the antialiasing that its camera names, runs the effects of the lens that its camera names on it, and then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
+// Draws render worlds through cameras into views, which reach the frame as entries of the frame composer of the engine, ordered with the canvases of 2D and the entries of every other renderer. A view draws its world as the world is when the frame ends: it skips the instances that its camera cannot see, takes the lights that reach what it sees, draws the shadows of the lights that cast them into tiles of one shadow atlas, which keeps the tiles of spot and point lights from frame to frame while nothing they show changes, sorts the opaque and masked surfaces from front to back by pipeline, material and mesh and draws the instances that share a submesh, a mesh and a material in one instanced draw, sorts the blended ones from back to front, and draws them lit in linear light with depth into an image of its own, after the effects of the screen that its camera names ran on its surfaces and wrote the light of its screen, with several samples in each pixel that resolve into one after the view, weighted by their brightness where the device reads them one by one, smooths the edges of its light with the antialiasing that its camera names, runs the effects of the lens that its camera names on it, and then covers its area of the destination in the output color space of its camera through the tone mapping that its camera names. The renderer keeps the data of every instance of a world on the GPU and sends only what changed. A frame that draws what the frame before it drew allocates nothing. Every method runs on the frame thread.
 class Renderer3D final : public graphics::FrameSource {
   public:
     // Views reach their destination by order, lowest first, and views and canvases with the same order in the order they began.
@@ -43,7 +43,7 @@ class Renderer3D final : public graphics::FrameSource {
         int order = 0;
     };
 
-    // What the last frame drew: its views, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
+    // What the last frame drew: its views, the passes and draw calls of the views, of their G-buffers and of their images on their destinations, the effects that the views ran, the instances drawn, those that the cameras could not see, those past their draw distances, those that occluders hid and those drawn at a coarser level of detail, the lights that the views took and those they cut past `kMaxViewLights`, the tiles of the shadow atlas they drew and those of spot and point lights that the atlas kept from the frame before without a draw, the changes of pipeline between draws, and the bytes of the instances and of the lights sent to the GPU.
     struct Stats {
         std::size_t views = 0;
         std::size_t passes = 0;
@@ -57,6 +57,7 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t lights = 0;
         std::size_t lightsCut = 0;
         std::size_t shadowTiles = 0;
+        std::size_t shadowTilesCached = 0;
         std::size_t pipelineChanges = 0;
         std::size_t uploadedBytes = 0;
     };

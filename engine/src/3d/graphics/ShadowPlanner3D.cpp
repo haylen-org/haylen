@@ -1,6 +1,7 @@
 #include "3d/graphics/ShadowPlanner3D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <span>
 
@@ -10,14 +11,20 @@
 
 namespace haylen::graphics3d {
 
-ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, bool topLeft, int maxImageSize) noexcept : depth(convention), originTopLeft(topLeft) {
+ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, bool topLeft, int maxImageSize, bool moments) noexcept : depth(convention), originTopLeft(topLeft), momentsDrawn(moments) {
     // A device whose images stay below the full atlas takes an atlas of half the size, with tiles of half the size.
     if (maxImageSize < atlasWidth) {
         atlasWidth /= 2;
         atlasHeight /= 2;
         cascadeSize /= 2;
-        spotSize /= 2;
+        minTileSize /= 2;
+        maxSpotSize /= 2;
     }
+}
+
+math::Rect ShadowPlanner3D::getLocalRegion() const noexcept {
+    const auto half = static_cast<float>(atlasWidth / 2);
+    return {half, 0.0F, half, static_cast<float>(atlasHeight)};
 }
 
 std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept {
@@ -57,13 +64,22 @@ bool ShadowPlanner3D::casts(const Material3D& material) noexcept {
     return options.alphaMode != Material3D::AlphaMode::Blend && !options.overlay;
 }
 
+RenderWorld3D::ShadowFilter ShadowPlanner3D::getFilter(const RenderWorld3D::LightOptions& light) const noexcept {
+    const bool moments = light.shadowFilter == RenderWorld3D::ShadowFilter::Vsm || light.shadowFilter == RenderWorld3D::ShadowFilter::Evsm;
+    return moments && !momentsDrawn ? RenderWorld3D::ShadowFilter::Pcf : light.shadowFilter;
+}
+
 void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera) const noexcept {
     const math::Vec3 forward = camera.getForward();
-    plan.tileCount = 0;
-    plan.spotCount = 0;
+    plan.cascadeCount = 0;
+    plan.localCount = 0;
+    plan.requests.clear();
     plan.sun = false;
+    plan.pcss = false;
+    plan.moments = false;
+    plan.momentsRefused = false;
     plan.block.forward = {forward.x, forward.y, forward.z, 0.0F};
-    plan.block.atlasTexel = {1.0F / static_cast<float>(atlasWidth), 1.0F / static_cast<float>(atlasHeight), 0.0F, 0.0F};
+    plan.block.atlasTexel = {1.0F / static_cast<float>(atlasWidth), 1.0F / static_cast<float>(atlasHeight), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
 }
 
 // The cascades split the view from its near plane to the shadow distance, or to its far plane when that comes first, and a view whose near plane lies past the shadow distance takes no cascade. Each cascade covers its part of the view where what the view holds lies, inside the square of the sphere around that part, whose size stays the same as the camera turns: each side shrinks by whole steps to the rectangle where the part of the view and the footprints of what lies in it meet, and the rectangle moves by whole texels, so the edges of the shadows hold still. Its depth reaches back to the nearest caster in front of it, so what lies between the light and the view still casts, wherever it stands.
@@ -75,7 +91,6 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     }
 
     const auto cascades = static_cast<std::size_t>(light.shadowCascades);
-    const std::size_t first = plan.tileCount;
     const math::Vec3 eye = camera.position;
     const math::Vec3 forward = camera.getForward();
     const math::Mat4 lightView = lookFrom({}, light.direction);
@@ -166,18 +181,24 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         }
 
         const math::Mat4 projection = math::Mat4::orthographic({.left = left, .right = left + width, .bottom = bottom, .top = bottom + height, .nearPlane = -nearest, .farPlane = radius - placed.z, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
-        const std::size_t index = first + cascade;
-        finishTile(plan, index, projection * lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias});
-        collectCasters(plan.tiles[index], world, math::Frustum::fromMatrix(plan.tiles[index].viewProjection, depth.depthRange));
+        Tile& tile = plan.cascades[cascade];
+        Slot slot;
+        fillTile(tile, slot, light, projection, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
+        static_cast<void>(collectCasters(tile, world, math::Frustum::fromMatrix(tile.viewProjection, depth.depthRange)));
+        setSlot(plan.block, cascade, slot);
         plan.block.splits[cascade] = end;
         start = end;
     }
 
-    plan.tileCount = first + cascades;
+    const RenderWorld3D::ShadowFilter filter = getFilter(light);
+    plan.cascadeCount = cascades;
     plan.sun = true;
+    plan.pcss = plan.pcss || filter == RenderWorld3D::ShadowFilter::Pcss;
+    plan.moments = plan.moments || filter == RenderWorld3D::ShadowFilter::Vsm || filter == RenderWorld3D::ShadowFilter::Evsm;
+    plan.momentsRefused = plan.momentsRefused || filter != light.shadowFilter;
     plan.block.forward[3] = static_cast<float>(cascades);
     plan.block.fade = {farDistance, 1.0F / (farDistance * kDistanceFade), 1.0F / kCascadeBlend, 0.0F};
-    return static_cast<float>(first + 1);
+    return 1.0F;
 }
 
 // A side of a cascade takes the smallest step that holds it, a step being the most it takes over a power of the fourth root of 2, so a side that changes a little keeps its size.
@@ -217,41 +238,124 @@ void ShadowPlanner3D::measureFootprints(Plan& plan, const RenderWorld3D& world, 
     }
 }
 
-// A spot light sees its cone through a perspective as wide as its cone.
-float ShadowPlanner3D::addSpot(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const {
-    if (plan.spotCount == kMaxSpots) {
+// A spot light sees its cone through one tile, which wants a texel for each pixel that the reach of its light covers.
+float ShadowPlanner3D::addSpot(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const {
+    if (plan.localCount == kMaxLocalTiles) {
         return 0.0F;
     }
 
-    const std::size_t first = plan.tileCount;
-    addPerspectiveTile(plan, world, light, light.direction, light.outerConeAngle * 2.0F);
+    const std::size_t first = kCascades + plan.localCount;
+    addRequest(plan, place, index, light, 0, measureTexels(getSpotReach(light), viewProjection, up, height));
     return static_cast<float>(first + 1);
 }
 
-// A point light sees all around it through the six faces of a cube, each a perspective of a right angle.
-float ShadowPlanner3D::addPoint(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const {
-    if (plan.spotCount + kCubeFaces.size() > kMaxSpots) {
+// A point light sees all around it through the six faces of a cube, each of which covers about half of the reach of the light across.
+float ShadowPlanner3D::addPoint(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const {
+    if (plan.localCount + kCubeFaces.size() > kMaxLocalTiles) {
         return 0.0F;
     }
 
-    const std::size_t first = plan.tileCount;
-    for (const math::Vec3 face : kCubeFaces) {
-        addPerspectiveTile(plan, world, light, face, math::Math::kHalfPi);
+    const std::size_t first = kCascades + plan.localCount;
+    const float texels = measureTexels({light.position, light.range}, viewProjection, up, height) * 0.5F;
+    for (std::uint32_t face = 0; face < kCubeFaces.size(); ++face) {
+        addRequest(plan, place, index, light, face, texels);
     }
 
     return static_cast<float>(first + 1);
 }
 
-// The tile looks from the light along the direction through a square perspective of the field of view, from a near plane at a small share of the range of the light to its range.
-void ShadowPlanner3D::addPerspectiveTile(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, math::Vec3 direction, float fieldOfView) const {
-    const std::size_t index = plan.tileCount;
+void ShadowPlanner3D::addRequest(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, std::uint32_t face, float texels) const {
+    const RenderWorld3D::ShadowFilter filter = getFilter(light);
+    plan.requests.push_back({.light = place, .index = index, .face = face, .texels = texels, .slot = kCascades + plan.localCount, .entry = std::nullopt});
+    ++plan.localCount;
+    plan.pcss = plan.pcss || filter == RenderWorld3D::ShadowFilter::Pcss;
+    plan.moments = plan.moments || filter == RenderWorld3D::ShadowFilter::Vsm || filter == RenderWorld3D::ShadowFilter::Evsm;
+    plan.momentsRefused = plan.momentsRefused || filter != light.shadowFilter;
+}
+
+// The reach of a spot light is the sphere around its cone, from the light to its range, whose middle lies halfway along its direction: it holds the light, the point of the cone at its range and the rim of the cone.
+math::Sphere ShadowPlanner3D::getSpotReach(const RenderWorld3D::LightOptions& light) noexcept {
+    const float rim = std::sqrt(std::max(1.25F - std::cos(light.outerConeAngle), 0.25F));
+    return {light.position + light.direction * (light.range * 0.5F), light.range * rim};
+}
+
+// The texels across the reach of a light that give each pixel of the view a texel: its diameter on the screen in pixels, measured along the up direction of the camera, or the largest tile for a reach that holds the camera or reaches behind it.
+float ShadowPlanner3D::measureTexels(const math::Sphere& reach, const math::Mat4& viewProjection, math::Vec3 up, float height) noexcept {
+    const math::Vec4 middle = viewProjection * math::Vec4::fromVec3(reach.center, 1.0F);
+    const math::Vec4 edge = viewProjection * math::Vec4::fromVec3(reach.center + up * reach.radius, 1.0F);
+    if (middle.w <= reach.radius || edge.w <= 0.0F) {
+        return std::numeric_limits<float>::max();
+    }
+
+    const float across = std::abs(edge.y / edge.w - middle.y / middle.w);
+    return across * height;
+}
+
+// Each tile looks from the light along the direction of a spot light or of a face of a point light, through a square perspective of the field of view, from a near plane at a small share of the range of the light to its range. Its digest holds its casters, its filter, its pixels and its projection, which follows the place, the direction, the range and the cone of the light.
+std::uint64_t ShadowPlanner3D::prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, std::uint32_t face, const math::Rect& pixels) const {
+    const bool spot = light.type == RenderWorld3D::LightType::Spot;
+    const math::Vec3 direction = spot ? light.direction : kCubeFaces[face];
+    const float fieldOfView = spot ? light.outerConeAngle * 2.0F : math::Math::kHalfPi;
     const math::Mat4 lightView = lookFrom(light.position, direction);
     const math::Mat4 projection = math::Mat4::perspective({.fieldOfView = fieldOfView, .aspect = 1.0F, .nearPlane = light.range * kSpotNear, .farPlane = light.range, .depthRange = depth.depthRange, .reversedDepth = depth.reversedDepth});
-    const float texel = 2.0F * std::tan(fieldOfView * 0.5F) / static_cast<float>(spotSize);
-    finishTile(plan, index, projection * lightView, getSpotPixels(plan.spotCount), {texel, 1.0F, light.shadowBias, light.shadowNormalBias});
-    collectCasters(plan.tiles[index], world, math::Frustum::fromMatrix(plan.tiles[index].viewProjection, depth.depthRange));
-    ++plan.spotCount;
-    plan.tileCount = index + 1;
+    const float texel = 2.0F * std::tan(fieldOfView * 0.5F) / pixels.width;
+    fillTile(tile, slot, light, projection, lightView, pixels, {texel, 1.0F, light.shadowBias, light.shadowNormalBias}, true);
+    std::uint64_t digest = collectCasters(tile, world, math::Frustum::fromMatrix(tile.viewProjection, depth.depthRange));
+    digest = mix(digest ^ (static_cast<std::uint64_t>(tile.filter) << 32U | face));
+    const std::array<float, 4> shown{tile.blur, pixels.x, pixels.y, pixels.width};
+    for (const float value : shown) {
+        digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+    }
+
+    for (const float value : tile.viewProjection.values) {
+        digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+    }
+
+    return digest;
+}
+
+void ShadowPlanner3D::fillTile(Tile& tile, Slot& slot, const RenderWorld3D::LightOptions& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect& pixels, const std::array<float, 4>& info, bool perspective) const {
+    tile.viewProjection = projection * lightView;
+    tile.pixels = pixels;
+    tile.filter = getFilter(light);
+    tile.blur = light.shadowBlur;
+    tile.momentsLight = perspective ? std::array<float, 4>{light.position.x, light.position.y, light.position.z, 1.0F / light.range} : std::array<float, 4>{};
+    slot.matrix = makeLookup(tile.viewProjection, pixels).values;
+    slot.info = info;
+    slot.rect = makeRect(pixels);
+    slot.filter = makeFilter(light, projection, perspective);
+}
+
+// The percentage-closer soft shadows turn a depth of the tile into a distance from the light: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection.
+std::array<float, 4> ShadowPlanner3D::makeFilter(const RenderWorld3D::LightOptions& light, const math::Mat4& projection, bool perspective) const noexcept {
+    const bool half = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
+    const float scale = half ? 0.5F : 1.0F;
+    const float offset = half ? 0.5F : 0.0F;
+    const float depthScale = projection.values[10];
+    const float depthOffset = projection.values[14];
+    switch (getFilter(light)) {
+    case RenderWorld3D::ShadowFilter::Pcf:
+        break;
+    case RenderWorld3D::ShadowFilter::Pcss:
+        if (perspective) {
+            return {kPcssMode, light.sourceRadius, offset - scale * depthScale, scale * depthOffset};
+        }
+
+        return {kPcssMode, std::tan(light.sourceAngle * 0.5F), depth.reversedDepth ? 1.0F : 0.0F, -scale * depthScale};
+    case RenderWorld3D::ShadowFilter::Vsm:
+        return {kVsmMode, perspective ? 1.0F / light.range : 0.0F, 0.0F, 0.0F};
+    case RenderWorld3D::ShadowFilter::Evsm:
+        return {kEvsmMode, perspective ? 1.0F / light.range : 0.0F, 0.0F, 0.0F};
+    }
+
+    return {kPcfMode, 0.0F, 0.0F, 0.0F};
+}
+
+void ShadowPlanner3D::setSlot(Block& block, std::size_t index, const Slot& slot) noexcept {
+    block.matrices[index] = slot.matrix;
+    block.tiles[index] = slot.info;
+    block.rects[index] = slot.rect;
+    block.filters[index] = slot.filter;
 }
 
 // The view of a light looks along its direction, with an up that stays clear of it.
@@ -267,18 +371,12 @@ math::Vec3 ShadowPlanner3D::unproject(const math::Mat4& inverseViewProjection, f
 
 // Casters sort by their pipeline, then by material and mesh, so the tile changes state as seldom as it can.
 std::uint64_t ShadowPlanner3D::makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept {
-    return (static_cast<std::uint64_t>(bits & 0xFFFU) << 52U) | (static_cast<std::uint64_t>(material.getId() & 0xFFFFFU) << 32U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 16U);
+    return (static_cast<std::uint64_t>(bits & 0x1FFFU) << 51U) | (static_cast<std::uint64_t>(material.getId() & 0x7FFFFU) << 32U) | (static_cast<std::uint64_t>(mesh.getId() & 0xFFFFU) << 16U);
 }
 
 math::Rect ShadowPlanner3D::getCascadePixels(std::size_t cascade) const noexcept {
     const auto size = static_cast<float>(cascadeSize);
     return {static_cast<float>(cascade % 2) * size, static_cast<float>(cascade / 2) * size, size, size};
-}
-
-math::Rect ShadowPlanner3D::getSpotPixels(std::size_t spot) const noexcept {
-    const auto size = static_cast<float>(spotSize);
-    const auto half = static_cast<float>(atlasWidth / 2);
-    return {half + static_cast<float>(spot % 4) * size, static_cast<float>(spot / 4) * size, size, size};
 }
 
 // Takes clip space to the texture coordinates of the pixels of the tile, whose rows run from the top of the atlas on most devices and from its bottom on OpenGL, and to a depth from 0 to 1.
@@ -311,18 +409,13 @@ std::array<float, 4> ShadowPlanner3D::makeRect(const math::Rect& pixels) const n
     return {left, 1.0F - bottom, right, 1.0F - top};
 }
 
-void ShadowPlanner3D::finishTile(Plan& plan, std::size_t index, const math::Mat4& viewProjection, const math::Rect& pixels, const std::array<float, 4>& info) const {
-    Tile& tile = plan.tiles[index];
-    tile.viewProjection = viewProjection;
-    tile.pixels = pixels;
-    plan.block.matrices[index] = makeLookup(viewProjection, pixels).values;
-    plan.block.tiles[index] = info;
-    plan.block.rects[index] = makeRect(pixels);
-}
-
-void ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const {
+// The digest of the casters adds the digest of each one, so it holds the same for the same casters in any order, and their count.
+std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const {
     const RenderWorld3D::Instances instances = world.getInstances();
+    const std::uint32_t moments = tile.filter == RenderWorld3D::ShadowFilter::Vsm || tile.filter == RenderWorld3D::ShadowFilter::Evsm ? kMomentsBit : 0U;
+    std::uint64_t digest = 0;
     tile.casters.clear();
+    tile.hooked = false;
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
         if (instances.visible[place] == 0 || instances.castsShadows[place] == 0 || frustum.classify(instances.bounds[place]) == math::Frustum::Containment::Outside) {
             continue;
@@ -336,7 +429,10 @@ void ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, con
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = materials[std::min<std::size_t>(submeshes[submesh].material, materials.size() - 1)];
             if (casts(material)) {
-                tile.casters.push_back({.key = makeKey(getCasterBits(mesh, material), mesh, material), .place = place, .submesh = submesh, .level = level});
+                const std::uint64_t key = makeKey(getCasterBits(mesh, material) | moments, mesh, material);
+                tile.casters.push_back({.key = key, .place = place, .submesh = submesh, .level = level});
+                tile.hooked = tile.hooked || material.hasShader();
+                digest += digestCaster(instances, place, submesh, level, key);
             }
         }
     }
@@ -355,6 +451,41 @@ void ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, con
         return lhs.submesh != rhs.submesh ? lhs.submesh < rhs.submesh : lhs.place < rhs.place;
     });
     // clang-format on
+
+    return mix(digest + tile.casters.size());
+}
+
+// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, its level of detail, the alpha of its tint, which a masked caster reads, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
+std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key) noexcept {
+    const Mesh3D& mesh = instances.meshes[place];
+    const std::vector<Material3D>& materials = instances.materials[place];
+    const Material3D& material = materials[std::min<std::size_t>(mesh.getSubmeshes(level)[submesh].material, materials.size() - 1)];
+    std::uint64_t digest = mix(key ^ (static_cast<std::uint64_t>(instances.slots[place]) << 32U | instances.generations[place]));
+    digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | material.getVersion()));
+    digest = mix(digest ^ (static_cast<std::uint64_t>(submesh) << 32U | level));
+    digest = mix(digest ^ std::bit_cast<std::uint32_t>(instances.tints[place].a));
+    for (const float value : instances.transforms[place].values) {
+        digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+    }
+
+    for (const float value : instances.palettes[place]) {
+        digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+    }
+
+    for (const float value : instances.morphWeights[place]) {
+        digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+    }
+
+    return digest;
+}
+
+// The finalizer of a 64-bit hash, which spreads each bit of the value over every bit of the result.
+std::uint64_t ShadowPlanner3D::mix(std::uint64_t value) noexcept {
+    value ^= value >> 30U;
+    value *= 0xBF58476D1CE4E5B9ULL;
+    value ^= value >> 27U;
+    value *= 0x94D049BB133111EBULL;
+    return value ^ (value >> 31U);
 }
 
 } // namespace haylen::graphics3d

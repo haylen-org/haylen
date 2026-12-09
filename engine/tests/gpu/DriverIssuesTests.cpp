@@ -120,6 +120,16 @@ TEST(DriverIssuesTest, LosesTheFragmentDepthOfDrawsWithoutColorOnlyOnTheOpenGlEs
     EXPECT_FALSE(DriverIssues::find({.api = Device::Api::Vulkan, .renderer = translator.renderer, .version = translator.version}, Issue::NoColorlessFragmentDepth).has_value());
     EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Adreno (TM) 830", .version = "OpenGL ES 3.2 V@0800.37"}, Issue::NoColorlessFragmentDepth).has_value());
 }
+// Only the translator of the Android emulator on SwiftShader 4.0.0.1, which breaks the comparisons of a draw that also samples a depth texture through a sampler that does not compare, draws 3D views without shadows, while SwiftShader through ANGLE and other drivers keep them.
+TEST(DriverIssuesTest, ReadsNoDepthsBesideComparisonsOnlyOnTheTranslatorOfTheEmulatorOnSwiftShader) {
+    const DriverIssues::Driver translator{.api = Device::Api::OpenGlEs, .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)", .version = "OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)"};
+    EXPECT_TRUE(DriverIssues::find(translator, Issue::NoDepthReadsBesideComparisons).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver-5.0.0))", .version = "OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.1 git hash: fbf66f49c7cc))"}, Issue::NoDepthReadsBesideComparisons).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::Vulkan, .renderer = translator.renderer, .version = translator.version}, Issue::NoDepthReadsBesideComparisons).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Mesa Intel(R) UHD Graphics 620 (KBL GT2)", .version = "OpenGL ES 3.2 Mesa 26.0.8"}, Issue::NoDepthReadsBesideComparisons).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = "Adreno (TM) 830", .version = "OpenGL ES 3.2 V@0800.37"}, Issue::NoDepthReadsBesideComparisons).has_value());
+}
+
 // Only the OpenGL of llvmpipe up to Mesa 26.0, whose anisotropic filtering ignores the slopes of a lookup, filters without anisotropy, while newer Mesa, lavapipe and other drivers keep it.
 TEST(DriverIssuesTest, FiltersWithoutAnisotropyOnlyOnTheLlvmpipeThatIgnoresTheSlopesOfALookup) {
     const std::string_view renderer = "llvmpipe (LLVM 21.1.8, 256 bits)";

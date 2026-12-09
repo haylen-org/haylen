@@ -73,6 +73,7 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `multisampledTextures` | boolean | Whether shaders read the samples of a render target of several samples one by one, as a resolve that weighs each sample by its brightness does. OpenGL ES before 3.1 and WebGL2 have none. |
 | `depthLayers` | boolean | Whether a pass draws depth into a layer after the first of a depth texture of layers, such as the later cascades of shadow maps. It is `true` on every device but one driver of the [driver issues](../graphics/rhi.md#driver-issues). |
 | `colorlessFragmentDepth` | boolean | Whether a draw that writes no color keeps the depth that its shader writes, which the depth prepass of a 3D view with logarithmic depth needs. It is `true` on every device but one driver of the [driver issues](../graphics/rhi.md#driver-issues). |
+| `depthReadsBesideComparisons` | boolean | Whether a draw that samples a depth image through a sampler that does not compare keeps the comparisons of its other samplers, which the shadows of 3D need. It is `true` on every device but one driver of the [driver issues](../graphics/rhi.md#driver-issues), where 3D views draw without shadows. |
 | `originTopLeft` | boolean | Whether the first row of a render target is its top row. It is `false` on OpenGL, OpenGL ES and WebGL2. |
 | `depthRange` | string | The range of depth of clip space, as [`graphics.depthRange()`](#graphicsdepthrange) returns it. |
 | `independentBlend` | boolean | Whether each color target of a draw takes a blend of its own. |

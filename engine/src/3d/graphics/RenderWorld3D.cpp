@@ -884,6 +884,18 @@ RenderWorld3D::LightOptions RenderWorld3D::checkLight(const LightOptions& value)
         throw std::invalid_argument("The shadow biases of a light must be finite numbers of texels of 0 or more.");
     }
 
+    if (!(std::isfinite(value.sourceRadius) && value.sourceRadius >= 0.0F)) {
+        throw std::invalid_argument("The source radius of a light must be a finite number of meters of 0 or more.");
+    }
+
+    if (!(value.sourceAngle >= 0.0F && value.sourceAngle <= kMaxSourceAngle)) {
+        throw std::invalid_argument(std::format("The source angle of a light must run from 0 to {} radians.", kMaxSourceAngle));
+    }
+
+    if (!(value.shadowBlur >= 0.0F && value.shadowBlur <= kMaxShadowBlur)) {
+        throw std::invalid_argument(std::format("The shadow blur of a light must run from 0 to {} texels.", kMaxShadowBlur));
+    }
+
     if (!(std::isfinite(value.size.x) && std::isfinite(value.size.y) && value.size.x > 0.0F && value.size.y > 0.0F)) {
         throw std::invalid_argument("The size of a light must be a finite width and height in meters above 0.");
     }

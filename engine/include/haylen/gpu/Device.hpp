@@ -483,6 +483,9 @@ class Device {
         // Whether a draw whose pipeline writes no color keeps the depth that its fragment stage writes, which a driver of the table of driver issues lacks.
         bool colorlessFragmentDepth = true;
 
+        // Whether a draw that samples a depth image through a sampler that does not compare keeps the comparisons of its other samplers, which the shadows of 3D need and a driver of the table of driver issues lacks.
+        bool depthReadsBesideComparisons = true;
+
         // Whether the first row of a render target is its top row, as on Metal, Direct3D, Vulkan and WebGPU, rather than its bottom row, as on OpenGL.
         bool originTopLeft = true;
 

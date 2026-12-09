@@ -256,7 +256,7 @@ TEST_F(RenderWorld3DTest, TurnsTheWidthOfARectangleLightAcrossItsDirection) {
     EXPECT_EQ(world.getLightCount(), 1U);
 }
 
-// The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
+// The shadows of a light take from 1 to 4 cascades, a distance and biases that can serve, a source and a blur within their ranges, and a spot light that casts shadows stays below a right angle, which one shadow map covers.
 TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     using Type = RenderWorld3D::LightType;
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowCascades = 0})), std::invalid_argument);
@@ -266,6 +266,10 @@ TEST_F(RenderWorld3DTest, RefusesShadowsThatCannotDraw) {
     EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowNormalBias = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.addLight({.type = Type::Spot, .outerConeAngle = math::Math::kHalfPi, .castsShadows = true})), std::invalid_argument);
     EXPECT_NO_THROW(static_cast<void>(world.addLight({.type = Type::Spot, .outerConeAngle = math::Math::kHalfPi})));
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .sourceRadius = -0.1F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .sourceAngle = 1.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = 9.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.addLight({.castsShadows = true, .shadowBlur = std::numeric_limits<float>::quiet_NaN()})), std::invalid_argument);
     EXPECT_EQ(world.getLightCount(), 1U);
 
     // Every instance casts shadows until it asks otherwise.

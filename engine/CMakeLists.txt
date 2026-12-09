@@ -288,6 +288,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/ScreenReflections3D.cpp
   src/3d/graphics/ScreenTrace3D.cpp
   src/3d/graphics/Shaders3D.cpp
+  src/3d/graphics/ShadowAtlas3D.cpp
+  src/3d/graphics/ShadowCache3D.cpp
   src/3d/graphics/ShadowPlanner3D.cpp
   src/3d/graphics/Smaa3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
@@ -1062,6 +1064,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
 foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
 endforeach()
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadowtiles3d.glsl")
 foreach(curve agx aces reinhard cineon neutral none)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${curve}.glsl" FILE "tone3d-${curve}")
 endforeach()

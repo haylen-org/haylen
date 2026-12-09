@@ -23,6 +23,7 @@
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/DeviceFactory.hpp"
 #include "gpu/support/GpuFixture.hpp"
+#include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -160,6 +161,13 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
         // The tests read the light of the view as it is, clipped at 1, unless they check a curve of tone mapping.
         camera.toneMapping = "none";
+    }
+
+    // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
+    static constexpr std::string_view kNoShadows = "The device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, which the capability \"depthReadsBesideComparisons\" tells, so its lights cast no shadows and its transmissive surfaces show no light behind them.";
+
+    [[nodiscard]] bool castsShadows() const {
+        return fixture->engine().getGraphics().getGpu().getCapabilities().depthReadsBesideComparisons;
     }
 
     // The world, the meshes and the engine with its device go before the surface they draw into.
@@ -330,6 +338,36 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         graphics::Device& graphics = fixture->engine().getGraphics();
         methods.push_back(renderer.addEffect("hemisphere", std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.method = graphics3d::AmbientOcclusion3D::Method::Hemisphere})));
         methods.push_back(renderer.addEffect("horizons", std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.method = graphics3d::AmbientOcclusion3D::Method::Horizons})));
+    }
+
+    // The side of the images of the shadow filters, and the difference in 255ths that a channel of their references may take in at most one pixel of a hundred.
+    static constexpr int kFilterSide = 128;
+    static constexpr test::ImageComparison::Tolerance kFilterTolerance{.channel = 6, .allowedPixels = kFilterSide * kFilterSide / 100};
+
+    // A floor of 40 meters under a cube that floats a meter over it, seen from above and the side.
+    void addFilterScene() {
+        graphics3d::MeshData3D floorData;
+        floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+        floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+        floorData.indices = {0, 1, 2, 0, 2, 3};
+        addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+        addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+        camera.position = {0.0F, 6.0F, 6.0F};
+        camera.lookAt({0.0F, 0.0F, 0.0F});
+    }
+
+    // The pixels that take between a tenth and nine tenths of the light they take without shadows, which a softer edge of the shadow widens.
+    [[nodiscard]] static int countPenumbra(const graphics::Image& image, const graphics::Image& plain) {
+        int count = 0;
+        for (int y = 0; y < image.getHeight(); ++y) {
+            for (int x = 0; x < image.getWidth(); ++x) {
+                const float full = readLight(plain, x, y);
+                const float light = readLight(image, x, y);
+                count += full > 0.01F && light > full * 0.1F && light < full * 0.9F ? 1 : 0;
+            }
+        }
+
+        return count;
     }
 
     // The side of the images of the shadows under a grazing sun, and the height of the wall that casts them.
@@ -640,6 +678,10 @@ TEST_P(GpuRenderer3DTest, ReflectsTheAmbientAndHemisphereLightsAsASkyOfTheirColo
 
 // A floor seen from above and the side, under a cube that floats a meter over it: the sun straight above, through each count of cascades, a spot light straight above and a point light straight above leave the floor under the cube dark and light the floor beside it as fully as a floor without the cube, so no surface shadows itself.
 TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     graphics3d::MeshData3D floorData;
     floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
     floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
@@ -751,6 +793,10 @@ TEST_P(GpuRenderer3DTest, KeepsTheEdgesOfVeryBrightSurfacesSmooth) {
 
 // A sphere and a wall that the sun reaches at 80 degrees from its normal, the angles where a surface most easily shadows itself, take the same light with and without the shadows of the sun, through one cascade and four, so no lit pixel shows acne.
 TEST_P(GpuRenderer3DTest, KeepsLitSurfacesFreeOfAcneAtGrazingAngles) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     const float grazing = math::Math::kPi * 80.0F / 180.0F;
     const math::Vec3 direction{-std::sin(grazing), 0.0F, -std::cos(grazing)};
     const std::array<graphics3d::Mesh3D, 2> subjects{makeWall(true), makeSphere(1.2F)};
@@ -783,6 +829,10 @@ TEST_P(GpuRenderer3DTest, KeepsLitSurfacesFreeOfAcneAtGrazingAngles) {
 
 // A sphere that a lamp lights from close by, from directions where the borders of the faces of the cube of its shadows cross the lit side, takes the same light with and without the shadows of the lamp, so no face of the cube shadows the surface that it sees.
 TEST_P(GpuRenderer3DTest, KeepsSurfacesNearALampFreeOfTheBordersOfItsCube) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     const graphics3d::Mesh3D sphere = makeSphere(0.45F);
     const std::array<math::Vec3, 4> sides{math::Vec3{-0.23F, 0.45F, -0.425F}, math::Vec3{0.4F, 0.4F, 0.3F}, math::Vec3{0.5F, -0.2F, 0.5F}, math::Vec3{-0.3F, 0.55F, 0.25F}};
     for (const math::Vec3 side : sides) {
@@ -845,6 +895,10 @@ TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
 
 // A wall 10 meters tall casts the shadow of a sun 14.5 degrees above the horizon into the farthest cascade of a camera about 140 meters away, from a height of 50 meters as a view over a town takes it. Its top edge throws the far edge of the shadow onto the ground, which the test finds along the light at each place across the wall, where the ground takes half of its light.
 TEST_P(GpuRenderer3DTest, EndsTheShadowOfAWallUnderAGrazingSunWhereItsTopEdgeThrowsIt) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     // A sun of 14.5 degrees, as the town of the showcase has it, whose light crosses a wall that stands across it, or turned from across it by the angle.
     const math::Vec3 travel = math::Vec3{0.8F, -0.25F, -0.55F}.getNormalized();
     const math::Vec3 along = math::Vec3{travel.x, 0.0F, travel.z}.getNormalized();
@@ -881,6 +935,107 @@ TEST_P(GpuRenderer3DTest, EndsTheShadowOfAWallUnderAGrazingSunWhereItsTopEdgeThr
 
         EXPECT_NEAR(mean, 0.0F, 0.75F) << "The shadow of a wall turned by " << wallTurn << " radians ends " << mean << " meters from where its top throws it.";
         EXPECT_LT(worst, 0.5F) << "The edge of the shadow of a wall turned by " << wallTurn << " radians strays " << worst << " meters from a straight line.";
+    }
+}
+
+// The four shadow filters of a light, each with the lights of every kind: under a cube that floats a meter over a floor, the floor stays dark, beside it the floor takes the light that it takes without shadows, and the soft filters, with a large source and a blur of 4 texels, leave more pixels between light and shadow than the narrow edge of the percentage-closer filter.
+TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    using Filter = graphics3d::RenderWorld3D::ShadowFilter;
+    using Type = graphics3d::RenderWorld3D::LightType;
+    target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
+    addFilterScene();
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kFilterSide), static_cast<float>(kFilterSide)};
+    const math::Vec3 under = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({-2.5F, 0.0F, 1.5F}, destination);
+    const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return readLight(image, static_cast<int>(point.x), static_cast<int>(point.y)); };
+
+    for (const Type type : {Type::Directional, Type::Spot, Type::Point}) {
+        graphics3d::RenderWorld3D::LightOptions options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .shadowCascades = 1, .sourceRadius = 0.4F, .sourceAngle = 0.1F, .shadowBlur = 4.0F};
+        options.intensity = type == Type::Directional ? math::Math::kPi : 32.0F * math::Math::kPi;
+        const graphics3d::LightInstance3D light = world->addLight(options);
+        const graphics::Image plain = readScene();
+        std::map<Filter, int> softened;
+        for (const Filter filter : {Filter::Pcf, Filter::Pcss, Filter::Vsm, Filter::Evsm}) {
+            options.castsShadows = true;
+            options.shadowFilter = filter;
+            world->setLight(light, options);
+            const graphics::Image image = readScene();
+            const std::string_view name = core::EnumNames<Filter>::name(filter);
+            EXPECT_LT(readAt(image, under), 0.02F) << name << " with a light of type " << static_cast<int>(type);
+            EXPECT_NEAR(readAt(image, beside), readAt(plain, beside), kLightTolerance) << name << " with a light of type " << static_cast<int>(type);
+            softened[filter] = countPenumbra(image, plain);
+        }
+
+        EXPECT_GT(softened[Filter::Pcss], softened[Filter::Pcf]) << "with a light of type " << static_cast<int>(type);
+        EXPECT_GT(softened[Filter::Vsm], softened[Filter::Pcf]) << "with a light of type " << static_cast<int>(type);
+        EXPECT_GT(softened[Filter::Evsm], softened[Filter::Pcf]) << "with a light of type " << static_cast<int>(type);
+        world->removeLight(light);
+    }
+}
+
+// A hundred spot lights in a grid over a floor, each above a small cube that floats beside the point straight under it, cast the shadow of each cube from tiles of one atlas onto the floor past the cube, where a camera straight above sees it: the floor in every shadow stays dark and the floor on the other side of every spot takes its light, whether the tiles drew in the frame or the atlas kept them from the frame before.
+TEST_P(GpuRenderer3DTest, CastsTheShadowsOfAHundredSpotLights) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    constexpr int kSide = 256;
+    constexpr int kGrid = 10;
+    constexpr float kSpacing = 3.5F;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, -30.0F}, {-30.0F, 0.0F, -30.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    const graphics3d::Mesh3D cube = makeCube(0.4F);
+    std::vector<math::Vec3> places;
+    for (int row = 0; row < kGrid; ++row) {
+        for (int column = 0; column < kGrid; ++column) {
+            const math::Vec3 place{(static_cast<float>(column) - 4.5F) * kSpacing, 0.0F, (static_cast<float>(row) - 4.5F) * kSpacing};
+            places.push_back(place);
+            addLit(cube, math::Mat4::compose(place + math::Vec3{0.5F, 1.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 4.0F * math::Math::kPi, .position = place + math::Vec3{0.0F, 2.0F, 0.0F}, .range = 4.0F, .innerConeAngle = 0.35F, .outerConeAngle = 0.7F, .castsShadows = true}));
+        }
+    }
+
+    // The cube throws its shadow from 0.5 to 1.75 meters past the point under its spot, and its neighbors lie past the cones of the other spots.
+    camera.position = {0.0F, 45.0F, 0.01F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    for (int pass = 0; pass < 2; ++pass) {
+        const graphics::Image image = readScene({}, 1);
+        EXPECT_EQ(renderer.getStats().shadowTiles + renderer.getStats().shadowTilesCached, 100U);
+        for (const math::Vec3 place : places) {
+            const math::Vec3 shadowed = camera.project(place + math::Vec3{1.2F, 0.0F, 0.0F}, destination);
+            const math::Vec3 beside = camera.project(place + math::Vec3{-0.6F, 0.0F, 0.0F}, destination);
+            const float lit = readLight(image, static_cast<int>(beside.x), static_cast<int>(beside.y));
+            EXPECT_GT(lit, 0.05F) << "beside the spot at " << place.x << ", " << place.z;
+            EXPECT_LT(readLight(image, static_cast<int>(shadowed.x), static_cast<int>(shadowed.y)), lit * 0.1F) << "in the shadow of the cube at " << place.x << ", " << place.z;
+        }
+    }
+}
+
+// The cube over the floor under a sun from the side and a lamp above, both through one filter, matches the reference image of the filter.
+TEST_P(GpuRenderer3DTest, MatchesTheReferenceImageOfEachShadowFilter) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    using Filter = graphics3d::RenderWorld3D::ShadowFilter;
+    target = fixture->engine().getGraphics().createRenderTarget(kFilterSide, kFilterSide);
+    addFilterScene();
+    for (const Filter filter : {Filter::Pcf, Filter::Pcss, Filter::Vsm, Filter::Evsm}) {
+        const graphics3d::LightInstance3D sun = world->addLight({.intensity = 2.0F, .direction = math::Vec3{0.5F, -1.0F, -0.3F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowFilter = filter, .sourceAngle = 0.08F});
+        const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 20.0F * math::Math::kPi, .position = {-1.0F, 4.0F, 1.0F}, .direction = math::Vec3{0.25F, -1.0F, -0.25F}.getNormalized(), .range = 20.0F, .outerConeAngle = 1.0F, .castsShadows = true, .shadowFilter = filter, .sourceRadius = 0.3F});
+        test::ImageComparison::expectReference(readScene(), std::format("3d/shadows-{}", core::EnumNames<Filter>::name(filter)), kFilterTolerance);
+        world->removeLight(sun);
+        world->removeLight(lamp);
     }
 }
 
@@ -2010,6 +2165,10 @@ TEST_P(GpuRenderer3DTest, MixesCrossingBlendedSurfacesWithoutAnOrderUnderWeighte
 
 // A red wall on the left and a blue one on the right, which meet a little left of the middle, behind glass that lets their light through tinted by its base color and dimmed by the share it reflects, about 4 percent at a head-on view: a thin pane bends nothing, a rough pane blurs the edge between the walls, and a thick ball bends the rays of the view toward its middle, so a pixel left of the edge shows the blue wall through it.
 TEST_P(GpuRenderer3DTest, ShowsTheLightBehindTransmissiveSurfacesBentByTheirThicknessAndBlurredByTheirRoughness) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     constexpr float kEdge = -0.42F;
     graphics3d::MeshData3D half;
     half.positions = {{0.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {0.0F, 10.0F, 0.0F}};
@@ -2559,6 +2718,10 @@ TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture
 
 // A masked surface shader that moves its vertices casts the shadow of the part its texture keeps where its vertex hook moved it, so the floor stays lit under the part it cuts and under the place it moved from.
 TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
     graphics3d::MeshData3D floorData;
     floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
     floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});

@@ -26,6 +26,7 @@
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
+#include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
@@ -147,7 +148,17 @@ struct Renderer3D::State {
         std::vector<InstanceRecord> records{};
     };
 
-    // The vertex buffer that holds the record of every instance of a world, one at each place of the world, the buffers of the batches at the places of batched instances, whether a view of the frame draws the world and whether the instances changed in the frame. It keeps the world matrix that each record holds, which becomes the matrix of the frame before when the instance moves, and the places whose records hold a matrix of the frame before that differs from their own, which take their own as that of the frame before in the next frame. It keeps the time of the world in this frame and in the frame before, which the surface shaders read. It keeps a copy of every record, which the streams of the views gather the runs of their draws from, and the revision of the records, which every write of a record moves to a number that no buffer held before.
+    // A stream of the records of the runs of a list of draws, one after another, gathered from the copy of the records of a world: the places whose records the runs draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds.
+    struct Stream {
+        std::vector<std::uint32_t> runPlaces{};
+        std::vector<std::uint32_t> places{};
+        std::vector<InstanceRecord> records{};
+        graphics::Buffer buffer;
+        std::size_t capacity = 0;
+        std::uint64_t revision = 0;
+    };
+
+    // The vertex buffer that holds the record of every instance of a world, one at each place of the world, the buffers of the batches at the places of batched instances, whether a view of the frame draws the world and whether the instances changed in the frame. It keeps the world matrix that each record holds, which becomes the matrix of the frame before when the instance moves, and the places whose records hold a matrix of the frame before that differs from their own, which take their own as that of the frame before in the next frame. It keeps the time of the world in this frame and in the frame before, which the surface shaders read. It keeps a copy of every record, which the streams of the views gather the runs of their draws from, the revision of the records, which every write of a record moves to a number that no buffer held before, and the stream of the runs of the casters of the tiles of the shadow cache that draw the world in the frame.
     struct WorldBuffer {
         std::weak_ptr<RenderWorld3D> world;
         graphics::Buffer buffer;
@@ -165,6 +176,7 @@ struct Renderer3D::State {
         std::vector<std::uint32_t> moving{};
         std::vector<BatchBuffer> batches{};
         Deformations3D deformations{};
+        Stream shadowStream{};
     };
 
     // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and four values of each light, whose extras hold the channel of the occlusion image of its contact shadows in their fourth number. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
@@ -372,14 +384,9 @@ struct Renderer3D::State {
         bool transientDepth = false;
         std::vector<Draw> draws;
 
-        // The draws of the casters of each tile of the shadows of the view, and the stream of instances of the view: the places whose records the runs of its draws and of its casters draw, in the order of the runs, the places and the records that the stream holds, and the revision of the records of its world that it holds.
-        std::array<std::vector<Draw>, ShadowPlanner3D::kMaxTiles> casters;
-        std::vector<std::uint32_t> runPlaces;
-        std::vector<std::uint32_t> streamPlaces;
-        std::vector<InstanceRecord> streamRecords;
-        graphics::Buffer stream;
-        std::size_t streamCapacity = 0;
-        std::uint64_t streamRevision = 0;
+        // The draws of the casters of each cascade of the sun of the view, and the stream of the runs of its draws and of those casters.
+        std::array<std::vector<Draw>, ShadowPlanner3D::kCascades> casters;
+        Stream stream;
         std::vector<LightCandidate> lightCandidates;
         LightsBlock lights;
         std::vector<LightClusters3D::Light> clusterLights;
@@ -390,6 +397,8 @@ struct Renderer3D::State {
         graphics::GpuObject<gpu::Device::Image> clusterList;
         int clusterListRows = 0;
         ShadowPlanner3D::Plan shadows;
+        graphics::Buffer shadowsBuffer;
+        std::optional<ShadowPlanner3D::Block> writtenShadows;
         std::size_t instances = 0;
         std::size_t culled = 0;
         std::size_t distanceCulled = 0;
@@ -594,6 +603,12 @@ struct Renderer3D::State {
     static constexpr std::size_t kReflectionsSlot = 11;
     static constexpr std::size_t kIndirectSlot = 12;
 
+    // The slots of the soft filters of the shadows: the atlas again, whose depths the percentage-closer soft shadows read one by one, and the moments of the variance filters, past the depth of the view that soft surfaces read. The sampler of single texels serves the light of the screen and those depths, and the sampler that blends texels serves the table of rectangle lights and the moments.
+    static constexpr std::size_t kShadowDepthsSlot = 15;
+    static constexpr std::size_t kShadowMomentsSlot = 16;
+    static constexpr std::size_t kNearestSamplerSlot = 8;
+    static constexpr std::size_t kLinearSamplerSlot = 9;
+
     // The slots of the deformation of a skinned or morphed mesh in the vertex stage of its programs: the image of the palettes and the morph weights of its world, the image of the skin and the morph targets of its mesh, and the sampler that reads both texel by texel.
     static constexpr std::size_t kWorldDeformSlot = 20;
     static constexpr std::size_t kMeshDeformSlot = 21;
@@ -629,6 +644,51 @@ struct Renderer3D::State {
     static constexpr std::uint32_t kMorphBit = 1U << 29U;
     static constexpr std::uint32_t kDeformBits = kSkinBit | kMorphBit;
 
+    // The filters of the shadows of a view pick programs of their own too, which only the lit surfaces of a view whose lights take the percentage-closer soft shadows or the moments of a variance filter read. Their bits lie past those of the skin and the morph targets, below the format in the keys of the pipelines.
+    static constexpr std::uint32_t kPcssBit = 1U << 30U;
+    static constexpr std::uint32_t kMomentsBit = 1U << 31U;
+
+    // The format of the moments of the variance filters, which a device draws into and filters for them, and the blocks of the passes that keep the tiles of the atlas: the depth that a clear writes, the light of the moments that a caster writes, and the step, the radius and the first pixel of a blur.
+    static constexpr gpu::Device::PixelFormat kMomentsFormat = gpu::Device::PixelFormat::Rgba16Float;
+
+    // The exponent that warps the depths of the exponential variance filter, as `kHaylenMomentsExponent` of `haylen/lighting3d.glsl` does.
+    static constexpr float kEvsmExponent = 5.54F;
+
+    struct ClearBlock {
+        std::array<float, 4> depth{};
+    };
+
+    struct MomentsBlock {
+        std::array<float, 4> light{};
+        std::array<float, 4> settings{};
+    };
+
+    struct BlurBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> origin{};
+    };
+
+    // The images that the moments of a tile of one side draw into before their blur reaches the atlas of the moments: the moments with the depth of their casters, and the moments blurred across.
+    struct MomentsScratch {
+        graphics::GpuObject<gpu::Device::Image> moments;
+        graphics::GpuObject<gpu::Device::Image> depth;
+        graphics::GpuObject<gpu::Device::Image> blurred;
+    };
+
+    // The slots of the blocks of the program of the casters and of the programs of the tiles.
+    static constexpr int kCasterMomentsBlock = 3;
+    static constexpr int kTilesBlock = 0;
+
+    // The state of a pass that draws casters into a tile of the atlas or into the image of the moments of a tile: the view whose block the casters draw through with the matrix of the tile, so a surface shader that moves its vertices, or turns them to the camera, casts the shadow of what the view sees, the stream that holds the records of their runs, the instances of the world of the view, what the pass applied last, and for the moments of a variance filter the block of their light, which the casters then write as a color.
+    struct CasterPass {
+        const View* view = nullptr;
+        const Stream* stream = nullptr;
+        ViewBlock viewBlock;
+        RenderWorld3D::Instances instances;
+        std::optional<MomentsBlock> moments{};
+        Applied applied{};
+    };
+
     // The bits of the pipeline bits past the variant of the program: whether back faces draw, how the mesh lays out its vertices, which attributes it has and the size of its indices.
     static constexpr std::uint32_t kLayoutBits = 0x1FF00U;
 
@@ -659,7 +719,7 @@ struct Renderer3D::State {
     static constexpr std::string_view kDeformInput = "haylen_instance_deform";
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
-    static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 15> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}}};
+    static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 17> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}}};
     static constexpr std::size_t kViewDepthSlot = 14;
     static constexpr std::size_t kViewDepthSamplerSlot = 11;
 
@@ -699,9 +759,11 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
+    [[nodiscard]] static bool drawsMoments(const gpu::Device::Capabilities& capabilities) noexcept;
+    [[nodiscard]] static bool isMoments(RenderWorld3D::ShadowFilter filter) noexcept;
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
-    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const View& view, const Draw& draw, const RenderWorld3D::Instances& instances) const;
+    [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
     // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass) const;
@@ -777,21 +839,31 @@ struct Renderer3D::State {
     static void keepLevels(View& view) noexcept;
     [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
     static void sortDraws(std::vector<Draw>& draws);
-    static void joinRuns(std::vector<Draw>& draws, View& view, const RenderWorld3D::Instances& instances, bool casters);
+    static void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
     [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept;
-    void writeStream(View& view);
+    void writeStream(Stream& stream, const WorldBuffer& buffer);
     void chooseLights(View& view) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
     void prepareClusters(View& view);
+    void cacheShadows();
     void prepareShadows();
+    void prepareMoments();
     void writeInstances(WorldBuffer& buffer, RenderWorld3D& world);
     void writeAllInstances(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeDirectories(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeRecords(const graphics::Buffer& buffer, std::span<const InstanceRecord> records);
     [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
     void drawShadows(View& view);
+    void drawLocalShadows();
+    void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
+    void drawCaster(CasterPass& pass, const Draw& caster);
+    void clearTile(const math::Rect& pixels);
+    void drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream);
+    void blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin);
+    [[nodiscard]] MomentsScratch& getMomentsScratch(int size);
+    [[nodiscard]] gpu::Device::Pipeline getTilesPipeline(bool blur);
     void drawSurfaces(View& view);
     void drawDepthSurfaces(const View& view, Queue last, std::uint32_t passBits, bool prepass);
     void drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, Applied& applied);
@@ -847,11 +919,20 @@ struct Renderer3D::State {
     Tier3D tier = Tier3D::Portable;
     int defaultSamples = 1;
 
+    // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, and whether the log told that the device draws no moments.
     ShadowPlanner3D planner;
+    ShadowCache3D shadowCache;
+    std::vector<std::vector<Draw>> localCasters;
+    std::vector<std::size_t> localViews;
     std::optional<gpu::Device::PixelFormat> shadowFormat;
     graphics::GpuObject<gpu::Device::Image> shadowAtlas;
     graphics::GpuObject<gpu::Device::Sampler> shadowSampler;
+    graphics::GpuObject<gpu::Device::Image> shadowMoments;
+    std::array<MomentsScratch, 6> momentsScratch;
+    std::optional<graphics::Shader> tilesShader;
     bool shadowsWarned = false;
+    bool momentsWarned = false;
+    bool localDrawn = false;
 
     std::optional<graphics::Shader> meshShader;
     std::optional<graphics::Shader> resolveShader;
@@ -901,7 +982,7 @@ struct Renderer3D::State {
     AnchorProbes3D anchors;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize), anchors(graphics) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -916,7 +997,11 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
 
     defaultSamples = getDefaultSamples(colorFormat);
 
-    // The shadow atlas takes the first depth format that the device draws into, samples and blends the comparisons of, for soft edges, or else the first that it draws into and samples.
+    // The shadow atlas takes the first depth format that the device draws into, samples and blends the comparisons of, for soft edges, or else the first that it draws into and samples, on a device whose draws keep their comparisons beside the depths that the lit surfaces read.
+    if (!capabilities.depthReadsBesideComparisons) {
+        return;
+    }
+
     constexpr std::array<gpu::Device::PixelFormat, 3> kShadowFormats{gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth16};
     for (const bool blended : {true, false}) {
         for (const gpu::Device::PixelFormat format : kShadowFormats) {
@@ -1064,6 +1149,10 @@ std::uint32_t Renderer3D::State::getCasterVariant(std::uint32_t casterBits) noex
         variant |= kMorphBit;
     }
 
+    if ((casterBits & ShadowPlanner3D::kMomentsBit) != 0) {
+        variant |= kMomentsBit;
+    }
+
     return variant;
 }
 
@@ -1086,14 +1175,13 @@ const graphics::Shader& Renderer3D::State::getSurfaceShader(const Material3D& ma
     return material.hasShader() ? material.getOptions().shader : *meshShader;
 }
 
-int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const View& view, const Draw& draw, const RenderWorld3D::Instances& instances) const {
+int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const {
     const std::span<const graphics::Buffer> vertexBuffers = mesh.getVertexBuffers();
     for (std::size_t index = 0; index < vertexBuffers.size(); ++index) {
         bindings.vertexBuffers[index] = vertexBuffers[index].getGpuBuffer();
     }
 
     bindings.indexBuffer = mesh.getIndexBuffer().getGpuBuffer();
-    const WorldBuffer& buffer = buffers[view.buffer];
     if (getDeformBits(mesh) != 0) {
         bindings.textures[kWorldDeformSlot] = buffer.deformations.getImage();
         bindings.textures[kMeshDeformSlot] = mesh.getDeformationImage();
@@ -1102,7 +1190,7 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
 
     const std::size_t records = vertexBuffers.size();
     if (draw.copies > 1) {
-        bindings.vertexBuffers[records] = view.stream.getGpuBuffer();
+        bindings.vertexBuffers[records] = stream.buffer.getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(draw.first * kInstanceRecordSize);
         return static_cast<int>(draw.copies);
     }
@@ -1257,6 +1345,16 @@ gpu::Device::Pipeline Renderer3D::State::keepPipeline(const graphics::Shader& sh
     return shader.keepPipeline(key, std::move(made));
 }
 
+// The moments of the variance filters keep half floats that the device draws into and blends between texels.
+bool Renderer3D::State::drawsMoments(const gpu::Device::Capabilities& capabilities) noexcept {
+    const gpu::Device::FormatSupport& support = capabilities.getFormat(kMomentsFormat);
+    return support.render && support.sample && support.filter;
+}
+
+bool Renderer3D::State::isMoments(RenderWorld3D::ShadowFilter filter) noexcept {
+    return filter == RenderWorld3D::ShadowFilter::Vsm || filter == RenderWorld3D::ShadowFilter::Evsm;
+}
+
 // Opaque and masked surfaces sort by pipeline, material and mesh, so the draws change state as seldom as they can, and then from front to back in coarse steps of distance, so near surfaces hide the work of far ones. Blended surfaces and those of the overlay queue sort from back to front by the distance of their instance alone, so every submesh of an instance draws together, in the order of its submeshes, and instances at the same distance keep one order while they live. Transmissive surfaces draw first among the blended ones, over the copy of the light behind them. The bits of a distance that is not negative leave the sign bit 0, so 31 bits hold it.
 std::uint64_t Renderer3D::State::makeKey(Queue queue, std::uint32_t pipeline, const Mesh3D& mesh, const Material3D& material, float distance) noexcept {
     const auto queueBits = static_cast<std::uint64_t>(queue) << 62U;
@@ -1399,6 +1497,8 @@ void Renderer3D::State::loadShaders() {
     }
 
     meshShader = shaders.get("mesh3d");
+    tilesShader = shaders.get("shadowtiles3d");
+    tilesShader->prepare(device);
     exposureShader = shaders.get("exposure3d");
     for (const std::string_view name : kBuiltInToneMappings) {
         graphics::Shader& tone = toneMappings.find(name)->second->value;
@@ -1967,7 +2067,7 @@ void Renderer3D::State::antialias(View& view) {
 // Skips the hidden instances and those outside the frustum of the camera, then lists a draw for every submesh of the others and sorts them.
 void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
-    const bool shadowed = view.shadows.tileCount > 0;
+    const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const math::Frustum frustum = math::Frustum::fromMatrix(view.viewProjection, depth.depthRange);
     const math::Vec3 eye = view.camera.position;
@@ -2034,20 +2134,20 @@ void Renderer3D::State::cull(View& view) const {
     }
 
     sortDraws(view.draws);
-    view.runPlaces.clear();
-    joinRuns(view.draws, view, instances, false);
+    view.stream.runPlaces.clear();
+    joinRuns(view.draws, view.stream, instances, false);
     for (std::size_t tile = 0; tile < view.casters.size(); ++tile) {
         std::vector<Draw>& casters = view.casters[tile];
         casters.clear();
-        if (tile >= view.shadows.tileCount) {
+        if (tile >= view.shadows.cascadeCount) {
             continue;
         }
 
-        for (const ShadowPlanner3D::Caster& caster : view.shadows.tiles[tile].casters) {
+        for (const ShadowPlanner3D::Caster& caster : view.shadows.cascades[tile].casters) {
             casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
         }
 
-        joinRuns(casters, view, instances, true);
+        joinRuns(casters, view.stream, instances, true);
     }
 }
 
@@ -2111,7 +2211,7 @@ void Renderer3D::State::keepLevels(View& view) noexcept {
         }
 
         for (std::uint32_t member = draw.first; member < draw.first + draw.copies; ++member) {
-            lodLevels[view.runPlaces[member]] = level;
+            lodLevels[view.stream.runPlaces[member]] = level;
         }
     }
 }
@@ -2128,8 +2228,8 @@ std::uint32_t Renderer3D::State::chooseLevel(std::span<const MeshData3D::Lod> lo
     return static_cast<std::uint32_t>(level);
 }
 
-// The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records the stream of the view lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order.
-void Renderer3D::State::joinRuns(std::vector<Draw>& draws, View& view, const RenderWorld3D::Instances& instances, bool casters) {
+// The draws of a run of instances that share a submesh, a mesh and a material, which the sort leaves next to each other, become one draw of every instance of the run, whose records a stream lays out one after another. Blended surfaces keep a draw for each instance, since they draw in the order of their distance, and so does a batched instance, which draws the copies of its batch, while casters draw depth alone, in any order.
+void Renderer3D::State::joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters) {
     std::size_t kept = 0;
     std::size_t index = 0;
     while (index < draws.size()) {
@@ -2144,9 +2244,9 @@ void Renderer3D::State::joinRuns(std::vector<Draw>& draws, View& view, const Ren
 
         if (end - index > 1) {
             run.copies = static_cast<std::uint32_t>(end - index);
-            run.first = static_cast<std::uint32_t>(view.runPlaces.size());
+            run.first = static_cast<std::uint32_t>(stream.runPlaces.size());
             for (std::size_t member = index; member < end; ++member) {
-                view.runPlaces.push_back(draws[member].place);
+                stream.runPlaces.push_back(draws[member].place);
             }
         }
 
@@ -2335,7 +2435,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
-// The images of the clusters of a view keep their size while the lists fit them, the list growing to twice its rows when they do not, and a frame whose clusters changed writes both with the dynamic images, while the lights block lies in a uniform buffer of the view that the upload writes when it changed.
+// The images of the clusters of a view keep their size while the lists fit them, the list growing to twice its rows when they do not, and a frame whose clusters changed writes both with the dynamic images, while the lights block and the shadows block lie in uniform buffers of the view that the upload writes when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     gpu::Device& gpu = device.getGpu();
     bool made = false;
@@ -2343,6 +2443,8 @@ void Renderer3D::State::prepareClusters(View& view) {
         view.clusterTable = device.own(gpu.makeImage({.width = LightClusters3D::kTableWidth, .height = LightClusters3D::kTableHeight, .format = gpu::Device::PixelFormat::Rgba8, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-clusters3d-table"}));
         view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d"});
         view.writtenLights.reset();
+        view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d"});
+        view.writtenShadows.reset();
         made = true;
     }
 
@@ -2361,7 +2463,7 @@ void Renderer3D::State::prepareClusters(View& view) {
     composer.addImageWrite({.image = view.clusterList.get(), .region = {0, 0, LightClusters3D::kListWidth, rows}, .pixels = view.clusters.getList()});
 }
 
-// The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, each spot light a tile and each point light six, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
+// The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
 void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
     planner.begin(view.shadows, view.camera);
@@ -2379,15 +2481,17 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         }
 
         float& first = view.lights.extras[index][2];
+        const auto place = static_cast<std::uint32_t>(view.lightCandidates[index].place);
+        const auto height = static_cast<float>(view.tile.height);
         switch (light.type) {
         case RenderWorld3D::LightType::Directional:
             first = planner.addSun(view.shadows, *view.world, view.camera, view.planningViewProjection, view.planningInverse, light);
             break;
         case RenderWorld3D::LightType::Spot:
-            first = planner.addSpot(view.shadows, *view.world, light);
+            first = planner.addSpot(view.shadows, place, index, light, view.planningViewProjection, view.camera.getUp(), height);
             break;
         case RenderWorld3D::LightType::Point:
-            first = planner.addPoint(view.shadows, *view.world, light);
+            first = planner.addPoint(view.shadows, place, index, light, view.planningViewProjection, view.camera.getUp(), height);
             break;
         case RenderWorld3D::LightType::Ambient:
         case RenderWorld3D::LightType::Hemisphere:
@@ -2397,26 +2501,114 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     }
 }
 
-// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows. A device that samples no depth format draws its views without shadows, which the log says once.
+// The tiles of spot and point lights that the views asked for take their places in the cache, which prepares each of them on the job system, and the shadows block of each view takes what the cache holds for its tiles. A light whose tiles found no room lights its view without shadows.
+void Renderer3D::State::cacheShadows() {
+    shadowCache.begin();
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        View& view = views[index];
+        const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+        for (ShadowPlanner3D::Request& request : view.shadows.requests) {
+            request.entry = shadowCache.request({.world = view.world.get(), .light = request.light, .face = request.face}, lights[request.light], view.buffer, request.texels);
+        }
+    }
+
+    shadowCache.place();
+
+    // clang-format off
+    jobs.parallelFor(0, shadowCache.getEntries().size(), 1, [this](std::size_t begin, std::size_t end) {
+        for (std::size_t entry = begin; entry < end; ++entry) {
+            shadowCache.prepare(entry);
+        }
+    });
+    // clang-format on
+
+    const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
+    for (std::size_t index = 0; index < viewCount; ++index) {
+        View& view = views[index];
+        for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
+            if (request.entry) {
+                ShadowPlanner3D::setSlot(view.shadows.block, request.slot, entries[shadowCache.getPlaced(*request.entry)].slot);
+            } else {
+                view.lights.extras[request.index][2] = 0.0F;
+            }
+        }
+    }
+
+    for (WorldBuffer& buffer : buffers) {
+        buffer.shadowStream.runPlaces.clear();
+    }
+
+    localCasters.resize(entries.size());
+    localViews.resize(entries.size());
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const ShadowCache3D::Entry& entry = entries[index];
+        std::vector<Draw>& casters = localCasters[index];
+        casters.clear();
+        if (!entry.isDirty()) {
+            ++stats.shadowTilesCached;
+            continue;
+        }
+
+        // A tile draws through the first view of its world, and the runs of its casters take their records in the stream of the shadows of the world, so the streams of the views keep their places while the tiles stay.
+        std::size_t owner = 0;
+        while (views[owner].buffer != entry.buffer) {
+            ++owner;
+        }
+
+        for (const ShadowPlanner3D::Caster& caster : entry.tile.casters) {
+            casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
+        }
+
+        joinRuns(casters, buffers[entry.buffer].shadowStream, entry.key.world->getInstances(), true);
+        localViews[index] = owner;
+    }
+}
+
+// The atlas and its sampler, which compares depths by the direction of depth and blends the comparisons of four texels where the format takes it, are made the first time a view casts shadows, and the atlas of the moments the first time a light takes a variance filter. A device that samples no depth format draws its views without shadows, and one without the moments filters the shadows of their lights by the percentage-closer filter, which the log says once.
 void Renderer3D::State::prepareShadows() {
     bool wanted = false;
     bool planned = false;
+    bool moments = false;
+    bool refused = false;
     for (std::size_t index = 0; index < viewCount; ++index) {
+        const ShadowPlanner3D::Plan& plan = views[index].shadows;
         wanted = wanted || views[index].wantsShadows;
-        planned = planned || views[index].shadows.tileCount > 0;
+        planned = planned || plan.hasTiles();
+        moments = moments || plan.moments;
+        refused = refused || plan.momentsRefused;
     }
 
     if (wanted && !shadowFormat && !shadowsWarned) {
         shadowsWarned = true;
-        core::Log::warning("This device draws into no depth image that it also samples, so the lights of 3D cast no shadows on it.");
+        if (device.getGpu().getCapabilities().depthReadsBesideComparisons) {
+            core::Log::warning("This device draws into no depth image that it also samples, so the lights of 3D cast no shadows on it.");
+        } else {
+            core::Log::warning("This device breaks the comparisons of the shadow maps of 3D where a draw also reads their depths, so the lights of 3D cast no shadows on it.");
+        }
     }
 
-    if (!planned || shadowAtlas.isValid()) {
+    if (refused && !momentsWarned) {
+        momentsWarned = true;
+        core::Log::warning("This device draws into no images of half floats that it also filters, which the \"vsm\" and \"evsm\" shadow filters of 3D lights keep their moments in, so those lights filter their shadows with \"pcf\".");
+    }
+
+    if (planned && !shadowAtlas.isValid()) {
+        shadowAtlas = device.own(device.getGpu().makeImage({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}));
+        prepareShadowSampler();
+    }
+
+    if (moments) {
+        prepareMoments();
+    }
+}
+
+// The atlas of the moments lies over the shadow atlas at half its size, so a tile reads its moments at the texture coordinates of its depths.
+void Renderer3D::State::prepareMoments() {
+    if (shadowMoments.isValid()) {
         return;
     }
 
-    shadowAtlas = device.own(device.getGpu().makeImage({.width = planner.getAtlasWidth(), .height = planner.getAtlasHeight(), .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-shadows3d"}));
-    prepareShadowSampler();
+    shadowMoments = device.own(device.getGpu().makeImage({.width = planner.getAtlasWidth() / 2, .height = planner.getAtlasHeight() / 2, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d"}));
 }
 
 // The black texel takes the place of an image of the light of the screen that no effect of a view writes.
@@ -2574,39 +2766,38 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     }
 }
 
-// The stream of a view holds the records of the runs of its draws and its casters one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record.
-void Renderer3D::State::writeStream(View& view) {
-    if (view.runPlaces.empty()) {
+// A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record.
+void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
+    if (stream.runPlaces.empty()) {
         return;
     }
 
-    const WorldBuffer& buffer = buffers[view.buffer];
-    const bool samePlaces = view.stream.isValid() && view.streamPlaces == view.runPlaces;
-    if (samePlaces && view.streamRevision == buffer.revision) {
+    const bool samePlaces = stream.buffer.isValid() && stream.places == stream.runPlaces;
+    if (samePlaces && stream.revision == buffer.revision) {
         return;
     }
 
-    const std::size_t count = view.runPlaces.size();
-    if (!view.stream.isValid() || view.streamCapacity < count) {
-        view.streamCapacity = std::max({kInitialCapacity, count, view.streamCapacity * 2});
-        view.stream = device.createBuffer(view.streamCapacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d"});
+    const std::size_t count = stream.runPlaces.size();
+    if (!stream.buffer.isValid() || stream.capacity < count) {
+        stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
+        stream.buffer = device.createBuffer(stream.capacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d"});
     }
 
-    view.streamRecords.resize(count);
-    view.streamRevision = buffer.revision;
+    stream.records.resize(count);
+    stream.revision = buffer.revision;
     changedRecords.clear();
     for (std::size_t index = 0; index < count; ++index) {
-        const InstanceRecord& record = buffer.records[view.runPlaces[index]];
-        if (samePlaces && view.streamRecords[index] == record) {
+        const InstanceRecord& record = buffer.records[stream.runPlaces[index]];
+        if (samePlaces && stream.records[index] == record) {
             continue;
         }
 
-        view.streamRecords[index] = record;
+        stream.records[index] = record;
         changedRecords.push_back(static_cast<std::uint32_t>(index));
     }
 
-    writeRecords(view.stream, view.streamRecords);
-    view.streamPlaces.assign(view.runPlaces.begin(), view.runPlaces.end());
+    writeRecords(stream.buffer, stream.records);
+    stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
 }
 
 // Writes the records at the indices of `changedRecords` in spans of the records next to each other, and joins two spans whose gap is narrower than the share of the records that `kRecordWrites` leaves, so the writes of a frame stay bounded however the changed records scatter.
@@ -2676,75 +2867,238 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     return moves;
 }
 
-// Draws the casters of every tile of the view into its tile of the atlas in one pass, with the projection of its light, before the view reads them.
+// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas while the cache holds no tile, and a cascade of moments draws through `drawMoments`.
 void Renderer3D::State::drawShadows(View& view) {
+    drawLocalShadows();
     const ShadowPlanner3D::Plan& plan = view.shadows;
-    if (plan.tileCount == 0) {
+    if (plan.cascadeCount == 0) {
         return;
     }
 
-    gpu::Device& gpu = device.getGpu();
-    const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
+    if (isMoments(plan.cascades[0].filter)) {
+        for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
+            drawMoments(plan.cascades[cascade], view.casters[cascade], view, view.stream);
+            ++stats.shadowTiles;
+        }
+
+        return;
+    }
+
+    const bool keeps = !shadowCache.getEntries().empty();
+    const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
     composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-pass"});
     ++stats.passes;
-
-    const RenderWorld3D::Instances instances = view.world->getInstances();
-    for (std::size_t index = 0; index < plan.tileCount; ++index) {
-        const ShadowPlanner3D::Tile& tile = plan.tiles[index];
-        gpu.applyViewport(tile.pixels);
-        gpu.applyScissor(tile.pixels);
-
-        // A caster draws through the view block of its view with the matrix of its tile, so a surface shader that moves its vertices, or turns them to the camera, casts the shadow of what the view sees.
-        ViewBlock viewBlock = view.block;
-        viewBlock.viewProjection = tile.viewProjection.values;
-        Applied applied;
-        ++stats.shadowTiles;
-
-        for (const Draw& caster : view.casters[index]) {
-            const Mesh3D& mesh = instances.meshes[caster.place];
-            const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
-            const Material3D& material = getMaterial(instances.materials[caster.place], submesh.material);
-            const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material);
-            const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
-            if (!range) {
-                continue;
-            }
-
-            const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits, mesh);
-            if (pipeline != applied.pipeline) {
-                gpu.applyPipeline(pipeline);
-                gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&viewBlock, 1)));
-                applied = {.pipeline = pipeline};
-            }
-
-            gpu::Device::Bindings bindings;
-            const int copies = bindMesh(bindings, mesh, view, caster, instances);
-            const Material3D::Options& options = material.getOptions();
-            if (material.hasShader()) {
-                bindMaterialTextures(bindings, material);
-            } else if ((bits & ShadowPlanner3D::kTextureBit) != 0) {
-                bindTexture(bindings, 0, options.baseColorTexture);
-            }
-
-            if (bindings != applied.bindings) {
-                gpu.applyBindings(bindings);
-                applied.bindings = bindings;
-            }
-
-            // A masked or hashed caster reads the alpha of its material, and a hashed one casts against noise that stays on its surface, which the filter of the shadows softens.
-            if (applied.material != &material || applied.version != material.getVersion()) {
-                const AlphaDraw alpha = options.alphaMode == Material3D::AlphaMode::Hashed ? AlphaDraw::Hashed : AlphaDraw::Solid;
-                applyMaterial(pipeline, material, alpha, -1.0F, view);
-                applied.material = &material;
-                applied.version = material.getVersion();
-            }
-
-            gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
-            ++stats.drawCalls;
+    for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
+        if (keeps) {
+            clearTile(plan.cascades[cascade].pixels);
         }
+
+        drawCasters(plan.cascades[cascade], view.casters[cascade], view, view.stream, false);
+        ++stats.shadowTiles;
     }
 
     composer.endPass();
+}
+
+// The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, and the tiles of moments one by one.
+void Renderer3D::State::drawLocalShadows() {
+    if (localDrawn) {
+        return;
+    }
+
+    localDrawn = true;
+    const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
+    const bool depths = std::ranges::any_of(entries, [](const ShadowCache3D::Entry& entry) { return entry.isDirty() && !isMoments(entry.tile.filter); });
+    if (depths) {
+        const gpu::Device::DepthStencilAttachment atlas{.image = shadowAtlas.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store};
+        composer.beginPass({.depthStencil = atlas, .label = "haylen-shadows3d-tiles-pass"});
+        ++stats.passes;
+        for (std::size_t index = 0; index < entries.size(); ++index) {
+            const ShadowCache3D::Entry& entry = entries[index];
+            if (!entry.isDirty() || isMoments(entry.tile.filter)) {
+                continue;
+            }
+
+            clearTile(entry.tile.pixels);
+            drawCasters(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream, false);
+            shadowCache.markDrawn(index);
+            ++stats.shadowTiles;
+        }
+
+        composer.endPass();
+    }
+
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        const ShadowCache3D::Entry& entry = entries[index];
+        if (entry.isDirty() && isMoments(entry.tile.filter)) {
+            drawMoments(entry.tile, localCasters[index], views[localViews[index]], buffers[entry.buffer].shadowStream);
+            shadowCache.markDrawn(index);
+            ++stats.shadowTiles;
+        }
+    }
+}
+
+// A tile of the atlas clears to the farthest depth through one triangle over it that writes that depth everywhere, since its pass keeps the other tiles.
+void Renderer3D::State::clearTile(const math::Rect& pixels) {
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    gpu.applyPipeline(getTilesPipeline(false));
+    gpu.applyBindings({});
+    const ClearBlock block{.depth = {math::Mat4::getDepthEnds(depth.depthRange, depth.reversedDepth).second, 0.0F, 0.0F, 0.0F}};
+    gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+}
+
+// Draws the casters of a tile with the projection of its light, into its tile of the atlas, or into the image of the moments of its side, where the casters write the moments of their depths.
+void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments) {
+    gpu::Device& gpu = device.getGpu();
+    const float side = tile.pixels.width * 0.5F;
+    const math::Rect pixels = moments ? math::Rect{0.0F, 0.0F, side, side} : tile.pixels;
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+
+    CasterPass pass{.view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances()};
+    pass.viewBlock.viewProjection = tile.viewProjection.values;
+    if (moments) {
+        const float exponential = tile.filter == RenderWorld3D::ShadowFilter::Evsm ? 1.0F : 0.0F;
+        pass.moments = MomentsBlock{.light = tile.momentsLight, .settings = {exponential, depth.reversedDepth ? 1.0F : 0.0F, 0.0F, 0.0F}};
+    }
+
+    for (const Draw& caster : casters) {
+        drawCaster(pass, caster);
+    }
+}
+
+// Draws a submesh of an instance, or a run of instances, with the caster variant of its surface shader, which writes its depth, and the moments of its depth for a pass of moments. A masked or hashed caster reads the alpha of its material, and a hashed one casts against noise that stays on its surface, which the filter of the shadows softens. A skinned or morphed caster bends as its surface does.
+void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
+    gpu::Device& gpu = device.getGpu();
+    const Mesh3D& mesh = pass.instances.meshes[caster.place];
+    const MeshData3D::Submesh& submesh = mesh.getSubmeshes(caster.level)[caster.submesh];
+    const Material3D& material = getMaterial(pass.instances.materials[caster.place], submesh.material);
+    const std::uint32_t bits = ShadowPlanner3D::getCasterBits(mesh, material) | (pass.moments ? ShadowPlanner3D::kMomentsBit : 0U);
+    const std::optional<IndexRange> range = getIndexRange(mesh, submesh);
+    if (!range) {
+        return;
+    }
+
+    const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits, mesh);
+    if (pipeline != pass.applied.pipeline) {
+        gpu.applyPipeline(pipeline);
+        gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
+        if (pass.moments) {
+            gpu.applyUniforms(kCasterMomentsBlock, std::as_bytes(std::span(&*pass.moments, 1)));
+        }
+
+        pass.applied = {.pipeline = pipeline};
+    }
+
+    gpu::Device::Bindings bindings;
+    const int copies = bindMesh(bindings, mesh, buffers[pass.view->buffer], *pass.stream, caster, pass.instances);
+    const Material3D::Options& options = material.getOptions();
+    if (material.hasShader()) {
+        bindMaterialTextures(bindings, material);
+    } else if ((bits & ShadowPlanner3D::kTextureBit) != 0) {
+        bindTexture(bindings, 0, options.baseColorTexture);
+    }
+
+    if (bindings != pass.applied.bindings) {
+        gpu.applyBindings(bindings);
+        pass.applied.bindings = bindings;
+    }
+
+    if (pass.applied.material != &material || pass.applied.version != material.getVersion()) {
+        const AlphaDraw alpha = options.alphaMode == Material3D::AlphaMode::Hashed ? AlphaDraw::Hashed : AlphaDraw::Solid;
+        applyMaterial(pipeline, material, alpha, -1.0F, *pass.view);
+        pass.applied.material = &material;
+        pass.applied.version = material.getVersion();
+    }
+
+    gpu.draw(static_cast<int>(range->first), static_cast<int>(range->count), copies);
+    ++stats.drawCalls;
+}
+
+// The moments of a tile draw at half its side into the images of that side, which clear to the moments of the farthest depth, blur across into the second image and blur down into the tile of the atlas of the moments, whose pass keeps the other tiles. The blur down reads its pixels from the first pixel of the tile in the rows of the device, which count from the top of the image or from its bottom.
+void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream) {
+    const int side = static_cast<int>(tile.pixels.width) / 2;
+    const MomentsScratch& scratch = getMomentsScratch(side);
+    const bool exponential = tile.filter == RenderWorld3D::ShadowFilter::Evsm;
+    const float positive = std::exp(kEvsmExponent);
+    const float negative = std::exp(-kEvsmExponent);
+    const math::Color farthest = exponential ? math::Color{positive, positive * positive, -negative, negative * negative} : math::Color{1.0F, 1.0F, 0.0F, 0.0F};
+    const gpu::Device::ColorAttachment color{.image = scratch.moments.get(), .load = gpu::Device::Load::Clear, .store = gpu::Device::Store::Store, .clear = farthest};
+    const gpu::Device::DepthStencilAttachment casterDepth{.image = scratch.depth.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Discard, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = casterDepth, .label = "haylen-moments3d-pass"});
+    ++stats.passes;
+    drawCasters(tile, casters, view, stream, true);
+    composer.endPass();
+
+    const auto size = static_cast<float>(side);
+    const math::Rect placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
+    const auto height = static_cast<float>(planner.getAtlasHeight() / 2);
+    const float firstRow = device.getGpu().getCapabilities().originTopLeft ? placed.y : height - placed.y - size;
+    blurMoments(scratch.moments.get(), scratch.blurred.get(), {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
+    blurMoments(scratch.blurred.get(), shadowMoments.get(), placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, firstRow});
+}
+
+// One pass of the blur writes the pixels of the destination, keeping the rest of an atlas, and each pixel reads the pixels of the source around its place past the first pixel of the destination. The settings hold the step between lookups, the radius and 1 for the moments of the variance filter, whose two parts of each moment the blur adds and splits again.
+void Renderer3D::State::blurMoments(gpu::Device::Image source, gpu::Device::Image destination, const math::Rect& pixels, const std::array<float, 4>& settings, std::array<float, 2> origin) {
+    gpu::Device& gpu = device.getGpu();
+    const bool atlas = destination == shadowMoments.get();
+    const gpu::Device::ColorAttachment color{.image = destination, .load = atlas ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
+    composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-moments3d-blur-pass"});
+    ++stats.passes;
+    gpu.applyViewport(pixels);
+    gpu.applyScissor(pixels);
+    gpu.applyPipeline(getTilesPipeline(true));
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = source;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu.applyBindings(bindings);
+
+    const TurnBlock turn{.turn = {kIdentity[0], kIdentity[1], kIdentity[4], kIdentity[5]}};
+    const BlurBlock block{.settings = settings, .origin = {origin[0], origin[1], 0.0F, 0.0F}};
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(kTilesBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+    composer.endPass();
+}
+
+// Each side of a tile of moments, from half the smallest tile to half a cascade, keeps its images from its first tile on.
+Renderer3D::State::MomentsScratch& Renderer3D::State::getMomentsScratch(int size) {
+    const int smallest = planner.getMinTileSize() / 2;
+    const auto place = static_cast<std::size_t>(std::countr_zero(static_cast<unsigned>(size)) - std::countr_zero(static_cast<unsigned>(smallest)));
+    MomentsScratch& scratch = momentsScratch.at(place);
+    if (scratch.moments.isValid()) {
+        return scratch;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    scratch.moments = device.own(gpu.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-casters"}));
+    scratch.depth = device.own(gpu.makeImage({.width = size, .height = size, .format = *shadowFormat, .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-moments3d-depth"}));
+    scratch.blurred = device.own(gpu.makeImage({.width = size, .height = size, .format = kMomentsFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-moments3d-blurred"}));
+    return scratch;
+}
+
+// The clear of a tile writes the farthest depth through a depth test that always passes, and the blur writes the half floats of the moments.
+gpu::Device::Pipeline Renderer3D::State::getTilesPipeline(bool blur) {
+    const std::uint64_t key = blur ? 1U : 0U;
+    if (const gpu::Device::Pipeline found = tilesShader->findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    if (blur) {
+        const gpu::Device::ColorTarget color{.format = kMomentsFormat};
+        const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_blur");
+        return tilesShader->keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .label = "haylen-moments3d-blur"})));
+    }
+
+    const gpu::Device::DepthStencil depthStencil{.format = *shadowFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = true};
+    const graphics::Shader::Program& program = tilesShader->getProgram(device, "shadowtiles3d_clear");
+    return tilesShader->keepPipeline(key, device.own(device.getGpu().makePipeline({.program = program.program.get(), .depthStencil = depthStencil, .label = "haylen-shadows3d-clear"})));
 }
 
 // The opaque and masked surfaces of a view whose camera names effects draw their normals, their roughness and their depth into its G-buffer, one sample each, with their motion where the effects read it, before the effects read them. The draws of the view sort the blended surfaces last, and the G-buffer stops at the first of them. The depth images take turns, so the depth of the frame before stays.
@@ -2813,7 +3167,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, view, draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], view.stream, draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -3197,7 +3551,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, view, draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], view.stream, draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
@@ -3308,7 +3662,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         return;
     }
 
-    const bool shadowed = view.shadows.tileCount > 0;
+    const bool shadowed = view.shadows.hasTiles();
     const bool screen = view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None;
     const bool transmits = view.transmits && isTransmissive(material.getOptions());
     std::uint32_t bits = getPipelineBits(mesh, material, shadowed, transmits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
@@ -3320,15 +3674,15 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bits |= kSoftBit;
     }
 
+    if ((bits & kShadowBit) != 0) {
+        bits |= (view.shadows.pcss ? kPcssBit : 0U) | (view.shadows.moments ? kMomentsBit : 0U);
+    }
+
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
     const gpu::Device::Pipeline pipeline = getMeshPipeline(getSurfaceShader(material), meshState, bits, mesh, view);
     if (pipeline != applied.pipeline) {
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
-        if ((bits & kShadowBit) != 0) {
-            gpu.applyUniforms(kShadowsBlock, std::as_bytes(std::span(&view.shadows.block, 1)));
-        }
-
         if (transmits) {
             const TransmissionBlock block{.viewProjection = view.viewProjection.values, .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), view.block.pixels[2], static_cast<float>(view.copyLevels)}};
             gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
@@ -3339,7 +3693,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, view, draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], view.stream, draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if ((bits & kLitBit) != 0) {
@@ -3349,7 +3703,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.samplers[kClusterListSlot] = clusterSampler;
         bindings.textures[kLtcMatricesSlot] = ltcMatrices.get();
         bindings.textures[kLtcAmplitudesSlot] = ltcAmplitudes.get();
-        bindings.samplers[kLtcMatricesSlot] = ltcSampler;
+        bindings.samplers[kLinearSamplerSlot] = ltcSampler;
     }
 
     const Material3D::Options& options = material.getOptions();
@@ -3366,15 +3720,26 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
+    // The percentage-closer soft shadows read the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the linear sampler of the table of rectangle lights.
     if ((bits & kShadowBit) != 0) {
+        bindings.uniformBuffers[kShadowsBlock] = {.buffer = view.shadowsBuffer.getGpuBuffer()};
         bindings.textures[kShadowSlot] = shadowAtlas.isValid() ? shadowAtlas.get() : shadowStandIn.get();
         bindings.samplers[kShadowSlot] = shadowSampler.get();
     }
 
-    // The images of reflections and indirect light read through the sampler of the occlusion image, and an image that no effect of the view writes is the black texel, which a transmissive surface also reads for the occlusion of a view without effects, whose lights read none of it.
+    if ((bits & kPcssBit) != 0) {
+        bindings.textures[kShadowDepthsSlot] = shadowAtlas.get();
+        bindings.samplers[kNearestSamplerSlot] = clusterSampler;
+    }
+
+    if ((bits & kMomentsBit) != 0) {
+        bindings.textures[kShadowMomentsSlot] = shadowMoments.get();
+    }
+
+    // The images of reflections and indirect light read through the sampler of single texels, and an image that no effect of the view writes is the black texel, which a transmissive surface also reads for the occlusion of a view without effects, whose lights read none of it.
     if ((bits & kOcclusionBit) != 0) {
         bindings.textures[kOcclusionSlot] = view.occlusion.isValid() ? view.occlusion.get() : blackTexel.get();
-        bindings.samplers[kOcclusionSlot] = clusterSampler;
+        bindings.samplers[kNearestSamplerSlot] = clusterSampler;
         bindings.textures[kReflectionsSlot] = view.reflections.isValid() ? view.reflections.get() : blackTexel.get();
         bindings.textures[kIndirectSlot] = view.indirect.isValid() ? view.indirect.get() : blackTexel.get();
     }
@@ -3449,7 +3814,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kDeformBits), Pass::View);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits), Pass::View);
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 
@@ -3521,7 +3886,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
     return keepPipeline(shader, key, program, std::move(made));
 }
 
-// The pipelines of the casters live with the surface shader, one for each set of caster bits, and draw depth alone into the format of the atlas.
+// The pipelines of the casters live with the surface shader, one for each set of caster bits, and draw depth into the format of the atlas, with the half floats of the moments for a caster of a variance filter.
 gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh) {
     const std::uint64_t key = kCasterKey | bits;
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
@@ -3532,12 +3897,15 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     const bool doubleSided = (bits & ShadowPlanner3D::kDoubleSidedBit) != 0;
+    const bool moments = (bits & ShadowPlanner3D::kMomentsBit) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = *shadowFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    const gpu::Device::ColorTarget color{.format = kMomentsFormat};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
         .program = program.program.get(),
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
         .indexType = mesh.getIndexType(),
+        .colors = moments ? std::span(&color, 1) : std::span<const gpu::Device::ColorTarget>{},
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
@@ -4425,13 +4793,15 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("lodDraws3D", "3D instances at a coarser level", stats.lodDraws);
     counters.add("lights3D", "3D lights", stats.lights);
     counters.add("lightsCut3D", "3D lights cut", stats.lightsCut);
-    counters.add("shadowTiles3D", "3D shadow tiles", stats.shadowTiles);
+    counters.add("shadowTiles3D", "3D shadow tiles drawn", stats.shadowTiles);
+    counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);
     counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
 }
 
 void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->drawing = true;
+    state->localDrawn = false;
     state->stats = {};
     ++state->frame;
 }
@@ -4459,6 +4829,9 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.keepLevels(current.views[index]);
     }
+
+    // The tiles of spot and point lights collect their casters at the levels that the views chose, once every view planned its lights.
+    current.cacheShadows();
 
     // The image of a view follows what its draws need, so it comes after the draws of the frame are known.
     // The image of a view and its G-buffer follow what its draws need, such as soft surfaces, so they come after the draws of the frame are known.
@@ -4509,7 +4882,12 @@ void Renderer3D::upload(graphics::FrameComposer&) {
     }
 
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        current.writeStream(current.views[index]);
+        State::View& view = current.views[index];
+        current.writeStream(view.stream, current.buffers[view.buffer]);
+    }
+
+    for (State::WorldBuffer& buffer : current.buffers) {
+        current.writeStream(buffer.shadowStream, buffer);
     }
 
     // A view holds still while it draws through the matrices of the frame before, its world keeps its instances and its lights stay, and the time of its world stays where it draws surface shaders, which may move with it.
@@ -4522,13 +4900,18 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         const bool timeKept = !view.shaded || buffer.time == buffer.previousTime;
         const bool still = view.history && lightsKept && timeKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
-        if (lightsKept) {
-            continue;
+        if (!lightsKept) {
+            current.device.writeBuffer(view.lightsBuffer, 0, std::as_bytes(std::span(&view.lights, 1)));
+            view.writtenLights = view.lights;
+            current.stats.uploadedBytes += sizeof(State::LightsBlock);
         }
 
-        current.device.writeBuffer(view.lightsBuffer, 0, std::as_bytes(std::span(&view.lights, 1)));
-        view.writtenLights = view.lights;
-        current.stats.uploadedBytes += sizeof(State::LightsBlock);
+        // The block of the shadows reaches only the programs of a view with tiles, so a view without shadows sends none.
+        if (view.shadows.hasTiles() && view.writtenShadows != view.shadows.block) {
+            current.device.writeBuffer(view.shadowsBuffer, 0, std::as_bytes(std::span(&view.shadows.block, 1)));
+            view.writtenShadows = view.shadows.block;
+            current.stats.uploadedBytes += sizeof(ShadowPlanner3D::Block);
+        }
     }
 }
 

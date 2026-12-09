@@ -62,8 +62,8 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Foliage is lit or unlit, with or without normals, texture coordinates and vertex colors, cut by its mask or drawn whole, in the views, the G-buffer and the shadow maps.
-@variants surface3d (lit) [normal] [uv] [color] [mask] [shadows] [occlusion] [logdepth]
+// Foliage is lit or unlit, with or without normals, texture coordinates and vertex colors, cut by its mask or drawn whole, in the views with the soft filters of the shadows of their lights, the G-buffer and the shadow maps with the moments of the variance filters.
+@variants surface3d (lit) [normal] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d [uv] [color] [mask] [logdepth]
 @variants surface3d (gbuffer) [normal] [uv] [color] [mask] [motion] [logdepth]
-@variants surface3d (caster) [uv] [color] [mask]
+@variants surface3d (caster) [uv] [color] [mask] [moments]

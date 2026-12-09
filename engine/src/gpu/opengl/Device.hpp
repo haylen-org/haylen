@@ -258,6 +258,7 @@ class Device final : public gpu::Device {
     bool multisampledTextures = false;
     // Whether a draw that writes no color keeps the depth that its fragment stage writes, which the driver issues turn off for a driver that skips that stage.
     bool colorlessFragmentDepth = true;
+    bool depthReadsBesideComparisons = true;
     // Whether each pass ends with a flush, which the driver issues ask of a driver that drops passes otherwise.
     bool flushEachPass = false;
     // Whether textures of 32-bit float depth take a stencil plane, which the driver issues ask of a driver whose lookups read 32-bit float depth in other places than its draws write it.

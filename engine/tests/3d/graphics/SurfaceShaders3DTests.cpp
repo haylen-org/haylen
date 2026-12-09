@@ -15,6 +15,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
@@ -103,6 +104,43 @@ TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
     }
 
     EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
+}
+
+// Every surface shader of the engine draws in a lit view whose lights soften their shadows by the size of their source, through the moments of their depths or both at once, so each holds the variants of the soft filters and its caster writes the moments, but the trail, which blends and casts no shadow.
+TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderTheSoftFiltersOfItsShadows) {
+    using Filter = RenderWorld3D::ShadowFilter;
+    const Mesh3D quad = makeQuad();
+    const std::array<std::array<Filter, 2>, 4> cases{{{Filter::Pcss, Filter::Pcf}, {Filter::Vsm, Filter::Pcf}, {Filter::Evsm, Filter::Pcf}, {Filter::Pcss, Filter::Vsm}}};
+    renderWorldEachFrame();
+    for (const auto& [sunFilter, spotFilter] : cases) {
+        world = std::make_shared<RenderWorld3D>();
+        for (const auto& [name, package] : Shaders3D::kSurfaces) {
+            static_cast<void>(world->add({.mesh = quad, .materials = {makeMaterial(name)}}));
+        }
+
+        static_cast<void>(world->addLight({.direction = {0.3F, -1.0F, -0.2F}, .castsShadows = true, .shadowFilter = sunFilter}));
+        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 1.0F}, .range = 10.0F, .castsShadows = true, .shadowFilter = spotFilter}));
+        ASSERT_NO_THROW(fixture.frames(2));
+
+        int draws = 0;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            draws += pass.draws;
+        }
+
+        EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
+    }
+}
+
+// The vertex hook of a surface shader may move its vertices with the time of its world, as the wind moves the foliage, so the tile of a spot light that sees such a caster draws again in every frame instead of keeping its depths.
+TEST_F(SurfaceShaders3DTest, DrawsTheShadowTilesOfHookedCastersInEveryFrame) {
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {makeMaterial("foliage")}}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    ASSERT_NO_THROW(fixture.frames(2));
+
+    const Renderer3D::Stats& stats = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer().getStats();
+    EXPECT_EQ(stats.shadowTiles, 1U);
+    EXPECT_EQ(stats.shadowTilesCached, 0U);
 }
 
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheOnesItHas) {

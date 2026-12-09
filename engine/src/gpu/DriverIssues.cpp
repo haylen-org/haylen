@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-const std::array<DriverIssues::Entry, 14> DriverIssues::kEntries{{
+const std::array<DriverIssues::Entry, 15> DriverIssues::kEntries{{
     {
         .api = Device::Api::Vulkan,
         .issue = Issue::AvoidApi,
@@ -95,6 +95,13 @@ const std::array<DriverIssues::Entry, 14> DriverIssues::kEntries{{
         .renderer = "Google SwiftShader",
         .version = "SwiftShader 4.0.0",
         .reason = "The OpenGL ES of SwiftShader 4.0.0.1, which the Android emulator draws through on a Linux host, skips the fragment stage of a draw whose color writes are all closed, whether by \"glColorMask\" or by \"GL_NONE\" draw buffers, and with it the depth that the stage writes through \"gl_FragDepth\", which the OpenGL ES 3.0 of its Linux libraries showed, so a depth prepass with logarithmic depth leaves the depth of clip space, which the lit draws fail against, and 3D views skip the depth prepass with logarithmic depth there.",
+    },
+    {
+        .api = Device::Api::OpenGlEs,
+        .issue = Issue::NoDepthReadsBesideComparisons,
+        .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
+        .version = "SwiftShader 4.0.0",
+        .reason = "The OpenGL ES translator of the Android emulator on SwiftShader 4.0.0.1 breaks the comparisons of a draw that also samples a depth texture through a sampler that does not compare, any depth texture, so every light that reads a shadow map comes out as 0, against GLSL ES 3.00 and OpenGL ES 3.0, which give each unit the comparison of its own sampler, which the x86_64 images of Android 17 showed on a Linux host, so 3D views draw without shadows there.",
     },
     {
         .api = Device::Api::OpenGl,

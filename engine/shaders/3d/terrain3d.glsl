@@ -194,7 +194,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// A terrain is lit, with the normals and the texture coordinates of the meshes of its tiles, and takes shadows, the light of the screen, the G-buffer, the shadow maps and logarithmic depth.
-@variants surface3d (lit) (normal) (uv) [shadows] [occlusion] [logdepth]
+// A terrain is lit, with the normals and the texture coordinates of the meshes of its tiles, and takes shadows with the soft filters of their lights, the light of the screen, the G-buffer, the shadow maps with the moments of the variance filters and logarithmic depth.
+@variants surface3d (lit) (normal) (uv) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (gbuffer) (normal) (uv) [motion] [logdepth]
-@variants surface3d (caster) (uv)
+@variants surface3d (caster) (uv) [moments]

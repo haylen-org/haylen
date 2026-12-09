@@ -42,6 +42,8 @@ class DriverIssues final {
         NoMultisampledTextures,
         // A draw whose pipeline writes no color loses the depth that its fragment stage writes, since the driver skips that stage.
         NoColorlessFragmentDepth,
+        // A draw that samples a depth texture through a sampler that does not compare, beside the lookups of a sampler that compares, breaks the comparisons, so 3D views draw without shadows.
+        NoDepthReadsBesideComparisons,
     };
 
     // A driver as its graphics API describes it: the name of its GPU, its version text and its version number, which is 0 where the API gives none.
@@ -68,7 +70,7 @@ class DriverIssues final {
         std::string_view reason;
     };
 
-    static const std::array<Entry, 14> kEntries;
+    static const std::array<Entry, 15> kEntries;
 
     // Mesa numbers its Vulkan drivers with 10 bits for the minor version and 12 bits for the patch, so larger parts saturate there.
     [[nodiscard]] static constexpr std::uint64_t makeMesaVersion(std::uint64_t major, std::uint64_t minor, std::uint64_t patch) noexcept {

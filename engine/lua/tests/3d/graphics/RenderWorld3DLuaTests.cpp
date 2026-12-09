@@ -68,10 +68,12 @@ TEST_F(RenderWorld3DLuaTest, LightsReadAndWriteTheirWorld) {
 
     fixture.runLua("lamp.castsShadows = true lamp.shadowBias = 2 sun.castsShadows = true sun.shadowCascades = 2 sun.shadowDistance = 80 sun.shadowNormalBias = 0.5");
     EXPECT_EQ(lua("return tostring(lamp.castsShadows) .. ' ' .. sun.shadowCascades .. ' ' .. f(sun.shadowDistance, lamp.shadowBias, sun.shadowNormalBias)"), "true 2 80.00 2.00 0.50");
+    fixture.runLua("lamp.shadowFilter = 'vsm' lamp.shadowBlur = 4 sun.shadowFilter = 'pcss' sun.sourceAngle = 0.02 shade = world:addLight({type = 'point', castsShadows = true, shadowFilter = 'evsm', sourceRadius = 0.2})");
+    EXPECT_EQ(lua("return lamp.shadowFilter .. ' ' .. sun.shadowFilter .. ' ' .. shade.shadowFilter .. ' ' .. f(lamp.shadowBlur, sun.sourceAngle, shade.sourceRadius, sun.sourceRadius)"), "vsm pcss evsm 4.00 0.02 0.20 0.05");
     fixture.runLua("crate = world:add({mesh = mesh, materials = {material}, castsShadows = false})");
     EXPECT_EQ(lua("local before = crate.castsShadows crate.castsShadows = true return tostring(before) .. ' ' .. tostring(crate.castsShadows)"), "false true");
 
-    fixture.runLua("world:removeLight(lamp)");
+    fixture.runLua("world:removeLight(shade) world:removeLight(lamp)");
     EXPECT_EQ(lua("return world.lightCount .. ' ' .. tostring(lamp.valid) .. ' ' .. tostring(world:containsLight(lamp))"), "1 false false");
 }
 
@@ -135,6 +137,8 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("other:removeLight(world:addLight())").find("This light belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:addLight({castsShadows = true, shadowCascades = 6})").find("The shadows of a light take from 1 to 4 cascades."), std::string::npos);
     EXPECT_NE(lua("world:addLight({type = 'spot', outerConeAngle = math.pi / 2, castsShadows = true})").find("The outer angle of a spot light that casts shadows must stay below a right angle"), std::string::npos);
+    EXPECT_NE(lua("world:addLight({castsShadows = true, shadowBlur = 20})").find("The shadow blur of a light must run from 0 to 8 texels."), std::string::npos);
+    EXPECT_NE(lua("world:addLight({shadowFilter = 'blurred'})").find("unknown value 'blurred'"), std::string::npos);
     EXPECT_NE(lua("light = world:addLight() light.range = 0").find("The range of a light must be a finite number of meters above 0."), std::string::npos);
     EXPECT_NE(lua("world:removeLight(light) return light.color").find("The light is not in this render world, since it was removed or belongs to another world."), std::string::npos);
     EXPECT_NE(lua("world:remove(instance) return instance.transform").find("The mesh instance is not in this render world, since it was removed or belongs to another world."), std::string::npos);

@@ -128,6 +128,10 @@ A light that casts shadows takes these options:
 | `shadowDistance` | `50` | The distance from the camera in meters where the shadows of a directional light fade out. A shorter distance gives sharper shadows. |
 | `shadowBias` | `1` | How far each point moves toward the light before it looks up its shadow, in texels of the shadow map. |
 | `shadowNormalBias` | `1` | How far each point moves along the normal of its surface before it looks up its shadow, as a share of the reach of the filter of the shadows, which grows as the surface turns away from the light. |
+| `shadowFilter` | `'pcf'` | How the edges of the shadows soften: `'pcf'` for an even edge a few texels wide, `'pcss'` for an edge that softens away from the caster as a light of a real size casts it, and `'vsm'` or `'evsm'` for an even soft edge as wide as `shadowBlur`. The [rendering guide](rendering.md#shadow-filters) compares them. |
+| `sourceRadius` | `0.05` | The radius in meters of the source of a spot or point light, which widens the penumbra of `'pcss'`. |
+| `sourceAngle` | `0.0093` | The angle in radians that the source of a directional light covers in the sky, the size of the sun by default, which widens the penumbra of `'pcss'`, up to 0.5. |
+| `shadowBlur` | `2` | The radius in texels of the blur of the moments of `'vsm'` and `'evsm'`, from 0 to 8. |
 
 The biases keep a surface from shadowing itself, which shows as stripes or dots, called shadow acne. Raise them when acne shows, and lower them when shadows start a little away from the objects that cast them. A spot light that casts shadows keeps its `outerConeAngle` below a right angle, since one shadow map covers its cone. The [rendering guide](rendering.md#shadows) explains how views draw shadows.
 

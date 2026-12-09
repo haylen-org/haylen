@@ -59,6 +59,9 @@ class Renderer3DTest : public ::testing::Test {
     // The float of an instance record that names the directory of its palette and morph weights in the deformation image of its world.
     static constexpr std::size_t kDirectoryFloat = 28;
 
+    // The draws that clear the four cascades of a sun in a pass of the atlas that keeps the tiles of spot and point lights.
+    static constexpr int kCascadeClears = 4;
+
     // An effect that keeps what each run handed it and declares that it reads the motion and the light of the frame before and writes the channels and images of its outputs, without drawing.
     class RecordingEffect final : public ViewEffect3D {
       public:
@@ -654,10 +657,10 @@ TEST_F(Renderer3DTest, DrawsTheDepthOfOpaqueSurfacesFirstAndKeepsOverlaysOutOfTh
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
     fixture.frames(1);
 
-    // The tile of the spot light draws the three surfaces that are not overlays, the G-buffer the same three, and the view all four.
+    // The tile of the spot light clears and draws the three surfaces that are not overlays, the G-buffer the same three, and the view all four.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_GE(frame.passes.size(), 3U);
-    EXPECT_EQ(frame.passes[0].draws, 3);
+    EXPECT_EQ(frame.passes[0].draws, 4);
     EXPECT_EQ(frame.passes[1].draws, 3);
     EXPECT_EQ(frame.passes[2].draws, 4);
 }
@@ -903,7 +906,7 @@ TEST_F(Renderer3DTest, WeighsTheBlendedSurfacesOfACameraInPassesOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 5);
 }
 
-// The casters of a sun of four cascades and of a spot light draw into five tiles of one shadow atlas in a pass before the view, an instance that casts no shadow and a blended one stay out of them, and a world whose lights cast no shadows draws no such pass.
+// The casters of a spot light draw into its tile of one shadow atlas and those of a sun of four cascades into theirs, in two passes before the view, an instance that casts no shadow and a blended one stay out of them, the casters that share a submesh draw in one draw, and a world whose lights cast no shadows draws no such pass. A tile clears to the farthest depth through one draw before its casters draw, since the atlas keeps the tiles of spot and point lights, which draw again only when what they show changes.
 TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     const Material3D solid = Material3D::create();
     const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
@@ -917,29 +920,40 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     fixture.frames(1);
 
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
-    ASSERT_EQ(frame.passes.size(), 4U);
+    ASSERT_EQ(frame.passes.size(), 5U);
     EXPECT_FALSE(frame.passes[0].swapchain);
-    EXPECT_EQ(frame.passes[1].draws, 2);
-    EXPECT_EQ(frame.passes[1].instances, 3);
+    EXPECT_FALSE(frame.passes[1].swapchain);
+    EXPECT_EQ(frame.passes[0].draws, 2);
+    EXPECT_EQ(frame.passes[2].draws, 2);
+    EXPECT_EQ(frame.passes[2].instances, 3);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 5U);
-    const int casters = frame.passes[0].instances;
-    const int casterDraws = frame.passes[0].draws;
-    EXPECT_GE(casters, 2);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 0U);
+    const int cascadeCasters = frame.passes[1].instances - kCascadeClears;
+    const int cascadeDraws = frame.passes[1].draws;
+    EXPECT_GE(cascadeCasters, 1);
 
-    // The instance that casts its shadow again draws into the same tiles as its neighbor, in the same draws.
+    // The instance that casts its shadow again draws into the tile of the spot light and into the cascades with its neighbor, in the same draws.
     world->setCastsShadows(ghost, true);
     fixture.frames(1);
-    EXPECT_EQ(getGpu().getLastFrame().passes[0].instances, casters * 2);
-    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, casterDraws);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].instances, 3);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].instances, kCascadeClears + cascadeCasters * 2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, cascadeDraws);
+
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 
     RenderWorld3D::LightOptions options = world->getLight(sun);
     options.castsShadows = false;
     world->setLight(sun, options);
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 }
 
-// A point light takes the six faces of a cube from the tiles of the spot lights, and a light past the last free tile lights the view without shadows.
+// A point light takes the six faces of a cube, which the atlas keeps in the frames after.
 TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {0.0F, 2.0F, 0.0F}, .castsShadows = true}));
@@ -947,22 +961,148 @@ TEST_F(Renderer3DTest, GivesPointLightsTheSixFacesOfACube) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 6U);
 
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 20.0F, .position = {1.0F, 2.0F, 0.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .intensity = 10.0F, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true}));
-    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 5.0F, .position = {-1.0F, 2.0F, 0.0F}, .castsShadows = true}));
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().shadowTiles, 13U);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 6U);
 }
 
-// A device that samples no depth image draws the views without shadows and says so in the log once.
-TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
+// A view gives the tiles of its spot and point lights up to 128 tiles, by the order in which it takes its lights, and a light past the last free tile lights the view without shadows.
+TEST_F(Renderer3DTest, LightsWithoutShadowsPastTheLastFreeTile) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    for (int index = 0; index < 21; ++index) {
+        static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 30.0F, .position = {static_cast<float>(index % 7) - 3.0F, 2.0F, static_cast<float>(index / 7) - 1.0F}, .castsShadows = true}));
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .intensity = 20.0F, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = 10.0F, .position = {0.0F, 2.0F, 1.0F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 127U);
+}
+
+// The atlas keeps the tile of a light while neither the light nor a caster in its tile changes what the tile shows: a caster that moves draws only the tile of the light that sees it, a change of the light that the tile does not show draws nothing, and a light that moves or takes another filter draws its own tile again.
+TEST_F(Renderer3DTest, KeepsTheTilesOfStillLightsAndDrawsOnlyWhatChanged) {
+    const Material3D solid = Material3D::create();
+    const MeshInstance3D left = addAt({-5.0F, 0.0F, 0.0F}, solid);
+    static_cast<void>(addAt({5.0F, 0.0F, 0.0F}, solid));
+    const LightInstance3D leftSpot = world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {-5.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true});
+    const LightInstance3D rightSpot = world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {5.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true});
+    camera.position = {0.0F, 0.0F, 20.0F};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 2U);
+    const std::size_t passes = getGpu().getLastFrame().passes.size();
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 2U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 1);
+
+    world->setTransform(left, placedAt({-5.0F, 0.5F, 0.0F}));
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+
+    RenderWorld3D::LightOptions right = world->getLight(rightSpot);
+    right.intensity = 4.0F;
+    world->setLight(rightSpot, right);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+
+    right.position = {5.0F, 4.0F, 0.0F};
+    world->setLight(rightSpot, right);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+
+    RenderWorld3D::LightOptions leftLight = world->getLight(leftSpot);
+    leftLight.shadowFilter = RenderWorld3D::ShadowFilter::Pcss;
+    world->setLight(leftSpot, leftLight);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+}
+
+// The percentage-closer soft shadows and the variance filters draw the lit surfaces through programs of their own, whose blocks and images match what the view binds, and the tiles of the variance filters draw their moments, blur them across and blur them down into the atlas of the moments, three passes each, which the atlas keeps too.
+TEST_F(Renderer3DTest, DrawsSoftShadowsThroughProgramsOfTheirOwn) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Pcss});
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 2.0F, 0.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Evsm}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 11U);
+    const std::size_t passes = getGpu().getLastFrame().passes.size();
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 7U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 21);
+
+    // A sun of the variance filter draws the moments of its cascades in every frame, in place of their depths, while the tiles of the other lights stay.
+    RenderWorld3D::LightOptions options = world->getLight(sun);
+    options.shadowFilter = RenderWorld3D::ShadowFilter::Vsm;
+    world->setLight(sun, options);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 4U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 7U);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), passes - 21 - 1 + 12);
+}
+
+// A device that samples no depth image, or whose draws break their comparisons when they also read depths, draws the lights of 3D without shadows and says why in the log once.
+TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepthOrBreaksItsComparisons) {
+    for (const bool samples : {false, true}) {
+        // clang-format off
+        const auto makeDevice = [samples] {
+            gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+            capabilities.depthReadsBesideComparisons = !samples;
+            for (const gpu::Device::PixelFormat format : {gpu::Device::PixelFormat::Depth16, gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth32FloatStencil8}) {
+                capabilities.getFormat(format).sample = samples;
+            }
+
+            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+        };
+        // clang-format on
+        test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        ASSERT_TRUE(fixture.readShaders3D());
+        std::vector<std::string> warnings;
+        // clang-format off
+        test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
+            if (level == core::Log::Level::Warning) {
+                warnings.emplace_back(line);
+            }
+        });
+        // clang-format on
+
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+        const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+        static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
+        static_cast<void>(world->addLight({.castsShadows = true}));
+        Camera3D camera;
+        camera.position = {0.0F, 0.0F, 10.0F};
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&world, &camera](core::Engine& engine) {
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        }));
+        // clang-format on
+        fixture.frames(3);
+        listener.stop();
+
+        const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+        EXPECT_EQ(device.getLastFrame().passes.size(), 3U) << samples;
+        const std::string_view reason = samples ? "breaks the comparisons of the shadow maps" : "draws into no depth image that it also samples";
+        EXPECT_EQ(std::ranges::count_if(warnings, [reason](const std::string& line) { return line.find(reason) != std::string::npos && line.find("cast no shadows") != std::string::npos; }), 1) << samples;
+    }
+}
+
+// A device that filters no image of half floats draws the shadows of the variance filters with the percentage-closer filter and says so in the log once.
+TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloats) {
     // clang-format off
     const auto makeDevice = [] {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
-        for (const gpu::Device::PixelFormat format : {gpu::Device::PixelFormat::Depth16, gpu::Device::PixelFormat::Depth32Float, gpu::Device::PixelFormat::Depth24Stencil8, gpu::Device::PixelFormat::Depth32FloatStencil8}) {
-            capabilities.getFormat(format).sample = false;
-        }
-
+        capabilities.getFormat(gpu::Device::PixelFormat::Rgba16Float).filter = false;
         return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
     };
     // clang-format on
@@ -981,7 +1121,7 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
     const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
     const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
     static_cast<void>(world->add({.mesh = mesh, .materials = {Material3D::create()}}));
-    static_cast<void>(world->addLight({.castsShadows = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
     Camera3D camera;
     camera.position = {0.0F, 0.0F, 10.0F};
     // clang-format off
@@ -989,12 +1129,16 @@ TEST(Renderer3DDeviceTest, DrawsWithoutShadowsWhereTheDeviceSamplesNoDepth) {
         engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
     }));
     // clang-format on
-    fixture.frames(3);
+    fixture.frames(1);
     listener.stop();
 
+    // The tile draws its depths into the atlas in one pass, with no passes of moments.
     const auto& device = dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
-    EXPECT_EQ(device.getLastFrame().passes.size(), 3U);
-    EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("cast no shadows") != std::string::npos; }), 1);
+    const gpu::NullDevice::FrameRecord& frame = device.getLastFrame();
+    ASSERT_FALSE(frame.passes.empty());
+    EXPECT_EQ(frame.passes[0].draws, 2);
+    EXPECT_EQ(fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer().getStats().shadowTiles, 1U);
+    EXPECT_EQ(std::ranges::count_if(warnings, [](const std::string& line) { return line.find("\"vsm\" and \"evsm\"") != std::string::npos; }), 1);
 }
 
 TEST_F(Renderer3DTest, DrawsIntoTheCaptureThatIsOpen) {
@@ -1358,7 +1502,7 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
     }
 }
 
-// Once its storage has grown, a frame that draws a lit world with shadows through two cameras, with more lights than a view takes, allocates no more than an empty frame.
+// Once its storage has grown, a frame that draws a lit world with shadows of every filter through two cameras, with more lights than a view takes and a caster that moves back and forth in every frame, so the tiles that see it draw in every frame while the others stay, allocates no more than an empty frame.
 TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     const Material3D opaque = Material3D::create();
     const Material3D blended = Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true});
@@ -1371,6 +1515,9 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
 
     static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .lensFlare = true, .lightShafts = true}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {-1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Pcss}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {1.0F, 2.0F, 2.0F}, .direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Vsm}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 1.0F, 1.0F}, .castsShadows = true, .shadowFilter = RenderWorld3D::ShadowFilter::Evsm}));
     std::vector<LightInstance3D> lights;
     for (int index = 0; index < 20; ++index) {
         lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {static_cast<float>(index % 5) - 2.0F, 1.0F, 0.0F}}));
@@ -1398,7 +1545,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     };
     const std::size_t empty = measure([](core::Engine&) {});
     const std::size_t drawn = measure([&](core::Engine&) {
-        world->setTransform(instances[frame % instances.size()], placedAt({0.0F, 0.0F, -1.0F}));
+        world->setTransform(instances[0], placedAt({-1.5F, -0.75F, frame % 2 == 0 ? -1.0F : 0.0F}));
         RenderWorld3D::LightOptions light = world->getLight(lights[frame % lights.size()]);
         light.intensity += 1.0F;
         world->setLight(lights[frame++ % lights.size()], light);
@@ -1936,7 +2083,7 @@ TEST_F(Renderer3DTest, DrawsEveryCopyOfABatchInOneDraw) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 0);
 }
 
-// Instances that share a submesh, a mesh and a material draw in one instanced draw of every one of them, whatever order they came in, and so do their shadows, while blended instances keep one draw each. A frame that moves one of them sends its record once more to the stream of the view and nothing else of the stream.
+// Instances that share a submesh, a mesh and a material draw in one instanced draw of every one of them, whatever order they came in, and so do their shadows, while blended instances keep one draw each. A frame that changes one of them sends its record once more to the stream of the view and nothing else of the stream.
 TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneDraw) {
     MeshData3D data;
     data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
@@ -1963,11 +2110,11 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
     renderWorldEachFrame();
     fixture.frames(1);
 
-    // The tile of the spot light draws the three runs that cast shadows, and the view draws them and each blended instance.
+    // The tile of the spot light clears in one draw and draws the three runs that cast shadows, and the view draws them and each blended instance.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_GE(frame.passes.size(), 2U);
-    EXPECT_EQ(frame.passes[0].draws, 3);
-    EXPECT_EQ(frame.passes[0].instances, 600);
+    EXPECT_EQ(frame.passes[0].draws, 4);
+    EXPECT_EQ(frame.passes[0].instances, 601);
     EXPECT_EQ(frame.passes[1].draws, 6);
     EXPECT_EQ(frame.passes[1].instances, 603);
     EXPECT_EQ(getRenderer().getStats().instances, 603U);
@@ -1975,11 +2122,12 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
 
-    // The record of the toy reaches the stream of the world and the stream of the view, once for its draw and once for its shadow.
+    // The record of the toy reaches the stream of the world and the stream of the view for its draw, while the tile of the spot light keeps its shadow, since a color without a change of alpha casts the same, so the view draws in the first pass of the frame.
     world->setTint(toys[0], math::Color::black());
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 3 * Renderer3D::kInstanceRecordSize);
-    EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 6);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 6);
 }
 
 // The renderer moves the time of a world once for each frame that draws it.
@@ -2180,6 +2328,41 @@ TEST_F(Renderer3DTest, CastsTheShadowsOfSkinnedAndMorphedMeshesInTheirPose) {
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+}
+
+// The atlas keeps the tile of a light while the pose of a skinned and morphed caster in it holds, even when the app sets the same palette and weights again, and draws the tile again once the palette or the weights change.
+TEST_F(Renderer3DTest, KeepsTheShadowOfADeformedCasterWhileItsPoseHolds) {
+    const MeshInstance3D figure = world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}});
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    const std::array palette{math::Mat4::identity(), placedAt({0.0F, 0.5F, 0.0F})};
+    world->setPalette(figure, palette);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+
+    world->setPalette(figure, palette);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+
+    const std::array bent{math::Mat4::identity(), placedAt({0.0F, 0.75F, 0.0F})};
+    world->setPalette(figure, bent);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+
+    const std::array weights{1.0F};
+    world->setMorphWeights(figure, weights);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+
+    world->setMorphWeights(figure, weights);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
+    EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
 }
 
 // Once its storage has grown, a frame that poses and morphs every deformed instance of a world allocates no more than an empty frame.

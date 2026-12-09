@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -14,27 +15,34 @@
 #include "haylen/math/Frustum.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect.hpp"
+#include "haylen/math/Sphere.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
-// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas and sixteen tiles in its right half, one for each spot light and six for each point light, a face of a cube around it, with the casters of each tile and the block that the lit surfaces of the view read. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
+// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas, and in its right half the tiles of spot lights and of the six faces of the cube around each point light, which `ShadowCache3D` places by how much of the screen each light covers and keeps while nothing they show changes, with the casters of each tile and the block that the lit surfaces of the view read. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
 class ShadowPlanner3D final {
   public:
-    static constexpr std::size_t kMaxSpots = 16;
-    static constexpr std::size_t kMaxTiles = static_cast<std::size_t>(RenderWorld3D::kMaxShadowCascades) + kMaxSpots;
+    static constexpr std::size_t kCascades = static_cast<std::size_t>(RenderWorld3D::kMaxShadowCascades);
+    static constexpr std::size_t kMaxLocalTiles = 128;
+    static constexpr std::size_t kMaxTiles = kCascades + kMaxLocalTiles;
 
-    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, and back faces that cast too.
+    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, a skin that bends its mesh, morph targets that move it, and the moments of the variance filters, which it writes as a color.
     static constexpr std::uint32_t kMaskBit = 1;
     static constexpr std::uint32_t kTextureBit = 2;
     static constexpr std::uint32_t kColorBit = 4;
     static constexpr std::uint32_t kDoubleSidedBit = 8;
-
-    // The bits of a caster whose mesh its skin bends and whose morph targets move it, past those of its mesh.
     static constexpr std::uint32_t kSkinBit = 1U << 12U;
     static constexpr std::uint32_t kMorphBit = 1U << 13U;
+    static constexpr std::uint32_t kMomentsBit = 1U << 14U;
 
-    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas, and for each tile its lookup, the size of its texels with the biases of its light, and the rectangle that its lookups stay inside.
+    // The numbers of the filters of the shadows in the first number of the filter of a tile, which the lit surfaces read.
+    static constexpr float kPcfMode = 0.0F;
+    static constexpr float kPcssMode = 1.0F;
+    static constexpr float kVsmMode = 2.0F;
+    static constexpr float kEvsmMode = 3.0F;
+
+    // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with the biases of its light, the rectangle that its lookups stay inside and its filter.
     struct Block {
         std::array<float, 4> forward{};
         std::array<float, 4> splits{};
@@ -43,6 +51,20 @@ class ShadowPlanner3D final {
         std::array<std::array<float, 16>, kMaxTiles> matrices{};
         std::array<std::array<float, 4>, kMaxTiles> tiles{};
         std::array<std::array<float, 4>, kMaxTiles> rects{};
+        std::array<std::array<float, 4>, kMaxTiles> filters{};
+
+        [[nodiscard]] bool operator==(const Block&) const noexcept = default;
+    };
+
+    // The block fits the smallest uniform block that every device takes.
+    static_assert(sizeof(Block) <= 16384);
+
+    // What the block holds for one tile: its lookup, the size of its texels with the biases of its light, its rectangle and its filter. The filter holds the number of its mode, then for the percentage-closer soft shadows the size of the source of the light and the two numbers that turn a depth of the tile into a distance from the light, and for the variance filters 1 over the range of a spot or point light, which keeps its distance, or 0 for a cascade of the sun, which keeps its depth.
+    struct Slot {
+        std::array<float, 16> matrix{};
+        std::array<float, 4> info{};
+        std::array<float, 4> rect{};
+        std::array<float, 4> filter{};
     };
 
     // A submesh of an instance that casts its shadow into a tile, with the key it sorts by.
@@ -53,11 +75,25 @@ class ShadowPlanner3D final {
         std::uint32_t level = 0;
     };
 
-    // A tile of the atlas: the projection of its light, its pixels in the atlas, and its casters sorted by pipeline.
+    // A tile of the atlas: the projection of its light, its pixels in the atlas, its casters sorted by pipeline, whether one of them has a surface shader of its own, whose vertex hook may move it with the time of its world or turn it to the camera, its filter with the blur of its moments, and for the moments of a spot or point light its position with 1 over its range, which the casters write the distance from, or 0 for a cascade of the sun, whose casters write their depth.
     struct Tile {
         math::Mat4 viewProjection;
         math::Rect pixels;
         std::vector<Caster> casters;
+        bool hooked = false;
+        RenderWorld3D::ShadowFilter filter = RenderWorld3D::ShadowFilter::Pcf;
+        float blur = 0.0F;
+        std::array<float, 4> momentsLight{};
+    };
+
+    // A tile of a spot light or of a face of a point light that a view asks the shadow cache for: the place of the light in its world and in the lights block of the view, the face of its cube, the texels it would take on a side to give each pixel of the view that it covers a texel, the place of the tile in the block of the view, and the entry of the cache that holds it.
+    struct Request {
+        std::uint32_t light = 0;
+        std::size_t index = 0;
+        std::uint32_t face = 0;
+        float texels = 0.0F;
+        std::size_t slot = 0;
+        std::optional<std::size_t> entry;
     };
 
     // What an instance that the view holds covers in the space of the sun: the rectangle across the light, and the depths along the camera between which it lies.
@@ -70,17 +106,26 @@ class ShadowPlanner3D final {
         float farthest = 0.0F;
     };
 
-    // The shadows of one view, whose tiles keep their lists of casters, and the footprints of what it holds, for the views of later frames.
+    // The shadows of one view: its cascades, which keep their lists of casters, the footprints of what it holds, its requests for tiles of spot and point lights, whether its lights filter their shadows with percentage-closer soft shadows or with moments, which pick the variants of its surfaces, and whether a light asked for the moments on a device without them.
     struct Plan {
-        std::array<Tile, kMaxTiles> tiles;
+        std::array<Tile, kCascades> cascades;
         std::vector<Footprint> footprints;
-        std::size_t tileCount = 0;
-        std::size_t spotCount = 0;
+        std::vector<Request> requests;
+        std::size_t cascadeCount = 0;
+        std::size_t localCount = 0;
         bool sun = false;
+        bool pcss = false;
+        bool moments = false;
+        bool momentsRefused = false;
         Block block;
+
+        [[nodiscard]] bool hasTiles() const noexcept {
+            return cascadeCount + localCount > 0;
+        }
     };
 
-    ShadowPlanner3D(const DepthConvention3D& depth, bool originTopLeft, int maxImageSize) noexcept;
+    // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them.
+    ShadowPlanner3D(const DepthConvention3D& depth, bool originTopLeft, int maxImageSize, bool moments) noexcept;
 
     [[nodiscard]] int getAtlasWidth() const noexcept {
         return atlasWidth;
@@ -89,17 +134,40 @@ class ShadowPlanner3D final {
         return atlasHeight;
     }
 
+    // The square of the atlas that holds the tiles of spot and point lights, at its place in the atlas, and the sides that those tiles take: the smallest, the largest for a spot light and the largest for a face of a point light.
+    [[nodiscard]] math::Rect getLocalRegion() const noexcept;
+    [[nodiscard]] int getMinTileSize() const noexcept {
+        return minTileSize;
+    }
+    [[nodiscard]] int getMaxSpotSize() const noexcept {
+        return maxSpotSize;
+    }
+    [[nodiscard]] int getMaxFaceSize() const noexcept {
+        return maxSpotSize / 2;
+    }
+
     // The bits of the pipeline that a submesh casts its shadow with, and whether it casts one at all, which a blended surface and a surface of the overlay queue do not.
     [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept;
     [[nodiscard]] static bool casts(const Material3D& material) noexcept;
 
+    // The filter that the shadows of a light take on the device: its own, or the percentage-closer filter for a variance filter on a device without the moments.
+    [[nodiscard]] RenderWorld3D::ShadowFilter getFilter(const RenderWorld3D::LightOptions& light) const noexcept;
+
     // Starts the plan of a view, which then holds no tile.
     void begin(Plan& plan, const Camera3D& camera) const noexcept;
 
-    // Plans the cascades of a directional light, the tile of a spot light or the six tiles of a point light, and returns the first tile it takes plus 1, which the lights block of the view keeps, or 0 when the plan has no room left for it: the plan takes one directional light and `kMaxSpots` tiles of spot and point lights.
+    // Plans the cascades of a directional light and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already or the view lies past its shadows.
     [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& inverseViewProjection, const RenderWorld3D::LightOptions& light) const;
-    [[nodiscard]] float addSpot(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const;
-    [[nodiscard]] float addPoint(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light) const;
+
+    // Asks for the tile of a spot light, or the six tiles of a point light, at its place in the lights of the world and in the lights block of the view, each wanting a texel for each pixel of the view that the reach of the light covers, which the projection of the whole image, the up direction of the camera and the height of the whole image in pixels measure. Returns the place of its first tile in the block plus 1, or 0 when the plan has no room left for it, past `kMaxLocalTiles` tiles.
+    [[nodiscard]] float addSpot(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const;
+    [[nodiscard]] float addPoint(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, const math::Mat4& viewProjection, math::Vec3 up, float height) const;
+
+    // Prepares the tile of a spot light, or of a face of a point light, at its pixels: its projection, its casters and what the block holds for it. Returns the digest of what it shows, which changes whenever the light or one of its casters changes what the tile holds.
+    [[nodiscard]] std::uint64_t prepareLocal(Tile& tile, Slot& slot, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, std::uint32_t face, const math::Rect& pixels) const;
+
+    // Puts what the block holds for a tile at its place.
+    static void setSlot(Block& block, std::size_t index, const Slot& slot) noexcept;
 
   private:
     // The share of the cascades that follows the growth of the view by distance, against an even split, which keeps near shadows sharp.
@@ -127,23 +195,29 @@ class ShadowPlanner3D final {
     [[nodiscard]] static math::Mat4 lookFrom(math::Vec3 eye, math::Vec3 direction);
     [[nodiscard]] static math::Vec3 unproject(const math::Mat4& inverseViewProjection, float x, float y, float depth) noexcept;
     [[nodiscard]] static float fitSide(float side, float most) noexcept;
+    [[nodiscard]] static float measureTexels(const math::Sphere& reach, const math::Mat4& viewProjection, math::Vec3 up, float height) noexcept;
+    [[nodiscard]] static math::Sphere getSpotReach(const RenderWorld3D::LightOptions& light) noexcept;
     void measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const;
     [[nodiscard]] static std::uint64_t makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept;
+    [[nodiscard]] static std::uint64_t mix(std::uint64_t value) noexcept;
+    [[nodiscard]] static std::uint64_t digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key) noexcept;
 
     [[nodiscard]] math::Rect getCascadePixels(std::size_t cascade) const noexcept;
-    [[nodiscard]] math::Rect getSpotPixels(std::size_t spot) const noexcept;
     [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect& pixels) const noexcept;
     [[nodiscard]] std::array<float, 4> makeRect(const math::Rect& pixels) const noexcept;
-    void finishTile(Plan& plan, std::size_t index, const math::Mat4& viewProjection, const math::Rect& pixels, const std::array<float, 4>& info) const;
-    void addPerspectiveTile(Plan& plan, const RenderWorld3D& world, const RenderWorld3D::LightOptions& light, math::Vec3 direction, float fieldOfView) const;
-    void collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const;
+    [[nodiscard]] std::array<float, 4> makeFilter(const RenderWorld3D::LightOptions& light, const math::Mat4& projection, bool perspective) const noexcept;
+    void fillTile(Tile& tile, Slot& slot, const RenderWorld3D::LightOptions& light, const math::Mat4& projection, const math::Mat4& lightView, const math::Rect& pixels, const std::array<float, 4>& info, bool perspective) const;
+    void addRequest(Plan& plan, std::uint32_t place, std::size_t index, const RenderWorld3D::LightOptions& light, std::uint32_t face, float texels) const;
+    [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const;
 
     DepthConvention3D depth;
     bool originTopLeft = true;
+    bool momentsDrawn = false;
     int atlasWidth = 4096;
     int atlasHeight = 2048;
     int cascadeSize = 1024;
-    int spotSize = 512;
+    int minTileSize = 64;
+    int maxSpotSize = 1024;
 };
 
 } // namespace haylen::graphics3d

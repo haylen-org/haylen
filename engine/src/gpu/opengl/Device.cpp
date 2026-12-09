@@ -126,8 +126,9 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> laterDepthLayers = DriverIssues::find(driver, DriverIssues::Issue::NoDepthLayers);
     const std::optional<std::string_view> refusedSamples = DriverIssues::find(driver, DriverIssues::Issue::NoMultisampledTextures);
     const std::optional<std::string_view> colorlessDepth = DriverIssues::find(driver, DriverIssues::Issue::NoColorlessFragmentDepth);
+    const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, refusedSamples, colorlessDepth, comparedDepths}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -142,6 +143,7 @@ void Device::applyDriverIssues() {
     depthLayers = !laterDepthLayers.has_value();
     multisampledTextures = gl.getFeatures().multisampledTextures && !refusedSamples.has_value();
     colorlessFragmentDepth = !colorlessDepth.has_value();
+    depthReadsBesideComparisons = !comparedDepths.has_value();
 
     if (noGpuDisjoint) {
         timer.setReadsDisjoint(false);
@@ -176,6 +178,7 @@ void Device::readCapabilities() {
     capabilities.imageViews = features.textureView;
     capabilities.multisampledTextures = multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
+    capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;
     capabilities.originTopLeft = false;
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
     capabilities.independentBlend = features.drawBuffersIndexed;

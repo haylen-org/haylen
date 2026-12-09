@@ -45,10 +45,22 @@ class RenderWorld3D final {
         Rectangle,
     };
 
+    // How a light that casts shadows softens their edges. The percentage-closer filter blends the comparisons of the depths around a point into a penumbra of a few texels. The percentage-closer soft shadows widen that penumbra by the size of the source of the light and the distance from what casts the shadow to what takes it, so a shadow stays sharp where an object meets the ground and softens away from it. The variance and exponential variance filters keep the moments of the depth in an image of their own, blurred, which the GPU filters like any texture, for broad soft edges at the cost of one lookup.
+    enum class ShadowFilter : std::uint8_t {
+        Pcf,
+        Pcss,
+        Vsm,
+        Evsm,
+    };
+
     // The most cascades of the shadows of a directional light.
     static constexpr int kMaxShadowCascades = 4;
 
-    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws.
+    // The widest blur of the moments of the shadows of a light, in texels, and the widest angle that the source of a directional light covers, in radians.
+    static constexpr float kMaxShadowBlur = 8.0F;
+    static constexpr float kMaxSourceAngle = 0.5F;
+
+    // A light in physical units, whatever the exposure of the cameras, which casts shadows when it asks: the intensity of a directional, ambient or hemisphere light is the illuminance it gives a surface that faces it, in lux, that of a point or spot light its luminous intensity, in candela, which fades with the square of the distance and reaches 0 at its range, in meters, and that of a rectangle light the luminance of every point of its lit side, in nits, a rectangle of its size in meters around its position that faces its direction, with its width along its width axis, whose light reaches 0 at its range from its position. A rectangle light casts no shadows. The direction is where the light travels, and the cone of a spot light runs from its inner angle, where it starts to fade, to its outer angle, where it ends, both measured from its direction in radians. The colors are sRGB, and the ground color lights only the side of a hemisphere light that faces away from the sky. A directional, spot or point light casts the shadows of the instances that cast shadows: a directional light through cascades of shadow maps that cover the view up to the shadow distance in meters, a spot light through one shadow map of its cone, which then stays below a right angle, and a point light through six shadow maps, the faces of a cube around it. The biases move each point toward the light, in texels of the shadow map, and along the normal of its surface, as a share of the reach of the filter of the shadows that grows as the surface turns away from the light, so a surface never shadows itself. The shadow filter softens the edges of the shadows: the percentage-closer soft shadows widen them by the source of the light, a sphere of `sourceRadius` meters around a spot or point light or a disk that covers `sourceAngle` radians of the sky for a directional light, and the variance filters blur the moments of the depth over `shadowBlur` texels. A directional, spot or point light that asks for contact shadows takes the short shadows that the effect `contactShadows` of a view finds where surfaces meet, for the first three such lights of the view. A directional, spot or point light that asks for a lens flare shows the flare that the effect `lensFlares` of a view draws, and one that asks for light shafts casts the shafts that the effect `lightShafts` of a view draws.
     struct LightOptions {
         LightType type = LightType::Directional;
         math::Color color = math::Color::white();
@@ -64,6 +76,10 @@ class RenderWorld3D final {
         float shadowDistance = 50.0F;
         float shadowBias = 1.0F;
         float shadowNormalBias = 1.0F;
+        ShadowFilter shadowFilter = ShadowFilter::Pcf;
+        float sourceRadius = 0.05F;
+        float sourceAngle = 0.0093F;
+        float shadowBlur = 2.0F;
         bool contactShadows = false;
         bool lensFlare = false;
         bool lightShafts = false;
@@ -239,7 +255,7 @@ class RenderWorld3D final {
 
     [[nodiscard]] Instances getInstances() const noexcept;
 
-    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, or biases that are not finite numbers of 0 or more.
+    // Adds a light, whose direction the world keeps at a length of 1. Throws `std::invalid_argument` for a color, an intensity, a position or a range that is not finite, an intensity below 0, a range of 0 or less, a direction of length 0, a cone whose inner angle is below 0 or not below its outer angle, or whose outer angle passes a right angle or reaches it in a spot light that casts shadows, a count of cascades outside 1 to 4, a shadow distance that is not a finite number above 0, biases that are not finite numbers of 0 or more, a source radius that is not a finite number of 0 or more, a source angle outside 0 to `kMaxSourceAngle` or a blur outside 0 to `kMaxShadowBlur`.
     LightInstance3D addLight(const LightOptions& options);
 
     // Removes a light, and does nothing for a handle that names none.
@@ -400,6 +416,20 @@ class RenderWorld3D final {
 } // namespace haylen::graphics3d
 
 namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::ShadowFilter> {
+    using Value = haylen::graphics3d::RenderWorld3D::ShadowFilter;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
 
 template <> struct EnumNames<haylen::graphics3d::RenderWorld3D::LightType> {
     using Value = haylen::graphics3d::RenderWorld3D::LightType;

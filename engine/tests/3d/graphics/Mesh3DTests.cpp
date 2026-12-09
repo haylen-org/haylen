@@ -87,15 +87,17 @@ TEST_F(Mesh3DTest, KeepsItsBoundsSubmeshesAndDrawRange) {
     ASSERT_EQ(mesh.getSubmeshes().size(), 1U);
     EXPECT_EQ(mesh.getSubmeshes()[0].material, 2U);
 
+    const std::uint32_t created = mesh.getVersion();
     mesh.setDrawRange(Mesh3D::DrawRange{.firstIndex = 0, .indexCount = 3});
     EXPECT_EQ(mesh.getDrawRange()->indexCount, 3U);
+    EXPECT_GT(mesh.getVersion(), created);
     EXPECT_THROW(mesh.setDrawRange(Mesh3D::DrawRange{.firstIndex = 0, .indexCount = 4}), std::invalid_argument);
 
     mesh.setBounds({{-5.0F, -5.0F, -5.0F}, {5.0F, 5.0F, 5.0F}});
     EXPECT_EQ(mesh.getSphere().center, (math::Vec3{}));
 }
 
-// A dynamic mesh takes ranges of vertices and indices, and indices of 16 bits at an odd place write the whole words that hold them, which the null device checks.
+// A dynamic mesh takes ranges of vertices and indices, each of which moves its version on, and indices of 16 bits at an odd place write the whole words that hold them, which the null device checks.
 TEST_F(Mesh3DTest, UpdatesRangesOfADynamicMesh) {
     MeshData3D data = triangle();
     data.positions.push_back({1.0F, 1.0F, 0.0F});
@@ -110,10 +112,14 @@ TEST_F(Mesh3DTest, UpdatesRangesOfADynamicMesh) {
     moved.normals.resize(1);
     moved.uv0.resize(1);
     moved.colors.resize(1);
+    const std::uint32_t created = mesh.getVersion();
     mesh.updateVertices(device, moved, 3);
+    EXPECT_GT(mesh.getVersion(), created);
 
+    const std::uint32_t moving = mesh.getVersion();
     const std::array<std::uint32_t, 3> indices{2, 3, 1};
     mesh.updateIndices(device, indices, 3);
+    EXPECT_GT(mesh.getVersion(), moving);
 
     EXPECT_THROW(mesh.updateVertices(device, moved, 4), std::invalid_argument);
     const std::array<std::uint32_t, 1> past{4};
