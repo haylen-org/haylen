@@ -410,6 +410,37 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return edge;
     }
 
+    // The side of the images of the edge of a shadow, about as many pixels as the cascade that fits the floor under the view has texels, and the steps of a pixel of the walk across the edge.
+    static constexpr int kEdgeSide = 1024;
+    static constexpr int kEdgeSteps = 4;
+
+    // The light of the floor at a point, in the image that the camera drew.
+    [[nodiscard]] float readFloor(const graphics::Image& image, math::Vec3 point) const {
+        const math::Rect destination{0.0F, 0.0F, static_cast<float>(image.getWidth()), static_cast<float>(image.getHeight())};
+        const math::Vec3 pixel = camera.project(point, destination);
+        return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+    }
+
+    // The width in pixels of the side edge of the shadow of the wall at a distance from it along the floor, where the floor takes between a tenth and nine tenths of the light that it takes past the edge, seen from a meter above.
+    [[nodiscard]] float measureShadowEdge(float distance) {
+        camera.position = {distance, 1.0F, 2.01F};
+        camera.lookAt({distance, 0.0F, 2.0F});
+        const graphics::Image image = readScene();
+        const float full = readFloor(image, {distance, 0.0F, 2.3F});
+        EXPECT_GT(full, 0.05F) << "The floor past the edge at " << distance << " meters takes no light.";
+        EXPECT_LT(readFloor(image, {distance, 0.0F, 1.7F}), full * 0.1F) << "The floor in the shadow at " << distance << " meters takes light.";
+
+        const float pixel = 2.0F * std::tan(camera.fieldOfView * 0.5F) / static_cast<float>(kEdgeSide);
+        const float step = pixel / static_cast<float>(kEdgeSteps);
+        int count = 0;
+        for (float z = 1.8F; z < 2.2F; z += step) {
+            const float light = readFloor(image, {distance, 0.0F, z});
+            count += light > full * 0.1F && light < full * 0.9F ? 1 : 0;
+        }
+
+        return static_cast<float>(count) / static_cast<float>(kEdgeSteps);
+    }
+
     // A bar 0.78 meters wide and 2.2 meters tall, upright in the middle of the view, of five rows of vertices whose weights move from joint 0 at its foot to the joint of its top, with a morph target that pushes its upper rows to the right and leaves its foot alone.
     [[nodiscard]] static graphics3d::MeshData3D makeBar(std::uint16_t top) {
         graphics3d::MeshData3D data;
@@ -946,7 +977,7 @@ TEST_P(GpuRenderer3DTest, EndsTheShadowOfAWallUnderAGrazingSunWhereItsTopEdgeThr
     }
 }
 
-// The four shadow filters of a light, each with the lights of every kind: under a cube that floats a meter over a floor, the floor stays dark, beside it the floor takes the light that it takes without shadows, and the soft filters, with a large source and a blur of 4 texels, leave more pixels between light and shadow than the narrow edge of the percentage-closer filter.
+// The four shadow filters of a light, each with the lights of every kind: under a cube that floats a meter over a floor, the floor stays dark, beside it the floor takes the light that it takes without shadows, and the soft filters, with a large source and a blur of 4 texels, leave more pixels between light and shadow than the percentage-closer filter, whose penumbra stops at the reach of its tent.
 TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
     if (!castsShadows()) {
         GTEST_SKIP() << kNoShadows;
@@ -962,7 +993,7 @@ TEST_P(GpuRenderer3DTest, FiltersTheShadowsOfEachLightThroughItsFilter) {
     const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return readLight(image, static_cast<int>(point.x), static_cast<int>(point.y)); };
 
     for (const Type type : {Type::Directional, Type::Spot, Type::Point}) {
-        graphics3d::RenderWorld3D::LightOptions options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .shadowCascades = 1, .sourceRadius = 0.4F, .sourceAngle = 0.1F, .shadowBlur = 4.0F};
+        graphics3d::RenderWorld3D::LightOptions options{.type = type, .intensity = math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .shadowCascades = 1, .sourceRadius = 1.0F, .sourceAngle = 0.25F, .shadowBlur = 4.0F};
         options.intensity = type == Type::Directional ? math::Math::kPi : 32.0F * math::Math::kPi;
         const graphics3d::LightInstance3D light = world->addLight(options);
         const graphics::Image plain = readScene();
@@ -1045,6 +1076,35 @@ TEST_P(GpuRenderer3DTest, MatchesTheReferenceImageOfEachShadowFilter) {
         world->removeLight(sun);
         world->removeLight(lamp);
     }
+}
+
+// A thin wall stands on a floor under a sun that travels across it at 45 degrees, so the end of the wall throws a side edge of the shadow that starts at the foot of the wall and runs away from it, where the end of the wall stands higher and higher over the floor. Seen from right above, the edge of the percentage-closer filter is about a texel wide at the foot and widens to the tent far from it with the size of the sun, while a sun without a size keeps the edge as sharp far away as at the foot.
+TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    target = fixture->engine().getGraphics().createRenderTarget(kEdgeSide, kEdgeSide);
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, 30.0F}, {30.0F, 0.0F, -30.0F}, {-30.0F, 0.0F, -30.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+    addLit(makeCube(1.0F), math::Mat4::compose({0.0F, 3.0F, 0.0F}, math::Quat::identity(), {0.1F, 6.0F, 4.0F}));
+
+    // The one cascade fits the floor that the view sees, so its texels are about as large as the pixels of the view, and 5 meters from the wall the end of the wall stands 5 meters over the floor, past where the penumbra of the sun widens to the tent.
+    graphics3d::RenderWorld3D::LightOptions sun{.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowDistance = 40.0F, .sourceAngle = 0.05F};
+    const graphics3d::LightInstance3D light = world->addLight(sun);
+    const float contact = measureShadowEdge(0.2F);
+    const float away = measureShadowEdge(5.0F);
+    EXPECT_GT(away, contact * 2.0F) << "The edge is " << contact << " pixels wide at the foot of the wall and " << away << " pixels wide 5 meters from it.";
+
+    sun.sourceAngle = 0.0F;
+    world->setLight(light, sun);
+    const float hardContact = measureShadowEdge(0.2F);
+    const float hardAway = measureShadowEdge(5.0F);
+    EXPECT_LT(hardAway, hardContact + 1.0F) << "The edge of a sun without a size is " << hardContact << " pixels wide at the foot of the wall and " << hardAway << " pixels wide 5 meters from it.";
+    EXPECT_LT(hardAway * 2.0F, away) << "The edge of a sun without a size is " << hardAway << " pixels wide 5 meters from the wall, against " << away << " pixels for a sun of 0.05 radians.";
 }
 
 // A wall in an orthographic view takes the light of 128 small lamps, each 10 centimeters in front of the center of a pixel with a range of 20 centimeters and the intensity that gives that pixel the light of a sun of pi lux, so every lamp lights its pixel through the clusters of the view as it would alone, and the pixels between the lamps stay dark.

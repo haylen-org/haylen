@@ -326,29 +326,25 @@ void ShadowPlanner3D::fillTile(Tile& tile, Slot& slot, const RenderWorld3D::Ligh
     slot.filter = makeFilter(light, projection, perspective);
 }
 
-// The percentage-closer soft shadows turn a depth of the tile into a distance from the light: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection.
+// The percentage-closer filters, with or without the soft shadows, take the size of the source of the light and turn a depth of the tile into a distance from the light: for a perspective, whose depth runs as `a + b / distance`, the distance is `b / (depth - a)`, and for a cascade, whose depth runs evenly from its near plane, the distance from that plane is `(depth - a) / b`. Depths count from 0 to 1 as the lookups of the tile do, so the numbers take the range of depth of the device and its direction from the projection.
 std::array<float, 4> ShadowPlanner3D::makeFilter(const RenderWorld3D::LightOptions& light, const math::Mat4& projection, bool perspective) const noexcept {
     const bool half = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
     const float scale = half ? 0.5F : 1.0F;
     const float offset = half ? 0.5F : 0.0F;
     const float depthScale = projection.values[10];
     const float depthOffset = projection.values[14];
-    switch (getFilter(light)) {
-    case RenderWorld3D::ShadowFilter::Pcf:
-        break;
-    case RenderWorld3D::ShadowFilter::Pcss:
-        if (perspective) {
-            return {kPcssMode, light.sourceRadius, offset - scale * depthScale, scale * depthOffset};
-        }
-
-        return {kPcssMode, std::tan(light.sourceAngle * 0.5F), depth.reversedDepth ? 1.0F : 0.0F, -scale * depthScale};
-    case RenderWorld3D::ShadowFilter::Vsm:
-        return {kVsmMode, perspective ? 1.0F / light.range : 0.0F, 0.0F, 0.0F};
-    case RenderWorld3D::ShadowFilter::Evsm:
-        return {kEvsmMode, perspective ? 1.0F / light.range : 0.0F, 0.0F, 0.0F};
+    const RenderWorld3D::ShadowFilter filter = getFilter(light);
+    if (filter == RenderWorld3D::ShadowFilter::Vsm || filter == RenderWorld3D::ShadowFilter::Evsm) {
+        const float mode = filter == RenderWorld3D::ShadowFilter::Vsm ? kVsmMode : kEvsmMode;
+        return {mode, perspective ? 1.0F / light.range : 0.0F, 0.0F, 0.0F};
     }
 
-    return {kPcfMode, 0.0F, 0.0F, 0.0F};
+    const float mode = filter == RenderWorld3D::ShadowFilter::Pcss ? kPcssMode : kPcfMode;
+    if (perspective) {
+        return {mode, light.sourceRadius, offset - scale * depthScale, scale * depthOffset};
+    }
+
+    return {mode, std::tan(light.sourceAngle * 0.5F), depth.reversedDepth ? 1.0F : 0.0F, -scale * depthScale};
 }
 
 void ShadowPlanner3D::setSlot(Block& block, std::size_t index, const Slot& slot) noexcept {

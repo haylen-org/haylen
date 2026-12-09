@@ -35,7 +35,7 @@ layout(binding=9) uniform sampler haylen_linear_sampler;
 layout(binding=10) uniform texture2D haylen_ltc_amplitudes;
 #endif
 #ifdef HAYLEN_SHADOWS
-// The shadows of the view, at most 132 tiles of the shadow atlas, four cascades of the sun and 128 tiles of spot and point lights, which match `kMaxTiles` of the shadow planner of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, the rectangle that keeps its lookups inside it, and its filter: 0 for the percentage-closer filter, 1 for the percentage-closer soft shadows with the size of the source of the light and the two numbers that turn a depth of the tile into a distance from the light, and 2 or 3 for the variance or exponential variance filter with 1 over the range of a spot or point light, or 0 for a cascade.
+// The shadows of the view, at most 132 tiles of the shadow atlas, four cascades of the sun and 128 tiles of spot and point lights, which match `kMaxTiles` of the shadow planner of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, the rectangle that keeps its lookups inside it, and its filter: 0 for the percentage-closer filter or 1 for the percentage-closer soft shadows, each with the size of the source of the light and the two numbers that turn a depth of the tile into a distance from the light, and 2 or 3 for the variance or exponential variance filter with 1 over the range of a spot or point light, or 0 for a cascade.
 layout(binding=4) uniform haylen_surface_shadows {
     vec4 haylen_shadow_forward;
     vec4 haylen_shadow_splits;
@@ -51,12 +51,12 @@ layout(binding=4) uniform haylen_surface_shadows {
 layout(binding=5) uniform texture2D haylen_shadow_atlas;
 layout(binding=5) uniform samplerShadow haylen_shadow_sampler;
 #endif
-#if defined(HAYLEN_OCCLUSION) || defined(HAYLEN_PCSS)
+#if defined(HAYLEN_OCCLUSION) || defined(HAYLEN_SHADOWS)
 // The sampler that reads single texels, of the images of the light of the screen and of the depths of the shadow atlas.
 @sampler_type haylen_nearest_sampler nonfiltering
 layout(binding=8) uniform sampler haylen_nearest_sampler;
 #endif
-#ifdef HAYLEN_PCSS
+#ifdef HAYLEN_SHADOWS
 // The shadow atlas again, whose depths the search for the casters in front of a point reads one by one.
 @sample_type haylen_shadow_depths depth
 layout(binding=15) uniform texture2D haylen_shadow_depths;
@@ -193,19 +193,69 @@ vec3 haylen_project_shadow(int tile, vec3 point) {
     vec4 clip = haylen_shadow_matrices[tile] * vec4(point, 1.0);
     return clip.xyz / clip.w;
 }
-#ifdef HAYLEN_PCSS
-// The lookups of the percentage-closer soft shadows: sixteen points spread evenly over a disk of radius 1, which turn by a noise of the pixel so the steps between their lookups blend into grain, the widest search for casters and the widest penumbra in texels of the tile, and the penumbra below which the tent of the percentage-closer filter takes over.
-const vec2 kHaylenSoftDisk[16] = vec2[16](vec2(-0.9420, -0.3991), vec2(0.9456, -0.7689), vec2(-0.0942, -0.9294), vec2(0.3450, 0.2939), vec2(-0.9159, 0.4577), vec2(-0.8154, -0.8791), vec2(-0.3828, 0.2768), vec2(0.9748, 0.7565), vec2(0.4432, -0.9751), vec2(0.5374, -0.4737), vec2(-0.2650, -0.4189), vec2(0.7920, 0.1909), vec2(-0.2419, 0.9971), vec2(-0.8141, 0.9144), vec2(0.1998, 0.7864), vec2(0.1438, -0.1410));
-const float kHaylenMaxSoftSearch = 16.0;
-const float kHaylenMaxPenumbra = 24.0;
-const float kHaylenHardPenumbra = 1.5;
+// The search for the casters in front of a point of the percentage-closer filter: the point itself, four points at half the reach of the tent and four at its reach, in texels of the tile.
+const vec2 kHaylenContactSearch[9] = vec2[9](vec2(0.0, 0.0), vec2(1.25, 0.0), vec2(0.0, 1.25), vec2(-1.25, 0.0), vec2(0.0, -1.25), vec2(1.7678, 1.7678), vec2(-1.7678, 1.7678), vec2(-1.7678, -1.7678), vec2(1.7678, -1.7678));
+
+// The half width of the tent of the percentage-closer filter in texels, which the penumbra of a shadow reaches as it widens away from where its caster meets it.
+const float kHaylenTentReach = 2.5;
 
 // The distance from the light of a depth of the tile: `b / (depth - a)` for the perspective of a spot or point light, and `(depth - a) / b` from the near plane of a cascade.
 float haylen_shadow_distance(float depth, vec4 mode, bool perspective) {
     return perspective ? mode.w / (depth - mode.z) : (depth - mode.z) / mode.w;
 }
 
-// The percentage-closer soft shadows: a search over the disk through which the point sees the source of the light finds the casters in front of it, whose mean distance from the light gives the width of the penumbra by similar triangles, and the comparisons over a disk of that width blend into the share of light. A point without casters around it takes all the light, and a penumbra of a texel or so takes the tent of the percentage-closer filter, so a shadow stays sharp where its caster touches it.
+// The half width in texels of the penumbra that a source of the size of the light casts over the distance from a caster to the point, by similar triangles: the radius of the source of a spot or point light over the distance of the caster from it, or the tangent of half the angle of the source of a directional light.
+float haylen_penumbra(float receiver, float blocker, float texel, vec4 mode, bool perspective) {
+    return perspective ? mode.y * (receiver - blocker) / (max(blocker, 1e-4) * texel) : (receiver - blocker) * mode.y / texel;
+}
+
+// The share of light of a penumbra up to the reach of the tent: one hardware comparison, the bilinear blend of four texels, for a penumbra of about a texel, which keeps an edge sharp where its caster meets it, blended into the tent as the penumbra widens to it.
+float haylen_filter_penumbra(vec2 point, float depth, vec2 slope, float penumbra) {
+    float hard = textureLod(sampler2DShadow(haylen_shadow_atlas, haylen_shadow_sampler), vec3(point, depth), 0.0);
+    float soft = smoothstep(0.5, kHaylenTentReach, penumbra);
+    if (soft <= 0.0) {
+        return hard;
+    }
+
+    return mix(hard, haylen_filter_shadow(point, depth, slope), soft);
+}
+
+// The percentage-closer filter, which hardens where a caster meets the point: a search over the reach of the tent finds the casters in front of the point, whose mean distance from the light gives the penumbra that the size of the source of the light casts, from one texel at the contact to the tent away from it. A point without casters in reach takes all the light without the comparisons, and a light without a size casts a hard shadow at any distance.
+float haylen_filter_contact(vec2 point, float depth, vec2 slope, vec4 info, vec4 mode, vec4 rect) {
+    if (mode.y <= 0.0) {
+        return haylen_filter_penumbra(point, depth, slope, 0.0);
+    }
+
+    bool perspective = info.y > 0.5;
+    bool reversed = haylen_shadow_atlas_texel.z > 0.5;
+    vec2 size = 1.0 / haylen_shadow_atlas_texel.xy;
+    float blockers = 0.0;
+    float found = 0.0;
+    for (int index = 0; index < 9; ++index) {
+        vec2 place = clamp(point + kHaylenContactSearch[index] * haylen_shadow_atlas_texel.xy, rect.xy, rect.zw);
+        float stored = texelFetch(sampler2D(haylen_shadow_depths, haylen_nearest_sampler), ivec2(place * size), 0).r;
+        float plane = depth + dot(slope, place - point);
+        if (reversed ? stored > plane : stored < plane) {
+            blockers += haylen_shadow_distance(stored, mode, perspective);
+            found += 1.0;
+        }
+    }
+
+    if (found < 0.5) {
+        return 1.0;
+    }
+
+    float receiver = haylen_shadow_distance(depth, mode, perspective);
+    float texel = perspective ? info.x * receiver : info.x;
+    return haylen_filter_penumbra(point, depth, slope, haylen_penumbra(receiver, blockers / found, texel, mode, perspective));
+}
+#ifdef HAYLEN_PCSS
+// The lookups of the percentage-closer soft shadows: sixteen points spread evenly over a disk of radius 1, which turn by a noise of the pixel so the steps between their lookups blend into grain, the widest search for casters and the widest penumbra in texels of the tile.
+const vec2 kHaylenSoftDisk[16] = vec2[16](vec2(-0.9420, -0.3991), vec2(0.9456, -0.7689), vec2(-0.0942, -0.9294), vec2(0.3450, 0.2939), vec2(-0.9159, 0.4577), vec2(-0.8154, -0.8791), vec2(-0.3828, 0.2768), vec2(0.9748, 0.7565), vec2(0.4432, -0.9751), vec2(0.5374, -0.4737), vec2(-0.2650, -0.4189), vec2(0.7920, 0.1909), vec2(-0.2419, 0.9971), vec2(-0.8141, 0.9144), vec2(0.1998, 0.7864), vec2(0.1438, -0.1410));
+const float kHaylenMaxSoftSearch = 16.0;
+const float kHaylenMaxPenumbra = 24.0;
+
+// The percentage-closer soft shadows: a search over the disk through which the point sees the source of the light finds the casters in front of it, whose mean distance from the light gives the width of the penumbra by similar triangles, and the comparisons over a disk of that width blend into the share of light. A point without casters around it takes all the light, and a penumbra within the reach of the tent takes the hardening of the percentage-closer filter, so a shadow stays sharp where its caster touches it.
 float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mode, vec4 rect) {
     bool perspective = info.y > 0.5;
     bool reversed = haylen_shadow_atlas_texel.z > 0.5;
@@ -232,11 +282,9 @@ float haylen_filter_soft(vec2 point, float depth, vec2 slope, vec4 info, vec4 mo
         return 1.0;
     }
 
-    float blocker = blockers / found;
-    float penumbra = perspective ? mode.y * (receiver - blocker) / (max(blocker, 1e-4) * texel) : (receiver - blocker) * mode.y / texel;
-    penumbra = min(penumbra, kHaylenMaxPenumbra);
-    if (penumbra <= kHaylenHardPenumbra) {
-        return haylen_filter_shadow(point, depth, slope);
+    float penumbra = min(haylen_penumbra(receiver, blockers / found, texel, mode, perspective), kHaylenMaxPenumbra);
+    if (penumbra <= kHaylenTentReach) {
+        return haylen_filter_penumbra(point, depth, slope, penumbra);
     }
 
     float lit = 0.0;
@@ -309,9 +357,7 @@ float haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float 
     vec4 rect = haylen_shadow_rects[tile];
     vec2 clamped = clamp(place, rect.xy, rect.zw);
     float depth = coordinate.z + spread + dot(slope, clamped - coordinate.xy);
-#if defined(HAYLEN_PCSS) || defined(HAYLEN_MOMENTS)
     vec4 mode = haylen_shadow_filters[tile];
-#endif
 #ifdef HAYLEN_MOMENTS
     if (mode.x > 1.5) {
         float cascade_depth = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 - coordinate.z : coordinate.z;
@@ -324,7 +370,7 @@ float haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float 
         return haylen_filter_soft(clamped, depth, slope, info, mode, rect);
     }
 #endif
-    return haylen_filter_shadow(clamped, depth, slope);
+    return haylen_filter_contact(clamped, depth, slope, info, mode, rect);
 }
 
 // The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.

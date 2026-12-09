@@ -3886,15 +3886,13 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
-    // A view of a group camera reads the shadows block of the view that leads the group. The percentage-closer soft shadows read the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the linear sampler of the table of rectangle lights.
+    // A view of a group camera reads the shadows block of the view that leads the group. The search for the casters of the percentage-closer filters reads the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the linear sampler of the table of rectangle lights.
     if ((bits & kShadowBit) != 0) {
+        const gpu::Device::Image atlas = shadowAtlas.isValid() ? shadowAtlas.get() : shadowStandIn.get();
         bindings.uniformBuffers[kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
-        bindings.textures[kShadowSlot] = shadowAtlas.isValid() ? shadowAtlas.get() : shadowStandIn.get();
+        bindings.textures[kShadowSlot] = atlas;
         bindings.samplers[kShadowSlot] = shadowSampler.get();
-    }
-
-    if ((bits & kPcssBit) != 0) {
-        bindings.textures[kShadowDepthsSlot] = shadowAtlas.get();
+        bindings.textures[kShadowDepthsSlot] = atlas;
         bindings.samplers[kNearestSamplerSlot] = clusterSampler;
     }
 
