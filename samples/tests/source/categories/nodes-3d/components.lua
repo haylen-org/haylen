@@ -1,11 +1,13 @@
--- Components and saving: a windmill of 3D nodes whose sails an animator component turns, with the component types that the tree knows listed by their phases and properties. The person adds and removes the component, sets its properties by name, pauses the game under each process mode of the tree, saves the components of the windmill and builds a second windmill from that save.
+-- Components and saving: a component is a behavior that a node carries, which its tree runs. The windmill on the left carries an animator component that turns its sails, and the windmill on the right starts with none and stands still. Saving the components of the left windmill gives plain values, which the line under the code shows, and loading them onto the right windmill makes it turn the same way. Each windmill lives in a tree of its own with its own process mode, so pausing the game rests the left one and keeps the right one turning, as the label under each windmill says.
 local animation3d = require('haylen.animation3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
+local NodeLabels = require('categories.nodes-3d.node-labels')
 local NodeMeshes = require('categories.animation-3d.node-meshes')
+local Models = require('categories.nodes-3d.models')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local parts = require('categories.animation-3d.parts')
@@ -13,42 +15,68 @@ local shapes = require('categories.graphics-3d.shapes')
 
 local Components = haylen.class('Components3D', Stage3D)
 
--- The test keeps running while the game is paused, so the person sees what each process mode of the tree does.
+-- The test keeps running while the game is paused, so the person sees what each process mode of the trees does.
 Components.processMode = 'always'
 
-Components.yaw = math.rad(-20)
+Components.yaw = math.rad(-6)
 Components.pitch = math.rad(14)
+
+-- How far each windmill stands from the middle, in meters, so the sails of the two never cross in the view.
+Components.spacing = 2.4
 
 Components.loops = {{id = 'loop', text = 'Loop'}, {id = 'pingPong', text = 'Ping-pong'}, {id = 'once', text = 'Once'}}
 Components.modes = {{id = 'inherit', text = 'Inherit'}, {id = 'pausable', text = 'Pausable'}, {id = 'whenPaused', text = 'When paused'}, {id = 'always', text = 'Always'}, {id = 'disabled', text = 'Disabled'}}
 
+-- What the test does by itself until the person takes over, at these seconds: it saves and loads the components, then pauses and resumes the game.
+Components.tourSteps = {{time = 1.4, step = 'save'}, {time = 3.6, step = 'pause'}, {time = 6.4, step = 'resume'}, {time = 8.6, step = 'pause'}, {time = 11.4, step = 'resume'}}
+
+-- The colors of the labels: a component, a windmill that turns and one that rests.
+Components.componentColor = '#FFC9A0FF'
+Components.turningColor = '#FF6FDCA0'
+Components.restingColor = '#FFFF8A84'
+
 function Components:enter()
-    self.tree = nodes3d.newTree()
+    self.millTree = nodes3d.newTree()
+    self.copyTree = nodes3d.newTree()
     self.results = Results(self.entry.code)
     self.spin = Components.spinClip()
     self.properties = {clip = 'spin', speed = 1, loop = 'loop'}
+    self.millTree.processMode = 'pausable'
+    self.copyTree.processMode = 'always'
+    self.touring = true
+    self.time = 0
+    self.tourIndex = 1
+    self.labelTime = 0
+    self.lastTimes = {}
 
     local world = self:renderWorld()
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(14), materials = {parts.material('grass')}})
+    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
     self:makeLooks()
-    self.mill = self:build(m.vec3(-1.3, 0, 0))
+    self.mill = self:build(self.millTree, 'Mill', m.vec3(-Components.spacing, 0, 0))
+    self.copy = self:build(self.copyTree, 'Copy', m.vec3(Components.spacing, 0, 0))
     self:attach()
     self.types = Components.describeTypes()
-
     self:checkTypes()
-    self.orbit:frame(m.box({-2.6, 0, -1}, {2.6, 3.4, 1}))
+
+    self.labels = NodeLabels(self, self:eye())
+    -- Each label hangs under the front of the footing of its windmill, clear of the sails.
+    self.millLabel = self.labels:add(self.mill, {text = '', offset = m.vec3(0, 0, 1.1), pivot = m.vec2(0.5, 0)})
+    self.copyLabel = self.labels:add(self.copy, {text = '', offset = m.vec3(0, 0, 1.1), pivot = m.vec2(0.5, 0)})
+    self.orbit:frame(m.box({-Components.spacing - 1.7, -1.2, -0.9}, {Components.spacing + 1.7, 4.1, 1.2}))
 
     self:frame({
-        hint = 'A component is a part of a node that the tree runs, here an animator that turns the sails. Set its properties by name, take it off and put it back, pause the game under each process mode of the tree, and save the components to build a second windmill from the save.',
+        hint = 'A component is a behavior that a node carries, here an animator that turns the sails. The test saves the components of the left windmill and loads them onto the right one, then pauses the game: each windmill lives in a tree with its own process mode. Take over with any control: set the animator by name, take it off, change the modes or pause the game.',
         code = self:source(),
+        overlay = {ui.panel{anchor = 'top', anchorTo = 'parent', margin = 16, padding = {10, 18}, ui.richText{id = 'banner', text = self:bannerText(), font = 'monospace', wrap = false}}},
         controls = {
-            ui.toggle{id = 'animator', text = 'The windmill has an animator', checked = true, onChange = function(event) self:setAttached(event.checked) end},
-            ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -3, max = 3, step = 0.25, value = 1, showValue = true, onChange = function(event) self:setProperty('speed', event.value) end}},
-            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Components.loops, selected = 'loop', wrap = true, onChange = function(event) self:setProperty('loop', event.value) end}},
-            ui.formField{label = 'Process mode of the tree', ui.stepper{id = 'mode', items = Components.modes, selected = 'inherit', wrap = true, onChange = function(event) self:setMode(event.value) end}},
-            ui.toggle{id = 'paused', text = 'Pause the game', checked = false, onChange = function(event) haylen.setPaused(event.checked) end},
-            ui.button{id = 'save', text = 'Save the components and build a copy', onClick = function() self:saveAndBuild() end},
+            ui.toggle{id = 'animator', text = 'The left windmill has an animator', checked = true, onChange = function(event) self:stopTour() self:setAttached(event.checked) end},
+            ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -3, max = 3, step = 0.25, value = 1, showValue = true, decimals = 2, onChange = function(event) self:stopTour() self:setProperty('speed', event.value) end}},
+            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Components.loops, selected = 'loop', wrap = true, onChange = function(event) self:stopTour() self:setProperty('loop', event.value) end}},
+            ui.button{id = 'save', text = 'Save the left and load onto the right', onClick = function() self:stopTour() self:saveAndLoad() end},
+            ui.toggle{id = 'paused', text = 'Pause the game', checked = false, onChange = function(event) self:stopTour() haylen.setPaused(event.checked) end},
+            ui.formField{label = 'Process mode of the left tree', ui.stepper{id = 'millMode', items = Components.modes, selected = 'pausable', wrap = true, onChange = function(event) self:stopTour() self:setMode(self.millTree, event.value) end}},
+            ui.formField{label = 'Process mode of the right tree', ui.stepper{id = 'copyMode', items = Components.modes, selected = 'always', wrap = true, onChange = function(event) self:stopTour() self:setMode(self.copyTree, event.value) end}},
         },
     })
 end
@@ -70,30 +98,22 @@ function Components.spinClip()
     return animation3d.newClip({name = 'spin', tracks = {track}})
 end
 
+-- The windmill of `windmill.glb`, an eight-sided tower on a stone footing with a door, a window and a round cap, and its sails, a model of their own that turns around the forward axis, with the material of each of their parts.
 function Components:makeLooks()
-    local block, cone = shapes.box(1), parts.cone()
-    local cream, coral, wood, ink = parts.material('cream'), parts.material('coral'), parts.material('wood'), parts.material('ink')
+    local wood = parts.material('wood')
+    local mill, sails = Models.get('windmill', 'Mill'), Models.get('windmill', 'Sails')
     self.looks = {
-        mill = {{mesh = cone, material = cream, place = m.compose({0, 0, 0}, nil, {1.1, 2.4, 1.1})}, {mesh = cone, material = coral, place = m.compose({0, 2.1, 0}, nil, {0.62, 0.7, 0.62})}, {mesh = block, material = wood, place = m.compose({0, 0.3, 0.42}, nil, {0.28, 0.6, 0.08})}},
-        sails = {{mesh = block, material = ink, place = m.compose({0, 0, 0}, nil, {0.16, 0.16, 0.16})}},
+        mill = {mesh = mill.mesh, materials = Models.materials(mill, {stone = parts.material('stone', {roughness = 0.85}), wall = parts.material('cream'), wood = wood, roof = parts.material('coral'), door = parts.material('pond'), window = parts.material('ink')})},
+        sails = {mesh = sails.mesh, materials = Models.materials(sails, {wood = wood, cloth = parts.material('cream', {doubleSided = true})}), position = sails.position},
     }
-    for blade = 0, 3 do
-        local turn = m.fromAxisAngle(m.vec3(0, 0, 1), blade * math.pi / 2)
-        local place = m.compose(m.vec3(0, 0, 0), turn) * m.compose({0, 0.7, 0}, nil, {0.26, 1.1, 0.03})
-        table.insert(self.looks.sails, {mesh = block, material = wood, place = place})
-    end
 end
 
--- A windmill as a tree of nodes, the sails a child of the tower in front of its cap.
-function Components:build(position)
-    local mill = self.tree:add({name = 'Windmill', position = position})
-    local sails = mill:add({name = 'Sails', position = m.vec3(0, 2.15, 0.42)})
-    for _, look in ipairs(self.looks.mill) do
-        self.meshes:add(mill, look.mesh, look.material, look.place)
-    end
-    for _, look in ipairs(self.looks.sails) do
-        self.meshes:add(sails, look.mesh, look.material, look.place)
-    end
+-- A windmill as the root of its own tree, the sails a child of the tower in front of its cap.
+function Components:build(tree, name, position)
+    local mill = tree:add({name = name, position = position})
+    local sails = mill:add({name = 'Sails', position = self.looks.sails.position})
+    self.meshes:addParts(mill, self.looks.mill.mesh, self.looks.mill.materials, m.mat4())
+    self.meshes:addParts(sails, self.looks.sails.mesh, self.looks.sails.materials, m.mat4())
     return mill
 end
 
@@ -126,6 +146,11 @@ function Components:checkTypes()
     self.results:set('types', ok and 'pass' or 'fail', 'The component types list their properties', string.format('The tree knows %d component types: %s.', #self.types, table.concat(self.types, '. ')))
 end
 
+-- The person takes over from what the test does by itself.
+function Components:stopTour()
+    self.touring = false
+end
+
 function Components:setAttached(attached)
     if attached then
         self:attach()
@@ -145,19 +170,18 @@ function Components:setProperty(name, value)
     self:setCode(self:source())
 end
 
-function Components:setMode(mode)
-    self.tree.processMode = mode
+function Components:setMode(tree, mode)
+    tree.processMode = mode
     self:setCode(self:source())
 end
 
--- Saves the components of the windmill as plain values and loads them onto a second windmill. The clips are no property, so the copy gets the clip that its animator names, and then plays it.
-function Components:saveAndBuild()
+-- Saves the components of the left windmill as plain values and loads them onto the right one, after it lets go of the components it had. The clips are no property, so the copy gets the clip that its animator names, and then plays it.
+function Components:saveAndLoad()
     self.saved = self.mill:saveComponents()
-    if self.copy then
-        self.copy:destroy()
-        self.meshes:removeGone()
+    self.savedText = Components.describeSave(self.saved)
+    for _, component in ipairs(self.copy:components()) do
+        component:remove()
     end
-    self.copy = self:build(m.vec3(1.3, 0, 0))
     self.copy:loadComponents(self.saved)
     local animator = self.copy:component('animator')
     if animator then
@@ -204,26 +228,93 @@ function Components.describeValue(value)
     return tostring(value)
 end
 
--- The calls that add, set, remove, save and load the component, with the values of the controls.
+-- Whether the animator of a windmill moved since the last look, which tells a windmill that turns from one that rests.
+function Components:turning(node)
+    local component = node:component('animator')
+    if not component then
+        return false
+    end
+    local time = component:get('time')
+    local last = self.lastTimes[node.name]
+    self.lastTimes[node.name] = time
+    return last ~= nil and math.abs(time - last) > 1.0e-4
+end
+
+-- The label under a windmill: its name, the process mode of its tree, its components with their properties and whether it turns.
+function Components:labelText(node, tree)
+    local lines = {string.format('[b]%s[/b]  tree mode %s', node.name, tree.processMode)}
+    local component = node:component('animator')
+    if component then
+        lines[#lines + 1] = string.format("[color=%s]animator[/color]  '%s', speed %.2f, %s", Components.componentColor, component:get('clip'), component:get('speed'), component:get('loop'))
+        lines[#lines + 1] = string.format('%s  time %.2f s', self:turning(node) and string.format('[color=%s][b]Turning[/b][/color]', Components.turningColor) or string.format('[color=%s][b]Resting[/b][/color]', Components.restingColor), component:get('time'))
+    else
+        lines[#lines + 1] = 'no components'
+        lines[#lines + 1] = string.format('[color=%s][b]Still[/b][/color]', Components.restingColor)
+    end
+    return table.concat(lines, '\n')
+end
+
+-- The banner over the view: whether the game runs, with the call that pauses it.
+function Components:bannerText()
+    if haylen.paused() then
+        return string.format('[color=%s][b]Game paused[/b][/color]   haylen.setPaused(true)', Components.restingColor)
+    end
+    return string.format('[color=%s][b]Game running[/b][/color]   haylen.setPaused(false)', Components.turningColor)
+end
+
+-- The line under the code: what the last save held and whether the game runs.
+function Components:saveLine()
+    local game = haylen.paused() and 'The game is paused.' or 'The game runs.'
+    if not self.saved then
+        return string.format('%s Nothing is saved yet, and the trees hold %d and %d components.', game, self.millTree.componentCount, self.copyTree.componentCount)
+    end
+    return string.format('%s The right windmill loaded the save of the left one: %s.', game, self.savedText)
+end
+
+-- The calls that add, set, save and load the component and set the process modes, with the values of the controls.
 function Components:source()
     local lines = {
         string.format("local animator = mill:addComponent('animator', {clip = 'spin', speed = %.2f, loop = '%s'})", self.properties.speed, self.properties.loop),
-        string.format("animator:set('speed', %.2f)  -- Or mill:removeComponent('animator').", self.properties.speed),
-        string.format("tree.processMode = '%s'", self.tree.processMode),
+        string.format("animator:set('speed', %.2f)", self.properties.speed),
         'local saved = mill:saveComponents()',
         'copy:loadComponents(saved)',
-        "animation3d.animator(copy:component('animator')):addClip(spin)",
+        string.format("millTree.processMode, copyTree.processMode = '%s', '%s'", self.millTree.processMode, self.copyTree.processMode),
+        string.format('haylen.setPaused(%s)', tostring(haylen.paused())),
+        "mill:removeComponent('animator')",
     }
     return table.concat(lines, '\n')
 end
 
+-- Saves and loads, then pauses and resumes the game at the seconds of the tour, until the person takes over.
+function Components:followTour(dt)
+    self.time = self.time + haylen.unscaledDelta()
+    local step = Components.tourSteps[self.tourIndex]
+    if not self.touring or not step or self.time < step.time then
+        return
+    end
+    self.tourIndex = self.tourIndex + 1
+    if step.step == 'save' then
+        self:saveAndLoad()
+    else
+        haylen.setPaused(step.step == 'pause')
+        self:set('paused', {checked = step.step == 'pause'})
+        self:setCode(self:source())
+    end
+end
+
 function Components:update(dt)
     Components.super.update(self, dt)
+    self:followTour(dt)
     self.meshes:place()
 
-    local running = self.component and string.format('The animator is at %.2f s of %s.', self.component:get('time'), self.component:get('clip')) or 'The windmill has no animator.'
-    local saved = self.saved and string.format(' The save holds %s.', Components.describeSave(self.saved)) or ''
-    self:status(string.format('Types: %s. %s The game is %s, the tree runs in the mode %s, and its components number %d.%s', table.concat(self.types, '. '), running, haylen.paused() and 'paused' or 'running', self.tree.processMode, self.tree.componentCount, saved))
+    self.labelTime = self.labelTime - haylen.unscaledDelta()
+    if self.labelTime <= 0 and self.gui then
+        self.labelTime = 0.15
+        NodeLabels.write(self.millLabel, self:labelText(self.mill, self.millTree))
+        NodeLabels.write(self.copyLabel, self:labelText(self.copy, self.copyTree))
+        self:set('banner', {text = self:bannerText()})
+    end
+    self:status(self:saveLine())
 end
 
 return Components
