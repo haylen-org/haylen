@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (378 tasks) | DOING (30 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (88 tasks) | DONE (114 tasks, 30 days) |
+| TODO (379 tasks) | DOING (30 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (88 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -125,6 +125,7 @@
 | **[KB-608 · Manter os alvos de grupo do renderizador 2D entre usos próximos em vez de criá-los e destruí-los](#kb-608)**<br>🟠 high · `improvement` · 4/10 | — | — | — | — | — |
 | **[KB-610 · Um pacote de shader compilado e versionado nunca fica velho em relação à biblioteca de shaders](#kb-610)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-613 · O A3D-004 mostra um rosto bem feito com expressões que leem bem](#kb-613)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | — |
+| **[KB-619 · Camadas aditivas com peso e máscara no Animator3D e no ClipPlayer3D](#kb-619)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -17278,6 +17279,29 @@ O dono testa pelo demo do site e não consegue testar só o que é 3D: o menu mi
 
 - None
 
+### KB-619
+
+- **Title:** Camadas aditivas com peso e máscara no Animator3D e no ClipPlayer3D
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+
+#### Description
+
+O KB-612 adiciona `PoseSampler3D::sampleAdditive` e `pose:sampleAdditive`, que somam um clipe aditivo sobre uma pose com peso e máscara de ossos. Faltam as camadas no `Animator3D` e no `ClipPlayer3D`, que hoje não têm camadas nem máscaras: uma pilha de camadas, cada uma com modo sobrepor ou somar, peso, máscara de ossos por nome e transição de peso, como fazem os sistemas de animação conhecidos, com API em C++ e Lua, testes, docs e um teste do projeto de testes que mostra uma camada aditiva sobre uma caminhada.
+
+#### Acceptance criteria
+
+- [ ] `Animator3D` e `ClipPlayer3D` têm camadas com modo, peso e máscara, em C++ e Lua.
+- [ ] Uma camada aditiva com máscara mexe só nos ossos da máscara, com testes da engine e do Lua, sem alocação num quadro igual ao anterior.
+- [ ] Um teste do projeto de testes mostra a camada aditiva em 3D, com capturas revisadas no WebGPU e no WebGL2.
+- [ ] Docs de `docs/3d/animation.md` e `docs/lua-api/animation3d.md`.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17300,7 +17324,7 @@ O dono testa pelo demo do site e não consegue testar só o que é 3D: o menu mi
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-619. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-620. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
