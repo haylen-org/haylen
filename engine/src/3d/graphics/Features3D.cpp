@@ -59,9 +59,14 @@ bool Features3D::has(std::string_view feature) const noexcept {
     return place && (kept & (std::uint32_t{1} << *place)) != 0;
 }
 
-std::optional<std::string_view> Features3D::getAppFeature(std::string_view shaderFeature) noexcept {
-    const auto found = std::ranges::find(kShaderFeatures, shaderFeature, &std::pair<std::string_view, std::string_view>::first);
-    return found == kShaderFeatures.end() ? std::nullopt : std::optional(found->second);
+bool Features3D::keeps(const ShaderFeature& feature) const noexcept {
+    for (const std::string_view appFeature : feature.keptBy) {
+        if (!appFeature.empty() && has(appFeature)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 std::optional<std::string_view> Features3D::findMissing(std::span<const std::string_view> shaderFeatures) const noexcept {
@@ -70,9 +75,9 @@ std::optional<std::string_view> Features3D::findMissing(std::span<const std::str
     }
 
     for (const std::string_view shaderFeature : shaderFeatures) {
-        const std::optional<std::string_view> feature = getAppFeature(shaderFeature);
-        if (feature && !has(*feature)) {
-            return feature;
+        const auto found = std::ranges::find(kShaderFeatures, shaderFeature, &ShaderFeature::name);
+        if (found != kShaderFeatures.end() && !keeps(*found)) {
+            return found->keptBy[0];
         }
     }
 

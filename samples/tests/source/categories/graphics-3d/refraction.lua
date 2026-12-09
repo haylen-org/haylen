@@ -11,7 +11,7 @@ local shapes = require('categories.graphics-3d.shapes')
 
 local Refraction = haylen.class('Refraction', Stage3D)
 
--- Each kind of glass with its index of refraction, its thickness in meters, its roughness and whether it takes a tint inside its volume.
+-- Each kind of glass with its index of refraction, its thickness in meters, the width of the sphere of glass that the light crosses, its roughness and whether it takes a tint inside its volume.
 Refraction.kinds = {
     {id = 'glass', text = 'Glass', ior = 1.5, thickness = 1.1, roughness = 0.02, tint = false},
     {id = 'water', text = 'Water', ior = 1.33, thickness = 1.1, roughness = 0.02, tint = false},
@@ -40,7 +40,7 @@ Refraction.bars = {
 }
 
 Refraction.code = [[
-local glass = graphics3d.newMaterial({transmission = 1, ior = 1.50})
+local glass = graphics3d.newMaterial({transmission = 1, ior = 1.50, refraction = 'sphere'})
 glass.thickness = 1.10
 glass.roughness = 0.02
 glass.attenuationDistance = math.huge
@@ -62,7 +62,7 @@ function Refraction:enter()
         local paint = graphics3d.newMaterial({baseColor = color, roughness = 0.6})
         world:add({mesh = bar, materials = {paint}, transform = m.compose({-1.8 + (index - 1) * 0.6, 0.9, -1.8}, nil, {0.3, 1.8, 0.3})})
     end
-    self.glass = graphics3d.newMaterial({transmission = 1, ior = 1.5, thickness = 1.1, roughness = 0.02})
+    self.glass = graphics3d.newMaterial({transmission = 1, ior = 1.5, refraction = 'sphere', thickness = 1.1, roughness = 0.02})
     self.tinted = false
     self.ballPoint = m.vec3(0, Refraction.radius, 0.6)
     self.ball = world:add({mesh = shapes.sphere(Refraction.radius), materials = {self.glass}})
@@ -124,7 +124,7 @@ function Refraction:showCode()
     local glass = self.glass
     local point = self.ballPoint
     local lines = {
-        string.format('local glass = graphics3d.newMaterial({transmission = 1, ior = %.2f})', glass.ior),
+        string.format("local glass = graphics3d.newMaterial({transmission = 1, ior = %.2f, refraction = 'sphere'})", glass.ior),
         string.format('glass.thickness = %.2f', glass.thickness),
         string.format('glass.roughness = %.2f', glass.roughness),
     }

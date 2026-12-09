@@ -8,7 +8,7 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The material of the surface: the base color in linear light, the settings, of which the second number is 1 when the base color texture holds sRGB values that the sampler does not decode, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, and the attenuation color in linear light.
+// The material of the surface: the base color in linear light, the settings, of which the second number is 1 when the base color texture holds sRGB values that the sampler does not decode, the surface: the metallic share, the roughness, the scale of the normal texture and the strength of the occlusion texture, and the emission in linear light times its strength, with 1 in its last number when the emissive texture holds sRGB values that the sampler does not decode, the transmission: its share, the index of refraction, the thickness in meters and 1 over the attenuation distance, and the attenuation color in linear light with the refraction of the volume, `kHaylenRefractionThin`, `kHaylenRefractionSphere` or `kHaylenRefractionPlanar`.
 layout(binding=6) uniform mesh3d_material {
     vec4 base_color;
     vec4 material_settings;
@@ -56,6 +56,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.thickness = transmission.z;
     s.attenuation = transmission.w;
     s.attenuation_color = attenuation.rgb;
+    s.refraction = int(attenuation.w + 0.5);
 #ifdef HAYLEN_MAPS
     vec4 metallic_roughness = texture(sampler2D(metallic_roughness_texture, metallic_roughness_sampler), f.uv);
     s.metallic *= metallic_roughness.b;
