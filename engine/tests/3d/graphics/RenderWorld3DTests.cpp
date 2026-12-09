@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -11,6 +13,9 @@
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/Skeleton3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -24,7 +29,7 @@
 
 namespace haylen::graphics3d {
 
-// Keeps mesh instances and lights in a render world: handles that outlive removals, contiguous arrays, the spheres that culling reads, the list of what changed for the renderer and the checks of lights.
+// Keeps mesh instances and lights in a render world: handles that outlive removals, contiguous arrays, the spheres that culling reads, the list of what changed for the renderer, the palettes and morph weights of deformed instances and the checks of lights.
 class RenderWorld3DTest : public ::testing::Test {
   protected:
     static constexpr math::Color kRed{.r = 1.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F};
@@ -45,6 +50,33 @@ class RenderWorld3DTest : public ::testing::Test {
 
     [[nodiscard]] MeshInstance3D addAt(float x) {
         return world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(x)});
+    }
+
+    // The triangle of the world, whose two lower vertices follow joint 0 and whose top vertex follows joint 1 when the options ask for a skin, and whose top vertex a morph target lifts by one meter when they ask for one.
+    [[nodiscard]] Mesh3D makeDeformed(bool skin, bool morph) {
+        MeshData3D data;
+        data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+        data.indices = {0, 1, 2};
+        if (skin) {
+            data.joints = {{0, 0, 0, 0}, {0, 0, 0, 0}, {1, 0, 0, 0}};
+            data.weights.assign(3, {1.0F, 0.0F, 0.0F, 0.0F});
+        }
+
+        if (morph) {
+            data.morphTargets = {{.name = "lift", .positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}}};
+        }
+
+        return Mesh3D::create(device, data);
+    }
+
+    [[nodiscard]] static math::Mat4 movedBy(math::Vec3 offset) {
+        return math::Mat4::compose(offset, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    }
+
+    [[nodiscard]] std::vector<std::uint32_t> deformedPlaces() const {
+        std::vector<std::uint32_t> places(world.getDeformed().begin(), world.getDeformed().end());
+        std::ranges::sort(places);
+        return places;
     }
 
     [[nodiscard]] std::vector<std::uint32_t> changedPlaces() const {
@@ -361,6 +393,146 @@ TEST_F(RenderWorld3DTest, MovesItsTimeByItsScale) {
     EXPECT_DOUBLE_EQ(world.getTime(), 11.0);
     EXPECT_THROW(world.setTimeScale(-1.0F), std::invalid_argument);
     EXPECT_THROW(world.setTime(std::numeric_limits<double>::quiet_NaN()), std::invalid_argument);
+}
+
+// An instance of a skinned or morphed mesh starts with the identity for each joint and no weight on any target, which shows the mesh as it was made, and its sphere holds the spheres of its joints.
+TEST_F(RenderWorld3DTest, StartsADeformedInstanceInTheShapeItsMeshWasMadeIn) {
+    const MeshInstance3D plain = addAt(0.0F);
+    const MeshInstance3D instance = world.add({.mesh = makeDeformed(true, true), .materials = {material}});
+    EXPECT_EQ(deformedPlaces(), (std::vector<std::uint32_t>{1}));
+    EXPECT_TRUE(world.getPalette(plain).empty());
+    EXPECT_TRUE(world.getMorphWeights(plain).empty());
+
+    const std::span<const float> palette = world.getPalette(instance);
+    ASSERT_EQ(palette.size(), 2 * animation3d::Skin3D::kRowFloats);
+    EXPECT_EQ(palette[12], 1.0F);
+    EXPECT_EQ(palette[12 + 5], 1.0F);
+    EXPECT_EQ(palette[12 + 10], 1.0F);
+    EXPECT_EQ(palette[12 + 7], 0.0F);
+    ASSERT_EQ(world.getMorphWeights(instance).size(), 1U);
+    EXPECT_EQ(world.getMorphWeights(instance)[0], 0.0F);
+
+    // Joint 0 holds the lower vertices in a sphere of one meter around their middle, and joint 1 the top vertex alone.
+    const math::Sphere& bounds = world.getBounds(instance);
+    EXPECT_FLOAT_EQ(bounds.center.y, -0.5F);
+    EXPECT_FLOAT_EQ(bounds.radius, 1.5F);
+}
+
+// A palette and morph weights each take a new version, and the sphere of the instance follows the spheres of its joints and grows by the farthest that the weights move a vertex.
+TEST_F(RenderWorld3DTest, BendsAnInstanceByItsPaletteAndMovesItsBounds) {
+    const MeshInstance3D instance = world.add({.mesh = makeDeformed(true, true), .materials = {material}, .transform = placedAt(4.0F)});
+    const std::uint32_t added = world.getInstances().deformVersions[0];
+    const std::array palette{math::Mat4::identity(), movedBy({0.0F, 2.0F, 0.0F})};
+    world.setPalette(instance, palette);
+    const std::uint32_t bent = world.getInstances().deformVersions[0];
+    EXPECT_NE(bent, added);
+    EXPECT_EQ(world.getPalette(instance)[12 + 7], 2.0F);
+    EXPECT_FLOAT_EQ(world.getBounds(instance).center.x, 4.0F);
+    EXPECT_FLOAT_EQ(world.getBounds(instance).center.y, 0.5F);
+    EXPECT_FLOAT_EQ(world.getBounds(instance).radius, 2.5F);
+
+    const std::array weights{1.0F};
+    world.setMorphWeights(instance, weights);
+    EXPECT_NE(world.getInstances().deformVersions[0], bent);
+    EXPECT_FLOAT_EQ(world.getBounds(instance).center.y, 0.5F);
+    EXPECT_FLOAT_EQ(world.getBounds(instance).radius, 3.5F);
+
+    // The rows of a float buffer bend it alike, and a palette of more joints than the mesh names gives it its first joints.
+    std::vector<float> rows(2 * animation3d::Skin3D::kRowFloats);
+    animation3d::Skin3D::writeRows(palette, rows);
+    rows[12 + 7] = 5.0F;
+    world.setPalette(instance, rows);
+    EXPECT_EQ(world.getPalette(instance)[12 + 7], 5.0F);
+
+    const std::array longer{movedBy({1.0F, 0.0F, 0.0F}), math::Mat4::identity(), movedBy({0.0F, 9.0F, 0.0F})};
+    world.setPalette(instance, longer);
+    EXPECT_EQ(world.getPalette(instance).size(), 2 * animation3d::Skin3D::kRowFloats);
+    EXPECT_EQ(world.getPalette(instance)[3], 1.0F);
+    EXPECT_EQ(world.getPalette(instance)[12 + 7], 0.0F);
+}
+
+// The palette of a pose is the model matrix of each bone times the inverse bind matrix of its joint.
+TEST_F(RenderWorld3DTest, PosesAnInstanceByASkinAndAPose) {
+    const auto skeleton = std::make_shared<const animation3d::Skeleton3D>(std::vector<animation3d::Skeleton3D::Bone>{{.name = "root"}, {.name = "tip", .parent = 0, .rest = {.position = {0.0F, 1.0F, 0.0F}, .rotation = math::Quat::identity()}}});
+    const animation3d::Skin3D skin(skeleton, {{.bone = 0, .inverseBindMatrix = math::Mat4::identity()}, {.bone = 1, .inverseBindMatrix = movedBy({0.0F, -1.0F, 0.0F})}});
+    animation3d::Pose3D pose(skeleton);
+    pose.getLocalTransforms()[1].position = {0.0F, 3.0F, 0.0F};
+    pose.computeModelMatrices();
+
+    const MeshInstance3D instance = world.add({.mesh = makeDeformed(true, false), .materials = {material}});
+    world.setPose(instance, skin, pose);
+    EXPECT_FLOAT_EQ(world.getPalette(instance)[7], 0.0F);
+    EXPECT_FLOAT_EQ(world.getPalette(instance)[12 + 7], 2.0F);
+}
+
+// The deformed places follow removals, which carry the palette of the moved instance, and changes of mesh, which start the palette and weights again.
+TEST_F(RenderWorld3DTest, KeepsTheDeformedPlacesThroughRemovalsAndMeshChanges) {
+    const Mesh3D skinned = makeDeformed(true, false);
+    const MeshInstance3D plain = addAt(0.0F);
+    const MeshInstance3D first = world.add({.mesh = skinned, .materials = {material}});
+    const MeshInstance3D last = world.add({.mesh = skinned, .materials = {material}});
+    const std::array palette{movedBy({0.0F, 0.0F, 3.0F}), math::Mat4::identity()};
+    world.setPalette(last, palette);
+    EXPECT_EQ(deformedPlaces(), (std::vector<std::uint32_t>{1, 2}));
+
+    world.remove(plain);
+    EXPECT_EQ(deformedPlaces(), (std::vector<std::uint32_t>{0, 1}));
+    EXPECT_EQ(world.getPalette(last)[11], 3.0F);
+
+    world.setMesh(first, mesh);
+    EXPECT_EQ(deformedPlaces(), (std::vector<std::uint32_t>{0}));
+    EXPECT_TRUE(world.getPalette(first).empty());
+
+    const std::uint32_t before = world.getInstances().deformVersions[0];
+    world.setMesh(last, makeDeformed(true, true));
+    EXPECT_NE(world.getInstances().deformVersions[0], before);
+    EXPECT_EQ(world.getPalette(last)[11], 0.0F);
+    EXPECT_EQ(world.getMorphWeights(last).size(), 1U);
+
+    world.remove(last);
+    EXPECT_TRUE(world.getDeformed().empty());
+}
+
+// The copies of a batch take the palette and the weights of their instance, so the sphere of the batch grows by what they move the mesh times the longest axis that a copy scales.
+TEST_F(RenderWorld3DTest, GrowsTheBoundsOfABatchByTheDeformationOfItsMesh) {
+    const MeshInstance3D instance = world.add({.mesh = makeDeformed(false, true), .materials = {material}, .transform = placedAt(10.0F)});
+    const std::vector<math::Mat4> copies{placedAt(-5.0F, {2.0F, 2.0F, 2.0F}), placedAt(5.0F)};
+    world.setBatch(instance, copies);
+    const math::Sphere rest = world.getBounds(instance);
+    EXPECT_FLOAT_EQ(world.getBatch(instance).scale, 2.0F);
+
+    world.setMorphWeights(instance, std::array{0.5F});
+    EXPECT_FLOAT_EQ(world.getBounds(instance).center.x, rest.center.x);
+    EXPECT_FLOAT_EQ(world.getBounds(instance).radius, rest.radius + 1.0F);
+
+    world.setMorphWeights(instance, std::array{-1.0F});
+    EXPECT_FLOAT_EQ(world.getBounds(instance).radius, rest.radius + 2.0F);
+
+    world.clearBatch(instance);
+    world.setMorphWeights(instance, std::array{0.0F});
+    EXPECT_FLOAT_EQ(world.getBounds(instance).center.x, 10.0F);
+}
+
+TEST_F(RenderWorld3DTest, RefusesPalettesAndWeightsItsMeshCannotTake) {
+    const MeshInstance3D plain = addAt(0.0F);
+    const MeshInstance3D skinned = world.add({.mesh = makeDeformed(true, false), .materials = {material}});
+    const MeshInstance3D morphed = world.add({.mesh = makeDeformed(false, true), .materials = {material}});
+    const std::array two{math::Mat4::identity(), math::Mat4::identity()};
+    const std::array one{math::Mat4::identity()};
+    const std::array weight{0.5F};
+    EXPECT_THROW(world.setPalette(plain, two), std::invalid_argument);
+    EXPECT_THROW(world.setPalette(morphed, two), std::invalid_argument);
+    EXPECT_THROW(world.setPalette(skinned, one), std::invalid_argument);
+    EXPECT_THROW(world.setPalette(skinned, std::vector<float>(13, 0.0F)), std::invalid_argument);
+    EXPECT_THROW(world.setMorphWeights(skinned, weight), std::invalid_argument);
+    EXPECT_THROW(world.setMorphWeights(morphed, std::array{0.5F, 0.5F}), std::invalid_argument);
+
+    std::array bad = two;
+    bad[1] = movedBy({std::numeric_limits<float>::quiet_NaN(), 0.0F, 0.0F});
+    EXPECT_THROW(world.setPalette(skinned, bad), std::invalid_argument);
+    EXPECT_THROW(world.setMorphWeights(morphed, std::array{std::numeric_limits<float>::infinity()}), std::invalid_argument);
+    EXPECT_EQ(world.getPalette(skinned)[3], 0.0F);
+    EXPECT_EQ(world.getMorphWeights(morphed)[0], 0.0F);
 }
 
 } // namespace haylen::graphics3d

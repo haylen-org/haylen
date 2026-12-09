@@ -59,8 +59,8 @@ The vertex hook takes a `HaylenVertex` and changes the fields it wants to change
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `object_position` | `vec3` | The position in the space of the mesh, which only reads. |
-| `world_position` | `vec3` | The position in the world in meters, which the hook may move. |
+| `object_position` | `vec3` | The position in the space of the mesh as the mesh was made, before a skin or morph targets move it, which only reads. |
+| `world_position` | `vec3` | The position in the world in meters, in the pose of a skinned or morphed mesh, which the hook may move. |
 | `world_normal` | `vec3` | The normal in the world, which the hook may turn. |
 | `world_tangent` | `vec4` | The tangent in the world with its sign, which the hook may turn. |
 | `uv` | `vec2` | The first texture coordinates. |
@@ -117,9 +117,9 @@ The options of the material still decide how the surface draws: its model, lit o
 
 ## Variants
 
-The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps and soft surfaces. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once.
+The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps, soft surfaces and skinned and morphed meshes. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once.
 
-A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `occlusion`, `transmission`, `motion`, `logdepth` and `soft`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have:
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `occlusion`, `transmission`, `motion`, `logdepth`, `soft`, `skin` and `morph`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
 
 ```glsl
 // Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
@@ -144,7 +144,7 @@ Every render world keeps its own time in seconds, which the hooks read as `time`
 
 ## Batches
 
-A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, tints)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch, and optionally a tint of 4 floats for each copy, which multiplies the tint of the instance. The renderer culls a batch as one sphere around every copy, draws it once in every pass and hands each copy to the hooks as `model` and `tint`. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
+A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, tints)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch, and optionally a tint of 4 floats for each copy, which multiplies the tint of the instance. The renderer culls a batch as one sphere around every copy, draws it once in every pass and hands each copy to the hooks as `model` and `tint`. The copies of a skinned or morphed mesh take the palette and the morph weights of their instance, so they move in step as a crowd that dances together, and the sphere of the batch grows with the pose. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
 
 ```lua
 local collections = require('haylen.collections')

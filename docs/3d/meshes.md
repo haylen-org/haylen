@@ -74,7 +74,7 @@ A normal map needs tangents, and `generateTangents` computes them from the posit
 
 ## On the GPU
 
-`graphics3d.newMesh` takes the mesh to the GPU. The vertex buffers hold the positions, normals, tangents, texture coordinates and colors as 32-bit floats. With `layout` set to `'interleaved'`, the default, one buffer holds every attribute of each vertex in turn. With `'separatePositions'`, the positions live in a buffer of their own, which a pass that reads only positions, such as a pass of depth or of shadows, reads alone. The skin and the morph targets of a mesh stay on the CPU, and they reach the GPU with the skinning and the morphs of the renderer.
+`graphics3d.newMesh` takes the mesh to the GPU. The vertex buffers hold the positions, normals, tangents, texture coordinates and colors as 32-bit floats. With `layout` set to `'interleaved'`, the default, one buffer holds every attribute of each vertex in turn. With `'separatePositions'`, the positions live in a buffer of their own, which a pass that reads only positions, such as a pass of depth or of shadows, reads alone. A skin and morph targets reach the GPU too, as [skinned and morphed meshes](#skinned-and-morphed-meshes) explains.
 
 A mesh keeps a box and a sphere around its vertices, `mesh.box` and `mesh.sphere`, which culling reads. A `drawRange` draws only part of the indices, such as a trail that grows. A mesh made with `pickable = true` also keeps its triangles on the CPU, so rays find the exact point under the pointer, as [picking](render-worlds.md#picking) explains.
 
@@ -90,6 +90,54 @@ local wave = graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), 
 wave:updateVertices({positions = {m.vec3(0, 1.5, 0)}, first = 3})
 wave:setBounds(m.box({0, 0, 0}, {1, 1.5, 0}))
 ```
+
+## Skinned and morphed meshes
+
+A skinned mesh bends with the joints of a skeleton, such as a character that walks, and a mesh with morph targets moves its vertices toward shapes of its own, such as a face that smiles. The GPU does both in the vertex stage, so the vertex buffers keep the shape that the mesh was made in and each [instance](render-worlds.md#skinned-and-morphed-instances) of the mesh in a world takes a pose of its own. The morph targets move a vertex first, and the skin then bends the result.
+
+A mesh gets a skin from the keys `joints` and `weights`, a list with the four joints of each vertex, counted from 0 as model files count them, and a list with the `Vec4` of their weights, or from `skinWeights`, the [`SkinWeights3D`](../lua-api/animation3d.md#skinweights3d) of a glTF file, which also holds eight joints for each vertex. The weights of each vertex add up to one once the mesh is made, so only weights that add up to 0 are refused. It gets morph targets from the targets of a `MeshData3D` or from `morphTargets`, the [`MorphTargets3D`](../lua-api/animation3d.md#morphtargets3d) of a glTF file. A mesh takes no limit on its joints and its targets but the images of the device: the skin and the targets live in an image of floats, 1024 texels wide, whose rows the device must hold, and each target keeps only the vertices it moves, so a face of fifty targets that each move a small part of it stays small. The properties `jointCount`, `influenceCount` and `morphTargetCount` read what the mesh holds, `jointCount` being one more than the last joint that a vertex names.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local document = gltf.read('models/knight.glb')
+local primitive = document.meshes[1].primitives[1]
+local skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
+local skin = animation3d.skinFromGltf(document, document.skins[1], skeleton)
+local weights = animation3d.skinWeightsFromGltf(document, document.meshes[1], skin, {influences = 8})
+local targets = animation3d.morphTargetsFromGltf(document, document.meshes[1])
+local source = document:readAccessor(primitive.attributes.POSITION)
+local positions = {}
+for vertex = 1, #source / 3 do
+    positions[vertex] = m.vec3(source[vertex * 3 - 2], source[vertex * 3 - 1], source[vertex * 3])
+end
+local indices = document:readUnsigned(primitive.indices)
+for place = 1, #indices do
+    indices[place] = indices[place] + 1
+end
+local knight = graphics3d.newMesh({positions = positions, indices = indices, generateNormals = math.pi / 3, skinWeights = weights, morphTargets = targets})
+print(knight.jointCount, knight.influenceCount, knight.morphTargetCount)
+```
+
+A mesh made from lists takes its skin the same way, here two joints that share each vertex:
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local bar = graphics3d.newMesh({
+    positions = {m.vec3(0, 0, 0), m.vec3(0.2, 0, 0), m.vec3(0, 1, 0), m.vec3(0.2, 1, 0)},
+    indices = {1, 2, 3, 3, 2, 4},
+    joints = {{0, 1, 0, 0}, {0, 1, 0, 0}, {1, 0, 0, 0}, {1, 0, 0, 0}},
+    weights = {m.vec4(1, 0, 0, 0), m.vec4(1, 0, 0, 0), m.vec4(0.6, 0.4, 0, 0), m.vec4(0.6, 0.4, 0, 0)},
+})
+print(bar.jointCount) -- 2
+```
+
+A dynamic mesh takes no skin and no morph targets, since its updates would move its vertices away from them, and a device that samples no images of four floats draws none, which the mesh tells with a sentence when it is made. The shaders that bend and move meshes are the features `skinning` and `morphTargets` of [`graphics3d.features`](rendering.md#features-of-3d), so an app that lists its features lists them to draw such meshes.
 
 ## Meshes on the CPU
 
@@ -176,7 +224,7 @@ end
 
 ## From C++
 
-The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind.
+The mesh of the CPU is `haylen::graphics3d::MeshData3D` in `haylen/3d/graphics/MeshData3D.hpp`, a struct of arrays with `validate`, `removeDegenerateTriangles`, `generateNormals`, `generateTangents`, `recomputeBounds`, and `readVertices` and `readIndices` for bytes. `haylen::graphics3d::Mesh3D` of `haylen/3d/graphics/Mesh3D.hpp` takes it to the GPU with `Mesh3D::create` on the `graphics::Device` of the engine, and its accessors give the vertex buffers, their strides, the attributes with their offsets and formats and the index buffer, which renderers bind. The `joints` and `weights` of the data, or the `skinWeights` and `morphTargets` of `Mesh3D::Options`, pointers to the `animation3d::SkinWeights3D` and `animation3d::MorphTargets3D` that the mesh reads while it is made, give it a skin and morph targets, and `isSkinned`, `hasMorphTargets` and `getDeformation` tell what it holds.
 
 ```cpp
 #include "haylen/3d/graphics/Mesh3D.hpp"

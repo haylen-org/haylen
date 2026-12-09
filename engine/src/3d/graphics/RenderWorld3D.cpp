@@ -7,6 +7,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/3d/animation/Pose3D.hpp"
+#include "haylen/3d/animation/Skin3D.hpp"
+#include "haylen/math/Box.hpp"
+
 namespace haylen::graphics3d {
 
 MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
@@ -23,7 +27,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     meshes.push_back(options.mesh);
     materials.push_back(options.materials);
     transforms.push_back(options.transform);
-    bounds.push_back(placeBounds(options.mesh.getSphere(), options.transform));
+    bounds.emplace_back();
     tints.push_back(options.tint);
     layers.push_back(options.layers);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
@@ -33,9 +37,15 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     lodBiases.push_back(options.lodBias);
     lodLevels.push_back(0);
     batches.emplace_back();
-    changedEntryOfPlace.push_back(kUnchanged);
+    palettes.emplace_back();
+    morphWeights.emplace_back();
+    deformVersions.push_back(0);
+    changed.entryOfPlace.push_back(Places::kAbsent);
+    deformed.entryOfPlace.push_back(Places::kAbsent);
+    resetDeformation(place);
+    bounds[place] = placeBounds(getLocalBounds(place), options.transform);
     const auto [slot, generation] = instanceSlots.claim(place);
-    markChanged(place);
+    changed.add(place);
     return {.slot = slot, .generation = generation};
 }
 
@@ -47,11 +57,16 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     // The last instance moves into the place that the removed one leaves, so the arrays stay contiguous.
     const std::uint32_t place = instanceSlots.getPlace(instance.slot);
     const auto last = static_cast<std::uint32_t>(meshes.size() - 1);
-    unmarkChanged(place);
+    changed.remove(place);
+    deformed.remove(place);
     if (place != last) {
-        unmarkChanged(last);
+        changed.remove(last);
+        deformed.remove(last);
         moveInstance(last, place);
-        markChanged(place);
+        changed.add(place);
+        if (meshes[place].isSkinned() || meshes[place].hasMorphTargets()) {
+            deformed.add(place);
+        }
     }
 
     meshes.pop_back();
@@ -67,7 +82,11 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     lodBiases.pop_back();
     lodLevels.pop_back();
     batches.pop_back();
-    changedEntryOfPlace.pop_back();
+    palettes.pop_back();
+    morphWeights.pop_back();
+    deformVersions.pop_back();
+    changed.entryOfPlace.pop_back();
+    deformed.entryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
 
@@ -129,12 +148,13 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
     }
 
     meshes[place] = value;
+    resetDeformation(place);
     if (batches[place].batched) {
         placeBatch(place, std::move(batches[place].transforms), std::move(batches[place].tints));
         return;
     }
 
-    bounds[place] = placeBounds(value.getSphere(), transforms[place]);
+    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
 }
 
 void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D> value) {
@@ -146,7 +166,7 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
     const std::uint32_t place = placeOf(instance);
     tints[place] = value;
-    markChanged(place);
+    changed.add(place);
 }
 
 void RenderWorld3D::setLayers(MeshInstance3D instance, std::uint32_t value) {
@@ -171,6 +191,70 @@ void RenderWorld3D::setLodBias(MeshInstance3D instance, float value) {
     const std::uint32_t place = placeOf(instance);
     checkLodBias(value);
     lodBiases[place] = value;
+}
+
+void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const math::Mat4> value) {
+    const std::uint32_t place = placeSkinned(instance, value.size());
+    for (const math::Mat4& matrix : value) {
+        if (!isFinite(matrix)) {
+            throw std::invalid_argument("The matrices of the palette of a mesh instance must hold finite numbers.");
+        }
+    }
+
+    animation3d::Skin3D::writeRows(value.first(meshes[place].getDeformation().jointCount), palettes[place]);
+    placeDeformation(place);
+}
+
+void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const float> rows) {
+    if (rows.size() % animation3d::Skin3D::kRowFloats != 0) {
+        throw std::invalid_argument(std::format("The palette of a mesh instance takes {} floats for each joint, while {} were given.", animation3d::Skin3D::kRowFloats, rows.size()));
+    }
+
+    const std::uint32_t place = placeSkinned(instance, rows.size() / animation3d::Skin3D::kRowFloats);
+    if (!std::ranges::all_of(rows, [](float value) { return std::isfinite(value); })) {
+        throw std::invalid_argument("The palette of a mesh instance must hold finite numbers.");
+    }
+
+    std::ranges::copy(rows.first(palettes[place].size()), palettes[place].begin());
+    placeDeformation(place);
+}
+
+void RenderWorld3D::setPose(MeshInstance3D instance, const animation3d::Skin3D& skin, const animation3d::Pose3D& pose) {
+    const std::uint32_t place = placeSkinned(instance, skin.getJointCount());
+    if (poseMatrices.size() != skin.getJointCount()) {
+        poseMatrices.resize(skin.getJointCount());
+    }
+
+    skin.computePalette(pose, poseMatrices);
+    animation3d::Skin3D::writeRows(std::span<const math::Mat4>(poseMatrices).first(meshes[place].getDeformation().jointCount), palettes[place]);
+    placeDeformation(place);
+}
+
+void RenderWorld3D::setMorphWeights(MeshInstance3D instance, std::span<const float> value) {
+    const std::uint32_t place = placeOf(instance);
+    const std::uint32_t targets = meshes[place].getDeformation().morphTargetCount;
+    if (targets == 0) {
+        throw std::invalid_argument("The mesh of the instance has no morph targets, so it takes no morph weights.");
+    }
+
+    if (value.size() != targets) {
+        throw std::invalid_argument(std::format("The mesh of the instance takes one morph weight for each of its {} targets, while {} were given.", targets, value.size()));
+    }
+
+    if (!std::ranges::all_of(value, [](float weight) { return std::isfinite(weight); })) {
+        throw std::invalid_argument("The morph weights of a mesh instance must be finite numbers.");
+    }
+
+    std::ranges::copy(value, morphWeights[place].begin());
+    placeDeformation(place);
+}
+
+std::span<const float> RenderWorld3D::getPalette(MeshInstance3D instance) const {
+    return palettes[placeOf(instance)];
+}
+
+std::span<const float> RenderWorld3D::getMorphWeights(MeshInstance3D instance) const {
+    return morphWeights[placeOf(instance)];
 }
 
 math::Vec2 RenderWorld3D::getDrawDistance(MeshInstance3D instance) const {
@@ -352,8 +436,8 @@ void RenderWorld3D::clearBatch(MeshInstance3D instance) {
     batch.tints.clear();
     batch.batched = false;
     ++batch.revision;
-    bounds[place] = placeBounds(meshes[place].getSphere(), transforms[place]);
-    markChanged(place);
+    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    changed.add(place);
 }
 
 bool RenderWorld3D::isBatched(MeshInstance3D instance) const {
@@ -369,7 +453,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -453,12 +537,12 @@ const RenderWorld3D::OccluderOptions& RenderWorld3D::getOccluder(OccluderInstanc
 }
 
 void RenderWorld3D::clearChanged() noexcept {
-    for (const std::uint32_t place : changed) {
-        changedEntryOfPlace[place] = kUnchanged;
+    for (const std::uint32_t place : changed.list) {
+        changed.entryOfPlace[place] = Places::kAbsent;
         teleported[place] = 0;
     }
 
-    changed.clear();
+    changed.list.clear();
 }
 
 void RenderWorld3D::setTime(double value) {
@@ -523,30 +607,73 @@ RenderWorld3D::Occluder RenderWorld3D::placeOccluder(const OccluderOptions& valu
 void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value) {
     transforms[place] = value;
     bounds[place] = placeBounds(getLocalBounds(place), value);
-    markChanged(place);
+    changed.add(place);
 }
 
-void RenderWorld3D::markChanged(std::uint32_t place) {
-    if (changedEntryOfPlace[place] != kUnchanged) {
+// An instance that takes a mesh starts from the identity of every joint and no weight on any target, with a new version, and joins the deformed places while its mesh has a skin or morph targets. The arrays keep their room, so a mesh of as many joints and targets allocates nothing.
+void RenderWorld3D::resetDeformation(std::uint32_t place) {
+    const Mesh3D::Deformation& deformation = meshes[place].getDeformation();
+    std::vector<float>& palette = palettes[place];
+    palette.resize(static_cast<std::size_t>(deformation.jointCount) * animation3d::Skin3D::kRowFloats);
+    for (std::size_t joint = 0; joint < deformation.jointCount; ++joint) {
+        float* row = palette.data() + joint * animation3d::Skin3D::kRowFloats;
+        std::ranges::fill(std::span(row, animation3d::Skin3D::kRowFloats), 0.0F);
+        row[0] = 1.0F;
+        row[5] = 1.0F;
+        row[10] = 1.0F;
+    }
+
+    morphWeights[place].assign(deformation.morphTargetCount, 0.0F);
+    deformVersions[place] = ++lastDeformVersion;
+    if (deformation.jointCount > 0 || deformation.morphTargetCount > 0) {
+        deformed.add(place);
+    } else {
+        deformed.remove(place);
+    }
+}
+
+// A palette may hold more joints than the vertices of the mesh name, such as the palette of a whole skin for a mesh that only some of its joints move, and the mesh takes the joints it names.
+std::uint32_t RenderWorld3D::placeSkinned(MeshInstance3D instance, std::size_t joints) const {
+    const std::uint32_t place = placeOf(instance);
+    const std::uint32_t count = meshes[place].getDeformation().jointCount;
+    if (count == 0) {
+        throw std::invalid_argument("The mesh of the instance has no skin, so it takes no palette.");
+    }
+
+    if (joints < count) {
+        throw std::invalid_argument(std::format("The mesh of the instance takes a palette of at least {} matrices, one for each joint up to the last that its vertices name, while {} were given.", count, joints));
+    }
+
+    return place;
+}
+
+// A new palette or new weights take a version of their own, which the renderer reads to send them, and the bounds follow them.
+void RenderWorld3D::placeDeformation(std::uint32_t place) {
+    deformVersions[place] = ++lastDeformVersion;
+    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+}
+
+void RenderWorld3D::Places::add(std::uint32_t place) {
+    if (entryOfPlace[place] != kAbsent) {
         return;
     }
 
-    changedEntryOfPlace[place] = static_cast<std::uint32_t>(changed.size());
-    changed.push_back(place);
+    entryOfPlace[place] = static_cast<std::uint32_t>(list.size());
+    list.push_back(place);
 }
 
 // The last entry of the list takes the entry of the place, so the list keeps each place once.
-void RenderWorld3D::unmarkChanged(std::uint32_t place) noexcept {
-    const std::uint32_t entry = changedEntryOfPlace[place];
-    if (entry == kUnchanged) {
+void RenderWorld3D::Places::remove(std::uint32_t place) noexcept {
+    const std::uint32_t entry = entryOfPlace[place];
+    if (entry == kAbsent) {
         return;
     }
 
-    const std::uint32_t moved = changed.back();
-    changed[entry] = moved;
-    changedEntryOfPlace[moved] = entry;
-    changed.pop_back();
-    changedEntryOfPlace[place] = kUnchanged;
+    const std::uint32_t moved = list.back();
+    list[entry] = moved;
+    entryOfPlace[moved] = entry;
+    list.pop_back();
+    entryOfPlace[place] = kAbsent;
 }
 
 void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept {
@@ -563,6 +690,9 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     lodBiases[to] = lodBiases[from];
     lodLevels[to] = lodLevels[from];
     batches[to] = std::move(batches[from]);
+    palettes[to] = std::move(palettes[from]);
+    morphWeights[to] = std::move(morphWeights[from]);
+    deformVersions[to] = deformVersions[from];
     instanceSlots.move(from, to);
 }
 
@@ -588,8 +718,17 @@ math::Sphere RenderWorld3D::placeBounds(const math::Sphere& local, const math::M
     return {.center = center.getXyz(), .radius = local.radius * scale};
 }
 
+// The sphere of a batch takes the sphere of every copy of the mesh as it was made, so a palette or morph weights that move the sphere of the mesh grow it by how far they move that sphere, scaled by the longest axis of a copy, which holds the moved sphere of every copy without a pass over the copies.
 math::Sphere RenderWorld3D::getLocalBounds(std::uint32_t place) const noexcept {
-    return batches[place].batched ? batches[place].bounds : meshes[place].getSphere();
+    const math::Sphere mesh = getMeshSphere(place);
+    const Batch& batch = batches[place];
+    if (!batch.batched) {
+        return mesh;
+    }
+
+    const math::Sphere& made = meshes[place].getSphere();
+    const float shift = math::Vec3::distance(mesh.center, made.center) + std::max(mesh.radius - made.radius, 0.0F);
+    return {.center = batch.bounds.center, .radius = batch.bounds.radius + batch.scale * shift};
 }
 
 // The sphere of a batch centers on the box around the spheres of its copies and reaches the farthest of them, which culls the whole batch as one instance.
@@ -601,10 +740,12 @@ void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copi
     ++batch.revision;
 
     const math::Sphere& mesh = meshes[place].getSphere();
+    batch.scale = 0.0F;
     math::Vec3 lowest{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     math::Vec3 highest = -lowest;
     for (const math::Mat4& copy : batch.transforms) {
         const math::Sphere placed = placeBounds(mesh, copy);
+        batch.scale = std::max({batch.scale, copy.getColumn(0).getXyz().getLength(), copy.getColumn(1).getXyz().getLength(), copy.getColumn(2).getXyz().getLength()});
         lowest = math::Vec3::min(lowest, placed.center - math::Vec3{placed.radius, placed.radius, placed.radius});
         highest = math::Vec3::max(highest, placed.center + math::Vec3{placed.radius, placed.radius, placed.radius});
     }
@@ -621,8 +762,53 @@ void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copi
         batch.bounds = {.center = center, .radius = radius};
     }
 
-    bounds[place] = placeBounds(batch.bounds, transforms[place]);
-    markChanged(place);
+    bounds[place] = placeBounds(getLocalBounds(place), transforms[place]);
+    changed.add(place);
+}
+
+// The sphere of the mesh in the space of the mesh, or for a skinned mesh the smallest sphere around the box of the spheres of its joints carried by its palette, grown by the farthest that the morph weights of the instance move a vertex. A vertex in the pose is a blend of its places under each of its joints, so it stays inside the spheres of its joints.
+math::Sphere RenderWorld3D::getMeshSphere(std::uint32_t place) const noexcept {
+    const Mesh3D& mesh = meshes[place];
+    const std::span<const float> reaches = mesh.getMorphReaches();
+    const std::span<const float> weights = morphWeights[place];
+    float reach = 0.0F;
+    for (std::size_t target = 0; target < reaches.size(); ++target) {
+        reach += std::abs(weights[target]) * reaches[target];
+    }
+
+    if (!mesh.isSkinned()) {
+        return {.center = mesh.getSphere().center, .radius = mesh.getSphere().radius + reach};
+    }
+
+    const std::span<const float> rows = palettes[place];
+    constexpr float kFar = std::numeric_limits<float>::max();
+    math::Box box{{kFar, kFar, kFar}, {-kFar, -kFar, -kFar}};
+    for (const Mesh3D::JointBounds& joint : mesh.getJointBounds()) {
+        const math::Sphere carried = carrySphere(rows, joint, reach);
+        const math::Vec3 extent{carried.radius, carried.radius, carried.radius};
+        box.min = math::Vec3::min(box.min, carried.center - extent);
+        box.max = math::Vec3::max(box.max, carried.center + extent);
+    }
+
+    const math::Vec3 center = (box.min + box.max) * 0.5F;
+    float radius = 0.0F;
+    for (const Mesh3D::JointBounds& joint : mesh.getJointBounds()) {
+        const math::Sphere carried = carrySphere(rows, joint, reach);
+        radius = std::max(radius, math::Vec3::distance(center, carried.center) + carried.radius);
+    }
+
+    return {.center = center, .radius = radius};
+}
+
+// The rows of the matrix of the joint carry the center of its sphere, and its radius grows by the reach of the morph targets and the longest axis that the matrix scales.
+math::Sphere RenderWorld3D::carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept {
+    const float* row = rows.data() + static_cast<std::size_t>(joint.joint) * animation3d::Skin3D::kRowFloats;
+    const math::Vec3 point = joint.sphere.center;
+    const math::Vec3 center{row[0] * point.x + row[1] * point.y + row[2] * point.z + row[3], row[4] * point.x + row[5] * point.y + row[6] * point.z + row[7], row[8] * point.x + row[9] * point.y + row[10] * point.z + row[11]};
+    const float scaleX = math::Vec3{row[0], row[4], row[8]}.getLength();
+    const float scaleY = math::Vec3{row[1], row[5], row[9]}.getLength();
+    const float scaleZ = math::Vec3{row[2], row[6], row[10]}.getLength();
+    return {.center = center, .radius = (joint.sphere.radius + reach) * std::max({scaleX, scaleY, scaleZ})};
 }
 
 void RenderWorld3D::checkTransform(const math::Mat4& value) {

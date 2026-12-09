@@ -45,8 +45,10 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `alphaMask` | Surfaces that draw only where their alpha reaches the cutoff, and hashed alpha. |
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
+| `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
 | `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
 | `shadows` | The shadows of lights. |
+| `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
 | `transmission` | Surfaces that let the light behind them through. |
 | `vertexColors` | The colors of the vertices of meshes. |
 | `weightedTransparency` | Weighted blended transparency. |

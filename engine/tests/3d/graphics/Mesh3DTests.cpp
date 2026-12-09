@@ -1,14 +1,18 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -17,7 +21,7 @@
 
 namespace haylen::graphics3d {
 
-// Takes meshes to the null GPU device: the layouts of their vertex buffers, the size of their indices, their bounds and draw ranges, and the updates of dynamic meshes.
+// Takes meshes to the null GPU device: the layouts of their vertex buffers, the size of their indices, their bounds and draw ranges, the updates of dynamic meshes, and the skins and morph targets of their deformation images.
 class Mesh3DTest : public ::testing::Test {
   protected:
     // A triangle with positions, normals, texture coordinates and colors.
@@ -144,6 +148,87 @@ TEST_F(Mesh3DTest, MeshThatIsNotPickableRefusesRays) {
 
     EXPECT_FALSE(plain.isPickable());
     EXPECT_THROW(static_cast<void>(plain.raycast(math::Ray3D{{0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}})), std::logic_error);
+}
+
+// The joints and weights of the data become a skin of 4 influences whose weights add up to one, its morph targets keep the vertices they move, and both reach a deformation image with the spheres of the joints and the reach of each target.
+TEST_F(Mesh3DTest, PacksTheSkinAndTheMorphTargetsOfItsDataIntoADeformationImage) {
+    MeshData3D data = triangle();
+    data.joints = {{0, 1, 0, 0}, {1, 0, 0, 0}, {2, 0, 0, 0}};
+    data.weights = {{2.0F, 2.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F, 0.0F}, {3.0F, 0.0F, 0.0F, 0.0F}};
+    data.morphTargets = {{.name = "lift", .positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, 3.0F, 4.0F}}}};
+    const Mesh3D mesh = Mesh3D::create(device, data);
+    EXPECT_TRUE(mesh.isSkinned());
+    EXPECT_TRUE(mesh.hasMorphTargets());
+    EXPECT_TRUE(mesh.getDeformationImage().isValid());
+
+    // The header takes the first texel, each vertex takes two texels of skin, then one texel of range, and the one vertex that the target moves takes one entry.
+    const Mesh3D::Deformation& deformation = mesh.getDeformation();
+    EXPECT_EQ(deformation.jointCount, 3U);
+    EXPECT_EQ(deformation.influenceCount, 4U);
+    EXPECT_EQ(deformation.morphTargetCount, 1U);
+    EXPECT_EQ(deformation.rangesTexel, 7);
+    EXPECT_EQ(deformation.entriesTexel, 10);
+    EXPECT_EQ(deformation.entryTexels, 1);
+    EXPECT_FALSE(deformation.morphsNormals);
+    EXPECT_FALSE(deformation.morphsTangents);
+    ASSERT_EQ(mesh.getMorphReaches().size(), 1U);
+    EXPECT_FLOAT_EQ(mesh.getMorphReaches()[0], 5.0F);
+
+    // Joint 1 moves the first two vertices, so its sphere lies between them, while a place of weight 0 moves nothing.
+    const std::span<const Mesh3D::JointBounds> joints = mesh.getJointBounds();
+    ASSERT_EQ(joints.size(), 3U);
+    EXPECT_EQ(joints[1].joint, 1U);
+    EXPECT_FLOAT_EQ(joints[1].sphere.center.x, 0.5F);
+    EXPECT_FLOAT_EQ(joints[1].sphere.radius, 0.5F);
+    EXPECT_FLOAT_EQ(joints[0].sphere.radius, 0.0F);
+    EXPECT_FLOAT_EQ(joints[2].sphere.center.y, 2.0F);
+
+    const Mesh3D plain = Mesh3D::create(device, triangle());
+    EXPECT_FALSE(plain.isSkinned());
+    EXPECT_FALSE(plain.hasMorphTargets());
+    EXPECT_FALSE(plain.getDeformationImage().isValid());
+}
+
+// Skin weights of 8 influences and sparse morph targets that move normals come through the options for data without joints and targets of its own.
+TEST_F(Mesh3DTest, TakesSkinWeightsOfEightInfluencesAndMorphTargetsFromItsOptions) {
+    std::vector<std::uint16_t> joints(24, 0);
+    std::vector<float> weights(24, 0.0F);
+    for (std::size_t vertex = 0; vertex < 3; ++vertex) {
+        for (std::size_t place = 0; place < 8; ++place) {
+            joints[vertex * 8 + place] = static_cast<std::uint16_t>(place);
+            weights[vertex * 8 + place] = 0.125F;
+        }
+    }
+
+    const animation3d::SkinWeights3D skin(8, joints, weights, 40);
+    const animation3d::MorphTargets3D morphs(3, {{.name = "a", .vertices = {1}, .positions = {{1.0F, 0.0F, 0.0F}}, .normals = {{0.0F, 1.0F, 0.0F}}}, {.name = "b", .vertices = {1, 2}, .positions = {{0.0F, 2.0F, 0.0F}, {0.0F, 0.0F, 1.0F}}}});
+    const Mesh3D mesh = Mesh3D::create(device, triangle(), {.skinWeights = &skin, .morphTargets = &morphs});
+    const Mesh3D::Deformation& deformation = mesh.getDeformation();
+    EXPECT_EQ(deformation.jointCount, 40U);
+    EXPECT_EQ(deformation.influenceCount, 8U);
+    EXPECT_EQ(deformation.morphTargetCount, 2U);
+    EXPECT_EQ(deformation.rangesTexel, 13);
+    EXPECT_EQ(deformation.entriesTexel, 16);
+    EXPECT_EQ(deformation.entryTexels, 2);
+    EXPECT_TRUE(deformation.morphsNormals);
+    EXPECT_FALSE(deformation.morphsTangents);
+    EXPECT_EQ(mesh.getJointBounds().size(), 8U);
+    ASSERT_EQ(mesh.getMorphReaches().size(), 2U);
+    EXPECT_FLOAT_EQ(mesh.getMorphReaches()[1], 2.0F);
+}
+
+TEST_F(Mesh3DTest, RefusesASkinOrMorphTargetsItCannotDeform) {
+    MeshData3D skinned = triangle();
+    skinned.joints = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
+    skinned.weights = {{1.0F, 0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F, 0.0F}};
+    const animation3d::SkinWeights3D skin(4, std::vector<std::uint16_t>(12, 0), {1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F}, 1);
+    const animation3d::MorphTargets3D morphs(4, {{.name = "a", .vertices = {3}, .positions = {{1.0F, 0.0F, 0.0F}}}});
+    EXPECT_THROW((void)Mesh3D::create(device, skinned, {.skinWeights = &skin}), std::invalid_argument);
+    EXPECT_THROW((void)Mesh3D::create(device, triangle(), {.morphTargets = &morphs}), std::invalid_argument);
+    EXPECT_THROW((void)Mesh3D::create(device, skinned, {.dynamic = true}), std::invalid_argument);
+
+    skinned.weights[1] = {};
+    EXPECT_THROW((void)Mesh3D::create(device, skinned), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

@@ -26,6 +26,8 @@
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
@@ -35,6 +37,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/MeshTools3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -70,7 +73,7 @@
 
 namespace haylen::gpu {
 
-// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, surfaces lit by directional, point and spot lights, the textures of lit materials, and the shadows of the sun and of spot lights.
+// Draws render worlds with the 3D renderer of a real engine on the device of each graphics API, through a capture into a render target, and reads its pixels back: depth, indices of 16 and 32 bits, blending, the light of the clear color through the output of a view, 2D drawn over 3D, surfaces lit by directional, point and spot lights, the textures of lit materials, the shadows of the sun and of spot lights, and the meshes that skins and morph targets deform on the GPU as the CPU poses them.
 class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
   protected:
     static constexpr int kSize = 64;
@@ -359,6 +362,67 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         }
 
         return edge;
+    }
+
+    // A bar 0.78 meters wide and 2.2 meters tall, upright in the middle of the view, of five rows of vertices whose weights move from joint 0 at its foot to the joint of its top, with a morph target that pushes its upper rows to the right and leaves its foot alone.
+    [[nodiscard]] static graphics3d::MeshData3D makeBar(std::uint16_t top) {
+        graphics3d::MeshData3D data;
+        graphics3d::MeshData3D::MorphTarget push{.name = "push"};
+        for (int row = 0; row < 5; ++row) {
+            const float share = static_cast<float>(row) / 4.0F;
+            const float y = -1.13F + static_cast<float>(row) * 0.55F;
+            for (const float x : {-0.37F, 0.41F}) {
+                data.positions.push_back({x, y, 0.0F});
+                data.joints.push_back({0, top, 0, 0});
+                data.weights.push_back({1.0F - share, share, 0.0F, 0.0F});
+                push.positions.push_back({share * share * 0.3F, 0.0F, 0.0F});
+            }
+        }
+
+        for (std::uint32_t row = 0; row < 4; ++row) {
+            const std::uint32_t first = row * 2;
+            data.indices.insert(data.indices.end(), {first, first + 1, first + 3, first, first + 3, first + 2});
+        }
+
+        data.morphTargets.push_back(std::move(push));
+        return data;
+    }
+
+    [[nodiscard]] static graphics3d::Material3D makeWhite() {
+        return graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    }
+
+    // Draws a world of the one mesh alone, which the function may pose on its instance, and reads it back.
+    [[nodiscard]] graphics::Image readMesh(const graphics3d::Mesh3D& mesh, const std::function<void(graphics3d::MeshInstance3D)>& pose = {}) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::MeshInstance3D instance = world->add({.mesh = mesh, .materials = {makeWhite()}});
+        if (pose) {
+            pose(instance);
+        }
+
+        return readScene();
+    }
+
+    static void expectSameImage(const graphics::Image& actual, const graphics::Image& expected) {
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                expectColor(actual, x, y, expected.getPixel(x, y));
+            }
+        }
+    }
+
+    // The pixels whose green differs by more than half, which tells that a pose moved a shape.
+    [[nodiscard]] static int countDifferences(const graphics::Image& first, const graphics::Image& second) {
+        int count = 0;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                if (std::abs(first.getPixel(x, y).g - second.getPixel(x, y).g) > 0.5F) {
+                    ++count;
+                }
+            }
+        }
+
+        return count;
     }
 
     std::vector<core::Connection> methods;
@@ -2732,6 +2796,110 @@ TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
     EXPECT_FLOAT_EQ(touching->getVisibility(), 1.0F);
     EXPECT_FLOAT_EQ(aside->getVisibility(), 0.0F);
     EXPECT_FLOAT_EQ(behind->getVisibility(), 0.0F);
+}
+
+// A mesh that a skin of two joints bends and a morph target pushes draws on the GPU as the CPU poses it, and so does a mesh whose top follows the last joint of a palette of 300 joints, whose other joints would throw it out of the view.
+TEST_P(GpuRenderer3DTest, BendsAndMorphsAMeshOnTheGpuAsTheCpuPosesIt) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const math::Mat4 foot = math::Mat4::compose({0.05F, -0.1F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+    const math::Mat4 bend = math::Mat4::compose({0.6F, -0.2F, 0.0F}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, 0.35F), {1.0F, 1.0F, 1.0F});
+    const std::array weights{0.8F};
+    for (const std::uint16_t top : {std::uint16_t{1}, std::uint16_t{299}}) {
+        SCOPED_TRACE(std::format("A palette of {} joints.", top + 1));
+        std::vector<math::Mat4> palette(top + 1U, math::Mat4::compose({5.0F, 5.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+        palette.front() = foot;
+        palette.back() = bend;
+        const graphics3d::MeshData3D bar = makeBar(top);
+        const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(graphics, bar);
+        EXPECT_EQ(mesh.getDeformation().jointCount, top + 1U);
+
+        // clang-format off
+        const graphics::Image deformed = readMesh(mesh, [this, &palette, &weights](graphics3d::MeshInstance3D instance) {
+            world->setPalette(instance, palette);
+            world->setMorphWeights(instance, weights);
+        });
+        // clang-format on
+        const graphics::Image posed = readMesh(graphics3d::Mesh3D::create(graphics, graphics3d::MeshTools3D::pose(bar, weights, palette)));
+        const graphics::Image rest = readMesh(mesh);
+        expectSameImage(deformed, posed);
+        EXPECT_GT(countDifferences(posed, rest), 20);
+    }
+}
+
+// A skin of 8 influences, whose weights spread each vertex over eight joints, draws on the GPU where the blend of the eight matrices of the palette puts each vertex.
+TEST_P(GpuRenderer3DTest, BlendsEightInfluencesOfASkinOnTheGpu) {
+    graphics3d::MeshData3D bar = makeBar(1);
+    bar.joints.clear();
+    bar.weights.clear();
+    bar.morphTargets.clear();
+    std::vector<std::uint16_t> joints;
+    std::vector<float> shares;
+    std::array<math::Mat4, 8> palette{};
+    for (std::uint16_t joint = 0; joint < 8; ++joint) {
+        const float step = static_cast<float>(joint);
+        palette[joint] = math::Mat4::compose({step * 0.1F - 0.35F, step * 0.05F, 0.0F}, math::Quat::fromAxisAngle({0.0F, 0.0F, 1.0F}, step * 0.05F), {1.0F, 1.0F, 1.0F});
+    }
+
+    // The shares of a vertex are 1 to 8 thirty-sixths, which add up to one, in an order that turns from vertex to vertex.
+    for (std::size_t vertex = 0; vertex < bar.positions.size(); ++vertex) {
+        for (std::uint16_t joint = 0; joint < 8; ++joint) {
+            joints.push_back(joint);
+            shares.push_back(static_cast<float>(1 + (vertex + joint) % 8) / 36.0F);
+        }
+    }
+
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const animation3d::SkinWeights3D skin(8, joints, shares, 8);
+    graphics3d::MeshData3D reference = bar;
+    animation3d::Skinning3D::applyLinear(skin, palette, {.positions = bar.positions, .skinnedPositions = reference.positions});
+    const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(graphics, bar, {.skinWeights = &skin});
+    EXPECT_EQ(mesh.getDeformation().influenceCount, 8U);
+    const graphics::Image deformed = readMesh(mesh, [this, &palette](graphics3d::MeshInstance3D instance) { world->setPalette(instance, palette); });
+    const graphics::Image posed = readMesh(graphics3d::Mesh3D::create(graphics, reference));
+    expectSameImage(deformed, posed);
+    EXPECT_GT(countDifferences(posed, readMesh(graphics3d::Mesh3D::create(graphics, bar))), 20);
+}
+
+// A bar that its palette moves a tenth of a meter in each frame leaves no trail under temporal antialiasing, since its motion comes from the palette of the frame before.
+TEST_P(GpuRenderer3DTest, LeavesNoTrailBehindAMeshThatItsPaletteMovesUnderTemporalAntialiasing) {
+    graphics3d::MeshData3D bar = makeBar(1);
+    bar.joints.assign(bar.positions.size(), {0, 0, 0, 0});
+    bar.weights.assign(bar.positions.size(), {1.0F, 0.0F, 0.0F, 0.0F});
+    bar.morphTargets.clear();
+    const graphics3d::MeshInstance3D figure = world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), bar), .materials = {makeWhite()}});
+    camera.samples = 1;
+    camera.antialiasing = "temporal";
+
+    float place = -2.0F;
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &place, figure](core::Engine& engine) {
+        place += 0.1F;
+        const std::array palette{math::Mat4::compose({place, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+        world->setPalette(figure, palette);
+        engine.getFrameComposer().beginCapture(target);
+        engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(kSettleFrames);
+
+    std::optional<graphics::Image> image;
+    const core::LifetimeSource reading;
+    // clang-format off
+    fixture->engine().getGraphics().readTarget(target, [&image](std::optional<graphics::Image> read, const std::string&) {
+        image = std::move(read);
+    }, reading.getLifetime());
+    // clang-format on
+    ASSERT_TRUE(fixture->frameUntil([&image] { return image.has_value(); }));
+
+    // The bar moved on while the read waited, so the points it checks hold for the few frames before the place it holds now.
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 behind = camera.project({place - 1.5F, 0.0F, 0.0F}, destination);
+    const math::Vec3 start = camera.project({-1.5F, 0.0F, 0.0F}, destination);
+    expectColor(*image, static_cast<int>(behind.x), kSize / 2, math::Color::black());
+    expectColor(*image, static_cast<int>(start.x), kSize / 2, math::Color::black());
+    const math::Vec3 inside = camera.project({place - 0.1F, 0.0F, 0.0F}, destination);
+    expectColor(*image, static_cast<int>(inside.x), kSize / 2, math::Color::white());
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

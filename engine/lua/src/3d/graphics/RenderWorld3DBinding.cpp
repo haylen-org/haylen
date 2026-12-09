@@ -2,11 +2,18 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <cstdint>
+#include <format>
+#include <memory>
 #include <span>
+#include <stdexcept>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
+#include "3d/animation/Skeleton3DBinding.hpp"
+#include "3d/animation/Skin3DBinding.hpp"
 #include "3d/graphics/Material3DBinding.hpp"
 #include "3d/graphics/Mesh3DBinding.hpp"
 #include "core/FloatBufferBinding.hpp"
@@ -371,6 +378,79 @@ template <auto Setter, typename Value> int RenderWorld3DBinding::setProperty(lua
     return 0;
 }
 
+std::span<float> RenderWorld3DBinding::takeFloats(std::span<float> values, std::size_t count, std::string_view what) {
+    if (values.size() < count) {
+        throw std::invalid_argument(std::format("The {} of the mesh instance take {} values, while the buffer holds {} from its first one.", what, count, values.size()));
+    }
+
+    return values.first(count);
+}
+
+// Bends an instance by the rows of a palette with `instance:setPalette(buffer[, first])`, 12 floats for each joint of the skin of its mesh from the position `first`, as `PoseBatch3D:readPalettes` writes them.
+int RenderWorld3DBinding::setPalette(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const std::span<float> values = lua::core::FloatBufferBinding::readRange(L, 2);
+    RenderWorld3D& world = pushWorldOf(L, 1);
+    world.setPalette(instance, std::span<const float>(takeFloats(values, world.getPalette(instance).size(), "rows of the palette")));
+    return 0;
+}
+
+// Writes the rows of the palette of an instance into a float buffer from the position `first` with `instance:readPalette(buffer[, first])`.
+int RenderWorld3DBinding::readPalette(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const std::span<float> values = lua::core::FloatBufferBinding::readRange(L, 2);
+    const RenderWorld3D& world = pushWorldOf(L, 1);
+    const std::span<const float> palette = world.getPalette(instance);
+    std::ranges::copy(palette, takeFloats(values, palette.size(), "rows of the palette").begin());
+    return 0;
+}
+
+// Bends an instance by the palette of a pose of a skin with `instance:setPose(skin, pose)`.
+int RenderWorld3DBinding::setPose(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const std::shared_ptr<const haylen::animation3d::Skin3D> skin = lua::animation3d::Skin3DBinding::checkSkin(L, 2);
+    const lua::animation3d::ScriptedPose3D& pose = lua::animation3d::Skeleton3DBinding::checkPose(L, 3);
+    pushWorldOf(L, 1).setPose(instance, *skin, pose.pose);
+    return 0;
+}
+
+int RenderWorld3DBinding::getMorphWeights(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const std::span<const float> values = pushWorldOf(L, 1).getMorphWeights(instance);
+    lua_createtable(L, static_cast<int>(values.size()), 0);
+    for (std::size_t target = 0; target < values.size(); ++target) {
+        lua_pushnumber(L, values[target]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(target + 1));
+    }
+
+    return 1;
+}
+
+int RenderWorld3DBinding::setMorphWeightList(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, 3));
+    weights.clear();
+    for (lua_Integer target = 1; target <= count; ++target) {
+        lua_rawgeti(L, 3, target);
+        lua::Table::requireItemType(L, "morphWeights", target, LUA_TNUMBER);
+        weights.push_back(static_cast<float>(lua_tonumber(L, -1)));
+        lua_pop(L, 1);
+    }
+
+    pushWorldOf(L, 1).setMorphWeights(instance, weights);
+    return 0;
+}
+
+// Moves an instance by the weights of its morph targets with `instance:setMorphWeights(buffer[, first])`, one float for each target from the position `first`.
+int RenderWorld3DBinding::setMorphWeights(lua_State* L) {
+    const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
+    const std::span<float> values = lua::core::FloatBufferBinding::readRange(L, 2);
+    RenderWorld3D& world = pushWorldOf(L, 1);
+    world.setMorphWeights(instance, std::span<const float>(takeFloats(values, world.getMorphWeights(instance).size(), "morph weights")));
+    return 0;
+}
+
 int RenderWorld3DBinding::getMaterials(lua_State* L) {
     const MeshInstance3D instance = lua::Userdata::check<MeshInstance3D>(L, 1);
     const RenderWorld3D& world = pushWorldOf(L, 1);
@@ -452,7 +532,7 @@ template <auto Field> int RenderWorld3DBinding::setOccluderField(lua_State* L) {
 
 void RenderWorld3DBinding::install(lua_State* L) {
     lua::ClassBuilder<RenderWorld3D>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("teleport", &lua::Binding::native<&teleport>).function("raycast", &lua::Binding::native<&raycast>).function("contains", &lua::Binding::native<&contains<MeshInstance3D, &RenderWorld3D::contains>>).function("setTransforms", &lua::Binding::native<&setTransforms>).function("setBatch", &lua::Binding::native<&setBatch>).function("clearBatch", &lua::Binding::native<&clearBatch>).function("addLight", &lua::Binding::native<&addLight>).function("removeLight", &lua::Binding::native<&removeLight>).function("containsLight", &lua::Binding::native<&contains<LightInstance3D, &RenderWorld3D::containsLight>>).function("addOccluder", &lua::Binding::native<&addOccluder>).function("removeOccluder", &lua::Binding::native<&removeOccluder>).function("containsOccluder", &lua::Binding::native<&contains<OccluderInstance3D, &RenderWorld3D::containsOccluder>>).property("size", &getSize).property("lightCount", &getLightCount).property("occluderCount", &getOccluderCount).property("time", &lua::Binding::native<&getTime>, &lua::Binding::native<&setTime>).property("timeScale", &lua::Binding::native<&getTimeScale>, &lua::Binding::native<&setTimeScale>).meta("__eq", &lua::Userdata::equal<RenderWorld3D>).install();
-    lua::ClassBuilder<MeshInstance3D>(L).property("mesh", &lua::Binding::native<&getProperty<&RenderWorld3D::getMesh>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setMesh, haylen::graphics3d::Mesh3D>>).property("materials", &lua::Binding::native<&getMaterials>, &lua::Binding::native<&setMaterials>).property("transform", &lua::Binding::native<&getProperty<&RenderWorld3D::getTransform>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTransform, haylen::math::Mat4>>).property("tint", &lua::Binding::native<&getProperty<&RenderWorld3D::getTint>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTint, haylen::math::Color>>).property("layers", &lua::Binding::native<&getProperty<&RenderWorld3D::getLayers>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLayers, std::uint32_t>>).property("castsShadows", &lua::Binding::native<&getProperty<&RenderWorld3D::isCastingShadows>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setCastsShadows, bool>>).property("visible", &lua::Binding::native<&getProperty<&RenderWorld3D::isVisible>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setVisible, bool>>).property("bounds", &lua::Binding::native<&getProperty<&RenderWorld3D::getBounds>>).property("minDistance", &lua::Binding::native<&getMinDistance>, &lua::Binding::native<&setMinDistance>).property("maxDistance", &lua::Binding::native<&getMaxDistance>, &lua::Binding::native<&setMaxDistance>).property("lodBias", &lua::Binding::native<&getProperty<&RenderWorld3D::getLodBias>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLodBias, float>>).property("lodLevel", &lua::Binding::native<&getProperty<&RenderWorld3D::getLodLevel>>).property("batched", &lua::Binding::native<&getBatched>).property("batchSize", &lua::Binding::native<&getBatchSize>).property("valid", &lua::Binding::native<&getValid<MeshInstance3D, &RenderWorld3D::contains>>).meta("__eq", &equal<MeshInstance3D>).install();
+    lua::ClassBuilder<MeshInstance3D>(L).property("mesh", &lua::Binding::native<&getProperty<&RenderWorld3D::getMesh>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setMesh, haylen::graphics3d::Mesh3D>>).property("materials", &lua::Binding::native<&getMaterials>, &lua::Binding::native<&setMaterials>).property("transform", &lua::Binding::native<&getProperty<&RenderWorld3D::getTransform>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTransform, haylen::math::Mat4>>).property("tint", &lua::Binding::native<&getProperty<&RenderWorld3D::getTint>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setTint, haylen::math::Color>>).property("layers", &lua::Binding::native<&getProperty<&RenderWorld3D::getLayers>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLayers, std::uint32_t>>).property("castsShadows", &lua::Binding::native<&getProperty<&RenderWorld3D::isCastingShadows>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setCastsShadows, bool>>).property("visible", &lua::Binding::native<&getProperty<&RenderWorld3D::isVisible>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setVisible, bool>>).property("bounds", &lua::Binding::native<&getProperty<&RenderWorld3D::getBounds>>).property("minDistance", &lua::Binding::native<&getMinDistance>, &lua::Binding::native<&setMinDistance>).property("maxDistance", &lua::Binding::native<&getMaxDistance>, &lua::Binding::native<&setMaxDistance>).property("lodBias", &lua::Binding::native<&getProperty<&RenderWorld3D::getLodBias>>, &lua::Binding::native<&setProperty<&RenderWorld3D::setLodBias, float>>).property("lodLevel", &lua::Binding::native<&getProperty<&RenderWorld3D::getLodLevel>>).property("batched", &lua::Binding::native<&getBatched>).property("batchSize", &lua::Binding::native<&getBatchSize>).property("valid", &lua::Binding::native<&getValid<MeshInstance3D, &RenderWorld3D::contains>>).property("morphWeights", &lua::Binding::native<&getMorphWeights>, &lua::Binding::native<&setMorphWeightList>).function("setPalette", &lua::Binding::native<&setPalette>).function("readPalette", &lua::Binding::native<&readPalette>).function("setPose", &lua::Binding::native<&setPose>).function("setMorphWeights", &lua::Binding::native<&setMorphWeights>).meta("__eq", &equal<MeshInstance3D>).install();
     lua::ClassBuilder<LightInstance3D>(L).property("type", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::type>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::type>>).property("color", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::color>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::color>>).property("groundColor", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::groundColor>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::groundColor>>).property("intensity", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::intensity>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::intensity>>).property("position", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::position>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::position>>).property("direction", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::direction>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::direction>>).property("range", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::range>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::range>>).property("innerConeAngle", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::innerConeAngle>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::innerConeAngle>>).property("outerConeAngle", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::outerConeAngle>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::outerConeAngle>>).property("castsShadows", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::castsShadows>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::castsShadows>>).property("shadowCascades", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::shadowCascades>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::shadowCascades>>).property("shadowDistance", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::shadowDistance>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::shadowDistance>>).property("shadowBias", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::shadowBias>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::shadowBias>>).property("shadowNormalBias", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::shadowNormalBias>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::shadowNormalBias>>).property("contactShadows", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::contactShadows>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::contactShadows>>).property("lensFlare", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::lensFlare>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::lensFlare>>).property("lightShafts", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::lightShafts>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::lightShafts>>).property("size", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::size>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::size>>).property("widthAxis", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::widthAxis>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::widthAxis>>).property("visible", &lua::Binding::native<&getLightField<&RenderWorld3D::LightOptions::visible>>, &lua::Binding::native<&setLightField<&RenderWorld3D::LightOptions::visible>>).property("valid", &lua::Binding::native<&getValid<LightInstance3D, &RenderWorld3D::containsLight>>).meta("__eq", &equal<LightInstance3D>).install();
     lua::ClassBuilder<OccluderInstance3D>(L).property("transform", &lua::Binding::native<&getOccluderField<&RenderWorld3D::OccluderOptions::transform>>, &lua::Binding::native<&setOccluderField<&RenderWorld3D::OccluderOptions::transform>>).property("size", &lua::Binding::native<&getOccluderField<&RenderWorld3D::OccluderOptions::size>>, &lua::Binding::native<&setOccluderField<&RenderWorld3D::OccluderOptions::size>>).property("layers", &lua::Binding::native<&getOccluderField<&RenderWorld3D::OccluderOptions::layers>>, &lua::Binding::native<&setOccluderField<&RenderWorld3D::OccluderOptions::layers>>).property("valid", &lua::Binding::native<&getValid<OccluderInstance3D, &RenderWorld3D::containsOccluder>>).meta("__eq", &equal<OccluderInstance3D>).install();
 }

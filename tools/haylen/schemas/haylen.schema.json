@@ -177,7 +177,7 @@
                 "features": {
                     "type": "array",
                     "uniqueItems": true,
-                    "items": {"enum": ["alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"]}
+                    "items": {"enum": ["alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "screenEffects", "shadows", "skinning", "transmission", "vertexColors", "weightedTransparency"]}
                 }
             }
         },

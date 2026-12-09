@@ -610,6 +610,9 @@ A mesh on the GPU. Its properties read, and `drawRange` also writes:
 | `lods` | list of tables | Its levels of detail after the first, with `screenSize` and `submeshes`. |
 | `box` | `Box` | The box around its vertices. |
 | `sphere` | `Sphere` | The sphere around its vertices. |
+| `jointCount` | integer | The joints of its skin, one more than the last joint that a vertex names, or `0` without a skin. |
+| `influenceCount` | integer | The joints that bend each vertex, `4` or `8`, or `0` without a skin. |
+| `morphTargetCount` | integer | The count of its morph targets. |
 | `drawRange` | table or `nil` | The indices it draws of every submesh, `firstIndex`, counted from 1, and `indexCount`, or `nil` for all of them. A range past the indices or of triangles that are not whole raises `The draw range of a mesh must take whole triangles within its <count> indices.` |
 
 ```lua
@@ -622,7 +625,7 @@ strip.drawRange = {firstIndex = 1, indexCount = 3}
 
 ### graphics3d.newMesh(options)
 
-Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `layout`, `indexType`, `label` and `drawRange`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
+Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a [`MeshData3D`](#meshdata3d) followed by an optional table of the keys `dynamic`, `pickable`, `layout`, `indexType`, `label`, `drawRange`, `skinWeights` and `morphTargets`, such as `graphics3d.newMesh(graphics3d.primitives.sphere(), {pickable = true})`. An unknown key raises `Unknown option "<key>".`
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -632,6 +635,8 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `uv0` | list of `Vec2` or bytes | none | The first texture coordinates. |
 | `uv1` | list of `Vec2` or bytes | none | The second texture coordinates. |
 | `colors` | list of `Color` or bytes | none | The linear colors of the vertices, four 32-bit floats each in bytes. |
+| `joints` | list of lists | none | The four joints of the skin that bend each vertex, whole numbers from 0 to 65535 counted from 0 as model files count them, which `weights` must come with. |
+| `weights` | list of `Vec4` | none | The weights of the four joints of each vertex, which the mesh scales to add up to one. |
 | `vertices` | table | none | Interleaved bytes of vertices: `data`, the bytes, `stride`, the bytes from one vertex to the next, and `attributes`, the offset in bytes of each attribute in a vertex by its name, `position`, `normal`, `tangent`, `uv0`, `uv1` or `color`. |
 | `indices` | list of integers or bytes | none | The three vertices of each triangle. A list counts the vertices from 1, and bytes count them from 0 in integers of the size of `indexType`, 32 bits when it is not set. Without indices the triangles take the vertices three by three. |
 | `indexType` | string | by the vertex count | `'uint16'` or `'uint32'`, the size of the indices on the GPU and of bytes of indices. Without it, the GPU takes 16 bits for up to 65536 vertices and 32 bits for more. |
@@ -645,8 +650,23 @@ Returns a new [`Mesh3D`](#mesh3d) on the GPU from the table `options`, or from a
 | `layout` | string | `'interleaved'` | `'interleaved'` or `'separatePositions'`, how the vertex buffers hold the attributes. |
 | `drawRange` | table | none | The indices that the mesh draws, as `mesh.drawRange` takes them. |
 | `label` | string | none | The name of the buffers in the tools that capture frames of the GPU. |
+| `skinWeights` | [`SkinWeights3D`](animation3d.md#skinweights3d) | none | The skin of a mesh without `joints` and `weights`, of 4 or 8 influences for each vertex, such as the skin of a glTF file. |
+| `morphTargets` | [`MorphTargets3D`](animation3d.md#morphtargets3d) | none | The morph targets of a mesh whose data holds none, such as the targets of a glTF file. |
 
 A mesh that a check refuses raises the sentence that names the mistake, such as `A mesh needs the positions of its vertices.`, `The index at place 7 of a mesh names a vertex past the last of its 4 vertices.` or `A mesh draws triangles, so it takes its indices three by three, but it has 5.`, and the other sentences of the [checks of a mesh](../3d/meshes.md#the-checks-of-a-mesh). A list of indices with a 0 raises `A list of the indices of a mesh counts its vertices from 1.`
+
+A mesh with a skin or morph targets, as the [meshes guide](../3d/meshes.md#skinned-and-morphed-meshes) explains, raises these sentences for what it cannot take:
+
+- `The joints of vertex <vertex> of a mesh are four whole numbers from 0 to 65535, the joints of its skin counted from 0.`
+- `The weights of vertex <vertex> of the mesh add up to 0, so its joints move it nowhere. Give every vertex of a mesh with joints weights that add up to more than 0.`
+- `The data of the mesh holds joints and weights of its own, so its options take no skin weights.`
+- `The data of the mesh holds morph targets of its own, so its options take no morph targets.`
+- `The skin weights hold <count> vertices, while the mesh has <count>.`
+- `The morph targets move a mesh of <count> vertices, while the mesh has <count>.`
+- `The option "<key>" must be skin weights of "haylen.animation3d".`, and the same with morph targets.
+- `A dynamic mesh takes no skin and no morph targets, since its updates would move its vertices away from them. Make the mesh without the option "dynamic".`
+- `This device samples no images of four floats, which hold the skin and the morph targets of a mesh, so it draws no skinned or morphed meshes of 3D.`
+- `The skin and the morph targets of the mesh take <rows> rows of 1024 texels, past the <rows> rows of the images of this device. Split the mesh into smaller meshes.`
 
 ```lua
 local m = require('haylen.math')
@@ -738,7 +758,7 @@ A mesh on the CPU: the vertices and triangles of a mesh in meters, which code re
 
 ### graphics3d.newMeshData(options)
 
-Returns a new [`MeshData3D`](#meshdata3d) from the table `options`, which takes the attributes, `vertices`, `indices`, `indexType`, `submeshes`, `lods`, `removeDegenerateTriangles`, `generateNormals` and `generateTangents` as [`graphics3d.newMesh`](#graphics3dnewmeshoptions) takes them, with the same checks. Here `indexType` only says the size of bytes of indices. An unknown key raises `Unknown option "<key>".`
+Returns a new [`MeshData3D`](#meshdata3d) from the table `options`, which takes the attributes, `joints`, `weights`, `vertices`, `indices`, `indexType`, `submeshes`, `lods`, `removeDegenerateTriangles`, `generateNormals` and `generateTangents` as [`graphics3d.newMesh`](#graphics3dnewmeshoptions) takes them, with the same checks. Here `indexType` only says the size of bytes of indices. An unknown key raises `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')
@@ -1269,7 +1289,7 @@ world:setTransforms(trees, buffer)
 
 ### world:setBatch(instance, copies, tints)
 
-Draws the mesh of the instance once for each copy in one draw call, as grass, trees, crowds and particles do, as the [surface shaders guide](../3d/surfaces.md#batches) explains. The `FloatBuffer` `copies` holds the matrix of each copy, 16 floats by columns, in the space of the instance, so its `transform` moves the whole batch, and the optional `FloatBuffer` `tints` holds a color of 4 floats in sRGB for each copy, which multiplies the `tint` of the instance. An empty buffer draws nothing until the next batch. A buffer of matrices that is no whole number of copies raises `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.`, more than 65536 copies raise `A batch holds at most 65536 copies, not <count>.`, tints of another count raise `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.`, and numbers that are not finite raise `The matrices and tints of a batch must hold finite numbers.`
+Draws the mesh of the instance once for each copy in one draw call, as grass, trees, crowds and particles do, as the [surface shaders guide](../3d/surfaces.md#batches) explains. The `FloatBuffer` `copies` holds the matrix of each copy, 16 floats by columns, in the space of the instance, so its `transform` moves the whole batch, and the optional `FloatBuffer` `tints` holds a color of 4 floats in sRGB for each copy, which multiplies the `tint` of the instance. The copies of a skinned or morphed mesh take the palette and the `morphWeights` of the instance, so they all show its pose. An empty buffer draws nothing until the next batch. A buffer of matrices that is no whole number of copies raises `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.`, more than 65536 copies raise `A batch holds at most 65536 copies, not <count>.`, tints of another count raise `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.`, and numbers that are not finite raise `The matrices and tints of a batch must hold finite numbers.`
 
 ```lua
 local collections = require('haylen.collections')
@@ -1380,9 +1400,10 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/render-worlds.md#draw-distances-and-levels-of-detail) explains. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
-| `bounds` | `Sphere` | | The sphere around it in the world, which culling reads, around every copy of its batch. |
+| `bounds` | `Sphere` | | The sphere around it in the world, which culling reads, around every copy of its batch, and which follows the pose of a skinned or morphed mesh. |
 | `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-tints). |
 | `batchSize` | integer | | The copies of its batch. |
+| `morphWeights` | list of numbers | every weight `0` | The weight of each morph target of its mesh, which may lie below 0 or above 1, as [`instance:setMorphWeights`](#instancesetmorphweightsbuffer-first) takes them from a buffer. |
 | `valid` | boolean | | Whether it is still in its world. |
 
 Two handles of one instance of one world are `==`.
@@ -1397,6 +1418,35 @@ local marker = world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
 marker.transform = m.compose({0, 2, 0})
 marker.tint = {r = 1, g = 0.2, b = 0.2, a = 1}
 print(marker.bounds.center.y) -- 2.5, the middle of the mesh moved 2 meters up
+```
+
+### instance:setPose(skin, pose)
+
+Bends an instance of a skinned mesh by the palette of a `Pose3D` of a [`Skin3D`](animation3d.md#skin3d) as of the last `pose:computeModelMatrices()`, as the [render worlds guide](../3d/render-worlds.md#skinned-and-morphed-instances) explains. The skin has at least the joints of the mesh, whose vertices take its first joints. A mesh without a skin raises `The mesh of the instance has no skin, so it takes no palette.`, and a skin of fewer joints `The mesh of the instance takes a palette of at least <count> matrices, one for each joint up to the last that its vertices name, while <count> were given.`
+
+### instance:setPalette(buffer, first)
+
+Bends an instance of a skinned mesh by the rows of a palette in a `FloatBuffer` of [`haylen.collections`](collections.md) from the position `first`, `1` by default: 12 floats for each joint of its mesh, the first three rows of its matrix, as [`skin:palette`](animation3d.md#skinpalettepose-buffer-first) and [`batch:readPalettes`](animation3d.md#batchreadpalettesbuffer-first) write them. A buffer too short raises `The rows of the palette of the mesh instance take <count> values, while the buffer holds <count> from its first one.`, and values that are not finite raise `The palette of a mesh instance must hold finite numbers.`
+
+### instance:readPalette(buffer, first)
+
+Writes the rows of the palette of the instance into a `FloatBuffer` from the position `first`, `1` by default, 12 floats for each joint of its mesh, and the identity of each joint until it is posed.
+
+### instance:setMorphWeights(buffer, first)
+
+Moves an instance of a mesh with morph targets by their weights in a `FloatBuffer` from the position `first`, `1` by default, one for each target. A mesh without morph targets raises `The mesh of the instance has no morph targets, so it takes no morph weights.`, a buffer too short `The morph weights of the mesh instance take <count> values, while the buffer holds <count> from its first one.`, a list of `morphWeights` of another count `The mesh of the instance takes one morph weight for each of its <count> targets, while <count> were given.` and weights that are not finite `The morph weights of a mesh instance must be finite numbers.`
+
+```lua
+local animation3d = require('haylen.animation3d')
+local collections = require('haylen.collections')
+
+local pose = animation3d.newPose(skeleton)
+pose:computeModelMatrices()
+figure:setPose(skin, pose)
+local palette = collections.newFloatBuffer(12 * mesh.jointCount)
+figure:readPalette(palette)
+figure:setPalette(palette)
+figure.morphWeights = {0.25, 1}
 ```
 
 ## LightInstance3D
@@ -1567,7 +1617,7 @@ end
 
 ### graphics3d.features()
 
-Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'screenEffects'`, `'shadows'`, `'transmission'`, `'vertexColors'` and `'weightedTransparency'`.
+Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'morphTargets'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'transmission'`, `'vertexColors'` and `'weightedTransparency'`.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

@@ -19,13 +19,18 @@
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere.hpp"
 
+namespace haylen::animation3d {
+class MorphTargets3D;
+class SkinWeights3D;
+} // namespace haylen::animation3d
+
 namespace haylen::graphics {
 class Device;
 }
 
 namespace haylen::graphics3d {
 
-// Shared handle to a mesh on the GPU: the vertex buffers of the attributes that the programs of the renderer read, the index buffer, the submeshes and levels of detail and the bounds of its vertices. An immutable mesh keeps what it was made with, and a dynamic one takes new vertices and indices for ranges of them. The skin and the morph targets of the data stay on the CPU. The buffers go back to the GPU device after the last handle goes away.
+// Shared handle to a mesh on the GPU: the vertex buffers of the attributes that the programs of the renderer read, the index buffer, the submeshes and levels of detail and the bounds of its vertices. An immutable mesh keeps what it was made with, and a dynamic one takes new vertices and indices for ranges of them. A skinned mesh, whose joints bend its vertices by the palette of each instance, and a mesh with morph targets, which move its vertices by the weights of each instance, keep their skin and targets in a deformation image that the vertex stages read, so the GPU deforms them. The buffers go back to the GPU device after the last handle goes away.
 class Mesh3D final {
   public:
     // How the vertex buffers hold the attributes: all of them interleaved in one buffer, or the positions in a buffer of their own and the other attributes interleaved in a second one, which a pass that reads only positions, such as a pass of depth or shadows, reads alone.
@@ -34,11 +39,13 @@ class Mesh3D final {
         SeparatePositions,
     };
 
-    // A pickable mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against, and a dynamic one builds the tree again at the first pick after an update.
+    // A pickable mesh keeps its positions, normals, first texture coordinates and indices on the CPU with a tree of the triangles of its first level, which picking casts rays against, and a dynamic one builds the tree again at the first pick after an update. The skin weights, of 4 or 8 influences, and the morph targets, which the mesh reads while it is made and does not keep, give the vertices of a mesh whose data holds no joints and no morph targets of its own a skin and targets that the GPU applies, for as many vertices as the data.
     struct Options {
         bool dynamic = false;
         bool pickable = false;
         Layout layout = Layout::Interleaved;
+        const animation3d::SkinWeights3D* skinWeights = nullptr;
+        const animation3d::MorphTargets3D* morphTargets = nullptr;
 
         // The size of the indices on the GPU, 16 bits when every vertex fits in them and 32 bits otherwise when the options name none.
         std::optional<gpu::Device::IndexType> indexType{};
@@ -71,12 +78,34 @@ class Mesh3D final {
         float distance = 0.0F;
     };
 
+    // The skin and the morph targets of the mesh in its deformation image: the joints of its skin and the influences of each vertex, 4 or 8, both 0 without a skin, the count of its morph targets, the first texel of the range of the entries of each vertex and of the entries, the texels of one entry, and whether the entries move normals and tangents. The first texel of the image is its header, which holds the influences, the first texels of the ranges and of the entries and the attributes that an entry moves, and the skin starts after it, as `haylen/deform3d.glsl` reads them.
+    struct Deformation {
+        std::uint32_t jointCount = 0;
+        std::uint32_t influenceCount = 0;
+        std::uint32_t morphTargetCount = 0;
+        int rangesTexel = 0;
+        int entriesTexel = 0;
+        int entryTexels = 0;
+        bool morphsNormals = false;
+        bool morphsTangents = false;
+    };
+
+    // A sphere around the vertices that a joint of the skin moves, in the space of the mesh before the skin bends it, which the bounds of a posed instance follow.
+    struct JointBounds {
+        std::uint32_t joint = 0;
+        math::Sphere sphere{};
+    };
+
+    // The texels in a row of a deformation image of 3D, each four floats, and the texels of the header of the deformation image of a mesh.
+    static constexpr int kDeformationWidth = 1024;
+    static constexpr int kDeformationHeader = 1;
+
     // The attributes that reach the GPU, in the order of the buffers.
     static constexpr std::array<MeshData3D::Semantic, 6> kAttributes{MeshData3D::Semantic::Position, MeshData3D::Semantic::Normal, MeshData3D::Semantic::Tangent, MeshData3D::Semantic::Uv0, MeshData3D::Semantic::Uv1, MeshData3D::Semantic::Color};
 
     Mesh3D() = default;
 
-    // Validates the data and makes its buffers on the device, with the bounds of the data. Throws `std::invalid_argument` as `MeshData3D::validate` does, and for indices of 16 bits with more vertices than they reach.
+    // Validates the data and makes its buffers on the device, with the bounds of the data. The joints and weights of the data become a skin of 4 influences with weights that add up to one, and its morph targets keep the vertices they move. Throws `std::invalid_argument` as `MeshData3D::validate` does, for indices of 16 bits with more vertices than they reach, for skin weights or morph targets in the options of another count of vertices than the data or of data that holds its own, and for joints whose weights add up to 0. Throws `std::runtime_error` for a skin or morph targets on a device that samples no images of four floats, or larger than its images hold.
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data, const Options& options);
     [[nodiscard]] static Mesh3D create(graphics::Device& device, const MeshData3D& data);
 
@@ -111,6 +140,17 @@ class Mesh3D final {
     [[nodiscard]] const math::Box& getBox() const noexcept;
     [[nodiscard]] const math::Sphere& getSphere() const noexcept;
 
+    [[nodiscard]] bool isSkinned() const noexcept;
+    [[nodiscard]] bool hasMorphTargets() const noexcept;
+    [[nodiscard]] const Deformation& getDeformation() const noexcept;
+
+    // The spheres of the joints that move vertices, in the order of the joints, and the farthest that each morph target moves a vertex at a weight of one.
+    [[nodiscard]] std::span<const JointBounds> getJointBounds() const noexcept;
+    [[nodiscard]] std::span<const float> getMorphReaches() const noexcept;
+
+    // The image of floats, `kDeformationWidth` texels wide, that holds the skin and the morph targets, or no image for a mesh without them.
+    [[nodiscard]] gpu::Device::Image getDeformationImage() const noexcept;
+
     // Gives the bounds of the vertices, such as after an update moved them out of the bounds the mesh was made with.
     void setBounds(const math::Box& box);
 
@@ -144,6 +184,7 @@ class Mesh3D final {
     static void writeValue(const MeshData3D& data, MeshData3D::Semantic semantic, std::size_t vertex, std::byte* target);
     void checkUpdate(const char* what) const;
     void buildPicking() const;
+    void buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const;
 
     std::shared_ptr<State> state;
 };

@@ -26,6 +26,8 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/2d/graphics/Sprite.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/animation/Skinning3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
@@ -96,6 +98,7 @@ class RenderBenchmark final {
         measureViews3D(engine, gpu);
         measureCrowd3D(engine, gpu);
         measureBatches3D(engine, gpu);
+        measureSkinning3D(engine, gpu);
         measurePacking();
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -372,6 +375,98 @@ class RenderBenchmark final {
             current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
+    }
+
+    // 500 characters of a mesh of 64 joints, each in a pose of its own in every frame, bent on the CPU by linear blend skinning into a dynamic mesh of each character that the frame sends again, and then bent on the GPU by the palette of each instance of one skinned mesh, so the difference is what the skinning of the GPU saves the frame thread and the uploads.
+    static void measureSkinning3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        constexpr std::size_t kJoints = 64;
+        constexpr std::size_t kSegments = 16;
+        constexpr std::size_t kCharacters = 500;
+
+        // A column of a ring for each joint and one more at its top, each ring following its joint and a share of the joint above it.
+        graphics3d::MeshData3D skinned;
+        std::vector<std::uint16_t> joints;
+        std::vector<float> weights;
+        for (std::size_t ring = 0; ring <= kJoints; ++ring) {
+            const auto lower = static_cast<std::uint16_t>(std::min(ring, kJoints - 1));
+            const auto upper = static_cast<std::uint16_t>(std::min(ring + 1, kJoints - 1));
+            const float share = lower == upper ? 0.0F : 0.3F;
+            for (std::size_t segment = 0; segment <= kSegments; ++segment) {
+                const float angle = math::Math::kTau * static_cast<float>(segment) / static_cast<float>(kSegments);
+                const math::Vec3 normal{std::sin(angle), 0.0F, std::cos(angle)};
+                skinned.positions.push_back({normal.x * 0.12F, static_cast<float>(ring) * 0.028F, normal.z * 0.12F});
+                skinned.normals.push_back(normal);
+                skinned.joints.push_back({lower, upper, 0, 0});
+                skinned.weights.push_back({1.0F - share, share, 0.0F, 0.0F});
+                joints.insert(joints.end(), {lower, upper, 0, 0});
+                weights.insert(weights.end(), {1.0F - share, share, 0.0F, 0.0F});
+            }
+        }
+
+        for (std::size_t ring = 0; ring < kJoints; ++ring) {
+            for (std::size_t segment = 0; segment < kSegments; ++segment) {
+                const auto bottom = static_cast<std::uint32_t>(ring * (kSegments + 1) + segment);
+                const auto top = static_cast<std::uint32_t>(bottom + kSegments + 1);
+                skinned.indices.insert(skinned.indices.end(), {bottom, bottom + 1, top + 1, bottom, top + 1, top});
+            }
+        }
+
+        graphics3d::MeshData3D rest = skinned;
+        rest.joints.clear();
+        rest.weights.clear();
+        const animation3d::SkinWeights3D skin(4, std::move(joints), std::move(weights), kJoints);
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        const auto cpuWorld = std::make_shared<graphics3d::RenderWorld3D>();
+        const auto gpuWorld = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D shared = graphics3d::Mesh3D::create(engine.getGraphics(), skinned);
+        std::vector<graphics3d::Mesh3D> bodies;
+        std::vector<graphics3d::MeshInstance3D> figures;
+        for (std::size_t index = 0; index < kCharacters; ++index) {
+            const math::Mat4 place = math::Mat4::compose({static_cast<float>(index % 25) * 0.8F - 10.0F, 0.0F, -static_cast<float>(index / 25) * 0.8F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+            bodies.push_back(graphics3d::Mesh3D::create(engine.getGraphics(), rest, {.dynamic = true}));
+            static_cast<void>(cpuWorld->add({.mesh = bodies.back(), .materials = {clay}, .transform = place}));
+            figures.push_back(gpuWorld->add({.mesh = shared, .materials = {clay}, .transform = place}));
+        }
+
+        for (const auto& world : {cpuWorld, gpuWorld}) {
+            static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+            static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 4.0F, 6.0F};
+        camera.lookAt({0.0F, 0.0F, -8.0F});
+        camera.samples = 1;
+        // clang-format off
+        measure(engine, gpu, "3D view, 500 characters of 64 joints on CPU", [cpuWorld, camera, rest, skin, bodies, palette = std::vector<math::Mat4>(kJoints), posed = rest, frame = 0](core::Engine& current) mutable {
+            for (std::size_t index = 0; index < bodies.size(); ++index) {
+                posePalette(palette, static_cast<float>(frame) * 0.05F + static_cast<float>(index) * 0.1F);
+                animation3d::Skinning3D::applyLinear(skin, palette, {.positions = rest.positions, .normals = rest.normals, .skinnedPositions = posed.positions, .skinnedNormals = posed.normals});
+                bodies[index].updateVertices(current.getGraphics(), posed, 0);
+            }
+
+            ++frame;
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(cpuWorld, camera);
+        });
+        measure(engine, gpu, "3D view, 500 characters of 64 joints on GPU", [gpuWorld, camera, figures, palette = std::vector<math::Mat4>(kJoints), frame = 0](core::Engine& current) mutable {
+            for (std::size_t index = 0; index < figures.size(); ++index) {
+                posePalette(palette, static_cast<float>(frame) * 0.05F + static_cast<float>(index) * 0.1F);
+                gpuWorld->setPalette(figures[index], palette);
+            }
+
+            ++frame;
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(gpuWorld, camera);
+        });
+        // clang-format on
+    }
+
+    // A sway that grows up the joints of a column, which leans each joint by the square of its height along the phase.
+    static void posePalette(std::span<math::Mat4> palette, float phase) {
+        const float lean = std::sin(phase) * 0.0004F;
+        for (std::size_t joint = 0; joint < palette.size(); ++joint) {
+            const auto height = static_cast<float>(joint);
+            palette[joint] = math::Mat4::compose({lean * height * height, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+        }
     }
 
     // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.

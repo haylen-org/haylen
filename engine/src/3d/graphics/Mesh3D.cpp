@@ -1,16 +1,23 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <format>
 #include <limits>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <tuple>
 
+#include "3d/graphics/MeshDeformation3D.hpp"
+#include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/spatial/MeshBvh.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/GpuObject.hpp"
 
 namespace haylen::graphics3d {
 
@@ -44,6 +51,10 @@ struct Mesh3D::State {
     math::Sphere sphere;
     std::optional<DrawRange> drawRange;
     std::unique_ptr<Picking> picking;
+    Deformation deformation;
+    std::vector<JointBounds> jointBounds;
+    std::vector<float> morphReaches;
+    graphics::GpuObject<gpu::Device::Image> deformationImage;
 
     // The bytes of the vertices of a dynamic mesh, which hold every vertex from its creation, so its updates pack into them without allocating.
     std::vector<std::vector<std::byte>> staged;
@@ -123,6 +134,7 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
         state->indexBytes = std::move(indexBytes);
     }
 
+    mesh.buildDeformation(device, data, options);
     if (options.pickable) {
         state->picking = std::make_unique<Picking>();
         state->picking->positions = data.positions;
@@ -170,6 +182,65 @@ void Mesh3D::buildPicking() const {
         }
     }
     picking.tree = std::make_unique<spatial3d::MeshBvh>(std::move(positions), std::move(indices));
+}
+
+// The joints and the morph targets of the data, or those of the options, reach the deformation image, which a mesh without either goes without.
+void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, const Options& options) const {
+    if (options.skinWeights != nullptr && !data.joints.empty()) {
+        throw std::invalid_argument("The data of the mesh holds joints and weights of its own, so its options take no skin weights.");
+    }
+
+    if (options.morphTargets != nullptr && !data.morphTargets.empty()) {
+        throw std::invalid_argument("The data of the mesh holds morph targets of its own, so its options take no morph targets.");
+    }
+
+    const std::size_t count = data.getVertexCount();
+    if (options.skinWeights != nullptr && options.skinWeights->getVertexCount() != count) {
+        throw std::invalid_argument(std::format("The skin weights hold {} vertices, while the mesh has {}.", options.skinWeights->getVertexCount(), count));
+    }
+
+    if (options.morphTargets != nullptr && options.morphTargets->getVertexCount() != count) {
+        throw std::invalid_argument(std::format("The morph targets move a mesh of {} vertices, while the mesh has {}.", options.morphTargets->getVertexCount(), count));
+    }
+
+    std::optional<animation3d::SkinWeights3D> dataSkin{};
+    std::optional<animation3d::MorphTargets3D> dataMorphs{};
+    if (!data.joints.empty()) {
+        dataSkin.emplace(MeshDeformation3D::readSkin(data));
+    }
+
+    if (!data.morphTargets.empty()) {
+        dataMorphs.emplace(MeshDeformation3D::readMorphs(data));
+    }
+
+    const animation3d::SkinWeights3D* skin = dataSkin ? &*dataSkin : options.skinWeights;
+    const animation3d::MorphTargets3D* morphs = dataMorphs ? &*dataMorphs : options.morphTargets;
+    const bool morphed = morphs != nullptr && morphs->getTargetCount() > 0;
+    if (skin == nullptr && !morphed) {
+        return;
+    }
+
+    if (state->dynamic) {
+        throw std::invalid_argument("A dynamic mesh takes no skin and no morph targets, since its updates would move its vertices away from them. Make the mesh without the option \"dynamic\".");
+    }
+
+    // The deformation image holds floats that the vertex stages read texel by texel, so it needs a device that samples images of four floats, and as many rows as the images of the device hold.
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    if (!capabilities.getFormat(gpu::Device::PixelFormat::Rgba32Float).sample) {
+        throw std::runtime_error("This device samples no images of four floats, which hold the skin and the morph targets of a mesh, so it draws no skinned or morphed meshes of 3D.");
+    }
+
+    MeshDeformation3D::Packed packed = MeshDeformation3D::pack(skin, morphed ? morphs : nullptr, data.positions);
+    if (packed.rows > capabilities.maxImageSize) {
+        throw std::runtime_error(std::format("The skin and the morph targets of the mesh take {} rows of {} texels, past the {} rows of the images of this device. Split the mesh into smaller meshes.", packed.rows, kDeformationWidth, capabilities.maxImageSize));
+    }
+
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(packed.texels));
+    const std::array<std::span<const std::byte>, 1> levels{bytes};
+    state->deformationImage = device.own(device.getGpu().makeImage({.width = kDeformationWidth, .height = packed.rows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-mesh3d-deformation"}));
+    state->deformation = packed.deformation;
+    state->jointBounds = std::move(packed.jointBounds);
+    state->morphReaches = std::move(packed.morphReaches);
 }
 
 std::optional<Mesh3D::Hit> Mesh3D::raycast(const math::Ray3D& ray) const {
@@ -249,6 +320,30 @@ std::span<const MeshData3D::Submesh> Mesh3D::getSubmeshes(std::size_t level) con
         return state->submeshes;
     }
     return state->lods[std::min(level, state->lods.size()) - 1].submeshes;
+}
+
+bool Mesh3D::isSkinned() const noexcept {
+    return state->deformation.jointCount > 0;
+}
+
+bool Mesh3D::hasMorphTargets() const noexcept {
+    return state->deformation.morphTargetCount > 0;
+}
+
+const Mesh3D::Deformation& Mesh3D::getDeformation() const noexcept {
+    return state->deformation;
+}
+
+std::span<const Mesh3D::JointBounds> Mesh3D::getJointBounds() const noexcept {
+    return state->jointBounds;
+}
+
+std::span<const float> Mesh3D::getMorphReaches() const noexcept {
+    return state->morphReaches;
+}
+
+gpu::Device::Image Mesh3D::getDeformationImage() const noexcept {
+    return state->deformationImage.get();
 }
 
 const math::Box& Mesh3D::getBox() const noexcept {

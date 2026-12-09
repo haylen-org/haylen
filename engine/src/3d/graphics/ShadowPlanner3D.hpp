@@ -30,6 +30,10 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kColorBit = 4;
     static constexpr std::uint32_t kDoubleSidedBit = 8;
 
+    // The bits of a caster whose mesh its skin bends and whose morph targets move it, past those of its mesh.
+    static constexpr std::uint32_t kSkinBit = 1U << 12U;
+    static constexpr std::uint32_t kMorphBit = 1U << 13U;
+
     // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas, and for each tile its lookup, the size of its texels with the biases of its light, and the rectangle that its lookups stay inside.
     struct Block {
         std::array<float, 4> forward{};

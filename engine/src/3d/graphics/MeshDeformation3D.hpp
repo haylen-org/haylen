@@ -1,0 +1,41 @@
+#pragma once
+
+#include <cstddef>
+#include <span>
+#include <vector>
+
+#include "haylen/3d/animation/MorphTargets3D.hpp"
+#include "haylen/3d/animation/SkinWeights3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::graphics3d {
+
+// The skin and the morph targets of a mesh packed into the texels of floats that the vertex stages of 3D read from the deformation image of the mesh, as `haylen/deform3d.glsl` describes, with the bounds that its instances take in a pose: a sphere around the vertices of each joint and the farthest that each target moves a vertex.
+class MeshDeformation3D final {
+  public:
+    struct Packed {
+        Mesh3D::Deformation deformation{};
+        std::vector<float> texels{};
+        int rows = 0;
+        std::vector<Mesh3D::JointBounds> jointBounds{};
+        std::vector<float> morphReaches{};
+    };
+
+    // Packs the skin and the morph targets, either of which may be missing, of a mesh with the positions. The texels fill whole rows of `Mesh3D::kDeformationWidth` texels.
+    [[nodiscard]] static Packed pack(const animation3d::SkinWeights3D* skin, const animation3d::MorphTargets3D* morphs, std::span<const math::Vec3> positions);
+
+    // The joints and weights of the data as a skin of 4 influences whose weights add up to one, of as many joints as the largest joint it names and those before it. Throws `std::invalid_argument` for a vertex whose weights add up to 0 and as `animation3d::SkinWeights3D` does.
+    [[nodiscard]] static animation3d::SkinWeights3D readSkin(const MeshData3D& data);
+
+    // The morph targets of the data, each keeping only the vertices it moves. Throws `std::invalid_argument` as `animation3d::MorphTargets3D` does.
+    [[nodiscard]] static animation3d::MorphTargets3D readMorphs(const MeshData3D& data);
+
+  private:
+    static void packSkin(const animation3d::SkinWeights3D& skin, Packed& packed);
+    static void packMorphs(const animation3d::MorphTargets3D& morphs, std::size_t first, Packed& packed);
+    static void boundJoints(const animation3d::SkinWeights3D& skin, std::span<const math::Vec3> positions, Packed& packed);
+};
+
+} // namespace haylen::graphics3d

@@ -53,9 +53,12 @@
 
 namespace haylen::graphics3d {
 
-// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the effects of the views, the convention of depth of each device and the frames that repeat.
+// Draws render worlds through cameras on the null device: the passes of a view and of its image on its destination, culling, the lights of a view, the order of the draws, what reaches the GPU, the skinned and morphed meshes, the effects of the views, the convention of depth of each device and the frames that repeat.
 class Renderer3DTest : public ::testing::Test {
   protected:
+    // The float of an instance record that names the directory of its palette and morph weights in the deformation image of its world.
+    static constexpr std::size_t kDirectoryFloat = 28;
+
     // An effect that keeps what each run handed it and declares that it reads the motion and the light of the frame before and writes the channels and images of its outputs, without drawing.
     class RecordingEffect final : public ViewEffect3D {
       public:
@@ -221,6 +224,51 @@ class Renderer3DTest : public ::testing::Test {
         data.indices = {0, 1, 2};
         mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
         camera.position = {0.0F, 0.0F, 10.0F};
+    }
+
+    // A triangle whose top vertex follows joint 1 of a skin of two joints and a morph target lifts it, as a figure that bends and changes its shape.
+    [[nodiscard]] Mesh3D makeDeformed() {
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        data.indices = {0, 1, 2};
+        data.joints = {{0, 0, 0, 0}, {0, 0, 0, 0}, {1, 0, 0, 0}};
+        data.weights.assign(3, {1.0F, 0.0F, 0.0F, 0.0F});
+        data.morphTargets = {{.name = "lift", .positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, 0.25F, 0.0F}}}};
+        return Mesh3D::create(fixture.engine().getGraphics(), data);
+    }
+
+    // The directories of the records of the last write of a vertex buffer of the frame that holds exactly `count` records from its start.
+    [[nodiscard]] std::vector<float> getDirectories(std::size_t count) {
+        std::vector<float> directories;
+        for (const gpu::NullDevice::WrittenBuffer& write : getGpu().getLastBufferWrites()) {
+            if (write.offset != 0 || write.bytes.size() != count * Renderer3D::kInstanceRecordSize) {
+                continue;
+            }
+
+            directories.clear();
+            for (std::size_t record = 0; record < count; ++record) {
+                float directory = 0.0F;
+                std::memcpy(&directory, write.bytes.data() + record * Renderer3D::kInstanceRecordSize + kDirectoryFloat * sizeof(float), sizeof(float));
+                directories.push_back(directory);
+            }
+        }
+
+        return directories;
+    }
+
+    // The texels of the deformation image of the world that the last frame wrote from its first row, four floats each.
+    [[nodiscard]] std::vector<std::array<float, 4>> getDeformTexels() {
+        std::vector<std::array<float, 4>> texels;
+        for (const gpu::NullDevice::WrittenRegion& write : getGpu().getLastWrites()) {
+            if (write.region.x != 0 || write.region.y != 0 || write.region.width != Mesh3D::kDeformationWidth) {
+                continue;
+            }
+
+            texels.resize(write.pixels.size() / sizeof(std::array<float, 4>));
+            std::memcpy(texels.data(), write.pixels.data(), texels.size() * sizeof(std::array<float, 4>));
+        }
+
+        return texels;
     }
 
     [[nodiscard]] Renderer3D& getRenderer() {
@@ -2023,6 +2071,148 @@ TEST_F(Renderer3DTest, AFrameWithAnchorsThatHoldStillAllocatesNothing) {
     };
     const std::size_t empty = measure([](core::Engine&) {});
     const std::size_t drawn = measure([&](core::Engine&) {
+        getRenderer().render(world, camera);
+    });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+}
+
+// A skinned and morphed mesh draws through programs of its own, whose vertex stage reads the directory that the record of its instance names in the deformation image of the world, which holds where its palette and its weights lie in this frame and in the frame before. Two figures of one mesh draw as one run whose records name a directory each, so each shows its own pose, and a new palette changes the image alone, never the records.
+TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEachInstance) {
+    const Mesh3D deformed = makeDeformed();
+    const Material3D material = Material3D::create();
+    const MeshInstance3D first = world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({-1.0F, 0.0F, 0.0F})});
+    static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, material));
+    static_cast<void>(world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+
+    // Each figure takes a directory texel and two blocks of seven texels, the three rows of each of its two joints and one texel of weights.
+    EXPECT_EQ(getDirectories(3), (std::vector<float>{0.0F, 0.0F, 15.0F}));
+    std::vector<float> run = getDirectories(2);
+    std::ranges::sort(run);
+    EXPECT_EQ(run, (std::vector<float>{0.0F, 15.0F}));
+    std::vector<std::array<float, 4>> texels = getDeformTexels();
+    ASSERT_GE(texels.size(), 30U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
+    EXPECT_EQ(texels[15], (std::array<float, 4>{16.0F, 16.0F, 22.0F, 22.0F}));
+    EXPECT_EQ(texels[1], (std::array<float, 4>{1.0F, 0.0F, 0.0F, 0.0F}));
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+
+    // A new palette goes into the other block, which the figure shows, while the block it showed gives the motion of the frame before, and only the first row of the image goes to the GPU.
+    const std::array palette{math::Mat4::identity(), placedAt({0.0F, 0.5F, 0.0F})};
+    world->setPalette(first, palette);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, static_cast<std::size_t>(Mesh3D::kDeformationWidth) * 16);
+    texels = getDeformTexels();
+    ASSERT_GE(texels.size(), 13U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{8.0F, 1.0F, 14.0F, 7.0F}));
+    EXPECT_FLOAT_EQ(texels[12][3], 0.5F);
+
+    // The next frame shows the same block for both frames, which changes the directory alone.
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, static_cast<std::size_t>(Mesh3D::kDeformationWidth) * 16);
+    texels = getDeformTexels();
+    ASSERT_FALSE(texels.empty());
+    EXPECT_EQ(texels[0], (std::array<float, 4>{8.0F, 8.0F, 14.0F, 14.0F}));
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+
+    // Weights that change with a teleport show no motion.
+    const std::array weights{1.0F};
+    world->setMorphWeights(first, weights);
+    world->teleport(first, placedAt({-1.0F, 1.0F, 0.0F}));
+    fixture.frames(1);
+    texels = getDeformTexels();
+    ASSERT_GE(texels.size(), 8U);
+    EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
+    EXPECT_FLOAT_EQ(texels[7][0], 1.0F);
+}
+
+// The directories of the deformed instances move when one leaves the image, and an instance that stays where it was takes its new directory in its record, while the plain instance that moves into the place of the one that left names none.
+TEST_F(Renderer3DTest, NamesTheMovedDirectoriesInTheRecordsOfTheDeformedInstances) {
+    const Mesh3D deformed = makeDeformed();
+    const Material3D material = Material3D::create();
+    const MeshInstance3D first = world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({-1.0F, 0.0F, 0.0F})});
+    static_cast<void>(world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    static_cast<void>(addAt({0.0F, 1.0F, 0.0F}, material));
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(1);
+    EXPECT_EQ(getDirectories(3), (std::vector<float>{0.0F, 15.0F, 0.0F}));
+
+    world->remove(first);
+    fixture.frames(1);
+    const std::vector<std::array<float, 4>> texels = getDeformTexels();
+    ASSERT_FALSE(texels.empty());
+    EXPECT_EQ(texels[0], (std::array<float, 4>{1.0F, 1.0F, 7.0F, 7.0F}));
+    EXPECT_EQ(getDirectories(2), (std::vector<float>{0.0F, 0.0F}));
+}
+
+// The copies of a batch of a skinned mesh take the palette and the weights of their instance, so their records name its directory, and a new palette leaves their records as they are.
+TEST_F(Renderer3DTest, SharesThePaletteOfABatchedInstanceWithItsCopies) {
+    const Material3D material = Material3D::create();
+    static_cast<void>(world->add({.mesh = makeDeformed(), .materials = {material}, .transform = placedAt({0.0F, -2.0F, 0.0F})}));
+    const MeshInstance3D crowd = world->add({.mesh = makeDeformed(), .materials = {material}});
+    const std::array copies{placedAt({-1.0F, 0.0F, 0.0F}), placedAt({1.0F, 0.0F, 0.0F}), placedAt({0.0F, 1.0F, 0.0F})};
+    world->setBatch(crowd, copies);
+    renderWorldEachFrame();
+    getGpu().setRecordingWrites(true);
+    fixture.frames(1);
+    EXPECT_EQ(getDirectories(3), (std::vector<float>{15.0F, 15.0F, 15.0F}));
+
+    const std::array palette{math::Mat4::identity(), placedAt({0.0F, 0.5F, 0.0F})};
+    world->setPalette(crowd, palette);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, static_cast<std::size_t>(Mesh3D::kDeformationWidth) * 16);
+}
+
+// A skinned and morphed mesh casts its shadow in its pose, through casters of its own whose vertex stage binds the deformation images and reads the directory of its record, as its surface does.
+TEST_F(Renderer3DTest, CastsTheShadowsOfSkinnedAndMorphedMeshesInTheirPose) {
+    static_cast<void>(world->add({.mesh = makeDeformed(), .materials = {Material3D::create()}}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 6.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 20.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U);
+}
+
+// Once its storage has grown, a frame that poses and morphs every deformed instance of a world allocates no more than an empty frame.
+TEST_F(Renderer3DTest, DeformsAFrameThatRepeatsWithoutAllocating) {
+    const Mesh3D deformed = makeDeformed();
+    const Material3D material = Material3D::create();
+    std::vector<MeshInstance3D> figures;
+    for (int index = 0; index < 20; ++index) {
+        figures.push_back(world->add({.mesh = deformed, .materials = {material}, .transform = placedAt({static_cast<float>(index % 5) * 0.4F - 1.0F, static_cast<float>(index / 5) * 0.4F - 0.8F, 0.0F})}));
+    }
+
+    static_cast<void>(world->addLight({.direction = {1.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    camera.antialiasing = "temporal";
+    std::size_t frame = 0;
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine&) {
+        const float angle = static_cast<float>(frame) * 0.1F;
+        const std::array palette{math::Mat4::identity(), placedAt({std::sin(angle) * 0.2F, 0.0F, 0.0F})};
+        const std::array weights{std::cos(angle)};
+        for (const MeshInstance3D figure : figures) {
+            world->setPalette(figure, palette);
+            world->setMorphWeights(figure, weights);
+        }
+
+        ++frame;
         getRenderer().render(world, camera);
     });
     // clang-format on

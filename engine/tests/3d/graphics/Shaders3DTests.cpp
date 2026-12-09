@@ -1,9 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -103,6 +107,29 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing("vertexColors"));
 }
 
+// A skinned mesh needs the feature `skinning` and a mesh with morph targets the feature `morphTargets`, so only the apps that deform meshes carry their variants.
+TEST_F(Shaders3DTest, RefusesADeformedDrawWithoutTheFeatureOfItsDeformation) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    MeshData3D skinned = data;
+    skinned.joints.assign(3, {0, 0, 0, 0});
+    skinned.weights.assign(3, {1.0F, 0.0F, 0.0F, 0.0F});
+    MeshData3D morphed = data;
+    morphed.morphTargets = {{.name = "lift", .positions = {{0.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F}, {0.0F, 0.25F, 0.0F}}}};
+
+    // One engine runs at a time, so each app ends before the next starts.
+    const std::array<std::pair<const MeshData3D*, std::string_view>, 2> cases{{{&skinned, "morphTargets"}, {&morphed, "skinning"}}};
+    const std::array<std::string_view, 2> missing{"skinning", "morphTargets"};
+    for (std::size_t index = 0; index < cases.size(); ++index) {
+        test::EngineFixture fixture({{"haylen.json", features(std::string("[\"") + std::string(cases[index].second) + "\"]")}});
+        drawMesh(fixture, Mesh3D::create(fixture.engine().getGraphics(), *cases[index].first));
+        fixture.frames(2);
+        ASSERT_NE(fixture.engine().getError(), nullptr);
+        EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(missing[index]));
+    }
+}
+
 // An empty list leaves 3D out of the app: no package of 3D reads and a view of 3D fails with the sentence of the empty list.
 TEST_F(Shaders3DTest, LeavesThreeDOutOfAnAppWithAnEmptyList) {
     test::EngineFixture fixture({{"haylen.json", features("[]")}});
@@ -146,7 +173,7 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     };
     // clang-format on
     EXPECT_EQ(error(R"({"features": "shadows"})"), "The value of \"graphics3d.features\" in \"haylen.json\" must be a list of the features of 3D the app draws with, such as [\"shadows\", \"materialTextures\"], or [] for an app without 3D.");
-    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"screenEffects\", \"shadows\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".");
+    EXPECT_EQ(error(R"({"features": ["shadow"]})"), "Item 1 of \"graphics3d.features\" in \"haylen.json\" must be one of \"alphaMask\", \"logarithmicDepth\", \"materialTextures\", \"morphTargets\", \"screenEffects\", \"shadows\", \"skinning\", \"transmission\", \"vertexColors\" and \"weightedTransparency\".");
     EXPECT_EQ(error(R"({"features": ["shadows", "shadows"]})"), "The feature \"shadows\" appears twice in \"graphics3d.features\" in \"haylen.json\".");
     EXPECT_EQ(error(R"({"variants": []})"), "Unknown key \"variants\" in the \"graphics3d\" section of \"haylen.json\". The section takes \"features\".");
 }

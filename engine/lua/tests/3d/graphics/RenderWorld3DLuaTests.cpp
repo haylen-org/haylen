@@ -2,11 +2,12 @@
 
 #include <string>
 
+#include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::graphics3d {
 
-// Fills render worlds from Lua on the headless engine with materials, mesh instances and lights, which keep their world alive and refuse another world.
+// Fills render worlds from Lua on the headless engine with materials, mesh instances and lights, which keep their world alive and refuse another world, and bends and morphs the instances of skinned meshes with the character of the glTF test files.
 class RenderWorld3DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -33,7 +34,7 @@ class RenderWorld3DLuaTest : public ::testing::Test {
         return fixture.lua(source);
     }
 
-    test::LuaFixture fixture;
+    test::LuaFixture fixture{test::GltfFiles::getPackageFiles()};
 };
 
 TEST_F(RenderWorld3DLuaTest, MaterialsTakeTheirOptionsAsProperties) {
@@ -176,6 +177,49 @@ TEST_F(RenderWorld3DLuaTest, KeepsTheDrawDistancesAndTheBiasOfTheLevelsOfDetail)
     EXPECT_EQ(lua("return f(instance.minDistance, instance.maxDistance, instance.lodBias) .. ' ' .. instance.lodLevel"), "1.00 50.00 2.00 0");
     EXPECT_EQ(lua("instance.maxDistance = math.huge return tostring(instance.maxDistance == math.huge)"), "true");
     EXPECT_NE(lua("instance.lodBias = 0").find("bias"), std::string::npos);
+}
+
+// A mesh takes the skin weights of the character and morph targets as options, and its instance takes the palette of a pose of the skin, the rows of a palette from a float buffer and the weights of its targets.
+TEST_F(RenderWorld3DLuaTest, BendsAndMorphsTheInstancesOfSkinnedMeshes) {
+    // clang-format off
+    fixture.runLua(R"(
+        animation3d = require('haylen.animation3d')
+        gltf = require('haylen.gltf')
+        document = gltf.read('character.glb')
+        skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
+        skin = animation3d.skinFromGltf(document, document.skins[1], skeleton)
+        wave = animation3d.clipFromGltf(document, document.animations[1])
+        weights = animation3d.skinWeightsFromGltf(document, document.meshes[1], skin, {influences = 8})
+        targets = animation3d.newMorphTargets(16, {{name = 'lift', vertices = {1, 2}, positions = {0, 1, 0, 0, 2, 0}}})
+        local source = document:readAccessor(document.meshes[1].primitives[1].attributes.POSITION)
+        local positions = {}
+        for vertex = 1, 16 do
+            positions[vertex] = m.vec3(source[vertex * 3 - 2], source[vertex * 3 - 1], source[vertex * 3])
+        end
+        figure = graphics3d.newMesh({positions = positions, indices = {1, 2, 3}, skinWeights = weights, morphTargets = targets})
+        instance = world:add({mesh = figure, materials = {material}})
+        pose = animation3d.newPose(skeleton)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return figure.jointCount .. ' ' .. figure.influenceCount .. ' ' .. figure.morphTargetCount .. ' ' .. mesh.jointCount .. ' ' .. #instance.morphWeights"), "3 8 1 0 1");
+
+    // The palette of the instance is the palette of the pose, as the skin writes it.
+    fixture.runLua("pose:sample(wave, 0.5) pose:computeModelMatrices() instance:setPose(skin, pose) expected = collections.newFloatBuffer(36) skin:palette(pose, expected) read = collections.newFloatBuffer(37) instance:readPalette(read, 2)");
+    EXPECT_EQ(lua("for index = 1, 36 do if read[index + 1] ~= expected[index] then return 'differs at ' .. index end end return 'same'"), "same");
+
+    fixture.runLua("read[2 + 3] = 4 instance:setPalette(read, 2) instance:readPalette(expected)");
+    EXPECT_EQ(lua("return f(expected[4])"), "4.00");
+
+    fixture.runLua("instance.morphWeights = {0.5} lifted = f(instance.morphWeights[1]) instance:setMorphWeights(collections.newFloatBuffer(3, 0.25), 3)");
+    EXPECT_EQ(lua("return lifted .. ' ' .. f(instance.morphWeights[1])"), "0.50 0.25");
+
+    fixture.runLua("plain = world:add({mesh = mesh, materials = {material}})");
+    EXPECT_NE(lua("plain:setPalette(read)").find("The mesh of the instance has no skin, so it takes no palette."), std::string::npos);
+    EXPECT_NE(lua("plain.morphWeights = {1}").find("The mesh of the instance has no morph targets, so it takes no morph weights."), std::string::npos);
+    EXPECT_NE(lua("instance:readPalette(collections.newFloatBuffer(40), 10)").find("The rows of the palette of the mesh instance take 36 values, while the buffer holds 31 from its first one."), std::string::npos);
+    EXPECT_NE(lua("instance.morphWeights = {0.5, 1}").find("The mesh of the instance takes one morph weight for each of its 1 targets, while 2 were given."), std::string::npos);
+    EXPECT_NE(lua("instance.morphWeights = {'a'}").find("The item 1 of \"morphWeights\""), std::string::npos);
+    EXPECT_NE(lua("graphics3d.newMesh({positions = {m.vec3(0, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}, skinWeights = skin})").find("The option \"skinWeights\" must be skin weights of \"haylen.animation3d\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

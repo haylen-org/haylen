@@ -18,20 +18,22 @@ class Features3D final {
     // The keys of the `graphics3d` section of `haylen.json`.
     static constexpr std::array<std::string_view, 1> kKeys{"features"};
 
-    static constexpr std::array<std::string_view, 8> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"};
+    static constexpr std::array<std::string_view, 10> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "screenEffects", "shadows", "skinning", "transmission", "vertexColors", "weightedTransparency"};
 
     // The feature of an app that each feature of the shaders of 3D needs. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 12> kShaderFeatures{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 14> kShaderFeatures{{
         {"caster", "shadows"},
         {"color", "vertexColors"},
         {"gbuffer", "screenEffects"},
         {"logdepth", "logarithmicDepth"},
         {"maps", "materialTextures"},
         {"mask", "alphaMask"},
+        {"morph", "morphTargets"},
         {"motion", "screenEffects"},
         {"occlusion", "screenEffects"},
         {"reveal", "weightedTransparency"},
         {"shadows", "shadows"},
+        {"skin", "skinning"},
         {"tangent", "materialTextures"},
         {"transmission", "transmission"},
     }};

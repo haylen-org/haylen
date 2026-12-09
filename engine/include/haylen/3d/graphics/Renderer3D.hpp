@@ -61,8 +61,8 @@ class Renderer3D final : public graphics::FrameSource {
         std::size_t uploadedBytes = 0;
     };
 
-    // The record of one instance that its programs read from the vertex stream of the instances of its world, or of one copy of a batch from the stream of its batch, which steps once for each instance: the three rows of its world matrix, its tint in linear light and the three rows of its world matrix in the frame before, which the motion of the G-buffer reads.
-    static constexpr std::size_t kInstanceRecordSize = 112;
+    // The record of one instance that its programs read from the vertex stream of the instances of its world, or of one copy of a batch from the stream of its batch, which steps once for each instance: the three rows of its world matrix, its tint in linear light, the three rows of its world matrix in the frame before, which the motion of the G-buffer reads, and the texel of the directory of its joint palette and morph weights, which a skinned or morphed mesh reads.
+    static constexpr std::size_t kInstanceRecordSize = 116;
 
     // The most occluders of its world that one view tests its instances against, those that cover the most of its sight.
     static constexpr std::size_t kMaxViewOccluders = 8;

@@ -3,12 +3,16 @@
 #include <lua.hpp>
 
 #include <cstddef>
+#include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 
+#include "3d/animation/MorphTargets3DBinding.hpp"
+#include "3d/animation/Skin3DBinding.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -36,7 +40,7 @@ int Mesh3DBinding::create(lua_State* L) {
     }
 
     luaL_checktype(L, 1, LUA_TTABLE);
-    lua::Table::checkFields(L, 1, {kAttributeFields, kDataFields, kOptionFields});
+    lua::Table::checkFields(L, 1, {kAttributeFields, kSkinFields, kDataFields, kOptionFields});
     const MeshData3D data = readData(L, 1);
     return push(L, data, 1);
 }
@@ -52,6 +56,8 @@ int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
     std::string label;
     lua::Table::readField(L, options, "label", label);
     settings.label = label;
+    settings.skinWeights = readOption<haylen::animation3d::SkinWeights3D>(L, options, "skinWeights", "skin weights");
+    settings.morphTargets = readOption<haylen::animation3d::MorphTargets3D>(L, options, "morphTargets", "morph targets");
 
     Mesh3D mesh = Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data, settings);
     lua_getfield(L, options, "drawRange");
@@ -62,6 +68,18 @@ int Mesh3DBinding::push(lua_State* L, const MeshData3D& data, int options) {
     lua_pop(L, 1);
     lua::Userdata::emplace<Mesh3D>(L, std::move(mesh));
     return 1;
+}
+
+// The options table keeps the userdata alive while the mesh reads it.
+template <typename T> const T* Mesh3DBinding::readOption(lua_State* L, int options, const char* field, std::string_view kind) {
+    lua_getfield(L, options, field);
+    const T* value = lua_isnil(L, -1) ? nullptr : lua::Userdata::test<T>(L, -1);
+    if (!lua_isnil(L, -1) && value == nullptr) {
+        throw std::invalid_argument(std::format("The option \"{}\" must be {} of \"haylen.animation3d\".", field, kind));
+    }
+
+    lua_pop(L, 1);
+    return value;
 }
 
 MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
@@ -123,14 +141,8 @@ MeshData3D Mesh3DBinding::readData(lua_State* L, int index) {
 }
 
 void Mesh3DBinding::readVertices(lua_State* L, int index, MeshData3D& data) {
-    for (std::size_t attribute = 0; attribute < kAttributeFields.size(); ++attribute) {
-        lua_getfield(L, index, kAttributeFields[attribute].data());
-        if (!lua_isnil(L, -1)) {
-            readAttribute(L, lua_gettop(L), kSemantics[attribute], data);
-        }
-
-        lua_pop(L, 1);
-    }
+    readAttributes(L, index, kAttributeFields, kSemantics, data);
+    readAttributes(L, index, kSkinFields, kSkinSemantics, data);
 
     lua_getfield(L, index, "vertices");
     if (!lua_isnil(L, -1)) {
@@ -138,6 +150,17 @@ void Mesh3DBinding::readVertices(lua_State* L, int index, MeshData3D& data) {
     }
 
     lua_pop(L, 1);
+}
+
+void Mesh3DBinding::readAttributes(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const MeshData3D::Semantic> semantics, MeshData3D& data) {
+    for (std::size_t attribute = 0; attribute < fields.size(); ++attribute) {
+        lua_getfield(L, index, fields[attribute].data());
+        if (!lua_isnil(L, -1)) {
+            readAttribute(L, lua_gettop(L), semantics[attribute], data);
+        }
+
+        lua_pop(L, 1);
+    }
 }
 
 // A list holds one vector or color for each vertex, and bytes hold the floats of every vertex one after another.
@@ -169,8 +192,34 @@ void Mesh3DBinding::readAttribute(lua_State* L, int value, MeshData3D::Semantic 
         lua::Stack::readInto(L, value, data.colors);
         return;
     case MeshData3D::Semantic::Joints:
-    case MeshData3D::Semantic::Weights:
+        readJoints(L, value, data);
         return;
+    case MeshData3D::Semantic::Weights:
+        lua::Stack::readInto(L, value, data.weights);
+        return;
+    }
+}
+
+// The joints of a vertex are a list of four joints of its skin, counted from 0 as glTF counts them and `MeshData3D:attribute` lists them.
+void Mesh3DBinding::readJoints(lua_State* L, int value, MeshData3D& data) {
+    const auto count = static_cast<lua_Integer>(lua_rawlen(L, value));
+    data.joints.resize(static_cast<std::size_t>(count));
+    for (lua_Integer vertex = 1; vertex <= count; ++vertex) {
+        lua_rawgeti(L, value, vertex);
+        lua::Table::requireItemType(L, "joints", vertex, LUA_TTABLE);
+        for (lua_Integer place = 1; place <= 4; ++place) {
+            lua_rawgeti(L, -1, place);
+            int whole = 0;
+            const lua_Integer joint = lua_tointegerx(L, -1, &whole);
+            if (whole == 0 || joint < 0 || joint > std::numeric_limits<std::uint16_t>::max()) {
+                throw std::invalid_argument(std::format("The joints of vertex {} of a mesh are four whole numbers from 0 to {}, the joints of its skin counted from 0.", vertex, std::numeric_limits<std::uint16_t>::max()));
+            }
+
+            data.joints[static_cast<std::size_t>(vertex - 1)][static_cast<std::size_t>(place - 1)] = static_cast<std::uint16_t>(joint);
+            lua_pop(L, 1);
+        }
+
+        lua_pop(L, 1);
     }
 }
 
@@ -387,8 +436,23 @@ int Mesh3DBinding::raycast(lua_State* L) {
     return 1;
 }
 
+int Mesh3DBinding::getJointCount(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Mesh3D>(L, 1).getDeformation().jointCount);
+    return 1;
+}
+
+int Mesh3DBinding::getInfluenceCount(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Mesh3D>(L, 1).getDeformation().influenceCount);
+    return 1;
+}
+
+int Mesh3DBinding::getMorphTargetCount(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Mesh3D>(L, 1).getDeformation().morphTargetCount);
+    return 1;
+}
+
 void Mesh3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
+    lua::ClassBuilder<Mesh3D>(L).property("vertexCount", &lua::Binding::method<&Mesh3D::getVertexCount>).property("indexCount", &lua::Binding::method<&Mesh3D::getIndexCount>).property("indexType", &lua::Binding::method<&Mesh3D::getIndexType>).property("layout", &lua::Binding::method<&Mesh3D::getLayout>).property("dynamic", &lua::Binding::method<&Mesh3D::isDynamic>).property("pickable", &lua::Binding::method<&Mesh3D::isPickable>).property("attributes", &lua::Binding::native<&getAttributes>).property("submeshes", &lua::Binding::native<&getSubmeshes>).property("lods", &lua::Binding::native<&getLods>).property("box", &lua::Binding::method<&Mesh3D::getBox>).property("sphere", &lua::Binding::method<&Mesh3D::getSphere>).property("jointCount", &lua::Binding::native<&getJointCount>).property("influenceCount", &lua::Binding::native<&getInfluenceCount>).property("morphTargetCount", &lua::Binding::native<&getMorphTargetCount>).property("drawRange", &lua::Binding::native<&getDrawRange>, &lua::Binding::native<&setDrawRange>).method<&Mesh3D::setBounds>("setBounds").function("updateVertices", &lua::Binding::native<&updateVertices>).function("updateIndices", &lua::Binding::native<&updateIndices>).function("raycast", &lua::Binding::native<&raycast>).install();
 }
 
 } // namespace haylen::lua::graphics3d

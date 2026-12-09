@@ -30,11 +30,10 @@ layout(binding=6) uniform sampler haylen_cluster_table_sampler;
 layout(binding=7) uniform texture2D haylen_cluster_lights;
 layout(binding=7) uniform sampler haylen_cluster_lights_sampler;
 
-// The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix.
+// The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix. Both read through one sampler, since the vertex stage of a skinned or morphed mesh takes the slot of the second.
 layout(binding=9) uniform texture2D haylen_ltc_matrices;
 layout(binding=9) uniform sampler haylen_ltc_sampler;
 layout(binding=10) uniform texture2D haylen_ltc_amplitudes;
-layout(binding=10) uniform sampler haylen_ltc_amplitudes_sampler;
 #endif
 #ifdef HAYLEN_SHADOWS
 // The shadows of the view, at most 20 tiles of the shadow atlas, which match `kMaxShadowTiles` of the renderer: the direction the camera looks along with the count of the cascades of the sun, the far distance of each cascade, the distance where the shadows of the sun end with the scale of their fade and of the blend between cascades, the size of a texel of the atlas, and for each tile the matrix from the world to its place in the atlas and its depth, the size in meters of one of its texels, at one meter from the light for a perspective tile, with the biases of the light, and the rectangle that keeps its lookups inside it.
@@ -309,7 +308,7 @@ vec3 haylen_light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_colo
     // The table runs from 0 to 1 across the roughness and down the square root of 1 minus the cosine of the view, through the middles of its 64 cells, and has one level, which the loops of the lights read without the slopes of a pixel.
     vec2 cell = vec2(sqrt(alpha), sqrt(1.0 - clamp(dot(n, v), 0.0, 1.0))) * (63.0 / 64.0) + 0.5 / 64.0;
     vec4 matrix = textureLod(sampler2D(haylen_ltc_matrices, haylen_ltc_sampler), cell, 0.0);
-    vec4 amplitude = textureLod(sampler2D(haylen_ltc_amplitudes, haylen_ltc_amplitudes_sampler), cell, 0.0);
+    vec4 amplitude = textureLod(sampler2D(haylen_ltc_amplitudes, haylen_ltc_sampler), cell, 0.0);
     // The table keeps the inverse by its rows: its first row and first column, first row and last column, last row and first column and last row and last column, and its middle entry with the amplitudes.
     mat3 inverse = mat3(vec3(matrix.x, 0.0, matrix.z), vec3(0.0, amplitude.z, 0.0), vec3(matrix.y, 0.0, matrix.w));
     float specular = haylen_integrate_rectangle(inverse * frame, p, corners);

@@ -6,7 +6,7 @@
 
 namespace haylen::lua::graphics3d {
 
-// Makes 3D meshes from Lua on the headless engine from lists and from bytes, with the normals and tangents they generate, their submeshes, draw ranges and updates.
+// Makes 3D meshes from Lua on the headless engine from lists and from bytes, with the normals and tangents they generate, their submeshes, draw ranges and updates, and the skins and morph targets that the GPU deforms them by.
 class Mesh3DLuaTest : public ::testing::Test {
   protected:
     void SetUp() override {
@@ -74,6 +74,25 @@ TEST_F(Mesh3DLuaTest, AnswersWithClearSentencesForWrongMeshes) {
     EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, indices = {0, 1, 2}})").find("A list of the indices of a mesh counts its vertices from 1."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMesh(square):updateIndices({1, 2, 3})").find("Only a dynamic mesh takes new indices. Make the mesh with \"dynamic\" set to true."), std::string::npos);
     EXPECT_NE(lua("graphics3d.newMesh({positions = square.positions, normals = {m.vec3(0, 0, 1)}})").find("The attribute \"normal\" of a mesh and its positions differ in count, 1 against 4."), std::string::npos);
+}
+
+// The joints of each vertex count the joints of its skin from 0, as `MeshData3D:attribute` lists them, and their weights become shares that add up to one.
+TEST_F(Mesh3DLuaTest, MakesASkinnedAndMorphedMeshFromLists) {
+    // clang-format off
+    fixture.runLua(R"(
+        animation3d = require('haylen.animation3d')
+        square.joints = {{0, 0, 0, 0}, {0, 0, 0, 0}, {2, 0, 0, 0}, {1, 2, 0, 0}}
+        square.weights = {m.vec4(1, 0, 0, 0), m.vec4(1, 0, 0, 0), m.vec4(1, 0, 0, 0), m.vec4(2, 2, 0, 0)}
+        skinned = graphics3d.newMesh(square)
+        data = graphics3d.newMeshData(square)
+        morphed = graphics3d.newMesh({positions = square.positions, indices = square.indices, morphTargets = animation3d.newMorphTargets(4, {{name = 'lift', vertices = {3}, positions = {0, 1, 0}}})})
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return skinned.jointCount .. ' ' .. skinned.influenceCount .. ' ' .. skinned.morphTargetCount .. ' ' .. table.concat(data:attribute('joints')[4], ' ')"), "3 4 0 1 2 0 0");
+    EXPECT_EQ(lua("return morphed.jointCount .. ' ' .. morphed.morphTargetCount"), "0 1");
+    EXPECT_NE(lua("square.joints[2] = {0, -1, 0, 0} graphics3d.newMesh(square)").find("The joints of vertex 2 of a mesh are four whole numbers from 0 to 65535, the joints of its skin counted from 0."), std::string::npos);
+    EXPECT_NE(lua("square.joints[2] = {0, 0, 0, 0} square.weights[2] = m.vec4(0, 0, 0, 0) graphics3d.newMesh(square)").find("The weights of vertex 2 of the mesh add up to 0"), std::string::npos);
+    EXPECT_NE(lua("square.weights[2] = m.vec4(1, 0, 0, 0) square.dynamic = true graphics3d.newMesh(square)").find("A dynamic mesh takes no skin and no morph targets"), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics3d

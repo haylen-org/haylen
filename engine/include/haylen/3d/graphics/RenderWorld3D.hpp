@@ -25,6 +25,11 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
+namespace haylen::animation3d {
+class Pose3D;
+class Skin3D;
+} // namespace haylen::animation3d
+
 namespace haylen::graphics3d {
 
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread.
@@ -114,11 +119,12 @@ class RenderWorld3D final {
         float distance = 0.0F;
     };
 
-    // The copies of a batched instance: the matrix of each copy in the space of its instance, the tint of each copy in sRGB, which multiplies the tint of the instance, or no tints for copies that take the tint of the instance alone, the sphere around every copy in the space of the instance, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while its batch is empty.
+    // The copies of a batched instance: the matrix of each copy in the space of its instance, the tint of each copy in sRGB, which multiplies the tint of the instance, or no tints for copies that take the tint of the instance alone, the sphere around every copy in the space of the instance, the longest axis that a matrix of a copy scales, by which the sphere grows as the palette and the morph weights of the instance move its mesh, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while its batch is empty.
     struct Batch {
         std::vector<math::Mat4> transforms{};
         std::vector<math::Color> tints{};
         math::Sphere bounds{};
+        float scale = 0.0F;
         std::uint32_t revision = 0;
         bool batched = false;
     };
@@ -126,7 +132,7 @@ class RenderWorld3D final {
     // The most copies of one batch.
     static constexpr std::size_t kMaxBatchSize = 65536;
 
-    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. A removal moves the last instance into the place it leaves.
+    // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. The palette of each instance holds the rows of its matrices, 12 floats for each joint of the skin of its mesh, its morph weights one for each target of its mesh, and its deformation version changes with each of them, to a number that no other instance of the world took. The copies of a batch take the palette and the morph weights of their instance. A removal moves the last instance into the place it leaves.
     struct Instances {
         std::span<const Mesh3D> meshes;
         std::span<const std::vector<Material3D>> materials;
@@ -142,6 +148,9 @@ class RenderWorld3D final {
         std::span<const math::Vec2> drawDistances;
         std::span<const float> lodBiases;
         std::span<const Batch> batches;
+        std::span<const std::vector<float>> palettes;
+        std::span<const std::vector<float>> morphWeights;
+        std::span<const std::uint32_t> deformVersions;
     };
 
     RenderWorld3D() = default;
@@ -180,6 +189,16 @@ class RenderWorld3D final {
     // Throws also for a bias that is not a finite number above 0.
     void setLodBias(MeshInstance3D instance, float value);
 
+    // Bends an instance of a skinned mesh by a palette: one affine matrix for each joint of the skin of its mesh, from the space of the mesh before the skin bends it into the space of the mesh in the pose, as `animation3d::Skin3D::computePalette` writes them, or 12 floats for each joint that hold the first three rows of its matrix, as `animation3d::Skin3D::writeRows` writes them and a float buffer shared with Lua holds them. The mesh takes the first matrices, one for each of its joints, so a palette of a whole skin bends a mesh whose vertices name only its first joints. An instance takes the identity for each joint when it is added or takes another mesh, which shows the mesh as it was made. Allocates nothing. Throws also for a mesh without a skin, fewer matrices than the joints of its skin, and values that are not finite.
+    void setPalette(MeshInstance3D instance, std::span<const math::Mat4> value);
+    void setPalette(MeshInstance3D instance, std::span<const float> rows);
+
+    // Bends an instance of a skinned mesh by the palette of a pose of a skin of at least as many joints as the skin of its mesh, as of the last `animation3d::Pose3D::computeModelMatrices` of the pose. Allocates nothing once the world posed a skin of as many joints. Throws as `setPalette` does, and as `animation3d::Skin3D::computePalette` does.
+    void setPose(MeshInstance3D instance, const animation3d::Skin3D& skin, const animation3d::Pose3D& pose);
+
+    // Moves an instance of a mesh with morph targets by their weights, one for each target, which may be negative or above one as glTF allows. Every weight is 0 when an instance is added or takes another mesh. Allocates nothing. Throws also for a mesh without morph targets, another count of weights than its targets, and weights that are not finite.
+    void setMorphWeights(MeshInstance3D instance, std::span<const float> value);
+
     [[nodiscard]] const Mesh3D& getMesh(MeshInstance3D instance) const;
     [[nodiscard]] const std::vector<Material3D>& getMaterials(MeshInstance3D instance) const;
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
@@ -190,6 +209,10 @@ class RenderWorld3D final {
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
     [[nodiscard]] float getLodBias(MeshInstance3D instance) const;
 
+    // The rows of the palette of an instance, 12 floats for each joint, and its morph weights, empty for a mesh without a skin or without morph targets.
+    [[nodiscard]] std::span<const float> getPalette(MeshInstance3D instance) const;
+    [[nodiscard]] std::span<const float> getMorphWeights(MeshInstance3D instance) const;
+
     // The level of detail that the renderer drew the instance with last, 0 for the first, which it keeps for each instance so a level changes only past a margin around its screen size.
     [[nodiscard]] std::uint32_t getLodLevel(MeshInstance3D instance) const;
     [[nodiscard]] std::span<std::uint8_t> getLodLevels() noexcept {
@@ -199,10 +222,10 @@ class RenderWorld3D final {
         return lodLevels;
     }
 
-    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The instances of meshes that are not pickable stay out.
+    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The instances of meshes that are not pickable stay out, and the ray meets a skinned or morphed mesh as it was made, whatever its palette and weights.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
 
-    // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, or numbers that are not finite.
+    // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The copies take the palette and the morph weights of the instance, so every copy of a skinned or morphed mesh shows the same pose, as a crowd that moves in step does. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, or numbers that are not finite.
     void setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints = {});
     void setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints = {});
 
@@ -211,7 +234,7 @@ class RenderWorld3D final {
     [[nodiscard]] bool isBatched(MeshInstance3D instance) const;
     [[nodiscard]] const Batch& getBatch(MeshInstance3D instance) const;
 
-    // The sphere around the instance in the world, which culling reads.
+    // The sphere around the instance in the world, which culling reads. The sphere of an instance of a skinned mesh follows the spheres of its joints in its palette, and morph weights grow it by the farthest that their targets move a vertex.
     [[nodiscard]] const math::Sphere& getBounds(MeshInstance3D instance) const;
 
     [[nodiscard]] Instances getInstances() const noexcept;
@@ -256,7 +279,7 @@ class RenderWorld3D final {
 
     // The places of the instances whose transform, tint or count changed since the renderer last took them, each once, which the renderer sends to the GPU and then clears.
     [[nodiscard]] std::span<const std::uint32_t> getChanged() const noexcept {
-        return changed;
+        return changed.list;
     }
     void clearChanged() noexcept;
 
@@ -272,6 +295,11 @@ class RenderWorld3D final {
 
     // Moves the time of the world by the seconds times its time scale, which the renderer does once for each frame that draws the world.
     void advanceTime(double seconds) noexcept;
+
+    // The places of the instances whose meshes have a skin or morph targets, each once, which the renderer deforms.
+    [[nodiscard]] std::span<const std::uint32_t> getDeformed() const noexcept {
+        return deformed.list;
+    }
 
   private:
     // The handles of the entries of one kind, which name a slot and its generation while the entries themselves lie dense in their arrays: the slot of the entry at each place, the place of each slot, or `kFreeSlot`, the generation of each slot, and the slots that wait for a new entry.
@@ -296,21 +324,36 @@ class RenderWorld3D final {
         std::vector<std::uint32_t> freeSlots;
     };
 
-    static constexpr std::uint32_t kUnchanged = 0xFFFFFFFFU;
+    // A list of places that holds each place once, with the entry of each place in the list, or `kAbsent`, so a place leaves it at once.
+    struct Places {
+        static constexpr std::uint32_t kAbsent = 0xFFFFFFFFU;
+
+        void add(std::uint32_t place);
+        void remove(std::uint32_t place) noexcept;
+        [[nodiscard]] bool contains(std::uint32_t place) const noexcept {
+            return entryOfPlace[place] != kAbsent;
+        }
+
+        std::vector<std::uint32_t> list;
+        std::vector<std::uint32_t> entryOfPlace;
+    };
 
     [[nodiscard]] std::uint32_t placeOf(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t placeOf(LightInstance3D light) const;
     [[nodiscard]] std::uint32_t placeOf(OccluderInstance3D occluder) const;
     [[nodiscard]] static Occluder placeOccluder(const OccluderOptions& value);
     void placeTransform(std::uint32_t place, const math::Mat4& value);
-    void markChanged(std::uint32_t place);
-    void unmarkChanged(std::uint32_t place) noexcept;
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
     [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere& sphere, float reach) noexcept;
     [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
     [[nodiscard]] static math::Sphere placeBounds(const math::Sphere& local, const math::Mat4& transform) noexcept;
     [[nodiscard]] math::Sphere getLocalBounds(std::uint32_t place) const noexcept;
     void placeBatch(std::uint32_t place, std::vector<math::Mat4> copies, std::vector<math::Color> copyTints);
+    [[nodiscard]] math::Sphere getMeshSphere(std::uint32_t place) const noexcept;
+    [[nodiscard]] static math::Sphere carrySphere(std::span<const float> rows, const Mesh3D::JointBounds& joint, float reach) noexcept;
+    void resetDeformation(std::uint32_t place);
+    [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
+    void placeDeformation(std::uint32_t place);
     static void checkTransform(const math::Mat4& value);
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
     static void checkDrawDistance(float minDistance, float maxDistance);
@@ -331,6 +374,14 @@ class RenderWorld3D final {
     std::vector<float> lodBiases;
     std::vector<std::uint8_t> lodLevels;
     std::vector<Batch> batches;
+    std::vector<std::vector<float>> palettes;
+    std::vector<std::vector<float>> morphWeights;
+    std::vector<std::uint32_t> deformVersions;
+    std::uint32_t lastDeformVersion = 0;
+    Places deformed;
+
+    // The matrices of the last pose that `setPose` took, which the next pose of a skin of as many joints reuses.
+    std::vector<math::Mat4> poseMatrices;
 
     Slots instanceSlots;
     std::vector<LightOptions> lights;
@@ -339,9 +390,8 @@ class RenderWorld3D final {
     std::vector<Occluder> occluderCorners;
     Slots occluderSlots;
 
-    // The places that changed, and the entry of each place in that list, or `kUnchanged`.
-    std::vector<std::uint32_t> changed;
-    std::vector<std::uint32_t> changedEntryOfPlace;
+    // The places that changed.
+    Places changed;
 
     double time = 0.0;
     float timeScale = 1.0F;

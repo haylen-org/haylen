@@ -23,7 +23,7 @@ template <> struct Type<haylen::graphics3d::Mesh3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `Mesh3D` class of `haylen.graphics3d`. Its attributes come as lists of vectors and colors or as bytes of floats of 32 bits, such as data views, and its indices as lists of integers that count the vertices from 1 or as bytes of integers that count them from 0.
+// Installs the `Mesh3D` class of `haylen.graphics3d`. Its attributes come as lists of vectors and colors or as bytes of floats of 32 bits, such as data views, the joints of a skin as lists of four joints counted from 0 or as bytes of integers of 16 bits, and its indices as lists of integers that count the vertices from 1 or as bytes of integers that count them from 0.
 class Mesh3DBinding final {
   public:
     static void install(lua_State* L);
@@ -39,12 +39,19 @@ class Mesh3DBinding final {
     static constexpr std::array<std::string_view, 6> kAttributeFields{"positions", "normals", "tangents", "uv0", "uv1", "colors"};
     static constexpr std::array<std::string_view, 8> kDataFields{"vertices", "indices", "indexType", "submeshes", "lods", "generateNormals", "generateTangents", "removeDegenerateTriangles"};
 
+    // The keys of the joints and the weights of a skin, which a mesh takes when it is made and an update of its vertices does not.
+    static constexpr std::array<std::string_view, 2> kSkinFields{"joints", "weights"};
+
   private:
+    static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 2> kSkinSemantics{haylen::graphics3d::MeshData3D::Semantic::Joints, haylen::graphics3d::MeshData3D::Semantic::Weights};
     static constexpr std::array<haylen::graphics3d::MeshData3D::Semantic, 6> kSemantics{haylen::graphics3d::MeshData3D::Semantic::Position, haylen::graphics3d::MeshData3D::Semantic::Normal, haylen::graphics3d::MeshData3D::Semantic::Tangent, haylen::graphics3d::MeshData3D::Semantic::Uv0, haylen::graphics3d::MeshData3D::Semantic::Uv1, haylen::graphics3d::MeshData3D::Semantic::Color};
-    static constexpr std::array<std::string_view, 6> kOptionFields{"dynamic", "pickable", "layout", "indexType", "label", "drawRange"};
+    static constexpr std::array<std::string_view, 8> kOptionFields{"dynamic", "pickable", "layout", "indexType", "label", "drawRange", "skinWeights", "morphTargets"};
 
     // Makes the mesh of the data with the options of the table at the index and pushes it.
     static int push(lua_State* L, const haylen::graphics3d::MeshData3D& data, int options);
+
+    // Reads an option that holds a userdata of `T` of `haylen.animation3d`, or nothing for an option the table leaves out, which raises a sentence that names the kind of value it takes for any other value.
+    template <typename T> [[nodiscard]] static const T* readOption(lua_State* L, int options, const char* field, std::string_view kind);
     static constexpr std::array<std::string_view, 2> kUpdateFields{"vertices", "first"};
     static constexpr std::array<std::string_view, 3> kVerticesFields{"data", "stride", "attributes"};
     static constexpr std::array<std::string_view, 3> kSubmeshFields{"firstIndex", "indexCount", "material"};
@@ -53,8 +60,10 @@ class Mesh3DBinding final {
 
     // Reads the attributes and the interleaved vertices of the table at the index into the data.
     static void readVertices(lua_State* L, int index, haylen::graphics3d::MeshData3D& data);
+    static void readAttributes(lua_State* L, int index, std::span<const std::string_view> fields, std::span<const haylen::graphics3d::MeshData3D::Semantic> semantics, haylen::graphics3d::MeshData3D& data);
     static void readAttribute(lua_State* L, int value, haylen::graphics3d::MeshData3D::Semantic semantic, haylen::graphics3d::MeshData3D& data);
     static void readInterleaved(lua_State* L, int value, haylen::graphics3d::MeshData3D& data);
+    static void readJoints(lua_State* L, int value, haylen::graphics3d::MeshData3D& data);
 
     // Reads indices from a list that counts the vertices from 1 or from bytes of the type.
     [[nodiscard]] static std::vector<std::uint32_t> readIndices(lua_State* L, int value, gpu::Device::IndexType type);
@@ -65,6 +74,9 @@ class Mesh3DBinding final {
     static int getSubmeshes(lua_State* L);
     static int getLods(lua_State* L);
     static int getDrawRange(lua_State* L);
+    static int getJointCount(lua_State* L);
+    static int getInfluenceCount(lua_State* L);
+    static int getMorphTargetCount(lua_State* L);
     static int setDrawRange(lua_State* L);
     static int updateVertices(lua_State* L);
     static int updateIndices(lua_State* L);

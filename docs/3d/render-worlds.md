@@ -239,9 +239,41 @@ end
 world:setTransforms(rocks, buffer)
 ```
 
+## Skinned and morphed instances
+
+An instance of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) takes its own pose, so a hundred instances of one character mesh walk at a hundred different moments. An instance starts in the shape that its mesh was made in, with the identity for each joint and every morph weight at 0, and the GPU bends it in every pass that draws it: the views, the shadows it casts and the motion of temporal antialiasing and motion blur, which follow its last pose to the new one.
+
+- `instance:setPose(skin, pose)` bends it by a pose of a [skin](animation.md#skins-and-palettes), as of the last `pose:computeModelMatrices()`.
+- `instance:setPalette(buffer, first)` bends it by the rows of a palette in a `FloatBuffer`, 12 floats for each joint from the position `first`, as `skin:palette` and `batch:readPalettes` write them, so a [crowd](animation.md#crowds) poses every character in one call and hands each its palette.
+- `instance:readPalette(buffer, first)` writes its palette into a buffer.
+- `instance.morphWeights` reads and writes the weights of its morph targets as a list, and `instance:setMorphWeights(buffer, first)` takes them from a `FloatBuffer`, one for each target, which may lie below 0 or above 1 as glTF allows.
+
+The mesh takes the first matrices of a palette, one for each of its joints, so the palette of a whole skin bends a mesh whose vertices name only some of its joints. The sphere around a posed instance follows the spheres of its joints, and morph weights grow it by the farthest that their targets move a vertex, so culling and shadows keep seeing a character that stretches its arms. Picking meets a skinned or morphed mesh in the shape that it was made in, and [`meshTools.pose`](../lua-api/graphics3d.md#mesh-tools) gives the posed shape where a ray must meet the pose. The copies of a [batch](surfaces.md#batches) of a skinned or morphed instance take its palette and its weights, so every copy shows its pose, and a crowd whose members each take a pose of their own draws them as instances, which the renderer still draws together in one call for each mesh and material.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local scene = require('haylen.scene')
+
+local pose = animation3d.newPose(skeleton)
+local knight = world:add({mesh = knightMesh, materials = {armor}})
+local time = 0
+
+scene.push({
+    update = function(self, dt)
+        time = time + dt
+        pose:sample(walk, time % walk.duration)
+        pose:computeModelMatrices()
+        knight:setPose(skin, pose)
+        knight.morphWeights = {0.5 + 0.5 * math.sin(time * 2)}
+    end,
+})
+```
+
+A frame where no palette and no weight changed sends nothing of them to the GPU, and a frame that poses many instances sends their palettes and weights in one upload. Each instance keeps its palette and weights in memory of its own while the world draws it, so a steady frame allocates nothing.
+
 ## From C++
 
-`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last.
+`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last. The functions `RenderWorld3D::setPalette`, which takes a span of `math::Mat4` or of rows of floats, `RenderWorld3D::setPose` and `RenderWorld3D::setMorphWeights` pose an instance, and `RenderWorld3D::getPalette` and `RenderWorld3D::getMorphWeights` read its pose.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"

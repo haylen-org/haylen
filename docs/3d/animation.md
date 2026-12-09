@@ -219,7 +219,7 @@ weights:skin(pose, skin, positions, bent, {dualQuaternions = true})
 
 ## Crowds
 
-A crowd of characters of one model costs one call per frame with a `PoseBatch3D`. Each character of the batch loops a clip at its own time and speed, and `batch:update(dt)` moves every time, poses every character and writes all the palettes into one buffer, the characters one after another, so one texture of joints feeds an instanced draw of the whole crowd. The characters spread over the job system, and characters of one clip share the binding of the clip to the skeleton.
+A crowd of characters of one model costs one call per frame with a `PoseBatch3D`. Each character of the batch loops a clip at its own time and speed, and `batch:update(dt)` moves every time, poses every character and writes all the palettes into one buffer, the characters one after another, and `instance:setPalette(palettes, first)` hands each instance of the crowd in a [render world](render-worlds.md#skinned-and-morphed-instances) its own palette, which the GPU bends it by. The characters spread over the job system, and characters of one clip share the binding of the clip to the skeleton.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -236,11 +236,18 @@ for index = 1, 500 do
     crowd:add(walk, {time = math.random() * walk.duration, speed = 0.8 + math.random() * 0.4})
 end
 local palettes = collections.newFloatBuffer(crowd.count * crowd.paletteSize)
+local villagers = {}
+for index = 1, crowd.count do
+    villagers[index] = world:add({mesh = villagerMesh, materials = {cloth}})
+end
 
 scene.push({
     update = function(self, dt)
         crowd:update(dt)
         crowd:readPalettes(palettes)
+        for index, villager in ipairs(villagers) do
+            villager:setPalette(palettes, (index - 1) * crowd.paletteSize + 1)
+        end
     end,
 })
 ```

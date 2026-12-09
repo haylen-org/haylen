@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -48,6 +50,9 @@ class RenderWorld3DBinding final {
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
 
   private:
+    // The morph weights of calls from Lua, which every call reuses.
+    inline static std::vector<float> weights;
+
     static constexpr std::array<std::string_view, 10> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
     static constexpr std::array<std::string_view, 3> kOccluderFields{"transform", "size", "layers"};
@@ -96,6 +101,17 @@ class RenderWorld3DBinding final {
     template <auto Setter, typename Value> static int setProperty(lua_State* L);
     static int getMaterials(lua_State* L);
     static int setMaterials(lua_State* L);
+
+    // The palette and the morph weights of an instance: the rows of its palette from and into a float buffer, the palette of a pose of a skin, and its weights as a list or from a float buffer.
+    static int setPalette(lua_State* L);
+    static int readPalette(lua_State* L);
+    static int setPose(lua_State* L);
+    static int getMorphWeights(lua_State* L);
+    static int setMorphWeightList(lua_State* L);
+    static int setMorphWeights(lua_State* L);
+
+    // The `count` floats of the float buffer at `index` from the position at `index + 1`, counted from 1, which the values that `what` names take. Throws `std::invalid_argument` for a buffer that holds fewer from that position.
+    [[nodiscard]] static std::span<float> takeFloats(std::span<float> values, std::size_t count, std::string_view what);
     template <typename Handle, auto Contains> static int getValid(lua_State* L);
     template <typename Handle> static int equal(lua_State* L);
 
