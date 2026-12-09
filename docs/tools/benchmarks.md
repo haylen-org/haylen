@@ -40,6 +40,8 @@ The `render` benchmark also measures a 3D view of the whole screen, 768 lit boxe
 
 The `render` benchmark also draws 500 characters of 64 joints that bend every frame, twice. The CPU row bends the vertices of each character on the frame thread and uploads them into a dynamic mesh of its own, while the GPU row draws 500 instances of one skinned mesh and hands each its palette, which the vertex stage bends it by, so the difference between the two rows is what skinning on the GPU saves the frame thread.
 
+The `render` benchmark also measures a bin of 4000 toys of three meshes, each with a tint of its own, under a sun with four cascades of shadows, placed in every frame with `RenderWorld3D::writeTransforms` from the 7 floats of each toy that 3D physics hands over, once with every toy at rest and once with every toy moving. The row of the toys at rest shows that a transform that does not change uploads nothing, the row of the moving toys shows what placing and uploading every toy costs, and the line under each row gives the time that placing the toys takes in each frame.
+
 The `render` benchmark also counts the allocations of the frame thread per frame. On a real device they include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer, which no device of the engine can avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal.
 
 ## Software rasterizers
