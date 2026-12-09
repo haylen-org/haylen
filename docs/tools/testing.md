@@ -527,7 +527,7 @@ The headless player exits with 1 when an error stopped the app, even one that th
 
 On the headless platform the test project runs every test that supports the platform for 2 seconds each:
 
-- It writes `[CODE] Running`, `[CODE] Passed`, `[CODE] Failed: <message>` or `[CODE] Failed to load: <message>` for each test. A check of the results of a test that settles on a failure fails the test too.
+- It writes `[CODE] Running`, `[CODE] Passed`, `[CODE] Failed: <message>` or `[CODE] Failed to load: <message>` for each test. A check of the results of a test that settles on a failure fails the test too, and so does a play area that changes its size while the window and its safe area keep theirs, since nothing that a test shows may move under the person after its first frame.
 - It goes back from every error with `haylen.recover()`.
 - It ends with the frames that the run took and a summary, and quits with the status 1 when any test failed.
 
