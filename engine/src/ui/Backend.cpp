@@ -349,6 +349,10 @@ std::optional<float> Backend::getKeyboardTop() const noexcept {
     return keyboard.getTop();
 }
 
+void Backend::noticeSafeArea(const graphics::Viewport& viewport) noexcept {
+    safeRect = math::Rect::fromMinMax(toUi(viewport.getSafeRect().getMin()), toUi(viewport.getSafeRect().getMax()));
+}
+
 math::Rect Backend::getLiftedDisplayRect() const noexcept {
     return getDisplayRect().translated({0.0F, -getKeyboardOffset()});
 }
@@ -821,7 +825,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     density = viewport.getPixelsPerUnit() * scale;
     pointsPerUnit = std::min(density.x, density.y) / window.getDpiScale();
     origin = visible.getMin();
-    safeRect = math::Rect::fromMinMax(toUi(viewport.getSafeRect().getMin()), toUi(viewport.getSafeRect().getMax()));
+    noticeSafeArea(viewport);
 
     // The inputs of the mouse held for a press go to ImGui once ImGui moved the pointer to the press in a frame of its own.
     if (!heldMouse.empty() && imguiContext->FrameCount > heldSince) {

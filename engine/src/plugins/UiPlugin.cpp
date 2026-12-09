@@ -404,6 +404,7 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
 
     if (!drawBegun) {
         drawBegun = true;
+        drawing.noticeSafeArea(engine.getViewport());
         shownGuis.clear();
         waitingGuis.clear();
         prepareGuis();

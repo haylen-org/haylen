@@ -80,6 +80,9 @@ class Backend final {
     // Starts a frame over the visible area of the viewport. A frame the app left open, which happens when a script fails halfway, is closed first.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation);
 
+    // Takes the safe area of the viewport again, which the frame may change after it began, such as a scene that simulates the safe area of a device as it starts, so the GUIs lay out in the safe area of the frame they draw in.
+    void noticeSafeArea(const graphics::Viewport& viewport) noexcept;
+
     // Ends the frame and draws it with the renderer, leaving out the windows that `renderWindow` drew already.
     void render(graphics2d::Renderer2D& renderer);
 
