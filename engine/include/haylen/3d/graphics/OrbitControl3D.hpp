@@ -59,6 +59,9 @@ class OrbitControl3D final : public CameraControl3D {
         return options;
     }
 
+    // Eases the camera to the side of the target that a direction points to, looking back at the target, such as along an axis that the view gizmo shows, within the pitch limits of the orbit and the map. A direction straight up or down keeps the turn around the vertical. Throws `std::invalid_argument` for a direction that is not finite or has a length of 0.
+    void lookFrom(math::Vec3 side);
+
   private:
     [[nodiscard]] bool isFree() const noexcept {
         return options.mode == Mode::Arcball || options.mode == Mode::Trackball;
