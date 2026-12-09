@@ -1,28 +1,44 @@
--- Clones as prefabs: a lantern post made once as a subtree of 3D nodes with tags, data and an animator that swings its lantern, kept off as a prefab, and copied by clones wherever the person taps. A clone copies the names, tags, data and components, and the animator of a clone of a lantern that swings goes on from its time. Copies go under a street node that the person drags, or at the root where they stay, and the events of the nodes count what joins and what goes.
+-- Clones as prefabs: a prefab is a subtree made once and kept off, and every copy is a clone of it. A street lantern is made once as a subtree of 3D nodes with tags, data and an animator that swings its lantern, and kept off, so it neither shows nor swings: the ghost on the pedestal stands for it. A tap clones it, or clones the last copy, whose animator goes on from its time, and puts the copy under the street node or at the root. The street slides by itself until the person drags it, so the copies under it ride along and the copies at the root stay, as the label of each copy says.
 local animation3d = require('haylen.animation3d')
+local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
+local NodeLabels = require('categories.nodes-3d.node-labels')
 local NodeMeshes = require('categories.animation-3d.node-meshes')
+local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
 local shapes = require('categories.graphics-3d.shapes')
 
+local primitives = graphics3d.primitives
+
 local Clones = haylen.class('Clones3D', Stage3D)
 
-Clones.yaw = math.rad(-25)
-Clones.pitch = math.rad(30)
+Clones.yaw = math.rad(-22)
+Clones.pitch = math.rad(26)
 
 Clones.sourceItems = {{id = 'prefab', text = 'The prefab'}, {id = 'last', text = 'The last copy'}}
 Clones.parents = {{id = 'street', text = 'Under the street'}, {id = 'root', text = 'At the root'}}
 
--- The most copies, and the reach of the ground that takes them.
-Clones.maxCopies = 24
-Clones.ground = 3.5
+-- The most copies, the reach of the ground that takes them, where the prefab stands on its pedestal and where the street rests.
+Clones.maxCopies = 16
+Clones.ground = 3.4
+Clones.pedestal = m.vec3(-3.7, 0, -1.4)
+Clones.streetHome = m.vec3(0.4, 0, -0.2)
+
+-- How far and how fast the street slides by itself until the person drags it or takes a control.
+Clones.slideReach = 0.8
+Clones.slideSpeed = 0.9
+
+-- The colors of the labels: a copy under the street, a copy at the root and the prefab.
+Clones.streetColor = '#FF6FDCA0'
+Clones.rootColor = '#FF8FB0FF'
+Clones.prefabColor = '#FFE8EAF2'
 
 function Clones:enter()
     self.tree = nodes3d.newTree()
@@ -32,43 +48,83 @@ function Clones:enter()
     self.copies = {}
     self.joined = 0
     self.gone = 0
+    self.sliding = true
+    self.slideTime = 0
+    self.labelTime = 0
 
     local world = self:renderWorld()
+    self.world = world
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(16), materials = {parts.material('grass')}})
-    self.street = self.tree:add({name = 'Street'})
-    self.meshes:add(self.street, shapes.box(1), parts.material('stone'), m.compose({0, 0.01, 0}, nil, {5, 0.02, 1.2}))
+    self.labels = NodeLabels(self, self:eye())
+    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
+    self.street = self.tree:add({name = 'Street', position = Clones.streetHome})
+    self.meshes:add(self.street, Props.roundedBox(m.vec3(5.4, 0.06, 1.3), 0.03), parts.material('ink', {roughness = 0.9}), m.compose({0, 0.03, 0}))
+    self.meshes:add(self.street, Props.roundedBox(m.vec3(5.4, 0.08, 0.5), 0.03), parts.material('stone', {roughness = 0.9}), m.compose({0, 0.05, -0.42}))
+    for index = -5, 5 do
+        self.meshes:add(self.street, Props.roundedBox(m.vec3(0.28, 0.02, 0.06), 0.01), parts.material('cream'), m.compose({index * 0.48, 0.07, 0.25}))
+    end
     self.street:on('childAdded', function() self.joined = self.joined + 1 end, {owner = self})
+    self.streetLabel = self.labels:add(self.street, {text = '', offset = m.vec3(0, 0.1, 0.7), pivot = m.vec2(0.5, 0)})
+
     self.prefab = self:makePrefab()
+    world:add({mesh = Props.cylinder(0.5, 0.55, 20), materials = {parts.material('stone')}, transform = m.compose(Clones.pedestal + m.vec3(0, 0.1, 0), nil, {0.9, 0.2, 0.9})})
+    self.prefabLabel = self.labels:add(Clones.pedestal + m.vec3(0, 2.15, 0), {text = self:prefabText()})
 
     for index = 1, 3 do
-        self:cloneAt(m.vec3(index * 1.5 - 3, 0, 0))
+        self.parent = 'street'
+        self:cloneAt(self.street:toWorld(m.vec3(index * 1.7 - 3.4, 0, -0.42)))
     end
-    self:addHandle({id = 'street', text = 'Street', color = Test.green, box = m.box({-2, 0, -2}, {2, 0, 2}), get = function() return self.street.position end, set = function(point) self.street.position = m.vec3(point.x, 0, point.z) end})
-    self.orbit:frame(m.box({-3.5, 0, -2.5}, {3.5, 2.2, 2.5}))
+    self.parent = 'root'
+    self:cloneAt(m.vec3(-0.9, 0, 1.6))
+    self.from = 'last'
+    self:cloneAt(m.vec3(1.4, 0, 1.6))
+    self.from, self.parent = 'prefab', 'street'
+
+    self:addHandle({id = 'street', text = 'Street', color = Test.green, box = m.box({-1.5, 0, -1.6}, {1.5, 0, 1.0}), get = function() return self.street.position end, set = function(point) self:moveStreet(point) end})
+    self.orbit:frame(m.box({-4.3, 0, -2.0}, {3.6, 3.0, 2.1}))
 
     self:frame({
-        hint = 'The lantern post is a prefab: a subtree of nodes kept off, which a clone copies with its tags, data and animator. Tap the ground to clone it there, clone the last copy to see its animator go on from its time, and drag the street: the copies under it move with it, the ones at the root stay.',
+        hint = 'The prefab is a lantern made once and kept off, so it neither shows nor swings, and every lantern on the street is a clone of it. Tap the ground to clone it there, clone the last copy to see its swing go on from its time, and drag the street: the copies under it ride along, and the copies at the root stay.',
         act = 'Clone a lantern there',
         code = self:source(),
+        overlay = {ui.panel{anchor = 'bottomLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'counts', text = self:countsText(), font = 'monospace', wrap = false}}},
         controls = {
             ui.formField{label = 'Clone', ui.stepper{id = 'from', items = Clones.sourceItems, selected = self.from, wrap = true, onChange = function(event) self:setOption('from', event.value) end}},
             ui.formField{label = 'Put the copy', ui.stepper{id = 'parent', items = Clones.parents, selected = self.parent, wrap = true, onChange = function(event) self:setOption('parent', event.value) end}},
+            ui.toggle{id = 'sliding', text = 'The street slides by itself', checked = true, onChange = function(event) self.sliding = event.checked end},
             ui.button{id = 'clear', text = 'Clear every copy', onClick = function() self:clear() end},
         },
     })
 end
 
--- The lantern post as a subtree with its meshes, its tags, its data and an animator that swings the lantern on its arm. It stays off, so it neither shows nor swings.
+-- The lantern post as a subtree with its meshes, its tags, its data and an animator that swings the lantern on its arm. It stays off, so it neither shows nor swings, and a ghost of its meshes stands on the pedestal in its place.
 function Clones:makePrefab()
-    local prefab = self.tree:add({name = 'LanternPost', enabled = false, tags = {'lantern'}, data = {number = 0}, children = {{name = 'Arm', position = m.vec3(0, 1.6, 0), children = {{name = 'Lantern', position = m.vec3(0.42, -0.08, 0)}}}}})
+    local prefab = self.tree:add({name = 'LanternPost', position = Clones.pedestal + m.vec3(0, 0.2, 0), enabled = false, tags = {'lantern'}, data = {number = 0}, children = {{name = 'Arm', position = m.vec3(0, 1.62, 0), children = {{name = 'Lantern', position = m.vec3(0.42, -0.02, 0)}}}}})
     local arm, lantern = prefab:find('Arm'), prefab:find('Arm/Lantern')
-    local rod, block, ball = parts.cylinder(), shapes.box(1), shapes.sphere(1)
-    self.meshes:add(prefab, rod, parts.material('ink'), m.compose({0, 0.85, 0}, nil, {0.07, 1.7, 0.07}))
-    self.meshes:add(prefab, rod, parts.material('stone'), m.compose({0, 0.05, 0}, nil, {0.3, 0.1, 0.3}))
-    self.meshes:add(arm, block, parts.material('ink'), m.compose({0.22, 0, 0}, nil, {0.5, 0.04, 0.04}))
-    self.meshes:add(lantern, rod, parts.material('ink'), m.compose({0, -0.08, 0}, nil, {0.01, 0.16, 0.01}))
-    self.meshes:add(lantern, ball, parts.material('sun', {emissiveColor = parts.colors.sun, emissiveStrength = 3}), m.compose({0, -0.24, 0}, nil, {0.09, 0.11, 0.09}))
+    local iron, stone = parts.material('ink', {metallic = 0.3, roughness = 0.45}), parts.material('stone')
+    local glass = parts.material('sun', {emissiveColor = parts.colors.sun, emissiveStrength = 6})
+    local hexagon = Props.mesh('hexagon', function() return primitives.prism({sides = 6, radius = 0.5, height = 1}) end)
+    local armCurve = Props.mesh('lantern arm', function()
+        local curve = m.spline3d({{0, 0, 0}, {0.12, 0.08, 0}, {0.3, 0.08, 0}, {0.42, 0.02, 0}})
+        return primitives.tube(curve, {radius = 0.022, tubularSegments = 24, radialSegments = 10, capped = true})
+    end)
+    local looks = {
+        {node = prefab, mesh = Props.cylinder(0.5, 0.5, 16), material = stone, place = m.compose({0, 0.05, 0}, nil, {0.34, 0.1, 0.34})},
+        {node = prefab, mesh = Props.cylinder(0.38, 0.5, 16), material = iron, place = m.compose({0, 0.22, 0}, nil, {0.18, 0.26, 0.18})},
+        {node = prefab, mesh = Props.cylinder(0.4, 0.5, 12), material = iron, place = m.compose({0, 0.98, 0}, nil, {0.075, 1.5, 0.075})},
+        {node = prefab, mesh = Props.mesh('knob', function() return primitives.sphere({radius = 0.5}) end), material = iron, place = m.compose({0, 1.76, 0}, nil, {0.1, 0.1, 0.1})},
+        {node = arm, mesh = armCurve, material = iron, place = m.mat4()},
+        {node = lantern, mesh = Props.cylinder(0.5, 0.5, 8), material = iron, place = m.compose({0, -0.04, 0}, nil, {0.02, 0.08, 0.02})},
+        {node = lantern, mesh = Props.cylinder(0, 0.5, 6), material = iron, place = m.compose({0, -0.12, 0}, nil, {0.2, 0.09, 0.2})},
+        {node = lantern, mesh = hexagon, material = glass, place = m.compose({0, -0.24, 0}, nil, {0.15, 0.16, 0.15})},
+        {node = lantern, mesh = hexagon, material = iron, place = m.compose({0, -0.335, 0}, nil, {0.17, 0.03, 0.17})},
+    }
+    local cream = parts.colors.cream
+    local ghost = parts.material('cream', {alphaMode = 'blend', baseColor = {r = cream.r, g = cream.g, b = cream.b, a = 0.4}, emissiveColor = cream, emissiveStrength = 0.4})
+    for _, look in ipairs(looks) do
+        self.meshes:add(look.node, look.mesh, look.material, look.place)
+        self.world:add({mesh = look.mesh, materials = {ghost}, castsShadows = false, transform = look.node.worldMatrix * look.place})
+    end
 
     local times, values = {}, {}
     for step, angle in ipairs({0, 0.35, 0, -0.35, 0}) do
@@ -81,26 +137,33 @@ function Clones:makePrefab()
     return prefab
 end
 
--- Clones the prefab or the last copy at a point of the world, turns the copy on and numbers it.
+-- Clones the prefab or the last copy at a point of the world, turns the copy on, numbers it and pins its label to it.
 function Clones:cloneAt(point)
     if #self.copies >= Clones.maxCopies then
         self:log(string.format('The street holds %d copies, the most it takes. Clear them first.', Clones.maxCopies))
         return
     end
-    local source = self.from == 'last' and self.copies[#self.copies] or self.prefab
-    local copy = source:clone({parent = self.parent == 'street' and self.street or false})
-    copy.enabled = true
-    copy.worldPosition = point
-    copy.data.number = #self.copies + 1
-    copy:on('destroyed', function() self.gone = self.gone + 1 end, {owner = self})
+    local last = self.copies[#self.copies]
+    local fromLast = self.from == 'last' and last ~= nil
+    local source = fromLast and last.node or self.prefab
+    local node = source:clone({parent = self.parent == 'street' and self.street or false})
+    node.enabled = true
+    node.worldPosition = point
+    node.data.number = #self.copies + 1
+    node:on('destroyed', function() self.gone = self.gone + 1 end, {owner = self})
+    self.meshes:copy(source, node)
+    local swing = animation3d.animator(node:component('animator')).time
+    local copy = {node = node, from = fromLast and string.format('#%d at %.2f s', last.node.data.number, swing) or 'the prefab'}
+    -- The labels of copies made one after the other stand at two heights, so neighbors on the street never cover each other.
+    local rise = node.data.number % 2 == 0 and 2.75 or 2.0
+    copy.label = self.labels:add(node, {text = '', offset = m.vec3(0, rise, 0), scaleDistance = 7})
     self.copies[#self.copies + 1] = copy
-    self.meshes:copy(source, copy)
     self:setCode(self:source())
 end
 
 -- A clone copies the data as a new table, and the animator of a copy of a copy goes on from the time of the copy.
 function Clones:checkClone()
-    local first = self.copies[1]
+    local first = self.copies[1] and self.copies[1].node
     if self.checked or not (first and first.valid) or animation3d.animator(first:component('animator')).time < 0.3 then
         return
     end
@@ -119,9 +182,19 @@ function Clones:setOption(key, value)
     self:setCode(self:source())
 end
 
+-- The person drags the street, which stops it sliding by itself.
+function Clones:moveStreet(point)
+    if self.sliding then
+        self.sliding = false
+        self:set('sliding', {checked = false})
+    end
+    self.street.position = m.vec3(point.x, 0, point.z)
+end
+
 function Clones:clear()
     for _, copy in ipairs(self.copies) do
-        copy:destroy()
+        self.labels:remove(copy.label)
+        copy.node:destroy()
     end
     self.copies = {}
     self.meshes:removeGone()
@@ -133,6 +206,28 @@ function Clones:act(ray)
     if hit then
         self:cloneAt(m.vec3(m.clamp(hit.point.x, -Clones.ground, Clones.ground), 0, m.clamp(hit.point.z, -Clones.ground, Clones.ground)))
     end
+end
+
+-- The label of a copy: its number, what it was cloned from and where it lives in the tree, in the color of its parent.
+function Clones:copyText(copy)
+    local node = copy.node
+    local under = node.parent ~= nil
+    local color = under and Clones.streetColor or Clones.rootColor
+    return string.format('[color=%s][b]#%d[/b]  %s[/color]\nFrom %s', color, node.data.number, under and 'Street child' or 'At the root', copy.from)
+end
+
+function Clones:prefabText()
+    return string.format('[color=%s][b]Prefab[/b]  LanternPost[/color]\nKept off: enabled = false\nTag lantern, data.number = %d', Clones.prefabColor, self.prefab.data.number)
+end
+
+-- The counts that the events of the nodes and the finding by the tag keep, with the calls that give them.
+function Clones:countsText()
+    return table.concat({
+        string.format('[color=%s]street.childCount[/color]           %2d', Clones.streetColor, self.street.childCount),
+        string.format("tree:findTagged('lantern')    %2d", #self.tree:findTagged('lantern')),
+        string.format("street:on('childAdded')       %2d", self.joined),
+        string.format("copy:on('destroyed')          %2d", self.gone),
+    }, '\n')
 end
 
 -- The calls that make and clone the prefab, with the choices of the controls.
@@ -150,14 +245,32 @@ function Clones:source()
     return table.concat(lines, '\n')
 end
 
+-- The street slides along the depth of the scene while it slides by itself.
+function Clones:slide(dt)
+    if not self.sliding then
+        return
+    end
+    self.slideTime = self.slideTime + dt
+    local offset = math.sin(self.slideTime * Clones.slideSpeed) * Clones.slideReach
+    self.street.position = Clones.streetHome + m.vec3(0, 0, offset)
+end
+
 function Clones:update(dt)
     Clones.super.update(self, dt)
+    self:slide(dt)
     self:checkClone()
     self.meshes:place()
 
-    local last = self.copies[#self.copies]
-    local swing = last and string.format(' The last copy is number %d, swinging at %.2f s.', last.data.number, animation3d.animator(last:component('animator')).time) or ''
-    self:status(string.format('Copies %d, %d under the street. Joined the street %d, destroyed %d. Lanterns %d, nodes %d, components %d.%s', #self.copies, self.street.childCount, self.joined, self.gone, #self.tree:findTagged('lantern'), self.tree.size, self.tree.componentCount, swing))
+    self.labelTime = self.labelTime - dt
+    if self.labelTime <= 0 and self.gui then
+        self.labelTime = 0.15
+        for _, copy in ipairs(self.copies) do
+            NodeLabels.write(copy.label, self:copyText(copy))
+        end
+        NodeLabels.write(self.streetLabel, string.format('[color=%s][b]Street[/b][/color]  %d children ride on it', Clones.streetColor, self.street.childCount))
+        self:set('counts', {text = self:countsText()})
+    end
+    self:status(string.format('Copies %d, %d under the street. Nodes %d, components %d.', #self.copies, self.street.childCount, self.tree.size, self.tree.componentCount))
 end
 
 return Clones
