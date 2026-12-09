@@ -228,18 +228,17 @@ int WorldBinding::createJoint(lua_State* L) {
     return 1;
 }
 
-std::vector<haylen::physics2d::Body> WorldBinding::readBodies(lua_State* L, int index) {
+std::span<const haylen::physics2d::Body> WorldBinding::readBodies(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const auto count = static_cast<std::size_t>(lua_rawlen(L, index));
-    std::vector<haylen::physics2d::Body> bodies;
-    bodies.reserve(count);
+    listedBodies.clear();
     for (std::size_t item = 1; item <= count; ++item) {
         lua_rawgeti(L, index, static_cast<lua_Integer>(item));
-        bodies.push_back(lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body>>(L, -1).handle);
+        listedBodies.push_back(lua::Userdata::check<ScriptedHandle<haylen::physics2d::Body>>(L, -1).handle);
         lua_pop(L, 1);
     }
 
-    return bodies;
+    return listedBodies;
 }
 
 std::span<float> WorldBinding::readTransformValues(lua_State* L, int index) {
@@ -251,7 +250,7 @@ std::span<float> WorldBinding::readTransformValues(lua_State* L, int index) {
 
 // Copies `x`, `y` and `rotation` of every body into a float buffer with `readTransforms(bodies, buffer[, first[, interpolated]])`, blended between the last two steps by the interpolation of the frame clock when `interpolated` is `true`.
 int WorldBinding::readTransforms(lua_State* L) {
-    const std::vector<haylen::physics2d::Body> bodies = readBodies(L, 2);
+    const std::span<const haylen::physics2d::Body> bodies = readBodies(L, 2);
     std::optional<float> blend;
     if (lua_toboolean(L, 5) != 0) {
         blend = static_cast<float>(lua::Runtime::getEngine(L).getClock().getInterpolation());
@@ -263,7 +262,7 @@ int WorldBinding::readTransforms(lua_State* L) {
 
 // Moves every body to the `x`, `y` and `rotation` a float buffer holds with `writeTransforms(bodies, buffer[, first])`.
 int WorldBinding::writeTransforms(lua_State* L) {
-    const std::vector<haylen::physics2d::Body> bodies = readBodies(L, 2);
+    const std::span<const haylen::physics2d::Body> bodies = readBodies(L, 2);
     check(L).writeTransforms(bodies, readTransformValues(L, 3));
     return 0;
 }
@@ -366,7 +365,7 @@ int WorldBinding::stats(lua_State* L) {
 
 // Returns the hash of the transforms and velocities of a list of bodies with `stateHash(bodies)`, as an integer.
 int WorldBinding::stateHash(lua_State* L) {
-    const std::vector<haylen::physics2d::Body> bodies = readBodies(L, 2);
+    const std::span<const haylen::physics2d::Body> bodies = readBodies(L, 2);
     lua_pushinteger(L, static_cast<lua_Integer>(check(L).computeStateHash(bodies)));
     return 1;
 }
