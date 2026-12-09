@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | renderer3d-dev, gui4 and gui6 on demand, three Linux machines | US$59.10 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d-dev and gui6 on demand, two Linux machines | US$62.00 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-08, at the extension of renderer3d-dev
+Last updated: 2026-12-08, at the deletion of gui4
 
 ## 🏃 Running Now
 
@@ -20,7 +20,6 @@ Last updated: 2026-12-08, at the extension of renderer3d-dev
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | renderer3d-dev | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand, since the spot quota was full | us-east-1 | 2026-12-08 12:20 | A terminating timer at 05:19 UTC on 2026-12-09, extended by 4 hours for the fixes and gates of the block | The shared build machine of the agents of the second 3D renderer block, one tree each, deleted after the gate of the block | About US$1.70 an hour | Running |
-| 🟢 | gui4 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand, after AWS took back gui2 and gui3 | us-east-1 | 2026-12-08 | A terminating timer 6 hours after the start | The build and test rounds of GUI blocks 3 to 11 and 13 | About US$0.85 an hour | Running |
 | 🟢 | gui6 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand | us-east-1 | 2026-12-08 19:08 | A terminating timer 6 hours after the start | The first build and the fixes of GUI blocks 6 and 7 while gui4 and gui5 run the gates of blocks 3, 4 and 5 | About US$0.85 an hour | Running |
 
 ### 🟣 Scaleway
@@ -104,6 +103,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-08 23:59 | gui4 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 205 min | US$2.90 (estimate) | ✅ the gates of GUI block 6 with clang, Vulkan and OpenGL, ✅ the captures of blocks 6 and of the fix of the premultiplied fades | Not reported | ✅ terminated, no instance or volume left |
 | 🟢 | 2026-12-08 19:23 | gui5 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 61 min | US$0.90 (estimate) | ✅ the gates of GUI block 4 with clang, GCC, AddressSanitizer and ThreadSanitizer | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 19:17 | world3d | 🔶 AWS EC2 | 🐧 Linux, 🎮 GPU | c8i.8xlarge on demand | 56 min | US$1.60 (estimate) | ✅ the landing gate of the world 3D block: each of its four commits alone with format, pytest and clang, and the last with Vulkan, OpenGL, GCC, AddressSanitizer and ThreadSanitizer, all with the new shader compiler built on the machine | 17.8 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 17:48 | demos3d-diag2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 38 min | US$0.55 (estimate) | ✅ each new commit of the 3D demos line alone: the motion fix, the references and the float readback with clang, Vulkan, OpenGL, WebGPU and WebGL2, the effects fix with Vulkan and OpenGL and the link fix with WebGPU | Not reported | ✅ terminated, no volume, group or key left |
