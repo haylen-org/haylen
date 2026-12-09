@@ -20,7 +20,7 @@ MeshPaths.pitch = math.rad(42)
 MeshPaths.partitions = {{id = 'watershed', text = 'Watershed'}, {id = 'monotone', text = 'Monotone'}, {id = 'layers', text = 'Layers'}}
 
 -- The ground, the walls with their centers and half extents, the platform, the ramp that climbs to it and the pillar, in meters.
-MeshPaths.ground = {-12, -8, 12, 8}
+MeshPaths.floor = {-12, -8, 12, 8}
 MeshPaths.walls = {
     {center = {-5, 1, -2.5}, half = {0.3, 1, 5.5}},
     {center = {1, 1, 2.5}, half = {0.3, 1, 5.5}},
@@ -62,7 +62,7 @@ function MeshPaths:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     local stone = NavDrawing.material(NavDrawing.colors.wall)
-    local ground = MeshPaths.ground
+    local ground = MeshPaths.floor
     local corners = {m.vec3(ground[1], 0, ground[2]), m.vec3(ground[1], 0, ground[4]), m.vec3(ground[3], 0, ground[4]), m.vec3(ground[3], 0, ground[2])}
     geometry:addMesh(corners, {1, 2, 3, 1, 3, 4})
     world:add({mesh = graphics3d.newMesh({positions = corners, indices = {1, 2, 3, 1, 3, 4}, generateNormals = 0.5}), materials = {NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95})}})

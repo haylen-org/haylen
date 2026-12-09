@@ -76,7 +76,7 @@ function StretchyJoints:build()
             half.leash = world:addJoint('distance', anchor, weight, {point = {0, top, 0}, secondPoint = {0, bottom - StretchyJoints.radius, 0}, lower = 0, upper = StretchyJoints.restLength()})
             half.leash.enabled = self.leashed
         end
-        self:show(weight, {pane = index, color = 'hot'})
+        self:show(weight, {pane = index, color = 'accent'})
         -- The line beside each chain marks its length at rest, from the anchor down to the center of the weight.
         self:showLine(m.vec3(0.5, top, 0), m.vec3(0.5, top - StretchyJoints.restLength(), 0), 'good', index)
         self:reach(world, {pane = index})

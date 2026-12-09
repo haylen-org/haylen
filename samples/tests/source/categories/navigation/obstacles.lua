@@ -15,7 +15,7 @@ Obstacles.yaw = math.rad(-20)
 Obstacles.pitch = math.rad(50)
 
 -- The ground and the parts of the wall around its two gaps, the posts that the walkers patrol between, and the size of the crate and the barrels, in meters.
-Obstacles.ground = {center = {0, -0.25, 0}, half = {10, 0.25, 7}}
+Obstacles.floor = {center = {0, -0.25, 0}, half = {10, 0.25, 7}}
 Obstacles.walls = {
     {center = {0, 1, -5.25}, half = {0.25, 1, 1.75}},
     {center = {0, 1, 0}, half = {0.25, 1, 1.25}},
@@ -62,7 +62,7 @@ function Obstacles:showLevel()
     local geometry = navigation3d.newGeometry()
     self.box = shapes.box(1)
     local stone = NavDrawing.material(NavDrawing.colors.wall)
-    NavDrawing.block(world, self.box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Obstacles.ground.center, Obstacles.ground.half, geometry)
+    NavDrawing.block(world, self.box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Obstacles.floor.center, Obstacles.floor.half, geometry)
     for _, wall in ipairs(Obstacles.walls) do
         NavDrawing.block(world, self.box, stone, wall.center, wall.half, geometry)
     end

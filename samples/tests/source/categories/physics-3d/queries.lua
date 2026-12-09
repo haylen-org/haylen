@@ -43,7 +43,7 @@ function Queries:enter()
         body.data = index
     end
     self:showAll(self.statics)
-    self:show(self.zone, {color = function(body) return self.inside[body.data] and 'hot' or 'water' end, castsShadows = false})
+    self:show(self.zone, {color = function(body) return self.inside[body.data] and 'accent' or 'water' end, castsShadows = false})
     self:showAll(self.bodies, {color = function(body) return self:paint(body) end})
     self:reach(world)
 
@@ -52,8 +52,8 @@ function Queries:enter()
     self.normal = self:showLine(m.vec3(0, 0, 0), m.vec3(1, 0, 0), 'bad')
     self.path = self:showLine(m.vec3(0, 0, 0), m.vec3(1, 0, 0), 'soft')
     local unit = self:meshOf(physics3d.newSphere(1))
-    self.stop = self:addMesh(unit, {r = 0.79, g = 0.63, b = 1, a = 0.55})
-    self.probe = self:addMesh(unit, {r = 0.95, g = 0.7, b = 0.23, a = 0.3})
+    self.stop = self:addMesh(unit, 'soft', {opacity = 0.55})
+    self.probe = self:addMesh(unit, 'accent', {opacity = 0.3})
     self:look({yaw = math.rad(-20), bounds = m.box({-9, 0, -4}, {9, 7.5, 4})})
 
     local box = m.box({-9.5, 0.2, -4.5}, {9.5, 8, 4.5})
@@ -86,7 +86,7 @@ function Queries:paint(body)
     if self.cast and self.cast.body == body then
         return 'soft'
     end
-    return self.inside[body.data] and 'hot' or 'body'
+    return self.inside[body.data] and 'accent' or 'body'
 end
 
 function Queries:fixedUpdate(step)

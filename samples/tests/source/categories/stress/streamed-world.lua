@@ -9,6 +9,7 @@ local ui = require('haylen.ui')
 
 local LandChunks = require('categories.stress.land-chunks')
 local Lathe = require('categories.stress.lathe')
+local OrbitView = require('harness.orbit-view')
 local Readout = require('categories.stress.readout')
 local Stage3D = require('harness.stage3d')
 local Tour = require('categories.stress.tour')
@@ -32,8 +33,8 @@ StreamedWorld.fastest = 60
 StreamedWorld.acceleration = 20
 StreamedWorld.turnRate = 1.2
 
--- The camera follows the balloon from this many meters, and the balloon reaches a point that a tap names once it is this close.
-StreamedWorld.followDistance = 46
+-- The camera frames the land around the balloon this many meters from it on each axis, and the balloon reaches a point that a tap names once it is this close.
+StreamedWorld.followReach = m.vec3(16, 5, 16)
 StreamedWorld.arrival = 6
 
 StreamedWorld.code = [[
@@ -70,8 +71,8 @@ function StreamedWorld:enter()
 
     self.water = world:add({mesh = shapes.floor(1), materials = {graphics3d.newMaterial({baseColor = {r = 0.16, g = 0.36, b = 0.52, a = 1}, roughness = 0.18})}, castsShadows = false})
     self.balloon = world:add({mesh = StreamedWorld.balloonMesh(), materials = {graphics3d.newMaterial({roughness = 0.6})}})
-    self.orbit.target = self.position
-    self.orbit.distance = StreamedWorld.followDistance
+    local middle = self.position + m.vec3(0, 6, 0)
+    self:look({bounds = m.box(middle - StreamedWorld.followReach, middle + StreamedWorld.followReach)})
 
     self.readout = Readout(self, {
         {id = 'loaded', label = 'Chunks loaded'},
@@ -223,11 +224,12 @@ function StreamedWorld:fly(dt)
 
     -- The camera follows the balloon, and turns behind it while the autopilot flies.
     local orbit = self.orbit
-    orbit.target = self.position + m.vec3(0, 6, 0)
-    if self.autopilot and not self.goal and turnX == 0 and turnY == 0 then
-        orbit.yaw = orbit.yaw + m.wrapAngle(self.heading + math.pi - orbit.yaw) * math.min(1, dt * 0.8)
+    orbit:moveSubject(self.position + m.vec3(0, 6, 0))
+    if self.autopilot and not self.goal and turnX == 0 and turnY == 0 and orbit.control then
+        local yaw = orbit:currentYaw()
+        local turn = m.wrapAngle(self.heading + math.pi - yaw) * math.min(1, dt * 0.8)
+        orbit:turnBy(-turn / OrbitView.rotateSpeed, 0)
     end
-    orbit:place()
 end
 
 -- The card follows the view distance, the budget and the seed on screen.
