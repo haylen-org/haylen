@@ -1347,6 +1347,31 @@ end
 world:setTransforms(trees, buffer)
 ```
 
+### world:writeTransforms(instances, buffer, first, options)
+
+Places many instances in one call from a `FloatBuffer`, 7 floats for each instance of the list from the position `first`, `1` by default: the `x`, `y` and `z` of its position and the `x`, `y`, `z` and `w` of its rotation, the layout of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics and of `tree:readTransforms` of 3D nodes. Each instance takes the position and the normalized rotation and keeps its scale, the one of the last matrix that `world:add`, its `transform`, [`world:setTransforms`](#worldsettransformsinstances-buffer-first) or `world:teleport` gave it, mirrored or flat on an axis alike. The option `scale`, `1` by default, places the transforms of a world built at another scale than meters, such as a physics world in centimeters with `scale = 0.01`: it multiplies the positions and the scale that each instance keeps, so the bodies and their meshes grow or shrink together. An instance whose transform stays the same is no change, so the bodies at rest cost the GPU nothing. Nothing moves when an instance or a transform is refused. A buffer too short raises `Placing the mesh instances needs 7 floats for each one, <count> in all, and the buffer holds <count> from the first position.`, a position that is not finite or a rotation of length 0 raises `Placing mesh instances takes finite positions and rotations that are not zero.`, an instance whose last matrix held a shear raises `A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.`, and a `scale` that is not a finite number above 0 raises `The scale of placed mesh instances must be a finite number above 0.`
+
+```lua
+local collections = require('haylen.collections')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local physics3d = require('haylen.physics3d')
+
+local world = graphics3d.newRenderWorld()
+local mesh = graphics3d.newMesh({positions = physics3d.newBox({1, 1, 1}):triangles(), generateNormals = math.rad(30)})
+local material = graphics3d.newMaterial()
+local physics = physics3d.newWorld({interpolate = true})
+local crates, meshes = {}, {}
+for index = 1, 100 do
+    crates[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, index * 1.5, 0}})
+    meshes[index] = world:add({mesh = mesh, materials = {material}})
+end
+local places = collections.newFloatBuffer(7 * 100)
+
+physics:readTransforms(crates, places, 1, true)
+world:writeTransforms(meshes, places)
+```
+
 ### world:setBatch(instance, copies, tints)
 
 Draws the mesh of the instance once for each copy in one draw call, as grass, trees, crowds and particles do, as the [surface shaders guide](../3d/surfaces.md#batches) explains. The `FloatBuffer` `copies` holds the matrix of each copy, 16 floats by columns, in the space of the instance, so its `transform` moves the whole batch, and the optional `FloatBuffer` `tints` holds a color of 4 floats in sRGB for each copy, which multiplies the `tint` of the instance. The copies of a skinned or morphed mesh take the palette and the `morphWeights` of the instance, so they all show its pose. An empty buffer draws nothing until the next batch. A buffer of matrices that is no whole number of copies raises `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.`, more than 65536 copies raise `A batch holds at most 65536 copies, not <count>.`, tints of another count raise `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.`, and numbers that are not finite raise `The matrices and tints of a batch must hold finite numbers.`

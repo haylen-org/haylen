@@ -154,11 +154,13 @@ Copies the position and rotation of every body of the list `bodies` into the `Fl
 ```lua
 local transforms = collections.newFloatBuffer(#crates * 7)
 
-function scene:draw()
+function scene:update()
     self.world:readTransforms(self.crates, transforms, 1, true)
-    self.batch:setTransforms(transforms)
+    self.view:writeTransforms(self.meshes, transforms)
 end
 ```
+
+The layout is the one of [`world:writeTransforms`](graphics3d.md#worldwritetransformsinstances-buffer-first-options) of a render world, so the buffer places the mesh instances of the bodies as it is.
 
 ### world:writeTransforms(bodies, buffer, first)
 

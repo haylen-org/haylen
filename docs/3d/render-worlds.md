@@ -243,6 +243,26 @@ end
 world:setTransforms(rocks, buffer)
 ```
 
+Bodies of [3D physics](physics.md) and [3D nodes](nodes.md) hand over their transforms as 7 floats each, the position and the rotation, which `world:writeTransforms` reads as they are. Each instance keeps its scale, the one of the last matrix it took, so a crate mesh made at one size and scaled up stays scaled, and the option `scale` places the bodies of a world built at another scale than meters, moving and sizing every instance by the same factor. So one call reads every body into a buffer, one call places every instance from it, and no Lua runs for each body. The bodies at rest hold their transforms, so they cost the GPU nothing, as the `STR-008` test of the test project shows with thousands of toys in a bin.
+
+```lua
+local collections = require('haylen.collections')
+local physics3d = require('haylen.physics3d')
+
+local physics = physics3d.newWorld({interpolate = true})
+local crates, meshes = {}, {}
+for index = 1, 64 do
+    crates[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}})
+    meshes[index] = world:add({mesh = mesh, materials = {red}})
+end
+local places = collections.newFloatBuffer(7 * 64)
+
+function scene:update()
+    physics:readTransforms(crates, places, 1, true)
+    world:writeTransforms(meshes, places)
+end
+```
+
 ## Skinned and morphed instances
 
 An instance of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) takes its own pose, so a hundred instances of one character mesh walk at a hundred different moments. An instance starts in the shape that its mesh was made in, with the identity for each joint and every morph weight at 0, and the GPU bends it in every pass that draws it: the views, the shadows it casts and the motion of temporal antialiasing and motion blur, which follow its last pose to the new one.
@@ -277,7 +297,7 @@ A frame where no palette and no weight changed sends nothing of them to the GPU,
 
 ## From C++
 
-`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last. The functions `RenderWorld3D::setPalette`, which takes a span of `math::Mat4` or of rows of floats, `RenderWorld3D::setPose` and `RenderWorld3D::setMorphWeights` pose an instance, and `RenderWorld3D::getPalette` and `RenderWorld3D::getMorphWeights` read its pose.
+`graphics3d::RenderWorld3D` holds the same instances with `graphics3d::MeshInstance3D` handles and the same lights with `graphics3d::LightInstance3D` handles, and `graphics3d::Material3D` the same materials. The function `RenderWorld3D::setTransforms` takes a span of `math::Mat4` or a span of floats, `RenderWorld3D::writeTransforms` takes a span of 7 floats for each instance in the layout of `RenderWorld3D::kTransformFloats` and a `RenderWorld3D::TransformOptions` with its `scale`, `RenderWorld3D::setLight` replaces the `RenderWorld3D::LightOptions` of a light, and `RenderWorld3D::getInstances` and `RenderWorld3D::getLights` give the arrays that a renderer of a plugin reads. The function `RenderWorld3D::raycast` takes a `math::Ray3D` and a `RenderWorld3D::RaycastOptions` and returns an optional `RenderWorld3D::Hit`, `RenderWorld3D::setDrawDistance` and `RenderWorld3D::setLodBias` set what the options of `add` set, and `RenderWorld3D::getLodLevel` reads the level that an instance drew with last. The functions `RenderWorld3D::setPalette`, which takes a span of `math::Mat4` or of rows of floats, `RenderWorld3D::setPose` and `RenderWorld3D::setMorphWeights` pose an instance, and `RenderWorld3D::getPalette` and `RenderWorld3D::getMorphWeights` read its pose.
 
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
