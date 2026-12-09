@@ -347,14 +347,16 @@ A vehicle is a body held up by wheels that act on their own: each wheel casts do
 
 The vehicle owns its body, the chassis, which `vehicle.body` returns, so it collides, sleeps and reports contacts as any body does. The app drives it by its input: `forward` is the throttle, which reverses an automatic gearbox below 0, `right` steers, and `brake` and `handBrake` slow it down. The wheels report where their models go after every step, so a scene draws them where the vehicle put them.
 
+A key or a button jumps from no steering to the whole lock in one frame, which at speed asks the tires for more grip than they have and can roll the car. So the steered wheels never jump: they turn toward `right` at `steeringSpeed` radians per second, as the hands of a driver turn a wheel, and their lock shrinks with speed toward the share `highSpeedLock` of their `maxSteerAngle`, which they reach at `highSpeed` meters per second, as a driver steers less on a highway than in a parking lot. The property `steering` reads where the wheels are on their way. The defaults let a keyboard drive a car calmly, a stick gets the same easing, and an arcade car that should turn at once takes a higher `steeringSpeed` and a `highSpeedLock` of 1.
+
 ```lua
 local car = world:addWheeledVehicle({
     shape = physics3d.newBox({1.8, 0.6, 4}),
     position = {0, 1, 0},
     centerOfMass = {0, -0.3, 0},
     wheels = {
-        {position = {-0.9, -0.3, -1.4}, maxSteerAngle = 0.5},
-        {position = {0.9, -0.3, -1.4}, maxSteerAngle = 0.5},
+        {position = {-0.9, -0.3, -1.4}},
+        {position = {0.9, -0.3, -1.4}},
         {position = {-0.9, -0.3, 1.4}, maxSteerAngle = 0},
         {position = {0.9, -0.3, 1.4}, maxSteerAngle = 0},
     },

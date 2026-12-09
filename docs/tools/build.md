@@ -805,6 +805,10 @@ A soft body of Jolt gathers, in every step, the rigid bodies that its bounds ove
 
 Jolt drags a body in water toward the velocity of the water, and it kept the drag of a step from changing the velocity of the body by more than the speed the body had, to keep the drag from pushing the body past the velocity of the water. That bound holds only in still water. In water that flows, a body at rest had no speed, so the drag of the current never moved it, and a crate set down on a river stayed where it was. The patch bounds the change by the speed of the body against the water instead, which is the bound the drag needs in still and flowing water alike.
 
+#### jolt-anti-roll-bar-impulse.patch
+
+An anti-roll bar of a Jolt vehicle turns the difference between the lengths of the suspensions of its two wheels into an impulse, its stiffness times that difference times the step, and hands it to the spring of each suspension as the bias of the spring. That bias is a velocity, which the spring turns into an impulse through its own softness, so a bar pushed with its impulse multiplied by `dt * (c + dt * k)`, where `c` and `k` are the damping and the stiffness of the suspension. A bar of a car with a common suspension of 1.5 hertz held about 150 times its stiffness in newtons per meter, and a bar of a real stiffness, such as 20000 newtons per meter, overshot and rolled the car over on flat ground. The patch divides the impulse by that factor, which multiplies it by the softness of the spring, so the bar adds its force to the force of the spring, as a shift of the rest point of the spring by the force over the stiffness, and holds the stiffness it names.
+
 #### clipper2-iterator.patch
 
 The core header of Clipper2 uses `std::back_inserter` without including the header `iterator`, which the standard library of Emscripten does not bring in through another header. The patch includes it.

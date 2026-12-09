@@ -1032,7 +1032,7 @@ Takes the body of the character out of the world at once. Destroying a destroyed
 
 ## WheeledVehicle3D
 
-A `WheeledVehicle3D`, named `haylen.WheeledVehicle3D` in messages, is a car or a motorcycle: a dynamic body, its chassis, held up by wheels that cast down to the ground in every step, driven by an engine through a gearbox and differentials and kept from rolling by anti-roll bars. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how its parts work together. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
+A `WheeledVehicle3D`, named `haylen.WheeledVehicle3D` in messages, is a car or a motorcycle: a dynamic body, its chassis, held up by wheels that cast down to the ground in every step, driven by an engine through a gearbox and differentials, steered by wheels that turn toward the steering at a speed and less far as it goes faster, and kept from rolling by anti-roll bars. Its world drives it before every step, in C++. The [guide](../3d/physics.md#vehicles) explains how its parts work together. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D vehicle was destroyed.` once it is gone, and `The 3D physics world of the vehicle was destroyed.` once its world is gone.
 
 ### world:addWheeledVehicle(options)
 
@@ -1052,8 +1052,10 @@ Makes a vehicle of the world with its chassis. The table `options` needs `shape`
 | `gearbox` | table | | `mode`, `'automatic'` or `'manual'`, `gearRatios`, `{2.66, 1.78, 1.3, 1, 0.74}`, `reverseGearRatios`, `{-2.9}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `4000` and `2000`, and `clutchStrength`, `10`. |
 | `differentials` | list | required | At least one table of `leftWheel` and `rightWheel`, the places of two wheels in `wheels`, or `false` on one side for a differential of one wheel, which takes all the torque, `ratio`, above zero, `3.42`, `leftRightSplit`, the share of torque that goes left, from 0 to 1, `0.5`, `limitedSlipRatio`, above 1, `1.4`, and `engineTorqueRatio`, the share of the engine it takes, `1`. The shares of all the differentials add up to 1, such as `0.5` on each axle of a car that drives all four wheels. |
 | `differentialLimitedSlipRatio` | number | `1.4` | How much faster one differential may spin than the others before they lock, above 1. |
-| `antiRollBars` | list | none | Tables of `leftWheel`, `rightWheel` and `stiffness` in newtons per meter, of zero or more, `1000`. |
+| `antiRollBars` | list | none | Tables of `leftWheel`, `rightWheel` and `stiffness` in newtons per meter, of zero or more, `20000`. A bar pushes each of its wheels with its stiffness times the difference between the lengths of their suspensions, so a car of 1500 kilograms rolls about half as much with the default bars as without them. |
 | `lean` | table | none | Makes a motorcycle of two wheels, the front wheel first, with `maxAngle`, 45 degrees in radians, `springConstant`, `5000`, and `springDamping`, `1000`. |
+| `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering of `right`, in radians per second, above zero. |
+| `highSpeedLock`, `highSpeed` | number | `0.3`, `25` | The share of its `maxSteerAngle` that a wheel still steers at the speed `highSpeed` in meters per second and above, from 0 to 1, so the lock shrinks in a straight line from the whole angle at rest. A share of 1 keeps the whole lock at any speed. |
 
 Each wheel takes these keys:
 
@@ -1064,7 +1066,7 @@ Each wheel takes these keys:
 | `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How far the suspension travels, in meters. |
 | `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The spring of the suspension in hertz, above zero, and its damping ratio. |
 | `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
-| `maxSteerAngle` | number | 70 degrees in radians | How far the wheel steers, from 0 for a wheel that does not steer to a quarter turn. |
+| `maxSteerAngle` | number | 35 degrees in radians | How far the wheel steers at rest, from 0 for a wheel that does not steer to a quarter turn. |
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The most the brake and the hand brake hold the wheel, in newton meters. |
 
 - No wheels raise `A 3D vehicle needs at least one wheel.`, and a missing list raises `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.`.
@@ -1073,6 +1075,7 @@ Each wheel takes these keys:
 - A differential or an anti-roll bar of a wheel that is not in the list, or of the same wheel twice, raises `The differentials and anti-roll bars of a 3D vehicle name two different wheels, or a differential one wheel, by their places in the list of wheels.`.
 - No differential, a differential out of range or shares of the engine that do not add up to 1 raise `A 3D vehicle needs at least one differential, each with a "ratio" above zero, a "leftRightSplit" from 0 to 1, a "limitedSlipRatio" above 1 and an "engineTorqueRatio" of zero or more, and the "engineTorqueRatio" values of its differentials, their shares of the engine, must add up to 1.`, and a `differentialLimitedSlipRatio` of 1 or less raises `The "differentialLimitedSlipRatio" of a 3D vehicle must be a number above 1.`.
 - An anti-roll bar with a negative stiffness raises `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.`.
+- A `steeringSpeed` or `highSpeed` that is not above zero, or a `highSpeedLock` outside 0 to 1, raises `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.`.
 - A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`.
 - A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do.
 
@@ -1109,6 +1112,7 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 | --- | --- | --- | --- |
 | `forward`, `right` | number | read and write | The throttle and the steering, from -1 to 1. A throttle below 0 reverses an automatic gearbox, and an input that moves the vehicle wakes it. |
 | `brake`, `handBrake` | number | read and write | The brake and the hand brake, from 0 to 1. A value out of range raises `The "forward" and "right" inputs of a 3D vehicle go from -1 to 1, and its "brake" and "handBrake" from 0 to 1.`. |
+| `steering` | number | read | The steering that the wheels follow now, from -1 to 1 of their `maxSteerAngle`, which turns toward `right` at the `steeringSpeed` and stays within the lock of the speed. |
 | `rpm` | number | read | The revolutions per minute of the engine. |
 | `gear` | integer | read and write | The gear, above 0 forward, below 0 reverse and 0 for neutral. Writing shifts, and a gear that the gearbox lacks raises `The gearbox of the 3D vehicle has no such gear.`. |
 | `wheelCount` | integer | read | The number of wheels. |

@@ -24,7 +24,9 @@ WheeledVehicle3D::WheeledVehicle3D(World& owner, Options settings) : world(owner
     options.rotation = chassis.rotation;
     body = world.addBody(chassis);
     motion = world.changeSimulation().createWheeledVehicle(body.getId(), options);
+    largestLock = std::ranges::max(options.wheels, {}, &Wheel::maxSteerAngle).maxSteerAngle;
     ending = world.addDestroyHook([this] { destroy(); });
+    steering = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { steer(deltaSeconds); });
 }
 
 WheeledVehicle3D::~WheeledVehicle3D() {
@@ -38,7 +40,9 @@ void WheeledVehicle3D::destroy() noexcept {
     }
 
     world.removeDestroyHook(ending);
+    world.removeStepHook(steering);
     ending = 0;
+    steering = 0;
     motion.reset();
     world.changeSimulation().destroyBody(body.getId());
     world.forgetBody(body.getId());
@@ -67,6 +71,11 @@ void WheeledVehicle3D::check(const Options& value) const {
     checkDifferentials(value);
     if (!std::ranges::all_of(value.antiRollBars, [](const AntiRollBar& each) { return std::isfinite(each.stiffness) && each.stiffness >= 0.0F; })) {
         throw std::invalid_argument("The anti-roll bars of a 3D vehicle need a \"stiffness\" of zero or more.");
+    }
+
+    const bool steers = std::isfinite(value.steeringSpeed) && value.steeringSpeed > 0.0F && std::isfinite(value.highSpeed) && value.highSpeed > 0.0F;
+    if (!steers || !(value.highSpeedLock >= 0.0F && value.highSpeedLock <= 1.0F)) {
+        throw std::invalid_argument("The \"steeringSpeed\" and \"highSpeed\" of a 3D vehicle must be finite numbers above zero, and its \"highSpeedLock\" a share from 0 to 1.");
     }
 
     VehicleHelper3D::checkDrive(value.engine, value.gearbox);
@@ -116,7 +125,28 @@ void WheeledVehicle3D::setInput(const Input& value) {
     }
 
     input = value;
-    motion->setInput(input);
+    motion->setInput({.forward = input.forward, .right = applied, .brake = input.brake, .handBrake = input.handBrake});
+}
+
+// The wheels turn toward the steering of the input at the steering speed, within a lock that shrinks in a straight line from the whole lock at rest to the high speed lock at the high speed. Only a change reaches the motion, so a vehicle at rest sleeps.
+void WheeledVehicle3D::steer(float deltaSeconds) {
+    const float speed = body.getLinearVelocity().getLength();
+    const float fast = std::min(speed / options.highSpeed, 1.0F);
+    const float lock = 1.0F + (options.highSpeedLock - 1.0F) * fast;
+    const float target = input.right * lock;
+    const float turn = largestLock > 0.0F ? options.steeringSpeed * deltaSeconds / largestLock : 1.0F;
+    const float next = applied + std::clamp(target - applied, -turn, turn);
+    if (next == applied) {
+        return;
+    }
+
+    applied = next;
+    motion->setInput({.forward = input.forward, .right = applied, .brake = input.brake, .handBrake = input.handBrake});
+}
+
+float WheeledVehicle3D::getSteering() const {
+    requireLive();
+    return applied;
 }
 
 float WheeledVehicle3D::getEngineRPM() const {

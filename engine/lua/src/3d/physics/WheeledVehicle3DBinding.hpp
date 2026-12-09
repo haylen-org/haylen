@@ -32,7 +32,7 @@ class WheeledVehicle3DBinding final {
     using ScriptedVehicle = ScriptedHelper3D<haylen::physics3d::WheeledVehicle3D>;
     using Vehicle = haylen::physics3d::WheeledVehicle3D;
 
-    static constexpr std::array<std::string_view, 7> kVehicleFields{"wheels", "engine", "gearbox", "differentials", "differentialLimitedSlipRatio", "antiRollBars", "lean"};
+    static constexpr std::array<std::string_view, 10> kVehicleFields{"wheels", "engine", "gearbox", "differentials", "differentialLimitedSlipRatio", "antiRollBars", "lean", "steeringSpeed", "highSpeedLock", "highSpeed"};
     static constexpr std::array<std::string_view, 4> kWheelFields{"steeringAxis", "maxSteerAngle", "maxBrakeTorque", "maxHandBrakeTorque"};
     static constexpr std::array<std::string_view, 6> kDifferentialFields{"leftWheel", "rightWheel", "ratio", "leftRightSplit", "limitedSlipRatio", "engineTorqueRatio"};
     static constexpr std::array<std::string_view, 3> kAntiRollBarFields{"leftWheel", "rightWheel", "stiffness"};
@@ -43,6 +43,7 @@ class WheeledVehicle3DBinding final {
     static void readDifferentials(lua_State* L, int index, Vehicle::Options& options);
     static void readAntiRollBars(lua_State* L, int index, Vehicle::Options& options);
     static void readLean(lua_State* L, int index, Vehicle::Options& options);
+    static int getSteering(lua_State* L);
 };
 
 } // namespace haylen::lua::physics3d

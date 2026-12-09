@@ -27,8 +27,16 @@ TEST(PhysicsVehicle3DLuaTest, DrivesACarAndReportsItsWheels) {
             antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
             gearbox = {mode = 'automatic'},
             engine = {maxTorque = 500},
+            steeringSpeed = 3,
+            highSpeedLock = 0.5,
+            highSpeed = 20,
         })
         for step = 1, 60 do world:step(1 / 60) end
+        car.right = 1
+        world:step(1 / 60)
+        eased = car.steering
+        car.right = 0
+        for step = 1, 10 do world:step(1 / 60) end
         car.forward = 1
         for step = 1, 180 do world:step(1 / 60) end
     )");
@@ -36,6 +44,8 @@ TEST(PhysicsVehicle3DLuaTest, DrivesACarAndReportsItsWheels) {
 
     EXPECT_EQ(fixture.lua("local wheel = car:wheel(1) return string.format('%s %s %d %s', tostring(wheel.contact), tostring(wheel.ground == floor), car.wheelCount, tostring(-car.body.linearVelocity.z > 8))"), "true true 4 true");
     EXPECT_EQ(fixture.lua("return string.format('%s %s %.0f', tostring(car.gear >= 1), tostring(car.rpm > 1000), car.forward)"), "true true 1");
+    EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f', eased, car.steering)"), "0.10 0.00");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{}}, differentials = {{leftWheel = 1, rightWheel = false}}, highSpeedLock = 2}) return message:match('The \"steering.*')"), "The \"steeringSpeed\" and \"highSpeed\" of a 3D vehicle must be finite numbers above zero, and its \"highSpeedLock\" a share from 0 to 1.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() car.brake = 2 end) return message:match('The \"forward\".*')"), "The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{spokes = 3}}}) return message:match('Unknown.*')"), "Unknown option \"spokes\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1})}) return message:match('A 3D vehicle.*')"), "A 3D vehicle needs the option \"wheels\", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.");
