@@ -36,6 +36,8 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
+#include "haylen/3d/graphics/WaterExclusions3D.hpp"
+#include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
@@ -44,6 +46,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -61,6 +64,7 @@
 #include "haylen/ui/Placement.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "platform/SdkShaders.hpp"
@@ -103,6 +107,7 @@ class RenderBenchmark final {
         measureRichText(engine, gpu);
         measureInterface(engine, gpu);
         measureViews3D(engine, gpu);
+        measureWater3D(engine, gpu);
         measureCrowd3D(engine, gpu);
         measureBatches3D(engine, gpu);
         measurePacking();
@@ -328,6 +333,57 @@ class RenderBenchmark final {
         }
 
         measure(engine, gpu, "3D view, 10000 rocks, bias of detail 0.5", draw);
+    }
+
+    // A 3D view of a sea of waves that covers the screen over a bank of sand that runs from the shore down to 6 meters under it, with the default samples of the device, once with a hard edge where the water meets the sand, once with a soft edge that fades the water over its first meter of depth, so the difference is what the fade costs, and once with 8 boxes that keep the water out on top of the soft edge, so the difference from the row before is what the boxes cost.
+    static void measureWater3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        constexpr int kWaterSegments = 128;
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        graphics3d::MeshData3D bankData;
+        bankData.positions = {{-60.0F, 1.0F, 20.0F}, {60.0F, 1.0F, 20.0F}, {60.0F, -6.0F, -80.0F}, {-60.0F, -6.0F, -80.0F}};
+        bankData.normals.assign(4, math::Vec3{0.0F, 100.0F, 7.0F}.getNormalized());
+        bankData.indices = {0, 1, 2, 0, 2, 3};
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), bankData), .materials = {graphics3d::Material3D::create({.baseColor = {0.8F, 0.7F, 0.5F, 1.0F}, .roughness = 0.9F})}}));
+
+        graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Blend};
+        options.shader = engine.getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+        graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+        const std::array color{0.02F, 0.17F, 0.19F, 0.85F};
+        const std::array foam{0.92F, 0.96F, 1.0F, 0.3F};
+        const std::array waterSurface{0.05F, 0.25F, 1.1F, 0.4F};
+        sea.set("water_color", color);
+        sea.set("water_foam", foam);
+        sea.set("water_surface", waterSurface);
+        const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.0F}, .wavelength = 8.0F, .amplitude = 0.1F, .steepness = 0.3F}, {.direction = {-1.0F, 0.3F}, .wavelength = 2.5F, .amplitude = 0.027F}});
+        graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
+        const graphics3d::MeshData3D waterData = graphics3d::Primitives3D::plane({.size = {120.0F, 100.0F}, .widthSegments = kWaterSegments, .depthSegments = kWaterSegments, .tangents = false});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), waterData), .materials = {sea}, .transform = math::Mat4::compose({0.0F, 0.0F, -30.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .castsShadows = false}));
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 5.0F, 10.0F};
+        camera.lookAt({0.0F, 0.0F, -10.0F});
+        camera.samples = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getDefaultSamples();
+        // clang-format off
+        const auto draw = [world, camera](core::Engine& current) {
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        };
+        // clang-format on
+        measure(engine, gpu, "3D water over a bank, hard edge", draw);
+
+        options.softDistance = 1.0F;
+        sea.setOptions(options);
+        measure(engine, gpu, "3D water over a bank, soft edge", draw);
+
+        std::vector<math::Obb> boxes;
+        for (std::size_t index = 0; index < graphics3d::WaterExclusions3D::kMaxBoxes; ++index) {
+            const math::Vec3 center{static_cast<float>(index % 4) * 6.0F - 9.0F, 0.0F, -static_cast<float>(index / 4) * 8.0F - 4.0F};
+            boxes.push_back({.center = center, .rotation = math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(index) * 0.4F), .halfExtents = {1.5F, 0.5F, 0.8F}});
+        }
+
+        graphics3d::WaterExclusions3D::write(sea, boxes);
+        measure(engine, gpu, "3D water over a bank, soft edge, 8 dry boxes", draw);
     }
 
     // A 3D view of 100 thousand lit boxes on a grid of 200 by 500 meters as the copies of two batches of 50 thousand, which draw in one call each in every pass, once with copies that stay and once with copies that all move each frame, so the difference is what writing and uploading the matrices of every copy costs.

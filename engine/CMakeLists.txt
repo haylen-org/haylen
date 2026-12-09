@@ -292,6 +292,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/TemporalAntialiasing3D.cpp
   src/3d/graphics/TilePlace3D.cpp
   src/3d/graphics/ViewLight3D.cpp
+  src/3d/graphics/WaterExclusions3D.cpp
   src/3d/graphics/WaterWaves3D.cpp
   src/3d/graphics/Wind3D.cpp
   src/3d/navigation/AreaFilter.cpp

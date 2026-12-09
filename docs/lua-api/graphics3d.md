@@ -26,6 +26,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
 | [`graphics3d.getShader(name)`](#graphics3dgetshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setWaterExclusions(material, boxes)`](#graphics3dsetwaterexclusionsmaterial-boxes) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
@@ -1472,6 +1473,19 @@ local graphics3d = require('haylen.graphics3d')
 
 local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
 sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+```
+
+### graphics3d.setWaterExclusions(material, boxes)
+
+Writes up to 8 boxes, a list of [`Obb`](math.md#obb), into a material of the water surface, and the water never shows inside them in any pass, such as the dry hold of a boat whose floor lies under the water line. An empty list shows the water everywhere again. The function `field:exclusionBoxes()` of the water of [`haylen.physics3d`](physics3d.md#forcefield3d) gives the boxes of its exclusions where they lie now, so the water that shows is the water that floats. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes boxes that keep the water out.`, more boxes raise `The water surface cuts away at most 8 boxes, while the list holds <count>.`, and a box with a center or a rotation that is not finite or a half extent of 0 raises `A box that keeps the water out needs a finite center and rotation and half extents above zero.`
+
+```lua
+local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
+
+function scene:update(dt)
+    graphics3d.setWaves(sea, field.waves, field.time)
+    graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
+end
 ```
 
 ### graphics3d.setWaves(material, waves, time)
