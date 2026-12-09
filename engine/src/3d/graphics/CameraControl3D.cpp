@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <stdexcept>
 
 #include "haylen/input/Input.hpp"
@@ -87,6 +88,58 @@ float CameraControl3D::getFramingDistance(const Camera3D& camera, const math::Sp
     const float horizontal = 2.0F * std::atan(std::tan(vertical * 0.5F) * aspect);
     const float narrow = std::min(vertical, horizontal);
     return sphere.radius * (1.0F + padding) / std::sin(narrow * 0.5F);
+}
+
+// The camera stands where each edge of the area, turned into tangents of the angles of the view, touches the box: along each axis the two edges meet the box at one depth, the axis that needs the greater depth decides it, and the other axis keeps the box in its middle.
+CameraControl3D::Framing CameraControl3D::getFraming(const Camera3D& camera, const math::Box& box, float aspect, const FramingOptions& options) {
+    const math::Vec3 size = box.getSize();
+    const bool finite = std::isfinite(box.min.x) && std::isfinite(box.min.y) && std::isfinite(box.min.z) && std::isfinite(box.max.x) && std::isfinite(box.max.y) && std::isfinite(box.max.z);
+    if (!finite || box.isEmpty() || size.getLength() <= 0.0F) {
+        throw std::invalid_argument("Framing needs a box with a size, whose corners are finite numbers.");
+    }
+
+    const math::Rect& area = options.area;
+    const bool inside = area.x >= 0.0F && area.y >= 0.0F && area.width > 0.0F && area.height > 0.0F && area.x + area.width <= 1.0F + kAreaTolerance && area.y + area.height <= 1.0F + kAreaTolerance;
+    if (!inside) {
+        throw std::invalid_argument("The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.");
+    }
+
+    if (!(options.padding >= 0.0F && options.padding < 0.5F)) {
+        throw std::invalid_argument("The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.");
+    }
+
+    // The middle of the area in clip space, with y up, and the half spans of the area with its padding in tangents.
+    const float tangentY = std::tan(camera.getVerticalFieldOfView(aspect) * 0.5F);
+    const float tangentX = tangentY * aspect;
+    const float middleX = (area.x + area.width * 0.5F) * 2.0F - 1.0F;
+    const float middleY = 1.0F - (area.y + area.height * 0.5F) * 2.0F;
+    const float spanX = tangentX * area.width * (1.0F - 2.0F * options.padding);
+    const float spanY = tangentY * area.height * (1.0F - 2.0F * options.padding);
+
+    const math::Vec3 right = camera.getRight();
+    const math::Vec3 up = camera.getUp();
+    const math::Vec3 back = -camera.getForward();
+    float highX = -std::numeric_limits<float>::infinity();
+    float lowX = std::numeric_limits<float>::infinity();
+    float highY = -std::numeric_limits<float>::infinity();
+    float lowY = std::numeric_limits<float>::infinity();
+    for (int corner = 0; corner < 8; ++corner) {
+        const math::Vec3 point{(corner & 1) != 0 ? box.max.x : box.min.x, (corner & 2) != 0 ? box.max.y : box.min.y, (corner & 4) != 0 ? box.max.z : box.min.z};
+        const float alongX = math::Vec3::dot(point, right);
+        const float alongY = math::Vec3::dot(point, up);
+        const float alongBack = math::Vec3::dot(point, back);
+        highX = std::max(highX, alongX + spanX * alongBack);
+        lowX = std::min(lowX, alongX - spanX * alongBack);
+        highY = std::max(highY, alongY + spanY * alongBack);
+        lowY = std::min(lowY, alongY - spanY * alongBack);
+    }
+
+    const float depth = std::max((highX - lowX) / (2.0F * spanX), (highY - lowY) / (2.0F * spanY));
+    const math::Vec3 position = right * ((highX + lowX) * 0.5F) + up * ((highY + lowY) * 0.5F) + back * depth;
+    const float distance = math::Vec3::dot(position - box.getCenter(), back);
+
+    const Camera3D::Edges edges{.left = std::atan(tangentX * (-1.0F - middleX)), .right = std::atan(tangentX * (1.0F - middleX)), .bottom = std::atan(tangentY * (-1.0F - middleY)), .top = std::atan(tangentY * (1.0F - middleY))};
+    return {.target = position - back * distance, .distance = distance, .position = position, .edges = edges};
 }
 
 float CameraControl3D::getBlend(float smoothing, float deltaTime) noexcept {

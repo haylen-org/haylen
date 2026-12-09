@@ -13,6 +13,7 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`graphics3d.newCamera(options)`](#graphics3dnewcameraoptions) | A new camera | [Camera3D](#camera3d) |
+| [`graphics3d.framing(camera, box, aspect, options)`](#graphics3dframingcamera-box-aspect-options) | A table of the position, target, distance and edges | [Camera controls](#camera-controls) |
 | [`graphics3d.framingDistance(camera, sphere, aspect, padding)`](#graphics3dframingdistancecamera-sphere-aspect-padding) | A number of meters | [Camera controls](#camera-controls) |
 | [`graphics3d.newOrbitControl(camera, options)`](#graphics3dneworbitcontrolcamera-options) | A new orbit control | [CameraControl3D](#cameracontrol3d) |
 | [`graphics3d.newFlyControl(camera, options)`](#graphics3dnewflycontrolcamera-options) | A new fly control | [CameraControl3D](#cameracontrol3d) |
@@ -327,6 +328,25 @@ scene.push({
         graphics3d.render(world, camera)
     end,
 })
+```
+
+### graphics3d.framing(camera, box, aspect, options)
+
+Returns where the `camera` stands to frame the `Box` in a part of a view of the `aspect`, the width over the height, with the turn of the camera and its field of view, from `fieldOfView` and `fovAxis` or its physical camera, whatever its projection, so a camera that took the edges of an earlier framing frames again. Every corner of the box lies inside the area with its padding, and the box touches the area along the axis that limits it and stays in its middle along the other.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `area` | Rect | `{x = 0, y = 0, width = 1, height = 1}` | The part of the view the box fills, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. |
+| `padding` | number | `0.05` | The share of the width and the height of the area kept clear on each side, from 0 up to below 0.5. |
+
+The table it returns holds `position`, the place of the camera, `target`, the point on the direction the camera looks along at the depth of the middle of the box, `distance`, the meters from the target to the position, and `edges`, the angles `left`, `right`, `bottom` and `top` of a frustum projection whose middle is the middle of the area. An unknown option raises `Unknown option "<key>".`, a box without a size raises `Framing needs a box with a size, whose corners are finite numbers.`, an area outside the view raises `The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.`, and a padding outside its range raises `The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.`
+
+```lua
+local framed = graphics3d.framing(camera, m.box({-1, 0, -1}, {1, 1.2, 1}), 16 / 9, {area = {x = 0.3, y = 0, width = 0.7, height = 1}})
+camera.projection = 'frustum'
+camera.edges = framed.edges
+orbit.target = framed.target
+orbit.distance = framed.distance
 ```
 
 ### graphics3d.framingDistance(camera, sphere, aspect, padding)

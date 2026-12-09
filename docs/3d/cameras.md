@@ -280,6 +280,26 @@ local function frame(instance)
 end
 ```
 
+### Framing a box beside a panel
+
+A view often has a panel, a caption or a toolbar over part of it, and what the person looks at belongs in the part that stays free. The function `graphics3d.framing(camera, box, aspect, options)` places the camera so every corner of a box lies inside an `area` of the view, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right, with `padding` kept clear on each side as a share of the area. It keeps the turn and the field of view of the camera, and it answers the `position` of the camera, the `target` in the middle of the box on the direction the camera looks along, the `distance` between them and the `edges` of a frustum projection whose middle is the middle of the area. A camera with those edges looks straight at the box although the box sits off the middle of the view, so an orbit control that turns around the target keeps the box in the free part from every side. The [reference](../lua-api/graphics3d.md#graphics3dframingcamera-box-aspect-options) lists the fields.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local camera = graphics3d.newCamera({position = m.vec3(4, 3, 6), target = m.vec3(0, 0.5, 0)})
+local viewer = graphics3d.newOrbitControl(camera, {smoothing = 0.2})
+
+local function frame(box, width, height, panelWidth)
+    local framed = graphics3d.framing(camera, box, width / height, {area = {x = panelWidth / width, y = 0, width = 1 - panelWidth / width, height = 1}})
+    camera.projection = 'frustum'
+    camera.edges = framed.edges
+    viewer.target = framed.target
+    viewer.distance = framed.distance
+end
+```
+
 ### Fly and first person
 
 The function `graphics3d.newFlyControl` moves the camera where it looks. The mode `'fly'` is the free camera of an editor, which climbs with Q and E, and `'firstPerson'` walks over the ground at the height of the camera, where only the look turns up and down. With `rotateWithoutButton`, the mouse turns the look without a button, as an app that holds the pointer needs. The zoom changes the `speed`, so the wheel tunes how fast the camera flies. The control moves the camera alone and knows nothing of walls or the ground, so a game moves its character with its physics and places the camera on the head of the character or follows it with a follow control.
