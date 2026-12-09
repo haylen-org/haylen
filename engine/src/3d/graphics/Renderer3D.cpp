@@ -442,7 +442,7 @@ struct Renderer3D::State {
         int surfaceWidth = 0;
         int surfaceHeight = 0;
 
-        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances and lights, and whether an effect or the antialiasing of the view still settles.
+        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
         std::uint64_t slotFrame = 0;
         math::Mat4 steadyProjection;
@@ -453,7 +453,16 @@ struct Renderer3D::State {
         ViewEffect3D::Reconstruction previousReconstruction;
         bool history = false;
         std::uint64_t stillFrames = 0;
+        std::uint64_t settledFrames = 0;
+        bool resolved = false;
         bool settling = false;
+
+        // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before, and whether it reads a texture that the GPU may draw into in any frame, which keeps the view from holding still.
+        Camera3D givenCamera;
+        bool cameraKept = false;
+        std::uint64_t digest = 0;
+        std::uint64_t previousDigest = 0;
+        bool readsTargets = false;
 
         // The place of the view in the image it draws a part of, the turn of the whole image into clip space, which plans the shadows of the sun, and for a view of a capture, the number of its tile, its frames so far, the exposure it reads and whether it is the view of the whole image, which measures what every tile shares.
         ViewTile3D tile;
@@ -628,8 +637,8 @@ struct Renderer3D::State {
     static constexpr gpu::Device::PixelFormat kSumsFormat = gpu::Device::PixelFormat::Rgba16Float;
     static constexpr gpu::Device::PixelFormat kRevealageFormat = gpu::Device::PixelFormat::R8;
 
-    // The step of the turn of the noise of hashed alpha from one frame to the next, the fraction of the golden ratio, whose multiples spread evenly over 0 to 1, so the noise of a view whose antialiasing gathers frames averages out.
-    static constexpr float kAlphaNoiseStep = 0.618034F;
+    // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
+    static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
     // The features of the variants of every tone mapping, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
     static constexpr std::array<std::string_view, 1> kTableFeature{"lut"};
@@ -703,6 +712,9 @@ struct Renderer3D::State {
     [[nodiscard]] static AlphaDraw getAlphaDraw(const Material3D::Options& options, int samples) noexcept;
     [[nodiscard]] static std::uint32_t getOrderedBits(float distance) noexcept;
     [[nodiscard]] static const Material3D& getMaterial(const std::vector<Material3D>& materials, std::uint32_t slot) noexcept;
+    static void foldSurface(View& view, const Mesh3D& mesh, const Material3D& material);
+    static void foldTexture(View& view, const graphics::Texture& texture);
+    [[nodiscard]] static std::uint64_t fold(std::uint64_t digest, std::uint64_t value) noexcept;
     [[nodiscard]] static math::Rect placePart(const math::Rect& part, const math::Rect& destination) noexcept;
     [[nodiscard]] static InstanceRecord makeInstanceRecord(const math::Mat4& model, math::Color tint, const math::Mat4& previous) noexcept;
     [[nodiscard]] static std::uint64_t getIdentity(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
@@ -742,7 +754,7 @@ struct Renderer3D::State {
     void checkPostEffects(const Camera3D& camera) const;
     void findPostEffects(View& view);
     void preparePostEffects(View& view);
-    void runPostEffects(View& view);
+    void runPostEffects(View& view, PostEffect3D::Stage stage);
     void checkToneMapping(const Camera3D& camera) const;
 
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
@@ -1283,6 +1295,45 @@ const Material3D& Renderer3D::State::getMaterial(const std::vector<Material3D>& 
     return materials[std::min<std::size_t>(slot, materials.size() - 1)];
 }
 
+// A surface folds its mesh and its material into the digest of the view by their numbers and versions, with every texture that the material reads.
+void Renderer3D::State::foldSurface(View& view, const Mesh3D& mesh, const Material3D& material) {
+    view.digest = fold(fold(fold(fold(view.digest, mesh.getId()), mesh.getVersion()), material.getId()), material.getVersion());
+    const Material3D::Options& options = material.getOptions();
+    if (options.shader.isValid()) {
+        view.digest = fold(view.digest, options.shader.getVersion());
+        for (const graphics::Shader::TextureSlot& slot : options.shader.getTextures()) {
+            foldTexture(view, material.getTexture(slot.name));
+        }
+
+        return;
+    }
+
+    foldTexture(view, options.baseColorTexture);
+    foldTexture(view, options.metallicRoughnessTexture);
+    foldTexture(view, options.normalTexture);
+    foldTexture(view, options.occlusionTexture);
+    foldTexture(view, options.emissiveTexture);
+}
+
+// A texture folds its number and the revision of its pixels, and a texture that the GPU draws into keeps the view from holding still.
+void Renderer3D::State::foldTexture(View& view, const graphics::Texture& texture) {
+    if (!texture.isValid()) {
+        return;
+    }
+
+    const graphics::TextureResource& resource = *texture.getResource();
+    view.digest = fold(fold(view.digest, resource.getId()), resource.getRevision());
+    view.readsTargets = view.readsTargets || resource.isTarget();
+}
+
+// Mixes a value into a digest with the finalizer of SplitMix64, so a change of any value changes the digest but for odds of 1 in 2 to the 64.
+std::uint64_t Renderer3D::State::fold(std::uint64_t digest, std::uint64_t value) noexcept {
+    std::uint64_t mixed = digest + value + 0x9E3779B97F4A7C15ULL;
+    mixed = (mixed ^ (mixed >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+    mixed = (mixed ^ (mixed >> 27U)) * 0x94D049BB133111EBULL;
+    return mixed ^ (mixed >> 31U);
+}
+
 math::Rect Renderer3D::State::placePart(const math::Rect& part, const math::Rect& destination) noexcept {
     return {destination.x + part.x * destination.width, destination.y + part.y * destination.height, part.width * destination.width, part.height * destination.height};
 }
@@ -1805,9 +1856,14 @@ void Renderer3D::State::preparePostEffects(View& view) {
     }
 }
 
-// Each effect of the lens runs on the light that the one before returned and writes into the image of the two that does not hold it, and the output of the view reads the light of the last.
-void Renderer3D::State::runPostEffects(View& view) {
+// Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
+void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
+    const bool scene = stage == PostEffect3D::Stage::Scene;
     for (std::size_t index = 0; index < view.postEffects.size(); ++index) {
+        if (view.postEffects[index]->getStage() != stage) {
+            continue;
+        }
+
         const gpu::Device::Image output = view.postImages[0].get() == view.light ? view.postImages[1].get() : view.postImages[0].get();
         const PostEffect3D::Frame input{
             .device = device,
@@ -1826,7 +1882,7 @@ void Renderer3D::State::runPostEffects(View& view) {
             .light = view.light,
             .output = output,
             .viewMatrix = view.viewMatrix,
-            .projection = view.projection,
+            .projection = scene ? view.projection : view.steadyProjection,
             .reconstruction = makeReconstruction(view),
             .lights = view.world->getLights(),
             .depth = drawsGBuffer(view) ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
@@ -1892,9 +1948,10 @@ void Renderer3D::State::prepareAntialiasing(View& view) {
     view.antialiased = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-antialiased3d"}));
 }
 
-// The antialiasing of the view smooths the light that its samples resolved into, and the later steps of the view read the light it returns.
+// The antialiasing of the view smooths the light that its samples resolved into, and the later steps of the view read the light it returns. It takes the frames of a still view as still only once the effects of the view keep their results, so it never gathers the noise of an effect that still gathers its own.
 void Renderer3D::State::antialias(View& view) {
-    view.light = view.target.getTexture().getResource()->getImage();
+    view.settledFrames = view.stillFrames > 0 && !view.settling ? view.settledFrames + 1 : 0;
+    view.resolved = false;
     if (!view.antialiasing) {
         return;
     }
@@ -1920,11 +1977,12 @@ void Renderer3D::State::antialias(View& view) {
         .jitter = view.jitter,
         .previousJitter = view.previousJitter,
         .history = view.history,
-        .stillFrames = view.stillFrames,
+        .stillFrames = view.settledFrames,
         .tile = view.tile,
     };
     const Antialiasing3D::Result result = view.antialiasing->render(input);
     view.light = result.light;
+    view.resolved = view.settledFrames > 0 && !result.settling;
     view.settling = view.settling || result.settling;
 }
 
@@ -1950,6 +2008,14 @@ void Renderer3D::State::cull(View& view) const {
     view.transmissiveDraws = 0;
     view.softDraws = 0;
     view.shaded = false;
+    view.previousDigest = view.digest;
+    view.digest = 0;
+    view.readsTargets = false;
+    view.digest = fold(view.digest, view.world->getLightsVersion());
+    foldTexture(view, view.camera.background.image);
+    for (const std::shared_ptr<ViewEffect3D>& effect : view.effects) {
+        view.digest = fold(view.digest, std::hash<const ViewEffect3D*>{}(effect.get()));
+    }
 
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
         const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -1989,6 +2055,8 @@ void Renderer3D::State::cull(View& view) const {
             const Material3D& material = getMaterial(materials, submeshes[submesh].material);
             const std::uint64_t key = makeKey(getDrawQueue(material), getPipelineBits(mesh, material, shadowed, false), mesh, material, distance);
             view.draws.push_back({.key = key, .place = place, .submesh = submesh, .level = level, .order = instances.slots[place]});
+            view.digest = fold(fold(fold(view.digest, place), submesh), level);
+            foldSurface(view, mesh, material);
             view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
             view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
             view.shaded = view.shaded || material.hasShader();
@@ -2008,6 +2076,10 @@ void Renderer3D::State::cull(View& view) const {
 
         for (const ShadowPlanner3D::Caster& caster : view.shadows.tiles[tile].casters) {
             casters.push_back({.key = caster.key, .place = caster.place, .submesh = caster.submesh, .level = caster.level});
+            const Mesh3D& mesh = instances.meshes[caster.place];
+            const Material3D& material = getMaterial(instances.materials[caster.place], mesh.getSubmeshes(caster.level)[caster.submesh].material);
+            view.digest = fold(fold(fold(fold(view.digest, tile), caster.place), caster.submesh), caster.level);
+            foldSurface(view, mesh, material);
         }
 
         joinRuns(casters, view, instances, true);
@@ -2665,10 +2737,10 @@ void Renderer3D::State::drawShadows(View& view) {
                 applied.bindings = bindings;
             }
 
-            // A masked or hashed caster reads the alpha of its material, and a hashed one casts against noise that stays on its surface, which the filter of the shadows softens.
+            // A masked or hashed caster reads the alpha of its material, and a hashed one casts against the noise of the texels of the atlas, which spreads its thresholds evenly over every few texels, so the filter of the shadows gathers them into the share of its alpha. The noise turns with the frames of a view whose antialiasing gathers them, which gathers the shadows of the turns too.
             if (applied.material != &material || applied.version != material.getVersion()) {
                 const AlphaDraw alpha = options.alphaMode == Material3D::AlphaMode::Hashed ? AlphaDraw::Hashed : AlphaDraw::Solid;
-                applyMaterial(pipeline, material, alpha, -1.0F, view);
+                applyMaterial(pipeline, material, alpha, std::max(view.alphaNoise, 0.0F), view);
                 applied.material = &material;
                 applied.version = material.getVersion();
             }
@@ -3581,6 +3653,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.measuresWhole = sight.measuresWhole;
     view.tile = sight.capture != 0 ? scaleTile(sight.tile, camera.resolutionScale) : ViewTile3D{.width = width, .height = height};
 
+    view.cameraKept = view.history && view.givenCamera == camera;
+    view.givenCamera = camera;
     view.drawnFrame = frame;
     view.world = world;
     view.camera = camera;
@@ -3602,10 +3676,13 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         eightBitsNoted = true;
         core::Log::info("This device draws, blends or filters no images of half floats, so 3D views keep their light in 8 bits, compressed as x / (1 + x): translucent surfaces and the edges that the samples of a pixel smooth mix the compressed light, so a translucent surface over bright light comes out darker than in floats.");
     }
-    // An antialiasing that gathers samples over frames moves the projection by its jitter of the frame, and the steady projection without it tells when the view holds still.
+    // An antialiasing that gathers samples over frames moves the projection by its jitter of the frame, and the steady projection without it tells when the view holds still. A view whose antialiasing shows the image it kept draws without jitter, so the effects that read its depth after the antialiasing stay as still as that image.
     findAntialiasing(view, camera);
-    view.jitter = view.antialiasingNeeds.jitter ? view.antialiasing->getJitter(getEffectFrame(view)) : math::Vec2{};
-    view.alphaNoise = view.antialiasingNeeds.jitter ? std::fmod(static_cast<float>(getEffectFrame(view) % 1024U) * kAlphaNoiseStep, 1.0F) : -1.0F;
+    const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && view.resolved);
+    view.jitter = jitters ? view.antialiasing->getJitter(getEffectFrame(view)) : math::Vec2{};
+    static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
+    const std::uint64_t alphaStep = getEffectFrame(view) % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
+    view.alphaNoise = jitters ? (static_cast<float>(alphaStep) + 0.5F) / static_cast<float>(ViewEffect3D::kNoiseFrames) : -1.0F;
     view.steadyProjection = sight.projection;
     view.viewMatrix = sight.viewMatrix;
     view.projection = view.antialiasingNeeds.jitter ? applyJitter(sight.projection, view.jitter, width, height) : sight.projection;
@@ -4436,7 +4513,7 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         current.writeStream(current.views[index]);
     }
 
-    // A view holds still while it draws through the matrices of the frame before, its world keeps its instances and its lights stay, and the time of its world stays where it draws surface shaders, which may move with it.
+    // A view holds still while it draws through the camera and the matrices of the frame before, its world keeps its instances and its lights, it draws the same surfaces with the same meshes, materials and textures, none of which a render target, and the time of its world stays where it draws surface shaders, which may move with it.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
@@ -4444,7 +4521,8 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         view.block.right[3] = static_cast<float>(buffer.previousTime);
         const bool lightsKept = view.writtenLights == view.lights;
         const bool timeKept = !view.shaded || buffer.time == buffer.previousTime;
-        const bool still = view.history && lightsKept && timeKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed;
+        const bool drawsKept = view.digest == view.previousDigest && !view.readsTargets;
+        const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed;
         view.stillFrames = still ? view.stillFrames + 1 : 0;
         if (lightsKept) {
             continue;
@@ -4470,13 +4548,15 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
 
     state->runEffects(view);
     state->drawView(view);
+    view.light = view.target.getTexture().getResource()->getImage();
+    state->runPostEffects(view, PostEffect3D::Stage::Scene);
     state->antialias(view);
     state->keepLight(view);
     if (view.adapts && !view.lockedExposure.isValid()) {
         state->adaptExposure(view);
     }
 
-    state->runPostEffects(view);
+    state->runPostEffects(view, PostEffect3D::Stage::Lens);
     state->rescale(view);
 }
 

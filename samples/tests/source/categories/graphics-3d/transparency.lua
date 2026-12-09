@@ -22,6 +22,9 @@ Transparency.ghostHeight = 0.6
 Transparency.ballHeight = 0.55
 Transparency.room = m.box({-3, 0, -1.5}, {3, 2, 2.5})
 
+-- The turn of the ghost about the vertical, which shows its crossing arms from the camera while it holds still, so the hashed surfaces of a still view gather into their alpha.
+Transparency.ghostTurn = 0.5
+
 -- The green of the balls that fade, whose alpha the slider sets.
 Transparency.ballColor = {r = 0.35, g = 0.75, b = 0.3}
 
@@ -58,7 +61,6 @@ function Transparency.boxes(parts)
 end
 
 function Transparency:enter()
-    self.time = 0
     self.alpha = 0.5
     local world = self:renderWorld()
     local stone = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.52, b = 0.48, a = 1}, roughness = 0.9})
@@ -146,8 +148,7 @@ end
 
 function Transparency:update(dt)
     Transparency.super.update(self, dt)
-    self.time = self.time + dt
-    self.spirit.transform = m.compose(self.ghostPoint + m.vec3(0, 0.05 * math.sin(self.time * 1.3), 0), m.fromAxisAngle(m.up(), self.time * 0.4))
+    self.spirit.transform = m.compose(self.ghostPoint, m.fromAxisAngle(m.up(), Transparency.ghostTurn))
     self.glassBall.transform = m.compose(self.ballPoint)
     self:showCode()
     local rendering = debugging.stats().rendering

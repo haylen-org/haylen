@@ -1,8 +1,9 @@
 // The temporal antialiasing of 3D views, which gathers the samples that the jitter of a view spreads over the frames into each pixel. The program `taa3d` follows the motion of the nearest surface around each pixel to where it lay in the frame before, reads the history there between its pixels through a cubic filter that keeps it sharp, clips the history to the spread of the light around the pixel, so light that changed or uncovered takes its new value at once, and blends it with the light of the frame. It works on light compressed by its brightest channel, so a bright sample on an edge weighs no more than a dim one, in the luminance and chroma of YCoCg, whose box fits the colors of a neighborhood closely. Every lookup stays inside its image.
 @include haylen/screen.glsl
+@include haylen/tone3d.glsl
 
 @fs taa3d_fs
-// The settings: the share of the history that a pixel keeps, how many spreads of the light around the pixel the history may stray from their mean, 1 when the view holds its frame before, and 1 when the depth runs reversed, with the nearest depth the largest. The size: the size of the view in pixels, 1 for a view whose light is already compressed, as in a view of 8 bits, and 0.
+// The settings: the share of the history that a pixel keeps, how many spreads of the light around the pixel the history may stray from their mean, 1 when the view holds its frame before, and 1 when the depth runs reversed, with the nearest depth the largest. The size: the size of the view in pixels, 1 for a view whose light is already compressed, as in a view of 8 bits, and 1 while the view holds still, so the history holds what the frame shows at the same pixel.
 layout(binding=0) uniform taa3d_params {
     vec4 settings;
     vec4 size;
@@ -22,6 +23,8 @@ layout(binding=3) uniform texture2D depth_image;
 layout(binding=3) uniform sampler depth_sampler;
 
 out vec4 frag_color;
+
+@include_block haylen_expand3d
 
 ivec2 inside(ivec2 texel) {
     return clamp(texel, ivec2(0), ivec2(size.xy) - 1);
@@ -104,6 +107,24 @@ void main() {
     vec2 previous = gl_FragCoord.xy - motion;
     if (settings.z < 0.5 || any(lessThan(previous, vec2(0.0))) || any(greaterThanEqual(previous, size.xy))) {
         frag_color = from_working(current);
+        return;
+    }
+
+    // A view that holds still gathers the plain average of the light of its frames at each pixel, without a clip, since only the jitter and the noise of its effects changed what the pixel shows. The average runs on the light itself, expanded from a view of 8 bits, since an average of compressed light would weigh bright frames too little.
+    if (size.w > 0.5) {
+        vec4 light = texelFetch(sampler2D(light_image, light_sampler), texel, 0);
+        vec4 kept = texelFetch(sampler2D(history_image, history_sampler), texel, 0);
+        if (size.z > 0.5) {
+            light.rgb = haylen_expand_light(light.rgb);
+            kept.rgb = haylen_expand_light(kept.rgb);
+        }
+
+        vec4 gathered = mix(light, kept, settings.x);
+        if (size.z > 0.5) {
+            gathered.rgb = gathered.rgb / (1.0 + gathered.rgb);
+        }
+
+        frag_color = gathered;
         return;
     }
 

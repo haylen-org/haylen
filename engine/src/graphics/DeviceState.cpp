@@ -165,6 +165,7 @@ Texture DeviceState::createTargetTexture(int width, int height, gpu::Device::Pix
     texture->options = options;
     texture->format = format;
     texture->flipped = !gpu->getCapabilities().originTopLeft;
+    texture->target = true;
     return Texture(std::move(texture));
 }
 

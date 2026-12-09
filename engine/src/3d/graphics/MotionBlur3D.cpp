@@ -68,6 +68,10 @@ PostEffect3D::Needs MotionBlur3D::getNeeds(Tier3D, const gpu::Device::Capabiliti
     return {.motion = true};
 }
 
+PostEffect3D::Stage MotionBlur3D::getStage() const noexcept {
+    return Stage::Lens;
+}
+
 std::vector<std::string> MotionBlur3D::getTileChanges(int reach) const {
     if (reach <= 0) {
         return {};

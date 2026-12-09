@@ -67,6 +67,10 @@ PostEffect3D::Needs RadialBlur3D::getNeeds(Tier3D, const gpu::Device::Capabiliti
     return {};
 }
 
+PostEffect3D::Stage RadialBlur3D::getStage() const noexcept {
+    return Stage::Lens;
+}
+
 std::vector<std::string> RadialBlur3D::getTileChanges(int reach) const {
     if (reach <= 0 || state->options.strength == 0.0F) {
         return {};

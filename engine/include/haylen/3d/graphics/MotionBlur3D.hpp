@@ -31,6 +31,7 @@ class MotionBlur3D final : public PostEffect3D {
 
     [[nodiscard]] Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
+    [[nodiscard]] Stage getStage() const noexcept override;
     Result render(const Frame& frame) override;
     [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
 

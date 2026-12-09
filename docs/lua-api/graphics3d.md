@@ -96,7 +96,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `outputColorSpace` | string | `'srgb'` | The colors that the view writes into its destination: `'srgb'`, `'displayP3'` with the wider primaries of Display P3 and the curve of sRGB, or `'linear'` without the curve, as the [rendering guide](../3d/rendering.md#output-color-space) explains. |
 | `screen` | table | a screen of 1.6 by 0.9 meters around the origin that faces positive `z` | The corners `lowerLeft`, `lowerRight` and `upperLeft` of the rectangle of a `'screen'` projection, in meters. A table that leaves a corner out keeps its place. Corners that do not form a rectangle raise `The corners of the screen of a camera must be finite points of a rectangle, the lower right and the upper left apart from the lower left at a right angle.` |
 | `effects` | table | `{}` | The names of the effects of the screen that the view runs on its surfaces, in order, such as `'ambientOcclusion'`, as the [rendering guide](../3d/rendering.md#effects-of-the-screen) explains. A name that no effect holds raises `No effect of 3D views has the name "<name>". Add the effect with "addEffect" before a camera names it.` when the camera draws, and a camera with effects and an `obliquePlane` raises `A camera with effects cannot take an oblique plane, since the oblique plane bends the depth that the effects read the distance of each surface from.` |
-| `postEffects` | table | `{}` | The names of the effects of the lens that the view runs on its light after its antialiasing, in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
+| `postEffects` | table | `{}` | The names of the effects of the lens that the view runs on its light, the effects of the scene before its antialiasing and the others after it, each in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
 | `stereo` | table or `nil` | `nil` | The eyes of a stereo camera, `eyeSeparation`, `0.064`, and `convergence`, `2`, in meters, the `layout` that `graphics3d.render` lays them out by on the display, `'sideBySide'`, `'topAndBottom'`, `'anaglyph'`, `'parallaxBarrier'` or `'interlacedLines'`, `'sideBySide'` by default, and `swapEyes`, `false`, which gives the right eye the place of the left one, whose meaning the [guide](../3d/cameras.md#stereo) explains. A table that leaves a field out takes its default, and `nil` makes the camera see with one eye. A value that is not above 0 raises `The eye separation and the convergence of a stereo camera must be finite numbers of meters above 0.` |
 
 These properties are read-only:
@@ -1737,7 +1737,7 @@ A temporal antialiasing with options of its own, which offsets the samples of a 
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `feedback` | number | `0.9` | The share of the history that each frame keeps, from 0 up to 1, without 1. A larger share smooths more and takes longer to settle. |
+| `feedback` | number | `0.9` | The share of the history that each frame keeps while the view moves, from 0 up to 1, without 1. A larger share smooths more and takes longer to follow a change, while a still view gathers the plain average of 64 frames whatever the share. |
 | `varianceClip` | number | `1.25` | How many spreads of the light around a pixel the history may stray from their mean, above 0. A larger value keeps more of the history and leaves more of a trail. |
 
 A value that a check refuses raises its sentence:
@@ -1817,7 +1817,7 @@ camera.antialiasing = 'sharp'
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `postEffects` of its camera name it, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
 
 ### graphics3d.addPostEffect(name, effect, options)
 
@@ -1921,7 +1921,7 @@ Light shafts with options of their own, the rays that a bright light casts throu
 | --- | --- | --- | --- |
 | `intensity` | number | `1` | The share of the light that the shafts add to the view, 0 or more. A value below 0 raises `The intensity of light shafts must be a finite number of at least 0.` |
 | `radius` | number | `0.25` | The radius of the glow of the open sky around a light, as a share of the height of the view, above 0. Another value raises `The radius of light shafts must be a finite share of the height of the view above 0.` |
-| `length` | number | `0.8` | The share of the way from each pixel toward the light that it gathers the glow along, above 0 and at most 1. Another value raises `The length of light shafts must be a share of the way to the light above 0 and of at most 1.` |
+| `length` | number | `0.8` | The share of the way from each pixel toward the light over which the weight of the glow it gathers fades to about a twentieth, above 0 and at most 1. Another value raises `The length of light shafts must be a share of the way to the light above 0 and of at most 1.` |
 
 ### graphics3d.newLightShafts(options)
 

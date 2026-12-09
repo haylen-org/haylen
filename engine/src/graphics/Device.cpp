@@ -615,6 +615,7 @@ void Device::replaceTexture(const Texture& texture, const Image& image) {
     resource->height = image.getHeight();
     resource->mipLevels = mipLevels;
     resource->tracked.setBytes(bytes);
+    ++resource->revision;
 
     // The region that waited for an upload belongs to the old image, so the new pixels go whole.
     if (resource->dynamic) {
@@ -652,6 +653,7 @@ void Device::replaceTexture(const Texture& texture, const TextureImage& image) {
     resource->height = replacement->height;
     resource->mipLevels = replacement->mipLevels;
     resource->tracked.setBytes(replacement->tracked.getBytes());
+    ++resource->revision;
 }
 
 void Device::readTarget(const RenderTarget& target, ReadCallback done, core::Lifetime owner) {
@@ -750,6 +752,7 @@ void Device::updateTexture(const Texture& texture, int layer, std::span<const st
     }
 
     state->uploads.stage(resource, layer, pixels, changed);
+    ++resource->revision;
 }
 
 // Every texture uploads the region that changed since the last upload, from the last pixels it received, all of them in one hand-over to the GPU device before the passes of the frame.

@@ -405,7 +405,7 @@ void main() {
     // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff.
     if (haylen_draw_settings.z > 2.5) {
 #ifdef HAYLEN_CASTER
-        // A caster takes the noise that stays on its surface, which reads no pixel.
+        // A caster takes the noise of the texels of the atlas it draws into, which the filter of the shadows gathers.
         vec2 pixel = gl_FragCoord.xy;
 #else
         vec2 pixel = haylen_pixel_from_top();

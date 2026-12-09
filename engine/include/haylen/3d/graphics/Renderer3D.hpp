@@ -99,12 +99,12 @@ class Renderer3D final : public graphics::FrameSource {
 
     using CaptureCallback = std::function<void(std::optional<Capture> capture, const std::string& error)>;
 
-    // The pixels of the image around each tile of a capture that its view draws too, so the effects that read around a pixel find what lies there, which bounds what an effect reads away from a pixel, the largest tile that a capture takes by default, the multiple of pixels that tiles start at, so the images of every size that the effects shrink a view into meet on whole pixels, the most pixels on a side of the view that measures the automatic exposure of a capture, and the most frames that a tile draws while its effects and its antialiasing gather their history.
+    // The pixels of the image around each tile of a capture that its view draws too, so the effects that read around a pixel find what lies there, which bounds what an effect reads away from a pixel, the largest tile that a capture takes by default, the multiple of pixels that tiles start at, so the images of every size that the effects shrink a view into meet on whole pixels, the most pixels on a side of the view that measures the automatic exposure of a capture, and the most frames that a tile draws while its effects and then its antialiasing each gather the `ViewEffect3D::kNoiseFrames` frames that a still view keeps.
     static constexpr int kGuardBand = 384;
     static constexpr int kTileSize = 2048;
     static constexpr int kTileAlignment = 64;
     static constexpr int kExposureSide = 1024;
-    static constexpr int kMaxTileFrames = 64;
+    static constexpr int kMaxTileFrames = 2 * static_cast<int>(ViewEffect3D::kNoiseFrames);
 
     // Draws the world through the camera into an image of the size of the options over the next frames, in tiles that each draw a part of the image with a guard band of `kGuardBand` pixels around it, so the image may be larger than the largest image the device holds, and hands the image to `done` on the frame thread, or nothing with the sentence that says why. Each tile draws frames until its effects and its antialiasing hold still, at most `kMaxTileFrames`, the automatic exposure of the camera measures the whole view once and holds in every tile, the noise and the jitter of every tile follow its place in the whole image, and an effect that reads farther than the guard band reads as far as the band in every tile, which `Capture::changes` states, so the tiles meet without a seam. A capture draws the whole view of the camera, without its viewport and its scissor, the world and the camera as they are when the call is made, and one capture after another. Throws `std::invalid_argument` without a world, for a stereo camera, a size or a tile size outside its range, and for every camera that `render` refuses.
     void capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner = {});

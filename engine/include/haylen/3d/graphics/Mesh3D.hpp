@@ -91,6 +91,9 @@ class Mesh3D final {
 
     // A number that no other mesh of the process takes, which sorts the draws of one mesh together.
     [[nodiscard]] std::uint32_t getId() const noexcept;
+
+    // Grows with every change of the vertices, the indices or the draw range.
+    [[nodiscard]] std::uint32_t getVersion() const noexcept;
     [[nodiscard]] Layout getLayout() const noexcept;
     [[nodiscard]] std::uint32_t getVertexCount() const noexcept;
     [[nodiscard]] std::uint32_t getIndexCount() const noexcept;

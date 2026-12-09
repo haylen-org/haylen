@@ -235,6 +235,11 @@ class RenderWorld3D final {
         return lights;
     }
 
+    // Grows with every light that the world adds, removes or changes.
+    [[nodiscard]] std::uint64_t getLightsVersion() const noexcept {
+        return lightsVersion;
+    }
+
     // Adds an occluder. Throws `std::invalid_argument` for a transform that is not finite or a size whose sides are not finite numbers above 0.
     OccluderInstance3D addOccluder(const OccluderOptions& options);
 
@@ -335,6 +340,7 @@ class RenderWorld3D final {
     Slots instanceSlots;
     std::vector<LightOptions> lights;
     Slots lightSlots;
+    std::uint64_t lightsVersion = 0;
     std::vector<OccluderOptions> occluders;
     std::vector<Occluder> occluderCorners;
     Slots occluderSlots;

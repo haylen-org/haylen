@@ -73,6 +73,16 @@ class TextureResource final {
     [[nodiscard]] bool isDynamic() const noexcept {
         return dynamic;
     }
+
+    // Grows with every change of the pixels that reaches the texture from the CPU, an update of a dynamic texture or an image that replaces its own, so a renderer that keeps what it drew with the texture knows when it changed.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return viewed != nullptr ? viewed->revision : revision;
+    }
+
+    // Whether the texture is an image of a render target, whose pixels the GPU may draw in any frame.
+    [[nodiscard]] bool isTarget() const noexcept {
+        return viewed != nullptr ? viewed->target : target;
+    }
     [[nodiscard]] std::string_view getLabel() const noexcept {
         return label;
     }
@@ -104,6 +114,8 @@ class TextureResource final {
     Texture::Options options{};
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
     bool flipped = false;
+    bool target = false;
+    std::uint64_t revision = 0;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int layers = 1;
     int mipLevels = 1;

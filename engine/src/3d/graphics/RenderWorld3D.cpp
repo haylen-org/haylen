@@ -384,6 +384,7 @@ LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
     const LightOptions checked = checkLight(options);
     const auto place = static_cast<std::uint32_t>(lights.size());
     lights.push_back(checked);
+    ++lightsVersion;
     const auto [slot, generation] = lightSlots.claim(place);
     return {.slot = slot, .generation = generation};
 }
@@ -403,6 +404,7 @@ void RenderWorld3D::removeLight(LightInstance3D light) {
 
     lights.pop_back();
     lightSlots.release(light.slot);
+    ++lightsVersion;
 }
 
 bool RenderWorld3D::containsLight(LightInstance3D light) const noexcept {
@@ -412,6 +414,7 @@ bool RenderWorld3D::containsLight(LightInstance3D light) const noexcept {
 void RenderWorld3D::setLight(LightInstance3D light, const LightOptions& value) {
     const std::uint32_t place = placeOf(light);
     lights[place] = checkLight(value);
+    ++lightsVersion;
 }
 
 const RenderWorld3D::LightOptions& RenderWorld3D::getLight(LightInstance3D light) const {

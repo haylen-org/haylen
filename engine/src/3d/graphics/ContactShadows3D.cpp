@@ -45,7 +45,6 @@ struct ContactShadows3D::State {
     static constexpr std::size_t kDepthSlot = 0;
     static constexpr std::size_t kNormalsSlot = 1;
     static constexpr std::size_t kSharesSlot = 2;
-    static constexpr std::uint64_t kNoiseFrames = 64;
 
     State(graphics::Device& graphics, const Options& settings);
 
@@ -149,7 +148,7 @@ std::vector<std::string> ContactShadows3D::getTileChanges(int reach) const {
     return {std::format("Contact shadows march at most {} pixels from each pixel, so a ray whose length covers more pixels ends there.", reach)};
 }
 
-// The rays march at the size of the view into the image of shares, which the denoiser gathers over the frames, and a pass writes the shares into the green, blue and alpha channels of the occlusion image, keeping its red channel. A view without lights that ask for contact shadows writes full light there.
+// The rays march at the size of the view into the image of shares, which the denoiser gathers over the frames, and a pass writes the shares into the green, blue and alpha channels of the occlusion image, keeping its red channel. A view without lights that ask for contact shadows writes full light there, and the rays of a view whose denoiser keeps its result march nowhere.
 bool ContactShadows3D::render(const Surfaces& surfaces) {
     State& current = *state;
     current.loadShader(surfaces.shaders);
@@ -164,7 +163,7 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
         .viewY = {view[1], view[5], view[9], 0.0F},
         .viewZ = {view[2], view[6], view[10], 0.0F},
         .settings = {current.options.length, current.options.thickness, static_cast<float>(count), surfaces.farDepth},
-        .noise = {gathers ? static_cast<float>(surfaces.frame % State::kNoiseFrames) : 0.0F, tilePlace[0], tilePlace[1], tilePlace[2]},
+        .noise = {gathers ? static_cast<float>(surfaces.frame % ViewEffect3D::kNoiseFrames) : 0.0F, tilePlace[0], tilePlace[1], tilePlace[2]},
     };
 
     for (std::size_t index = 0; index < count; ++index) {
@@ -180,16 +179,18 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     march.samplers[State::kDepthSlot] = nearest;
     march.textures[State::kNormalsSlot] = surfaces.normals;
     march.samplers[State::kNormalsSlot] = nearest;
+    if (gathers && !current.denoiser) {
+        current.denoiser.emplace(current.device, kLightFormat, Denoiser3D::Options{.history = current.options.history, .spatialPasses = 0});
+    }
+
     const gpu::Device::ColorAttachment marched{.image = image.image.get(), .load = gpu::Device::Load::DontCare};
     const gpu::Device::Pipeline marching = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], format, gpu::Device::ColorMask::All);
-    ScreenPass3D::draw(current.device, surfaces.composer, marched, surfaces.width, surfaces.height, marching, march, std::as_bytes(std::span(&block, 1)), "haylen-contact3d-pass");
+    if (!gathers || !current.denoiser->keeps(surfaces)) {
+        ScreenPass3D::draw(current.device, surfaces.composer, marched, surfaces.width, surfaces.height, marching, march, std::as_bytes(std::span(&block, 1)), "haylen-contact3d-pass");
+    }
 
     gpu::Device::Image result = image.image.get();
     if (gathers) {
-        if (!current.denoiser) {
-            current.denoiser.emplace(current.device, kLightFormat, Denoiser3D::Options{.history = current.options.history, .spatialPasses = 0});
-        }
-
         result = current.denoiser->denoise(surfaces, result, surfaces.width, surfaces.height);
     }
 

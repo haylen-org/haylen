@@ -28,6 +28,7 @@ struct Mesh3D::Picking {
 // The buffers and the description of a mesh, which every handle shares. A dynamic mesh of indices of 16 bits keeps their bytes, since its updates write whole words of four bytes, which may hold an index the update does not change.
 struct Mesh3D::State {
     std::uint32_t id = 0;
+    std::uint32_t version = 1;
     bool dynamic = false;
     Layout layout = Layout::Interleaved;
     std::uint32_t vertexCount = 0;
@@ -140,6 +141,10 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data) {
 
 std::uint32_t Mesh3D::getId() const noexcept {
     return state->id;
+}
+
+std::uint32_t Mesh3D::getVersion() const noexcept {
+    return state->version;
 }
 
 bool Mesh3D::isDynamic() const noexcept {
@@ -278,6 +283,7 @@ void Mesh3D::setDrawRange(const std::optional<DrawRange>& value) {
     }
 
     state->drawRange = value;
+    ++state->version;
 }
 
 void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, std::uint32_t firstVertex) {
@@ -311,6 +317,8 @@ void Mesh3D::updateVertices(graphics::Device& device, const MeshData3D& data, st
     for (std::size_t buffer = 0; buffer < state->staged.size(); ++buffer) {
         device.writeBuffer(state->buffers[buffer], static_cast<std::size_t>(state->strides[buffer]) * firstVertex, state->staged[buffer]);
     }
+
+    ++state->version;
 }
 
 // Indices of 32 bits are whole words, and indices of 16 bits write the words that hold them, from the bytes the mesh keeps.
@@ -331,6 +339,7 @@ void Mesh3D::updateIndices(graphics::Device& device, std::span<const std::uint32
         state->picking->tree.reset();
     }
 
+    ++state->version;
     if (state->indexType == gpu::Device::IndexType::UInt32) {
         device.writeBuffer(state->indexBuffer, static_cast<std::size_t>(firstIndex) * sizeof(std::uint32_t), std::as_bytes(values));
         return;
