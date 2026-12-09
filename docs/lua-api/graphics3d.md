@@ -1203,7 +1203,7 @@ print(spark.valid) -- false
 
 ### world:teleport(instance, transform)
 
-Moves an instance of the world to the `Mat4` `transform` without motion, as a jump to another place, so temporal antialiasing and the effects of the screen take it as new where it lands instead of smearing it from where it was. Setting `transform` moves the instance with motion. An instance of another world raises `This mesh instance belongs to another render world.`, and a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`
+Moves an instance of the world to the `Mat4` `transform` without motion, as a jump to another place, so temporal antialiasing and the effects of the screen take it as new where it lands instead of smearing it from where it was. A teleport to the transform that the instance holds changes nothing. Setting `transform` moves the instance with motion. An instance of another world raises `This mesh instance belongs to another render world.`, and a transform that is not finite raises `The transform of a mesh instance must hold finite numbers.`
 
 ```lua
 world:teleport(player, m.compose({0, 0, 40}))
