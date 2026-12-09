@@ -123,11 +123,13 @@ JPH::Ref<JPH::PathConstraintPath> Joints::makePath(const math::Spline3D& spline,
 }
 
 Joints::JointId Joints::create(Joint::Type type, BodyId firstId, std::optional<BodyId> secondId, const Joint::Options& options) {
-    // Jolt measures the second body against the first, so a joint to the world takes the world as its first body and moves the body of the app against it.
+    // Jolt measures the second body against the first, so a joint to the world takes the world as its first body and moves the body of the app against it, and each point goes with its body: the point of the body of the app to the second body of Jolt and the point in the world to the first.
     JPH::Body& first = secondId ? getBody(firstId) : JPH::Body::sFixedToWorld;
     JPH::Body& second = secondId ? getBody(secondId) : getBody(firstId);
-    const JPH::RVec3 point = Converter::toJolt(options.point);
-    const JPH::RVec3 secondPoint = Converter::toJolt(options.secondPoint.value_or(options.point));
+    const JPH::RVec3 bodyPoint = Converter::toJolt(options.point);
+    const JPH::RVec3 otherPoint = Converter::toJolt(options.secondPoint.value_or(options.point));
+    const JPH::RVec3 point = secondId ? bodyPoint : otherPoint;
+    const JPH::RVec3 secondPoint = secondId ? otherPoint : bodyPoint;
     const JPH::Vec3 axis = Converter::toJolt(options.axis).Normalized();
     const JPH::Vec3 normal = Converter::toJolt(options.normal).Normalized();
     JPH::Ref<JPH::TwoBodyConstraint> constraint;

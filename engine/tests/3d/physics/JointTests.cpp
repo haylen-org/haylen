@@ -151,6 +151,16 @@ TEST_F(Joint3DTest, KeepsDistancesPointsAndPulleysAsTheyWereMade) {
     EXPECT_GE(rope.getLength(), 1.0F - 0.02F);
 }
 
+// A rope from the top of a crate to a hook in the world holds the crate by its top, so the crate hangs at the length of the rope under the hook instead of where the two points would sit swapped.
+TEST_F(Joint3DTest, HoldsABodyByItsOwnPointWhenAJointTiesItToAPointOfTheWorld) {
+    World world({}, backend);
+    const Body hanging = world.addBody({.shape = crate, .position = {0.0F, 2.0F, 0.0F}});
+    const Joint rope = world.addJoint(Joint::Type::Distance, hanging, std::nullopt, {.point = {0.0F, 2.5F, 0.0F}, .secondPoint = math::Vec3{0.0F, 5.0F, 0.0F}, .lower = 0.0F, .upper = 2.5F});
+    run(world, 120);
+    EXPECT_NEAR(hanging.getPosition().y, 2.0F, kLimitSlack);
+    EXPECT_NEAR(rope.getLength(), 2.5F, kLimitSlack);
+}
+
 TEST_F(Joint3DTest, FreesLimitsAndFixesTheAxesOfASixDofJoint) {
     World world({}, backend);
     Body hanging = world.addBody({.shape = crate, .position = {0.0F, 0.0F, 0.0F}});
