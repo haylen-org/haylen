@@ -8,6 +8,7 @@
 
 #include "haylen/3d/graphics/CameraControl3D.hpp"
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Box.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::graphics3d {
@@ -22,10 +23,11 @@ class OrbitControl3D final : public CameraControl3D {
         Map,
     };
 
-    // The target in meters, the distance from it and its limits, the pitch limits of the orbit and the map in radians, the radians that a point of rotation turns, the share of the distance that a point of pan and a second of a move key take, the share of the distance that a step of zoom takes, how much faster the fast input goes, the seconds over which the camera eases toward its goal, and the seconds of the inertia of the trackball.
+    // The target in meters, the box that the target never leaves, such as the stage of a scene that a pan must not lose, or none for a target that goes anywhere, the distance from it and its limits, the pitch limits of the orbit and the map in radians, the radians that a point of rotation turns, the share of the distance that a point of pan and a second of a move key take, the share of the distance that a step of zoom takes, how much faster the fast input goes, the seconds over which the camera eases toward its goal, and the seconds of the inertia of the trackball.
     struct Options {
         Mode mode = Mode::Orbit;
         math::Vec3 target{};
+        std::optional<math::Box> targetBounds{};
         float distance = 5.0F;
         float minDistance = 0.1F;
         float maxDistance = 1000.0F;
@@ -40,7 +42,7 @@ class OrbitControl3D final : public CameraControl3D {
         float inertia = 0.6F;
     };
 
-    // Throws `std::invalid_argument` for a target that is not finite, distances that are not finite numbers above 0 in order, pitch limits outside a right angle up or down or out of order, or speeds, smoothing or inertia that are not finite numbers of 0 or more.
+    // Throws `std::invalid_argument` for a target that is not finite, target bounds that are not a box of finite corners in order, distances that are not finite numbers above 0 in order, pitch limits outside a right angle up or down or out of order, or speeds, smoothing or inertia that are not finite numbers of 0 or more.
     explicit OrbitControl3D(const Options& options);
 
     void attach(const Camera3D& camera) override;
@@ -55,6 +57,12 @@ class OrbitControl3D final : public CameraControl3D {
         return goalDistance;
     }
     void setDistance(float value);
+
+    // The box that the target never leaves. A target set, panned, moved or followed outside the box stays at its nearest point inside it, as a distance stays within its limits, and new bounds take the target inside at once. Throws `std::invalid_argument` for a box whose corners are not finite or out of order.
+    [[nodiscard]] const std::optional<math::Box>& getTargetBounds() const noexcept {
+        return options.targetBounds;
+    }
+    void setTargetBounds(const std::optional<math::Box>& value);
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
@@ -63,6 +71,11 @@ class OrbitControl3D final : public CameraControl3D {
     [[nodiscard]] bool isFree() const noexcept {
         return options.mode == Mode::Arcball || options.mode == Mode::Trackball;
     }
+
+    static void checkTargetBounds(const std::optional<math::Box>& value);
+
+    // Returns the point inside the target bounds nearest to the point.
+    [[nodiscard]] math::Vec3 keepInBounds(math::Vec3 point) const noexcept;
 
     void turnFreely(math::Vec2 rotate);
     void place(Camera3D& camera) const;
