@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -175,6 +176,33 @@ TEST_F(PhysicsHelper3DTest, DragsABodyTowardItsTargetAndLetsGoWhenTheBodyGoes) {
     world.step(kStep);
     EXPECT_FALSE(hand.isHolding());
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Grabber3D(world, {.hertz = 0.0F})); }), "A 3D grabber needs a positive and finite \"strength\", \"hertz\" and \"dampingRatio\".");
+}
+
+// A heavy plank held by the top of a light post at its corner turns far more easily at that point than its mass says, so the grabber pulls the point with the mass that it has there: the hand drags it a meter and holds it still without the point shaking.
+TEST_F(PhysicsHelper3DTest, HoldsAHeavyBodyByAPointFarFromItsCenterWithoutShaking) {
+    World world({}, backend);
+    CollisionShape3D::StaticCompound parts;
+    parts.children.push_back({.shape = make(CollisionShape3D::Box{.size = {1.4F, 0.1F, 1.0F}}, 2500.0F)});
+    parts.children.push_back({.shape = make(CollisionShape3D::Box{.size = {0.1F, 0.8F, 0.1F}}, 100.0F), .position = {0.65F, 0.45F, 0.45F}});
+    const Body plank = world.addBody({.shape = make(parts), .position = {0.0F, 2.0F, 0.0F}, .gravityScale = 0.0F, .sleepEnabled = false});
+    const math::Vec3 top{0.65F, 2.85F, 0.45F};
+    Grabber3D hand(world, {.strength = 40.0F});
+    hand.grab(plank, top);
+
+    for (int step = 1; step <= 60; ++step) {
+        hand.moveTo(top + math::Vec3{-static_cast<float>(step) / 60.0F, 0.0F, 0.0F});
+        world.step(kStep);
+    }
+
+    run(world, 60);
+    float wobble = 0.0F;
+    for (int step = 0; step < 30; ++step) {
+        world.step(kStep);
+        wobble = std::max(wobble, plank.getVelocityAt(hand.getHandle()).getLength());
+    }
+
+    EXPECT_LT((hand.getHandle() - hand.getTarget()).getLength(), 0.01F);
+    EXPECT_LT(wobble, 0.05F);
 }
 
 // Fields and grabbers act through their step hooks in C++, so a step with them allocates nothing once their lists grew.

@@ -1,9 +1,12 @@
 #include "haylen/3d/physics/Grabber3D.hpp"
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
@@ -85,7 +88,7 @@ math::Vec3 Grabber3D::getHandle() const {
     return transform.position + transform.rotation.rotate(anchor);
 }
 
-// The spring accelerates the handle by the stiffness and damping of its frequency, and its force stays below the strength times the weight of the body.
+// The spring is soft and implicit, as a solver solves a soft joint: every step gives the held point the impulse that carries it toward its target by the stiffness and damping of the frequency over that step, through the mass that the point has, which takes the turn of the body around its center of mass with its weight. So a point far from the center of mass follows as calmly as one on it, and no step makes the spring overshoot. The impulse stays below the strength times the weight of the body over the step.
 void Grabber3D::update(float deltaSeconds) {
     if (!held || deltaSeconds <= 0.0F) {
         return;
@@ -97,17 +100,38 @@ void Grabber3D::update(float deltaSeconds) {
     }
 
     const math::Vec3 handle = getHandle();
-    const float mass = held->getMass();
+    const math::Mat3 effectiveMass = getEffectiveMass(*held, handle - held->getWorldCenter());
+
     const float angular = 2.0F * math::Math::kPi * options.hertz;
-    const math::Vec3 pull = (target - handle) * (angular * angular) - held->getVelocityAt(handle) * (2.0F * options.dampingRatio * angular);
-    math::Vec3 force = pull * mass;
-    const float limit = options.strength * mass * math::Math::kStandardGravity;
-    const float size = force.getLength();
+    const float spread = 2.0F * options.dampingRatio + deltaSeconds * angular;
+    const float stiffness = deltaSeconds * angular * spread;
+    const float share = stiffness / (1.0F + stiffness);
+    const float bias = angular / spread;
+
+    const math::Vec3 error = handle - target;
+    const math::Vec3 velocity = held->getVelocityAt(handle);
+    math::Vec3 impulse = effectiveMass * (velocity + error * bias) * -share;
+    const float limit = options.strength * held->getMass() * math::Math::kStandardGravity * deltaSeconds;
+    const float size = impulse.getLength();
     if (size > limit) {
-        force = force * (limit / size);
+        impulse = impulse * (limit / size);
     }
 
-    held->applyForce(force, handle);
+    held->applyImpulse(impulse, handle);
+}
+
+// The mass that a point of the body at the arm from its center of mass has against a push, the inverse of how much a unit impulse there changes the velocity of that point through the mass and the inverse inertia of the body.
+math::Mat3 Grabber3D::getEffectiveMass(const Body& body, math::Vec3 arm) {
+    const float inverseMass = 1.0F / body.getMass();
+    const math::Mat3 inverseInertia = body.getInverseInertia();
+    static constexpr std::array<math::Vec3, 3> kAxes{math::Vec3{1.0F, 0.0F, 0.0F}, math::Vec3{0.0F, 1.0F, 0.0F}, math::Vec3{0.0F, 0.0F, 1.0F}};
+    std::array<math::Vec3, 3> columns{};
+    for (std::size_t axis = 0; axis < kAxes.size(); ++axis) {
+        const math::Vec3 push = kAxes[axis];
+        columns[axis] = push * inverseMass + math::Vec3::cross(inverseInertia * math::Vec3::cross(arm, push), arm);
+    }
+
+    return math::Mat3::fromColumns(columns[0], columns[1], columns[2]).getInverse();
 }
 
 } // namespace haylen::physics3d

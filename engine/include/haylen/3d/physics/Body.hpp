@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/CollisionFilter.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/math/Box.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -220,6 +221,9 @@ class Body final {
     void setCenterOfMass(math::Vec3 value);
     void resetMass();
     [[nodiscard]] math::Vec3 getWorldCenter() const;
+
+    // The inverse of the inertia around the center of mass in the axes of the world, as the body is turned now, with nothing on the axes that its locks hold, such as for a helper that finds how a push at a point of the body moves that point. Throws `std::logic_error` unless the body is dynamic.
+    [[nodiscard]] math::Mat3 getInverseInertia() const;
 
     // Throws `std::invalid_argument` for a value that is negative or not finite.
     [[nodiscard]] float getLinearDamping() const;
