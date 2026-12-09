@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/AllocationTracker.hpp"
 #include "support/GltfFiles.hpp"
 #include "support/LuaFixture.hpp"
 
@@ -118,6 +119,33 @@ TEST_F(RenderWorld3DLuaTest, InstancesReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance))"), "1 false false");
 }
 
+// Seven floats of a position and a rotation place each instance, as 3D physics reads its bodies into a float buffer, so a frame hands every body over in two calls and allocates nothing.
+TEST_F(RenderWorld3DLuaTest, PlacesInstancesFromTheTransformsOfBodiesInFramesThatAllocateNothing) {
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        bodies, meshes = {}, {}
+        physics = physics3d.newWorld({interpolate = true})
+        for index = 1, 100 do
+            bodies[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}, rotation = m.fromAxisAngle(m.vec3(0, 1, 0), index)})
+            meshes[index] = world:add({mesh = mesh, materials = {material}})
+        end
+        places = collections.newFloatBuffer(7 * 100)
+        require('haylen.scene').push({update = function()
+            physics:readTransforms(bodies, places, 1, true)
+            world:writeTransforms(meshes, places)
+        end})
+    )");
+    // clang-format on
+
+    fixture.frames(10);
+    EXPECT_EQ(lua("local parts = meshes[3].transform:decompose() return f(parts.translation.x, parts.translation.y, parts.rotation.y / math.sin(1.5), parts.scale.x)"), "3.00 2.00 1.00 1.00");
+    const test::AllocationTracker tracker;
+    fixture.frames(30);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(lua("world:writeTransforms(meshes, places, 1, {scale = 0.5}) local parts = meshes[3].transform:decompose() return f(parts.translation.x, parts.translation.y, parts.scale.x, parts.scale.y)"), "1.50 1.00 0.50 0.50");
+}
+
 TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}}) other = graphics3d.newRenderWorld()");
 
@@ -128,6 +156,10 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("world:add({mesh = mesh, materials = {material, mesh}})").find("The item 2 of \"materials\" is not a material."), std::string::npos);
     EXPECT_NE(lua("other:remove(instance)").find("This mesh instance belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("world:setTransforms({instance}, collections.newFloatBuffer(8))").find("Placing the mesh instances needs 16 floats for each one, 16 in all, and the buffer holds 8 from the first position."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(8), 3)").find("Placing the mesh instances needs 7 floats for each one, 7 in all, and the buffer holds 6 from the first position."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(7))").find("Placing mesh instances takes finite positions and rotations that are not zero."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(7), 1, {scale = 0})").find("The scale of placed mesh instances must be a finite number above 0."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(7), 1, {size = 2})").find("Unknown option \"size\"."), std::string::npos);
     EXPECT_NE(lua("material.roughness = 2").find("The roughness of a material must lie from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("material.emissiveStrength = -1").find("The emissive strength of a material must be a finite number of 0 or more."), std::string::npos);
     EXPECT_NE(lua("material.occlusionStrength = 2").find("The occlusion strength of a material must lie from 0 to 1."), std::string::npos);

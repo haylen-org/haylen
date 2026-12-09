@@ -322,18 +322,17 @@ int WorldBinding::addBody(lua_State* L) {
     return 1;
 }
 
-std::vector<haylen::physics3d::Body> WorldBinding::readBodies(lua_State* L, int index) {
+std::span<const haylen::physics3d::Body> WorldBinding::readBodies(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const auto count = static_cast<std::size_t>(lua_rawlen(L, index));
-    std::vector<haylen::physics3d::Body> bodies;
-    bodies.reserve(count);
+    listedBodies.clear();
     for (std::size_t item = 1; item <= count; ++item) {
         lua_rawgeti(L, index, static_cast<lua_Integer>(item));
-        bodies.push_back(lua::Userdata::check<ScriptedBody>(L, -1).body);
+        listedBodies.push_back(lua::Userdata::check<ScriptedBody>(L, -1).body);
         lua_pop(L, 1);
     }
 
-    return bodies;
+    return listedBodies;
 }
 
 std::span<float> WorldBinding::readTransformValues(lua_State* L, int index) {
@@ -346,7 +345,7 @@ std::span<float> WorldBinding::readTransformValues(lua_State* L, int index) {
 // Copies the position and rotation of every body, seven floats each, into a float buffer with `readTransforms(bodies, buffer[, first[, interpolated]])`, blended between the last two steps by the interpolation of the frame clock when `interpolated` is `true`.
 int WorldBinding::readTransforms(lua_State* L) {
     const World& world = check(L);
-    const std::vector<haylen::physics3d::Body> bodies = readBodies(L, 2);
+    const std::span<const haylen::physics3d::Body> bodies = readBodies(L, 2);
     std::optional<float> blend;
     if (lua_toboolean(L, 5) != 0) {
         blend = static_cast<float>(lua::Runtime::getEngine(L).getClock().getInterpolation());
@@ -359,7 +358,7 @@ int WorldBinding::readTransforms(lua_State* L) {
 // Moves every body to the position and rotation that a float buffer holds with `writeTransforms(bodies, buffer[, first])`.
 int WorldBinding::writeTransforms(lua_State* L) {
     World& world = check(L);
-    const std::vector<haylen::physics3d::Body> bodies = readBodies(L, 2);
+    const std::span<const haylen::physics3d::Body> bodies = readBodies(L, 2);
     world.writeTransforms(bodies, readTransformValues(L, 3));
     return 0;
 }
