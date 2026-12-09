@@ -389,4 +389,34 @@ TEST(Physics3DLuaTest, MakesSixDofPathAndGearJointsFromTables) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() six:setAxis('rotationX', {motor = {state = 'position', targetPosition = 1}}) end) return message:match('The motor.*')"), "The motor of a turning axis of a six degrees of freedom 3D joint takes no target position. Set the target rotation of the joint, which its motors of position drive toward.");
 }
 
+TEST(Physics3DLuaTest, SavesAStateInMemoryAndStepsFromItToTheSameHash) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        function build()
+            local made = physics3d.newWorld()
+            made:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
+            made:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 4, 0}})
+            return made
+        end
+        world = build()
+        for i = 1, 20 do world:step(1 / 60) end
+        state = world:saveState()
+        reused = world:saveState(state)
+        for i = 1, 40 do world:step(1 / 60) end
+        ahead = world:stateHash()
+        world:restoreState(state)
+        for i = 1, 40 do world:step(1 / 60) end
+        twin = build()
+        twin:restoreState(state)
+        for i = 1, 40 do twin:step(1 / 60) end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return type(state) .. ' ' .. tostring(reused == state) .. ' ' .. tostring(world:stateHash() == ahead) .. ' ' .. tostring(twin:stateHash() == ahead)"), "userdata true true true");
+    EXPECT_EQ(fixture.lua("world:addBody({shape = physics3d.newSphere(0.5)}) local ok, message = pcall(world.restoreState, world, state) return message:match('The state.*')"), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(fixture.lua("return tostring((pcall(world.restoreState, world, 'bytes')))"), "false");
+}
+
 } // namespace haylen::lua::physics3d

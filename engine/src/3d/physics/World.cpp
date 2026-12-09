@@ -9,6 +9,7 @@
 #include "3d/physics/QueryJobs3D.hpp"
 #include "3d/physics/QueryValidator3D.hpp"
 #include "3d/physics/WorldSlots.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 
@@ -583,6 +584,43 @@ WorldStats World::getStats() const {
 
 std::uint64_t World::computeStateHash() const {
     return getSimulation().computeStateHash();
+}
+
+void World::saveState(WorldState3D& state) const {
+    checkLive();
+    const Simulation& simulated = getSimulation();
+    state.layout = simulated.computeLayoutHash();
+    state.bytes.clear();
+    simulated.saveState(state.bytes);
+    state.velocities.clear();
+    for (const Character3D* character : characters) {
+        state.velocities.push_back(character->velocity);
+    }
+}
+
+void World::restoreState(const WorldState3D& state) {
+    checkLive();
+    if (!state.isSaved()) {
+        throw std::invalid_argument("No 3D physics world saved into this state. Save it with \"saveState\" before restoring it.");
+    }
+
+    if (state.layout != getSimulation().computeLayoutHash() || state.velocities.size() != characters.size()) {
+        throw std::invalid_argument("The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    }
+
+    if (!changeSimulation().restoreState(state.bytes)) {
+        throw std::logic_error("Haylen hit an internal error while it restored the state of a 3D physics world. Please report it.");
+    }
+
+    for (std::size_t index = 0; index < characters.size(); ++index) {
+        characters[index]->velocity = state.velocities[index];
+    }
+
+    for (Motion& motion : motions) {
+        motion.id = 0;
+    }
+
+    collectEvents();
 }
 
 ContactEvent3D World::makeContact(const Simulation::Event& event) {

@@ -79,7 +79,29 @@ A world gives the same result for the same input on the same platform and the sa
 local hash = world:stateHash()
 ```
 
-Different platforms and builds round some numbers differently, so the hashes of a desktop and a phone may differ. Games that need the same result on every platform send the inputs and the state between the players instead of the inputs alone.
+Different platforms and builds round some numbers differently, so the hashes of a desktop and a phone may differ.
+
+## Saving and restoring the state
+
+The method `world:saveState` saves the whole state of a world into a `WorldState3D`, and `world:restoreState` takes the world back to it. The steps after a restore run exactly as they ran after the save, with the same state hash. This is what network rollback needs: a game keeps the state of each recent frame, and when the input of another player arrives late, it restores the frame of that input and steps again to the present. Replays start from a saved state and step the recorded inputs again, and tests start from the same state every time. A state is a snapshot for rollback, exact to the bit, that lives in the memory of the app while it runs. It is no save file and no network message, so the app never writes it to a file or sends it. The players of a rollback game send each other their inputs instead, and they compare `world:stateHash()`, a plain number, to find out when their worlds went apart.
+
+```lua
+local history = {}
+
+local function stepFrame(frame)
+    history[frame % 8] = world:saveState(history[frame % 8])
+    world:step(1 / 60)
+end
+
+local function rollBack(frame, present)
+    world:restoreState(history[frame % 8])
+    for again = frame, present - 1 do
+        world:step(1 / 60)
+    end
+end
+```
+
+A state holds every body, soft body, joint and vehicle, the contacts between them and every character with its place, turn and velocity. Saving into a state that the app passes again reuses its memory, so a rollback that saves every step allocates nothing once its states are made. A world takes back only a state of a world that holds the same ones, made in the same order: its own state, or that of another world that the app builds the same way. A world that added or removed a body since the save refuses the state with a sentence that says so and stays as it was. The time of a force field and what the step hooks of the app keep, such as the input of a vehicle, belong to the app, which keeps them next to the state.
 
 ## Shapes
 

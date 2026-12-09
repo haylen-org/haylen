@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
@@ -71,6 +72,21 @@ class BackendRegistryTest : public ::testing::Test {
             }
             [[nodiscard]] std::uint64_t computeStateHash() const override {
                 return static_cast<std::uint64_t>(record->steps);
+            }
+            void saveState(std::vector<std::byte>& bytes) const override {
+                const std::span<const std::byte> steps = std::as_bytes(std::span(&record->steps, 1));
+                bytes.insert(bytes.end(), steps.begin(), steps.end());
+            }
+            [[nodiscard]] bool restoreState(std::span<const std::byte> bytes) override {
+                if (bytes.size() != sizeof(record->steps)) {
+                    return false;
+                }
+
+                std::memcpy(&record->steps, bytes.data(), bytes.size());
+                return true;
+            }
+            [[nodiscard]] std::uint64_t computeLayoutHash() const override {
+                return 0;
             }
 
             // The worlds of these tests hold no bodies, so every call about one is a defect of the world.

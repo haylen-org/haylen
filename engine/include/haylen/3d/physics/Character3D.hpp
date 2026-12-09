@@ -82,6 +82,8 @@ class Character3D final {
     void setOptions(const Options& value);
 
   private:
+    friend class World;
+
     // A speed below which a velocity points nowhere, in meters per second.
     static constexpr float kStill = 1.0e-6F;
 

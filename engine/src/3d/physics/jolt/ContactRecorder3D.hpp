@@ -2,6 +2,8 @@
 
 #include <Jolt/Jolt.h>
 
+#include <Jolt/Core/StreamIn.h>
+#include <Jolt/Core/StreamOut.h>
 #include <Jolt/Physics/Body/BodyActivationListener.h>
 #include <Jolt/Physics/Body/BodyLockInterface.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
@@ -46,6 +48,10 @@ class ContactRecorder3D final : public JPH::ContactListener, public JPH::BodyAct
     [[nodiscard]] std::span<const Simulation::Event> getEvents() const noexcept {
         return published;
     }
+
+    // Writes the pairs that touch and the bodies that woke, which the events of the steps after a restore follow, and takes them back from a saved state.
+    void saveState(JPH::StreamOut& stream) const;
+    void restoreState(JPH::StreamIn& stream);
 
     [[nodiscard]] JPH::ValidateResult OnContactValidate(const JPH::Body& first, const JPH::Body& second, JPH::RVec3Arg baseOffset, const JPH::CollideShapeResult& result) override;
     void OnContactAdded(const JPH::Body& first, const JPH::Body& second, const JPH::ContactManifold& manifold, JPH::ContactSettings& settings) override;

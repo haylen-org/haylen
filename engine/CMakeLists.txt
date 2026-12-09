@@ -378,6 +378,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/jolt/SoftBodyShape3D.cpp
   src/3d/physics/jolt/StartVelocities3D.cpp
   src/3d/physics/jolt/StateHasher.cpp
+  src/3d/physics/jolt/StateReader3D.cpp
+  src/3d/physics/jolt/StateWriter3D.cpp
   src/3d/physics/jolt/StepAllocator.cpp
   src/3d/physics/jolt/StepJobs.cpp
   src/3d/physics/jolt/TrackedConstraint3D.cpp

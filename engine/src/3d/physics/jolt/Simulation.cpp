@@ -16,6 +16,8 @@
 #include "3d/physics/jolt/DynamicCharacter3D.hpp"
 #include "3d/physics/jolt/Materials.hpp"
 #include "3d/physics/jolt/StateHasher.hpp"
+#include "3d/physics/jolt/StateReader3D.hpp"
+#include "3d/physics/jolt/StateWriter3D.hpp"
 #include "3d/physics/jolt/TrackedConstraint3D.hpp"
 #include "3d/physics/jolt/VirtualCharacter3D.hpp"
 #include "3d/physics/jolt/WheeledConstraint3D.hpp"
@@ -96,6 +98,52 @@ std::uint64_t Simulation::computeStateHash() const {
     StateHasher hasher;
     system.SaveState(hasher);
     return hasher.getHash();
+}
+
+void Simulation::saveState(std::vector<std::byte>& bytes) const {
+    StateWriter3D writer(bytes);
+    system.SaveState(writer);
+    recorder.saveState(writer);
+    for (const VirtualCharacter3D* character : virtualCharacters) {
+        character->saveState(writer);
+    }
+}
+
+// The bytes are those that a world of the same layout saved, so a part that Jolt, the recorder or a character cannot read, or bytes left after the last part, mean a defect of the engine.
+bool Simulation::restoreState(std::span<const std::byte> bytes) {
+    StateReader3D reader(bytes);
+    if (!system.RestoreState(reader)) {
+        return false;
+    }
+
+    recorder.restoreState(reader);
+    for (VirtualCharacter3D* character : virtualCharacters) {
+        character->restoreState(reader);
+    }
+
+    return !reader.IsFailed() && reader.IsEOF();
+}
+
+std::uint64_t Simulation::computeLayoutHash() const {
+    StateHasher hasher;
+    system.GetBodies(layoutBodies);
+    const JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
+    for (const JPH::BodyID& id : layoutBodies) {
+        hasher.Write(id.GetIndexAndSequenceNumber());
+        hasher.Write(bodies.GetMotionType(id));
+    }
+
+    hasher.Write(static_cast<JPH::uint64>(system.GetConstraints().size()));
+    hasher.Write(static_cast<JPH::uint64>(virtualCharacters.size()));
+    return hasher.getHash();
+}
+
+void Simulation::joinCharacter(VirtualCharacter3D& character) {
+    virtualCharacters.push_back(&character);
+}
+
+void Simulation::leaveCharacter(VirtualCharacter3D& character) {
+    std::erase(virtualCharacters, &character);
 }
 
 JPH::EMotionType Simulation::toJolt(Body::Type value) noexcept {

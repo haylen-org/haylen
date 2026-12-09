@@ -352,4 +352,77 @@ void ContactRecorder3D::removeBody(Simulation::BodyId id) {
     }
 }
 
+void ContactRecorder3D::saveState(JPH::StreamOut& stream) const {
+    stream.Write(step);
+    stream.Write(static_cast<JPH::uint32>(touches.size()));
+    for (const Touch& pair : touches) {
+        const JPH::uint8 end = pair.end ? static_cast<JPH::uint8>(*pair.end) + 1U : 0U;
+        stream.Write(pair.key);
+        stream.Write(pair.first);
+        stream.Write(pair.second);
+        stream.Write(pair.parts);
+        stream.Write(end);
+        stream.Write(pair.persisted);
+        stream.Write(static_cast<JPH::uint8>(pair.asleep ? 1U : 0U));
+        stream.Write(pair.deadline);
+    }
+
+    stream.Write(static_cast<JPH::uint32>(woken.size()));
+    for (const Wake& wake : woken) {
+        stream.Write(wake.body);
+        stream.Write(wake.deadline);
+    }
+}
+
+// The counts of sleeping pairs of each body and of the pairs that wait for a woken body follow from the pairs, so the state holds only the pairs.
+void ContactRecorder3D::restoreState(JPH::StreamIn& stream) {
+    JPH::uint32 touchCount = 0;
+    stream.Read(step);
+    stream.Read(touchCount);
+    touches.clear();
+    std::ranges::fill(asleepPairs, 0U);
+    asleepCount = 0;
+    wakingCount = 0;
+    for (JPH::uint32 index = 0; index < touchCount; ++index) {
+        Touch pair;
+        JPH::uint8 end = 0;
+        JPH::uint8 asleep = 0;
+        stream.Read(pair.key);
+        stream.Read(pair.first);
+        stream.Read(pair.second);
+        stream.Read(pair.parts);
+        stream.Read(end);
+        stream.Read(pair.persisted);
+        stream.Read(asleep);
+        stream.Read(pair.deadline);
+        if (end != 0U) {
+            pair.end = static_cast<Kind>(end - 1U);
+        }
+
+        const std::uint64_t deadline = pair.deadline;
+        pair.deadline = 0;
+        touches.push_back(pair);
+        if (asleep != 0U) {
+            setAsleep(touches.back(), true);
+        }
+
+        touches.back().deadline = deadline;
+        wakingCount += deadline != 0 ? 1U : 0U;
+    }
+
+    JPH::uint32 wakeCount = 0;
+    stream.Read(wakeCount);
+    woken.clear();
+    for (JPH::uint32 index = 0; index < wakeCount; ++index) {
+        Wake wake;
+        stream.Read(wake.body);
+        stream.Read(wake.deadline);
+        woken.push_back(wake);
+    }
+
+    pending.clear();
+    published.clear();
+    parted.clear();
+}
+
 } // namespace haylen::physics3d::jolt

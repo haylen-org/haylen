@@ -186,6 +186,25 @@ Returns an integer that hashes the whole state that the steps advance, bit for b
 local hash = world:stateHash()
 ```
 
+### world:saveState([state])
+
+Saves the state of the world into a new [`WorldState3D`](#worldstate3d), or into the `WorldState3D` it is given, and returns it: every body, soft body, joint and vehicle with the contacts that its steps advance, and every character with its place, turn and velocity. Saving into the same state again reuses its memory. The time of a force field and what the step hooks of the app keep stay out of it, and the app keeps them next to the state.
+
+```lua
+local saved = world:saveState()
+world:saveState(saved)
+```
+
+### world:restoreState(state)
+
+Takes the world back to a `WorldState3D` of `world:saveState`, so the steps after it run as they ran after the save, with the same `stateHash`. The state restores into the world that saved it or into another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. A state of a world that holds other ones raises `The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.` and leaves the world as it was, and a state that no world saved into raises `No 3D physics world saved into this state. Save it with "saveState" before restoring it.`
+
+```lua
+local saved = world:saveState()
+for i = 1, 10 do world:step(1 / 60) end
+world:restoreState(saved)
+```
+
 ### World properties
 
 | Property | Type | Access | Meaning |
@@ -218,6 +237,15 @@ A value written out of its range raises the same sentence as the option, and the
 ```lua
 world.gravity = {0, -3.71, 0}
 world.velocitySteps = 14
+```
+
+## WorldState3D
+
+A `WorldState3D` is the state of a world at one moment, which [`world:saveState`](#worldsavestatestate) makes and [`world:restoreState`](#worldrestorestatestate) takes back. It is a snapshot for rollback, replays and tests that lives in the memory of the app while it runs, and has no fields or methods. It is no save file and no network message, so it is never written to a file or sent: the players of a rollback game send each other their inputs and compare [`world:stateHash()`](#worldstatehash) to find out when their worlds went apart, as the [physics guide](../3d/physics.md#saving-and-restoring-the-state) explains.
+
+```lua
+local saved = world:saveState()
+print(type(saved)) -- userdata
 ```
 
 ## StepHooks3D

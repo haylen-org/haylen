@@ -142,6 +142,15 @@ class Simulation {
     // Hashes the whole state that the simulation advances bit for bit, so two runs that should match compare one number.
     [[nodiscard]] virtual std::uint64_t computeStateHash() const = 0;
 
+    // Writes the state that `computeStateHash` covers, with the state of the characters and of the contacts that the events follow, into the bytes after what they hold.
+    virtual void saveState(std::vector<std::byte>& bytes) const = 0;
+
+    // Takes back the state of bytes that `saveState` wrote in a simulation of the same layout, and returns false for bytes it cannot read to their end, after which the simulation may hold a part of them.
+    [[nodiscard]] virtual bool restoreState(std::span<const std::byte> bytes) = 0;
+
+    // Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, with the type of each body, so a state restores only into a simulation that holds the same.
+    [[nodiscard]] virtual std::uint64_t computeLayoutHash() const = 0;
+
     // Makes a body of options that the world checked, whose unset internal edge removal it set, and returns its id, or nothing when the world holds `maxBodies` already.
     [[nodiscard]] virtual std::optional<BodyId> addBody(const Body::Options& options) = 0;
     virtual void destroyBody(BodyId id) = 0;

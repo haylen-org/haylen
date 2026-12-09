@@ -2,6 +2,8 @@
 
 #include <Jolt/Jolt.h>
 
+#include <Jolt/Core/StreamIn.h>
+#include <Jolt/Core/StreamOut.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
@@ -34,6 +36,10 @@ class VirtualCharacter3D final : public CharacterMotion3D {
     [[nodiscard]] bool setShape(const std::shared_ptr<const physics3d::CollisionShape3D>& value) override;
     void configure(const Character3D::Options& value) override;
     [[nodiscard]] std::optional<std::uint32_t> getBodyId() const override;
+
+    // Writes where the character stands, how it turns and how it moves, and takes them back from a saved state with its contacts found again there.
+    void saveState(JPH::StreamOut& stream) const;
+    void restoreState(JPH::StreamIn& stream);
 
   private:
     // Finds the contacts of the character again where it stands now, after a teleport.

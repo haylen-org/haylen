@@ -38,11 +38,13 @@ VirtualCharacter3D::VirtualCharacter3D(Simulation& owner, StepAllocator& memory,
 
     character->SetCharacterVsCharacterCollision(&characters);
     characters.Add(character);
+    simulation.joinCharacter(*this);
     configure(options);
     refreshContacts();
 }
 
 VirtualCharacter3D::~VirtualCharacter3D() {
+    simulation.leaveCharacter(*this);
     characters.Remove(character);
     const JPH::BodyID inner = character->GetInnerBodyID();
     if (!inner.IsInvalid()) {
@@ -67,6 +69,25 @@ void VirtualCharacter3D::configure(const Character3D::Options& value) {
     stepHeight = value.stepHeight;
     floorDistance = value.floorDistance;
     padding = value.padding;
+}
+
+void VirtualCharacter3D::saveState(JPH::StreamOut& stream) const {
+    stream.Write(character->GetPosition());
+    stream.Write(character->GetRotation());
+    stream.Write(character->GetLinearVelocity());
+}
+
+void VirtualCharacter3D::restoreState(JPH::StreamIn& stream) {
+    JPH::RVec3 position;
+    JPH::Quat rotation;
+    JPH::Vec3 velocity;
+    stream.Read(position);
+    stream.Read(rotation);
+    stream.Read(velocity);
+    character->SetPosition(position);
+    character->SetRotation(rotation);
+    character->SetLinearVelocity(velocity);
+    refreshContacts();
 }
 
 void VirtualCharacter3D::refreshContacts() {

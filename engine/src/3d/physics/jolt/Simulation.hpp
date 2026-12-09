@@ -28,6 +28,8 @@ class JobSystem;
 
 namespace haylen::physics3d::jolt {
 
+class VirtualCharacter3D;
+
 // The simulation of a world by a physics system of Jolt. Every body may change its type, so each one keeps the motion of a moving body, and the id of a body is the id of Jolt with its sequence.
 class Simulation final : public physics3d::Simulation {
   public:
@@ -44,6 +46,9 @@ class Simulation final : public physics3d::Simulation {
     void configure(const WorldSettings& settings) override;
     [[nodiscard]] WorldStats getStats() const override;
     [[nodiscard]] std::uint64_t computeStateHash() const override;
+    void saveState(std::vector<std::byte>& bytes) const override;
+    [[nodiscard]] bool restoreState(std::span<const std::byte> bytes) override;
+    [[nodiscard]] std::uint64_t computeLayoutHash() const override;
 
     [[nodiscard]] std::optional<BodyId> addBody(const Body::Options& options) override;
     void destroyBody(BodyId id) override;
@@ -164,6 +169,10 @@ class Simulation final : public physics3d::Simulation {
     // A body that a vehicle drives belongs to the vehicle.
     void setBodyOwner(BodyId id, BodyOwner owner);
 
+    // The virtual characters of the simulation in the order they joined, which its states save after the system.
+    void joinCharacter(VirtualCharacter3D& character);
+    void leaveCharacter(VirtualCharacter3D& character);
+
   private:
     // What a body keeps beside its body of Jolt: the shape it took, its own copy of a mutable compound, and the mass, inertia and center of mass that were set.
     struct Record {
@@ -222,8 +231,12 @@ class Simulation final : public physics3d::Simulation {
     Queries3D queries{system, layers};
     SoftBodies3D softBodies{system, layers, allocator};
 
-    // The characters of the world, which block each other.
+    // The characters of the world, which block each other, and the virtual characters that save their state.
     JPH::CharacterVsCharacterCollisionSimple characters;
+    std::vector<VirtualCharacter3D*> virtualCharacters;
+
+    // The ids of the bodies, which the hash of the layout reuses.
+    mutable JPH::BodyIDVector layoutBodies;
     int collisionSteps = 1;
     float subStep = 0.0F;
     int stepThreads = 0;

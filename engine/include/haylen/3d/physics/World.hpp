@@ -25,6 +25,7 @@
 #include "haylen/3d/physics/Simulation.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/WorldSettings.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/math/Box.hpp"
@@ -38,6 +39,7 @@ class JobSystem;
 
 namespace haylen::physics3d {
 
+class Character3D;
 class QueryJobs3D;
 
 // A 3D physics world in meters, which the backend it was made with simulates. The world checks every value it receives, so each backend keeps the same contract, and reports once each limit that a step runs into.
@@ -257,6 +259,12 @@ class World final {
     // Hashes the whole state that the steps advance bit for bit, so two runs that should match compare one number. Throws `std::logic_error` once the world is destroyed.
     [[nodiscard]] std::uint64_t computeStateHash() const;
 
+    // Writes the state of the world into `state`, reusing its memory: every body, soft body, joint and vehicle with the contacts that its steps advance, and every character with its place, turn and velocity, so `restoreState` brings the world back to it and the steps after it run as they ran after the save, bit for bit, with the same state hash. The time of a force field and what the hooks of the steps keep stay out, and the app keeps them itself. Throws `std::logic_error` once the world is destroyed.
+    void saveState(WorldState3D& state) const;
+
+    // Takes the world back to a state that `saveState` wrote, in this world or in another one that holds the same bodies, soft bodies, joints, vehicles and characters, made in the same order. The bodies draw where the state puts them, without motion between. Throws `std::invalid_argument` with a sentence for a state that no world saved and for a state of a world that holds other ones, which leave the world as it was, and `std::logic_error` once the world is destroyed.
+    void restoreState(const WorldState3D& state);
+
   private:
     friend class Body;
     friend class Character3D;
@@ -410,6 +418,9 @@ class World final {
     std::vector<std::shared_ptr<Hook>> runningHooks;
     std::vector<std::pair<std::uint64_t, std::function<void()>>> destroyHooks;
     std::uint64_t nextHook = 1;
+
+    // The characters of the world in the order they were made, whose velocities a saved state holds.
+    std::vector<Character3D*> characters;
 
     std::vector<Motion> motions;
     std::vector<Simulation::BodyId> activeBodies;

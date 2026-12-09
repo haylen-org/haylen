@@ -32,6 +32,7 @@ Character3D::Character3D(World& owner, Options settings) : world(owner), options
 
     hook = world.addStepHook(World::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     ending = world.addDestroyHook([this] { destroy(); });
+    world.characters.push_back(this);
 }
 
 Character3D::~Character3D() {
@@ -40,6 +41,7 @@ Character3D::~Character3D() {
 
 // The body leaves the count of the world before the motion takes it out of the simulation.
 void Character3D::destroy() noexcept {
+    std::erase(world.characters, this);
     world.removeStepHook(hook);
     world.removeDestroyHook(ending);
     hook = 0;

@@ -1,0 +1,128 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/physics/Character3D.hpp"
+#include "haylen/3d/physics/Joint.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
+
+namespace haylen::physics3d {
+
+class PhysicsWorldState3DTest : public ::testing::Test {
+  protected:
+    static constexpr float kStep = 1.0F / 60.0F;
+
+    // A world of a floor, a pile of crates that falls and settles, a door on a hinge and a character that walks into the pile, which every test builds in the same order.
+    struct Scene {
+        explicit Scene(jolt::Backend& physics) : world({}, physics) {
+            const auto box = [&physics](math::Vec3 size) { return physics.createShape({.geometry = CollisionShape3D::Box{.size = size}}); };
+            world.addBody({.type = Body::Type::Static, .shape = box({40.0F, 1.0F, 40.0F}), .position = {0.0F, -0.5F, 0.0F}});
+            for (int index = 0; index < 6; ++index) {
+                crates.push_back(world.addBody({.shape = box({0.5F, 0.5F, 0.5F}), .position = {0.1F * static_cast<float>(index % 2), 0.4F + 0.6F * static_cast<float>(index), 0.0F}}));
+            }
+
+            Body door = world.addBody({.shape = box({1.0F, 2.0F, 0.1F}), .position = {3.0F, 1.0F, 0.0F}, .angularDamping = 0.0F});
+            world.addJoint(Joint::Type::Hinge, door, std::nullopt, {.point = {2.5F, 1.0F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}});
+            door.setAngularVelocity({0.0F, 2.0F, 0.0F});
+            const auto feet = physics.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
+            character = std::make_unique<Character3D>(world, Character3D::Options{.shape = feet, .position = {-3.0F, 1.0F, 0.0F}});
+            character->setVelocity({1.5F, 0.0F, 0.0F});
+        }
+
+        void run(int steps) {
+            for (int step = 0; step < steps; ++step) {
+                world.step(kStep);
+            }
+        }
+
+        World world;
+        std::vector<Body> crates;
+        std::unique_ptr<Character3D> character;
+    };
+
+    template <typename Call> static std::string refusal(Call call) {
+        try {
+            call();
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return {};
+    }
+
+    jolt::Backend backend;
+};
+
+TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
+    Scene scene(backend);
+    scene.run(30);
+    WorldState3D state;
+    scene.world.saveState(state);
+    const std::uint64_t saved = scene.world.computeStateHash();
+
+    scene.run(90);
+    const std::uint64_t ahead = scene.world.computeStateHash();
+    const math::Vec3 top = scene.crates.back().getPosition();
+    const math::Vec3 walker = scene.character->getTransform().position;
+
+    scene.world.restoreState(state);
+    EXPECT_EQ(scene.world.computeStateHash(), saved);
+    scene.run(90);
+    EXPECT_EQ(scene.world.computeStateHash(), ahead);
+    EXPECT_EQ(scene.crates.back().getPosition().y, top.y);
+    EXPECT_EQ(scene.character->getTransform().position.x, walker.x);
+}
+
+TEST_F(PhysicsWorldState3DTest, RestoresIntoAnotherWorldBuiltInTheSameOrder) {
+    Scene first(backend);
+    Scene second(backend);
+    first.run(45);
+    WorldState3D state;
+    first.world.saveState(state);
+
+    second.world.restoreState(state);
+    EXPECT_EQ(second.world.computeStateHash(), first.world.computeStateHash());
+    first.run(60);
+    second.run(60);
+    EXPECT_EQ(second.world.computeStateHash(), first.world.computeStateHash());
+    EXPECT_EQ(second.character->getTransform().position.x, first.character->getTransform().position.x);
+}
+
+TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndStaysAsItWas) {
+    Scene scene(backend);
+    WorldState3D state;
+    scene.world.saveState(state);
+    scene.world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}}), .position = {5.0F, 3.0F, 0.0F}});
+    scene.run(5);
+    const std::uint64_t now = scene.world.computeStateHash();
+
+    EXPECT_EQ(refusal([&] { scene.world.restoreState(state); }), "The state of the 3D physics world was saved from a world that holds other bodies, soft bodies, joints, vehicles or characters. Restore it into a world that holds the same ones, made in the same order.");
+    EXPECT_EQ(scene.world.computeStateHash(), now);
+}
+
+TEST_F(PhysicsWorldState3DTest, RefusesAStateThatNoWorldSavedAndStaysAsItWas) {
+    Scene scene(backend);
+    scene.run(10);
+    const std::uint64_t now = scene.world.computeStateHash();
+
+    EXPECT_EQ(refusal([&] { scene.world.restoreState(WorldState3D{}); }), "No 3D physics world saved into this state. Save it with \"saveState\" before restoring it.");
+    EXPECT_EQ(scene.world.computeStateHash(), now);
+}
+
+TEST_F(PhysicsWorldState3DTest, EndsSavesAndRestoresOnceDestroyed) {
+    Scene scene(backend);
+    WorldState3D state;
+    scene.world.saveState(state);
+    scene.character.reset();
+    scene.world.destroy();
+    EXPECT_THROW(scene.world.saveState(state), std::logic_error);
+    EXPECT_THROW(scene.world.restoreState(state), std::logic_error);
+}
+
+} // namespace haylen::physics3d

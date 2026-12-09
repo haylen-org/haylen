@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/Joint.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/3d/physics/WorldState3D.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
 
@@ -21,6 +22,11 @@ namespace haylen::lua {
 template <> struct Type<haylen::physics3d::World> {
     static constexpr const char* name = "haylen.PhysicsWorld3D";
     using Storage = std::shared_ptr<haylen::physics3d::World>;
+};
+
+template <> struct Type<haylen::physics3d::WorldState3D> {
+    static constexpr const char* name = "haylen.WorldState3D";
+    using Storage = haylen::physics3d::WorldState3D;
 };
 
 template <> struct Type<lua::physics3d::ScriptedBody> {
