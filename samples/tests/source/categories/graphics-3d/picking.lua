@@ -14,7 +14,7 @@ local shapes = require('categories.graphics-3d.shapes')
 local Picking = haylen.class('Picking', Stage3D)
 
 Picking.yaw = math.rad(-12)
-Picking.pitch = math.rad(14)
+Picking.pitch = math.rad(11)
 
 Picking.biases = {{id = '1', text = 'Bias 1'}, {id = '0.5', text = 'Bias 0.5, coarser sooner'}, {id = '2', text = 'Bias 2, finer longer'}}
 Picking.distances = {{id = 'all', text = 'Draw every rock'}, {id = '20', text = 'Draw within 20 meters'}, {id = '14', text = 'Draw within 14 meters'}}
@@ -31,11 +31,11 @@ Picking.beamColor = {r = 0.35, g = 0.9, b = 1, a = 1}
 Picking.beamHex = '#FF59E6FF'
 Picking.sweepSide = 3
 Picking.sweepNear = -1
-Picking.sweepFar = -20
+Picking.sweepFar = -30
 
 -- The size of the field: its columns and rows of rocks and the room between them, in meters.
 Picking.columns = 9
-Picking.rows = 16
+Picking.rows = 24
 Picking.spacing = 1.4
 Picking.rowSpacing = 1.7
 
@@ -90,7 +90,7 @@ function Picking:enter()
     self.pole = world:add({mesh = shapes.box(1), materials = {graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.55, b = 0.6, a = 1}, metallic = 1, roughness = 0.4})}, layers = 2})
 
     self.orbit:frame(m.box({-1, 0, -5}, {1, 1.4, 2.5}))
-    self:addHandle({id = 'beam', text = 'Beam', box = m.box({-6, 1.2, -24}, {6, 1.2, 3}), color = Picking.beamHex, get = function() return self.post end, set = function(point) self.post = m.vec3(point.x, 1.2, point.z) end})
+    self:addHandle({id = 'beam', text = 'Beam', box = m.box({-6, 1.2, -38}, {6, 1.2, 3}), color = Picking.beamHex, get = function() return self.post end, set = function(point) self.post = m.vec3(point.x, 1.2, point.z) end})
     self:frame({
         hint = 'Green rocks draw the mesh itself, yellow ones its middle level and red ones its coarsest level, so the colors show which level each rock draws. A bias below 1 turns the rocks coarse sooner and a bias above 1 keeps them fine longer, and a level changes only past a margin, so a rock at the edge never flickers. The beam lights the rock it hits with a marker on its surface, and the draw distance leaves out the far rocks. Move closer and the far rocks turn green.',
         code = Picking.code,
