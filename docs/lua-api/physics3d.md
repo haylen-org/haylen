@@ -1893,6 +1893,7 @@ Destroys the body. Destroying a destroyed body does nothing.
 | `inertia` | Vec3 | read and write | The inertia around the center of mass along the axes of the body. |
 | `centerOfMass` | Vec3 | read and write | The center of mass in the space of the body. |
 | `worldCenter` | Vec3 | read | Where the center of mass is in the world. |
+| `inverseInertia` | Mat3 | read | The inverse of the inertia around the center of mass in the axes of the world, as the body is turned now, with nothing on the axes that its locks hold. A body that is not dynamic raises `Only a dynamic 3D body has an inverse inertia.` |
 | `linearDamping`, `angularDamping`, `gravityScale` | number | read and write | The options of the same names. |
 | `maxLinearSpeed`, `maxAngularSpeed` | number | read and write | The options of the same names. |
 | `friction`, `restitution` | number | read and write | The options of the same names. |

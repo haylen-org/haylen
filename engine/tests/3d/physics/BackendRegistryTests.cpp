@@ -168,6 +168,9 @@ class BackendRegistryTest : public ::testing::Test {
             [[nodiscard]] math::Vec3 getVelocityAt(BodyId, math::Vec3) const override {
                 throw std::logic_error(kNoBodies);
             }
+            [[nodiscard]] math::Mat3 getBodyInverseInertia(BodyId) const override {
+                throw std::logic_error(kNoBodies);
+            }
             void pushBody(BodyId, Body::Push, math::Vec3, std::optional<math::Vec3>, bool) override {
                 throw std::logic_error(kNoBodies);
             }

@@ -26,6 +26,7 @@
 #include "haylen/3d/physics/WorldSettings.hpp"
 #include "haylen/3d/physics/WorldStats.hpp"
 #include "haylen/math/Box.hpp"
+#include "haylen/math/Mat3.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Ray3D.hpp"
@@ -190,6 +191,8 @@ class Simulation {
     virtual void resetMass(BodyId id) = 0;
 
     [[nodiscard]] virtual math::Vec3 getVelocityAt(BodyId id, math::Vec3 point) const = 0;
+    // The inverse inertia of a dynamic body that the world checked, in the axes of the world as the body is turned now, with nothing on the axes that its locks hold.
+    [[nodiscard]] virtual math::Mat3 getBodyInverseInertia(BodyId id) const = 0;
     // A push that does not wake acts only on an awake body and leaves its sleep timer running.
     virtual void pushBody(BodyId id, Body::Push which, math::Vec3 value, std::optional<math::Vec3> point, bool wake) = 0;
     [[nodiscard]] virtual math::Box getBodyBounds(BodyId id) const = 0;

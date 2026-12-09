@@ -415,6 +415,11 @@ void Body::resetMass() {
     checkedWorld().changeSimulation().resetMass(id);
 }
 
+math::Mat3 Body::getInverseInertia() const {
+    requireDynamic("has an inverse inertia");
+    return checkedWorld().getSimulation().getBodyInverseInertia(id);
+}
+
 math::Vec3 Body::getWorldCenter() const {
     return checkedWorld().getSimulation().getBodyVector(id, Vector::WorldCenter);
 }
