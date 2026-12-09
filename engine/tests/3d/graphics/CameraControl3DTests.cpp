@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <optional>
+#include <stdexcept>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/CameraShake3D.hpp"
@@ -10,6 +11,7 @@
 #include "haylen/3d/graphics/FollowControl3D.hpp"
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/RailControl3D.hpp"
+#include "haylen/math/Box.hpp"
 #include "haylen/math/Ray3D.hpp"
 #include "haylen/math/Sphere.hpp"
 #include "haylen/math/Spline3D.hpp"
@@ -128,6 +130,32 @@ TEST_F(CameraControl3DTest, ShakeFadesItsTraumaAndThenLeavesTheCameraStill) {
     shake.apply(still, kFrame);
     EXPECT_FLOAT_EQ(shake.getTrauma(), 0.0F);
     EXPECT_EQ(still.position, facingOrigin().position);
+}
+
+// A pan that runs far keeps the target on the edge of its bounds, so the scene never leaves the view, while the camera still turns and zooms freely.
+TEST_F(CameraControl3DTest, OrbitKeepsItsTargetInsideItsBounds) {
+    Camera3D camera = facingOrigin();
+    OrbitControl3D orbit{OrbitControl3D::Options{.targetBounds = math::Box{{-1.0F, 0.0F, -1.0F}, {1.0F, 2.0F, 1.0F}}, .smoothing = 0.0F}};
+    orbit.attach(camera);
+
+    for (int frame = 0; frame < 60; ++frame) {
+        orbit.update(camera, {.pan = {-400.0F, 300.0F}, .move = {0.0F, 0.0F, 1.0F}}, kFrame);
+    }
+    EXPECT_NEAR(orbit.getTarget().x, 1.0F, 1e-5F);
+    EXPECT_NEAR(orbit.getTarget().y, 2.0F, 1e-5F);
+    EXPECT_NEAR(orbit.getTarget().z, 1.0F, 1e-5F);
+    EXPECT_NEAR((camera.position - orbit.getTarget()).getLength(), orbit.getDistance(), 1e-3F);
+
+    orbit.setTarget({5.0F, -3.0F, 0.5F});
+    EXPECT_EQ(orbit.getTarget(), (math::Vec3{1.0F, 0.0F, 0.5F}));
+
+    orbit.setTargetBounds(math::Box{{3.0F, 0.0F, 0.0F}, {4.0F, 1.0F, 1.0F}});
+    EXPECT_EQ(orbit.getTarget(), (math::Vec3{3.0F, 0.0F, 0.5F}));
+    orbit.setTargetBounds(std::nullopt);
+    orbit.setTarget({-20.0F, 0.0F, 0.0F});
+    EXPECT_EQ(orbit.getTarget(), (math::Vec3{-20.0F, 0.0F, 0.0F}));
+
+    EXPECT_THROW(orbit.setTargetBounds(math::Box{{1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 1.0F}}), std::invalid_argument);
 }
 
 TEST_F(CameraControl3DTest, FramingDistanceFitsTheSphereInTheNarrowAngle) {
