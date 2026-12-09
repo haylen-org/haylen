@@ -40,6 +40,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.capture(world, camera, options)`](#graphics3dcaptureworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.capturePanorama(world, camera, options)`](#graphics3dcapturepanoramaworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
+| [`graphics3d.newGizmo(options)`](#graphics3dnewgizmooptions) | A new transform gizmo | [Gizmo3D](#gizmo3d) |
+| [`graphics3d.newViewGizmo(options)`](#graphics3dnewviewgizmooptions) | A new view gizmo | [ViewGizmo3D](#viewgizmo3d) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
 | [`graphics3d.newScreenReflections(options)`](#graphics3dnewscreenreflectionsoptions) | New reflections of the screen | [ScreenReflections3D](#screenreflections3d) |
@@ -454,6 +456,15 @@ Takes the camera as it is as the start of the control, such as after the app pla
 camera.position = m.vec3(0, 10, 0)
 camera:lookAt(m.vec3(0, 0, 0))
 orbit:attach()
+```
+
+### control:lookFrom(direction)
+
+Eases an orbit control to the side of its target that the `Vec3` `direction` points to, looking back at the target, such as along an axis that a [view gizmo](#viewgizmo3d) picks, within the pitch limits of the orbit. A direction straight up or down keeps the turn around the vertical. A direction that is not finite or has a length of 0 raises `The direction that an orbit control looks from must be finite with a length above 0.`, and another control raises `Only an orbit control looks from a side of its target. Use "graphics3d.newOrbitControl" to turn a camera to an axis.`
+
+```lua
+-- Looks at the target from the front, along positive z.
+orbit:lookFrom(m.vec3(0, 0, 1))
 ```
 
 ### graphics3d.newOrbitControl(camera, options)
@@ -1812,6 +1823,253 @@ name:anchorTo(graphics3d.newAnchor(camera, hero, {offset = m.vec3(0, 1.8, 0), oc
 
 local goal = graphics3d.newAnchor(camera, m.vec3(-20, 0, 15), {clampToScreen = true})
 ui.mount(ui.label{text = 'Objective'}):anchorTo(goal)
+```
+
+## Gizmo3D
+
+A transform gizmo that moves, rotates and scales a target with handles around it, drawn into a render world through the 3D renderer, as the [gizmos guide](../3d/gizmos.md) explains. It holds the `position`, `rotation` and `scale` of its target, which its handles change and the app copies to what it edits. Its properties read and write the gizmo, and `dragging`, `steering`, `held`, `hovered` and `focus` only read:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `world` | `RenderWorld3D` or `nil` | `nil` | The world that the gizmo draws into, which it keeps alive, or `nil` to draw nowhere. |
+| `visible` | boolean | `true` | Whether the gizmo draws. A hidden gizmo keeps its target. |
+| `layers` | integer | every layer | The layers of the meshes of the gizmo, so only the cameras that share them show it. |
+| `position` | `Vec3` | `(0, 0, 0)` | The position of the target, in meters. |
+| `rotation` | `Quat` | identity | The rotation of the target. |
+| `scale` | `Vec3` | `(1, 1, 1)` | The scale of the target. A value that is not finite raises `The transform of a gizmo needs finite numbers.`, and a scale of 0 on an axis raises `The scale of the transform of a gizmo cannot be 0 on an axis.` |
+| `modes` | list of strings | `{'move', 'rotate', 'scale'}` | The modes that the gizmo offers. A list that leaves out the mode that shows moves to the first mode of the list. An empty list raises `A gizmo needs at least one of the modes "move", "rotate" and "scale".` |
+| `mode` | string | the first mode of `modes` | The mode whose handles show: `'move'`, `'rotate'` or `'scale'`. A mode that the gizmo does not offer raises `A gizmo shows only a mode that it offers.` |
+| `space` | string | `'world'` | Whether the axes run along the world, `'world'`, or turn with the target, `'local'`. Scaling always runs along the axes of the target. |
+| `moveAxes` | table | `{x = true, y = true, z = true}` | The axes that the move shows, whose arrows and the squares between them show while both of their axes do. |
+| `rotateAxes` | table | `{x = true, y = true, z = true}` | The axes whose rings the rotation shows. |
+| `scaleAxes` | table | `{x = true, y = true, z = true}` | The axes whose handles the scale shows. |
+| `viewMove` | boolean | `true` | Whether the dot at the center moves the target across the view. |
+| `viewRotate` | boolean | `true` | Whether the ring around the view turns the target around the line from the eye. |
+| `uniformScale` | boolean | `true` | Whether the cube at the center scales the target on every axis at once. |
+| `size` | number | `100` | The length of an arrow in units of the destination, which stays the same on the screen at any distance. |
+| `hitRadius` | number | `8` | How far from a handle the mouse reaches it, in units of the destination. |
+| `touchHitRadius` | number | `24` | How far from a handle a finger reaches it. The size, the reaches and `steerSpeed` must be finite numbers above 0, or they raise `The size, the reach of the handles and the speed of steering of a gizmo must be finite numbers above 0.` |
+| `snap` | table | `{move = 0, rotate = 0, scale = 0}` | The steps of the snapping: the meters of the grid of a move, the radians of a turn and the share of a scale, `0` for each kind that does not snap. A step below 0 raises `The steps of the snapping of a gizmo must be finite numbers of 0 or more.` |
+| `snapping` | boolean | `false` | Whether the handles snap. Either Control held, or the `snap` field of the input, turns it the other way. |
+| `steerSpeed` | number | `300` | The units of the destination each second that the keys and a stick held all the way move a handle. |
+| `dragging` | boolean | `false` | Whether a handle is held, by a press or by the keys and sticks. |
+| `steering` | boolean | `false` | Whether the keys and sticks drag the held handle. |
+| `held` | string or `nil` | `nil` | The name of the handle that is held, such as `'moveX'`. |
+| `hovered` | string or `nil` | `nil` | The name of the handle under the pointer. |
+| `focus` | string or `nil` | `nil` | The name of the handle that the keys and sticks picked, while it shows. |
+
+The handles of the gizmo are named `moveX`, `moveY`, `moveZ`, `moveYZ`, `moveZX`, `moveXY`, `moveView`, `rotateX`, `rotateY`, `rotateZ`, `rotateView`, `scaleX`, `scaleY`, `scaleZ` and `scaleUniform`. Every function that takes a pointer takes either the two numbers `x` and `y` of a point of the destination or a `Ray3D` of the world, such as the ray of a controller, followed by an optional table with `touch`, whether it is a finger, which reaches farther, and `destination`, the `Rect` that the camera draws over, the visible area of the screen by default. An unknown option raises `Unknown option "<key>".`. Two handles of one gizmo are `==`.
+
+### graphics3d.newGizmo(options)
+
+Returns a new [`Gizmo3D`](#gizmo3d) with the properties of the table `options`, which takes every writable property.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local world = graphics3d.newRenderWorld()
+local gizmo = graphics3d.newGizmo({world = world, modes = {'move', 'rotate'}, space = 'local', snap = {move = 0.25}, position = m.vec3(0, 1, 0)})
+```
+
+### gizmo:update(camera, dt, input, destination)
+
+Follows the input of a frame of `dt` seconds through the `Camera3D` over the `Rect` `destination`, the visible area of the screen by default, places the meshes of the gizmo in its world and returns whether a handle changed the target. Without `input`, it reads the devices: the mouse or the first finger while the UI does not hold the pointer, W, E and R for the modes, T for the other space, Q for the next handle, either Control to snap the other way and the arrows to steer, and on the first gamepad the left stick and the pad to steer, the north button for the next mode and the west button for the next handle. The table `input` replaces the devices:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `pointer` | `Vec2` or `nil` | `nil` | Where the pointer is on the destination. |
+| `ray` | `Ray3D` or `nil` | `nil` | The ray of a pointer of the world, such as a controller or a hand, which takes the place of `pointer`. |
+| `down` | boolean | `false` | Whether the pointer is down. |
+| `touch` | boolean | `false` | Whether the pointer is a finger. |
+| `steer` | `Vec2` | `(0, 0)` | The direction from -1 to 1 on each axis that the keys and sticks steer the picked handle along on the screen. |
+| `mode` | string or `nil` | `nil` | A mode that the person asks for. |
+| `nextMode` | boolean | `false` | Whether the person asks for the next mode. |
+| `toggleSpace` | boolean | `false` | Whether the person asks for the other space. |
+| `nextHandle` | boolean | `false` | Whether the person picks the next handle. |
+| `snap` | boolean | `false` | Whether the key that turns the snapping the other way is held. |
+
+```lua
+local changed = gizmo:update(camera, dt, {pointer = m.vec2(x, y), down = held, touch = true})
+```
+
+### gizmo:readInput(options)
+
+Returns the input table that `gizmo:update` reads from the devices, so the app changes a part of it before it hands it over. The table `options` takes `gamepad`, the gamepad that steers, counted from 1 and `1` by default. Another value raises `The option "gamepad" of a gizmo counts the gamepads from 1.`
+
+```lua
+local input = require('haylen.input')
+
+local frame = gizmo:readInput()
+frame.steer = m.vec2(input.vector('steerGizmo'))
+gizmo:update(camera, dt, frame)
+```
+
+### gizmo:draw(camera, destination)
+
+Lays the gizmo out through the `Camera3D` over the `Rect` `destination` and places its meshes, without input, such as after the app moved the target or the camera.
+
+```lua
+gizmo.position = crate.position
+gizmo:draw(camera)
+```
+
+### gizmo:hit(camera, x, y, options)
+
+Returns the name of the handle within reach of the pointer, the nearest when several are, or `nil`.
+
+```lua
+if gizmo:hit(camera, x, y) then
+    cursor = 'grab'
+end
+```
+
+### gizmo:hover(camera, x, y, options)
+
+Shows the handle under the pointer as hovered, or none when the pointer is left out.
+
+```lua
+gizmo:hover(camera, input.mousePosition())
+```
+
+### gizmo:press(camera, x, y, options)
+
+Starts a drag of the handle within reach of a press, and returns whether one was, so a press elsewhere goes to the app.
+
+```lua
+local taken = gizmo:press(camera, camera:ray(x, y), {touch = true})
+```
+
+### gizmo:drag(camera, x, y, options)
+
+Follows the drag of a press to the pointer, and returns whether the handle changed the target.
+
+```lua
+if gizmo:drag(camera, x, y) then
+    crate.position = gizmo.position
+end
+```
+
+### gizmo:release()
+
+Ends the drag of a press or of the keys and sticks.
+
+```lua
+gizmo:release()
+```
+
+### gizmo:focusNext(camera, step, destination)
+
+Picks the next handle that shows for the keys and sticks, or the one before it for a negative `step`, `1` by default.
+
+```lua
+gizmo:focusNext(camera, -1)
+```
+
+### gizmo:steer(camera, dx, dy, destination)
+
+Moves the picked handle by `dx` and `dy` units of the destination, as a pointer would from its middle, starting a drag the first time, and returns whether the handle changed the target. The drag ends with [`gizmo:release()`](#gizmorelease).
+
+```lua
+gizmo:steer(camera, 0, -12)
+```
+
+### gizmo:nextMode()
+
+Shows the handles of the next mode that the gizmo offers, after the last one around to the first.
+
+```lua
+gizmo:nextMode()
+```
+
+### gizmo:addPointHandle(options)
+
+Adds a [`GizmoPointHandle`](#gizmopointhandle) that drags a point of the world next to the handles of the gizmo, and returns it. The table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | none | The name of the handle, which no other handle of the gizmo takes. An empty name raises `A point handle of a gizmo needs a name.`, and a name that another handle takes raises `Another handle of the gizmo takes the name "<name>". Give each handle a name of its own.` |
+| `point` | `Vec3` | `(0, 0, 0)` | The point that the handle drags, in meters. |
+| `anchor` | `Vec3` or `nil` | `nil` | The point that a line runs from to the handle, such as the light whose range it drags. |
+| `constraint` | string | `'view'` | Where the point moves: `'view'` on the plane through it that faces the eye, `'axis'` along `direction` and `'plane'` on the plane through it whose normal is `direction`. |
+| `direction` | `Vec3` | `(0, 1, 0)` | The axis or the normal of the constraint. A direction of length 0 raises `The direction of a point handle of a gizmo cannot have a length of 0.` |
+| `color` | `Color` | the white of the handles of the view | The color of the dot and the line. |
+| `modes` | list of strings | every mode | The modes of the gizmo that the handle shows in. |
+| `radius` | number | `7` | The radius of the dot in units of the destination. A value that is not a finite number above 0 raises `The radius of a point handle of a gizmo must be a finite number above 0.` |
+
+```lua
+local range = gizmo:addPointHandle({name = 'lightRange', point = m.vec3(0, 0, 4), anchor = m.vec3(0, 0, 0), constraint = 'axis', direction = m.vec3(0, 0, 1)})
+```
+
+### gizmo:removeHandle(handle)
+
+Removes a handle that [`gizmo:addPointHandle`](#gizmoaddpointhandleoptions) added, ending its drag, and returns whether the gizmo had it.
+
+```lua
+gizmo:removeHandle(range)
+```
+
+## GizmoPointHandle
+
+A handle that drags a point of the world, made by [`gizmo:addPointHandle`](#gizmoaddpointhandleoptions). The gizmo lays it out, reaches it and draws it like its own handles. Its properties read, and `point` and `anchor` also write, such as when what the app edits moves:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name of the handle. |
+| `point` | `Vec3` | The point, which a drag changes. A point that is not finite raises `The point of a point handle of a gizmo must be finite numbers.` |
+| `anchor` | `Vec3` or `nil` | The point that its line runs from, or `nil` for no line. An anchor that is not finite raises `The anchor of a point handle of a gizmo must be finite numbers.` |
+
+## ViewGizmo3D
+
+The view gizmo in a corner of the view of a camera, which shows the axes of the world as the camera sees them: a ball on a short line for each axis in the colors of the transform gizmo, and a smaller, darker ball for each negative axis. A tap on a ball names its axis, which [`control:lookFrom`](#controllookfromdirection) turns an orbit to, as the [gizmos guide](../3d/gizmos.md#the-view-gizmo) explains. Its properties read and write it:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `corner` | string | `'topRight'` | The corner of the view: `'topLeft'`, `'topRight'`, `'bottomLeft'` or `'bottomRight'`. |
+| `size` | number | `96` | The side of the square of the gizmo in units of the destination. A value that is not a finite number above 0 raises `The size of a view gizmo must be a finite number above 0.` |
+| `margin` | number | `12` | The gap between the square and the edges of the view. |
+| `touchReach` | number | `10` | How far around a ball a finger reaches it. A margin or a reach below 0 raises `The margin and the reach of a finger of a view gizmo must be finite numbers of 0 or more.` |
+
+An unknown option raises `Unknown option "<key>".`
+
+### graphics3d.newViewGizmo(options)
+
+Returns a new [`ViewGizmo3D`](#viewgizmo3d) with the properties of the table `options`.
+
+```lua
+local axes = graphics3d.newViewGizmo({corner = 'bottomLeft', size = 120})
+```
+
+### axes:render(camera, destination)
+
+Draws the gizmo over the corner of the view of the `Camera3D` over the `Rect` `destination`, the visible area of the screen by default, after the app rendered the view of the camera.
+
+```lua
+graphics3d.render(world, camera)
+axes:render(camera)
+```
+
+### axes:axes(camera, destination)
+
+Returns the balls as the view shows them, from the farthest to the nearest, each a table of its `direction` as a `Vec3`, its point `x` and `y` in the destination, its `depth` toward the eye from -1 to 1, its `radius` in units of the destination, its `color`, its `label`, such as `'x'` or `'-x'`, and whether it is `positive`, so the app writes the names of the axes with its own text.
+
+```lua
+for _, axis in ipairs(axes:axes(camera)) do
+    if axis.positive then
+        print(axis.label, axis.x, axis.y)
+    end
+end
+```
+
+### axes:pick(camera, x, y, options)
+
+Returns the direction of the axis whose ball lies under the point `x` and `y`, the nearest ball when several do, or `nil`. The table `options` takes `touch`, for the wider reach of a finger, and `destination`.
+
+```lua
+local side = axes:pick(camera, x, y, {touch = true})
+if side then
+    orbit:lookFrom(side)
+end
 ```
 
 ## Effects
