@@ -5,6 +5,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -272,6 +273,28 @@ TEST_F(RenderWorld3DTest, RaycastFindsTheNearestInstanceThatItsOptionsReach) {
     EXPECT_EQ(hidden->instance, near);
 }
 
+// A ray meets the copies of a batch in the space of their instance and tells which copy it met, and an empty batch meets nothing.
+TEST_F(RenderWorld3DTest, RaycastMeetsEachCopyOfABatch) {
+    MeshData3D data;
+    data.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    data.indices = {0, 1, 2};
+    const Mesh3D pickable = Mesh3D::create(device, data, {.pickable = true});
+    const MeshInstance3D batch = world.add({.mesh = pickable, .materials = {material}, .transform = math::Mat4::compose({3.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    const std::vector<math::Mat4> copies{math::Mat4::compose({-3.0F, 0.0F, -5.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), math::Mat4::compose({-3.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), math::Mat4::compose({2.0F, 0.0F, -1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+    world.setBatch(batch, copies);
+    const math::Ray3D ray{{0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}};
+
+    const std::optional<RenderWorld3D::Hit> hit = world.raycast(ray, {});
+    ASSERT_TRUE(hit.has_value());
+    EXPECT_EQ(hit->instance, batch);
+    EXPECT_EQ(hit->copy, 1U);
+    EXPECT_NEAR(hit->point.z, -2.0F, 1e-5F);
+    EXPECT_NEAR(hit->distance, 3.0F, 1e-5F);
+
+    world.setBatch(batch, std::span<const math::Mat4>{});
+    EXPECT_FALSE(world.raycast(ray, {}).has_value());
+}
+
 TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) {
     const MeshInstance3D instance = addAt(0.0F);
 
@@ -281,6 +304,63 @@ TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) 
     EXPECT_THROW(world.setLodBias(instance, 0.0F), std::invalid_argument);
     world.setLodBias(instance, 2.0F);
     EXPECT_FLOAT_EQ(world.getLodBias(instance), 2.0F);
+}
+
+// The bounds of a batched instance hold every copy, placed in the space of the instance, and each change of the copies grows the revision of the batch.
+TEST_F(RenderWorld3DTest, BoundsEveryCopyOfABatchAndCountsItsChanges) {
+    const MeshInstance3D instance = addAt(10.0F);
+    const std::vector<math::Mat4> copies{placedAt(-5.0F), placedAt(5.0F)};
+    world.setBatch(instance, copies);
+    ASSERT_TRUE(world.isBatched(instance));
+
+    const math::Sphere& bounds = world.getBounds(instance);
+    EXPECT_NEAR(bounds.center.x, 10.0F, 1e-4F);
+    EXPECT_GE(bounds.radius, 6.0F);
+    const std::uint32_t revision = world.getBatch(instance).revision;
+
+    const std::vector<float> floats(16 * 3, 0.0F);
+    std::vector<float> placed = floats;
+    for (std::size_t copy = 0; copy < 3; ++copy) {
+        placed[copy * 16] = 1.0F;
+        placed[copy * 16 + 5] = 1.0F;
+        placed[copy * 16 + 10] = 1.0F;
+        placed[copy * 16 + 15] = 1.0F;
+    }
+
+    world.setBatch(instance, std::span<const float>(placed));
+    EXPECT_EQ(world.getBatch(instance).transforms.size(), 3U);
+    EXPECT_GT(world.getBatch(instance).revision, revision);
+
+    world.clearBatch(instance);
+    EXPECT_FALSE(world.isBatched(instance));
+    EXPECT_NEAR(world.getBounds(instance).center.x, 10.0F, 1e-4F);
+}
+
+TEST_F(RenderWorld3DTest, RefusesABatchWhoseTintsOrNumbersDoNotFit) {
+    const MeshInstance3D instance = addAt(0.0F);
+    const std::vector<math::Mat4> copies{placedAt(0.0F), placedAt(1.0F)};
+    const std::vector<math::Color> tints{kRed};
+    EXPECT_THROW(world.setBatch(instance, copies, tints), std::invalid_argument);
+
+    const std::vector<float> partial(20, 0.0F);
+    EXPECT_THROW(world.setBatch(instance, std::span<const float>(partial)), std::invalid_argument);
+
+    std::vector<float> broken(16, 0.0F);
+    broken[3] = std::numeric_limits<float>::infinity();
+    EXPECT_THROW(world.setBatch(instance, std::span<const float>(broken)), std::invalid_argument);
+}
+
+// The time of the world moves by the time of each frame times its scale, and a scale of 0 holds it still.
+TEST_F(RenderWorld3DTest, MovesItsTimeByItsScale) {
+    world.setTime(10.0);
+    world.setTimeScale(0.5F);
+    world.advanceTime(2.0);
+    EXPECT_DOUBLE_EQ(world.getTime(), 11.0);
+    world.setTimeScale(0.0F);
+    world.advanceTime(2.0);
+    EXPECT_DOUBLE_EQ(world.getTime(), 11.0);
+    EXPECT_THROW(world.setTimeScale(-1.0F), std::invalid_argument);
+    EXPECT_THROW(world.setTime(std::numeric_limits<double>::quiet_NaN()), std::invalid_argument);
 }
 
 } // namespace haylen::graphics3d

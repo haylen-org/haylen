@@ -7,13 +7,14 @@
 #include <string_view>
 
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/lua/Promise.hpp"
 
 struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, draws worlds through cameras with `render`, captures them into images with `capture` and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render`, captures them into images with `capture` and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -22,6 +23,8 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 1> kViewFields{"order"};
     static constexpr std::array<std::string_view, 1> kConnectionFields{"owner"};
     static constexpr std::array<std::string_view, 4> kCaptureFields{"width", "height", "tileSize", "owner"};
+    static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};
+    static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
 
     static int open(lua_State* L);
 
@@ -48,6 +51,20 @@ class Graphics3DBinding final {
     [[nodiscard]] static int pushOwner(lua_State* L, int index);
     [[nodiscard]] static haylen::core::Lifetime getLifetime(lua_State* L, int owner);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
+
+    // Returns the surface shader of the engine of the name with `getShader(name)`, `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes as its `shader`.
+    static int getShader(lua_State* L);
+
+    // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
+    static int setWaves(lua_State* L);
+
+    // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders})`, whose benders are up to 4 tables `{center, radius}`.
+    static int setWind(lua_State* L);
+    [[nodiscard]] static haylen::graphics3d::Wind3D readWind(lua_State* L, int index);
+    static void readBenders(lua_State* L, haylen::graphics3d::Wind3D& wind);
+
+    // Makes the quad of the impostor surface shader with `newImpostorMesh()`.
+    static int newImpostorMesh(lua_State* L);
 
     // Returns the tier of the 3D renderer on this device with `tier()`, `'modern'` or `'portable'`.
     static int features(lua_State* L);

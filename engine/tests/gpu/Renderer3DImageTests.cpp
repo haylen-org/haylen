@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,7 @@
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Impostor3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
@@ -36,7 +38,14 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
+#include "haylen/3d/graphics/WaterWaves3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/3d/particles/Emitter3D.hpp"
+#include "haylen/3d/particles/Trail3D.hpp"
+#include "haylen/3d/terrain/Terrain3D.hpp"
+#include "haylen/3d/terrain/TerrainLod3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -49,6 +58,7 @@
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/ColorSpace.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
@@ -1733,6 +1743,33 @@ TEST_P(GpuRenderer3DTest, TurnsTheAlphaOfTheCutEdgeOfAMaskedSurfaceIntoTheShareO
     EXPECT_NEAR(readLight(image, 4, kSize / 2), kDim, 0.01F);
 }
 
+// Three quads of one mesh and one material, each with a tint of its own, draw as one instanced draw that keeps the place and the tint of each quad, a meter wide and a meter and a half apart, and a quad that takes another tint or moves shows it in the next frame.
+TEST_P(GpuRenderer3DTest, DrawsTheInstancesOfOneMeshAndMaterialInOneDrawWithThePlaceAndTintOfEach) {
+    const graphics3d::Material3D paint = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit});
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const std::array<math::Color, 3> tints{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU)};
+    std::vector<graphics3d::MeshInstance3D> quads;
+    for (std::size_t index = 0; index < tints.size(); ++index) {
+        const float x = (static_cast<float>(index) - 1.0F) * 1.5F;
+        quads.push_back(world->add({.mesh = wall, .materials = {paint}, .transform = math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F}), .tint = tints[index]}));
+    }
+
+    // The quads lie 1.5 meters apart under a view of 60 degrees from 4 meters, about 21 pixels apart, and each one covers about 7 pixels around its middle.
+    const graphics::Image image = readScene();
+    expectColor(image, 11, kSize / 2, tints[0]);
+    expectColor(image, kSize / 2, kSize / 2, tints[1]);
+    expectColor(image, 53, kSize / 2, tints[2]);
+    expectColor(image, 22, kSize / 2, math::Color::black());
+
+    world->setTint(quads[0], math::Color::white());
+    world->setTransform(quads[2], math::Mat4::compose({1.5F, 1.5F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F}));
+    const graphics::Image changed = readScene();
+    expectColor(changed, 11, kSize / 2, math::Color::white());
+    expectColor(changed, kSize / 2, kSize / 2, tints[1]);
+    expectColor(changed, 53, kSize / 2, math::Color::black());
+    expectColor(changed, 53, 11, tints[2]);
+}
+
 // Three blended quads of one material that lie at the same distance, each with a tint of its own, draw in the order of their instances, the last on top, and keep that order when an instance added before them leaves and the world moves another into its place.
 TEST_P(GpuRenderer3DTest, KeepsTheOrderOfBlendedSurfacesAtTheSameDistanceWhileInstancesComeAndGo) {
     const graphics3d::Material3D glass = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
@@ -2285,6 +2322,358 @@ TEST_P(GpuRenderer3DTest, LightsAFloorUnderARectangleLightAsItsReflectionGathers
         const float expected = gather(eye, roughness, metallic, center, facing, luminance);
         EXPECT_NEAR(seen, expected, expected * 0.08F) << "with a roughness of " << roughness;
     }
+}
+
+// The chunks of three levels and more that a terrain of hills picks around a viewer at its corner meet without cracks, so the clear color behind the terrain shows through no pixel of a view from above.
+TEST_P(GpuRenderer3DTest, DrawsTheChunksOfATerrainOfMixedLevelsWithoutCracks) {
+    constexpr int kResolution = 65;
+    terrain3d::Terrain3D hills({.resolution = kResolution, .size = 16.0F, .height = 4.0F, .position = {-8.0F, 0.0F, -8.0F}, .chunkCells = 4});
+    std::vector<float> heights;
+    heights.reserve(static_cast<std::size_t>(kResolution * kResolution));
+    for (int row = 0; row < kResolution; ++row) {
+        for (int column = 0; column < kResolution; ++column) {
+            heights.push_back(2.0F + std::sin(static_cast<float>(column) * 0.37F) * std::cos(static_cast<float>(row) * 0.29F) * 1.5F);
+        }
+    }
+
+    hills.setHeights(heights);
+    const std::array tiles{terrain3d::TerrainLod3D::Tile{.terrain = &hills}};
+    terrain3d::TerrainLod3D lod;
+    const std::span<const terrain3d::TerrainLod3D::Chunk> chunks = lod.select(tiles, {-8.0F, 3.0F, -8.0F}, {});
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    std::set<int> levels;
+    int stitched = 0;
+    for (const terrain3d::TerrainLod3D::Chunk& chunk : chunks) {
+        levels.insert(chunk.level);
+        stitched += chunk.stitches != 0 ? 1 : 0;
+        const graphics3d::Mesh3D mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), terrain3d::TerrainLod3D::buildMesh(tiles, chunk));
+        const math::Mat4 place = math::Mat4::compose(terrain3d::TerrainLod3D::getOrigin(hills, chunk), math::Quat::identity(), {1.0F, 1.0F, 1.0F});
+        static_cast<void>(world->add({.mesh = mesh, .materials = {white}, .transform = place}));
+    }
+
+    EXPECT_GE(levels.size(), 3U);
+    EXPECT_GT(stitched, 0);
+    camera.clearColor = {1.0F, 0.0F, 0.0F, 1.0F};
+    camera.projection = graphics3d::Camera3D::Projection::Orthographic;
+    camera.orthographicSize = 15.0F;
+    camera.position = {0.0F, 20.0F, 0.0F};
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F);
+    camera.farPlane = 50.0F;
+    const graphics::Image image = readScene();
+
+    int cracks = 0;
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            cracks += image.getPixel(x, y).g < 0.5F ? 1 : 0;
+        }
+    }
+
+    EXPECT_EQ(cracks, 0);
+}
+
+// The copies of a batch draw at the places of their matrices, each in the tint of its copy times the color of its material, and nothing draws between them.
+TEST_P(GpuRenderer3DTest, DrawsEveryCopyOfABatchAtItsPlaceInItsTint) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    const graphics3d::MeshInstance3D squares = world->add({.mesh = wall, .materials = {white}});
+    const std::array copies{math::Mat4::compose({-1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F}), math::Mat4::compose({1.0F, 0.0F, 0.0F}, math::Quat::identity(), {0.05F, 0.05F, 1.0F})};
+    const std::array tints{math::Color{1.0F, 0.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}};
+    world->setBatch(squares, copies, tints);
+    const graphics::Image image = readScene();
+
+    expectColor(image, 18, kSize / 2, {1.0F, 0.0F, 0.0F, 1.0F});
+    expectColor(image, 45, kSize / 2, {0.0F, 0.0F, 1.0F, 1.0F});
+    expectColor(image, kSize / 2, kSize / 2, math::Color::black());
+}
+
+// A hundred thousand copies in two batches tile a region of the view without a gap, in a handful of draw calls instead of one for each copy.
+TEST_P(GpuRenderer3DTest, DrawsAHundredThousandCopiesInTwoBatchesWithoutADrawForEach) {
+    constexpr int kColumns = 400;
+    constexpr int kCopies = 50000;
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D white = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::white()});
+    for (int batch = 0; batch < 2; ++batch) {
+        std::vector<math::Mat4> copies;
+        copies.reserve(kCopies);
+        for (int index = 0; index < kCopies; ++index) {
+            const int cell = batch * kCopies + index;
+            const math::Vec3 place{static_cast<float>(cell % kColumns) * 0.01F - 2.0F, static_cast<float>(cell / kColumns) * 0.01F - 1.25F, 0.0F};
+            copies.push_back(math::Mat4::compose(place, math::Quat::identity(), {0.0006F, 0.0006F, 1.0F}));
+        }
+
+        const graphics3d::MeshInstance3D squares = world->add({.mesh = wall, .materials = {white}});
+        world->setBatch(squares, copies);
+    }
+
+    const graphics::Image image = readScene();
+
+    int gaps = 0;
+    for (int y = 18; y <= 46; ++y) {
+        for (int x = 8; x <= 56; ++x) {
+            gaps += readLight(image, x, y) < 0.9F ? 1 : 0;
+        }
+    }
+
+    EXPECT_EQ(gaps, 0);
+    EXPECT_LE(fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().drawCalls, 8U);
+}
+
+// A particle of the surface shader of the engine faces the camera at the place of its copy, and its additive share adds its light to the wall behind it, while a particle without it covers the wall.
+TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToTheWallBehindIt) {
+    addAt(makeWall(false), -1.0F, {0.0F, 1.0F, 0.0F, 1.0F});
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("particle");
+    graphics3d::Material3D glow = graphics3d::Material3D::create(options);
+    const std::array color{0.5F, 0.0F, 0.0F, 1.0F};
+    glow.set("particle_color", color);
+    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), particles3d::Emitter3D::makeQuad());
+    const graphics3d::MeshInstance3D spark = world->add({.mesh = quad, .materials = {glow}});
+    const std::array copies{math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})};
+    world->setBatch(spark, copies);
+
+    for (const auto& [additive, green] : {std::pair{1.0F, 1.0F}, std::pair{0.0F, 0.0F}}) {
+        const std::array settings{additive, 0.0F, 0.0F, 0.0F};
+        glow.set("particle_settings", settings);
+        const math::Color seen = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+        EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with an additive share of " << additive;
+        EXPECT_NEAR(seen.g, green, kLightTolerance) << "with an additive share of " << additive;
+    }
+}
+
+// A surface shader of the app draws with the value of its uniform times its texture, and a texture taken away leaves a white texel in its place.
+TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture) {
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getPushedSurfaceShader());
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    const std::array tint{1.0F, 0.5F, 0.0F, 1.0F};
+    material.set("test_tint", tint);
+    material.setTexture("test_texture", makeFlat({0.5F, 1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {material}}));
+
+    const math::Color textured = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(textured.r, 0.5F, kLightTolerance);
+    EXPECT_NEAR(textured.g, 0.5F, kLightTolerance);
+    EXPECT_NEAR(textured.b, 0.0F, kLightTolerance);
+
+    material.setTexture("test_texture", {});
+    const math::Color plain = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(plain.r, 1.0F, kLightTolerance);
+    EXPECT_NEAR(plain.g, 0.5F, kLightTolerance);
+}
+
+// A masked surface shader that moves its vertices casts the shadow of the part its texture keeps where its vertex hook moved it, so the floor stays lit under the part it cuts and under the place it moved from.
+TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
+
+    // A square of 2 meters facing up whose texture keeps its half of the smaller x and cuts the other half.
+    graphics3d::MeshData3D squareData;
+    squareData.positions = {{-1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, 1.0F}, {1.0F, 0.0F, -1.0F}, {-1.0F, 0.0F, -1.0F}};
+    squareData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    squareData.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    squareData.indices = {0, 1, 2, 0, 2, 3};
+    graphics::Image halves(2, 1, math::Color::white());
+    halves.setPixel(1, 0, math::Color::transparent());
+    graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Mask, .doubleSided = true};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getPushedSurfaceShader());
+    graphics3d::Material3D cut = graphics3d::Material3D::create(options);
+    const std::array tint{0.5F, 0.5F, 0.5F, 1.0F};
+    const std::array push{1.0F, 0.0F, 0.0F, 0.0F};
+    cut.set("test_tint", tint);
+    cut.set("test_push", push);
+    cut.setTexture("test_texture", fixture->engine().getGraphics().createTexture(halves, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false}));
+    const graphics3d::Mesh3D square = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), squareData);
+    static_cast<void>(world->add({.mesh = square, .materials = {cut}, .transform = math::Mat4::compose({-3.5F, 2.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const graphics::Image image = readScene();
+
+    // The sun moves a shadow 2 meters along x from a height of 2 meters, so the kept half from -3.5 to -2.5 shades the floor from -1.5 to -0.5.
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    // clang-format off
+    const auto lightAt = [&](float x) {
+        const math::Vec3 pixel = camera.project({x, 0.0F, 0.0F}, destination);
+        return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+    };
+    // clang-format on
+    EXPECT_LT(lightAt(-1.0F), 0.01F);
+    EXPECT_GT(lightAt(0.0F), 0.1F) << "The half that the texture cuts casts a shadow.";
+    EXPECT_GT(lightAt(-2.0F), 0.1F) << "The square casts its shadow from where its vertex hook moved it from.";
+}
+
+// A blade of the foliage surface of the engine bends along its wind by its height, so its tip leaves its place and its root stays.
+TEST_P(GpuRenderer3DTest, BendsTheTipOfABladeOfFoliageAlongItsWind) {
+    graphics3d::MeshData3D bladeData;
+    bladeData.positions = {{-0.5F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}, {0.5F, 1.0F, 0.0F}, {-0.5F, 1.0F, 0.0F}};
+    bladeData.indices = {0, 1, 2, 0, 2, 3};
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .doubleSided = true};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("foliage");
+    graphics3d::Material3D grass = graphics3d::Material3D::create(options);
+    const std::array white{1.0F, 1.0F, 1.0F, 1.0F};
+    grass.set("foliage_color", white);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), bladeData), .materials = {grass}}));
+    camera.position = {0.0F, 0.5F, 4.0F};
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 besideTip = camera.project({-0.7F, 0.95F, 0.0F}, destination);
+    const math::Vec3 besideRoot = camera.project({-0.7F, 0.05F, 0.0F}, destination);
+
+    for (const auto& [strength, bent] : {std::pair{0.0F, false}, std::pair{1.0F, true}}) {
+        graphics3d::Wind3D wind;
+        wind.direction = {-1.0F, 0.0F, 0.0F};
+        wind.strength = strength;
+        wind.flutter = 0.0F;
+        wind.writeTo(grass);
+        const graphics::Image image = readScene();
+        EXPECT_EQ(readLight(image, static_cast<int>(besideTip.x), static_cast<int>(besideTip.y)) > 0.5F, bent) << "with a strength of " << strength;
+        EXPECT_LT(readLight(image, static_cast<int>(besideRoot.x), static_cast<int>(besideRoot.y)), 0.01F) << "with a strength of " << strength;
+    }
+}
+
+// An impostor of the engine turns toward the camera and shows the frame of its atlas taken from the side the camera looks from: the first frame from the positive z axis of the model and the opposite frame from behind it.
+TEST_P(GpuRenderer3DTest, ShowsTheFrameOfAnImpostorThatFacesTheCamera) {
+    graphics::Image frames(4, 1, math::Color::white());
+    frames.setPixel(0, 0, {1.0F, 0.0F, 0.0F, 1.0F});
+    frames.setPixel(1, 0, {0.0F, 1.0F, 0.0F, 1.0F});
+    frames.setPixel(2, 0, {0.0F, 0.0F, 1.0F, 1.0F});
+    frames.setPixel(3, 0, {1.0F, 1.0F, 0.0F, 1.0F});
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("impostor");
+    graphics3d::Material3D tree = graphics3d::Material3D::create(options);
+    const std::array white{1.0F, 1.0F, 1.0F, 1.0F};
+    const std::array count{4.0F, 0.0F, 0.0F, 0.0F};
+    tree.set("impostor_color", white);
+    tree.set("impostor_frames", count);
+    tree.setTexture("impostor_atlas", fixture->engine().getGraphics().createTexture(frames, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false}));
+    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Impostor3D::makeQuad());
+    static_cast<void>(world->add({.mesh = quad, .materials = {tree}, .transform = math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})}));
+
+    for (const auto& [z, expected] : {std::pair{4.0F, math::Color{1.0F, 0.0F, 0.0F, 1.0F}}, std::pair{-4.0F, math::Color{0.0F, 0.0F, 1.0F, 1.0F}}}) {
+        camera.position = {0.0F, 1.0F, z};
+        camera.lookAt({0.0F, 1.0F, 0.0F});
+        expectColor(readScene(), kSize / 2, kSize / 2, expected);
+    }
+}
+
+// A trail of the trail surface of the engine draws a strip of its width through the points its head dropped, turned toward the camera.
+TEST_P(GpuRenderer3DTest, DrawsATrailThroughThePointsItsHeadDropped) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    particles3d::Trail3D trail(graphics, {.lifetime = 10.0F, .startWidth = 0.4F, .endWidth = 0.4F, .endColor = math::Color::white()});
+    for (int step = 0; step <= 20; ++step) {
+        trail.update(0.01F, {-1.5F + static_cast<float>(step) * 0.15F, 0.0F, 0.0F});
+    }
+
+    trail.upload(graphics);
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("trail");
+    graphics3d::Material3D streak = graphics3d::Material3D::create(options);
+    const std::array white{1.0F, 1.0F, 1.0F, 1.0F};
+    const std::array settings{0.0F, 0.0F, 1.0F, 0.0F};
+    streak.set("trail_color", white);
+    streak.set("trail_settings", settings);
+    static_cast<void>(world->add({.mesh = trail.getMesh(), .materials = {streak}}));
+    const graphics::Image image = readScene();
+
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const float x : {-1.0F, 0.0F, 1.0F}) {
+        const math::Vec3 on = camera.project({x, 0.0F, 0.0F}, destination);
+        const math::Vec3 above = camera.project({x, 0.5F, 0.0F}, destination);
+        EXPECT_GT(readLight(image, static_cast<int>(on.x), static_cast<int>(on.y)), 0.9F) << "at " << x;
+        EXPECT_LT(readLight(image, static_cast<int>(above.x), static_cast<int>(above.y)), 0.01F) << "at " << x;
+    }
+}
+
+// The water surface of the engine covers the whole view with the light of its waves from above and from below its surface, without holes between its waves or pixels that lose their light.
+TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
+    constexpr int kCells = 64;
+    constexpr float kSide = 40.0F;
+    graphics3d::MeshData3D gridData;
+    for (int row = 0; row <= kCells; ++row) {
+        for (int column = 0; column <= kCells; ++column) {
+            gridData.positions.push_back({static_cast<float>(column) * kSide / kCells - kSide / 2.0F, 0.0F, static_cast<float>(row) * kSide / kCells - kSide / 2.0F});
+            gridData.normals.push_back({0.0F, 1.0F, 0.0F});
+        }
+    }
+
+    for (std::uint32_t row = 0; row < kCells; ++row) {
+        for (std::uint32_t column = 0; column < kCells; ++column) {
+            const std::uint32_t corner = row * (kCells + 1) + column;
+            const std::uint32_t below = corner + kCells + 1;
+            gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
+        }
+    }
+
+    graphics3d::Material3D::Options options{.doubleSided = true};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
+    const std::array foam{0.9F, 0.95F, 1.0F, 0.6F};
+    const std::array waterSurface{0.1F, 0.1F, 2.0F, 0.5F};
+    sea.set("water_color", color);
+    sea.set("water_foam", foam);
+    sea.set("water_surface", waterSurface);
+    const math::GerstnerWaves3D waves({{.direction = {1.0F, 0.3F}, .wavelength = 6.0F, .amplitude = 0.3F}, {.direction = {-0.4F, 1.0F}, .wavelength = 3.0F, .amplitude = 0.1F}});
+    graphics3d::WaterWaves3D::write(sea, waves, 1.0F);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
+    camera.clearColor = {1.0F, 0.0F, 0.0F, 1.0F};
+
+    for (const auto& [eye, side] : {std::pair{math::Vec3{0.0F, 8.0F, 2.0F}, "above"}, std::pair{math::Vec3{0.0F, -3.0F, 1.0F}, "below"}}) {
+        camera.position = eye;
+        camera.lookAt({});
+        const graphics::Image image = readScene();
+        int holes = 0;
+        float darkest = 1.0F;
+        float brightest = 0.0F;
+        for (int y = 0; y < kSize; ++y) {
+            for (int x = 0; x < kSize; ++x) {
+                const math::Color pixel = image.getPixel(x, y);
+                holes += pixel.r > 0.5F && pixel.g < 0.1F ? 1 : 0;
+                darkest = std::min(darkest, pixel.g);
+                brightest = std::max(brightest, pixel.g);
+            }
+        }
+
+        EXPECT_EQ(holes, 0) << "from " << side;
+        EXPECT_GT(darkest, 0.01F) << "from " << side;
+        EXPECT_GT(brightest - darkest, 0.01F) << "The waves shade the water from " << side << ".";
+    }
+}
+
+// A surface shader that gives a share of transmission keeps the light it scatters in full when its material draws it outside the transmissive pass, since no other pass draws the light behind it.
+TEST_P(GpuRenderer3DTest, KeepsTheScatteredLightOfASurfaceOutsideTheTransmissivePass) {
+    graphics3d::MeshData3D squareData;
+    squareData.positions = {{-2.0F, 0.0F, -2.0F}, {2.0F, 0.0F, -2.0F}, {-2.0F, 0.0F, 2.0F}, {2.0F, 0.0F, 2.0F}};
+    squareData.normals = {{0.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, 1.0F, 0.0F}};
+    squareData.indices = {0, 2, 1, 1, 2, 3};
+    graphics3d::Material3D::Options options;
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    const std::array color{0.3F, 0.5F, 0.6F, 1.0F};
+    const std::array foam{1.0F, 1.0F, 1.0F, 10.0F};
+    const std::array waterSurface{0.5F, 0.0F, 1.0F, 0.0F};
+    sea.set("water_color", color);
+    sea.set("water_foam", foam);
+    sea.set("water_surface", waterSurface);
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 0.0F);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), squareData), .materials = {sea}}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.0F, -1.0F, 0.0F}}));
+    camera.position = {0.0F, 3.0F, 0.01F};
+    camera.lookAt({});
+
+    const std::array opaque{0.0F, 1.0F, 1.0F, 0.0F};
+    sea.set("water_transmission", opaque);
+    const float scattered = readLight(readScene(), kSize / 2, kSize / 2);
+    const std::array clear{0.85F, 1.0F, 1.0F, 0.0F};
+    sea.set("water_transmission", clear);
+    const float kept = readLight(readScene(), kSize / 2, kSize / 2);
+
+    EXPECT_GT(scattered, 0.2F);
+    EXPECT_NEAR(kept, scattered, 0.01F);
 }
 
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer3DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);

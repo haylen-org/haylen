@@ -263,6 +263,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/FollowControl3D.cpp
   src/3d/graphics/Fxaa3D.cpp
   src/3d/graphics/Lens3D.cpp
+  src/3d/graphics/Impostor3D.cpp
   src/3d/graphics/LensFlares3D.cpp
   src/3d/graphics/LightClusters3D.cpp
   src/3d/graphics/LightShafts3D.cpp
@@ -289,6 +290,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/TemporalAntialiasing3D.cpp
   src/3d/graphics/TilePlace3D.cpp
   src/3d/graphics/ViewLight3D.cpp
+  src/3d/graphics/WaterWaves3D.cpp
+  src/3d/graphics/Wind3D.cpp
   src/3d/navigation/AreaFilter.cpp
   src/3d/navigation/BuildSettings.cpp
   src/3d/navigation/Crowd.cpp
@@ -315,6 +318,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/nodes/ComponentType3D.cpp
   src/3d/nodes/Node3D.cpp
   src/3d/nodes/NodeTree3D.cpp
+  src/3d/particles/Emitter3D.cpp
+  src/3d/particles/Trail3D.cpp
   src/3d/physics/Backend.cpp
   src/3d/physics/BackendRegistry.cpp
   src/3d/physics/Boat3D.cpp
@@ -396,6 +401,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/spatial/KdTree.cpp
   src/3d/spatial/MeshBvh.cpp
   src/3d/spatial/Octree.cpp
+  src/3d/terrain/Terrain3D.cpp
+  src/3d/terrain/TerrainLod3D.cpp
+  src/3d/terrain/TerrainScatter3D.cpp
+  src/3d/terrain/TerrainSurface3D.cpp
+  src/3d/terrain/TerrainTiles3D.cpp
   src/ai/BehaviorTree.cpp
   src/ai/InfluenceMap.cpp
   src/ai/Perception.cpp
@@ -1038,9 +1048,10 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/light.glsl" SYMBOL get
 
 # The shader packages of 3D are files that the SDK installs, of which every app carries the variants that the features of 3D it declares need.
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mesh3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/reveal3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/weighted3d.glsl")
-haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shadow3d.glsl")
+foreach(surface terrain3d water3d foliage3d impostor3d particle3d trail3d)
+  haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/${surface}.glsl")
+endforeach()
 foreach(curve agx aces reinhard cineon neutral none)
   haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/tone/${curve}.glsl" FILE "tone3d-${curve}")
 endforeach()
@@ -1420,6 +1431,12 @@ if(HAYLEN_BUILD_BENCHMARKS AND HAYLEN_DESKTOP)
   target_link_libraries(haylen-animation3d-benchmark PRIVATE haylen::engine)
   set_target_properties(haylen-animation3d-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
   haylen_enable_warnings(haylen-animation3d-benchmark)
+
+  # The terrain benchmark times the chunks of a large terrain, the meshes of its chunks, brushes, queries, rays and scattering on the CPU.
+  add_executable(haylen-terrain-benchmark bench/TerrainBenchmark.cpp)
+  target_link_libraries(haylen-terrain-benchmark PRIVATE haylen::engine)
+  set_target_properties(haylen-terrain-benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(haylen-terrain-benchmark)
 
   # The text benchmark times documents, undo history, highlighting, search and the line heights of views on the CPU.
   add_executable(haylen-text-benchmark bench/TextBenchmark.cpp)

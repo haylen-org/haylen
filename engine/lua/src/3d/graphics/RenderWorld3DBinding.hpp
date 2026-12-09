@@ -44,6 +44,9 @@ class RenderWorld3DBinding final {
     // Creates an empty world with `newRenderWorld()`.
     static int create(lua_State* L);
 
+    // The world of the instance at the index, which stays on the stack while the reference is in use.
+    [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
+
   private:
     static constexpr std::array<std::string_view, 10> kInstanceFields{"mesh", "materials", "transform", "tint", "layers", "castsShadows", "visible", "minDistance", "maxDistance", "lodBias"};
     static constexpr std::array<std::string_view, 2> kRaycastFields{"layers", "hidden"};
@@ -54,9 +57,6 @@ class RenderWorld3DBinding final {
 
     // The handle of the instance, the light or the occluder at `index`, which raises an error when it belongs to another world than the one at `world`.
     template <typename Handle> [[nodiscard]] static Handle checkOwn(lua_State* L, int world, int index);
-
-    // The world of the instance at the index, which stays on the stack while the reference is in use.
-    [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
 
     // Reads the list of materials of the option or the property named `field` at the index.
     [[nodiscard]] static std::vector<haylen::graphics3d::Material3D> readMaterials(lua_State* L, int index, const char* field);
@@ -73,7 +73,17 @@ class RenderWorld3DBinding final {
     static int setMaxDistance(lua_State* L);
     template <typename Handle, auto Contains> static int contains(lua_State* L);
     static int setTransforms(lua_State* L);
+
+    // Gives an instance copies with `world:setBatch(instance, transforms[, tints])`, a float buffer of 16 floats for each copy and one of 4 floats for each tint, and draws it at its own transform again with `world:clearBatch(instance)`.
+    static int setBatch(lua_State* L);
+    static int clearBatch(lua_State* L);
+    static int getBatched(lua_State* L);
+    static int getBatchSize(lua_State* L);
     static int getSize(lua_State* L);
+    static int getTime(lua_State* L);
+    static int setTime(lua_State* L);
+    static int getTimeScale(lua_State* L);
+    static int setTimeScale(lua_State* L);
     static int addLight(lua_State* L);
     static int removeLight(lua_State* L);
     static int getLightCount(lua_State* L);

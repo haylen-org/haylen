@@ -78,6 +78,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Primitives3DTests.cpp
   3d/graphics/Renderer3DTests.cpp
   3d/graphics/Shaders3DTests.cpp
+  3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
   3d/navigation/CrowdTests.cpp
   3d/navigation/NavMeshTests.cpp
@@ -110,6 +111,13 @@ set(HAYLEN_TEST_SOURCES
   3d/spatial/KdTreeTests.cpp
   3d/spatial/MeshBvhTests.cpp
   3d/spatial/Spatial3DTests.cpp
+  3d/particles/Emitter3DTests.cpp
+  3d/particles/Trail3DTests.cpp
+  3d/terrain/Terrain3DTests.cpp
+  3d/terrain/TerrainLod3DTests.cpp
+  3d/terrain/TerrainScatter3DTests.cpp
+  3d/terrain/TerrainSurface3DTests.cpp
+  3d/terrain/TerrainTiles3DTests.cpp
   ai/DecisionTests.cpp
   ai/PerceptionTests.cpp
   ai/StateMachineTests.cpp

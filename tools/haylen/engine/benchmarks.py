@@ -11,7 +11,7 @@ from haylen.terminal import Terminal
 
 
 class Benchmarks:
-    """Builds a benchmark of the engine in Release in the tree of this machine and runs it here: the sprite benchmark in a window of the player, the benchmarks of the core, algorithms, procedural generation, physics, the UI, rendering, particles, content, glTF models, nodes, animation, 3D animation and text documents on the CPU, and the Lua sprite benchmark. The benchmarks that draw run on the null device of the headless host, on the graphics API that `api` names, or once on every API of the build with `every_api`."""
+    """Builds a benchmark of the engine in Release in the tree of this machine and runs it here: the sprite benchmark in a window of the player, the benchmarks of the core, algorithms, procedural generation, physics, the UI, rendering, particles, content, glTF models, nodes, animation, 3D animation, terrains and text documents on the CPU, and the Lua sprite benchmark. The benchmarks that draw run on the null device of the headless host, on the graphics API that `api` names, or once on every API of the build with `every_api`."""
 
     CPU: ClassVar[dict[str, str]] = {
         "core": "haylen-core-benchmark",
@@ -26,6 +26,7 @@ class Benchmarks:
         "nodes": "haylen-node-benchmark",
         "animation": "haylen-animation-benchmark",
         "animation3d": "haylen-animation3d-benchmark",
+        "terrain": "haylen-terrain-benchmark",
         "text": "haylen-text-benchmark",
     }
     SPRITES = "haylen-sprite-benchmark"

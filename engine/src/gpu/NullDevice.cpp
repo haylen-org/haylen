@@ -475,6 +475,7 @@ void NullDevice::recordPass(bool swapchain, int surface, Load load, math::Color 
     record.colors = colors;
     record.masks.clear();
     record.draws = 0;
+    record.instances = 0;
 }
 
 // A device may present a surface once a pass into another surface leaves it, so the swapchain passes of a frame into one surface follow one another.
@@ -747,6 +748,22 @@ void NullDevice::checkIndexRange(int first, int count) const {
     }
 }
 
+// Every buffer that steps once for each instance holds a record for each instance of the draw past its offset.
+void NullDevice::checkInstanceRange(int instances) const {
+    const PipelineState& pipeline = pipelines.at(applied.id);
+    for (std::size_t index = 0; index < pipeline.buffers.size(); ++index) {
+        const VertexBufferLayout& layout = pipeline.buffers[index];
+        if (!layout.perInstance) {
+            continue;
+        }
+
+        const std::size_t end = static_cast<std::size_t>(bound.vertexOffsets[index]) + static_cast<std::size_t>(instances) * static_cast<std::size_t>(layout.stride);
+        if (end > getBuffer(bound.vertexBuffers[index]).description.size) {
+            throw ContractError(ContractError::Rule::Draw);
+        }
+    }
+}
+
 // A draw reads the bindings and every uniform block of its program applied since its pipeline, which a device may otherwise hold from another pipeline.
 void NullDevice::draw(int first, int count, int instances) {
     const PipelineState& pipeline = getAppliedPipeline();
@@ -768,7 +785,10 @@ void NullDevice::draw(int first, int count, int instances) {
     }
 
     checkIndexRange(first, count);
-    ++currentFrame.passes[recordedPasses - 1].draws;
+    checkInstanceRange(instances);
+    PassRecord& record = currentFrame.passes[recordedPasses - 1];
+    ++record.draws;
+    record.instances += instances;
 
     if (recordingDraws) {
         draws.push_back({.scissor = appliedScissor, .uniforms = appliedUniforms});
@@ -829,6 +849,7 @@ void NullDevice::commit() {
         kept.colors = made.colors;
         kept.masks.assign(made.masks.begin(), made.masks.end());
         kept.draws = made.draws;
+        kept.instances = made.instances;
     }
 
     lastFrame.imageWrites = std::exchange(currentFrame.imageWrites, 0);

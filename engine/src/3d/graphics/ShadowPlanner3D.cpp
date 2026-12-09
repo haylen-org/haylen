@@ -23,15 +23,19 @@ ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, bool topLe
 std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
     std::uint32_t bits = options.doubleSided ? kDoubleSidedBit : 0U;
-    if (options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed) {
+    const bool masked = options.alphaMode == Material3D::AlphaMode::Mask || options.alphaMode == Material3D::AlphaMode::Hashed;
+    if (masked) {
         bits |= kMaskBit;
-        if (options.baseColorTexture.isValid() && mesh.has(MeshData3D::Semantic::Uv0)) {
-            bits |= kTextureBit;
-        }
+    }
 
-        if (mesh.has(MeshData3D::Semantic::Color)) {
-            bits |= kColorBit;
-        }
+    // The hooks of a surface shader read the texture coordinates and the colors of the vertices whatever the material, while the standard surface reads them only for the alpha of a mask.
+    const bool custom = material.hasShader();
+    if ((custom || masked) && mesh.has(MeshData3D::Semantic::Uv0) && (custom || options.baseColorTexture.isValid())) {
+        bits |= kTextureBit;
+    }
+
+    if ((custom || masked) && mesh.has(MeshData3D::Semantic::Color)) {
+        bits |= kColorBit;
     }
 
     std::uint32_t attributes = 0;
@@ -335,9 +339,18 @@ void ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& world, con
         }
     }
 
+    // The casters of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other and draw as one run.
     // clang-format off
     std::ranges::sort(tile.casters, [](const Caster& lhs, const Caster& rhs) {
-        return lhs.key != rhs.key ? lhs.key < rhs.key : (lhs.place != rhs.place ? lhs.place < rhs.place : lhs.submesh < rhs.submesh);
+        if (lhs.key != rhs.key) {
+            return lhs.key < rhs.key;
+        }
+
+        if (lhs.level != rhs.level) {
+            return lhs.level < rhs.level;
+        }
+
+        return lhs.submesh != rhs.submesh ? lhs.submesh < rhs.submesh : lhs.place < rhs.place;
     });
     // clang-format on
 }

@@ -80,7 +80,7 @@ std::optional<std::string_view> Features3D::findMissing(std::span<const std::str
 }
 
 std::optional<std::string_view> Features3D::findMissingPackage(std::string_view package) const {
-    const auto found = std::ranges::find(kPackages, package, &std::pair<std::string_view, std::string_view>::first);
+    const auto found = std::ranges::find(kPackages, package, &Package::name);
     if (found == kPackages.end()) {
         throw std::invalid_argument(std::format("The shader package \"{}\" is no shader package of 3D.", package));
     }
@@ -89,8 +89,10 @@ std::optional<std::string_view> Features3D::findMissingPackage(std::string_view 
         return std::string_view();
     }
 
-    if (!found->second.empty() && !has(found->second)) {
-        return found->second;
+    for (const std::string_view needed : found->needs) {
+        if (!needed.empty() && !has(needed)) {
+            return needed;
+        }
     }
 
     return std::nullopt;

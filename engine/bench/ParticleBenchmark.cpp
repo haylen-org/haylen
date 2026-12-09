@@ -12,6 +12,9 @@
 #include "haylen/2d/graphics/Camera.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/particles/Emitter.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/particles/Emitter3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -59,6 +62,7 @@ class ParticleBenchmark final {
         measureSubEmitters(engine, texture);
         measureDraw(engine, host, gpu, texture);
         measureTrails(engine, host, gpu, texture);
+        measureEmitter3D(engine);
         measureLua(engine);
         engine.stop();
         return 0;
@@ -238,6 +242,31 @@ class ParticleBenchmark final {
 
             report("Drawing " + std::to_string(count) + (count == 1 ? " emitter of " : " emitters of ") + std::to_string(size) + " particles", total / kFrames, kFrames, gpu.formatFrameTime(), gpu.formatGpuTime());
         }
+    }
+
+    // An emitter of 3D that keeps about 50 thousand particles alive in a fountain, updated on the CPU and written into the batch of a mesh instance, sorted from the farthest to the nearest for an eye as blended particles draw.
+    static void measureEmitter3D(core::Engine& engine) {
+        particles3d::Emitter3D fountain({.maxParticles = 60000, .rate = 25000.0F, .shape = particles3d::Emitter3D::Shape::Cone, .lifetime = {1.5F, 2.5F}, .speed = {2.0F, 5.0F}, .gravity = {0.0F, -9.81F, 0.0F}, .drag = 0.2F, .startSize = {0.05F, 0.1F}, .endSize = {0.01F, 0.02F}, .spin = {-1.0F, 1.0F}});
+        for (int frame = 0; frame < 180; ++frame) {
+            fountain.update(kStep);
+        }
+
+        const auto start = std::chrono::steady_clock::now();
+        for (int frame = 0; frame < kFrames; ++frame) {
+            fountain.update(kStep);
+        }
+
+        report("3D emitter of " + std::to_string(fountain.getCount()) + " particles, update", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / kFrames, kFrames);
+
+        graphics3d::RenderWorld3D world;
+        const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(engine.getGraphics(), particles3d::Emitter3D::makeQuad());
+        const graphics3d::MeshInstance3D sparks = world.add({.mesh = quad});
+        const auto written = std::chrono::steady_clock::now();
+        for (int frame = 0; frame < kFrames; ++frame) {
+            fountain.writeTo(world, sparks, math::Vec3{0.0F, 2.0F, 10.0F});
+        }
+
+        report("3D emitter of " + std::to_string(fountain.getCount()) + " particles, sorted into a batch", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - written).count() / kFrames, kFrames);
     }
 
     static bool runLua(lua_State* L, const char* source) {

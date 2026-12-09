@@ -27,7 +27,7 @@
 
 namespace haylen::graphics3d {
 
-// What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Every method runs on the frame thread.
+// What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread.
 class RenderWorld3D final {
   public:
     // A directional light shines from far away along its direction, as the sun does. A point light shines from its position into every direction, and a spot light into a cone around its direction. An ambient light lights every surface alike from every side, and a hemisphere light lights the surfaces that face against its direction with its color and those that face along it with its ground color, as the sky and the ground do.
@@ -100,9 +100,10 @@ class RenderWorld3D final {
         bool hidden = false;
     };
 
-    // Where a ray meets an instance of a pickable mesh, in the world, with what `Mesh3D::raycast` reports.
+    // Where a ray meets an instance of a pickable mesh, in the world, with what `Mesh3D::raycast` reports and the copy of its batch that it met, 0 for an instance without a batch.
     struct Hit {
         MeshInstance3D instance{};
+        std::uint32_t copy = 0;
         std::uint32_t submesh = 0;
         std::uint32_t triangle = 0;
         math::Vec3 point{};
@@ -112,6 +113,18 @@ class RenderWorld3D final {
         bool front = true;
         float distance = 0.0F;
     };
+
+    // The copies of a batched instance: the matrix of each copy in the space of its instance, the tint of each copy in sRGB, which multiplies the tint of the instance, or no tints for copies that take the tint of the instance alone, the sphere around every copy in the space of the instance, the revision of the copies, which grows with every change, and whether the instance is batched, which draws nothing while its batch is empty.
+    struct Batch {
+        std::vector<math::Mat4> transforms{};
+        std::vector<math::Color> tints{};
+        math::Sphere bounds{};
+        std::uint32_t revision = 0;
+        bool batched = false;
+    };
+
+    // The most copies of one batch.
+    static constexpr std::size_t kMaxBatchSize = 65536;
 
     // The arrays of the instances, one entry for each instance at the same place in every array, which the renderer reads, with the slot of the handle of each instance and the generation of each slot, which together tell the instance that a place holds, and 1 at each place whose instance teleported since the renderer last took the changes. A removal moves the last instance into the place it leaves.
     struct Instances {
@@ -128,6 +141,7 @@ class RenderWorld3D final {
         std::span<const std::uint8_t> teleported;
         std::span<const math::Vec2> drawDistances;
         std::span<const float> lodBiases;
+        std::span<const Batch> batches;
     };
 
     RenderWorld3D() = default;
@@ -185,8 +199,17 @@ class RenderWorld3D final {
         return lodLevels;
     }
 
-    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. The instances of meshes that are not pickable stay out.
+    // Casts the ray against the instances of pickable meshes that the options reach, through the sphere around each and then the tree of its mesh, and returns the nearest hit. A batched instance meets the ray with every copy of its batch. The instances of meshes that are not pickable stay out.
     [[nodiscard]] std::optional<Hit> raycast(const math::Ray3D& ray, const RaycastOptions& options) const;
+
+    // Draws the mesh of the instance once for each matrix, placed by the matrix in the space of the instance, so the transform of the instance moves the whole batch, and tinted by the tint of each copy times the tint of the instance, or by the tint of the instance alone without tints. The float forms take 16 floats for each matrix by columns and 4 floats for each tint, as float buffers shared with Lua hold them. Throws `std::invalid_argument` for a handle that names no instance, more than `kMaxBatchSize` copies, a count of tints that is neither 0 nor the count of matrices, or numbers that are not finite.
+    void setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints = {});
+    void setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints = {});
+
+    // Draws the instance once again at its own transform.
+    void clearBatch(MeshInstance3D instance);
+    [[nodiscard]] bool isBatched(MeshInstance3D instance) const;
+    [[nodiscard]] const Batch& getBatch(MeshInstance3D instance) const;
 
     // The sphere around the instance in the world, which culling reads.
     [[nodiscard]] const math::Sphere& getBounds(MeshInstance3D instance) const;
@@ -237,6 +260,19 @@ class RenderWorld3D final {
     }
     void clearChanged() noexcept;
 
+    // The time of the world in seconds, which surface shaders read to move their surfaces, such as grass in the wind or waves, and the scale it moves by with the time of each frame that draws the world: 0 holds it still, as a paused game or a capture of many frames does, and 1 follows the real time. Throws `std::invalid_argument` for a time or a scale that is not finite, or a scale below 0.
+    void setTime(double value);
+    [[nodiscard]] double getTime() const noexcept {
+        return time;
+    }
+    void setTimeScale(float value);
+    [[nodiscard]] float getTimeScale() const noexcept {
+        return timeScale;
+    }
+
+    // Moves the time of the world by the seconds times its time scale, which the renderer does once for each frame that draws the world.
+    void advanceTime(double seconds) noexcept;
+
   private:
     // The handles of the entries of one kind, which name a slot and its generation while the entries themselves lie dense in their arrays: the slot of the entry at each place, the place of each slot, or `kFreeSlot`, the generation of each slot, and the slots that wait for a new entry.
     struct Slots {
@@ -270,7 +306,11 @@ class RenderWorld3D final {
     void markChanged(std::uint32_t place);
     void unmarkChanged(std::uint32_t place) noexcept;
     void moveInstance(std::uint32_t from, std::uint32_t to) noexcept;
-    [[nodiscard]] static math::Sphere placeBounds(const Mesh3D& mesh, const math::Mat4& transform) noexcept;
+    [[nodiscard]] static bool missesSphere(const math::Ray3D& ray, const math::Sphere& sphere, float reach) noexcept;
+    [[nodiscard]] static std::optional<Hit> hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach);
+    [[nodiscard]] static math::Sphere placeBounds(const math::Sphere& local, const math::Mat4& transform) noexcept;
+    [[nodiscard]] math::Sphere getLocalBounds(std::uint32_t place) const noexcept;
+    void placeBatch(std::uint32_t place, std::vector<math::Mat4> copies, std::vector<math::Color> copyTints);
     static void checkTransform(const math::Mat4& value);
     [[nodiscard]] static bool isFinite(const math::Mat4& value) noexcept;
     static void checkDrawDistance(float minDistance, float maxDistance);
@@ -290,6 +330,7 @@ class RenderWorld3D final {
     std::vector<math::Vec2> drawDistances;
     std::vector<float> lodBiases;
     std::vector<std::uint8_t> lodLevels;
+    std::vector<Batch> batches;
 
     Slots instanceSlots;
     std::vector<LightOptions> lights;
@@ -301,6 +342,9 @@ class RenderWorld3D final {
     // The places that changed, and the entry of each place in that list, or `kUnchanged`.
     std::vector<std::uint32_t> changed;
     std::vector<std::uint32_t> changedEntryOfPlace;
+
+    double time = 0.0;
+    float timeScale = 1.0F;
 };
 
 } // namespace haylen::graphics3d

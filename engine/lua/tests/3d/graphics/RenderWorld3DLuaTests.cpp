@@ -139,7 +139,7 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("world:remove(instance) return instance.transform").find("The mesh instance is not in this render world, since it was removed or belongs to another world."), std::string::npos);
 }
 
-// A ray finds the nearest instance of a pickable mesh that its options reach, and a pickable mesh answers rays in its own space.
+// A ray finds the nearest instance of a pickable mesh that its options reach with the copy of its batch, and a pickable mesh answers rays in its own space.
 TEST_F(RenderWorld3DLuaTest, CastsRaysAgainstPickableMeshes) {
     // clang-format off
     fixture.runLua(R"(
@@ -150,11 +150,24 @@ TEST_F(RenderWorld3DLuaTest, CastsRaysAgainstPickableMeshes) {
     )");
     // clang-format on
 
-    EXPECT_EQ(lua("local hit = world:raycast(ray) return tostring(hit.instance == near) .. ' ' .. f(hit.distance, hit.point.z) .. ' ' .. hit.triangle .. ' ' .. tostring(hit.front)"), "true 3.00 -2.00 1 true");
+    EXPECT_EQ(lua("local hit = world:raycast(ray) return tostring(hit.instance == near) .. ' ' .. f(hit.distance, hit.point.z) .. ' ' .. hit.triangle .. ' ' .. hit.copy .. ' ' .. tostring(hit.front)"), "true 3.00 -2.00 1 1 true");
     EXPECT_EQ(lua("return tostring(world:raycast(ray, {layers = 1}).instance == far)"), "true");
     EXPECT_EQ(lua("near.visible = false return tostring(world:raycast(ray).instance == far) .. ' ' .. tostring(world:raycast(ray, {hidden = true}).instance == near)"), "true true");
     EXPECT_EQ(lua("local hit = pickable:raycast(m.ray3d(m.vec3(0, 0, 2), m.vec3(0, 0, -1))) return f(hit.distance) .. ' ' .. tostring(pickable.pickable)"), "2.00 true");
     EXPECT_NE(lua("mesh:raycast(ray)").find("The mesh is not pickable."), std::string::npos);
+
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local copies = require('haylen.collections').newFloatBuffer(32)
+        for copy = 0, 1 do
+            for axis = 0, 3 do copies[copy * 16 + axis * 5 + 1] = 1 end
+            copies[copy * 16 + 15] = 1 + copy * 2
+        end
+        world:setBatch(far, copies)
+        local hit = world:raycast(ray, {layers = 1})
+        return tostring(hit.instance == far) .. ' ' .. hit.copy .. ' ' .. f(hit.point.z)
+    )"), "true 2 -1.00");
+    // clang-format on
 }
 
 TEST_F(RenderWorld3DLuaTest, KeepsTheDrawDistancesAndTheBiasOfTheLevelsOfDetail) {

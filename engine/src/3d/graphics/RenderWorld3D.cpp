@@ -23,7 +23,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     meshes.push_back(options.mesh);
     materials.push_back(options.materials);
     transforms.push_back(options.transform);
-    bounds.push_back(placeBounds(options.mesh, options.transform));
+    bounds.push_back(placeBounds(options.mesh.getSphere(), options.transform));
     tints.push_back(options.tint);
     layers.push_back(options.layers);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
@@ -32,6 +32,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     drawDistances.push_back({options.minDistance, options.maxDistance});
     lodBiases.push_back(options.lodBias);
     lodLevels.push_back(0);
+    batches.emplace_back();
     changedEntryOfPlace.push_back(kUnchanged);
     const auto [slot, generation] = instanceSlots.claim(place);
     markChanged(place);
@@ -65,6 +66,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     drawDistances.pop_back();
     lodBiases.pop_back();
     lodLevels.pop_back();
+    batches.pop_back();
     changedEntryOfPlace.pop_back();
     instanceSlots.release(instance.slot);
 }
@@ -127,7 +129,12 @@ void RenderWorld3D::setMesh(MeshInstance3D instance, const Mesh3D& value) {
     }
 
     meshes[place] = value;
-    bounds[place] = placeBounds(value, transforms[place]);
+    if (batches[place].batched) {
+        placeBatch(place, std::move(batches[place].transforms), std::move(batches[place].tints));
+        return;
+    }
+
+    bounds[place] = placeBounds(value.getSphere(), transforms[place]);
 }
 
 void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D> value) {
@@ -187,43 +194,66 @@ std::optional<RenderWorld3D::Hit> RenderWorld3D::raycast(const math::Ray3D& ray,
             continue;
         }
 
-        // The sphere around the instance turns most of them away before the ray enters the space of their mesh.
-        const math::Sphere& sphere = bounds[place];
-        const math::Vec3 toCenter = sphere.center - ray.origin;
-        const float along = math::Vec3::dot(toCenter, ray.direction);
-        const float apart = toCenter.getLengthSquared() - along * along;
-        if (apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach) {
+        // The sphere around the instance turns most of them away before the ray enters the space of their mesh, and the sphere of each copy does the same inside a batch.
+        if (missesSphere(ray, bounds[place], reach)) {
             continue;
         }
 
-        const math::Mat4& transform = transforms[place];
-        const math::Mat4 inverse = transform.getAffineInverse();
-        const math::Vec3 origin = inverse.apply(ray.origin);
-        const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
-        const math::Vec3 span = end - origin;
-        if (span.getLengthSquared() <= 0.0F) {
-            continue;
-        }
+        const Batch& batch = batches[place];
+        const MeshInstance3D instance{.slot = instanceSlots.slotOfPlace[place], .generation = instanceSlots.generationOfSlot[instanceSlots.slotOfPlace[place]]};
+        const std::size_t copies = batch.batched ? batch.transforms.size() : 1;
+        for (std::size_t copy = 0; copy < copies; ++copy) {
+            const math::Mat4 transform = batch.batched ? transforms[place] * batch.transforms[copy] : transforms[place];
+            if (batch.batched && missesSphere(ray, placeBounds(mesh.getSphere(), transform), reach)) {
+                continue;
+            }
 
-        const math::Ray3D local{origin, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
-        const std::optional<Mesh3D::Hit> found = mesh.raycast(local);
-        if (!found) {
-            continue;
-        }
+            std::optional<Hit> hit = hitMesh(mesh, transform, ray, reach);
+            if (!hit) {
+                continue;
+            }
 
-        const math::Vec3 point = transform.apply(found->point);
-        const float distance = math::Vec3::distance(ray.origin, point);
-        if (distance > reach) {
-            continue;
+            hit->instance = instance;
+            hit->copy = static_cast<std::uint32_t>(copy);
+            reach = hit->distance;
+            nearest = hit;
         }
-
-        const math::Mat3 normalMatrix = transform.getNormalMatrix();
-        const math::Vec3 normal = normalMatrix * found->normal;
-        const math::Vec3 smooth = normalMatrix * found->smoothNormal;
-        reach = distance;
-        nearest = Hit{.instance = {.slot = instanceSlots.slotOfPlace[place], .generation = instanceSlots.generationOfSlot[instanceSlots.slotOfPlace[place]]}, .submesh = found->submesh, .triangle = found->triangle, .point = point, .normal = normal.getNormalized(), .smoothNormal = smooth.getLengthSquared() > 0.0F ? smooth.getNormalized() : smooth, .uv = found->uv, .front = found->front, .distance = distance};
     }
     return nearest;
+}
+
+bool RenderWorld3D::missesSphere(const math::Ray3D& ray, const math::Sphere& sphere, float reach) noexcept {
+    const math::Vec3 toCenter = sphere.center - ray.origin;
+    const float along = math::Vec3::dot(toCenter, ray.direction);
+    const float apart = toCenter.getLengthSquared() - along * along;
+    return apart > sphere.radius * sphere.radius || along + sphere.radius < 0.0F || along - sphere.radius > reach;
+}
+
+std::optional<RenderWorld3D::Hit> RenderWorld3D::hitMesh(const Mesh3D& mesh, const math::Mat4& transform, const math::Ray3D& ray, float reach) {
+    const math::Mat4 inverse = transform.getAffineInverse();
+    const math::Vec3 origin = inverse.apply(ray.origin);
+    const math::Vec3 end = inverse.apply(std::isfinite(reach) ? ray.at(reach) : ray.origin + ray.direction);
+    const math::Vec3 span = end - origin;
+    if (span.getLengthSquared() <= 0.0F) {
+        return std::nullopt;
+    }
+
+    const math::Ray3D local{origin, span.getNormalized(), std::isfinite(reach) ? span.getLength() : std::numeric_limits<float>::infinity()};
+    const std::optional<Mesh3D::Hit> found = mesh.raycast(local);
+    if (!found) {
+        return std::nullopt;
+    }
+
+    const math::Vec3 point = transform.apply(found->point);
+    const float distance = math::Vec3::distance(ray.origin, point);
+    if (distance > reach) {
+        return std::nullopt;
+    }
+
+    const math::Mat3 normalMatrix = transform.getNormalMatrix();
+    const math::Vec3 normal = normalMatrix * found->normal;
+    const math::Vec3 smooth = normalMatrix * found->smoothNormal;
+    return Hit{.submesh = found->submesh, .triangle = found->triangle, .point = point, .normal = normal.getNormalized(), .smoothNormal = smooth.getLengthSquared() > 0.0F ? smooth.getNormalized() : smooth, .uv = found->uv, .front = found->front, .distance = distance};
 }
 
 const Mesh3D& RenderWorld3D::getMesh(MeshInstance3D instance) const {
@@ -254,12 +284,92 @@ bool RenderWorld3D::isVisible(MeshInstance3D instance) const {
     return visible[placeOf(instance)] != 0;
 }
 
+void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const math::Mat4> copies, std::span<const math::Color> copyTints) {
+    const std::uint32_t place = placeOf(instance);
+    if (copies.size() > kMaxBatchSize) {
+        throw std::invalid_argument(std::format("A batch holds at most {} copies, not {}.", kMaxBatchSize, copies.size()));
+    }
+
+    if (!copyTints.empty() && copyTints.size() != copies.size()) {
+        throw std::invalid_argument(std::format("A batch takes one tint for each copy or none, {} tints against {} copies.", copyTints.size(), copies.size()));
+    }
+
+    for (const math::Mat4& copy : copies) {
+        checkTransform(copy);
+    }
+
+    for (const math::Color tint : copyTints) {
+        if (!(std::isfinite(tint.r) && std::isfinite(tint.g) && std::isfinite(tint.b) && std::isfinite(tint.a))) {
+            throw std::invalid_argument("The tints of a batch must hold finite numbers.");
+        }
+    }
+
+    std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
+    std::vector<math::Color> keptTints = std::move(batches[place].tints);
+    keptCopies.assign(copies.begin(), copies.end());
+    keptTints.assign(copyTints.begin(), copyTints.end());
+    placeBatch(place, std::move(keptCopies), std::move(keptTints));
+}
+
+void RenderWorld3D::setBatch(MeshInstance3D instance, std::span<const float> copies, std::span<const float> copyTints) {
+    const std::uint32_t place = placeOf(instance);
+    if (copies.size() % 16 != 0) {
+        throw std::invalid_argument(std::format("A batch takes 16 floats for each copy, and {} floats are no whole number of copies.", copies.size()));
+    }
+
+    const std::size_t count = copies.size() / 16;
+    if (count > kMaxBatchSize) {
+        throw std::invalid_argument(std::format("A batch holds at most {} copies, not {}.", kMaxBatchSize, count));
+    }
+
+    if (!copyTints.empty() && copyTints.size() != count * 4) {
+        throw std::invalid_argument(std::format("A batch takes 4 floats of tint for each copy or none, {} floats against {} copies.", copyTints.size(), count));
+    }
+
+    if (!std::ranges::all_of(copies, [](float value) { return std::isfinite(value); }) || !std::ranges::all_of(copyTints, [](float value) { return std::isfinite(value); })) {
+        throw std::invalid_argument("The matrices and tints of a batch must hold finite numbers.");
+    }
+
+    std::vector<math::Mat4> keptCopies = std::move(batches[place].transforms);
+    std::vector<math::Color> keptTints = std::move(batches[place].tints);
+    keptCopies.resize(count);
+    for (std::size_t index = 0; index < count; ++index) {
+        std::ranges::copy(copies.subspan(index * 16, 16), keptCopies[index].values.begin());
+    }
+
+    keptTints.resize(copyTints.size() / 4);
+    for (std::size_t index = 0; index < keptTints.size(); ++index) {
+        keptTints[index] = {copyTints[index * 4], copyTints[index * 4 + 1], copyTints[index * 4 + 2], copyTints[index * 4 + 3]};
+    }
+
+    placeBatch(place, std::move(keptCopies), std::move(keptTints));
+}
+
+void RenderWorld3D::clearBatch(MeshInstance3D instance) {
+    const std::uint32_t place = placeOf(instance);
+    Batch& batch = batches[place];
+    batch.transforms.clear();
+    batch.tints.clear();
+    batch.batched = false;
+    ++batch.revision;
+    bounds[place] = placeBounds(meshes[place].getSphere(), transforms[place]);
+    markChanged(place);
+}
+
+bool RenderWorld3D::isBatched(MeshInstance3D instance) const {
+    return batches[placeOf(instance)].batched;
+}
+
+const RenderWorld3D::Batch& RenderWorld3D::getBatch(MeshInstance3D instance) const {
+    return batches[placeOf(instance)];
+}
+
 const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
     return bounds[placeOf(instance)];
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -351,6 +461,26 @@ void RenderWorld3D::clearChanged() noexcept {
     changed.clear();
 }
 
+void RenderWorld3D::setTime(double value) {
+    if (!std::isfinite(value)) {
+        throw std::invalid_argument("The time of a render world must be a finite number of seconds.");
+    }
+
+    time = value;
+}
+
+void RenderWorld3D::setTimeScale(float value) {
+    if (!(std::isfinite(value) && value >= 0.0F)) {
+        throw std::invalid_argument("The time scale of a render world must be a finite number of 0 or more.");
+    }
+
+    timeScale = value;
+}
+
+void RenderWorld3D::advanceTime(double seconds) noexcept {
+    time += seconds * static_cast<double>(timeScale);
+}
+
 std::uint32_t RenderWorld3D::placeOf(MeshInstance3D instance) const {
     if (!contains(instance)) {
         throw std::invalid_argument("The mesh instance is not in this render world, since it was removed or belongs to another world.");
@@ -392,7 +522,7 @@ RenderWorld3D::Occluder RenderWorld3D::placeOccluder(const OccluderOptions& valu
 
 void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value) {
     transforms[place] = value;
-    bounds[place] = placeBounds(meshes[place], value);
+    bounds[place] = placeBounds(getLocalBounds(place), value);
     markChanged(place);
 }
 
@@ -432,6 +562,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     drawDistances[to] = drawDistances[from];
     lodBiases[to] = lodBiases[from];
     lodLevels[to] = lodLevels[from];
+    batches[to] = std::move(batches[from]);
     instanceSlots.move(from, to);
 }
 
@@ -447,15 +578,51 @@ void RenderWorld3D::checkLodBias(float value) {
     }
 }
 
-// The sphere of the mesh follows the matrix, and its radius grows by the longest axis that the matrix scales.
-math::Sphere RenderWorld3D::placeBounds(const Mesh3D& mesh, const math::Mat4& transform) noexcept {
-    const math::Sphere& local = mesh.getSphere();
+// The sphere follows the matrix, and its radius grows by the longest axis that the matrix scales.
+math::Sphere RenderWorld3D::placeBounds(const math::Sphere& local, const math::Mat4& transform) noexcept {
     const math::Vec4 center = transform * math::Vec4::fromVec3(local.center, 1.0F);
     const float scaleX = transform.getColumn(0).getXyz().getLength();
     const float scaleY = transform.getColumn(1).getXyz().getLength();
     const float scaleZ = transform.getColumn(2).getXyz().getLength();
     const float scale = std::max({scaleX, scaleY, scaleZ});
     return {.center = center.getXyz(), .radius = local.radius * scale};
+}
+
+math::Sphere RenderWorld3D::getLocalBounds(std::uint32_t place) const noexcept {
+    return batches[place].batched ? batches[place].bounds : meshes[place].getSphere();
+}
+
+// The sphere of a batch centers on the box around the spheres of its copies and reaches the farthest of them, which culls the whole batch as one instance.
+void RenderWorld3D::placeBatch(std::uint32_t place, std::vector<math::Mat4> copies, std::vector<math::Color> copyTints) {
+    Batch& batch = batches[place];
+    batch.transforms = std::move(copies);
+    batch.tints = std::move(copyTints);
+    batch.batched = true;
+    ++batch.revision;
+
+    const math::Sphere& mesh = meshes[place].getSphere();
+    math::Vec3 lowest{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+    math::Vec3 highest = -lowest;
+    for (const math::Mat4& copy : batch.transforms) {
+        const math::Sphere placed = placeBounds(mesh, copy);
+        lowest = math::Vec3::min(lowest, placed.center - math::Vec3{placed.radius, placed.radius, placed.radius});
+        highest = math::Vec3::max(highest, placed.center + math::Vec3{placed.radius, placed.radius, placed.radius});
+    }
+
+    batch.bounds = {};
+    if (!batch.transforms.empty()) {
+        const math::Vec3 center = (lowest + highest) * 0.5F;
+        float radius = 0.0F;
+        for (const math::Mat4& copy : batch.transforms) {
+            const math::Sphere placed = placeBounds(mesh, copy);
+            radius = std::max(radius, (placed.center - center).getLength() + placed.radius);
+        }
+
+        batch.bounds = {.center = center, .radius = radius};
+    }
+
+    bounds[place] = placeBounds(batch.bounds, transforms[place]);
+    markChanged(place);
 }
 
 void RenderWorld3D::checkTransform(const math::Mat4& value) {

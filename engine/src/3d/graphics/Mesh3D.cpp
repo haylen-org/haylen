@@ -45,7 +45,7 @@ struct Mesh3D::State {
     std::optional<DrawRange> drawRange;
     std::unique_ptr<Picking> picking;
 
-    // The bytes of the last update of the vertices, which the next update reuses.
+    // The bytes of the vertices of a dynamic mesh, which hold every vertex from its creation, so its updates pack into them without allocating.
     std::vector<std::vector<std::byte>> staged;
 
     // The numbers taken so far, from any thread that makes meshes.
@@ -105,6 +105,11 @@ Mesh3D Mesh3D::create(graphics::Device& device, const MeshData3D& data, const Op
     const graphics::Buffer::Update update = options.dynamic ? graphics::Buffer::Update::Dynamic : graphics::Buffer::Update::Immutable;
     for (const std::vector<std::byte>& bytes : vertices) {
         state->buffers.push_back(device.createBuffer(bytes, {.usage = {.vertex = true}, .update = update, .label = options.label}));
+    }
+
+    // A dynamic mesh keeps the bytes of its whole vertices to pack its updates into, so no update allocates.
+    if (options.dynamic) {
+        state->staged = std::move(vertices);
     }
 
     std::vector<std::uint32_t> corners(state->indexCount);

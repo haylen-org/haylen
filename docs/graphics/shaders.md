@@ -91,7 +91,7 @@ for (int index = 0; index < kSteps && marching; ++index) {
 
 ## Compiling
 
-The command `haylen app shaders <app>` compiles every `.glsl` file under `content/shaders/` that declares an `@program`. It leaves the other files alone, since the sources include them. Every preparation of an app, which `app prepare`, `app build`, `app run` and `app package` start with, the protected releases of the `content` commands and the package of `app serve` compile the shaders that changed on their own.
+The command `haylen app shaders <app>` compiles every `.glsl` file under `content/shaders/` that declares an `@program`, and every surface shader of 3D, a file that includes `haylen/surface3d.glsl`, whose library declares the program, as the [surface shaders guide](../3d/surfaces.md) explains. It leaves the other files alone, since the sources include them. Every preparation of an app, which `app prepare`, `app build`, `app run` and `app package` start with, the protected releases of the `content` commands and the package of `app serve` compile the shaders that changed on their own.
 
 The command runs `haylen-shaderc`, the Haylen shader compiler. Unless the environment variable `HAYLEN_SHADER_COMPILER` names a build of it, the tooling uses the release that `engine/cmake/haylen-shader-compiler.json` pins and keeps it in `.tools/`. It downloads the binary of that release for the machine and checks its SHA-256. Only on a machine that the release ships no binary for does it build the compiler from the source of the pinned commit, as the [build guide](../tools/build.md) describes.
 

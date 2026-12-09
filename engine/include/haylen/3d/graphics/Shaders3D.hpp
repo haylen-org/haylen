@@ -1,11 +1,13 @@
 #pragma once
 
+#include <array>
 #include <condition_variable>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/3d/graphics/Features3D.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -21,6 +23,16 @@ namespace haylen::graphics3d {
 // The shader packages of 3D that an app carries in the folder `haylen-shaders` of its package, the ones that the features of 3D it declares need, which the 3D graphics plugin starts reading on the I/O pool when it starts, so no frame reads or parses a package. Each package reads its index alone, and the code of a program decodes on the queue of preparations the first time a view needs it. The renderer, its effects and the effects of plugins take the packages by name.
 class Shaders3D final {
   public:
+    // The surface shaders of the engine that apps give their materials, by the name that `getSurface` takes, with the package of each.
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kSurfaces{{
+        {"foliage", "foliage3d"},
+        {"impostor", "impostor3d"},
+        {"particle", "particle3d"},
+        {"terrain", "terrain3d"},
+        {"trail", "trail3d"},
+        {"water", "water3d"},
+    }};
+
     explicit Shaders3D(Features3D declared);
 
     // Starts reading every package that the features need on the I/O pool.
@@ -35,6 +47,9 @@ class Shaders3D final {
 
     // The package of the name, such as `mesh3d` or `tone3d-aces`, which waits for its read while it has not finished, without reading on the calling thread, except on a platform without threads besides the frame thread, where the wait runs the read. Throws `std::invalid_argument` with the sentence that names the feature of 3D to declare for a package that the features of the app leave out, and `std::runtime_error` for a package that the package of the app lacks or that does not read.
     [[nodiscard]] const graphics::Shader& get(std::string_view name) const;
+
+    // The surface shader of the engine of the name, such as `water` or `terrain`, which a material takes as its shader. Throws `std::invalid_argument` for a name that `kSurfaces` does not hold, and as `get` does.
+    [[nodiscard]] const graphics::Shader& getSurface(std::string_view name) const;
 
   private:
     // A package that reads on the I/O pool, with the read or the sentence of its failure once it finished.

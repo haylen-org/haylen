@@ -42,7 +42,7 @@ class Shader final {
         std::size_t block = 0;
     };
 
-    // A uniform block of the shader's own at its bind slot, which materials fill.
+    // A uniform block of the shader's own at its bind slot, of either stage, which materials fill.
     struct Block {
         std::string name;
         int slot = 0;
@@ -58,7 +58,7 @@ class Shader final {
         bool multisampled = false;
     };
 
-    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its fragment uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.
+    // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.
     struct Program {
         GpuObject<gpu::Device::Program> program;
         std::array<std::uint32_t, gpu::Device::kMaxBlocks> blockSizes{};

@@ -43,6 +43,7 @@
 #include "haylen/core/Utf8.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -60,6 +61,7 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec4.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 #include "support/BenchmarkGpu.hpp"
 
@@ -93,6 +95,7 @@ class RenderBenchmark final {
         measureInterface(engine, gpu);
         measureViews3D(engine, gpu);
         measureCrowd3D(engine, gpu);
+        measureBatches3D(engine, gpu);
         measurePacking();
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -310,6 +313,65 @@ class RenderBenchmark final {
         }
 
         measure(engine, gpu, "3D view, 10000 rocks, bias of detail 0.5", draw);
+    }
+
+    // A 3D view of 100 thousand lit boxes on a grid of 200 by 500 meters as the copies of two batches of 50 thousand, which draw in one call each in every pass, once with copies that stay and once with copies that all move each frame, so the difference is what writing and uploading the matrices of every copy costs.
+    static void measureBatches3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        constexpr int kColumns = 200;
+        constexpr int kCopies = 50000;
+        graphics3d::MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, -0.5F}, {0.5F, -0.5F, -0.5F}, {0.5F, 0.5F, -0.5F}, {-0.5F, 0.5F, -0.5F}, {-0.5F, -0.5F, 0.5F}, {0.5F, -0.5F, 0.5F}, {0.5F, 0.5F, 0.5F}, {-0.5F, 0.5F, 0.5F}};
+        data.indices = {4, 5, 6, 4, 6, 7, 1, 0, 3, 1, 3, 2, 5, 1, 2, 5, 2, 6, 0, 4, 7, 0, 7, 3, 7, 6, 2, 7, 2, 3, 0, 1, 5, 0, 5, 4};
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(engine.getGraphics(), data);
+        const graphics3d::Material3D clay = graphics3d::Material3D::create({.baseColor = {0.8F, 0.55F, 0.35F, 1.0F}, .roughness = 0.6F});
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+
+        // The matrices of the copies of each batch by columns, 16 floats each, whose translation starts at the thirteenth float.
+        auto batches = std::make_shared<std::vector<std::pair<graphics3d::MeshInstance3D, std::vector<float>>>>();
+        for (int batch = 0; batch < 2; ++batch) {
+            std::vector<float> copies(static_cast<std::size_t>(kCopies) * 16);
+            for (int index = 0; index < kCopies; ++index) {
+                const int cell = batch * kCopies + index;
+                const math::Vec3 place{static_cast<float>(cell % kColumns) - kColumns / 2.0F, 0.5F, -static_cast<float>(cell / kColumns)};
+                const math::Mat4 copy = math::Mat4::compose(place, math::Quat::fromAxisAngle(math::Vec3::up(), static_cast<float>(cell) * 0.37F), {0.6F, 0.6F, 0.6F});
+                for (std::size_t column = 0; column < 4; ++column) {
+                    const math::Vec4 values = copy.getColumn(column);
+                    const std::size_t first = static_cast<std::size_t>(index) * 16 + column * 4;
+                    copies[first] = values.x;
+                    copies[first + 1] = values.y;
+                    copies[first + 2] = values.z;
+                    copies[first + 3] = values.w;
+                }
+            }
+
+            const graphics3d::MeshInstance3D boxes = world->add({.mesh = box, .materials = {clay}});
+            world->setBatch(boxes, std::span<const float>(copies));
+            batches->emplace_back(boxes, std::move(copies));
+        }
+
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 40.0F, 30.0F};
+        camera.lookAt({0.0F, 0.0F, -120.0F});
+        camera.samples = 1;
+        // clang-format off
+        measure(engine, gpu, "3D view, batches of 100000 boxes", [world, camera](core::Engine& current) {
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        measure(engine, gpu, "3D view, batches of 100000 moving boxes", [world, camera, batches](core::Engine& current) {
+            const auto frame = static_cast<float>(current.getClock().getFrameIndex());
+            for (auto& [boxes, copies] : *batches) {
+                for (std::size_t first = 0; first < copies.size(); first += 16) {
+                    copies[first + 13] = 0.5F + 0.25F * std::sin(copies[first + 12] * 0.1F + frame * 0.05F);
+                }
+
+                world->setBatch(boxes, std::span<const float>(copies));
+            }
+
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
     }
 
     // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.

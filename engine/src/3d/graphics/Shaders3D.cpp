@@ -97,4 +97,13 @@ const graphics::Shader& Shaders3D::get(std::string_view name) const {
     return entry.shader;
 }
 
+const graphics::Shader& Shaders3D::getSurface(std::string_view name) const {
+    const auto found = std::ranges::find(kSurfaces, name, &std::pair<std::string_view, std::string_view>::first);
+    if (found == kSurfaces.end()) {
+        throw std::invalid_argument(std::format("The engine has no surface shader \"{}\". The surface shaders are \"foliage\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".", name));
+    }
+
+    return get(found->second);
+}
+
 } // namespace haylen::graphics3d

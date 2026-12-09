@@ -1,0 +1,519 @@
+#include "3d/terrain/Terrain3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <format>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "3d/graphics/Mesh3DBinding.hpp"
+#include "3d/navigation/GeometryBinding.hpp"
+#include "3d/physics/CollisionShape3DBinding.hpp"
+#include "3d/terrain/TerrainSurface3DBinding.hpp"
+#include "3d/terrain/TerrainTiles3DBinding.hpp"
+#include "core/FloatBufferBinding.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/terrain/TerrainScatter3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/FloatBuffer.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Physics3DPlugin.hpp"
+
+namespace haylen::lua::terrain3d {
+
+using haylen::terrain3d::Terrain3D;
+using haylen::terrain3d::TerrainLod3D;
+using haylen::terrain3d::TerrainScatter3D;
+
+Terrain3D::Options Terrain3DBinding::readOptions(lua_State* L, int index) {
+    Terrain3D::Options options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kOptionFields});
+    lua::Table::readField(L, index, "resolution", options.resolution);
+    lua::Table::readField(L, index, "size", options.size);
+    lua::Table::readField(L, index, "height", options.height);
+    lua::Table::readField(L, index, "position", options.position);
+    lua::Table::readField(L, index, "chunkCells", options.chunkCells);
+    lua::Table::readField(L, index, "layers", options.layers);
+    lua::Table::readField(L, index, "densityMaps", options.densityMaps);
+    return options;
+}
+
+TerrainLod3D::Options Terrain3DBinding::readLodOptions(lua_State* L, int index) {
+    TerrainLod3D::Options options;
+    if (lua_isnoneornil(L, index)) {
+        return options;
+    }
+
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kLodFields});
+    lua::Table::readField(L, index, "lodDistance", options.lodDistance);
+    return options;
+}
+
+int Terrain3DBinding::readLayer(lua_State* L, int index) {
+    const auto layer = lua::Stack::read<lua_Integer>(L, index);
+    if (layer < 1 || layer > Terrain3D::kMaxLayers) {
+        throw std::invalid_argument(std::format("Paint layers and density maps count from 1, so {} names none.", layer));
+    }
+
+    return static_cast<int>(layer - 1);
+}
+
+void Terrain3DBinding::pushHit(lua_State* L, const std::optional<haylen::math::RayHit3D>& hit) {
+    if (!hit) {
+        lua_pushnil(L);
+        return;
+    }
+
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, hit->point);
+    lua_setfield(L, -2, "point");
+    lua::Stack::push(L, hit->normal);
+    lua_setfield(L, -2, "normal");
+    lua::Stack::push(L, hit->distance);
+    lua_setfield(L, -2, "distance");
+    lua::Stack::push(L, hit->fraction);
+    lua_setfield(L, -2, "fraction");
+}
+
+void Terrain3DBinding::pushChunks(lua_State* L, std::span<const TerrainLod3D::Tile> tiles, std::span<const TerrainLod3D::Chunk> chunks) {
+    lua_createtable(L, static_cast<int>(chunks.size()), 0);
+    for (std::size_t index = 0; index < chunks.size(); ++index) {
+        const TerrainLod3D::Chunk& chunk = chunks[index];
+        const TerrainLod3D::Tile& tile = tiles[chunk.tile];
+        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, tile.column);
+        lua_setfield(L, -2, "column");
+        lua_pushinteger(L, tile.row);
+        lua_setfield(L, -2, "row");
+        lua_setfield(L, -2, "tile");
+        lua_pushinteger(L, chunk.level);
+        lua_setfield(L, -2, "level");
+        lua_pushinteger(L, chunk.column);
+        lua_setfield(L, -2, "column");
+        lua_pushinteger(L, chunk.row);
+        lua_setfield(L, -2, "row");
+        lua_pushinteger(L, chunk.stitches);
+        lua_setfield(L, -2, "stitches");
+        lua::Stack::push(L, chunk.bounds);
+        lua_setfield(L, -2, "bounds");
+        lua_pushinteger(L, chunk.revision);
+        lua_setfield(L, -2, "revision");
+        lua::Stack::push(L, TerrainLod3D::getOrigin(*tile.terrain, chunk));
+        lua_setfield(L, -2, "origin");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+}
+
+TerrainLod3D::Chunk Terrain3DBinding::readChunk(lua_State* L, int index, std::span<const TerrainLod3D::Tile> tiles) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    TerrainLod3D::Chunk chunk;
+    lua_Integer stitches = 0;
+    int tileColumn = 0;
+    int tileRow = 0;
+    lua::Table::readField(L, index, "level", chunk.level);
+    lua::Table::readField(L, index, "column", chunk.column);
+    lua::Table::readField(L, index, "row", chunk.row);
+    lua::Table::readField(L, index, "stitches", stitches);
+    if (lua_getfield(L, index, "tile") == LUA_TTABLE) {
+        lua::Table::readField(L, -1, "column", tileColumn);
+        lua::Table::readField(L, -1, "row", tileRow);
+    }
+    lua_pop(L, 1);
+
+    if (stitches < 0 || stitches > 15) {
+        throw std::invalid_argument("The \"stitches\" of a terrain chunk are the edges that meet a coarser chunk, a whole number from 0 to 15.");
+    }
+    chunk.stitches = static_cast<std::uint8_t>(stitches);
+
+    for (std::size_t tile = 0; tile < tiles.size(); ++tile) {
+        if (tiles[tile].column != tileColumn || tiles[tile].row != tileRow) {
+            continue;
+        }
+
+        const Terrain3D& terrain = *tiles[tile].terrain;
+        if (chunk.level < 0 || chunk.level >= terrain.getLevelCount() || chunk.column < 0 || chunk.row < 0 || chunk.column >= terrain.getChunksPerSide(chunk.level) || chunk.row >= terrain.getChunksPerSide(chunk.level)) {
+            throw std::invalid_argument(std::format("The terrain has no chunk of level {} at column {} and row {}. Pass a chunk that \"selectChunks\" returned.", chunk.level, chunk.column, chunk.row));
+        }
+
+        chunk.tile = tile;
+        return chunk;
+    }
+
+    throw std::invalid_argument(std::format("No tile lies at column {} and row {}, so it has no chunk to build.", tileColumn, tileRow));
+}
+
+void Terrain3DBinding::pushChunkMesh(lua_State* L, std::span<const TerrainLod3D::Tile> tiles, const TerrainLod3D::Chunk& chunk) {
+    const haylen::graphics3d::MeshData3D data = TerrainLod3D::buildMesh(tiles, chunk);
+    haylen::graphics3d::Mesh3D mesh = haylen::graphics3d::Mesh3D::create(lua::Runtime::getEngine(L).getGraphics(), data);
+    lua::Userdata::emplace<haylen::graphics3d::Mesh3D>(L, std::move(mesh));
+}
+
+// Makes a terrain with `newTerrain([{resolution, size, height, position, chunkCells, layers, densityMaps}])`.
+int Terrain3DBinding::newTerrain(lua_State* L) {
+    lua::Userdata::emplace<Terrain3D>(L, std::make_shared<Terrain3D>(readOptions(L, 1)));
+    return 1;
+}
+
+// Takes the heights with `setHeights(heights[, {format}])`: a float buffer or a list of numbers in meters, or bytes of samples of 16 bits, whose 65535 reaches the height of the terrain, or of floats of 32 bits in meters, as `format` says, `uint16` by default.
+int Terrain3DBinding::setHeights(lua_State* L) {
+    Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    if (lua_istable(L, 2)) {
+        std::vector<float> heights;
+        lua::core::FloatBufferBinding::readNumbers(L, 2, "heights", heights);
+        terrain.setHeights(heights);
+        return 0;
+    }
+    if (const haylen::core::FloatBuffer* buffer = lua::Userdata::test<haylen::core::FloatBuffer>(L, 2)) {
+        terrain.setHeights(buffer->getValues());
+        return 0;
+    }
+
+    std::string format = "uint16";
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kHeightFields});
+        lua::Table::readField(L, 3, "format", format);
+    }
+
+    const std::string_view bytes = lua::TypeConverter::readBytes(L, 2);
+    if (format == "uint16") {
+        std::vector<std::uint16_t> samples(bytes.size() / sizeof(std::uint16_t));
+        std::memcpy(samples.data(), bytes.data(), samples.size() * sizeof(std::uint16_t));
+        terrain.setHeights(samples);
+        return 0;
+    }
+    if (format == "float32") {
+        std::vector<float> meters(bytes.size() / sizeof(float));
+        std::memcpy(meters.data(), bytes.data(), meters.size() * sizeof(float));
+        terrain.setHeights(meters);
+        return 0;
+    }
+
+    throw std::invalid_argument(std::format("The \"format\" of the bytes of heights is \"uint16\" or \"float32\", and \"{}\" is neither.", format));
+}
+
+int Terrain3DBinding::getHeights(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const std::span<const float> heights = terrain.getHeights();
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(heights.size());
+    buffer->set(0, heights);
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+    return 1;
+}
+
+int Terrain3DBinding::sample(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    lua::Stack::push(L, terrain.getSample(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3)));
+    return 1;
+}
+
+int Terrain3DBinding::setSample(lua_State* L) {
+    lua::Userdata::check<Terrain3D>(L, 1).setSample(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<float>(L, 4));
+    return 0;
+}
+
+int Terrain3DBinding::setHole(lua_State* L) {
+    lua::Userdata::check<Terrain3D>(L, 1).setHole(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3), lua_isnone(L, 4) || lua_toboolean(L, 4) != 0);
+    return 0;
+}
+
+int Terrain3DBinding::isHole(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    lua::Stack::push(L, terrain.isHole(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3)));
+    return 1;
+}
+
+int Terrain3DBinding::heightAt(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const std::optional<float> value = terrain.getHeight(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3));
+    if (!value) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, *value);
+    return 1;
+}
+
+int Terrain3DBinding::normalAt(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const std::optional<haylen::math::Vec3> value = terrain.getNormal(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3));
+    if (!value) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, *value);
+    return 1;
+}
+
+int Terrain3DBinding::raycast(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    pushHit(L, terrain.raycast(lua::Stack::read<haylen::math::Ray3D>(L, 2)));
+    return 1;
+}
+
+// Applies a brush with `applyBrush({kind, center, radius, strength, falloff, target, layer})` and returns the edit that `undo` takes.
+int Terrain3DBinding::applyBrush(lua_State* L) {
+    Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    lua::Table::checkFields(L, 2, {kBrushFields});
+    Terrain3D::Brush brush;
+    haylen::math::Vec3 center{};
+    lua::Table::readField(L, 2, "kind", brush.kind);
+    lua::Table::readField(L, 2, "center", center);
+    lua::Table::readField(L, 2, "radius", brush.radius);
+    lua::Table::readField(L, 2, "strength", brush.strength);
+    lua::Table::readField(L, 2, "falloff", brush.falloff);
+    lua::Table::readField(L, 2, "target", brush.target);
+    if (lua_getfield(L, 2, "layer") != LUA_TNIL) {
+        brush.layer = readLayer(L, -1);
+    }
+    lua_pop(L, 1);
+
+    brush.center = {center.x, center.z};
+    lua::Userdata::emplace<Terrain3D::Edit>(L, terrain.applyBrush(brush));
+    return 1;
+}
+
+int Terrain3DBinding::undo(lua_State* L) {
+    Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const Terrain3D::Edit& edit = lua::Userdata::check<Terrain3D::Edit>(L, 2);
+    lua::Userdata::emplace<Terrain3D::Edit>(L, terrain.undo(edit));
+    return 1;
+}
+
+int Terrain3DBinding::weight(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    lua_pushinteger(L, terrain.getWeight(readLayer(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4)));
+    return 1;
+}
+
+int Terrain3DBinding::density(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    lua_pushinteger(L, terrain.getDensity(readLayer(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4)));
+    return 1;
+}
+
+int Terrain3DBinding::setDensity(lua_State* L) {
+    Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const auto value = lua::Stack::read<lua_Integer>(L, 5);
+    if (value < 0 || value > Terrain3D::kFullWeight) {
+        throw std::invalid_argument("A value of a density map is a whole number from 0 to 255.");
+    }
+
+    terrain.setDensity(readLayer(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<int>(L, 4), static_cast<std::uint8_t>(value));
+    return 0;
+}
+
+int Terrain3DBinding::sampleDensity(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    lua::Stack::push(L, terrain.sampleDensity(readLayer(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)));
+    return 1;
+}
+
+// Picks the chunks for a viewer with `selectChunks(viewer[, {lodDistance}])`.
+int Terrain3DBinding::selectChunks(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
+    TerrainLod3D lod;
+    const std::span<const TerrainLod3D::Chunk> chunks = lod.select(tiles, lua::Stack::read<haylen::math::Vec3>(L, 2), readLodOptions(L, 3));
+    pushChunks(L, tiles, chunks);
+    return 1;
+}
+
+int Terrain3DBinding::newChunkMesh(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const TerrainLod3D::Tile tiles[] = {{.terrain = &terrain, .column = 0, .row = 0}};
+    pushChunkMesh(L, tiles, readChunk(L, 2, tiles));
+    return 1;
+}
+
+int Terrain3DBinding::newCollisionShape(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    const haylen::physics3d::CollisionShape3D::Settings settings{.geometry = terrain.toHeightField()};
+    lua::physics3d::CollisionShape3DBinding::push(L, lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().createShape(settings));
+    return 1;
+}
+
+// Adds the triangles to the geometry of a navigation mesh with `addTo(geometry[, {area}])`.
+int Terrain3DBinding::addTo(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    haylen::navigation3d::SourceGeometry& geometry = lua::Userdata::check<haylen::navigation3d::SourceGeometry>(L, 2);
+    std::string area(haylen::navigation3d::SourceGeometry::kGround);
+    if (!lua_isnoneornil(L, 3)) {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua::Table::checkFields(L, 3, {kAreaFields});
+        lua::Table::readField(L, 3, "area", area);
+    }
+
+    terrain.addTo(geometry, area);
+    return 0;
+}
+
+// Places instances with `scatter({map, spacing, seed, region, minScale, maxScale, maxSlope, alignToNormal})` and returns them in a float buffer, eight floats for each: the position, the rotation as a quaternion and the scale.
+int Terrain3DBinding::scatter(lua_State* L) {
+    const Terrain3D& terrain = lua::Userdata::check<Terrain3D>(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    lua::Table::checkFields(L, 2, {kScatterFields});
+    TerrainScatter3D::Options options;
+    lua_Integer seed = 1;
+    if (lua_getfield(L, 2, "map") != LUA_TNIL) {
+        options.map = readLayer(L, -1);
+    }
+    lua_pop(L, 1);
+    lua::Table::readField(L, 2, "spacing", options.spacing);
+    lua::Table::readField(L, 2, "seed", seed);
+    if (lua_getfield(L, 2, "region") != LUA_TNIL) {
+        options.region = lua::Stack::read<haylen::math::Box>(L, -1);
+    }
+    lua_pop(L, 1);
+    lua::Table::readField(L, 2, "minScale", options.minScale);
+    lua::Table::readField(L, 2, "maxScale", options.maxScale);
+    lua::Table::readField(L, 2, "maxSlope", options.maxSlope);
+    lua::Table::readField(L, 2, "alignToNormal", options.alignToNormal);
+    options.seed = static_cast<std::uint64_t>(seed);
+
+    std::vector<TerrainScatter3D::Instance> instances;
+    TerrainScatter3D::scatter(terrain, options, instances);
+    if (instances.size() > haylen::core::FloatBuffer::kMaxSize / kInstanceFloats) {
+        throw std::invalid_argument("The scatter placed more instances than a float buffer holds. Scatter a smaller region.");
+    }
+
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(instances.size() * kInstanceFloats);
+    const std::span<float> values = buffer->getValues();
+    for (std::size_t index = 0; index < instances.size(); ++index) {
+        const TerrainScatter3D::Instance& instance = instances[index];
+        const std::span<float> item = values.subspan(index * kInstanceFloats, kInstanceFloats);
+        item[0] = instance.position.x;
+        item[1] = instance.position.y;
+        item[2] = instance.position.z;
+        item[3] = instance.rotation.x;
+        item[4] = instance.rotation.y;
+        item[5] = instance.rotation.z;
+        item[6] = instance.rotation.w;
+        item[7] = instance.scale;
+    }
+
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+    return 1;
+}
+
+int Terrain3DBinding::resolution(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().resolution);
+    return 1;
+}
+
+int Terrain3DBinding::size(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().size);
+    return 1;
+}
+
+int Terrain3DBinding::maxHeight(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().height);
+    return 1;
+}
+
+int Terrain3DBinding::position(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().position);
+    return 1;
+}
+
+int Terrain3DBinding::spacing(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Terrain3D>(L, 1).getSpacing());
+    return 1;
+}
+
+int Terrain3DBinding::chunkCells(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().chunkCells);
+    return 1;
+}
+
+int Terrain3DBinding::layers(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().layers);
+    return 1;
+}
+
+int Terrain3DBinding::densityMaps(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D>(L, 1).getOptions().densityMaps);
+    return 1;
+}
+
+int Terrain3DBinding::bounds(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<Terrain3D>(L, 1).getBounds());
+    return 1;
+}
+
+int Terrain3DBinding::revision(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D>(L, 1).getRevision());
+    return 1;
+}
+
+int Terrain3DBinding::holeCount(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(lua::Userdata::check<Terrain3D>(L, 1).getHoleCount()));
+    return 1;
+}
+
+int Terrain3DBinding::levelCount(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D>(L, 1).getLevelCount());
+    return 1;
+}
+
+int Terrain3DBinding::editColumn(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).column);
+    return 1;
+}
+
+int Terrain3DBinding::editRow(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).row);
+    return 1;
+}
+
+int Terrain3DBinding::editColumns(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).columns);
+    return 1;
+}
+
+int Terrain3DBinding::editRows(lua_State* L) {
+    lua_pushinteger(L, lua::Userdata::check<Terrain3D::Edit>(L, 1).rows);
+    return 1;
+}
+
+int Terrain3DBinding::open(lua_State* L) {
+    const luaL_Reg functions[] = {
+        {"newTerrain", &lua::Binding::native<&newTerrain>},
+        {nullptr, nullptr},
+    };
+    lua::Binding::newModule(L, functions);
+    TerrainTiles3DBinding::addFunctions(L);
+    TerrainSurface3DBinding::addFunctions(L);
+    return 1;
+}
+
+void Terrain3DBinding::install(lua_State* L) {
+    lua::ClassBuilder<Terrain3D>(L).function("setHeights", &lua::Binding::native<&setHeights>).function("heights", &lua::Binding::native<&getHeights>).function("sample", &lua::Binding::native<&sample>).function("setSample", &lua::Binding::native<&setSample>).function("setHole", &lua::Binding::native<&setHole>).function("isHole", &lua::Binding::native<&isHole>).function("heightAt", &lua::Binding::native<&heightAt>).function("normalAt", &lua::Binding::native<&normalAt>).function("raycast", &lua::Binding::native<&raycast>).function("applyBrush", &lua::Binding::native<&applyBrush>).function("undo", &lua::Binding::native<&undo>).function("weight", &lua::Binding::native<&weight>).function("density", &lua::Binding::native<&density>).function("setDensity", &lua::Binding::native<&setDensity>).function("sampleDensity", &lua::Binding::native<&sampleDensity>).function("selectChunks", &lua::Binding::native<&selectChunks>).function("newChunkMesh", &lua::Binding::native<&newChunkMesh>).function("newCollisionShape", &lua::Binding::native<&newCollisionShape>).function("addTo", &lua::Binding::native<&addTo>).function("scatter", &lua::Binding::native<&scatter>).property("resolution", &resolution).property("size", &size).property("height", &maxHeight).property("position", &position).property("spacing", &spacing).property("chunkCells", &chunkCells).property("layers", &layers).property("densityMaps", &densityMaps).property("bounds", &bounds).property("revision", &revision).property("holeCount", &holeCount).property("levelCount", &levelCount).install();
+    lua::ClassBuilder<Terrain3D::Edit>(L).property("column", &editColumn).property("row", &editRow).property("columns", &editColumns).property("rows", &editRows).install();
+    TerrainTiles3DBinding::install(L);
+    TerrainSurface3DBinding::install(L);
+    lua::Binding::preload(L, "haylen.terrain3d", &open);
+}
+
+} // namespace haylen::lua::terrain3d

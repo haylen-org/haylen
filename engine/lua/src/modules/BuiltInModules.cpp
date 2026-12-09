@@ -25,6 +25,7 @@
 #include "modules/Nodes2DModule.hpp"
 #include "modules/Nodes3DModule.hpp"
 #include "modules/Particles2DModule.hpp"
+#include "modules/Particles3DModule.hpp"
 #include "modules/Physics2DModule.hpp"
 #include "modules/Physics3DModule.hpp"
 #include "modules/PlatformModule.hpp"
@@ -32,6 +33,7 @@
 #include "modules/Spatial2DModule.hpp"
 #include "modules/Spatial3DModule.hpp"
 #include "modules/StorageModule.hpp"
+#include "modules/Terrain3DModule.hpp"
 #include "modules/TextModule.hpp"
 #include "modules/TiledModule.hpp"
 #include "modules/UiModule.hpp"
@@ -69,6 +71,8 @@ void BuiltInModules::registerAll(Modules& modules) {
     modules.add(std::make_unique<HotReloadModule>());
     modules.add(std::make_unique<Physics2DModule>());
     modules.add(std::make_unique<Physics3DModule>());
+    modules.add(std::make_unique<Terrain3DModule>());
+    modules.add(std::make_unique<Particles3DModule>());
     modules.add(std::make_unique<UiModule>());
     modules.add(std::make_unique<NetModule>());
     modules.add(std::make_unique<PlatformModule>());

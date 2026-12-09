@@ -25,6 +25,10 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.primitives`](#primitives) | The generators of meshes on the CPU | [Primitives](#primitives) |
 | [`graphics3d.meshTools`](#mesh-tools) | The tools that change meshes on the CPU | [Mesh tools](#mesh-tools) |
 | [`graphics3d.newMaterial(options)`](#graphics3dnewmaterialoptions) | A new material | [Material3D](#material3d) |
+| [`graphics3d.getShader(name)`](#graphics3dgetshadername) | A surface shader of the engine | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setWaves(material, waves, time)`](#graphics3dsetwavesmaterial-waves-time) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.setWind(material, wind)`](#graphics3dsetwindmaterial-wind) | Nothing | [Surface shaders](#surface-shaders) |
+| [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
@@ -1097,6 +1101,8 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | `attenuationDistance` | number | `math.huge` | The meters after which light inside the volume takes the attenuation color. A value that is not above 0 raises `The attenuation distance of a material must be above 0, or infinite for light that keeps its color.` |
 | `doubleSided` | boolean | `false` | Whether the back faces draw too. A blended surface draws its back faces before its front faces. |
 | `overlay` | boolean | `false` | Whether the surface draws in the overlay queue, after every other surface and over whatever lies in front of it, as the [rendering guide](../3d/rendering.md#the-order-of-the-draws) explains. |
+| `shader` | `Shader` or `nil` | `nil` | A surface shader, which gives each point its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, as the [surface shaders guide](../3d/surfaces.md) explains. The options above keep the model, the alpha mode, the depth write, the faces, the overlay queue and a transmission above 0, while the factors and textures of the standard surface stay unread. A shader that is no surface shader raises `The shader "<name>" is no surface shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own.` |
+| `softDistance` | number | `0` | The meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, as soft particles do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer. A value below 0 raises `The soft distance of a material must be a finite number of meters of 0 or more.`, and one on a material without a surface shader or with transmission raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.` |
 
 A base color that is not finite raises `The base color of a material must hold finite numbers.`
 
@@ -1120,9 +1126,39 @@ local leaves = graphics3d.newMaterial({baseColor = {r = 0.4, g = 0.7, b = 0.3, a
 print(leaves.alphaCutoff) -- 0.5
 ```
 
+### material:set(name, value)
+
+Sets a uniform or a texture of the surface shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
+
+A material without a surface shader raises `The material has no surface shader, so it has no uniforms. Give it a shader with the option "shader".`, an unknown name raises `The surface shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, and a texture of another kind than the source declares raises `The texture "<name>" of the surface shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local lava = graphics3d.newMaterial({shader = assets.shader('shaders/lava.shader')})
+lava:set('lava_hot', {r = 4, g = 1.2, b = 0.2, a = 1})
+lava:set('lava_flow', {0.02, 0.01, 0, 0})
+lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linear'}))
+```
+
+### material:get(name)
+
+Returns the value of a uniform of the surface shader, zero until it is set: a number for a `float` or an `int`, a `Vec2` or a `Vec3` for a `vec2` or a `vec3`, a `Color` for a `vec4` and a list of numbers for an array or a `mat4`. A texture returns the texture set, or `nil`. It raises as `set` does for a material without a shader or an unknown name.
+
+```lua
+local hot = lava:get('lava_hot')
+print(hot.r) -- 4
+```
+
 ## RenderWorld3D
 
-What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, and `occluderCount`, the count of its occluders, read.
+What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. Its properties `size`, the count of its instances, `lightCount`, the count of its lights, and `occluderCount`, the count of its occluders, read, and these properties read and write:
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `time` | number | `0` | The time of the world in seconds, which surface shaders read to move grass, waves and particles, and which every frame that draws the world moves by the time of the frame times `timeScale`, as the [surface shaders guide](../3d/surfaces.md#the-time-of-a-world) explains. A time that is not finite raises `The time of a render world must be a finite number of seconds.` |
+| `timeScale` | number | `1` | How fast the time of the world moves, 0 to hold it still. A scale below 0 or not finite raises `The time scale of a render world must be a finite number of 0 or more.` |
 
 ### graphics3d.newRenderWorld()
 
@@ -1174,14 +1210,14 @@ world:teleport(player, m.compose({0, 0, 40}))
 
 ### world:raycast(ray, options)
 
-Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, as [picking](../3d/render-worlds.md#picking) explains. The instances of meshes that are not pickable stay out.
+Casts the [`Ray3D`](math.md#ray3d) `ray`, in the world, against the instances whose meshes are `pickable`, and returns a table of the nearest hit within the length of the ray, or `nil`. The ray first meets the sphere around each instance, which turns most of them away, and then the triangles of the first level of its mesh, in each copy of the batch of a batched instance, as [picking](../3d/render-worlds.md#picking) explains. The instances of meshes that are not pickable stay out.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `layers` | integer | `0xFFFFFFFF` | The layers whose instances the ray reaches, those that share a bit with the `layers` of the instance. |
 | `hidden` | boolean | `false` | Whether the ray reaches the instances whose `visible` is `false`. |
 
-The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. An unknown option raises `Unknown option "<key>".`
+The table holds `instance`, the [`MeshInstance3D`](#meshinstance3d) that the ray hits, `copy`, the copy of its batch that the ray hits, counted from 1, and 1 for an instance without a batch, and the fields of [`mesh:raycast`](#meshraycastray) in the world: `submesh`, `triangle`, `point`, `normal`, `smoothNormal`, `uv`, `front` and `distance`, the meters along the ray. An unknown option raises `Unknown option "<key>".`
 
 ```lua
 local input = require('haylen.input')
@@ -1228,6 +1264,33 @@ for index = 1, 100 do
     buffer[base + 13] = index * 2
 end
 world:setTransforms(trees, buffer)
+```
+
+### world:setBatch(instance, copies, tints)
+
+Draws the mesh of the instance once for each copy in one draw call, as grass, trees, crowds and particles do, as the [surface shaders guide](../3d/surfaces.md#batches) explains. The `FloatBuffer` `copies` holds the matrix of each copy, 16 floats by columns, in the space of the instance, so its `transform` moves the whole batch, and the optional `FloatBuffer` `tints` holds a color of 4 floats in sRGB for each copy, which multiplies the `tint` of the instance. An empty buffer draws nothing until the next batch. A buffer of matrices that is no whole number of copies raises `A batch takes 16 floats for each copy, and <count> floats are no whole number of copies.`, more than 65536 copies raise `A batch holds at most 65536 copies, not <count>.`, tints of another count raise `A batch takes 4 floats of tint for each copy or none, <count> floats against <count> copies.`, and numbers that are not finite raise `The matrices and tints of a batch must hold finite numbers.`
+
+```lua
+local collections = require('haylen.collections')
+
+local copies = collections.newFloatBuffer(16 * 3)
+for copy = 0, 2 do
+    for axis = 0, 3 do
+        copies[copy * 16 + axis * 5 + 1] = 1
+    end
+    copies[copy * 16 + 13] = copy * 2
+end
+world:setBatch(rocks, copies)
+print(rocks.batchSize) -- 3
+```
+
+### world:clearBatch(instance)
+
+Draws the instance once again at its own transform.
+
+```lua
+world:clearBatch(rocks)
+print(rocks.batched) -- false
 ```
 
 ### world:addLight(options)
@@ -1301,7 +1364,7 @@ print(world:containsOccluder(wall))
 
 ## MeshInstance3D
 
-A mesh placed in a render world, which keeps its world alive. Its properties read and write the world, and `bounds`, `lodLevel` and `valid` only read:
+A mesh placed in a render world, which keeps its world alive. Its properties read and write the world, and `bounds`, `lodLevel`, `batched`, `batchSize` and `valid` only read:
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1316,7 +1379,9 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |
 | `lodBias` | number | `1` | The factor of the share of the view that it covers when the renderer picks its level of detail, above 0, so a bias above 1 keeps the finer levels longer, as [levels of detail](../3d/render-worlds.md#draw-distances-and-levels-of-detail) explains. |
 | `lodLevel` | integer | | The level of detail that it drew with last, `0` for the mesh itself and `n` for the item `n` of the `lods` of its mesh. |
-| `bounds` | `Sphere` | | The sphere around it in the world, which culling reads. |
+| `bounds` | `Sphere` | | The sphere around it in the world, which culling reads, around every copy of its batch. |
+| `batched` | boolean | | Whether it draws the copies of a batch of [`world:setBatch`](#worldsetbatchinstance-copies-tints). |
+| `batchSize` | integer | | The copies of its batch. |
 | `valid` | boolean | | Whether it is still in its world. |
 
 Two handles of one instance of one world are `==`.
@@ -1391,6 +1456,65 @@ local m = require('haylen.math')
 
 wall.size = m.vec2(12, 4)
 wall.transform = m.compose({0, 2, -14})
+```
+
+## Surface shaders
+
+A surface shader gives a material its own look, as the [surface shaders guide](../3d/surfaces.md) explains. The engine brings surfaces for water, foliage, impostors, terrains, particles and trails, and these functions write their uniforms from the types of the engine.
+
+### graphics3d.getShader(name)
+
+Returns the surface shader of the engine of the name: `'foliage'`, `'impostor'`, `'particle'`, `'terrain'`, `'trail'` or `'water'`, which a material takes in its `shader` option. Another name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+```
+
+### graphics3d.setWaves(material, waves, time)
+
+Writes up to 16 Gerstner waves into a material of the water surface with their time in seconds, a [`GerstnerWaves3D`](math.md#gerstnerwaves3d) or a list of its waves, so the water moves its grid as the water of [`haylen.physics3d`](physics3d.md#forcefield3d) moves what floats on it, when the time is the `time` of that field. It keeps the time it wrote before, so the motion of the water reaches the effects of the screen. A material of another shader raises `Only a material with the water surface shader of "graphics3d.getShader" takes waves of water.`, more waves raise `The water surface draws at most 16 waves, while the waves hold <count>.`, and a time that is not finite raises `The time of the waves must be a finite number of seconds.`
+
+```lua
+local m = require('haylen.math')
+
+local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}})
+function scene:update(dt)
+    graphics3d.setWaves(sea, waves, field.time)
+end
+```
+
+### graphics3d.setWind(material, wind)
+
+Writes a wind into a material of the foliage surface. The table `wind` takes these keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `direction` | `Vec3` | `{1, 0, 0}` | The direction the wind blows along the ground, whose height the wind ignores. |
+| `strength` | number | `0.1` | How many meters the wind moves a vertex at the bend height. |
+| `frequency` | number | `0.5` | The gusts that pass a point each second. |
+| `gustLength` | number | `12` | The meters between two gusts across the world. |
+| `flutter` | number | `0.3` | The share of the sway that the leaves flutter, from 0 to 1. |
+| `bendHeight` | number | `1` | The height in the space of the mesh where the sway reaches its strength. |
+| `benders` | list | none | Up to 4 spheres, tables `{center, radius}` in the world, that push the stems inside them away from their centers, such as characters that walk through grass. |
+
+A material of another shader raises `Only a material with the foliage surface shader of "graphics3d.getShader" takes a wind.`, values out of range raise `A wind needs finite numbers, a strength and a frequency of 0 or more, a flutter from 0 to 1 and a gust length and a bend height above 0.` or `A bender of a wind needs a finite center and a radius of 0 or more.`, more benders raise `A wind takes at most 4 benders, not <count>.`, and an unknown key raises `Unknown option "<key>".`
+
+```lua
+local grassMaterial = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), alphaMode = 'mask', doubleSided = true})
+graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, benders = {{center = player.position, radius = 0.8}}})
+```
+
+### graphics3d.newImpostorMesh()
+
+Returns the quad of the impostor surface, a [`Mesh3D`](#mesh3d) from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, facing `+z`, with normals and texture coordinates. The matrix of each copy of a batch gives its width with its `x` axis and its height with its `y` axis, and the material takes the atlas of the views of the model as `impostor_atlas` and the count of its frames in the first number of `impostor_frames`.
+
+```lua
+local forest = world:add({mesh = graphics3d.newImpostorMesh(), materials = {graphics3d.newMaterial({shader = graphics3d.getShader('impostor'), alphaMode = 'mask'})}})
+forest.materials[1]:set('impostor_atlas', assets.texture('textures/tree-views.png'))
+forest.materials[1]:set('impostor_frames', {8, 0, 0, 0})
 ```
 
 ## Views

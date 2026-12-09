@@ -110,8 +110,11 @@ struct ShaderResource {
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
 
-    // The uniform blocks and textures of the shader library, which the engine fills itself and materials never list.
-    static constexpr std::array<std::string_view, 3> kEngineBlocks{"haylen_vs_params", "haylen_draw_params", "haylen_lit_params"};
+    [[nodiscard]] static bool isEngineBlock(std::string_view block) noexcept;
+    [[nodiscard]] static bool isEngineTexture(std::string_view texture) noexcept;
+
+    // The uniform blocks and textures of the shader library, which the engine fills itself and materials never list: every block and texture whose name starts with the prefix, and the textures of the sprites of 2D.
+    static constexpr std::string_view kEnginePrefix = "haylen_";
     static constexpr std::array<std::string_view, 8> kEngineTextures{"sprite_texture", "sprite_texture_1", "sprite_texture_2", "sprite_texture_3", "sprite_texture_4", "sprite_texture_5", "sprite_texture_6", "sprite_texture_7"};
 
     std::string name;

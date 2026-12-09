@@ -1,0 +1,231 @@
+# 🖌️ Surface shaders
+
+This page explains surface shaders, the shaders that give a material of 3D its own look: the surface contract that they follow, the two hooks they write, the uniforms and textures of their materials, the variants they compile into, soft and additive surfaces, the time of a world, the batches that draw many copies in one call and the surfaces that the engine brings for water, foliage, impostors, terrains, particles and trails.
+
+## What a surface shader is
+
+A material of 3D draws with the standard surface of the engine, the metallic and roughness model of glTF with its factors and textures, unless it names a surface shader. A surface shader decides two things in its place: where each vertex goes, and what each point of the surface shows, its color, alpha, normal, metallic share, roughness, occlusion, emission and transmission. Everything else stays the work of the renderer: the lights, the shadows, the effects of the screen, the transparency, the G-buffer and the shadow maps.
+
+A surface shader is a source in the [Haylen shader language](../graphics/shaders.md#the-haylen-shader-language) that includes `haylen/surface3d.glsl`, the surface contract. The contract declares one program, `surface3d`, with a variant for every pass, mesh and material, so a surface shader of an app or a plugin draws in every pass that the surfaces of the engine draw in: the depth prepass, the G-buffer, the lit and unlit passes, weighted transparency, transmission and the shadow maps. The surfaces of the engine use the same contract, so an app reaches everything they do.
+
+## Writing a surface shader
+
+A source includes the contract and defines up to two blocks. The block `surface_vertex` defines `void haylen_vertex(inout HaylenVertex v)`, which may move each vertex, and the block `surface_fragment` defines `void haylen_surface(HaylenFragment f, inout HaylenSurface s)`, which fills the surface of each point. Each block declares the uniform blocks and textures it reads. A source that leaves out a block keeps the vertex as the mesh places it, or the surface that the contract starts with, white and opaque.
+
+This source makes a surface of lava that flows and glows:
+
+```glsl
+@include haylen/surface3d.glsl
+
+@block surface_vertex
+@end
+
+@block surface_fragment
+layout(binding=6) uniform lava_material {
+    vec4 lava_hot;
+    vec4 lava_flow;
+};
+
+layout(binding=0) uniform texture2D lava_noise;
+layout(binding=0) uniform sampler lava_noise_sampler;
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    vec2 uv = f.uv + lava_flow.xy * f.time;
+    float heat = texture(sampler2D(lava_noise, lava_noise_sampler), uv).r;
+    s.base_color = vec3(0.05, 0.02, 0.01);
+    s.roughness = 0.8;
+    s.emission = lava_hot.rgb * heat * lava_hot.a;
+}
+@end
+```
+
+The command `haylen app shaders` compiles every source under `content/shaders/` that includes `haylen/surface3d.glsl` into a `.shader` package, as the [shader guide](../graphics/shaders.md#compiling) explains, and a material takes the shader in its `shader` option. Its uniforms and textures take their values through `material:set`:
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local lava = graphics3d.newMaterial({shader = assets.shader('shaders/lava.shader')})
+lava:set('lava_hot', {r = 4, g = 1.2, b = 0.2, a = 1})
+lava:set('lava_flow', {0.02, 0.01, 0, 0})
+lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linear'}))
+```
+
+A source that declares a `@program` of its own next to the contract stops the command with `The surface shader <file> declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.`, and a shader that is no surface shader raises `The shader "<name>" is no surface shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own.` in `graphics3d.newMaterial`.
+
+## The vertex hook
+
+The vertex hook takes a `HaylenVertex` and changes the fields it wants to change. The renderer calls it once for the vertex of the frame and once for the vertex of the frame before when the G-buffer draws its motion, so a surface that the hook moves, such as waves, shows its motion to the effects that read it.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `object_position` | `vec3` | The position in the space of the mesh, which only reads. |
+| `world_position` | `vec3` | The position in the world in meters, which the hook may move. |
+| `world_normal` | `vec3` | The normal in the world, which the hook may turn. |
+| `world_tangent` | `vec4` | The tangent in the world with its sign, which the hook may turn. |
+| `uv` | `vec2` | The first texture coordinates. |
+| `color` | `vec4` | The color of the vertex in linear light. |
+| `custom0`, `custom1` | `vec4` | Two values of the hook's own, zero by default, which reach the surface hook. |
+| `model` | `mat4` | The world matrix of the instance, or of the copy of a batch. |
+| `tint` | `vec4` | The tint of the instance in linear light. |
+| `time` | `float` | The time of the world in seconds, or its time in the frame before. |
+| `eye`, `right`, `up` | `vec3` | The position of the camera and its right and up axes in the world. |
+| `previous` | `bool` | Whether this is the vertex of the frame before. |
+
+A shadow map draws from the camera of the view it serves, so a surface that turns toward the camera, such as particles and impostors, casts the shadow of what the camera sees.
+
+## The surface hook
+
+The surface hook takes a `HaylenFragment`, which only reads, and fills a `HaylenSurface`. The tint of the instance multiplies the base color and the alpha after the hook.
+
+| Field of `HaylenFragment` | Type | Meaning |
+| --- | --- | --- |
+| `world_position` | `vec3` | The point in the world in meters. |
+| `face_normal` | `vec3` | The normal of the mesh, or of its face for a mesh without normals, turned toward the side the camera sees. |
+| `world_tangent` | `vec4` | The tangent in the world with its sign. |
+| `uv` | `vec2` | The first texture coordinates. |
+| `color` | `vec4` | The color of the vertices in linear light. |
+| `custom0`, `custom1` | `vec4` | The two values that the vertex hook wrote. |
+| `tint` | `vec4` | The tint of the instance in linear light. |
+| `view_direction` | `vec3` | The direction from the point to the camera. |
+| `view_depth` | `float` | The distance of the point along the camera in meters. |
+| `object_position` | `vec3` | The point in the space of the mesh. |
+| `time` | `float` | The time of the world in seconds. |
+
+| Field of `HaylenSurface` | Type | Starts at | Meaning |
+| --- | --- | --- | --- |
+| `base_color` | `vec3` | white | The base color in linear light. |
+| `alpha` | `float` | `1` | The alpha, which the alpha mode of the material reads. |
+| `metallic` | `float` | `0` | The metallic share. |
+| `roughness` | `float` | `0.5` | The roughness. |
+| `normal` | `vec3` | `face_normal` | The normal in the world. |
+| `occlusion` | `float` | `1` | The share of the light from every side that reaches the point. |
+| `emission` | `vec3` | black | The light the point gives off in linear light. |
+| `transmission`, `ior`, `thickness` | `float` | `0`, `1.5`, `0` | The light that passes through, as the options of a material describe it. Only the transmissive pass draws it, so the other passes light the surface as if its share were 0. |
+| `attenuation_color`, `attenuation` | `vec3`, `float` | white, `0` | The color that light takes inside the volume, and 1 over the meters after which it takes it, 0 for light that keeps its color. |
+| `additive` | `float` | `0` | The share of the light of a blended surface that adds to what lies behind it instead of covering it, as fire and sparks do. |
+
+The library `haylen/sampling3d.glsl`, which the contract includes, gives surfaces two lookups that hide the tiles of a texture. Triplanar mapping, `haylen_triplanar` with `haylen_triplanar_blend` and `haylen_triplanar_normal`, takes a texture along the three axes of the world and blends the projections by the normal, so steep faces and caves show no stretched texels. Stochastic tiling, `haylen_stochastic` with `haylen_stochastic_blend`, samples a texture at three shifted places of a grid of hexagons and blends them, so a texture repeated over a large surface shows no pattern. Each function gives the places to sample and the weights to blend, and the surface samples its own textures there, since the shader languages pass no texture to a function.
+
+## Uniforms and textures of a material
+
+The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its textures with their samplers take the bindings 0 to 4, since the renderer keeps the others for the view, the draw, the lights, the shadows and the light of the screen. A uniform keeps zeros until the material sets it, and a flat texture that the material lacks reads as white, while a missing texture of another kind raises `The material of the surface shader "<name>" has no texture "<texture>". Give the material a texture of that name, since only a flat texture has the white texture in its place.` at its first draw.
+
+The method `material:set(name, value)` takes a number for a `float` or `int`, a `Vec2` or `Vec3` for a `vec2` or `vec3`, a `Color` for a `vec3` or `vec4`, a `Mat4` for a `mat4`, a list of numbers for an array or any uniform at once, and a texture or `nil` for a texture. The method `material:get(name)` answers in the same forms, as the [reference](../lua-api/graphics3d.md#materialsetname-value) lists. A material keeps the bytes of its blocks between frames, so a frame that changes no value sends nothing.
+
+The options of the material still decide how the surface draws: its model, lit or unlit, its alpha mode with its cutoff, its depth write, its faces, the overlay queue and a transmission above 0, which draws it in the transmissive pass, whose share the shader gives. The factors and textures of the standard surface stay unread.
+
+## Variants
+
+The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps and soft surfaces. The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once.
+
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `occlusion`, `transmission`, `motion`, `logdepth` and `soft`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have:
+
+```glsl
+// Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
+@variants surface3d (lit) (normal) [shadows] [occlusion] [logdepth]
+@variants surface3d (lit) (normal) (shadows) (occlusion) (transmission) [logdepth]
+@variants surface3d (reveal) (normal) [logdepth]
+@variants surface3d (gbuffer) (normal) [motion] [logdepth]
+@variants surface3d (caster)
+```
+
+A draw that needs a variant the package lacks raises `The surface shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/surface3d.glsl".` at its first draw.
+
+## Soft and additive surfaces
+
+A blended surface with a surface shader fades where it meets the opaque surfaces behind it when its material sets `softDistance`, the meters over which it fades, so its edge never cuts through the ground, as soft particles, smoke and fog do. A soft surface makes its view draw a G-buffer, whose depth it reads. Only a material with a surface shader and without transmission fades softly, and any other raises `Only a material with a surface shader and without transmission fades softly, so give it a shader, such as the particles of "graphics3d.getShader", or set its soft distance to 0.`
+
+A surface that sets `additive` in its hook adds that share of its light to what lies behind it instead of covering it, so fire, sparks and magic glow without a second material.
+
+## The time of a world
+
+Every render world keeps its own time in seconds, which the hooks read as `time`. The renderer moves it once for each frame that draws the world, by the time of the frame times the `timeScale` of the world, so a scale of 0 holds grass and waves still, as a paused game or a capture of many frames needs, and 1 follows the real time. An app sets `world.time` to start it anywhere, and a time or a scale that is not finite, or a scale below 0, raises `The time of a render world must be a finite number of seconds.` or `The time scale of a render world must be a finite number of 0 or more.`
+
+## Batches
+
+A batch draws the mesh of one instance many times in one draw call, as grass, rocks, trees, crowds and particles do. The method `world:setBatch(instance, copies, tints)` takes the matrices of the copies, 16 floats each by columns in a float buffer, in the space of the instance, so moving the instance moves the whole batch, and optionally a tint of 4 floats for each copy, which multiplies the tint of the instance. The renderer culls a batch as one sphere around every copy, draws it once in every pass and hands each copy to the hooks as `model` and `tint`. A batch holds at most 65536 copies, and an empty batch draws nothing. The method `world:clearBatch(instance)` draws the instance once again at its own transform.
+
+```lua
+local collections = require('haylen.collections')
+
+-- A grid of 1000 tufts half a meter apart, each matrix the identity moved to its place.
+local copies = collections.newFloatBuffer(16 * 1000)
+for copy = 0, 999 do
+    local first = copy * 16
+    for axis = 0, 3 do
+        copies[first + axis * 5 + 1] = 1
+    end
+    copies[first + 13] = (copy % 40) * 0.5
+    copies[first + 15] = (copy // 40) * 0.5
+end
+world:setBatch(grass, copies)
+```
+
+## Surfaces of the engine
+
+The function `graphics3d.getShader(name)` returns a surface shader of the engine, which a material takes like any other. Each one comes with its helpers, which write its uniforms from the types of the engine.
+
+| Name | What it draws | Helpers |
+| --- | --- | --- |
+| `'foliage'` | Grass, bushes and trees that bend in the wind, with gusts that roll across the world, a flutter of the leaves and up to 4 benders that push the stems away, such as characters that walk through the grass. Its color is `foliage_color` in linear light times the texture `foliage_texture` and the colors of the vertices, and a mask cuts its leaves. | [`graphics3d.setWind`](../lua-api/graphics3d.md#graphics3dsetwindmaterial-wind) |
+| `'impostor'` | A far model as a quad that stands upright and turns around its vertical axis toward the camera, showing the frame of the atlas `impostor_atlas` that faces the camera most, so a far tree costs two triangles. The first number of the uniform `impostor_frames` holds the count of the frames, which lie in one row, the first seen from the positive `z` axis of the model and the next ones turning counter-clockwise seen from above. | [`graphics3d.newImpostorMesh`](../lua-api/graphics3d.md#graphics3dnewimpostormesh) |
+| `'particle'` | Particles, each copy of a batch a quad that faces the camera, as the [particles guide](particles.md) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
+| `'terrain'` | A terrain with up to 8 paint layers that blend by their heights, take their textures along the axes of the world on steep slopes, grow their tiles with the distance and hide their repeats with stochastic tiling, as the [terrain guide](terrain.md#surfaces) explains. | [`terrain3d.newSurface`](../lua-api/terrain3d.md#terrain3dnewsurfaceoptions) |
+| `'trail'` | Trails and ribbons, a strip that turns toward the camera or lies across its alignment, as the [particles guide](particles.md#trails) explains. | [`haylen.particles3d`](../lua-api/particles3d.md) |
+| `'water'` | Water, a flat grid that Gerstner waves move, with ripples, foam on the sharp crests and the light that passes through it. | [`graphics3d.setWaves`](../lua-api/graphics3d.md#graphics3dsetwavesmaterial-waves-time) |
+
+An unknown name raises `The engine has no surface shader "<name>". The surface shaders are "foliage", "impostor", "particle", "terrain", "trail" and "water".`
+
+### Water
+
+The water surface moves a flat grid of the app, such as a plane of many cells, by the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, so what floats rides the waves that show. The function `graphics3d.setWaves(material, waves, time)` writes up to 16 waves and their time into the material each frame, and the time comes from the water of the physics, so both see the same sea. The uniforms `water_color`, `water_foam`, `water_surface` and `water_transmission` give its color, its foam, its roughness with its ripples and the light that passes through it.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+
+local waves = m.gerstnerWaves3d({{direction = {1, 0.3}, wavelength = 12, amplitude = 0.4}, {direction = {-0.4, 1}, wavelength = 5, amplitude = 0.15}})
+local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
+sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
+sea:set('water_foam', {0.9, 0.95, 1, 0.3})
+sea:set('water_surface', {0.05, 0.2, 2, 0.5})
+
+function scene:update(dt)
+    graphics3d.setWaves(sea, waves, field.time)
+end
+```
+
+### Foliage and wind
+
+The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place.
+
+```lua
+local grassMaterial = graphics3d.newMaterial({shader = graphics3d.getShader('foliage'), alphaMode = 'mask', doubleSided = true})
+grassMaterial:set('foliage_color', {0.35, 0.6, 0.2, 1})
+graphics3d.setWind(grassMaterial, {direction = m.vec3(1, 0, 0.3), strength = 0.15, gustLength = 15, benders = {{center = player.position, radius = 0.8}}})
+```
+
+### Impostors
+
+An impostor stands in for a far model, such as a tree of a forest, with an atlas of views of the model taken around it. The function `graphics3d.newImpostorMesh()` makes its quad, from `-0.5` to `0.5` along `x` and from `0` to `1` along `y`, and the matrix of each copy gives its width with its `x` axis and its height with its `y` axis. An app renders the views of the atlas itself, such as through `graphics3d.capture` with a camera that turns around the model, and draws the near models and the far impostors as two batches that a distance splits.
+
+## From C++
+
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write` and `graphics3d::Wind3D::writeTo` write water and wind, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+
+```cpp
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
+
+void plantGrass(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::MeshInstance3D grass, const haylen::graphics::Shader& foliage, std::span<const haylen::math::Mat4> places) {
+    haylen::graphics3d::Material3D material = haylen::graphics3d::Material3D::create({.alphaMode = haylen::graphics3d::Material3D::AlphaMode::Mask, .doubleSided = true, .shader = foliage});
+    material.set("foliage_color", haylen::math::Color{0.35F, 0.6F, 0.2F, 1.0F});
+    haylen::graphics3d::Wind3D wind;
+    wind.strength = 0.15F;
+    wind.writeTo(material);
+    world.setMaterials(grass, {material});
+    world.setBatch(grass, places);
+}
+```

@@ -95,7 +95,7 @@ TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
     EXPECT_TRUE(shaders.getFeatures().has("shadows"));
     EXPECT_FALSE(shaders.getFeatures().has("vertexColors"));
-    EXPECT_THROW(static_cast<void>(shaders.get("reveal3d")), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(shaders.get("weighted3d")), std::invalid_argument);
 
     drawMesh(fixture, makeMesh(fixture.engine(), true));
     fixture.frames(2);
@@ -130,6 +130,8 @@ TEST_F(Shaders3DTest, ReadsTheFeaturesOfHaylenJson) {
     EXPECT_EQ(declared.findMissing(shadowed), "shadows");
     EXPECT_EQ(declared.findMissingPackage("occlusion3d"), "screenEffects");
     EXPECT_EQ(declared.findMissingPackage("mesh3d"), std::nullopt);
+    EXPECT_EQ(declared.findMissingPackage("trail3d"), "vertexColors");
+    EXPECT_EQ(Features3D::readSection(core::Json::parse(R"({"features": ["vertexColors"]})")).findMissingPackage("trail3d"), "materialTextures");
     EXPECT_THROW(static_cast<void>(declared.findMissingPackage("missing3d")), std::invalid_argument);
 
     // clang-format off

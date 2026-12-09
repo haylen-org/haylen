@@ -1,0 +1,98 @@
+-- The meshes, textures and view that the tests of surface shaders share: a flat grid that waves move, a blade of grass, the texture arrays of terrain layers, an atlas of the views of a tree and the view that fills the play area.
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+local m = require('haylen.math')
+local ui = require('haylen.ui')
+local viewport = require('haylen.viewport')
+
+local outdoors = {}
+
+-- A flat square grid of the size in meters with the cells along each side, facing up, centered on the origin.
+function outdoors.grid(size, cells)
+    local positions, normals, indices = {}, {}, {}
+    local up = m.vec3(0, 1, 0)
+    local step = size / cells
+    for row = 0, cells do
+        for column = 0, cells do
+            positions[#positions + 1] = m.vec3(column * step - size / 2, 0, row * step - size / 2)
+            normals[#normals + 1] = up
+        end
+    end
+    for row = 0, cells - 1 do
+        for column = 0, cells - 1 do
+            local corner = row * (cells + 1) + column + 1
+            local below = corner + cells + 1
+            indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = corner, below, corner + 1
+            indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = corner + 1, below, below + 1
+        end
+    end
+    return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
+end
+
+-- A blade of grass 0.4 meters tall that narrows to its tip, dark at its root and light at its tip, seen from both sides.
+function outdoors.blade()
+    local root = {r = 0.25, g = 0.4, b = 0.12, a = 1}
+    local tip = {r = 0.8, g = 0.95, b = 0.45, a = 1}
+    local facing = m.vec3(0, 0, 1)
+    return graphics3d.newMesh({
+        positions = {m.vec3(-0.03, 0, 0), m.vec3(0.03, 0, 0), m.vec3(-0.015, 0.22, 0), m.vec3(0.015, 0.22, 0), m.vec3(0, 0.4, 0)},
+        normals = {facing, facing, facing, facing, facing},
+        colors = {root, root, {r = 0.5, g = 0.7, b = 0.25, a = 1}, {r = 0.5, g = 0.7, b = 0.25, a = 1}, tip},
+        indices = {1, 2, 3, 2, 4, 3, 3, 4, 5},
+    })
+end
+
+-- A texture array of square layers of the size, each filled by the function of its layer, which answers the red, green, blue and alpha bytes of a texel.
+function outdoors.array(size, layers, colorSpace)
+    local texture = graphics.newTexture(size, size, {kind = 'array', layers = #layers, dynamic = true, mipmaps = true, filter = 'linear', wrap = 'repeat', colorSpace = colorSpace})
+    for index, texel in ipairs(layers) do
+        local bytes = {}
+        for y = 0, size - 1 do
+            for x = 0, size - 1 do
+                bytes[#bytes + 1] = string.char(texel(x, y))
+            end
+        end
+        texture:update(table.concat(bytes), {layer = index - 1})
+    end
+    return texture
+end
+
+-- An atlas of the views of a tree around it in one row of the frames, each frame a trunk under a crown whose lit side turns with the view, whose alpha covers the texels on its edges by their share, so the cut of the mask follows the outline smoothly at any size.
+function outdoors.treeAtlas(frames, width, height)
+    local bytes = {}
+    for y = height - 1, 0, -1 do
+        for x = 0, frames * width - 1 do
+            local frame = x // width
+            local u = ((x % width) + 0.5) / width - 0.5
+            local v = (y + 0.5) / height
+            local light = 0.6 + 0.4 * math.cos(frame / frames * 2 * math.pi + u * 3)
+            local side = ((1 - v) * 0.55 - math.abs(u)) * width + 0.5
+            local bottom = (v - 0.25) * height + 0.5
+            local crown = math.max(0, math.min(1, side, bottom))
+            local trunk = v < 0.3 and math.max(0, math.min(1, (0.05 - math.abs(u)) * width + 0.5)) or 0
+            local alpha = math.floor(255 * math.max(crown, trunk) + 0.5)
+            if trunk > crown then
+                bytes[#bytes + 1] = string.char(90, 60, 35, alpha)
+            else
+                bytes[#bytes + 1] = string.char(math.floor(40 * light), math.floor(110 * light), math.floor(45 * light), alpha)
+            end
+        end
+    end
+    return graphics.newTexture(frames * width, height, {pixels = table.concat(bytes), filter = 'linear'})
+end
+
+-- Draws the world through the camera over the play area of the test, whose place on the screen the camera takes as a share of the visible area.
+function outdoors.render(test, world, eye)
+    graphics2d.beginScreen({order = -1})
+    local visible = viewport.visibleRect()
+    graphics2d.drawRect(visible, ui.themeColor('background'))
+    local stage = test.stage
+    if not stage then
+        return
+    end
+    eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
+    graphics3d.render(world, eye)
+end
+
+return outdoors

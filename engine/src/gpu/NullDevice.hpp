@@ -44,7 +44,7 @@ class NullDevice final : public Device {
     static constexpr int kProgramPoolSize = 512;
     static constexpr int kPipelinePoolSize = 2048;
 
-    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, and the write masks of the first color of the pipelines it applied.
+    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the write masks of the first color of the pipelines it applied, and its draws with the instances they drew.
     struct PassRecord {
         bool swapchain = false;
         int surface = 0;
@@ -53,6 +53,7 @@ class NullDevice final : public Device {
         std::size_t colors = 0;
         std::vector<ColorMask> masks;
         int draws = 0;
+        int instances = 0;
     };
 
     // The bindings a program was made with and the bytes of its SPIR-V modules.
@@ -326,6 +327,7 @@ class NullDevice final : public Device {
     void checkTexture(const TextureBinding& binding, Image image) const;
     void checkSampler(const SamplerBinding& binding, Sampler sampler) const;
     void checkIndexRange(int first, int count) const;
+    void checkInstanceRange(int instances) const;
     [[nodiscard]] std::uint32_t bindUniformBuffers(const ProgramRecord& program, const Bindings& bindings);
     void writeStream(BufferState& state, std::size_t offset, std::size_t size);
     [[nodiscard]] BufferState& getBuffer(Buffer buffer);

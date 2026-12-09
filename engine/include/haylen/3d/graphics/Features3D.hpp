@@ -21,7 +21,8 @@ class Features3D final {
     static constexpr std::array<std::string_view, 8> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "screenEffects", "shadows", "transmission", "vertexColors", "weightedTransparency"};
 
     // The feature of an app that each feature of the shaders of 3D needs. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 10> kShaderFeatures{{
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 12> kShaderFeatures{{
+        {"caster", "shadows"},
         {"color", "vertexColors"},
         {"gbuffer", "screenEffects"},
         {"logdepth", "logarithmicDepth"},
@@ -29,14 +30,20 @@ class Features3D final {
         {"mask", "alphaMask"},
         {"motion", "screenEffects"},
         {"occlusion", "screenEffects"},
+        {"reveal", "weightedTransparency"},
         {"shadows", "shadows"},
         {"tangent", "materialTextures"},
         {"transmission", "transmission"},
     }};
 
-    // The shader packages of 3D, which the folder `haylen-shaders` of a package holds, with the feature of an app that the whole package needs, empty for a package that every app that draws in 3D carries.
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 26> kPackages{{
-        {"bloom3d", ""}, {"camera3d", ""}, {"contact3d", "screenEffects"}, {"denoise3d", "screenEffects"}, {"exposure3d", ""}, {"flare3d", ""}, {"fxaa3d", ""}, {"history3d", ""}, {"mesh3d", ""}, {"occlusion3d", "screenEffects"}, {"reflection3d", "screenEffects"}, {"resolve3d", ""}, {"reveal3d", "weightedTransparency"}, {"scale3d", ""}, {"shadow3d", ""}, {"shafts3d", ""}, {"sky3d", ""}, {"smaa3d", ""}, {"taa3d", ""}, {"tone3d-aces", ""}, {"tone3d-agx", ""}, {"tone3d-cineon", ""}, {"tone3d-neutral", ""}, {"tone3d-none", ""}, {"tone3d-reinhard", ""}, {"weighted3d", "weightedTransparency"},
+    // A shader package of 3D, which the folder `haylen-shaders` of a package holds, with the features of an app that the whole package needs, none for a package that every app that draws in 3D carries, such as the trail, whose every variant reads the tangents and the colors of its strip.
+    struct Package {
+        std::string_view name;
+        std::array<std::string_view, 2> needs{};
+    };
+
+    static constexpr std::array<Package, 30> kPackages{{
+        {"bloom3d", {}}, {"camera3d", {}}, {"contact3d", {"screenEffects"}}, {"denoise3d", {"screenEffects"}}, {"exposure3d", {}}, {"flare3d", {}}, {"foliage3d", {}}, {"fxaa3d", {}}, {"history3d", {}}, {"impostor3d", {}}, {"mesh3d", {}}, {"occlusion3d", {"screenEffects"}}, {"particle3d", {}}, {"reflection3d", {"screenEffects"}}, {"resolve3d", {}}, {"scale3d", {}}, {"shafts3d", {}}, {"sky3d", {}}, {"smaa3d", {}}, {"taa3d", {}}, {"terrain3d", {}}, {"tone3d-aces", {}}, {"tone3d-agx", {}}, {"tone3d-cineon", {}}, {"tone3d-neutral", {}}, {"tone3d-none", {}}, {"tone3d-reinhard", {}}, {"trail3d", {"materialTextures", "vertexColors"}}, {"water3d", {}}, {"weighted3d", {"weightedTransparency"}},
     }};
 
     // The features of an app without the key, which keeps every feature.

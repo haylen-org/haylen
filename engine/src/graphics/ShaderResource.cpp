@@ -177,10 +177,18 @@ ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage::Pro
     return info;
 }
 
-// The members of the material blocks come from the program that declares each block first. The count and the offset of a member never go past the bytes of its block, so the bytes of a uniform never wrap around.
+bool ShaderResource::isEngineBlock(std::string_view block) noexcept {
+    return block.starts_with(kEnginePrefix);
+}
+
+bool ShaderResource::isEngineTexture(std::string_view texture) noexcept {
+    return texture.starts_with(kEnginePrefix) || std::ranges::find(kEngineTextures, texture) != kEngineTextures.end();
+}
+
+// The material blocks are the blocks of either stage that the shader library does not own, such as the values of a surface shader of 3D that move its vertices. The members of the material blocks come from the program that declares each block first. The count and the offset of a member never go past the bytes of its block, so the bytes of a uniform never wrap around.
 void ShaderResource::readMaterialBlocks(const ShaderPackage::Program& program) {
     for (const ShaderPackage::Block& block : program.blocks) {
-        if (readStage(block.stage) != gpu::Device::Stage::Fragment || std::ranges::find(kEngineBlocks, block.name) != kEngineBlocks.end() || std::ranges::find(blocks, block.name, &Shader::Block::name) != blocks.end()) {
+        if (isEngineBlock(block.name) || std::ranges::find(blocks, block.name, &Shader::Block::name) != blocks.end()) {
             continue;
         }
 
@@ -203,10 +211,10 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Program& program) {
     }
 }
 
-// Materials fill the fragment blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own.
+// Materials fill the blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own.
 void ShaderResource::readMaterialBindings(const ProgramInfo& program) {
     for (const Block& block : program.blocks) {
-        if (block.stage != gpu::Device::Stage::Fragment || std::ranges::find(kEngineBlocks, block.name) != kEngineBlocks.end()) {
+        if (isEngineBlock(block.name)) {
             continue;
         }
 
@@ -221,7 +229,7 @@ void ShaderResource::readMaterialBindings(const ProgramInfo& program) {
     }
 
     for (const TextureInfo& texture : program.textures) {
-        if (std::ranges::find(kEngineTextures, texture.name) == kEngineTextures.end() && std::ranges::find(textures, texture.name, &Shader::TextureSlot::name) == textures.end()) {
+        if (!isEngineTexture(texture.name) && std::ranges::find(textures, texture.name, &Shader::TextureSlot::name) == textures.end()) {
             textures.push_back({.name = texture.name, .slot = texture.slot, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled});
         }
     }
@@ -418,10 +426,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
     for (const Block& block : info.blocks) {
         made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
-
-        if (block.stage == gpu::Device::Stage::Fragment) {
-            made.blocks.push_back(block.slot);
-        }
+        made.blocks.push_back(block.slot);
     }
 
     for (const TextureInfo& texture : info.textures) {

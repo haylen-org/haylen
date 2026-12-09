@@ -1,0 +1,197 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cmath>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Impostor3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/WaterWaves3D.hpp"
+#include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::graphics3d {
+
+// The surface shaders of the engine, which apps give their materials through `Shaders3D::getSurface`: each one draws through every pass of a view on the surface contract, the water takes the waves of the physics and the foliage takes a wind.
+class SurfaceShaders3DTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        ASSERT_TRUE(fixture.frameUntil([this] { return getShaders().isLoaded(); }));
+        camera.position = {0.0F, 2.0F, 10.0F};
+    }
+
+    [[nodiscard]] const Shaders3D& getShaders() {
+        return fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    }
+
+    [[nodiscard]] gpu::NullDevice& getGpu() {
+        return fixture.host().getGpu();
+    }
+
+    // A quad with every attribute that the surfaces of the engine read, whose tangents give a trail its direction and half width.
+    [[nodiscard]] Mesh3D makeQuad() {
+        MeshData3D data;
+        data.positions = {{-0.5F, 0.0F, 0.0F}, {0.5F, 0.0F, 0.0F}, {0.5F, 1.0F, 0.0F}, {-0.5F, 1.0F, 0.0F}};
+        data.normals.assign(4, {0.0F, 0.0F, 1.0F});
+        data.tangents.assign(4, {1.0F, 0.0F, 0.0F, 0.1F});
+        data.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+        data.colors.assign(4, math::Color::white());
+        data.indices = {0, 1, 2, 0, 2, 3};
+        return Mesh3D::create(fixture.engine().getGraphics(), data);
+    }
+
+    // The terrain reads the colors and normals of its layers from texture arrays, which an app always gives it, and the other textures of the surfaces take the white texture.
+    [[nodiscard]] Material3D makeMaterial(std::string_view surface) {
+        Material3D::Options options;
+        options.shader = getShaders().getSurface(surface);
+        options.alphaMode = surface == "trail" ? Material3D::AlphaMode::Blend : Material3D::AlphaMode::Opaque;
+        Material3D material = Material3D::create(options);
+        if (surface == "terrain") {
+            graphics::Device& device = fixture.engine().getGraphics();
+            const graphics::Device::TextureData layers{.type = gpu::Device::TextureType::Array, .width = 4, .height = 4, .layers = 2};
+            material.setTexture("terrain_colors", device.createTexture(layers, math::Color::white()));
+            material.setTexture("terrain_normals", device.createTexture(layers, math::Color{0.5F, 0.5F, 1.0F, 1.0F}));
+        }
+
+        return material;
+    }
+
+    void renderWorldEachFrame() {
+        // clang-format off
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
+            engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        }));
+        // clang-format on
+    }
+
+    test::EngineFixture fixture;
+    Camera3D camera;
+    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+};
+
+// Every surface shader of the engine draws in a lit view with a light that casts shadows, so each holds the variants of the views and of the shadow maps that the contract declares, but the trail, which blends and casts no shadow.
+TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
+    const Mesh3D quad = makeQuad();
+    for (const auto& [name, package] : Shaders3D::kSurfaces) {
+        static_cast<void>(world->add({.mesh = quad, .materials = {makeMaterial(name)}}));
+    }
+
+    static_cast<void>(world->addLight({.direction = {0.3F, -1.0F, -0.2F}, .castsShadows = true}));
+    renderWorldEachFrame();
+    ASSERT_NO_THROW(fixture.frames(2));
+
+    int draws = 0;
+    for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+        draws += pass.draws;
+    }
+
+    EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
+}
+
+TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheOnesItHas) {
+    try {
+        static_cast<void>(getShaders().getSurface("lava"));
+        FAIL() << "The surface was not refused.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The engine has no surface shader \"lava\". The surface shaders are \"foliage\", \"impostor\", \"particle\", \"terrain\", \"trail\" and \"water\".");
+    }
+}
+
+// The water takes the constants of the waves that the buoyancy of the physics evaluates, and keeps the time of the write before for its motion vectors.
+TEST_F(SurfaceShaders3DTest, WaterTakesTheWavesOfThePhysicsAndKeepsTheTimeBefore) {
+    Material3D water = makeMaterial("water");
+    const math::GerstnerWaves3D waves({{.direction = {3.0F, 4.0F}, .wavelength = 8.0F, .amplitude = 0.5F, .steepness = 0.6F, .phase = 0.25F}, {.direction = {-1.0F, 0.0F}, .wavelength = 20.0F, .amplitude = 1.0F, .steepness = 0.2F}});
+    WaterWaves3D::write(water, waves, 2.0F);
+    WaterWaves3D::write(water, waves, 2.5F);
+
+    const std::vector<float> header = water.get("water_count");
+    EXPECT_FLOAT_EQ(header[0], 2.0F);
+    EXPECT_FLOAT_EQ(header[1], 2.5F);
+    EXPECT_FLOAT_EQ(header[2], 2.0F);
+
+    // The first wave travels along its direction, with the frequency that deep water gives its length and its share of the steepness of both waves.
+    const std::vector<float> rows = water.get("water_waves");
+    const float number = math::Math::kTau / 8.0F;
+    const float sharpness = 0.6F / (number * 0.5F * 2.0F);
+    EXPECT_FLOAT_EQ(rows[0], 0.6F);
+    EXPECT_FLOAT_EQ(rows[1], 0.8F);
+    EXPECT_FLOAT_EQ(rows[2], number);
+    EXPECT_FLOAT_EQ(rows[3], std::sqrt(math::Math::kStandardGravity * number));
+    EXPECT_FLOAT_EQ(rows[4], 0.5F);
+    EXPECT_FLOAT_EQ(rows[5], sharpness * 0.5F);
+    EXPECT_FLOAT_EQ(rows[6], 0.25F);
+    EXPECT_FLOAT_EQ(rows[7], sharpness * number * 0.5F);
+
+    // The surface at a point of the grid of the shader rises as the physics says it does.
+    const math::Vec3 moved = waves.getDisplacement({1.0F, 2.0F}, 2.5F);
+    float height = 0.0F;
+    for (std::size_t wave = 0; wave < 2; ++wave) {
+        const float* row = rows.data() + wave * 8;
+        height += row[4] * std::sin(row[2] * (row[0] * 1.0F + row[1] * 2.0F) - row[3] * 2.5F + row[6]);
+    }
+
+    EXPECT_NEAR(height, moved.y, 1e-5F);
+}
+
+TEST_F(SurfaceShaders3DTest, RefusesWavesForAMaterialWithoutWaterAndMoreWavesThanTheShaderDraws) {
+    Material3D foliage = makeMaterial("foliage");
+    EXPECT_THROW(WaterWaves3D::write(foliage, math::GerstnerWaves3D({{}}), 0.0F), std::invalid_argument);
+
+    Material3D water = makeMaterial("water");
+    const std::vector<math::GerstnerWaves3D::Wave> many(WaterWaves3D::kMaxWaves + 1);
+    EXPECT_THROW(WaterWaves3D::write(water, math::GerstnerWaves3D(many), 0.0F), std::invalid_argument);
+}
+
+// The wind blows along the ground whatever the height of its direction, and each bender reaches the shader as its center and radius.
+TEST_F(SurfaceShaders3DTest, FoliageTakesTheWindOnTheGroundAndItsBenders) {
+    Material3D foliage = makeMaterial("foliage");
+    Wind3D wind;
+    wind.direction = {3.0F, 5.0F, 4.0F};
+    wind.strength = 0.4F;
+    wind.benders[1] = {.center = {1.0F, 0.0F, 2.0F}, .radius = 0.75F};
+    wind.writeTo(foliage);
+
+    const std::vector<float> direction = foliage.get("wind_direction");
+    EXPECT_FLOAT_EQ(direction[0], 0.6F);
+    EXPECT_FLOAT_EQ(direction[1], 0.0F);
+    EXPECT_FLOAT_EQ(direction[2], 0.8F);
+    EXPECT_FLOAT_EQ(direction[3], 0.4F);
+
+    const std::vector<float> benders = foliage.get("wind_benders");
+    EXPECT_FLOAT_EQ(benders[3], 0.0F);
+    EXPECT_FLOAT_EQ(benders[4], 1.0F);
+    EXPECT_FLOAT_EQ(benders[6], 2.0F);
+    EXPECT_FLOAT_EQ(benders[7], 0.75F);
+
+    wind.flutter = 2.0F;
+    EXPECT_THROW(wind.writeTo(foliage), std::invalid_argument);
+}
+
+// An impostor stands on its root, so a copy placed on the ground shows its whole height above it.
+TEST_F(SurfaceShaders3DTest, TheQuadOfAnImpostorStandsOnItsRoot) {
+    const MeshData3D quad = Impostor3D::makeQuad();
+    const auto [box, sphere] = MeshData3D::computeBounds(quad.positions);
+    EXPECT_FLOAT_EQ(box.min.y, 0.0F);
+    EXPECT_FLOAT_EQ(box.max.y, 1.0F);
+    EXPECT_FLOAT_EQ(box.min.x, -0.5F);
+    EXPECT_FLOAT_EQ(box.max.x, 0.5F);
+}
+
+} // namespace haylen::graphics3d

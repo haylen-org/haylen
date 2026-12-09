@@ -14,12 +14,14 @@ from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs` or a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs` or a surface of 3D that includes `haylen/surface3d.glsl`, whose library declares its program, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D and a tone mapping of 3D, whose libraries declare the variants of the program of a source.
     KINDS: ClassVar[tuple[str, ...]] = ("haylen_vs", "haylen_output3d_vs")
     PROGRAM = re.compile(r"^\s*@program\s+(\w+)\s+(\w+)\s+(\w+)", re.MULTILINE)
+    # The include of the surface contract of 3D, whose library declares the program of every surface shader.
+    SURFACE = re.compile(r"^\s*@include\s+haylen/surface3d\.glsl\s*$", re.MULTILINE)
     # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the file of the SDK that names the shader languages of the port, the first of which the tool reads.
     PORT_TOOL = "port-shaders"
     PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
@@ -30,11 +32,12 @@ class AppShaders:
 
     @staticmethod
     def sources(app: Path) -> list[Path]:
-        """Lists the sources that declare a program, which compile, while the other sources are files they include."""
+        """Lists the sources that declare a program or include the surface contract of 3D, which compile, while the other sources are files they include."""
         sources = []
         for path in sorted((app / "content" / "shaders").rglob("*.glsl")):
             with contextlib.suppress(FileNotFoundError):
-                if re.search(r"^\s*@program\b", path.read_text(encoding="utf-8"), re.MULTILINE):
+                text = path.read_text(encoding="utf-8")
+                if re.search(r"^\s*@program\b", text, re.MULTILINE) or AppShaders.SURFACE.search(text):
                     sources.append(path)
         return sources
 
@@ -76,9 +79,13 @@ class AppShaders:
         except FileNotFoundError:
             return
         declared = AppShaders.PROGRAM.findall(text)
-        if len(declared) != 1 or declared[0][1] not in AppShaders.KINDS:
+        if AppShaders.SURFACE.search(text) and declared:
             raise BuildError(
-                f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".'
+                f'The surface shader `{Repository.shown(source)}` declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.'
+            )
+        if not AppShaders.SURFACE.search(text) and (len(declared) != 1 or declared[0][1] not in AppShaders.KINDS):
+            raise BuildError(
+                f'The shader `{Repository.shown(source)}` must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl", or include "haylen/surface3d.glsl" for a surface of 3D.'
             )
         port = self.port_arguments(port_tool) if port_tool is not None else []
         command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port]

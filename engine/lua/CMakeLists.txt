@@ -121,6 +121,11 @@ set(HAYLEN_LUA_SOURCES
   src/3d/spatial/MeshBvhBinding.cpp
   src/3d/spatial/Spatial3DBinding.cpp
   src/3d/spatial/SpatialIndexBinding.cpp
+  src/3d/particles/Emitter3DBinding.cpp
+  src/3d/particles/Trail3DBinding.cpp
+  src/3d/terrain/Terrain3DBinding.cpp
+  src/3d/terrain/TerrainSurface3DBinding.cpp
+  src/3d/terrain/TerrainTiles3DBinding.cpp
   src/ai/AiBinding.cpp
   src/ai/BehaviorTreeBinding.cpp
   src/ai/InfluenceMapBinding.cpp
@@ -220,6 +225,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Nodes2DModule.cpp
   src/modules/Nodes3DModule.cpp
   src/modules/Particles2DModule.cpp
+  src/modules/Particles3DModule.cpp
   src/modules/Physics2DModule.cpp
   src/modules/Physics3DModule.cpp
   src/modules/PlatformModule.cpp
@@ -227,6 +233,7 @@ set(HAYLEN_LUA_SOURCES
   src/modules/Spatial2DModule.cpp
   src/modules/Spatial3DModule.cpp
   src/modules/StorageModule.cpp
+  src/modules/Terrain3DModule.cpp
   src/modules/TextModule.cpp
   src/modules/TiledModule.cpp
   src/modules/UiModule.cpp

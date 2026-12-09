@@ -51,6 +51,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Primitives3DLuaTests.cpp
   3d/graphics/Renderer3DLuaTests.cpp
   3d/graphics/RenderWorld3DLuaTests.cpp
+  3d/graphics/SurfaceShaders3DLuaTests.cpp
   3d/navigation/Navigation3DLuaTests.cpp
   3d/nodes/NodeTree3DTests.cpp
   3d/physics/CharacterTests.cpp
@@ -68,6 +69,8 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/VehicleTests.cpp
   3d/physics/WaterTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp
+  3d/particles/Particles3DTests.cpp
+  3d/terrain/Terrain3DLuaTests.cpp
   ai/DecisionLuaTests.cpp
   ai/PerceptionLuaTests.cpp
   ai/StateMachineTests.cpp

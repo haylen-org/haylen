@@ -1,0 +1,708 @@
+#include "haylen/3d/terrain/Terrain3D.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <format>
+#include <limits>
+#include <stdexcept>
+
+#include "haylen/math/Mat4.hpp"
+
+namespace haylen::terrain3d {
+
+void Terrain3D::check(const Options& candidate) {
+    const int cells = candidate.resolution - 1;
+    if (candidate.resolution < kMinResolution || candidate.resolution > kMaxResolution || !std::has_single_bit(static_cast<unsigned>(cells))) {
+        throw std::invalid_argument(std::format("The resolution of a terrain must be a power of two plus one from {} to {}, such as 257, and {} is not.", kMinResolution, kMaxResolution, candidate.resolution));
+    }
+    if (candidate.chunkCells < kMinChunkCells || candidate.chunkCells > kMaxChunkCells || !std::has_single_bit(static_cast<unsigned>(candidate.chunkCells)) || candidate.chunkCells > cells) {
+        throw std::invalid_argument(std::format("The \"chunkCells\" of a terrain must be a power of two from {} to {} and at most the {} cells of its side.", kMinChunkCells, kMaxChunkCells, cells));
+    }
+    if (!(candidate.size > 0.0F) || !std::isfinite(candidate.size) || !(candidate.height > 0.0F) || candidate.height > kMaxHeight) {
+        throw std::invalid_argument("The \"size\" and \"height\" of a terrain must be finite numbers of meters above zero, with a height of at most a million meters.");
+    }
+    if (!candidate.position.isFinite()) {
+        throw std::invalid_argument("The \"position\" of a terrain must be a finite point.");
+    }
+    if (candidate.layers < 1 || candidate.layers > kMaxLayers || candidate.densityMaps < 0 || candidate.densityMaps > kMaxDensityMaps) {
+        throw std::invalid_argument(std::format("A terrain has from 1 to {} paint \"layers\" and from 0 to {} \"densityMaps\".", kMaxLayers, kMaxDensityMaps));
+    }
+}
+
+Terrain3D::Terrain3D(const Options& value) : options(value) {
+    check(options);
+    const int cells = options.resolution - 1;
+    spacing = options.size / static_cast<float>(cells);
+    const auto samples = static_cast<std::size_t>(options.resolution) * static_cast<std::size_t>(options.resolution);
+    heights.assign(samples, 0.0F);
+    holes.assign(samples, 0);
+    weights.assign(samples * static_cast<std::size_t>(options.layers), 0);
+    density.assign(samples * static_cast<std::size_t>(options.densityMaps), 0);
+    for (std::size_t sample = 0; sample < samples; ++sample) {
+        weights[sample * static_cast<std::size_t>(options.layers)] = kFullWeight;
+    }
+
+    const int levels = std::countr_zero(static_cast<unsigned>(cells / options.chunkCells)) + 1;
+    ranges.resize(static_cast<std::size_t>(levels));
+    for (int level = 0; level < levels; ++level) {
+        const auto side = static_cast<std::size_t>(getChunksPerSide(level));
+        ranges[static_cast<std::size_t>(level)].assign(side * side, Range{});
+    }
+
+    changed(0, 0, cells, cells);
+}
+
+math::Box Terrain3D::getBounds() const noexcept {
+    const Range& root = ranges.back().front();
+    return {options.position + math::Vec3{0.0F, root.minimum, 0.0F}, options.position + math::Vec3{options.size, root.maximum, options.size}};
+}
+
+void Terrain3D::setHeights(std::span<const float> meters) {
+    if (meters.size() != heights.size()) {
+        throw std::invalid_argument(std::format("A terrain of resolution {} takes {} heights, but it was given {}.", options.resolution, heights.size(), meters.size()));
+    }
+
+    for (const float height : meters) {
+        if (!std::isfinite(height) || std::fabs(height) > kMaxHeight) {
+            throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
+        }
+    }
+
+    std::ranges::copy(meters, heights.begin());
+    changed(0, 0, options.resolution - 1, options.resolution - 1);
+}
+
+void Terrain3D::setHeights(std::span<const std::uint16_t> samples) {
+    if (samples.size() != heights.size()) {
+        throw std::invalid_argument(std::format("A terrain of resolution {} takes {} heights, but it was given {}.", options.resolution, heights.size(), samples.size()));
+    }
+
+    const float scale = options.height / static_cast<float>(std::numeric_limits<std::uint16_t>::max());
+    for (std::size_t sample = 0; sample < samples.size(); ++sample) {
+        heights[sample] = static_cast<float>(samples[sample]) * scale;
+    }
+
+    changed(0, 0, options.resolution - 1, options.resolution - 1);
+}
+
+std::size_t Terrain3D::getIndex(int column, int row) const {
+    if (column < 0 || row < 0 || column >= options.resolution || row >= options.resolution) {
+        throw std::out_of_range(std::format("A terrain of resolution {} has samples from 0 to {} on each side, so it has no sample at column {} and row {}.", options.resolution, options.resolution - 1, column, row));
+    }
+
+    return static_cast<std::size_t>(row) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(column);
+}
+
+void Terrain3D::checkLayer(int layer, int count, std::string_view what) const {
+    if (layer < 0 || layer >= count) {
+        throw std::out_of_range(std::format("The terrain has {} {}s, and the {} asked for is not one of them.", count, what, what));
+    }
+}
+
+float Terrain3D::getSample(int column, int row) const {
+    return heights[getIndex(column, row)];
+}
+
+void Terrain3D::setSample(int column, int row, float meters) {
+    const std::size_t index = getIndex(column, row);
+    if (!std::isfinite(meters) || std::fabs(meters) > kMaxHeight) {
+        throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
+    }
+
+    heights[index] = meters;
+    changed(column, row, column, row);
+}
+
+void Terrain3D::setHole(int column, int row, bool hole) {
+    holes[getIndex(column, row)] = hole ? 1 : 0;
+    changed(column, row, column, row);
+}
+
+bool Terrain3D::isHole(int column, int row) const {
+    return holes[getIndex(column, row)] != 0;
+}
+
+std::size_t Terrain3D::getHoleCount() const noexcept {
+    return holes.size() - static_cast<std::size_t>(std::ranges::count(holes, std::uint8_t{0}));
+}
+
+math::Vec3 Terrain3D::getCorner(int column, int row) const noexcept {
+    const float height = heights[static_cast<std::size_t>(row) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(column)];
+    return options.position + math::Vec3{static_cast<float>(column) * spacing, height, static_cast<float>(row) * spacing};
+}
+
+// The diagonal of a cell runs from its corner of the smallest x and z to the opposite one, so the triangle of the corner of the larger z holds the points whose share along z passes their share along x.
+std::optional<Terrain3D::Surface> Terrain3D::findSurface(float x, float z) const noexcept {
+    const float last = static_cast<float>(options.resolution - 1);
+    const float u = (x - options.position.x) / spacing;
+    const float v = (z - options.position.z) / spacing;
+    if (!(u >= 0.0F && u <= last && v >= 0.0F && v <= last)) {
+        return std::nullopt;
+    }
+
+    const int column = std::min(static_cast<int>(u), options.resolution - 2);
+    const int row = std::min(static_cast<int>(v), options.resolution - 2);
+    const float across = u - static_cast<float>(column);
+    const float along = v - static_cast<float>(row);
+    const float corner = getHeightAt(column, row);
+    const float opposite = getHeightAt(column + 1, row + 1);
+    if (isHoleAt(column, row) || isHoleAt(column + 1, row + 1)) {
+        return std::nullopt;
+    }
+
+    float slopeX = 0.0F;
+    float slopeZ = 0.0F;
+    if (along >= across) {
+        if (isHoleAt(column, row + 1)) {
+            return std::nullopt;
+        }
+
+        const float side = getHeightAt(column, row + 1);
+        slopeX = opposite - side;
+        slopeZ = side - corner;
+    } else {
+        if (isHoleAt(column + 1, row)) {
+            return std::nullopt;
+        }
+
+        const float side = getHeightAt(column + 1, row);
+        slopeX = side - corner;
+        slopeZ = opposite - side;
+    }
+
+    const float height = corner + across * slopeX + along * slopeZ;
+    const math::Vec3 normal = math::Vec3{-slopeX / spacing, 1.0F, -slopeZ / spacing}.getNormalized();
+    return Surface{.height = options.position.y + height, .normal = normal};
+}
+
+std::optional<float> Terrain3D::getHeight(float x, float z) const noexcept {
+    const std::optional<Surface> surface = findSurface(x, z);
+    if (!surface) {
+        return std::nullopt;
+    }
+
+    return surface->height;
+}
+
+std::optional<math::Vec3> Terrain3D::getNormal(float x, float z) const noexcept {
+    const std::optional<Surface> surface = findSurface(x, z);
+    if (!surface) {
+        return std::nullopt;
+    }
+
+    return surface->normal;
+}
+
+// Intersects both faces of a triangle and returns the distance along the ray.
+std::optional<float> Terrain3D::hitTriangle(const math::Ray3D& ray, math::Vec3 a, math::Vec3 b, math::Vec3 c) const noexcept {
+    constexpr float kParallel = 1e-12F;
+    const math::Vec3 edge = b - a;
+    const math::Vec3 other = c - a;
+    const math::Vec3 side = math::Vec3::cross(ray.direction, other);
+    const float determinant = math::Vec3::dot(edge, side);
+    if (std::fabs(determinant) < kParallel) {
+        return std::nullopt;
+    }
+
+    const float inverse = 1.0F / determinant;
+    const math::Vec3 offset = ray.origin - a;
+    const float first = math::Vec3::dot(offset, side) * inverse;
+    if (first < 0.0F || first > 1.0F) {
+        return std::nullopt;
+    }
+
+    const math::Vec3 turn = math::Vec3::cross(offset, edge);
+    const float second = math::Vec3::dot(ray.direction, turn) * inverse;
+    if (second < 0.0F || first + second > 1.0F) {
+        return std::nullopt;
+    }
+
+    const float distance = math::Vec3::dot(other, turn) * inverse;
+    if (distance < 0.0F || distance > ray.length) {
+        return std::nullopt;
+    }
+
+    return distance;
+}
+
+std::optional<math::RayHit3D> Terrain3D::hitCell(const math::Ray3D& ray, int column, int row) const noexcept {
+    const math::Vec3 corner = getCorner(column, row);
+    const math::Vec3 opposite = getCorner(column + 1, row + 1);
+    const bool diagonal = !isHoleAt(column, row) && !isHoleAt(column + 1, row + 1);
+    std::optional<float> nearest;
+    if (diagonal && !isHoleAt(column, row + 1)) {
+        nearest = hitTriangle(ray, corner, getCorner(column, row + 1), opposite);
+    }
+    if (diagonal && !isHoleAt(column + 1, row)) {
+        const std::optional<float> other = hitTriangle(ray, corner, opposite, getCorner(column + 1, row));
+        if (other && (!nearest || *other < *nearest)) {
+            nearest = other;
+        }
+    }
+    if (!nearest) {
+        return std::nullopt;
+    }
+
+    const math::Vec3 point = ray.at(*nearest);
+    const std::optional<Surface> surface = findSurface(point.x, point.z);
+    const float fraction = std::isinf(ray.length) ? 0.0F : *nearest / ray.length;
+    return math::RayHit3D{.point = point, .normal = surface ? surface->normal : math::Vec3::up(), .distance = *nearest, .fraction = fraction};
+}
+
+// Clips the ray to the box of the terrain and walks the cells under it in order, so the first cell with a hit holds the nearest one.
+std::optional<math::RayHit3D> Terrain3D::raycast(const math::Ray3D& ray) const noexcept {
+    if (!ray.origin.isFinite() || !ray.direction.isFinite() || std::isnan(ray.length)) {
+        return std::nullopt;
+    }
+
+    const math::Box box = getBounds();
+    float enter = 0.0F;
+    float exit = ray.length;
+    const float origins[3] = {ray.origin.x, ray.origin.y, ray.origin.z};
+    const float directions[3] = {ray.direction.x, ray.direction.y, ray.direction.z};
+    const float minimums[3] = {box.min.x, box.min.y, box.min.z};
+    const float maximums[3] = {box.max.x, box.max.y, box.max.z};
+    for (int axis = 0; axis < 3; ++axis) {
+        if (directions[axis] == 0.0F) {
+            if (origins[axis] < minimums[axis] || origins[axis] > maximums[axis]) {
+                return std::nullopt;
+            }
+            continue;
+        }
+
+        const float toMinimum = (minimums[axis] - origins[axis]) / directions[axis];
+        const float toMaximum = (maximums[axis] - origins[axis]) / directions[axis];
+        enter = std::max(enter, std::min(toMinimum, toMaximum));
+        exit = std::min(exit, std::max(toMinimum, toMaximum));
+    }
+    if (enter > exit) {
+        return std::nullopt;
+    }
+
+    const int lastCell = options.resolution - 2;
+    const math::Vec3 start = ray.at(enter) - options.position;
+    int column = std::clamp(static_cast<int>(std::floor(start.x / spacing)), 0, lastCell);
+    int row = std::clamp(static_cast<int>(std::floor(start.z / spacing)), 0, lastCell);
+    const int stepColumn = ray.direction.x > 0.0F ? 1 : -1;
+    const int stepRow = ray.direction.z > 0.0F ? 1 : -1;
+    const float infinity = std::numeric_limits<float>::infinity();
+    const float deltaColumn = ray.direction.x == 0.0F ? infinity : spacing / std::fabs(ray.direction.x);
+    const float deltaRow = ray.direction.z == 0.0F ? infinity : spacing / std::fabs(ray.direction.z);
+    const float local[2] = {ray.origin.x - options.position.x, ray.origin.z - options.position.z};
+    const float columnEdge = static_cast<float>(column + (stepColumn > 0 ? 1 : 0)) * spacing;
+    const float rowEdge = static_cast<float>(row + (stepRow > 0 ? 1 : 0)) * spacing;
+    float nextColumn = ray.direction.x == 0.0F ? infinity : (columnEdge - local[0]) / ray.direction.x;
+    float nextRow = ray.direction.z == 0.0F ? infinity : (rowEdge - local[1]) / ray.direction.z;
+
+    for (int walked = 0; walked <= 2 * options.resolution; ++walked) {
+        if (const std::optional<math::RayHit3D> hit = hitCell(ray, column, row)) {
+            return hit;
+        }
+
+        if (std::min(nextColumn, nextRow) > exit) {
+            return std::nullopt;
+        }
+        if (nextColumn < nextRow) {
+            column += stepColumn;
+            nextColumn += deltaColumn;
+        } else {
+            row += stepRow;
+            nextRow += deltaRow;
+        }
+        if (column < 0 || row < 0 || column > lastCell || row > lastCell) {
+            return std::nullopt;
+        }
+    }
+
+    return std::nullopt;
+}
+
+void Terrain3D::checkBrush(const Brush& brush) const {
+    if (!std::isfinite(brush.center.x) || !std::isfinite(brush.center.y) || !(brush.radius > 0.0F) || !std::isfinite(brush.radius) || !std::isfinite(brush.strength) || !std::isfinite(brush.target)) {
+        throw std::invalid_argument("A terrain brush takes a finite center, strength and target and a finite radius above zero.");
+    }
+    if (!(brush.falloff >= 0.0F && brush.falloff <= 1.0F)) {
+        throw std::invalid_argument("The \"falloff\" of a terrain brush is a share of its radius from 0 to 1.");
+    }
+
+    switch (brush.kind) {
+    case BrushKind::Raise:
+    case BrushKind::Lower:
+        if (brush.strength < 0.0F) {
+            throw std::invalid_argument("The strength of a terrain brush that raises or lowers is a number of meters from 0 on.");
+        }
+        return;
+    case BrushKind::Smooth:
+    case BrushKind::Flatten:
+        if (brush.strength < 0.0F || brush.strength > 1.0F) {
+            throw std::invalid_argument("The strength of a terrain brush that smooths or flattens is a share from 0 to 1.");
+        }
+        return;
+    case BrushKind::Paint:
+        if (brush.strength < 0.0F || brush.strength > 1.0F) {
+            throw std::invalid_argument("The strength of a terrain brush that paints is a share from 0 to 1.");
+        }
+        if (brush.layer < 0 || brush.layer >= options.layers) {
+            throw std::invalid_argument(std::format("A brush paints one of the paint layers of the terrain, and this terrain has {}.", options.layers));
+        }
+        return;
+    case BrushKind::Density:
+        if (brush.strength < -1.0F || brush.strength > 1.0F) {
+            throw std::invalid_argument("The strength of a terrain brush of density is a share from -1 to 1, which lowers the map below 0 and raises it above.");
+        }
+        if (brush.layer < 0 || brush.layer >= options.densityMaps) {
+            throw std::invalid_argument(std::format("A brush of density changes one of the density maps of the terrain, and this terrain has {}.", options.densityMaps));
+        }
+        return;
+    case BrushKind::Hole:
+    case BrushKind::Fill:
+        return;
+    }
+}
+
+float Terrain3D::getFalloff(const Brush& brush, float distance) const noexcept {
+    if (distance >= brush.radius) {
+        return 0.0F;
+    }
+
+    const float inner = brush.radius * (1.0F - brush.falloff);
+    if (distance <= inner) {
+        return 1.0F;
+    }
+
+    const float t = (brush.radius - distance) / (brush.radius - inner);
+    return t * t * (3.0F - 2.0F * t);
+}
+
+Terrain3D::Edit Terrain3D::capture(int column, int row, int columns, int rows) const {
+    Edit edit{.column = column, .row = row, .columns = columns, .rows = rows};
+    const auto layers = static_cast<std::size_t>(options.layers);
+    const auto maps = static_cast<std::size_t>(options.densityMaps);
+    const auto count = static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows);
+    edit.heights.reserve(count);
+    edit.holes.reserve(count);
+    edit.weights.reserve(count * layers);
+    edit.density.reserve(count * maps);
+    for (int r = row; r < row + rows; ++r) {
+        for (int c = column; c < column + columns; ++c) {
+            const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
+            edit.heights.push_back(heights[sample]);
+            edit.holes.push_back(holes[sample]);
+            const auto weightsAt = weights.begin() + static_cast<std::ptrdiff_t>(sample * layers);
+            edit.weights.insert(edit.weights.end(), weightsAt, weightsAt + static_cast<std::ptrdiff_t>(layers));
+            const auto densityAt = density.begin() + static_cast<std::ptrdiff_t>(sample * maps);
+            edit.density.insert(edit.density.end(), densityAt, densityAt + static_cast<std::ptrdiff_t>(maps));
+        }
+    }
+
+    return edit;
+}
+
+void Terrain3D::restore(const Edit& edit) {
+    const auto layers = static_cast<std::size_t>(options.layers);
+    const auto maps = static_cast<std::size_t>(options.densityMaps);
+    std::size_t item = 0;
+    for (int r = edit.row; r < edit.row + edit.rows; ++r) {
+        for (int c = edit.column; c < edit.column + edit.columns; ++c) {
+            const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
+            heights[sample] = edit.heights[item];
+            holes[sample] = edit.holes[item];
+            std::copy_n(edit.weights.begin() + static_cast<std::ptrdiff_t>(item * layers), layers, weights.begin() + static_cast<std::ptrdiff_t>(sample * layers));
+            std::copy_n(edit.density.begin() + static_cast<std::ptrdiff_t>(item * maps), maps, density.begin() + static_cast<std::ptrdiff_t>(sample * maps));
+            ++item;
+        }
+    }
+
+    changed(edit.column, edit.row, edit.column + edit.columns - 1, edit.row + edit.rows - 1);
+}
+
+// Raises the weight of the layer by the amount of what it lacks and scales the other layers down, so the weights of the sample still add up to 255.
+void Terrain3D::paint(std::size_t sample, int layer, float amount) {
+    const auto layers = static_cast<std::size_t>(options.layers);
+    const std::span<std::uint8_t> values(weights.data() + sample * layers, layers);
+    const int before = values[static_cast<std::size_t>(layer)];
+    const int after = before + static_cast<int>(std::lround(static_cast<float>(kFullWeight - before) * amount));
+    const int restBefore = kFullWeight - before;
+    if (restBefore == 0 || after == before) {
+        return;
+    }
+
+    const float scale = static_cast<float>(kFullWeight - after) / static_cast<float>(restBefore);
+    int others = 0;
+    for (std::size_t index = 0; index < layers; ++index) {
+        if (index == static_cast<std::size_t>(layer)) {
+            continue;
+        }
+
+        values[index] = static_cast<std::uint8_t>(std::lround(static_cast<float>(values[index]) * scale));
+        others += values[index];
+    }
+
+    values[static_cast<std::size_t>(layer)] = static_cast<std::uint8_t>(kFullWeight - others);
+}
+
+Terrain3D::Edit Terrain3D::applyBrush(const Brush& brush) {
+    checkBrush(brush);
+    const int last = options.resolution - 1;
+    const float left = (brush.center.x - brush.radius - options.position.x) / spacing;
+    const float right = (brush.center.x + brush.radius - options.position.x) / spacing;
+    const float front = (brush.center.y - brush.radius - options.position.z) / spacing;
+    const float back = (brush.center.y + brush.radius - options.position.z) / spacing;
+    if (right < 0.0F || front > static_cast<float>(last) || back < 0.0F || left > static_cast<float>(last)) {
+        return Edit{};
+    }
+
+    const int firstColumn = std::clamp(static_cast<int>(std::ceil(left)), 0, last);
+    const int lastColumn = std::clamp(static_cast<int>(std::floor(right)), 0, last);
+    const int firstRow = std::clamp(static_cast<int>(std::ceil(front)), 0, last);
+    const int lastRow = std::clamp(static_cast<int>(std::floor(back)), 0, last);
+    if (firstColumn > lastColumn || firstRow > lastRow) {
+        return Edit{};
+    }
+
+    Edit edit = capture(firstColumn, firstRow, lastColumn - firstColumn + 1, lastRow - firstRow + 1);
+    const float flatHeight = brush.target - options.position.y;
+    for (int row = firstRow; row <= lastRow; ++row) {
+        for (int column = firstColumn; column <= lastColumn; ++column) {
+            const math::Vec2 point{options.position.x + static_cast<float>(column) * spacing, options.position.z + static_cast<float>(row) * spacing};
+            const float share = getFalloff(brush, std::sqrt((point - brush.center).getLengthSquared()));
+            if (share <= 0.0F) {
+                continue;
+            }
+
+            const std::size_t sample = static_cast<std::size_t>(row) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(column);
+            float& height = heights[sample];
+            switch (brush.kind) {
+            case BrushKind::Raise:
+                height = std::min(height + brush.strength * share, kMaxHeight);
+                break;
+            case BrushKind::Lower:
+                height = std::max(height - brush.strength * share, -kMaxHeight);
+                break;
+            case BrushKind::Smooth:
+                height += (getNeighborhood(edit, column, row) - height) * brush.strength * share;
+                break;
+            case BrushKind::Flatten:
+                height += (std::clamp(flatHeight, -kMaxHeight, kMaxHeight) - height) * brush.strength * share;
+                break;
+            case BrushKind::Paint:
+                paint(sample, brush.layer, brush.strength * share);
+                break;
+            case BrushKind::Density: {
+                std::uint8_t& value = density[sample * static_cast<std::size_t>(options.densityMaps) + static_cast<std::size_t>(brush.layer)];
+                const float room = brush.strength > 0.0F ? static_cast<float>(kFullWeight - value) : static_cast<float>(value);
+                value = static_cast<std::uint8_t>(std::clamp(static_cast<int>(value) + static_cast<int>(std::lround(room * brush.strength * share)), 0, kFullWeight));
+                break;
+            }
+            case BrushKind::Hole:
+            case BrushKind::Fill:
+                if (share >= 0.5F) {
+                    holes[sample] = brush.kind == BrushKind::Hole ? 1 : 0;
+                }
+                break;
+            }
+        }
+    }
+
+    changed(firstColumn, firstRow, lastColumn, lastRow);
+    return edit;
+}
+
+// The mean of the heights around a sample as they were before the brush, read from the edit inside its region and from the terrain around it.
+float Terrain3D::getNeighborhood(const Edit& before, int column, int row) const noexcept {
+    const int last = options.resolution - 1;
+    float total = 0.0F;
+    int count = 0;
+    for (int r = std::max(row - 1, 0); r <= std::min(row + 1, last); ++r) {
+        for (int c = std::max(column - 1, 0); c <= std::min(column + 1, last); ++c) {
+            const bool inside = c >= before.column && c < before.column + before.columns && r >= before.row && r < before.row + before.rows;
+            const std::size_t inEdit = static_cast<std::size_t>(r - before.row) * static_cast<std::size_t>(before.columns) + static_cast<std::size_t>(c - before.column);
+            const std::size_t inTerrain = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
+            total += inside ? before.heights[inEdit] : heights[inTerrain];
+            ++count;
+        }
+    }
+
+    return total / static_cast<float>(count);
+}
+
+Terrain3D::Edit Terrain3D::undo(const Edit& edit) {
+    if (edit.columns == 0 || edit.rows == 0) {
+        return Edit{};
+    }
+
+    const auto count = static_cast<std::size_t>(edit.columns) * static_cast<std::size_t>(edit.rows);
+    const bool fits = edit.column >= 0 && edit.row >= 0 && edit.columns > 0 && edit.rows > 0 && edit.column + edit.columns <= options.resolution && edit.row + edit.rows <= options.resolution;
+    if (!fits || edit.heights.size() != count || edit.holes.size() != count || edit.weights.size() != count * static_cast<std::size_t>(options.layers) || edit.density.size() != count * static_cast<std::size_t>(options.densityMaps)) {
+        throw std::invalid_argument("The edit does not fit the samples, paint layers and density maps of this terrain. Undo an edit only on the terrain that made it.");
+    }
+
+    for (const float height : edit.heights) {
+        if (!std::isfinite(height) || std::fabs(height) > kMaxHeight) {
+            throw std::invalid_argument("Every height of a terrain must be a finite number of meters within a million meters of its position.");
+        }
+    }
+
+    Edit redo = capture(edit.column, edit.row, edit.columns, edit.rows);
+    restore(edit);
+    return redo;
+}
+
+std::uint8_t Terrain3D::getWeight(int layer, int column, int row) const {
+    checkLayer(layer, options.layers, "paint layer");
+    return weights[getIndex(column, row) * static_cast<std::size_t>(options.layers) + static_cast<std::size_t>(layer)];
+}
+
+std::uint8_t Terrain3D::getDensity(int map, int column, int row) const {
+    checkLayer(map, options.densityMaps, "density map");
+    return density[getIndex(column, row) * static_cast<std::size_t>(options.densityMaps) + static_cast<std::size_t>(map)];
+}
+
+void Terrain3D::setDensity(int map, int column, int row, std::uint8_t value) {
+    checkLayer(map, options.densityMaps, "density map");
+    density[getIndex(column, row) * static_cast<std::size_t>(options.densityMaps) + static_cast<std::size_t>(map)] = value;
+    ++revision;
+}
+
+float Terrain3D::sampleDensity(int map, float x, float z) const {
+    checkLayer(map, options.densityMaps, "density map");
+    const float last = static_cast<float>(options.resolution - 1);
+    const float u = (x - options.position.x) / spacing;
+    const float v = (z - options.position.z) / spacing;
+    if (!(u >= 0.0F && u <= last && v >= 0.0F && v <= last)) {
+        return 0.0F;
+    }
+
+    const int column = std::min(static_cast<int>(u), options.resolution - 2);
+    const int row = std::min(static_cast<int>(v), options.resolution - 2);
+    const float across = u - static_cast<float>(column);
+    const float along = v - static_cast<float>(row);
+    const float corner = getDensityAt(map, column, row);
+    const float nearRow = corner + (getDensityAt(map, column + 1, row) - corner) * across;
+    const float side = getDensityAt(map, column, row + 1);
+    const float farRow = side + (getDensityAt(map, column + 1, row + 1) - side) * across;
+    return (nearRow + (farRow - nearRow) * along) / static_cast<float>(kFullWeight);
+}
+
+const Terrain3D::Range& Terrain3D::getRange(int level, int column, int row) const {
+    if (level < 0 || level >= getLevelCount()) {
+        throw std::out_of_range(std::format("The terrain has chunk levels from 0 to {}, so it has no level {}.", getLevelCount() - 1, level));
+    }
+
+    const int side = getChunksPerSide(level);
+    if (column < 0 || row < 0 || column >= side || row >= side) {
+        throw std::out_of_range(std::format("Level {} of the terrain has {} chunks on each side, so it has no chunk at column {} and row {}.", level, side, column, row));
+    }
+
+    return ranges[static_cast<std::size_t>(level)][static_cast<std::size_t>(row) * static_cast<std::size_t>(side) + static_cast<std::size_t>(column)];
+}
+
+bool Terrain3D::hasHole(int column, int row, int lastColumn, int lastRow) const noexcept {
+    for (int r = std::max(row, 0); r <= std::min(lastRow, options.resolution - 1); ++r) {
+        for (int c = std::max(column, 0); c <= std::min(lastColumn, options.resolution - 1); ++c) {
+            if (isHoleAt(c, r)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// Brings the ranges of the chunks that hold a sample of the region up to date, from the smallest chunks to the whole terrain, whose chunks share the samples of their edges.
+void Terrain3D::changed(int column, int row, int lastColumn, int lastRow) {
+    ++revision;
+    const int cells = options.chunkCells;
+    const int side = getChunksPerSide(0);
+    int firstChunkColumn = std::max(column - 1, 0) / cells;
+    int firstChunkRow = std::max(row - 1, 0) / cells;
+    int lastChunkColumn = std::min(lastColumn / cells, side - 1);
+    int lastChunkRow = std::min(lastRow / cells, side - 1);
+    for (int chunkRow = firstChunkRow; chunkRow <= lastChunkRow; ++chunkRow) {
+        for (int chunkColumn = firstChunkColumn; chunkColumn <= lastChunkColumn; ++chunkColumn) {
+            Range range{.minimum = std::numeric_limits<float>::max(), .maximum = std::numeric_limits<float>::lowest(), .holes = 0, .revision = revision};
+            for (int r = chunkRow * cells; r <= (chunkRow + 1) * cells; ++r) {
+                for (int c = chunkColumn * cells; c <= (chunkColumn + 1) * cells; ++c) {
+                    const std::size_t sample = static_cast<std::size_t>(r) * static_cast<std::size_t>(options.resolution) + static_cast<std::size_t>(c);
+                    range.minimum = std::min(range.minimum, heights[sample]);
+                    range.maximum = std::max(range.maximum, heights[sample]);
+                    range.holes += holes[sample];
+                }
+            }
+
+            ranges[0][static_cast<std::size_t>(chunkRow) * static_cast<std::size_t>(side) + static_cast<std::size_t>(chunkColumn)] = range;
+        }
+    }
+
+    for (std::size_t level = 1; level < ranges.size(); ++level) {
+        firstChunkColumn /= 2;
+        firstChunkRow /= 2;
+        lastChunkColumn /= 2;
+        lastChunkRow /= 2;
+        const auto parentSide = static_cast<std::size_t>(getChunksPerSide(static_cast<int>(level)));
+        const std::size_t childSide = parentSide * 2;
+        for (int chunkRow = firstChunkRow; chunkRow <= lastChunkRow; ++chunkRow) {
+            for (int chunkColumn = firstChunkColumn; chunkColumn <= lastChunkColumn; ++chunkColumn) {
+                Range range{.minimum = std::numeric_limits<float>::max(), .maximum = std::numeric_limits<float>::lowest(), .holes = 0, .revision = 0};
+                for (std::size_t child = 0; child < 4; ++child) {
+                    const std::size_t childColumn = static_cast<std::size_t>(chunkColumn) * 2 + child % 2;
+                    const std::size_t childRow = static_cast<std::size_t>(chunkRow) * 2 + child / 2;
+                    const Range& part = ranges[level - 1][childRow * childSide + childColumn];
+                    range.minimum = std::min(range.minimum, part.minimum);
+                    range.maximum = std::max(range.maximum, part.maximum);
+                    range.holes += part.holes;
+                    range.revision = std::max(range.revision, part.revision);
+                }
+
+                ranges[level][static_cast<std::size_t>(chunkRow) * parentSide + static_cast<std::size_t>(chunkColumn)] = range;
+            }
+        }
+    }
+}
+
+physics3d::CollisionShape3D::HeightField Terrain3D::toHeightField() const {
+    physics3d::CollisionShape3D::HeightField field{.heights = heights, .sampleCount = options.resolution, .scale = {spacing, 1.0F, spacing}, .offset = options.position, .holes = {}};
+    for (std::size_t sample = 0; sample < holes.size(); ++sample) {
+        if (holes[sample] != 0) {
+            field.holes.push_back(static_cast<std::uint32_t>(sample));
+        }
+    }
+
+    return field;
+}
+
+void Terrain3D::addTo(navigation3d::SourceGeometry& geometry, std::string_view area) const {
+    std::vector<math::Vec3> positions;
+    positions.reserve(heights.size());
+    for (int row = 0; row < options.resolution; ++row) {
+        for (int column = 0; column < options.resolution; ++column) {
+            positions.push_back(getCorner(column, row));
+        }
+    }
+
+    std::vector<std::uint32_t> indices;
+    const auto side = static_cast<std::uint32_t>(options.resolution);
+    for (int row = 0; row + 1 < options.resolution; ++row) {
+        for (int column = 0; column + 1 < options.resolution; ++column) {
+            if (isHoleAt(column, row) || isHoleAt(column + 1, row + 1)) {
+                continue;
+            }
+
+            const std::uint32_t corner = static_cast<std::uint32_t>(row) * side + static_cast<std::uint32_t>(column);
+            if (!isHoleAt(column, row + 1)) {
+                indices.insert(indices.end(), {corner, corner + side, corner + side + 1});
+            }
+            if (!isHoleAt(column + 1, row)) {
+                indices.insert(indices.end(), {corner, corner + side + 1, corner + 1});
+            }
+        }
+    }
+
+    // A mesh without indices lists every triangle by its positions, so a terrain made of holes adds nothing.
+    if (!indices.empty()) {
+        geometry.addMesh(positions, indices, math::Mat4::identity(), area);
+    }
+}
+
+} // namespace haylen::terrain3d

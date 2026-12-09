@@ -30,6 +30,7 @@
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -264,11 +265,12 @@ TEST_F(Renderer3DTest, DrawsAViewIntoItsImageAndThenOntoTheScreen) {
     renderWorldEachFrame();
     fixture.frames(2);
 
-    // The view draws its samples, a pass resolves them into its image, and the screen draws the image.
+    // The view draws its samples, the three instances of one mesh and one material in one draw, a pass resolves them into its image, and the screen draws the image.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_EQ(frame.passes.size(), 3U);
     EXPECT_FALSE(frame.passes[0].swapchain);
-    EXPECT_EQ(frame.passes[0].draws, 3);
+    EXPECT_EQ(frame.passes[0].draws, 1);
+    EXPECT_EQ(frame.passes[0].instances, 3);
     EXPECT_FALSE(frame.passes[1].swapchain);
     EXPECT_EQ(frame.passes[1].draws, 1);
     EXPECT_TRUE(frame.passes[2].swapchain);
@@ -277,7 +279,7 @@ TEST_F(Renderer3DTest, DrawsAViewIntoItsImageAndThenOntoTheScreen) {
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.views, 1U);
     EXPECT_EQ(stats.passes, 2U);
-    EXPECT_EQ(stats.drawCalls, 5U);
+    EXPECT_EQ(stats.drawCalls, 3U);
     EXPECT_EQ(stats.instances, 3U);
     EXPECT_EQ(stats.pipelineChanges, 1U);
 
@@ -320,7 +322,7 @@ TEST_F(Renderer3DTest, DrawsThePartOfAViewportOnTheScreen) {
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
 }
 
-// A thousand triangles of two materials added in shuffled order draw with one change of pipeline for each material, since opaque and masked surfaces sort by pipeline first.
+// A thousand triangles of two materials added in shuffled order draw with one change of pipeline for each material, since opaque and masked surfaces sort by pipeline first, and the triangles of each material draw in one instanced draw.
 TEST_F(Renderer3DTest, SortsShuffledDrawsSoEachPipelineAppliesOnce) {
     const Material3D opaque = Material3D::create();
     const Material3D masked = Material3D::create({.alphaMode = Material3D::AlphaMode::Mask});
@@ -339,7 +341,8 @@ TEST_F(Renderer3DTest, SortsShuffledDrawsSoEachPipelineAppliesOnce) {
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.instances, 1000U);
     EXPECT_EQ(stats.pipelineChanges, 2U);
-    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1000);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].instances, 1000);
 }
 
 // The antialiasing of a camera runs on the resolved light of its view with the G-buffer it asks for and the jitter of the frame and of the frame before, whose history ends with a cut of the camera, and a camera that names an antialiasing that nobody added cannot draw.
@@ -610,7 +613,7 @@ TEST_F(Renderer3DTest, DrawsTheDepthOfOpaqueSurfacesFirstAndKeepsOverlaysOutOfTh
     EXPECT_EQ(frame.passes[2].draws, 4);
 }
 
-// The data of every instance and the lights of the view reach the GPU in the first frame, and later frames send only the instances that changed.
+// The data of every instance and the lights of the view reach the GPU in the first frame, and later frames send only the instances that changed. The ten instances share their mesh and material, so each record also reaches the stream of the view that draws them in one draw.
 TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     const Material3D material = Material3D::create();
     std::vector<MeshInstance3D> instances;
@@ -620,7 +623,7 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
 
     renderWorldEachFrame();
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 9 * gpu::Device::kUniformBufferAlignment + Renderer3D::kInstanceBlockSize + Renderer3D::kLightsBlockSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 20 * Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize);
 
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
@@ -628,17 +631,36 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     world->setTransform(instances[2], placedAt({0.0F, 1.0F, 0.0F}));
     world->setTint(instances[5], math::Color::black());
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceBlockSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 4 * Renderer3D::kInstanceRecordSize);
     EXPECT_TRUE(world->getChanged().empty());
 
     // The instance that moved takes its own matrix as that of the frame before in the next frame, so it shows no motion while it holds still.
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceBlockSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
 }
 
-// The block of an instance holds its world matrix of the frame before, which a move leaves behind for one frame, and an instance new to a place, such as the last one that a removal moves into it, starts without motion.
+// Instances that change apart from each other reach the GPU in a bounded number of writes, which take the records between them along, since every write costs the GPU a copy of its own.
+TEST_F(Renderer3DTest, SendsScatteredChangesInFewWrites) {
+    const Material3D material = Material3D::create();
+    std::vector<MeshInstance3D> instances;
+    for (int index = 0; index < 1000; ++index) {
+        instances.push_back(addAt({static_cast<float>(index % 40) * 0.05F - 1.0F, static_cast<float>(index / 40) * 0.05F - 0.6F, 0.0F}, material));
+    }
+
+    renderWorldEachFrame();
+    fixture.frames(2);
+    for (std::size_t index = 0; index < instances.size(); index += 2) {
+        world->setTint(instances[index], math::Color::black());
+    }
+
+    fixture.frames(1);
+    EXPECT_LE(getGpu().getLastFrame().bufferWrites, 40);
+    EXPECT_GE(getRenderer().getStats().uploadedBytes, 1000 * Renderer3D::kInstanceRecordSize);
+}
+
+// The record of an instance holds its world matrix of the frame before, which a move leaves behind for one frame, and an instance new to a place, such as the last one that a removal moves into it, starts without motion.
 TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
     const Material3D material = Material3D::create();
     const MeshInstance3D first = addAt({-1.0F, 0.0F, 0.0F}, material);
@@ -648,10 +670,10 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
     getGpu().setRecordingWrites(true);
 
     // clang-format off
-    const auto findBlock = [&]() -> std::optional<std::array<float, 52>> {
+    const auto findRecord = [&]() -> std::optional<std::array<float, 28>> {
         for (const gpu::NullDevice::WrittenBuffer& write : getGpu().getLastBufferWrites()) {
-            if (write.bytes.size() == Renderer3D::kInstanceBlockSize && write.offset == 0) {
-                std::array<float, 52> values{};
+            if (write.bytes.size() == Renderer3D::kInstanceRecordSize && write.offset == 0) {
+                std::array<float, 28> values{};
                 std::memcpy(values.data(), write.bytes.data(), sizeof(values));
                 return values;
             }
@@ -661,22 +683,22 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
     // clang-format on
     world->setTransform(first, placedAt({-1.0F, 2.0F, 0.0F}));
     fixture.frames(1);
-    std::optional<std::array<float, 52>> block = findBlock();
-    ASSERT_TRUE(block);
-    EXPECT_FLOAT_EQ((*block)[13], 2.0F);
-    EXPECT_FLOAT_EQ((*block)[36 + 13], 0.0F);
+    std::optional<std::array<float, 28>> record = findRecord();
+    ASSERT_TRUE(record);
+    EXPECT_FLOAT_EQ((*record)[7], 2.0F);
+    EXPECT_FLOAT_EQ((*record)[23], 0.0F);
 
     fixture.frames(1);
-    block = findBlock();
-    ASSERT_TRUE(block);
-    EXPECT_FLOAT_EQ((*block)[36 + 13], 2.0F);
+    record = findRecord();
+    ASSERT_TRUE(record);
+    EXPECT_FLOAT_EQ((*record)[23], 2.0F);
 
     world->remove(first);
     fixture.frames(1);
-    block = findBlock();
-    ASSERT_TRUE(block);
-    EXPECT_FLOAT_EQ((*block)[12], 1.0F);
-    EXPECT_FLOAT_EQ((*block)[36 + 12], 1.0F);
+    record = findRecord();
+    ASSERT_TRUE(record);
+    EXPECT_FLOAT_EQ((*record)[3], 1.0F);
+    EXPECT_FLOAT_EQ((*record)[19], 1.0F);
     EXPECT_TRUE(world->contains(last));
 }
 
@@ -848,15 +870,18 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_EQ(frame.passes.size(), 4U);
     EXPECT_FALSE(frame.passes[0].swapchain);
-    EXPECT_EQ(frame.passes[1].draws, 3);
+    EXPECT_EQ(frame.passes[1].draws, 2);
+    EXPECT_EQ(frame.passes[1].instances, 3);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 5U);
-    const int casters = frame.passes[0].draws;
+    const int casters = frame.passes[0].instances;
+    const int casterDraws = frame.passes[0].draws;
     EXPECT_GE(casters, 2);
 
-    // The instance that casts its shadow again draws into the same tiles as its neighbor.
+    // The instance that casts its shadow again draws into the same tiles as its neighbor, in the same draws.
     world->setCastsShadows(ghost, true);
     fixture.frames(1);
-    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, casters * 2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].instances, casters * 2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, casterDraws);
 
     RenderWorld3D::LightOptions options = world->getLight(sun);
     options.castsShadows = false;
@@ -1799,6 +1824,103 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     EXPECT_EQ(passesWith({"motionBlur"}), motion);
     EXPECT_EQ(passesWith({"radialBlur"}), plain);
     EXPECT_EQ(passesWith({"lens"}), plain + 1U);
+}
+
+// A batched instance draws every copy in one draw call, and one whose batch is empty draws nothing.
+TEST_F(Renderer3DTest, DrawsEveryCopyOfABatchInOneDraw) {
+    const Material3D material = Material3D::create();
+    const MeshInstance3D batched = addAt({0.0F, 0.0F, 0.0F}, material);
+    std::vector<math::Mat4> copies;
+    for (int copy = 0; copy < 100; ++copy) {
+        copies.push_back(placedAt({static_cast<float>(copy % 10) - 5.0F, static_cast<float>(copy / 10) - 5.0F, 0.0F}));
+    }
+
+    world->setBatch(batched, copies);
+    renderWorldEachFrame();
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 1);
+
+    world->setBatch(batched, std::span<const math::Mat4>());
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 0);
+}
+
+// Instances that share a submesh, a mesh and a material draw in one instanced draw of every one of them, whatever order they came in, and so do their shadows, while blended instances keep one draw each. A frame that moves one of them sends its record once more to the stream of the view and nothing else of the stream.
+TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneDraw) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2, 0, 2, 3};
+    const Mesh3D square = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const Material3D red = Material3D::create({.baseColor = math::Color::fromHex(0xFF0000FFU)});
+    const Material3D blue = Material3D::create({.baseColor = math::Color::fromHex(0x0000FFFFU)});
+    const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
+    std::vector<int> order(600);
+    std::iota(order.begin(), order.end(), 0);
+    std::ranges::shuffle(order, std::mt19937(11));
+    std::vector<MeshInstance3D> toys;
+    for (const int index : order) {
+        const math::Vec3 position{static_cast<float>(index % 30) * 0.1F - 1.5F, static_cast<float>(index / 30) * 0.1F - 1.0F, -static_cast<float>(index % 5)};
+        const Mesh3D& shape = index % 3 == 2 ? square : mesh;
+        toys.push_back(world->add({.mesh = shape, .materials = {index % 3 == 1 ? blue : red}, .transform = placedAt(position)}));
+    }
+
+    for (int index = 0; index < 3; ++index) {
+        static_cast<void>(addAt({static_cast<float>(index) - 1.0F, 0.0F, 1.0F}, glass));
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
+    renderWorldEachFrame();
+    fixture.frames(1);
+
+    // The tile of the spot light draws the three runs that cast shadows, and the view draws them and each blended instance.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_GE(frame.passes.size(), 2U);
+    EXPECT_EQ(frame.passes[0].draws, 3);
+    EXPECT_EQ(frame.passes[0].instances, 600);
+    EXPECT_EQ(frame.passes[1].draws, 6);
+    EXPECT_EQ(frame.passes[1].instances, 603);
+    EXPECT_EQ(getRenderer().getStats().instances, 603U);
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+
+    // The record of the toy reaches the stream of the world and the stream of the view, once for its draw and once for its shadow.
+    world->setTint(toys[0], math::Color::black());
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 3 * Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 6);
+}
+
+// The renderer moves the time of a world once for each frame that draws it.
+TEST_F(Renderer3DTest, MovesTheTimeOfTheWorldWithTheFramesThatDrawIt) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    world->setTimeScale(2.0F);
+    renderWorldEachFrame();
+    fixture.frames(3, 0.25);
+    EXPECT_NEAR(world->getTime(), 1.5, 1e-6);
+}
+
+// A soft surface reads the depth of the opaque surfaces behind it, so its view draws a G-buffer that a view of the same surface with a hard edge skips.
+TEST_F(Renderer3DTest, DrawsAGBufferForTheDepthThatSoftSurfacesRead) {
+    const graphics3d::Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
+    Material3D::Options options{.alphaMode = Material3D::AlphaMode::Blend};
+    options.shader = shaders.getSurface("particle");
+    Material3D material = Material3D::create(options);
+    MeshData3D quad;
+    quad.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
+    quad.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    quad.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    quad.indices = {0, 1, 2, 0, 2, 3};
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), quad), .materials = {material}}));
+    renderWorldEachFrame();
+    fixture.frames(2);
+    const std::size_t hard = getGpu().getLastFrame().passes.size();
+
+    options.softDistance = 0.5F;
+    material.setOptions(options);
+    fixture.frames(2);
+    EXPECT_GT(getGpu().getLastFrame().passes.size(), hard);
 }
 
 } // namespace haylen::graphics3d

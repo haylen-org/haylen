@@ -6,16 +6,22 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
-// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, the light it gives off, and how its alpha draws, which also picks the queue it draws in, unless it draws over everything in the overlay queue. Every handle sees the changes of the others from the next frame.
+// Shared handle to how a surface of a mesh draws: its base color, multiplied by its base color texture and the colors of the vertices, how light reflects from it, the light it gives off, and how its alpha draws, which also picks the queue it draws in, unless it draws over everything in the overlay queue. A material with a surface shader of its own draws through it in place of the standard surface, with the values of its uniforms and textures. Every handle sees the changes of the others from the next frame.
 class Material3D final {
   public:
     // A lit surface reflects the lights of its world by the metallic and roughness model of glTF, and an unlit one shows its color as it is, whatever lights its world holds.
@@ -71,9 +77,18 @@ class Material3D final {
 
         // Whether the surface draws in the overlay queue, after every other surface of its view, sorted from back to front and over whatever lies in front of it, as gizmos, markers and outlines that show through walls do. It still draws as its alpha mode says, and casts no shadow and takes no effect of the screen.
         bool overlay = false;
+
+        // The distance in meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, so its edge never cuts through them, as soft particles, smoke and fog do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer, whose depth it reads.
+        float softDistance = 0.0F;
+
+        // A surface shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/surface3d.glsl`, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface, and may move each vertex. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws the surface in the transmissive pass, whose share the shader gives.
+        graphics::Shader shader{};
     };
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
+    // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/surface3d.glsl` declares.
+    static constexpr std::string_view kSurfaceProgram = "surface3d";
+
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is not a surface shader or declares a multisampled texture, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -97,6 +112,29 @@ class Material3D final {
     // Whether the material has a texture besides its base color texture, which a lit surface reads.
     [[nodiscard]] bool hasSurfaceTextures() const noexcept;
 
+    [[nodiscard]] bool hasShader() const noexcept;
+
+    // Sets a uniform of the surface shader by name: a number fills a `float` or `int`, a vector fills a `vec2` or `vec3`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a matrix fills a `mat4`. Every number of a uniform at once fills an array or a matrix in column order. Throws `std::logic_error` for a material without a shader and `std::invalid_argument` when the shader has no such uniform or the value does not fit its type.
+    void set(std::string_view name, float value);
+    void set(std::string_view name, math::Vec2 value);
+    void set(std::string_view name, math::Vec3 value);
+    void set(std::string_view name, math::Color value);
+    void set(std::string_view name, const math::Mat4& value);
+    void set(std::string_view name, std::span<const float> values);
+
+    // Sets a texture of the surface shader by name, or takes it away with an empty texture, which leaves a white texel in its place. Throws as `set` does for a shader without such a texture, and `std::invalid_argument` for a texture of another kind than the shader declares.
+    void setTexture(std::string_view name, graphics::Texture texture);
+
+    // The numbers of a uniform, zero until it is set, and the texture set by a name, or an empty texture.
+    [[nodiscard]] std::vector<float> get(std::string_view name) const;
+    [[nodiscard]] graphics::Texture getTexture(std::string_view name) const;
+
+    // The bytes of the uniform blocks of the surface shader, one after another in the order of `Shader::getBlocks`, each at its size, with the values that fit their uniforms and zeros elsewhere, which the renderer hands each block of a draw. The bytes stay until the values or the shader change.
+    [[nodiscard]] std::span<const std::byte> getUniformBytes() const;
+
+    // The texture set for a texture slot of the surface shader, or an empty texture.
+    [[nodiscard]] graphics::Texture getTextureAt(int slot) const;
+
     [[nodiscard]] bool operator==(const Material3D& other) const noexcept {
         return state == other.state;
     }
@@ -107,6 +145,8 @@ class Material3D final {
     explicit Material3D(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
 
     static void check(const Options& options);
+    static void checkShader(const graphics::Shader& shader);
+    [[nodiscard]] const graphics::Shader::Uniform& findUniform(std::string_view name) const;
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);
     [[nodiscard]] static bool isFinite(math::Color color) noexcept;
