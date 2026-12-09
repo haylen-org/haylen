@@ -510,7 +510,7 @@ Clips and their players, clip editing, skins bent on the CPU with matrices and w
 
 #### 3D nodes (N3D)
 
-Trees of 3D nodes with their parents and world transforms, tags, finding and picking, components with their saves, clones as prefabs and many nodes moved at once. Nodes draw nothing by themselves, so each test places mesh instances of the render world at the world matrices of its nodes, through the module `node-meshes.lua` of `source/categories/animation-3d/`, under a camera in perspective that the person turns by dragging or with the right stick and moves closer with the wheel, a pinch, Z and X or the triggers. The tests are in `source/categories/nodes-3d/`.
+Trees of 3D nodes with their parents and world transforms, tags, finding and picking, components with their saves, clones as prefabs and many nodes moved at once. Nodes draw nothing by themselves, so each test places mesh instances of the render world at the world matrices of its nodes, through the module `node-meshes.lua` of `source/categories/animation-3d/`, in the colors of its `parts.lua`, under a camera in perspective that the person turns by dragging or with the right stick and moves closer with the wheel, a pinch, Z and X or the triggers. The models that primitives cannot make well, the hook of the crane, the plants, the windmill and the bird, are built in Blender by `tools/nodes-3d/write-models.py` into `content/nodes-3d/`, and `models.lua` turns each of them into a mesh with a material slot for each of its parts. The tests are in `source/categories/nodes-3d/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
