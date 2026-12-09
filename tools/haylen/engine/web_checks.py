@@ -135,6 +135,7 @@ class WebChecks:
         "prepared input",
         "took input",
         "read a gamepad",
+        "hid a button held at the start",
         "mirrored the interface",
         "answered through a plugin",
         "played a video",
@@ -415,7 +416,7 @@ class WebChecks:
                 report = self.drive("editor-check.mjs", HeadlessBrowser.software_gpu(), purpose, served.page(WebChecks.query(api, WebChecks.WORKER_HOSTING)), "worker")
                 WebChecks.check_steps(report, WebChecks.WORKER_STEPS, "The page of the editor check in the Worker mode")
         self.context.terminal.success(
-            "The editor of the page built, ran, read the counters of the rendering of the statistics, reloaded, rejected, restored, stopped, inspected and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, took input, read a gamepad, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."
+            "The editor of the page built, ran, read the counters of the rendering of the statistics, reloaded, rejected, restored, stopped, inspected and disposed of a project through the editor contract of the web player, and the execution budget stopped code that never ends while the page answered, both with the runtime on the page and in the Worker mode, where the app also played without a refused audio output, took input, read a gamepad, hid a button held at its start, mirrored its interface, answered through a plugin and played a video, and the editor terminated a worker that stopped answering."
         )
 
     def memory(self, api: str | None) -> dict:
