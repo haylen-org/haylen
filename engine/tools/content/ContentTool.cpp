@@ -15,6 +15,7 @@
 #include "content/BytecodeCompiler.hpp"
 #include "content/ChannelPublisher.hpp"
 #include "content/CollisionBaker.hpp"
+#include "content/FractureBaker.hpp"
 #include "content/RecordCache.hpp"
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
@@ -135,7 +136,7 @@ ContentTool::ContentTool(std::ostream& standardOutput, std::ostream& errorOutput
 int ContentTool::run(std::span<const std::string> arguments) {
     try {
         if (arguments.empty()) {
-            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\" or \"shaders\".");
+            throw std::invalid_argument("Name a command: \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\" or \"shaders\".");
         }
 
         const std::string& command = arguments.front();
@@ -160,10 +161,12 @@ int ContentTool::run(std::span<const std::string> arguments) {
             runBootstrap(rest);
         } else if (command == "collision") {
             runCollision(rest);
+        } else if (command == "fracture") {
+            runFracture(rest);
         } else if (command == "shaders") {
             runShaders(rest);
         } else {
-            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\" and \"shaders\".");
+            throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"collision\", \"fracture\" and \"shaders\".");
         }
 
         return 0;
@@ -425,6 +428,26 @@ void ContentTool::runCollision(Arguments& arguments) {
     }
 
     output << std::format("Wrote the hulls into \"{}\".\n", target);
+}
+
+// Bakes the pieces of a node of a glTF file of the app, in place or into another file of its content. The thinnest piece is in millimeters, since the options of the tool are whole numbers.
+void ContentTool::runFracture(Arguments& arguments) {
+    const std::filesystem::path app = arguments.takeOption("app");
+    const std::string model = arguments.takeOption("model");
+    const std::string node = arguments.takeOption("node");
+    const std::string target = arguments.takeOptional("output").value_or(model);
+    FractureBaker::Options options;
+    options.pieces = static_cast<std::size_t>(arguments.takeOptionalNumber("pieces").value_or(options.pieces));
+    options.seed = arguments.takeOptionalNumber("seed").value_or(options.seed);
+    const std::optional<std::uint64_t> thinnest = arguments.takeOptionalNumber("min-piece-millimeters");
+    if (thinnest) {
+        options.minPieceSize = static_cast<float>(*thinnest) / 1000.0F;
+    }
+
+    arguments.finish();
+    const FractureBaker::Result result = FractureBaker::bake(app, model, target, node, options);
+    output << std::format("Split the node {} into {} pieces.\n", result.node, result.pieces);
+    output << std::format("Wrote the pieces into \"{}\".\n", target);
 }
 
 // Writes the shader packages of 3D of an app from those of the SDK by the features of 3D that its `haylen.json` declares, or only measures them without "--output", and prints each package with the variants and the bytes it keeps, as JSON with "--json".

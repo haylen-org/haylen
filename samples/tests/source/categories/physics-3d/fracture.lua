@@ -1,0 +1,87 @@
+-- Slabs that a heavy ball breaks when it lands on them: in the first pane each slab breaks into Voronoi cells made ahead of time, as stone breaks, and in the second into pieces cut by planes through the point where the ball struck. A fracture keeps at most a set number of pieces and removes each one after a few seconds.
+local haylen = require('haylen')
+local physics3d = require('haylen.physics3d')
+
+local PhysicsView3D = require('categories.physics-3d.physics-view')
+
+local Fracture = haylen.class('Fracture3D', PhysicsView3D)
+
+Fracture.panes = 2
+
+Fracture.code = [[
+local fracture = world:addFracture({maxPieces = 120, pieceLifetime = 6})
+-- Pieces made ahead of time, such as those of "haylen app bake fracture".
+fracture:add(slab, {energy = 400, pieces = physics3d.splitVoronoi(shape, 10)})
+-- Or pieces cut through the point of the hit.
+fracture:add(other, {energy = 400, cuts = 3})]]
+
+-- A ball falls every few seconds, and the slab of its world comes back for the next one.
+Fracture.period = 4
+
+function Fracture:enter()
+    self:frame{
+        code = Fracture.code,
+        hint = 'Every four seconds a heavy ball falls onto a slab on two posts. The status shows how many pieces each slab broke into.',
+    }
+    self.slabShape = physics3d.newBox({2.4, 0.3, 1.2})
+    self.cells = physics3d.splitVoronoi(self.slabShape, 10, {seed = 7})
+    self.ball = physics3d.newSphere(0.35, {density = 8000})
+    self.halves = {}
+    for index = 1, 2 do
+        local world = physics3d.newWorld({owner = self})
+        local floor = world:addBody({type = 'static', shape = physics3d.newBox({8, 0.2, 4}), position = {0, -0.1, 0}})
+        self:show(floor, {pane = index})
+        for _, x in ipairs({-0.9, 0.9}) do
+            local post = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 1, 1}), position = {x, 0.5, 0}})
+            self:show(post, {pane = index})
+        end
+        self.halves[index] = {world = world, fracture = world:addFracture({maxPieces = 120, pieceLifetime = 6}), pane = index, pieces = 0}
+    end
+    self.clock = Fracture.period
+end
+
+-- Lays a new slab on the posts and drops a ball over it, a little off its middle.
+function Fracture:drop()
+    for index, half in ipairs(self.halves) do
+        if half.slab and half.slab.valid then
+            self:forget(half.slab)
+            half.slab:destroy()
+        end
+        if half.falling and half.falling.valid then
+            self:forget(half.falling)
+            half.falling:destroy()
+        end
+        half.slab = half.world:addBody({shape = self.slabShape, position = {0, 1.15, 0}})
+        self:show(half.slab, {pane = half.pane})
+        half.fracture:add(half.slab, index == 1 and {energy = 400, pieces = self.cells} or {energy = 400, cuts = 3})
+        half.falling = half.world:addBody({shape = self.ball, position = {0.3, 4.5, 0.1}})
+        self:show(half.falling, {pane = half.pane, color = 'hot'})
+    end
+end
+
+function Fracture:fixedUpdate(step)
+    self.clock = self.clock + step
+    if self.clock >= Fracture.period then
+        self.clock = 0
+        self:drop()
+    end
+    for _, half in ipairs(self.halves) do
+        half.world:step(step)
+        for _, broken in ipairs(half.fracture.breaks) do
+            half.pieces = #broken.pieces
+            self:showAll(broken.pieces, {pane = half.pane, color = 'good'})
+            self:check('breaks ' .. half.pane, #broken.pieces >= 2, 'The slab breaks under the ball', string.format('It broke into %d pieces with %.0f joules.', #broken.pieces, broken.energy))
+        end
+    end
+end
+
+function Fracture:update(dt)
+    Fracture.super.update(self, dt)
+    self:status(string.format('Voronoi cells: %d pieces. Cut at the hit: %d pieces.', self.halves[1].pieces, self.halves[2].pieces))
+end
+
+function Fracture:draw()
+    self:compare('Pieces made ahead of time', 'Pieces cut at the hit')
+end
+
+return Fracture

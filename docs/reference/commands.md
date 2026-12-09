@@ -12,7 +12,7 @@ haylen plugin add|update|remove|list|new
 haylen project inspect
 haylen sdk build|join|list
 haylen app prepare|build|verify|run|package|sign|zip|shaders|serve|capture
-haylen app bake collision
+haylen app bake collision|fracture
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
 haylen test
@@ -172,6 +172,16 @@ haylen app bake collision [app] --model <file> [--output <file>] [--max-hulls <c
 Splits the triangle mesh of every collider of a body that moves by itself in a glTF file of the content of the app, such as `models/robot.glb`, into convex hulls, which a dynamic body takes and a triangle mesh is not, and writes the hulls into the file through `KHR_physics_rigid_bodies`, as the [3D physics guide](../3d/physics.md#baking-convex-hulls) describes. It writes the model itself unless `--output` names another file of the content of the same form. The content tool of the SDK of this machine bakes the hulls with V-HACD, which `--max-hulls`, 64 by default, `--resolution`, 400000 voxels by default, and `--max-vertices`, 64 points by default, steer. A model outside the content, one that is no glTF file or one without such a collider fails with a sentence that says what to change.
 
 Result: `model`, `output`, the file it wrote, and `report`, the lines of the content tool, one for each collider it split.
+
+### app bake fracture
+
+```sh
+haylen app bake fracture [app] --model <file> --node <name> [--output <file>] [--pieces <count>] [--seed <number>] [--min-piece-millimeters <millimeters>]
+```
+
+Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-millimeters`, 50 by default, leaves out the cells thinner than it. A node that the file lacks, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change.
+
+Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of the content tool.
 
 ### app serve
 

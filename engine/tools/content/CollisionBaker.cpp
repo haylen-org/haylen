@@ -3,17 +3,12 @@
 #include <VHACD.h>
 
 #include <algorithm>
-#include <bit>
 #include <format>
-#include <fstream>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 
-#include "3d/gltf/GlbContainer.hpp"
 #include "3d/physics/GltfGeometry3D.hpp"
-#include "core/Base64.hpp"
 #include "haylen/3d/gltf/Reader.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/io/Package.hpp"
@@ -29,33 +24,16 @@ std::vector<CollisionBaker::Split> CollisionBaker::bake(const std::filesystem::p
         throw std::invalid_argument(std::format("The glTF file \"{}\" has no collider of a triangle mesh in a body that moves by itself, so it has nothing to bake.", document.file));
     }
 
-    const std::vector<std::uint8_t> original = package->readAsset(model);
-    const bool glb = gltf::GlbContainer::isGlb(original);
-    const std::size_t jsonStart = glb ? gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize : 0;
-    const std::size_t jsonEnd = glb ? jsonStart + getJsonLength(original) : original.size();
-    core::Json json = core::Json::parse(original.begin() + static_cast<std::ptrdiff_t>(jsonStart), original.begin() + static_cast<std::ptrdiff_t>(jsonEnd));
-    std::vector<std::uint8_t> points;
+    GltfFileWriter writer(*package, model);
     std::vector<Split> splits;
     for (const std::size_t node : targets) {
         const std::size_t mesh = *description.nodes[node]->collider->geometry.mesh;
         const std::vector<Hull> hulls = decompose(document, node, mesh, options);
-        writeHulls(json, node, hulls, points);
+        writeHulls(writer, node, hulls);
         splits.push_back({.node = node, .hulls = hulls.size()});
     }
 
-    addBuffer(json, points);
-    const std::vector<std::uint8_t> baked = pack(original, json, glb);
-    const std::filesystem::path target = app / "content" / std::filesystem::path(output);
-    const std::filesystem::path temporary = target.parent_path() / (target.filename().string() + ".baking");
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file.write(reinterpret_cast<const char*>(baked.data()), static_cast<std::streamsize>(baked.size()));
-        if (!file) {
-            throw std::runtime_error(std::format("The baked glTF file \"{}\" could not be written.", output));
-        }
-    }
-
-    std::filesystem::rename(temporary, target);
+    writer.write(app, output);
     return splits;
 }
 
@@ -125,7 +103,8 @@ std::vector<CollisionBaker::Hull> CollisionBaker::decompose(const gltf::Document
 }
 
 // Each hull is a mesh of its points and a child of the node whose collider is the hull of that mesh, with the material and the filter of the collider that the node gives up.
-void CollisionBaker::writeHulls(core::Json& json, std::size_t node, const std::vector<Hull>& hulls, std::vector<std::uint8_t>& points) {
+void CollisionBaker::writeHulls(GltfFileWriter& writer, std::size_t node, const std::vector<Hull>& hulls) {
+    core::Json& json = writer.getJson();
     core::Json& owner = json["nodes"][node];
     core::Json& physics = owner["extensions"][Parser::kRigidBodies];
     const core::Json collider = physics["collider"];
@@ -140,22 +119,7 @@ void CollisionBaker::writeHulls(core::Json& json, std::size_t node, const std::v
 
     const std::string name = owner.value("name", std::format("Node {}", node));
     for (std::size_t index = 0; index < hulls.size(); ++index) {
-        const Hull& hull = hulls[index];
-        math::Vec3 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
-        math::Vec3 high{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
-        const std::size_t offset = points.size();
-        for (const math::Vec3 corner : hull) {
-            low = {std::min(low.x, corner.x), std::min(low.y, corner.y), std::min(low.z, corner.z)};
-            high = {std::max(high.x, corner.x), std::max(high.y, corner.y), std::max(high.z, corner.z)};
-            for (const float value : {corner.x, corner.y, corner.z}) {
-                appendWord(points, std::bit_cast<std::uint32_t>(value));
-            }
-        }
-
-        const std::size_t view = json["bufferViews"].size();
-        json["bufferViews"].push_back({{"buffer", json.value("buffers", core::Json::array()).size()}, {"byteOffset", offset}, {"byteLength", hull.size() * 12}});
-        const std::size_t accessor = json["accessors"].size();
-        json["accessors"].push_back({{"bufferView", view}, {"componentType", 5126}, {"count", hull.size()}, {"type", "VEC3"}, {"min", {low.x, low.y, low.z}}, {"max", {high.x, high.y, high.z}}});
+        const std::size_t accessor = writer.addVectors(hulls[index]);
         const std::size_t mesh = json["meshes"].size();
         json["meshes"].push_back({{"name", std::format("{} hull {}", name, index)}, {"primitives", {{{"attributes", {{"POSITION", accessor}}}, {"mode", 0}}}}});
         core::Json part = collider;
@@ -163,43 +127,6 @@ void CollisionBaker::writeHulls(core::Json& json, std::size_t node, const std::v
         const std::size_t child = json["nodes"].size();
         json["nodes"].push_back({{"name", std::format("{} hull {}", name, index)}, {"extensions", {{Parser::kRigidBodies, {{"collider", part}}}}}});
         json["nodes"][node]["children"].push_back(child);
-    }
-}
-
-void CollisionBaker::addBuffer(core::Json& json, const std::vector<std::uint8_t>& points) {
-    json["buffers"].push_back({{"byteLength", points.size()}, {"uri", "data:application/octet-stream;base64," + core::Base64::encode(points)}});
-}
-
-// A GLB file keeps its binary chunk after the new JSON chunk, which spaces pad to four bytes, and a `.gltf` file is the JSON alone.
-std::vector<std::uint8_t> CollisionBaker::pack(const std::vector<std::uint8_t>& original, const core::Json& json, bool glb) {
-    std::string text = glb ? json.dump() : json.dump(2) + "\n";
-    if (!glb) {
-        return {text.begin(), text.end()};
-    }
-
-    text.append((4 - text.size() % 4) % 4, ' ');
-    const std::size_t jsonEnd = gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize + getJsonLength(original);
-    const std::vector<std::uint8_t> rest(original.begin() + static_cast<std::ptrdiff_t>(jsonEnd), original.end());
-    std::vector<std::uint8_t> bytes;
-    appendWord(bytes, gltf::GlbContainer::kMagic);
-    appendWord(bytes, gltf::GlbContainer::kVersion);
-    appendWord(bytes, static_cast<std::uint32_t>(gltf::GlbContainer::kHeaderSize + gltf::GlbContainer::kChunkHeaderSize + text.size() + rest.size()));
-    appendWord(bytes, static_cast<std::uint32_t>(text.size()));
-    appendWord(bytes, gltf::GlbContainer::kJsonChunk);
-    bytes.insert(bytes.end(), text.begin(), text.end());
-    bytes.insert(bytes.end(), rest.begin(), rest.end());
-    return bytes;
-}
-
-// The reader checked the container of the file, so its JSON chunk is where the header of the chunk says.
-std::size_t CollisionBaker::getJsonLength(const std::vector<std::uint8_t>& glb) {
-    const std::size_t at = gltf::GlbContainer::kHeaderSize;
-    return static_cast<std::size_t>(glb[at]) | (static_cast<std::size_t>(glb[at + 1]) << 8U) | (static_cast<std::size_t>(glb[at + 2]) << 16U) | (static_cast<std::size_t>(glb[at + 3]) << 24U);
-}
-
-void CollisionBaker::appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
-    for (std::uint32_t shift = 0; shift < 32; shift += 8) {
-        bytes.push_back(static_cast<std::uint8_t>((value >> shift) & 0xFFU));
     }
 }
 

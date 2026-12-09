@@ -1,6 +1,7 @@
 from typing import ClassVar
 
 from haylen.cli.commands.app_bake_collision import AppBakeCollisionCommand
+from haylen.cli.commands.app_bake_fracture import AppBakeFractureCommand
 from haylen.cli.commands.app_build import AppBuildCommand
 from haylen.cli.commands.app_capture import AppCaptureCommand
 from haylen.cli.commands.app_package import AppPackageCommand
@@ -49,7 +50,7 @@ class CommandTree:
 
     GROUPS: ClassVar[dict[tuple[str, ...], str]] = {
         ("app",): "Prepare, build, verify, run and package an app for a target.",
-        ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models.",
+        ("app", "bake"): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models and the pieces that they break into.",
         ("engine",): "Configure, build, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",
         ("plugin",): "Add, update, remove, list and create the plugins of an app.",
@@ -79,6 +80,7 @@ class CommandTree:
         AppZipCommand,
         AppShadersCommand,
         AppBakeCollisionCommand,
+        AppBakeFractureCommand,
         AppServeCommand,
         AppCaptureCommand,
         ServeCommand,

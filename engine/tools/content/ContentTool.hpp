@@ -20,7 +20,7 @@
 
 namespace haylen::content {
 
-// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, and to bake the convex hulls of the colliders of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
+// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, inspect, compare, publish and compact their protected releases with the format library of the engine, and to bake the convex hulls of the colliders and the pieces of the breakable nodes of their glTF files. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
 class ContentTool final {
   public:
     ContentTool(std::ostream& output, std::ostream& errors);
@@ -66,6 +66,7 @@ class ContentTool final {
     void runCompact(Arguments& arguments);
     void runBootstrap(Arguments& arguments);
     void runCollision(Arguments& arguments);
+    void runFracture(Arguments& arguments);
     void runShaders(Arguments& arguments);
 
     void printKeys(const KeyStore& store);

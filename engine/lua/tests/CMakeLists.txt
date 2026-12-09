@@ -57,6 +57,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/ContactTests.cpp
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperLifetimeTests.cpp
+  3d/physics/FractureTests.cpp
   3d/physics/HelperTests.cpp
   3d/physics/Physics3DTests.cpp
   3d/physics/QueryTests.cpp
@@ -81,6 +82,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   content/CatalogTests.cpp
   content/ChannelPublisherTests.cpp
   content/CollisionBakerTests.cpp
+  content/FractureBakerTests.cpp
   content/ContentLuaTests.cpp
   content/ContentManagerTests.cpp
   content/ContentPackTests.cpp

@@ -663,6 +663,36 @@ local sea = world:addForceField({
 
 A grabber pulls the point of a body it took toward its target with a soft spring, whose force stays below a multiple of the weight of the body. A heavy body therefore follows slower than a light one, and a body caught behind a wall never flies off when the target moves far away. The ray under the pointer takes the body, and the target is the point at the same distance along the ray in the next frames.
 
+## Fracture
+
+A [`Fracture3D`](../lua-api/physics3d.md#fracture3d) breaks dynamic bodies into pieces when a hit carries enough energy, such as a vase that falls, a crate that a car rams or a pane that a ball hits. After every step it reads the hits of the world and measures the energy of each one, the kinetic energy of the speed at which the two bodies close in for their two masses together. A body whose hit reaches its `energy` in joules is destroyed, and its pieces take its place with its velocity at their middles and its spin, so a spinning body flies apart as it spun, and each piece takes the share of the mass of the body that its volume holds. The app reads `fracture.breaks` after each step to swap the mesh of the body for the meshes of its pieces, whose shapes give their triangles.
+
+A body breaks in one of two ways. Pieces made ahead of time look best and cost nothing when the body breaks: the command `haylen app bake fracture` splits the mesh of a node of a glTF file into the cells of random points inside it, as stone and glass break, and writes each cell as a mesh and a node of a scene of its own, which `physics3d.piecesFromGltf` reads. The function `physics3d.splitVoronoi` makes the same cells while the app runs. A body without pieces breaks into convex pieces cut by planes through the point of the hit, so it splits where it was struck, which takes a solid convex shape such as a box or a convex hull.
+
+Pieces pile up, so a fracture keeps at most `maxPieces` of them and destroys the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. A cut that would leave a sliver thinner than `minPieceSize` is not made, since a sliver collides poorly.
+
+```lua
+local physics3d = require('haylen.physics3d')
+local gltf = require('haylen.gltf')
+
+local document = gltf.read('models/statue.glb')
+local statue = document.nodes[3]
+local fracture = world:addFracture({maxPieces = 200, pieceLifetime = 12})
+fracture:add(statueBody, {energy = 1500, pieces = physics3d.piecesFromGltf(document, statue)})
+fracture:add(crate, {energy = 250, cuts = 3})
+
+function scene:fixedUpdate(step)
+    world:step(step)
+    for _, broken in ipairs(fracture.breaks) do
+        print('Broke into ' .. #broken.pieces .. ' pieces with ' .. math.floor(broken.energy) .. ' joules.')
+    end
+end
+```
+
+```sh
+haylen app bake fracture --model models/statue.glb --node Statue --pieces 16
+```
+
 ## Common problems and their solutions
 
 Each problem below has a test of the test project that shows it next to its solution, in the category `Physics 3D`, whose code each section names. The tests show their worlds in 3D through the 3D renderer, with a camera that the person turns and moves, and the test reads where each body is in every frame and moves its mesh there, since the renderer knows no physics.

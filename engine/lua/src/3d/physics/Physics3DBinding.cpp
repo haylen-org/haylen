@@ -10,6 +10,7 @@
 #include "3d/physics/Character3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
 #include "3d/physics/ForceField3DBinding.hpp"
+#include "3d/physics/Fracture3DBinding.hpp"
 #include "3d/physics/GltfPhysics3DBinding.hpp"
 #include "3d/physics/Grabber3DBinding.hpp"
 #include "3d/physics/JointBinding.hpp"
@@ -115,6 +116,7 @@ int Physics3DBinding::open(lua_State* L) {
     };
     lua::Binding::newModule(L, functions);
     CollisionShape3DBinding::addFunctions(L);
+    Fracture3DBinding::addFunctions(L);
     SoftBody3DBinding::addFunctions(L);
     World3DQueryBinding::addFunctions(L);
     Senses3DBinding::addFunctions(L);
@@ -130,6 +132,7 @@ void Physics3DBinding::install(lua_State* L) {
     Cast3DBinding::install(L);
     ForceField3DBinding::install(L);
     Grabber3DBinding::install(L);
+    Fracture3DBinding::install(L);
     Character3DBinding::install(L);
     RigidCharacter3DBinding::install(L);
     WheeledVehicle3DBinding::install(L);

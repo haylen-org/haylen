@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "3d/physics/GltfPhysicsParser3D.hpp"
+#include "content/GltfFileWriter.hpp"
 #include "haylen/3d/gltf/Document.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -41,11 +42,7 @@ class CollisionBaker final {
 
     [[nodiscard]] static std::vector<std::size_t> findTargets(const gltf::Document& document, const Parser::Description& description);
     [[nodiscard]] static std::vector<Hull> decompose(const gltf::Document& document, std::size_t node, std::size_t mesh, const Options& options);
-    static void writeHulls(core::Json& json, std::size_t node, const std::vector<Hull>& hulls, std::vector<std::uint8_t>& points);
-    static void addBuffer(core::Json& json, const std::vector<std::uint8_t>& points);
-    [[nodiscard]] static std::vector<std::uint8_t> pack(const std::vector<std::uint8_t>& original, const core::Json& json, bool glb);
-    [[nodiscard]] static std::size_t getJsonLength(const std::vector<std::uint8_t>& glb);
-    static void appendWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
+    static void writeHulls(GltfFileWriter& writer, std::size_t node, const std::vector<Hull>& hulls);
 };
 
 } // namespace haylen::content

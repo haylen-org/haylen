@@ -2,7 +2,7 @@
 return {
     prefix = 'P3D',
     title = 'Physics 3D',
-    description = 'Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls and water, each world in 3D, where the person grabs and throws bodies and changes the scene live.',
+    description = 'Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF files, the common problems of 3D physics next to their solutions, soft bodies, ragdolls, water and fracture, each world in 3D, where the person grabs and throws bodies and changes the scene live.',
     tests = {
         {code = 'P3D-001', title = 'Bodies and shapes', description = 'Bodies of every kind of shape that drop from a point the person moves onto a ramp, a kinematic paddle whose spin the person sets, and bodies that fall asleep once they rest, which the person grabs and throws.', module = 'bodies-shapes'},
         {code = 'P3D-002', title = 'Queries', description = 'A ray, a ball cast and a sphere that the person drags over a pile of crates and a sensor, which find the first body on the ray, where the ball first touches and every body the sphere overlaps.', module = 'queries'},
@@ -21,5 +21,6 @@ return {
         {code = 'P3D-015', title = 'Soft bodies', description = 'A curtain that stretches under its weight next to one held by tethers, with wind and passes set live, a jelly box, a balloon whose pressure the person sets and a rope on a crane that the person drags.', module = 'soft-bodies'},
         {code = 'P3D-016', title = 'Ragdolls', description = 'A limp ragdoll held at the hips next to one whose motors follow a pose that the person picks by a strength from 0 to 1, with stands that the person takes away.', module = 'ragdolls'},
         {code = 'P3D-017', title = 'Water', description = 'A boat on Gerstner waves whose hold fills with water and floats its cargo next to one whose exclusion keeps the hold dry, with the waves, the density of the water and more cargo set live.', module = 'water'},
+        {code = 'P3D-018', title = 'Fracture', description = 'Slabs that a heavy ball breaks into Voronoi cells made ahead of time next to slabs cut by planes through the point where the ball struck.', module = 'fracture'},
     },
 }

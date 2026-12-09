@@ -39,6 +39,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newConvexHullAsync(points, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newMeshAsync(positions, indices)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
 | [`physics3d.newHeightFieldAsync(heights, sampleCount, options)`](#asynchronous-shapes) | A promise of a `CollisionShape3D` | [CollisionShape3D](#collisionshape3d) |
+| [`physics3d.cutShape(shape, point, options)`](#physics3dcutshapeshape-point-options) | A list of pieces | [Fracture3D](#fracture3d) |
+| [`physics3d.splitVoronoi(shape, count, options)`](#physics3dsplitvoronoishape-count-options) | A list of pieces | [Fracture3D](#fracture3d) |
+| [`physics3d.piecesFromGltf(document, node)`](#physics3dpiecesfromgltfdocument-node) | A list of pieces | [Fracture3D](#fracture3d) |
 | [`physics3d.newCloth(options)`](#physics3dnewclothoptions) | A [`SoftBodyShape3D`](#softbodyshape3d) | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newRope(options)`](#physics3dnewropeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBox(options)`](#physics3dnewsoftboxoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
@@ -757,6 +760,124 @@ hand:destroy()
 | `target` | Vec3 | read | The point it pulls toward. |
 | `strength`, `hertz`, `dampingRatio` and `mask` | | read and write | The options of the same names. |
 | `valid` | boolean | read | Whether the grabber and its world live. |
+
+## Fracture3D
+
+A `Fracture3D`, named `haylen.Fracture3D` in messages, breaks dynamic bodies into pieces when a hit carries enough energy, in C++ after every step. The function `world:addFracture` makes one. The energy of a hit is the kinetic energy of the speed at which the two bodies close in, for their two masses together, or for the mass of the body alone against a static or kinematic body. A body breaks into the pieces that it was given, such as those that [`haylen app bake fracture`](../reference/commands.md#app-bake-fracture) wrote into a glTF file, or into convex pieces cut by planes through the point of the hit. The pieces take the place, the velocity and the spin of the body and its mass by their volume, and the body is destroyed. The fracture keeps at most `maxPieces` pieces, destroying the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 3D physics world of the fracture was destroyed.` once its world is gone. The [guide](../3d/physics.md#fracture) explains when to bake the pieces and when to cut them.
+
+A piece is a table `{shape, position, rotation}`: a solid `CollisionShape3D` and its place and rotation in the space of its body. The shape of a piece gives the triangles that draw it with `shape:triangles()`.
+
+### world:addFracture(options)
+
+Makes a fracture of the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maxPieces` | integer | `256` | The most pieces at once. A break that passes it destroys the oldest pieces. |
+| `pieceLifetime` | number | `10` | The seconds that a piece lives, or `math.huge` to keep the pieces until `maxPieces` needs room. |
+| `seed` | integer | `1` | The seed of the cuts, so the same breaks in the same order cut the same pieces. |
+| `minPieceSize` | number | `0.05` | The thinnest piece in meters. A cut that would leave a thinner piece is not made. |
+
+```lua
+local fracture = world:addFracture({maxPieces = 128, pieceLifetime = 8})
+fracture:add(vase, {energy = 40, cuts = 3})
+```
+
+### fracture:add(body, options)
+
+Makes a dynamic body breakable, replacing what it had, and turns on its hits so the world reports them. The table `options` is optional. A body without `pieces` breaks into cut pieces, which takes a solid convex shape, a sphere, a box, a capsule, a cylinder, their tapered forms or a convex hull, and any other shape raises `A body breaks into cut pieces only with a solid convex shape, and a shape of the kind "<kind>" is not one. Give the body its pieces, such as those of "haylen app bake fracture".`. A body that is not a live dynamic body of the world raises `A 3D fracture breaks live dynamic bodies of its own world.`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `energy` | number | `200` | The energy of one hit in joules that breaks the body. A crate of 20 kilograms that lands at 5 meters per second carries 250 joules. |
+| `cuts` | integer | `3` | The planes through the point of the hit that cut the body, from 1 to 8, which make up to two pieces for each plane. |
+| `pieces` | list | none | The pieces of the body, such as those of `physics3d.piecesFromGltf` or `physics3d.splitVoronoi`. |
+
+```lua
+local gltf = require('haylen.gltf')
+
+local document = gltf.read('models/statue.glb')
+local statue = document.nodes[4]
+fracture:add(body, {energy = 900, pieces = physics3d.piecesFromGltf(document, statue)})
+```
+
+### fracture:remove(body)
+
+Makes a body unbreakable again.
+
+```lua
+fracture:remove(vase)
+```
+
+### fracture:contains(body)
+
+Returns whether the body is breakable by this fracture.
+
+```lua
+print(fracture:contains(vase))
+```
+
+### fracture:shatter(body, point)
+
+Breaks a breakable body at once at a point of the world, such as where a bullet struck, and returns the list of its pieces. The break joins `breaks` until the next step. A body that the fracture does not hold raises `A 3D fracture shatters only the live bodies that it holds.`.
+
+```lua
+local hit = world:raycast(ray)
+if hit and fracture:contains(hit.body) then
+    fracture:shatter(hit.body, hit.point)
+end
+```
+
+### fracture:destroy()
+
+Stops the fracture at once. The bodies and the pieces stay in the world. Destroying a destroyed fracture does nothing.
+
+```lua
+fracture:destroy()
+```
+
+### Fracture3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `breaks` | list | read | The bodies that broke in the last step, each `{body, pieces, point, energy}`: the destroyed body, the list of the bodies of its pieces, the point of the hit and its energy in joules, which is `0` for a body that `shatter` broke. |
+| `pieceCount` | integer | read | The pieces that live now. |
+| `maxPieces`, `pieceLifetime` and `minPieceSize` | | read and write | The options of the same names. |
+| `valid` | boolean | read | Whether the fracture and its world live. |
+
+```lua
+-- The function meshOf of the app makes a Mesh3D of the triangles of a shape.
+for _, broken in ipairs(fracture.breaks) do
+    for _, piece in ipairs(broken.pieces) do
+        shown[#shown + 1] = {body = piece, instance = view:add({mesh = meshOf(piece.shape), material = stone})}
+    end
+end
+```
+
+### physics3d.cutShape(shape, point, options)
+
+Cuts a solid convex shape by planes through a point of its space and returns the list of the convex pieces, each centered on its own middle, which together fill the shape. The table `options` is optional and takes `cuts`, `seed` and `minPieceSize`, as `fracture:add` and `world:addFracture` describe them.
+
+```lua
+local pieces = physics3d.cutShape(physics3d.newBox({1, 1, 1}), {0, 0.2, 0}, {cuts = 2})
+```
+
+### physics3d.splitVoronoi(shape, count, options)
+
+Splits a solid convex shape into the cells of `count` random points inside it, from 2 to 256, each the part of the shape nearer its point than any other, as stone and glass break, and returns the list of the pieces. A cell thinner than `minPieceSize` gives no piece. The table `options` is optional and takes `seed` and `minPieceSize`.
+
+```lua
+local shards = physics3d.splitVoronoi(physics3d.newBox({1, 2, 0.1}), 12, {seed = 4})
+fracture:add(pane, {energy = 20, pieces = shards})
+```
+
+### physics3d.piecesFromGltf(document, node)
+
+Returns the pieces of a node of a glTF `Document` that `haylen app bake fracture` wrote into the file, as convex hulls of their meshes. A file without pieces of the node raises `The glTF file "<file>" holds no pieces of the node <index>. Bake them with "haylen app bake fracture".`.
+
+```lua
+local pieces = physics3d.piecesFromGltf(document, document.nodes[4])
+```
 
 ## Character3D
 
