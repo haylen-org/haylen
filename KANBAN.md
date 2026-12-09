@@ -17329,7 +17329,7 @@ O AGENTS.md diz que a geometria de uma dimensão em `haylen::math` leva a dimens
 
 #### Acceptance criteria
 
-- [ ] Todo tipo de geometria de uma dimensão em `haylen::math` e seu nome em Lua leva a dimensão, sem nenhum nome antigo no repositório.
+- [ ] Todo tipo de geometria de uma dimensão em `haylen::math` e seu nome em Lua leva a dimensão, e nenhum tipo sem a dimensão sobra no repositório.
 - [ ] O teste do repositório falha num tipo de geometria de `haylen::math` sem a dimensão.
 - [ ] Engine, testes, amostras e docs atualizados, com o gate completo verde.
 
