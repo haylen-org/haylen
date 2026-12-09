@@ -2252,6 +2252,34 @@ local crate = physics3d.newBox({1, 1, 1})
 local mesh = graphics3d.newMesh({positions = crate:triangles(), generateNormals = 0.5})
 ```
 
+### shape:geometry()
+
+Returns a new table with the geometry of the shape as the physics holds it, in the space of the shape, with the fields that the function that makes its kind takes. A drawing built from it matches what collides, such as a rounded box whose edges round by the convex radius the box resolved to.
+
+| Kind | Fields |
+| --- | --- |
+| `sphere` | `radius` |
+| `box` | `size` as a `Vec3` of the full width, height and depth, and `convexRadius`, the radius the box resolved to |
+| `capsule` | `height` from the bottom of its lower cap to the top of its upper cap, and `radius` |
+| `taperedCapsule` | `height`, `topRadius` and `bottomRadius` |
+| `cylinder` | `height`, `radius` and `convexRadius` |
+| `taperedCylinder` | `height`, `topRadius`, `bottomRadius` and `convexRadius` |
+| `convexHull` | `points`, a `FloatBuffer` of three numbers for each corner of the solid, without the points inside it, and `convexRadius`, the radius the hull resolved to |
+| `mesh` | `positions`, a `FloatBuffer` of nine numbers for each triangle, which list every triangle in turn |
+| `heightField` | `heights` as a `FloatBuffer`, `sampleCount`, `scale`, `offset` and `holes`, the samples without collision counted from one, as the heightfield was made |
+| `plane` | `normal` of length one, `distance` and `halfExtent` |
+| `staticCompound` and `mutableCompound` | `children`, a list of tables `{shape, position, rotation}` in the space of the compound |
+| `scaled` | `shape` and `scale` |
+| `offsetCenterOfMass` | `shape` and `offset` |
+
+A heightfield gives back the grid it was made from, although the physics keeps its heights in steps of a few millimeters on a grid of its own. The children of a compound and the shape of a scaled or offset shape are the shapes it was made from, in the places they were given, also for a compound of one child, which the physics holds as that child alone.
+
+```lua
+local tile = physics3d.newBox({1, 0.04, 1})
+local box = tile:geometry()
+print(box.size.y, box.convexRadius) -- 0.04 0.02
+```
+
 ### Shape errors
 
 | Message | Cause |

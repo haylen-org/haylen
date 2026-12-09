@@ -7,8 +7,10 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 #include "3d/physics/jolt/BodyEvents3D.hpp"
 #include "3d/physics/jolt/CollisionShape3D.hpp"
@@ -254,6 +256,7 @@ JPH::EActivation Simulation::activationOf(BodyId id) const {
 
 void Simulation::takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const {
     record.compound = nullptr;
+    record.children.clear();
     if (shape->getKind() != physics3d::CollisionShape3D::Kind::MutableCompound) {
         record.shape = shape;
         return;
@@ -261,7 +264,14 @@ void Simulation::takeShape(Record& record, const std::shared_ptr<const physics3d
 
     const auto& source = dynamic_cast<const JPH::MutableCompoundShape&>(CollisionShape3D::of(*shape));
     record.compound = source.Clone();
-    record.shape = std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), shape->isSolid());
+    record.children = std::get<physics3d::CollisionShape3D::MutableCompound>(shape->getGeometry()).children;
+    record.shape = makeCompoundShape(record);
+}
+
+// The shape of the engine that reports the own compound of a body, with the children it holds now.
+std::shared_ptr<const physics3d::CollisionShape3D> Simulation::makeCompoundShape(const Record& record) {
+    const physics3d::CollisionShape3D::MutableCompound held{.children = record.children};
+    return std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), CollisionShape3D::isSolid(*record.compound), held);
 }
 
 JPH::RefConst<JPH::Shape> Simulation::getJoltShape(const Record& record) const {
@@ -762,7 +772,7 @@ std::size_t Simulation::getChildCount(BodyId id) const {
 void Simulation::changeCompound(BodyId id, JPH::Vec3 previousCenter) {
     Record& record = getRecord(id);
     record.compound->AdjustCenterOfMass();
-    record.shape = std::make_shared<const CollisionShape3D>(physics3d::CollisionShape3D::Kind::MutableCompound, JPH::RefConst<JPH::Shape>(record.compound.GetPtr()), CollisionShape3D::isSolid(*record.compound));
+    record.shape = makeCompoundShape(record);
     if (record.centerOfMass) {
         applyShape(id);
         return;
@@ -776,6 +786,7 @@ std::size_t Simulation::addChild(BodyId id, const physics3d::CollisionShape3D::C
     Record& record = getRecord(id);
     const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
     const JPH::uint index = record.compound->AddShape(Converter::toJolt(child.position), Converter::toJolt(child.rotation), &CollisionShape3D::of(*child.shape));
+    record.children.push_back(child);
     changeCompound(id, previousCenter);
     return index;
 }
@@ -784,6 +795,7 @@ void Simulation::removeChild(BodyId id, std::size_t index) {
     Record& record = getRecord(id);
     const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
     record.compound->RemoveShape(static_cast<JPH::uint>(index));
+    record.children.erase(record.children.begin() + static_cast<std::ptrdiff_t>(index));
     changeCompound(id, previousCenter);
 }
 
@@ -791,6 +803,8 @@ void Simulation::setChildTransform(BodyId id, std::size_t index, const Body::Tra
     Record& record = getRecord(id);
     const JPH::Vec3 previousCenter = record.compound->GetCenterOfMass();
     record.compound->ModifyShape(static_cast<JPH::uint>(index), Converter::toJolt(value.position), Converter::toJolt(value.rotation));
+    record.children[index].position = value.position;
+    record.children[index].rotation = value.rotation;
     changeCompound(id, previousCenter);
 }
 

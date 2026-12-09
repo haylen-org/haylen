@@ -7,6 +7,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
@@ -375,6 +376,13 @@ TEST_F(PhysicsBody3DTest, GivesEachBodyItsOwnCopyOfAMutableCompound) {
     EXPECT_NEAR(first.getBounds().max.y, 2.5F, 0.01F);
     first.removeChild(0);
     EXPECT_EQ(first.getChildCount(), 1U);
+    const CollisionShape3D::Geometry held = first.getShape()->getGeometry();
+    ASSERT_TRUE(std::holds_alternative<CollisionShape3D::MutableCompound>(held));
+    const std::vector<CollisionShape3D::Child>& children = std::get<CollisionShape3D::MutableCompound>(held).children;
+    ASSERT_EQ(children.size(), 1U);
+    EXPECT_EQ(children[0].shape, crate);
+    EXPECT_EQ(children[0].position, (math::Vec3{0.0F, 2.0F, 0.0F}));
+    EXPECT_EQ(std::get<CollisionShape3D::MutableCompound>(ship->getGeometry()).children.size(), 1U);
     EXPECT_EQ(refusal<std::logic_error>([&] { first.removeChild(0); }), "A dynamic 3D body keeps at least one child, since a body without a volume has no mass. Make the body static or kinematic first, or add another child before you remove this one.");
     EXPECT_EQ(refusal<std::out_of_range>([&] { first.setChildTransform(4, {}); }), "The 3D body has no child at the index 4.");
 
