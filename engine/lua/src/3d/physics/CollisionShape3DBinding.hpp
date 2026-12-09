@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -75,6 +76,16 @@ class CollisionShape3DBinding final {
     static int getMass(lua_State* L);
     static int isSolid(lua_State* L);
     static int readTriangles(lua_State* L);
+    static int readGeometry(lua_State* L);
+
+    // Sets a field of the table at the top of the stack.
+    template <typename T> static void setField(lua_State* L, const char* name, const T& value);
+
+    // Pushes numbers and points as float buffers, a list of children and the fields of each kind of geometry into the table at the top of the stack.
+    static void pushFloats(lua_State* L, std::span<const float> values);
+    static void pushPoints(lua_State* L, const std::vector<haylen::math::Vec3>& points);
+    static void pushChildren(lua_State* L, const std::vector<haylen::physics3d::CollisionShape3D::Child>& children);
+    static void pushHeightField(lua_State* L, const haylen::physics3d::CollisionShape3D::HeightField& field);
 };
 
 } // namespace haylen::lua::physics3d

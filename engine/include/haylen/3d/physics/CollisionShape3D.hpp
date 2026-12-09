@@ -198,6 +198,9 @@ class CollisionShape3D {
     // The triangles of the surface of the shape in its own space, three corners each, whose corners run counter-clockwise seen from outside, such as for a drawing of the shape. A curved shape gives a surface of a few hundred triangles, and a plane a square of its size.
     [[nodiscard]] virtual std::vector<math::Vec3> getTriangles() const = 0;
 
+    // The geometry of the shape as the physics holds it, in the space of the shape, such as for a drawing that matches what collides. Every size is the one the shape took, the convex radius of a box, a cylinder or a hull is the one it resolved to, a hull lists the corners of its solid, and a mesh lists its triangles in turn without indices. A heightfield gives the grid it was made from, with its side, heights, scale, offset and holes, and a compound, a scaled shape and a moved center of mass give the children and the shapes they were made from, the same objects with the same places.
+    [[nodiscard]] virtual Geometry getGeometry() const = 0;
+
   private:
     static const std::array<std::pair<std::string_view, Kind>, 14> kKindNames;
 

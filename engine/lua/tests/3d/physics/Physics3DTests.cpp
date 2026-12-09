@@ -95,6 +95,37 @@ TEST(Physics3DLuaTest, MakesShapesInMetersWithTheirVolumeAndMass) {
     EXPECT_EQ(fixture.lua("local corners = physics3d.newBox({1, 2, 3}, {convexRadius = 0}):triangles() return string.format('%d %.1f', #corners, math.abs(corners[1]) + math.abs(corners[2]) + math.abs(corners[3]))"), "108 3.0");
 }
 
+// A drawing of a shape reads the geometry the physics holds, with the fields that make its kind, so a small box gives the rounding it resolved and a compound its children in its own space.
+TEST(Physics3DLuaTest, DescribesTheGeometryOfEachShapeWithTheFieldsThatMakeIt) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        tile = physics3d.newBox({1, 0.04, 1})
+        pill = physics3d.newCapsule(1.8, 0.3)
+        cone = physics3d.newTaperedCylinder(1, 0, 0.5, {convexRadius = 0})
+        hull = physics3d.newConvexHull({{-0.5, 2, -0.5}, {0.5, 2, -0.5}, {-0.5, 4, -0.5}, {0.5, 4, -0.5}, {-0.5, 2, 0.5}, {0.5, 2, 0.5}, {-0.5, 4, 0.5}, {0.5, 4, 0.5}, {0, 3, 0}}, {convexRadius = 0})
+        pair = physics3d.newCompound({{shape = tile, position = {0, 0.5, 0}}, {shape = cone, position = {3, 1, 0}}})
+        tall = physics3d.newScaled(tile, {1, 2, 1})
+        low = physics3d.newOffsetCenterOfMass(pill, {0, -0.4, 0})
+        floor = physics3d.newPlane({0, 1, 0}, 2, {halfExtent = 30})
+        hills = physics3d.newHeightField({0, 1, 2, 3, 4, 5, 6, 7, 8}, 3, {scale = {2, 1, 2}, holes = {5}})
+        standing = physics3d.newCompound({{shape = pill, position = {0, 0.9, 0}}})
+        ship = physics3d.newCompound({{shape = tile}, {shape = pill, position = {0, 1, 0}}}, {mutable = true})
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("local box = tile:geometry() return string.format('%.2f %.2f %.3f', box.size.x, box.size.y, box.convexRadius)"), "1.00 0.04 0.020");
+    EXPECT_EQ(fixture.lua("local capsule = pill:geometry() local cut = cone:geometry() return string.format('%.2f %.2f %.2f %.2f %.2f %.2f', capsule.height, capsule.radius, cut.height, cut.topRadius, cut.bottomRadius, cut.convexRadius)"), "1.80 0.30 1.00 0.00 0.50 0.00");
+    EXPECT_EQ(fixture.lua("local solid = hull:geometry() local high = -math.huge for point = 2, #solid.points, 3 do high = math.max(high, solid.points[point]) end return string.format('%d %.2f %.2f', #solid.points, high, solid.convexRadius)"), "24 4.00 0.00");
+    EXPECT_EQ(fixture.lua("local children = pair:geometry().children return string.format('%d %s %.2f %s %.2f', #children, children[1].shape.kind, children[1].position.y, children[2].shape.kind, children[2].position.x)"), "2 box 0.50 taperedCylinder 3.00");
+    EXPECT_EQ(fixture.lua("local scaled = tall:geometry() local moved = low:geometry() return string.format('%s %.1f %s %.1f', scaled.shape.kind, scaled.scale.y, moved.shape.kind, moved.offset.y)"), "box 2.0 capsule -0.4");
+    EXPECT_EQ(fixture.lua("local plane = floor:geometry() return string.format('%.1f %.1f %.1f', plane.normal.y, plane.distance, plane.halfExtent)"), "1.0 2.0 30.0");
+    EXPECT_EQ(fixture.lua("local field = hills:geometry() return string.format('%d %d %.1f %.2f %s', field.sampleCount, #field.heights, field.scale.x, field.heights[3], table.concat(field.holes, ' '))"), "3 9 2.0 2.00 5");
+    EXPECT_EQ(fixture.lua("local children = standing:geometry().children return string.format('%d %s %.2f', #children, children[1].shape.kind, children[1].position.y)"), "1 capsule 0.90");
+    EXPECT_EQ(fixture.lua("local children = ship:geometry().children return string.format('%s %d %s %s %.2f', ship.kind, #children, children[1].shape.kind, children[2].shape.kind, children[2].position.y)"), "mutableCompound 2 box capsule 1.00");
+}
+
 TEST(Physics3DLuaTest, MakesSurfacesFromBuffersMeshTreesAndHeights) {
     test::LuaFixture fixture;
     // clang-format off

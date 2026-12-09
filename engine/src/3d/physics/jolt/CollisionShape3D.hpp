@@ -4,6 +4,8 @@
 
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 
+#include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -13,10 +15,13 @@
 
 namespace haylen::physics3d::jolt {
 
-// A shape of Jolt behind the shape of the engine. The shape of Jolt never changes once made, so worlds on any thread share it.
+// A shape of Jolt behind the shape of the engine. The shape of Jolt never changes once made, so worlds on any thread share it. Jolt builds a compound of one child as the child itself, rounds the grid of a heightfield up to its blocks and keeps its heights in steps, so a heightfield, a compound and a shape that scales or moves another keep the geometry they were made from, which holds the shapes of the engine they name.
 class CollisionShape3D final : public physics3d::CollisionShape3D {
   public:
-    CollisionShape3D(Kind shapeKind, JPH::RefConst<JPH::Shape> made, bool solidShape) noexcept : physics3d::CollisionShape3D(shapeKind), shape(std::move(made)), solid(solidShape) {}
+    CollisionShape3D(Kind shapeKind, JPH::RefConst<JPH::Shape> made, bool solidShape, std::optional<Geometry> madeFrom = std::nullopt) : physics3d::CollisionShape3D(shapeKind), shape(std::move(made)), solid(solidShape), source(std::move(madeFrom)) {}
+
+    // Whether a shape of the kind keeps the geometry it was made from, which the constructor then takes.
+    [[nodiscard]] static bool keepsSource(Kind kind) noexcept;
 
     // Returns the shape of Jolt behind a shape that this backend made, which `CollisionShape3D::Settings::validate` and `World` check before.
     [[nodiscard]] static const JPH::Shape& of(const physics3d::CollisionShape3D& value);
@@ -35,6 +40,7 @@ class CollisionShape3D final : public physics3d::CollisionShape3D {
         return solid;
     }
     [[nodiscard]] std::vector<math::Vec3> getTriangles() const override;
+    [[nodiscard]] Geometry getGeometry() const override;
 
     [[nodiscard]] const JPH::Shape& getShape() const noexcept {
         return *shape;
@@ -44,8 +50,11 @@ class CollisionShape3D final : public physics3d::CollisionShape3D {
     // The triangles that each call of Jolt hands over.
     static constexpr int kTriangleBatch = 64;
 
+    [[nodiscard]] ConvexHull readHull() const;
+
     JPH::RefConst<JPH::Shape> shape;
     bool solid = true;
+    std::optional<Geometry> source;
 };
 
 } // namespace haylen::physics3d::jolt

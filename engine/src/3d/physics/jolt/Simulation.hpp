@@ -174,10 +174,11 @@ class Simulation final : public physics3d::Simulation {
     void leaveCharacter(VirtualCharacter3D& character);
 
   private:
-    // What a body keeps beside its body of Jolt: the shape it took, its own copy of a mutable compound, and the mass, inertia and center of mass that were set.
+    // What a body keeps beside its body of Jolt: the shape it took, its own copy of a mutable compound with the children it holds, and the mass, inertia and center of mass that were set.
     struct Record {
         std::shared_ptr<const physics3d::CollisionShape3D> shape;
         JPH::Ref<JPH::MutableCompoundShape> compound;
+        std::vector<physics3d::CollisionShape3D::Child> children;
         std::optional<float> mass;
         std::optional<math::Vec3> inertia;
         std::optional<math::Vec3> centerOfMass;
@@ -206,6 +207,8 @@ class Simulation final : public physics3d::Simulation {
 
     // A mutable compound becomes the own copy of the body, and every other shape is shared.
     void takeShape(Record& record, const std::shared_ptr<const physics3d::CollisionShape3D>& shape) const;
+
+    [[nodiscard]] static std::shared_ptr<const physics3d::CollisionShape3D> makeCompoundShape(const Record& record);
 
     // Tells Jolt that the own compound of a body changed, and remakes the shape of the engine that reports it.
     void changeCompound(BodyId id, JPH::Vec3 previousCenter);

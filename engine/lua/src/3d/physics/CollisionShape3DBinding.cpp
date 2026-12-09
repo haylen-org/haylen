@@ -1,12 +1,15 @@
 #include "3d/physics/CollisionShape3DBinding.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "3d/gltf/GltfBinding.hpp"
@@ -332,16 +335,117 @@ int CollisionShape3DBinding::getCenterOfMass(lua_State* L) {
 
 // Returns the triangles of the surface of the shape with `shape:triangles()`, as a float buffer of nine numbers for each triangle, the three corners in the space of the shape.
 int CollisionShape3DBinding::readTriangles(lua_State* L) {
-    const std::vector<haylen::math::Vec3> corners = check(L, 1)->getTriangles();
-    auto buffer = std::make_shared<haylen::core::FloatBuffer>(corners.size() * 3);
+    pushPoints(L, check(L, 1)->getTriangles());
+    return 1;
+}
+
+template <typename T> void CollisionShape3DBinding::setField(lua_State* L, const char* name, const T& value) {
+    lua::Stack::push(L, value);
+    lua_setfield(L, -2, name);
+}
+
+void CollisionShape3DBinding::pushFloats(lua_State* L, std::span<const float> values) {
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(values.size());
+    std::ranges::copy(values, buffer->getValues().begin());
+    lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+}
+
+void CollisionShape3DBinding::pushPoints(lua_State* L, const std::vector<haylen::math::Vec3>& points) {
+    auto buffer = std::make_shared<haylen::core::FloatBuffer>(points.size() * 3);
     const std::span<float> values = buffer->getValues();
-    for (std::size_t corner = 0; corner < corners.size(); ++corner) {
-        values[corner * 3] = corners[corner].x;
-        values[corner * 3 + 1] = corners[corner].y;
-        values[corner * 3 + 2] = corners[corner].z;
+    for (std::size_t point = 0; point < points.size(); ++point) {
+        values[point * 3] = points[point].x;
+        values[point * 3 + 1] = points[point].y;
+        values[point * 3 + 2] = points[point].z;
     }
 
     lua::Userdata::emplace<haylen::core::FloatBuffer>(L, std::move(buffer));
+}
+
+void CollisionShape3DBinding::pushChildren(lua_State* L, const std::vector<CollisionShape3D::Child>& children) {
+    lua_createtable(L, static_cast<int>(children.size()), 0);
+    for (std::size_t item = 0; item < children.size(); ++item) {
+        const CollisionShape3D::Child& child = children[item];
+        lua_createtable(L, 0, 3);
+        push(L, child.shape);
+        lua_setfield(L, -2, "shape");
+        setField(L, "position", child.position);
+        setField(L, "rotation", child.rotation);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(item + 1));
+    }
+}
+
+// The holes of a heightfield count their samples from one, as `newHeightField` takes them.
+void CollisionShape3DBinding::pushHeightField(lua_State* L, const CollisionShape3D::HeightField& field) {
+    pushFloats(L, field.heights);
+    lua_setfield(L, -2, "heights");
+    setField(L, "sampleCount", field.sampleCount);
+    setField(L, "scale", field.scale);
+    setField(L, "offset", field.offset);
+    lua_createtable(L, static_cast<int>(field.holes.size()), 0);
+    for (std::size_t item = 0; item < field.holes.size(); ++item) {
+        lua_pushinteger(L, static_cast<lua_Integer>(field.holes[item]) + 1);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(item + 1));
+    }
+
+    lua_setfield(L, -2, "holes");
+}
+
+// Returns the geometry of the shape as the physics holds it with `shape:geometry()`, a table with the fields that the function that makes its kind takes, such as `{size, convexRadius}` for a box, with the points of a hull, the triangles of a mesh and the heights of a heightfield as float buffers.
+int CollisionShape3DBinding::readGeometry(lua_State* L) {
+    const CollisionShape3D::Geometry geometry = check(L, 1)->getGeometry();
+    lua_newtable(L);
+    // clang-format off
+    std::visit([L](const auto& shape) {
+        using Alternative = std::decay_t<decltype(shape)>;
+        if constexpr (requires { shape.radius; }) {
+            setField(L, "radius", shape.radius);
+        }
+        if constexpr (requires { shape.height; }) {
+            setField(L, "height", shape.height);
+        }
+        if constexpr (requires { shape.topRadius; }) {
+            setField(L, "topRadius", shape.topRadius);
+            setField(L, "bottomRadius", shape.bottomRadius);
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::Box>) {
+            setField(L, "size", shape.size);
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::ConvexHull>) {
+            pushPoints(L, shape.points);
+            lua_setfield(L, -2, "points");
+            setField(L, "convexRadius", shape.convexRadius);
+        } else if constexpr (requires { shape.convexRadius; }) {
+            setField(L, "convexRadius", shape.convexRadius);
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::Mesh>) {
+            pushFloats(L, shape.positions);
+            lua_setfield(L, -2, "positions");
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::HeightField>) {
+            pushHeightField(L, shape);
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::Plane>) {
+            setField(L, "normal", shape.normal);
+            setField(L, "distance", shape.distance);
+            setField(L, "halfExtent", shape.halfExtent);
+        }
+        if constexpr (requires { shape.children; }) {
+            pushChildren(L, shape.children);
+            lua_setfield(L, -2, "children");
+        }
+        if constexpr (requires { shape.shape; }) {
+            push(L, shape.shape);
+            lua_setfield(L, -2, "shape");
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::Scaled>) {
+            setField(L, "scale", shape.scale);
+        }
+        if constexpr (std::is_same_v<Alternative, CollisionShape3D::OffsetCenterOfMass>) {
+            setField(L, "offset", shape.offset);
+        }
+    }, geometry);
+    // clang-format on
     return 1;
 }
 
@@ -368,7 +472,7 @@ void CollisionShape3DBinding::addFunctions(lua_State* L) {
 }
 
 void CollisionShape3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<const CollisionShape3D>(L).property("kind", &getKind).property("backend", &getBackend).property("bounds", &getBounds).property("centerOfMass", &getCenterOfMass).property("volume", &getVolume).property("mass", &getMass).property("solid", &isSolid).function("triangles", &lua::Binding::native<&readTriangles>).meta("__eq", &lua::Userdata::equal<const CollisionShape3D>).install();
+    lua::ClassBuilder<const CollisionShape3D>(L).property("kind", &getKind).property("backend", &getBackend).property("bounds", &getBounds).property("centerOfMass", &getCenterOfMass).property("volume", &getVolume).property("mass", &getMass).property("solid", &isSolid).function("triangles", &lua::Binding::native<&readTriangles>).function("geometry", &lua::Binding::native<&readGeometry>).meta("__eq", &lua::Userdata::equal<const CollisionShape3D>).install();
 }
 
 } // namespace haylen::lua::physics3d
