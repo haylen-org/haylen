@@ -165,7 +165,7 @@ class RenderWorld3D final {
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const math::Mat4> values);
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values);
 
-    // Moves the instance to the transform without motion, as a jump to another place, so the views that follow the motion of their surfaces, such as temporal antialiasing and the effects of the screen, take it as new where it lands instead of smearing it from where it was.
+    // Moves the instance to the transform without motion, as a jump to another place, so the views that follow the motion of their surfaces, such as temporal antialiasing and the effects of the screen, take it as new where it lands instead of smearing it from where it was. A teleport to the transform that the instance holds changes nothing, so a view that stands still keeps its history.
     void teleport(MeshInstance3D instance, const math::Mat4& value);
     void setMesh(MeshInstance3D instance, const Mesh3D& value);
     void setMaterials(MeshInstance3D instance, std::vector<Material3D> value);

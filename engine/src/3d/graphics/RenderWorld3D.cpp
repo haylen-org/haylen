@@ -84,6 +84,10 @@ void RenderWorld3D::setTransform(MeshInstance3D instance, const math::Mat4& valu
 void RenderWorld3D::teleport(MeshInstance3D instance, const math::Mat4& value) {
     const std::uint32_t place = placeOf(instance);
     checkTransform(value);
+    if (transforms[place] == value) {
+        return;
+    }
+
     placeTransform(place, value);
     teleported[place] = 1;
 }
@@ -145,6 +149,10 @@ void RenderWorld3D::setMaterials(MeshInstance3D instance, std::vector<Material3D
 
 void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
     const std::uint32_t place = placeOf(instance);
+    if (tints[place] == value) {
+        return;
+    }
+
     tints[place] = value;
     markChanged(place);
 }
@@ -520,7 +528,12 @@ RenderWorld3D::Occluder RenderWorld3D::placeOccluder(const OccluderOptions& valu
     return occluder;
 }
 
+// A transform that equals the one the instance holds is no change, so a world whose transforms are all handed over in every frame sends the GPU only those of the instances that moved.
 void RenderWorld3D::placeTransform(std::uint32_t place, const math::Mat4& value) {
+    if (transforms[place] == value) {
+        return;
+    }
+
     transforms[place] = value;
     bounds[place] = placeBounds(getLocalBounds(place), value);
     markChanged(place);

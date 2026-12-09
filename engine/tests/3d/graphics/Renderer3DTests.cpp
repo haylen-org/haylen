@@ -642,6 +642,28 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
 }
 
+// A world that hands over the transform of every instance in every frame, as one that follows bodies at rest does, sends the GPU only the instances that moved.
+TEST_F(Renderer3DTest, SendsNothingForTheTransformsThatTheInstancesHold) {
+    const Material3D material = Material3D::create();
+    std::vector<MeshInstance3D> instances;
+    std::vector<math::Mat4> transforms;
+    for (int index = 0; index < 10; ++index) {
+        transforms.push_back(placedAt({static_cast<float>(index) * 0.2F - 1.0F, 0.0F, 0.0F}));
+        instances.push_back(world->add({.mesh = mesh, .materials = {material}, .transform = transforms.back()}));
+    }
+
+    renderWorldEachFrame();
+    fixture.frames(2);
+    world->setTransforms(instances, transforms);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+
+    transforms[4] = placedAt({0.0F, 1.0F, 0.0F});
+    world->setTransforms(instances, transforms);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
+}
+
 // Instances that change apart from each other reach the GPU in a bounded number of writes, which take the records between them along, since every write costs the GPU a copy of its own.
 TEST_F(Renderer3DTest, SendsScatteredChangesInFewWrites) {
     const Material3D material = Material3D::create();
