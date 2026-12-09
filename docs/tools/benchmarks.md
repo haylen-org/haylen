@@ -16,6 +16,8 @@ haylen engine bench --suite particles --gpu
 
 The benchmarks that draw are `render`, `ui`, `particles`, `nodes`, `animation`, `physics` and `sprites`. The others measure the CPU alone, so they take neither option.
 
+The `render` benchmark draws 3D with the shader packages of 3D that the build keeps in `share/haylen/shaders` next to its folder `bin`, as the players of an SDK do, and stops with a sentence that says so when they are missing. A row whose frames stopped with an error of the app prints that it failed instead of its numbers, so no row times frames that draw nothing.
+
 ## How the headless benchmarks draw on a GPU
 
 A headless benchmark that names an API makes the device of that API without a window. The device draws every frame of the engine offscreen: each pass that would draw into the window draws into a render target of the size of the framebuffer of the headless host, 1920 by 1080 pixels, with one sample. Every other pass, such as a render target or a lit scene, draws as it does in an app. The frames present nothing, and the device runs without the validation of its API, as an app of the Release configuration does. OpenGL draws through an offscreen context, the same one that the [GPU tests](testing.md#the-gpu-tests) use: a pixel buffer of EGL on Linux and a hidden window of WGL on Windows.
