@@ -15,11 +15,14 @@ struct lua_State;
 
 namespace haylen::lua::animation3d {
 
-// A pose that Lua holds, with the sampler of the clip it sampled last and its cursors, so sampling one clip frame after frame binds it once.
+// A pose that Lua holds, with the sampler of the clip it sampled last and of the additive clip it added last, each with its cursors, so sampling a base and an additive layer frame after frame binds each clip once, and the weights of the last mask, which the next mask reuses.
 struct ScriptedPose3D {
     haylen::animation3d::Pose3D pose;
     std::shared_ptr<const haylen::animation3d::PoseSampler3D> sampler;
     std::vector<std::size_t> cursors;
+    std::shared_ptr<const haylen::animation3d::PoseSampler3D> additiveSampler;
+    std::vector<std::size_t> additiveCursors;
+    std::vector<float> mask;
 };
 
 } // namespace haylen::lua::animation3d
@@ -59,6 +62,7 @@ class Skeleton3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 5> kBoneFields{"name", "parent", "position", "rotation", "scale"};
+    static constexpr std::array<std::string_view, 2> kAdditiveFields{"weight", "mask"};
 
     static int boneCount(lua_State* L);
     static int bones(lua_State* L);
@@ -66,6 +70,8 @@ class Skeleton3DBinding final {
     static int poseSkeleton(lua_State* L);
     static int setRest(lua_State* L);
     static int sample(lua_State* L);
+    static int sampleAdditive(lua_State* L);
+    static void readMask(lua_State* L, int index, ScriptedPose3D& self);
     static int transform(lua_State* L);
     static int setTransform(lua_State* L);
     static int computeModelMatrices(lua_State* L);

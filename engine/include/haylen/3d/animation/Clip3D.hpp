@@ -101,7 +101,7 @@ class Clip3D final {
     // Returns the clip with fewer keys and with its values in 16-bit steps where that keeps them within `tolerance`, in the units of each track and in radians for rotations. Tracks whose range is too large for steps that fine, and tracks of booleans, strings and Bezier curves, keep their floats.
     [[nodiscard]] Clip3D compressed(float tolerance) const;
 
-    // Returns the clip relative to the pose of `reference` at `time`, which an additive layer adds over another pose: positions and other values less the reference, scales divided by it and rotations turned back by it. Tracks of booleans and strings stay as they are. Throws `std::invalid_argument` for a track that the reference lacks.
+    // Returns the clip relative to the pose of `reference` at `time`, which `PoseSampler3D::sampleAdditive` adds over another pose as an additive layer: positions and other values less the reference, scales divided by it and rotations turned back by it. Tracks of booleans and strings stay as they are. Throws `std::invalid_argument` for a track that the reference lacks.
     [[nodiscard]] Clip3D toAdditive(const Clip3D& reference, float time) const;
 
   private:

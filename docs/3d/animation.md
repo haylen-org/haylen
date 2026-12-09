@@ -1,6 +1,6 @@
 # 🏃 3D animation
 
-This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
+This guide explains how Haylen animates 3D models and scenes with the module `haylen.animation3d`. It covers tracks, the keys of one property over time, the four ways values run between keys, clips that hold the tracks of one animation, the clips of glTF files, players that run a clip over time and report its events, and the edits that make new clips, skeletons with their poses and the additive layers that add one clip over another, skins with their palettes and the weights of their vertices, skinning on the CPU, crowds of characters posed on the job system, animators that play clips on the nodes of trees with the nodes that follow their bones, and morph targets with the face expressions of face tracking. The [`haylen.animation3d` reference](../lua-api/animation3d.md) lists every function, option and error.
 
 ## Tracks
 
@@ -127,7 +127,7 @@ Clips are made and edited in Lua and in C++, and every edit returns a new clip:
 - `clip:resampled(framesPerSecond)` gives every track that interpolates keys at a fixed rate, while tracks of steps keep their keys.
 - `clip:optimized(tolerance)` drops the keys that a line between the kept keys brings back within the tolerance, in the units of each track and in radians for rotations.
 - `clip:compressed(tolerance)` drops keys the same way and keeps values in 16-bit steps of the range of each track where that stays within the tolerance, which takes about half the memory.
-- `clip:toAdditive(reference)` makes the clip relative to the pose of another clip, which a layer adds over another animation, such as a wave over a walk. Positions and other values become differences, scales ratios and rotations turns from the reference.
+- `clip:toAdditive(reference)` makes the clip relative to the pose of another clip, which an [additive layer](#additive-layers) adds over another animation, such as a wave over a walk. Positions and other values become differences, scales ratios and rotations turns from the reference.
 - `animation3d.clipFromMorphSequence(target, targetCount)` plays the morph targets of a mesh one after another, each one fully at its frame, such as the frames of a mouth that a tool baked as targets.
 
 ```lua
@@ -162,6 +162,28 @@ pose:sample(walk, 0.4)
 pose:computeModelMatrices()
 local hand = pose:modelMatrix('RightHand'):apply({0, 0, 0})
 print(skeleton.boneCount, hand)
+```
+
+## Additive layers
+
+An additive layer adds the motion of one clip over the pose that another clip gave, such as a wave of the arm over a walk, a breath over any idle or a flinch over a run. The clip of the layer is an additive clip, which `clip:toAdditive(reference)` makes from a clip and the pose of a reference, so it holds only what changes from that pose.
+
+`pose:sampleAdditive(clip, time, {weight, mask})` adds an additive clip at a time over the bones that the pose holds, after `pose:sample` wrote the base. The `weight`, from 0 to 1, says how much of the layer shows: each position adds the weight times the difference, each rotation turns by the turn of the clip slerped from no turn by the weight, and each scale multiplies by the ratio of the clip raised to the weight. A `mask` names the bones that the layer moves, each with a weight of its own from 0 to 1, so a wave moves the arm and the shoulder and leaves the legs to the walk, and a bone that the mask leaves out keeps the base. A layer of a weight that rises from 0 to 1 over a few frames blends in without a jump.
+
+The difference of a clip made additive against its own pose at a time, added over that pose at full weight, brings the clip back, and at half the weight it plays half its motion around that pose.
+
+```lua
+local animation3d = require('haylen.animation3d')
+local gltf = require('haylen.gltf')
+
+local document = gltf.read('models/knight.glb')
+local skeleton = animation3d.skeletonFromGltf(document, document.skins[1])
+local walk = animation3d.clipFromGltf(document, document.animations[1])
+local wave = animation3d.clipFromGltf(document, document.animations[2]):toAdditive(walk, {time = 0})
+local pose = animation3d.newPose(skeleton)
+pose:sample(walk, 0.4)
+pose:sampleAdditive(wave, 0.4, {weight = 0.8, mask = {RightShoulder = 1, RightArm = 1, RightHand = 1}})
+pose:computeModelMatrices()
 ```
 
 ## Skins and palettes

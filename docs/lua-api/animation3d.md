@@ -224,7 +224,7 @@ print(clip.memorySize, small.memorySize, small.tracks[1].storage)
 
 ### clip:toAdditive(reference, options)
 
-Returns the clip relative to the pose of `reference` at the time `time` of the optional table `options`, `0` by default, whose other keys raise `Unknown option "<key>".`. Positions and other values become their difference to the reference, scales their ratio and rotations the turn from the reference, while tracks of booleans and strings stay as they are. A track that the reference lacks raises `The reference clip "<name>" has no "<property>" track of "<target>", which the additive clip of "<name>" needs.`, and a reference scale of zero raises `The "scale" track of "<target>" cannot become relative to a reference scale of zero.`.
+Returns the clip relative to the pose of `reference` at the time `time` of the optional table `options`, `0` by default, which [`pose:sampleAdditive`](#posesampleadditiveclip-time-options) adds over another pose, whose other keys raise `Unknown option "<key>".`. Positions and other values become their difference to the reference, scales their ratio and rotations the turn from the reference, while tracks of booleans and strings stay as they are. A track that the reference lacks raises `The reference clip "<name>" has no "<property>" track of "<target>", which the additive clip of "<name>" needs.`, and a reference scale of zero raises `The "scale" track of "<target>" cannot become relative to a reference scale of zero.`.
 
 ```lua
 local animation3d = require('haylen.animation3d')
@@ -435,6 +435,25 @@ Returns a [`Pose3D`](#pose3d) of a skeleton at its rest pose.
 ### pose:sample(clip, time)
 
 Writes the `position`, `rotation` and `scale` of each bone that the clip moves at a time, and leaves the other bones as they are. A track of a bone of another type raises `The "<property>" track of "<bone>" of the clip "<name>" holds <type> values, while the <property> of a bone takes <type> values.`.
+
+### pose:sampleAdditive(clip, time, options)
+
+Adds an additive clip, which [`clip:toAdditive`](#cliptoadditivereference-options) makes, at a time over the `position`, `rotation` and `scale` of each bone that the clip moves, as an [additive layer](../3d/animation.md#additive-layers) adds a wave over a walk. The optional table `options` takes:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `weight` | number | `1` | How much of the clip shows, from 0 to 1: each position adds the weight times the difference, each rotation turns by the turn of the clip slerped from no turn by the weight, and each scale multiplies by the ratio of the clip raised to the weight, where a mirrored axis flips from half the weight on. |
+| `mask` | table | every bone | The bones that the clip moves, by their names or their places counted from 1, each with a weight from 0 to 1 that multiplies `weight`, such as `{Spine = 1, Neck = 0.5}`. A bone that the mask leaves out keeps its pose. |
+
+An unknown option raises `Unknown option "<key>".`, a weight outside 0 to 1 raises `The weight of the additive clip "<name>" must be from 0 to 1, while it was given <weight>.`, a weight of a mask outside 0 to 1 raises `The weights of the mask of the additive clip "<name>" must be from 0 to 1, while one is <weight>.`, a weight of a mask that is no number raises `The weight of the bone "<bone>" in the mask of an additive clip must be a number from 0 to 1.`, and a bone the skeleton lacks raises the error of a bone above. Adding a clip frame after frame binds it to the skeleton once and allocates nothing, alongside the clip of `pose:sample`.
+
+```lua
+local walk = animation3d.clipFromGltf(document, document.animations[1])
+local wave = animation3d.clipFromGltf(document, document.animations[2]):toAdditive(walk)
+pose:sample(walk, time)
+pose:sampleAdditive(wave, time, {weight = 0.8, mask = {RightArm = 1, RightHand = 1}})
+pose:computeModelMatrices()
+```
 
 ### pose:setRest()
 

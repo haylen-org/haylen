@@ -52,6 +52,25 @@ TEST_F(Skeleton3DLuaTest, PosesBendTheSkin) {
     EXPECT_NE(lua("skin:palette(pose, collections.newFloatBuffer(4))").find("The palette of 3 joints takes 36 values"), std::string::npos);
 }
 
+// An additive clip adds its difference over a pose by a weight and a mask of bones, and refuses weights outside 0 to 1 and unknown options.
+TEST_F(Skeleton3DLuaTest, PosesAddAdditiveClips) {
+    // clang-format off
+    fixture.runLua(R"(
+        rig = animation3d.newSkeleton({{name = 'Plane'}, {name = 'Tail', parent = 1}})
+        local path = {target = 'Plane', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 1, 0, 4, 3, 0}}
+        local tail = {target = 'Tail', property = 'position', type = 'vec3', times = {0, 1}, values = {0, 1, 0, 4, 3, 0}}
+        flight = animation3d.newClip({name = 'flight', tracks = {animation3d.newTrack(path), animation3d.newTrack(tail)}})
+        lift = flight:toAdditive(flight, {time = 0})
+        rigPose = animation3d.newPose(rig)
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("rigPose:sample(flight, 0) rigPose:sampleAdditive(lift, 1) return tostring(rigPose:transform('Plane').position)"), "Vec3(4.0, 3.0, 0.0)");
+    EXPECT_EQ(lua("rigPose:sample(flight, 0) rigPose:sampleAdditive(lift, 1, {weight = 0.5, mask = {Plane = 1}}) return tostring(rigPose:transform('Plane').position) .. ' ' .. tostring(rigPose:transform('Tail').position)"), "Vec3(2.0, 2.0, 0.0) Vec3(0.0, 1.0, 0.0)");
+    EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {weight = 2})").find("The weight of the additive clip \"flight\" must be from 0 to 1, while it was given 2."), std::string::npos);
+    EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {mask = {Wing = 1}})").find("The skeleton has no bone \"Wing\"."), std::string::npos);
+    EXPECT_NE(lua("rigPose:sampleAdditive(lift, 1, {blend = 1})").find("Unknown option \"blend\"."), std::string::npos);
+}
+
 // Skin weights pack the joints and weights of a primitive and bend its positions on the CPU with matrices or dual quaternions.
 TEST_F(Skeleton3DLuaTest, SkinWeightsBendVertices) {
     // clang-format off

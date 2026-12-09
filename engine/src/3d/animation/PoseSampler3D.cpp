@@ -1,6 +1,7 @@
 #include "haylen/3d/animation/PoseSampler3D.hpp"
 
 #include <array>
+#include <cmath>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -43,10 +44,14 @@ PoseSampler3D::PoseSampler3D(std::shared_ptr<const Clip3D> sampled, std::shared_
     }
 }
 
-void PoseSampler3D::sample(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors) const {
+void PoseSampler3D::checkSpans(std::span<math::Transform3D> local, std::span<std::size_t> cursors) const {
     if (local.size() != skeleton->getBoneCount() || cursors.size() != bindings.size()) {
         throw std::invalid_argument(std::format("A sample of the clip \"{}\" into a pose takes {} bones and {} cursors, while {} and {} were given.", clip->getName(), skeleton->getBoneCount(), bindings.size(), local.size(), cursors.size()));
     }
+}
+
+void PoseSampler3D::sample(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors) const {
+    checkSpans(local, cursors);
 
     const std::span<const Track3D> tracks = clip->getTracks();
     std::array<float, 4> value{};
@@ -65,6 +70,53 @@ void PoseSampler3D::sample(float time, std::span<math::Transform3D> local, std::
         case Part::Scale:
             tracks[binding.track].sample(time, std::span(value).first(3), cursors[index]);
             transform.scale = {value[0], value[1], value[2]};
+            break;
+        }
+    }
+}
+
+// A ratio raised to the weight grows a scale evenly, and a mirrored axis, a ratio below zero, flips from half the weight on, since no scale lies between a side and its mirror.
+float PoseSampler3D::scaleRatio(float ratio, float share) noexcept {
+    const float grown = std::pow(std::abs(ratio), share);
+    return ratio < 0.0F && share >= 0.5F ? -grown : grown;
+}
+
+void PoseSampler3D::sampleAdditive(float time, std::span<math::Transform3D> local, std::span<std::size_t> cursors, float weight, std::span<const float> boneWeights) const {
+    checkSpans(local, cursors);
+
+    if (!(weight >= 0.0F && weight <= 1.0F)) {
+        throw std::invalid_argument(std::format("The weight of the additive clip \"{}\" must be from 0 to 1, while it was given {}.", clip->getName(), weight));
+    }
+    if (!boneWeights.empty() && boneWeights.size() != skeleton->getBoneCount()) {
+        throw std::invalid_argument(std::format("The mask of the additive clip \"{}\" holds one weight for each of the {} bones, while it holds {}.", clip->getName(), skeleton->getBoneCount(), boneWeights.size()));
+    }
+    for (const float boneWeight : boneWeights) {
+        if (!(boneWeight >= 0.0F && boneWeight <= 1.0F)) {
+            throw std::invalid_argument(std::format("The weights of the mask of the additive clip \"{}\" must be from 0 to 1, while one is {}.", clip->getName(), boneWeight));
+        }
+    }
+
+    // Each part composes over the base as the difference of `Clip3D::toAdditive` undoes, scaled by the weight of its bone.
+    const std::span<const Track3D> tracks = clip->getTracks();
+    std::array<float, 4> value{};
+    for (std::size_t index = 0; index < bindings.size(); ++index) {
+        const Binding& binding = bindings[index];
+        const float share = boneWeights.empty() ? weight : weight * boneWeights[binding.bone];
+        math::Transform3D& transform = local[binding.bone];
+        switch (binding.part) {
+        case Part::Position:
+            tracks[binding.track].sample(time, std::span(value).first(3), cursors[index]);
+            transform.position += math::Vec3{value[0], value[1], value[2]} * share;
+            break;
+        case Part::Rotation: {
+            tracks[binding.track].sample(time, value, cursors[index]);
+            const math::Quat turn = math::Quat::slerp(math::Quat::identity(), math::Quat{value[0], value[1], value[2], value[3]}.getNormalized(), share);
+            transform.rotation = (transform.rotation * turn).getNormalized();
+            break;
+        }
+        case Part::Scale:
+            tracks[binding.track].sample(time, std::span(value).first(3), cursors[index]);
+            transform.scale *= math::Vec3{scaleRatio(value[0], share), scaleRatio(value[1], share), scaleRatio(value[2], share)};
             break;
         }
     }
