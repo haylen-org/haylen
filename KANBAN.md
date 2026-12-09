@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (379 tasks) | DOING (30 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (88 tasks) | DONE (114 tasks, 30 days) |
+| TODO (382 tasks) | DOING (30 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (88 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -126,6 +126,9 @@
 | **[KB-610 · Um pacote de shader compilado e versionado nunca fica velho em relação à biblioteca de shaders](#kb-610)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-613 · O A3D-004 mostra um rosto bem feito com expressões que leem bem](#kb-613)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | — |
 | **[KB-619 · Camadas aditivas com peso e máscara no Animator3D e no ClipPlayer3D](#kb-619)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
+| **[KB-620 · Dar a dimensão aos tipos de geometria de haylen::math (Sphere3D, Box3D, Obb3D e os outros)](#kb-620)**<br>🟠 high · `refactor` · 6/10 | — | — | — | — | — |
+| **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -17302,6 +17305,73 @@ O KB-612 adiciona `PoseSampler3D::sampleAdditive` e `pose:sampleAdditive`, que s
 
 - None
 
+### KB-620
+
+- **Title:** Dar a dimensão aos tipos de geometria de haylen::math (Sphere3D, Box3D, Obb3D e os outros)
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 6
+
+#### Description
+
+O AGENTS.md diz que a geometria de uma dimensão em `haylen::math` leva a dimensão no nome, como `Sphere3D`, `Plane3D`, `Frustum3D`, `Box3D`, `Ray2D` e `Transform2D`, mas o código ainda tem `math::Sphere`, `Plane`, `Frustum`, `Box`, `Obb`, `Capsule`, `Triangle`, `Circle`, `Rect` e outros sem dimensão, e o teste do repositório só olha as pastas `2d` e `3d`. Renomear de uma vez todos os tipos de geometria de uma dimensão em C++ e Lua (`haylen.Obb` vira `haylen.Obb3D`, `m.sphere` vira `m.sphere3d`), sem apelidos, e estender o teste do repositório para os tipos de `haylen::math` e seus nomes em Lua.
+
+#### Acceptance criteria
+
+- [ ] Todo tipo de geometria de uma dimensão em `haylen::math` e seu nome em Lua leva a dimensão, sem nenhum nome antigo no repositório.
+- [ ] O teste do repositório falha num tipo de geometria de `haylen::math` sem a dimensão.
+- [ ] Engine, testes, amostras e docs atualizados, com o gate completo verde.
+
+#### Attachments
+
+- None
+
+### KB-621
+
+- **Title:** Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+
+#### Description
+
+Hoje um app passa as posições dos corpos para as instâncias de malha pelo Lua, percorrendo todos os corpos a cada quadro (KB-617 reduz isso a duas chamadas em massa, mas o custo ainda cresce com todos os corpos). O jeito das engines líderes é um componente de corpo e um componente de malha no mesmo nó, que a engine sincroniza a partir da lista de corpos acordados da física, com custo proporcional só aos corpos que se moveram. Em Haylen: um tipo de componente de `physics3d` e um de malha de `graphics3d` nos nós de `nodes3d`, registrados pelos plugins, sem que o renderizador 3D dependa da física e sem que os nós incluam outros contextos.
+
+#### Acceptance criteria
+
+- [ ] Componentes de corpo e de malha nos nós 3D, em C++ e Lua, sincronizados pela engine a partir dos corpos acordados.
+- [ ] Um teste da engine mostra que o custo em repouso não cresce com o número de corpos e que um quadro em repouso não aloca.
+- [ ] O STR-008 usa os componentes, com números de antes e depois no WebGPU, no WebGL2 e no Metal.
+- [ ] Docs de nós, física e renderização 3D.
+
+#### Attachments
+
+- None
+
+### KB-622
+
+- **Title:** Passo da física 3D com milhares de corpos acordados na web
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** high
+- **Complexity:** 7
+
+#### Description
+
+No STR-008, com 4.000 corpos acordados depois da explosão, cada passo do Jolt leva cerca de 20 ms na thread única da web, e um quadro chega a fazer até 6 passos, o que dá o 1% mais lento de 173 ms. Medir o passo no wasm (SIMD, configuração do Jolt, ilhas, colisão larga), deixar o passo tão rápido quanto o Jolt permite na web e tratar a sequência de passos atrasados do jeito conhecido (limite de passos por quadro com o tempo do jogo desacelerando, sem espiral), com números de antes e depois.
+
+#### Acceptance criteria
+
+- [ ] Números do passo com 4.000 corpos acordados no WebGPU e no WebGL2, antes e depois.
+- [ ] Nenhum quadro faz mais passos que o limite documentado, e o tempo do jogo desacelera de forma visível e documentada quando o limite atua.
+- [ ] O determinismo do `PhysicsDeterminism3DTest` continua igual em todas as plataformas.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17324,7 +17394,7 @@ O KB-612 adiciona `PoseSampler3D::sampleAdditive` e `pose:sampleAdditive`, que s
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-620. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-623. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
