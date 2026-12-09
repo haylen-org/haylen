@@ -101,6 +101,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/physics/Boat3DBinding.cpp
   src/3d/physics/BodyBinding.cpp
   src/3d/physics/Cast3DBinding.cpp
+  src/3d/physics/Chain3DBinding.cpp
   src/3d/physics/Character3DBinding.cpp
   src/3d/physics/CharacterGround3DBinding.cpp
   src/3d/physics/CollisionShape3DBinding.cpp

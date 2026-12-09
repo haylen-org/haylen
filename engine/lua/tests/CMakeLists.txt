@@ -55,6 +55,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/SurfaceShaders3DLuaTests.cpp
   3d/navigation/Navigation3DLuaTests.cpp
   3d/nodes/NodeTree3DTests.cpp
+  3d/physics/ChainTests.cpp
   3d/physics/CharacterTests.cpp
   3d/physics/ContactTests.cpp
   3d/physics/GltfPhysicsTests.cpp
