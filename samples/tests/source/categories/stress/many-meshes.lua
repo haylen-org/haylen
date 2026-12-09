@@ -45,7 +45,7 @@ ManyMeshes.help = {
     still = 'Nothing moves and nothing is handed over, which leaves only what drawing and culling cost.',
 }
 
--- The levels of detail of each kind of toy: the full mesh near the camera, then fewer segments below a share of the height of the view.
+-- The levels of detail of each kind of toy: the full mesh near the camera, then fewer segments below a share of the narrower side of the view.
 ManyMeshes.levels = {
     top = {{segments = 24}, {segments = 10, screenSize = 0.05}, {segments = 5, screenSize = 0.015}},
     gem = {{segments = 8}, {segments = 6, screenSize = 0.04}, {segments = 4, screenSize = 0.012}},

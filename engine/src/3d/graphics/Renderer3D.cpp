@@ -1945,7 +1945,8 @@ void Renderer3D::State::cull(View& view) const {
     gatherOcclusion(view);
     const std::span<const std::uint8_t> lodLevels = std::as_const(*view.world).getLodLevels();
     const bool perspective = view.projection.get(3, 3) == 0.0F;
-    const float scale = view.projection.get(1, 1);
+    // The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level.
+    const float scale = std::max(view.projection.get(0, 0), view.projection.get(1, 1));
     view.weightedDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
@@ -2079,7 +2080,7 @@ void Renderer3D::State::keepLevels(View& view) noexcept {
     }
 }
 
-// The level of detail of an instance that covers the share of the height of the view: a level draws while the share is below its screen size, and the level that drew last changes only once the share passes the screen size by the margin of `kLodHysteresis`, so an instance at the edge of a level never flickers between two.
+// The level of detail of an instance that covers the share of the narrower side of the view: a level draws while the share is below its screen size, and the level that drew last changes only once the share passes the screen size by the margin of `kLodHysteresis`, so an instance at the edge of a level never flickers between two.
 std::uint32_t Renderer3D::State::chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept {
     auto level = std::min<std::size_t>(current, lods.size());
     while (level < lods.size() && share < lods[level].screenSize * (1.0F - kLodHysteresis)) {

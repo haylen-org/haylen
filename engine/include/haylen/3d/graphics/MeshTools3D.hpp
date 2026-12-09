@@ -62,7 +62,7 @@ class MeshTools3D final {
         float error = 0.0F;
     };
 
-    // The levels of detail that `generateLods` makes, each with the ratio of the triangles of the level before it and the share of the height of the view below which it draws, which halves from the first screen size on.
+    // The levels of detail that `generateLods` makes, each with the ratio of the triangles of the level before it and the share of the narrower side of the view below which it draws, which halves from the first screen size on.
     struct LodOptions {
         int levels = 3;
         float ratio = 0.5F;

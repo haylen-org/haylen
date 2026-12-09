@@ -1818,6 +1818,29 @@ TEST_F(Renderer3DTest, PicksTheLevelOfDetailWithAMarginAroundEachScreenSize) {
     EXPECT_EQ(world->getLodLevel(instance), 0U);
 }
 
+// The share of an instance is measured on the narrower side of the view, so a tall view and a wide view that see the same angle across their narrower side pick the same level, where the height of the tall view alone would pick a coarser one.
+TEST_F(Renderer3DTest, PicksTheSameLevelOfDetailInTallAndWideViewsOfOneNarrowerAngle) {
+    MeshData3D data;
+    data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+    data.indices = {0, 1, 2};
+    data.lods = {{.screenSize = 0.5F, .submeshes = {{.firstIndex = 0, .indexCount = 3}}}};
+    const Mesh3D detailed = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const MeshInstance3D instance = world->add({.mesh = detailed, .materials = {Material3D::create()}});
+    const float share = detailed.getSphere().radius * camera.getProjectionMatrix({1.0F, 1.0F}, math::Mat4::DepthRange::ZeroToOne, false).get(1, 1) / 10.0F;
+    world->setLodBias(instance, 0.7F / share);
+    renderWorldEachFrame();
+
+    camera.fovAxis = Camera3D::FovAxis::Vertical;
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 0U);
+
+    camera.viewport = {0.0F, 0.0F, 0.2F, 1.0F};
+    camera.fovAxis = Camera3D::FovAxis::Horizontal;
+    fixture.frames(1);
+    EXPECT_EQ(world->getLodLevel(instance), 0U);
+    EXPECT_EQ(getRenderer().getStats().lodDraws, 0U);
+}
+
 // The camera effects draw their passes over the passes that the G-buffer they read takes: the lens one pass, the depth of field three, the motion blur and the radial blur one each, while reduced motion leaves the blurs that move without a pass.
 TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReducedMotion) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));

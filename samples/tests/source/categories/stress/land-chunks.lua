@@ -28,7 +28,7 @@ LandChunks.skirt = 4
 LandChunks.treeTries = 36
 LandChunks.maximumBuilds = 4
 
--- The levels of detail of a chunk: every vertex near the camera, then every second and every fourth below a share of the height of the view.
+-- The levels of detail of a chunk: every vertex near the camera, then every second and every fourth below a share of the narrower side of the view.
 LandChunks.levels = {{step = 1}, {step = 2, screenSize = 0.5}, {step = 4, screenSize = 0.22}}
 
 LandChunks.colors = {

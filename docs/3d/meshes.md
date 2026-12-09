@@ -45,7 +45,7 @@ On the GPU, indices take 16 bits while the mesh has at most 65536 vertices, whic
 
 A mesh draws in submeshes, ranges of its indices that each draw with the material of their slot, such as the body and the glass of a car. A mesh that names no submesh is one submesh over every index with the first slot. A submesh starts at a whole triangle and takes whole triangles.
 
-Levels of detail are simpler versions of the mesh for when it is small on the screen. Each level after the first names a `screenSize`, the share of the height of the view below which it draws, and submeshes of its own over the same indices. The screen sizes run from above 0 to below 1, each below the one before it.
+Levels of detail are simpler versions of the mesh for when it is small on the screen. Each level after the first names a `screenSize`, the share of the narrower side of the view below which it draws, and submeshes of its own over the same indices. The screen sizes run from above 0 to below 1, each below the one before it.
 
 ## The checks of a mesh
 
