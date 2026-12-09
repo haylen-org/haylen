@@ -1,0 +1,13 @@
+--- a/Jolt/Physics/Vehicle/VehicleConstraint.cpp
++++ b/Jolt/Physics/Vehicle/VehicleConstraint.cpp
+@@ -505,7 +505,9 @@
+ 				// Get the value of the constraint equation
+ 				float c = w->mSuspensionLength - settings->mSuspensionMaxLength - settings->mSuspensionPreloadLength;
+ 
+-				w->mSuspensionPart.CalculateConstraintPropertiesWithStiffnessAndDamping(inDeltaTime, *mBody, r1_plus_u, *w->mContactBody, r2, neg_contact_normal, w->mAntiRollBarImpulse, c, stiffness, damping);
++				// The bias of the spring is a velocity, so the impulse of the anti-roll bar takes the softness of the spring, 1 / (dt * (c + dt * k)), which adds the force of the bar to the force of the spring as a shift of its rest point by force / k.
++				float anti_roll_bar_bias = w->mAntiRollBarImpulse / (inDeltaTime * (damping + inDeltaTime * stiffness));
++				w->mSuspensionPart.CalculateConstraintPropertiesWithStiffnessAndDamping(inDeltaTime, *mBody, r1_plus_u, *w->mContactBody, r2, neg_contact_normal, anti_roll_bar_bias, c, stiffness, damping);
+ 			}
+ 			else
+ 				w->mSuspensionPart.Deactivate();

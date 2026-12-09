@@ -95,6 +95,9 @@ WheeledVehicle3DBinding::Vehicle::Options WheeledVehicle3DBinding::readOptions(l
     Vehicle::Options options;
     VehicleParts3DBinding::readChassis(L, index, options);
     lua::Table::readField(L, index, "differentialLimitedSlipRatio", options.differentialLimitedSlipRatio);
+    lua::Table::readField(L, index, "steeringSpeed", options.steeringSpeed);
+    lua::Table::readField(L, index, "highSpeedLock", options.highSpeedLock);
+    lua::Table::readField(L, index, "highSpeed", options.highSpeed);
     readWheels(L, index, options);
     VehicleParts3DBinding::readEngine(L, index, options.engine);
     VehicleParts3DBinding::readGearbox(L, index, options.gearbox);
@@ -102,6 +105,11 @@ WheeledVehicle3DBinding::Vehicle::Options WheeledVehicle3DBinding::readOptions(l
     readAntiRollBars(L, index, options);
     readLean(L, index, options);
     return options;
+}
+
+int WheeledVehicle3DBinding::getSteering(lua_State* L) {
+    lua::Stack::push(L, VehicleParts3DBinding::check<Vehicle>(L).getSteering());
+    return 1;
 }
 
 // Makes a vehicle with `world:addWheeledVehicle(options)`. Its user value is the world object.
@@ -118,7 +126,7 @@ int WheeledVehicle3DBinding::addWheeledVehicle(lua_State* L) {
 void WheeledVehicle3DBinding::install(lua_State* L) {
     using Input = Vehicle::Input;
     using Parts = VehicleParts3DBinding;
-    lua::ClassBuilder<ScriptedVehicle>(L).function("wheel", &lua::Binding::native<&Parts::wheel<Vehicle>>).function("destroy", &lua::Binding::native<&Parts::destroy<Vehicle>>).property("valid", &Parts::isValid<Vehicle>).property("forward", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::forward>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::forward>>).property("right", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::right>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::right>>).property("brake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::brake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::brake>>).property("handBrake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::handBrake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::handBrake>>).property("rpm", &lua::Binding::native<&Parts::getRPM<Vehicle>>).property("gear", &lua::Binding::native<&Parts::getGear<Vehicle>>, &lua::Binding::native<&Parts::setGear<Vehicle>>).property("wheelCount", &lua::Binding::native<&Parts::getWheelCount<Vehicle>>).property("body", &lua::Binding::native<&Parts::getBody<Vehicle>>).install();
+    lua::ClassBuilder<ScriptedVehicle>(L).function("wheel", &lua::Binding::native<&Parts::wheel<Vehicle>>).function("destroy", &lua::Binding::native<&Parts::destroy<Vehicle>>).property("valid", &Parts::isValid<Vehicle>).property("forward", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::forward>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::forward>>).property("right", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::right>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::right>>).property("brake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::brake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::brake>>).property("handBrake", &lua::Binding::native<&Parts::getInput<Vehicle, &Input::handBrake>>, &lua::Binding::native<&Parts::setInput<Vehicle, &Input::handBrake>>).property("steering", &lua::Binding::native<&getSteering>).property("rpm", &lua::Binding::native<&Parts::getRPM<Vehicle>>).property("gear", &lua::Binding::native<&Parts::getGear<Vehicle>>, &lua::Binding::native<&Parts::setGear<Vehicle>>).property("wheelCount", &lua::Binding::native<&Parts::getWheelCount<Vehicle>>).property("body", &lua::Binding::native<&Parts::getBody<Vehicle>>).install();
 }
 
 } // namespace haylen::lua::physics3d
