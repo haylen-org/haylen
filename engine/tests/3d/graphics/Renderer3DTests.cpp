@@ -896,7 +896,7 @@ TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOne
     EXPECT_EQ(frame.passes[2].draws, 3);
 }
 
-// A view with a transmissive surface ends its pass after the sky, copies its light into an image whose smaller levels the device fills, and draws the transmissive surface and the blended ones over the copy in a second pass.
+// A view with a transmissive surface draws its G-buffer first, whose depth of the opaque surfaces tells the transmissive surface where the light behind it comes from, ends its pass after the sky, copies its light into an image whose smaller levels the device fills, and draws the transmissive surface and the blended ones over the copy in a second pass.
 TEST_F(Renderer3DTest, CopiesTheLightOfAViewBehindItsTransmissiveSurfaces) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.transmission = 1.0F, .thickness = 0.5F})));
@@ -904,14 +904,15 @@ TEST_F(Renderer3DTest, CopiesTheLightOfAViewBehindItsTransmissiveSurfaces) {
     renderWorldEachFrame();
     fixture.frames(1);
 
-    // The samples of the view resolve before the copy and again after the second pass.
+    // The G-buffer holds the opaque surface alone, and the samples of the view resolve before the copy and again after the second pass.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
-    ASSERT_GE(frame.passes.size(), 5U);
+    ASSERT_GE(frame.passes.size(), 6U);
     EXPECT_EQ(frame.passes[0].draws, 1);
     EXPECT_EQ(frame.passes[1].draws, 1);
     EXPECT_EQ(frame.passes[2].draws, 1);
-    EXPECT_EQ(frame.passes[3].draws, 2);
-    EXPECT_EQ(frame.passes[4].draws, 1);
+    EXPECT_EQ(frame.passes[3].draws, 1);
+    EXPECT_EQ(frame.passes[4].draws, 2);
+    EXPECT_EQ(frame.passes[5].draws, 1);
     EXPECT_EQ(frame.mipmapGenerations, 1);
 }
 

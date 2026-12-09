@@ -58,6 +58,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     s.roughness = mix(water_surface.x, 0.8, foam);
     s.transmission = water_transmission.x * (1.0 - foam);
     s.ior = 1.333;
+    s.refraction = kHaylenRefractionPlanar;
     s.thickness = water_transmission.y;
     s.attenuation_color = water_color.rgb;
     s.attenuation = 1.0 / max(water_transmission.z, 1e-3);

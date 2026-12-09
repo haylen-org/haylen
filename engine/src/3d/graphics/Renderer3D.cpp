@@ -1499,7 +1499,7 @@ Renderer3D::State::MaterialBlock Renderer3D::State::makeMaterialBlock(const Mate
         .surface = {options.metallic, options.roughness, normalScale, options.occlusionStrength},
         .emission = {emissive.r * strength, emissive.g * strength, emissive.b * strength, emissiveEncoded},
         .transmission = {options.transmission, options.ior, options.thickness, 1.0F / options.attenuationDistance},
-        .attenuation = {attenuation.r, attenuation.g, attenuation.b, 1.0F},
+        .attenuation = {attenuation.r, attenuation.g, attenuation.b, static_cast<float>(options.refraction)},
     };
 }
 
@@ -1657,12 +1657,6 @@ bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat form
 
 // The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too.
 void Renderer3D::State::prepareTarget(View& view) {
-    view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value();
-    if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
-        transmissionWarned = true;
-        core::Log::warning("This device samples no depth image that it draws into, which the shadows that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
-    }
-
     view.split = view.weightedDraws > 0 || view.transmits;
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split;
     const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
@@ -1691,8 +1685,15 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
-// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
+// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
 void Renderer3D::State::prepareSurfaces(View& view) {
+    const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value() && capabilities.getFormat(depthFormat).sample;
+    if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
+        transmissionWarned = true;
+        core::Log::warning("This device samples no depth image that it draws into, which the shadows and the depth of the view that transmissive surfaces read need, so the transmissive surfaces of 3D views draw without the light behind them.");
+    }
+
     prepareAntialiasing(view);
     preparePostEffects(view);
     if (!drawsGBuffer(view)) {
@@ -1922,9 +1923,9 @@ math::Mat4 Renderer3D::State::applyJitter(const math::Mat4& projection, math::Ve
     return jittered;
 }
 
-// A view draws a G-buffer when its effects read it, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
+// A view draws a G-buffer when its effects read it, its soft or transmissive surfaces read its depth, its antialiasing follows the motion of its surfaces, an effect of its lens reads their depth or it measures the anchors of its camera.
 bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
-    return view.softDraws > 0 || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr;
+    return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr;
 }
 
 // Every effect of the lens that the camera names must be connected.
@@ -3908,7 +3909,9 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.samplers[kViewDepthSamplerSlot] = clusterSampler;
     }
 
+    // A transmissive surface reads the depth of the G-buffer through the sampler of single texels, and the copy of the light of the view with its mip levels.
     if (transmits) {
+        bindings.textures[kViewDepthSlot] = view.surfaceDepths[view.depthIndex].get();
         bindings.textures[kCopySlot] = view.lightCopy.get();
         bindings.samplers[kCopySamplerSlot] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = true});
     }

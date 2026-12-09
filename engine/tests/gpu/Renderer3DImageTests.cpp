@@ -218,6 +218,24 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return fixture->engine().getGraphics().createTexture(1, 1, color, {.colorSpace = graphics::Texture::ColorSpace::Linear});
     }
 
+    // An unlit red wall left of the edge and a blue one right of it, 2 meters behind the origin, which transmissive surfaces show behind them.
+    void addSplitWall(float edge) {
+        graphics3d::MeshData3D half;
+        half.positions = {{0.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {0.0F, 10.0F, 0.0F}};
+        half.indices = {0, 1, 2, 0, 2, 3};
+        const graphics3d::Mesh3D side = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), half);
+        const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+        const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}});
+        static_cast<void>(world->add({.mesh = side, .materials = {red}, .transform = math::Mat4::compose({edge - 10.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        static_cast<void>(world->add({.mesh = side, .materials = {blue}, .transform = math::Mat4::compose({edge, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    // Whether the device samples the depth image of 3D views, which the G-buffer keeps for the surfaces that read it.
+    [[nodiscard]] bool samplesViewDepth() {
+        const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        return fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(renderer.getDepthFormat()).sample;
+    }
+
     void addWall(const graphics3d::Mesh3D& mesh, graphics3d::Material3D::Options options) {
         options.baseColor = kGray;
         options.roughness = 1.0F;
@@ -2231,24 +2249,18 @@ TEST_P(GpuRenderer3DTest, MixesCrossingBlendedSurfacesWithoutAnOrderUnderWeighte
     EXPECT_GT(sorted.getPixel(kSize * 3 / 4, kSize / 2).getLinear().b, sorted.getPixel(kSize * 3 / 4, kSize / 2).getLinear().r);
 }
 
-// A red wall on the left and a blue one on the right, which meet a little left of the middle, behind glass that lets their light through tinted by its base color and dimmed by the share it reflects, about 4 percent at a head-on view: a thin pane bends nothing, a rough pane blurs the edge between the walls, and a thick ball bends the rays of the view toward its middle, so a pixel left of the edge shows the blue wall through it.
-TEST_P(GpuRenderer3DTest, ShowsTheLightBehindTransmissiveSurfacesBentByTheirThicknessAndBlurredByTheirRoughness) {
+// A red wall on the left and a blue one on the right, which meet a little left of the middle, behind glass that lets their light through tinted by its base color and dimmed by the share it reflects, about 4 percent at a head-on view: a thin pane bends nothing, and a rough pane blurs the edge between the walls.
+TEST_P(GpuRenderer3DTest, ShowsTheLightBehindTransmissiveSurfacesTintedByTheirColorAndBlurredByTheirRoughness) {
     if (!castsShadows()) {
         GTEST_SKIP() << kNoShadows;
     }
 
-    constexpr float kEdge = -0.42F;
-    graphics3d::MeshData3D half;
-    half.positions = {{0.0F, -10.0F, 0.0F}, {10.0F, -10.0F, 0.0F}, {10.0F, 10.0F, 0.0F}, {0.0F, 10.0F, 0.0F}};
-    half.indices = {0, 1, 2, 0, 2, 3};
-    const graphics3d::Mesh3D side = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), half);
-    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
-    const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 1.0F}});
-    static_cast<void>(world->add({.mesh = side, .materials = {red}, .transform = math::Mat4::compose({kEdge - 10.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-    static_cast<void>(world->add({.mesh = side, .materials = {blue}, .transform = math::Mat4::compose({kEdge, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-    camera.toneMapping = "none";
-    camera.samples = 1;
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
 
+    addSplitWall(-0.42F);
+    camera.samples = 1;
     const graphics3d::Material3D thin = graphics3d::Material3D::create({.baseColor = {0.5F, 1.0F, 1.0F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F});
     const graphics3d::MeshInstance3D pane = world->add({.mesh = makeWall(true), .materials = {thin}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
     const graphics::Image through = readScene();
@@ -2266,16 +2278,63 @@ TEST_P(GpuRenderer3DTest, ShowsTheLightBehindTransmissiveSurfacesBentByTheirThic
     const math::Color blurredLeft = blurred.getPixel(kSize / 2 - 6, kSize / 2).getLinear();
     EXPECT_LT(sharpLeft.b, 0.02F);
     EXPECT_GT(blurredLeft.b, 0.05F);
+}
 
-    world->remove(pane);
-    const graphics3d::Material3D thick = graphics3d::Material3D::create({.roughness = 0.0F, .transmission = 1.0F, .thickness = 1.6F});
-    static_cast<void>(world->add({.mesh = makeSphere(0.8F), .materials = {thick}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+// A red wall left of x = 0.3 and a blue one right of it, 2 meters behind the origin, seen through a smooth glass ball of radius 0.8 at z = 1 whose refraction is a sphere, which turns what lies behind it over as a lens does. The rays of the view through the middle row bend into the ball and out again: traced through the sphere, the rays of columns 20 and 22 reach the walls at x = 0.82 and 0.49, those of columns 28, 36 and 42 at 0.10, -0.14 and -0.63, so the columns left of the middle show the blue wall and the edge lands between columns 22 and 26. The same ball as a thin wall shows the walls as they are, red on the left of the edge.
+TEST_P(GpuRenderer3DTest, BendsTheLightThroughASphereWhereTheRaysThatCrossItLand) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    addSplitWall(0.3F);
+    camera.samples = 1;
+    const graphics3d::Material3D::Options glass{.roughness = 0.0F, .transmission = 1.0F, .refraction = graphics3d::Material3D::Refraction::Sphere, .thickness = 1.6F};
+    const graphics3d::MeshInstance3D ball = world->add({.mesh = makeSphere(0.8F), .materials = {graphics3d::Material3D::create(glass)}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
     const graphics::Image bent = readScene();
-    const math::Color leftOfEdge = bent.getPixel(kSize / 2 - 6, kSize / 2).getLinear();
-    EXPECT_GT(leftOfEdge.b, leftOfEdge.r + 0.2F);
-    EXPECT_GT(sharpLeft.r, 0.1F);
-    const math::Color outside = bent.getPixel(2, kSize / 2).getLinear();
-    EXPECT_GT(outside.r, 0.9F);
+    for (const int column : {20, 22}) {
+        const math::Color color = bent.getPixel(column, kSize / 2).getLinear();
+        EXPECT_GT(color.b, color.r + 0.5F) << "Column " << column << " shows the blue wall through the ball.";
+    }
+    for (const int column : {28, 36, 42}) {
+        const math::Color color = bent.getPixel(column, kSize / 2).getLinear();
+        EXPECT_GT(color.r, color.b + 0.5F) << "Column " << column << " shows the red wall through the ball.";
+    }
+
+    graphics3d::Material3D::Options thin = glass;
+    thin.refraction = graphics3d::Material3D::Refraction::Thin;
+    world->setMaterials(ball, {graphics3d::Material3D::create(thin)});
+    const graphics::Image straight = readScene();
+    const math::Color left = straight.getPixel(22, kSize / 2).getLinear();
+    EXPECT_GT(left.r, left.b + 0.5F);
+}
+
+// A red wall left of x = 0 and a blue one right of it, 2 meters behind the origin, seen through a pane of glass 1.5 meters thick at z = 1, turned 45 degrees about the vertical, whose refraction is planar. The light leaves the slab parallel to how it came in, shifted to the side: traced through the slab, the rays of columns 30 and 34 reach the walls at x = -0.63 and -0.27, where they would reach -0.16 and 0.27 without it, and those of columns 40 and 44 at 0.27 and 0.61, so the edge moves about 5 pixels to the right and keeps red on its left.
+TEST_P(GpuRenderer3DTest, ShiftsTheLightThroughAPlanarSlabWhereTheRaysThatCrossItLand) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which transmissive surfaces read.";
+    }
+
+    addSplitWall(0.0F);
+    camera.samples = 1;
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.roughness = 0.0F, .transmission = 1.0F, .refraction = graphics3d::Material3D::Refraction::Planar, .thickness = 1.5F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glass}, .transform = math::Mat4::compose({0.0F, 0.0F, 1.0F}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi / 4.0F), {1.0F, 1.0F, 1.0F})}));
+    const graphics::Image shifted = readScene();
+    for (const int column : {30, 34}) {
+        const math::Color color = shifted.getPixel(column, kSize / 2).getLinear();
+        EXPECT_GT(color.r, color.b + 0.5F) << "Column " << column << " shows the red wall through the slab.";
+    }
+    for (const int column : {40, 44}) {
+        const math::Color color = shifted.getPixel(column, kSize / 2).getLinear();
+        EXPECT_GT(color.b, color.r + 0.5F) << "Column " << column << " shows the blue wall through the slab.";
+    }
 }
 
 // Eyes two meters apart that meet far away see a white cube 4 meters ahead at their sides: the left eye 14 pixels right of the middle of a full view, around column 46, and the right eye 14 pixels left of it, around column 18, so each layout shows which eye covers which part of the display.
@@ -3235,7 +3294,7 @@ TEST_P(GpuRenderer3DTest, DrawsEveryDirectionAroundTheCameraIntoAPanorama) {
 // The view measures from the depth of its G-buffer how much of each anchor it sees: an anchor behind a wall reads hidden a frame or more later, while one in front of the wall and one on its surface read seen, and an anchor right of the view and one behind the camera read unseen, since the view cannot see them.
 TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
     graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
-    if (!fixture->engine().getGraphics().getGpu().getCapabilities().getFormat(renderer.getDepthFormat()).sample) {
+    if (!samplesViewDepth()) {
         GTEST_SKIP() << "This device samples no depth image of 3D views, which the occlusion of anchors reads.";
     }
 
