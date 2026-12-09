@@ -53,7 +53,11 @@ class CameraControl3DBinding final {
     // Returns the distance at which the camera frames the sphere with `framingDistance(camera, sphere, aspect[, padding])`.
     static int framingDistance(lua_State* L);
 
+    // Returns where the camera stands to frame the box in an area of the view with `framing(camera, box, aspect[, {area, padding}])`.
+    static int framing(lua_State* L);
+
   private:
+    static constexpr std::array<std::string_view, 2> kFramingFields{"area", "padding"};
     static constexpr std::array<std::string_view, 4> kReadFields{"gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
     static constexpr std::array<std::string_view, 20> kOrbitFields{"mode", "target", "targetBounds", "follow", "distance", "minDistance", "maxDistance", "minPitch", "maxPitch", "rotateSpeed", "panSpeed", "moveSpeed", "zoomSpeed", "fastFactor", "smoothing", "inertia", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
     static constexpr std::array<std::string_view, 12> kFlyFields{"mode", "speed", "fastFactor", "rotateSpeed", "minPitch", "maxPitch", "zoomSpeed", "smoothing", "gamepad", "rotateWithoutButton", "stickSpeed", "triggerZoom"};
