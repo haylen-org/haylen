@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (388 tasks) | DOING (33 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (88 tasks) | DONE (114 tasks, 30 days) |
+| TODO (389 tasks) | DOING (33 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (88 tasks) | DONE (114 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-559 · O teste do movimento do mouse no SDL passa no Mac do CI sem depender da carga da máquina](#kb-559)**<br>🟠 high · `bug` · 4/10 |
@@ -134,6 +134,7 @@
 | **[KB-629 · Refazer os testes de animation-3d e models-3d no palco 3D](#kb-629)**<br>🟠 high · `improvement` · 7/10 | — | — | — | — | — |
 | **[KB-630 · Refazer os testes de audio-3d e hybrid no palco 3D e no estilo de arte](#kb-630)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | — |
 | **[KB-631 · Vidro do G3D-021 sem refração e com sombra totalmente escura, e lupa deslocada do G3D-019](#kb-631)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | — |
+| **[KB-632 · Pacotes de shaders 3D cresceram de 6,4 MB para 17,5 MB e o content tool recomprime cada build](#kb-632)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -17574,6 +17575,28 @@ A revisão visual de 2026-12-09 viu no G3D-021 a bola de vidro sem refração ne
 
 - None
 
+### KB-632
+
+- **Title:** Pacotes de shaders 3D cresceram de 6,4 MB para 17,5 MB e o content tool recomprime cada build
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** high
+- **Complexity:** 6
+
+#### Description
+
+No bloco do porte (KB-597, KB-598/599), os pacotes de shaders 3D do SDK cresceram de 6,4 MB para 17,5 MB: `mesh3d` de 3,26 para 10,1 MB com `[skin] [morph]` em todo programa, e os de folhagem, impostor, partícula, terreno, rastro e água umas 2,5 vezes com `pcss` e `moments`. O teste `ContentToolTest.MeasuresTheShaderPackagesOfAnAppOrWritesThemIntoAnOutput` foi de 20 a 29 s para 84,5 s no sanitizador de threads, perto do limite de 120 s. Os apps guardam só as variantes das suas features, então o custo cai no SDK e no trabalho do content tool em cada build. Corrigir na raiz: o content tool copia os pedaços comprimidos que mantém sem descomprimir e comprimir de novo, e as variantes que nenhuma combinação válida usa não são geradas, com números de antes e depois.
+
+#### Acceptance criteria
+
+- [ ] O content tool escreve os pacotes de um app copiando os pedaços mantidos sem recomprimir, com teste.
+- [ ] O tamanho dos pacotes do SDK e o tempo do teste do content tool medidos antes e depois, no Debug e no sanitizador de threads.
+- [ ] Nenhuma variante gerada que nenhuma combinação de features pode usar.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17596,7 +17619,7 @@ A revisão visual de 2026-12-09 viu no G3D-021 a bola de vidro sem refração ne
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-632. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-633. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
