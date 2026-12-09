@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | renderer3d-gate and gui7 on demand, two Linux machines | US$89.20 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | renderer3d-gate on demand, one Linux machine | US$93.85 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-09, at the launch of gui7
+Last updated: 2026-12-09, at the deletion of gui7
 
 ## 🏃 Running Now
 
@@ -20,7 +20,6 @@ Last updated: 2026-12-09, at the launch of gui7
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | renderer3d-gate | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge | On-demand | us-east-1 | 2026-12-09 03:07 | A terminating timer at 11:07 UTC, extended by 4 hours | The adaptation of the anchored GUIs of 3D, the gates of the six commits of the second 3D renderer block that land first, then the port of skins, soft shadows and mirrors onto the surface shaders with the origin of render targets | About US$0.85 an hour | Running |
-| 🟢 | gui7 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge | On-demand | us-east-1 | 2026-12-09 07:17 | A terminating timer at 12:17 UTC | The gates of GUI blocks 7 to 13 on top of the 3D world block, blocks 7, 8 and 9 alone and the head on every GPU API with the sanitizers, and the captures of the base and of every block | About US$1.70 an hour | Running |
 
 ### 🟣 Scaleway
 
@@ -61,17 +60,17 @@ Last updated: 2026-12-09, at the launch of gui7
 
 ## 💰 Budget
 
-Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 25.
+Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 23.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$89.20 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$120.80 | US$5.25 | Follows the batches |
+| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$93.85 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$116.15 | US$5.05 | Follows the batches |
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
 | 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$13 (estimate) | Hourly price × hours | | | About US$40 with the days the owner allowed |
-| 🟢 | **Total** | US$220 | US$60.80 | | US$159.20 | US$6.37 | Follows the batches |
+| 🟢 | **Total** | US$220 | US$94.05 | | US$125.95 | US$5.48 | Follows the batches |
 
 ## 🗓️ Planned
 
@@ -103,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-09 07:17 | gui7 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge on demand | 164 min | US$4.65 (estimate) | ✅ GUI blocks 7, 8 and 9 alone with clang and warnings as errors, ✅ the head with clang, GCC, WebGPU, WebGL2, the address sanitizer, format and pytest, ✅ the thread sanitizer once a fixture keeps its refused port bound (its own commit), ✅ the headless test project in three shards at block 9 and at the head, ✅ the captures of two base runs and of every block | Not reported | ✅ terminated at 10:00, no instance, volume, group or key left |
 | 🟢 | 2026-12-09 07:02 | gui6 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 534 min | US$7.60 (estimate) | ✅ every GUI block from 7 to 13 alone with clang, ✅ Vulkan, OpenGL, Android GPU and the address sanitizer on the head, ❌ WebGPU, WebGL2 and GCC on three warnings of the chain, fixed in their blocks for the next gate, ✅ the captures of block 10 | Not reported | ✅ terminated, no instance, volume, group or key left |
 | 🟢 | 2026-12-09 02:32 | renderer3d-dev | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge on demand | 691 min | US$19.60 (estimate) | ✅ every commit of the second 3D renderer block alone with clang and GCC, ✅ the last commit with Vulkan, OpenGL, WebGPU, WebGL2, AddressSanitizer, ThreadSanitizer and the test project, ✅ the web captures of the new 3D tests | Not reported | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-08 23:59 | gui4 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 205 min | US$2.90 (estimate) | ✅ the gates of GUI block 6 with clang, Vulkan and OpenGL, ✅ the captures of blocks 6 and of the fix of the premultiplied fades | Not reported | ✅ terminated, no instance or volume left |
