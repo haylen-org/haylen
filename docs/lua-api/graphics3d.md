@@ -13,6 +13,9 @@ The module has these functions. Each one is described in the section of what it 
 | Function | Returns | Section |
 | --- | --- | --- |
 | [`graphics3d.newCamera(options)`](#graphics3dnewcameraoptions) | A new camera | [Camera3D](#camera3d) |
+| [`graphics3d.reflect(camera, mirror)`](#graphics3dreflectcamera-mirror) | A new camera or `nil` | [Mirrors, refractors and portals](#mirrors-refractors-and-portals) |
+| [`graphics3d.refract(camera, surface, indexOfRefraction)`](#graphics3drefractcamera-surface-indexofrefraction) | A new camera or `nil` | [Mirrors, refractors and portals](#mirrors-refractors-and-portals) |
+| [`graphics3d.throughPortal(camera, entrance, exit)`](#graphics3dthroughportalcamera-entrance-exit) | A new camera or `nil` | [Mirrors, refractors and portals](#mirrors-refractors-and-portals) |
 | [`graphics3d.framingDistance(camera, sphere, aspect, padding)`](#graphics3dframingdistancecamera-sphere-aspect-padding) | A number of meters | [Camera controls](#camera-controls) |
 | [`graphics3d.newOrbitControl(camera, options)`](#graphics3dneworbitcontrolcamera-options) | A new orbit control | [CameraControl3D](#cameracontrol3d) |
 | [`graphics3d.newFlyControl(camera, options)`](#graphics3dnewflycontrolcamera-options) | A new fly control | [CameraControl3D](#cameracontrol3d) |
@@ -31,9 +34,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newImpostorMesh()`](#graphics3dnewimpostormesh) | A new mesh on the GPU | [Surface shaders](#surface-shaders) |
 | [`graphics3d.newRenderWorld()`](#graphics3dnewrenderworld) | An empty render world | [RenderWorld3D](#renderworld3d) |
 | [`graphics3d.render(world, camera, options)`](#graphics3drenderworld-camera-options) | Nothing | [Views](#views) |
+| [`graphics3d.renderGroup(world, group, subcameras, options)`](#graphics3drendergroupworld-group-subcameras-options) | Nothing | [Views](#views) |
 | [`graphics3d.colorFormat()`](#graphics3dcolorformat) | A string | [Views](#views) |
 | [`graphics3d.features()`](#graphics3dfeatures) | A list of strings or `nil` | [Views](#views) |
 | [`graphics3d.capture(world, camera, options)`](#graphics3dcaptureworld-camera-options) | A promise of a table | [Views](#views) |
+| [`graphics3d.capturePanorama(world, camera, options)`](#graphics3dcapturepanoramaworld-camera-options) | A promise of a table | [Views](#views) |
 | [`graphics3d.newAnchor(camera, target, options)`](#graphics3dnewanchorcamera-target-options) | A new anchor | [Anchor3D](#anchor3d) |
 | [`graphics3d.newAmbientOcclusion(options)`](#graphics3dnewambientocclusionoptions) | A new ambient occlusion | [AmbientOcclusion3D](#ambientocclusion3d) |
 | [`graphics3d.newContactShadows(options)`](#graphics3dnewcontactshadowsoptions) | New contact shadows | [ContactShadows3D](#contactshadows3d) |
@@ -74,7 +79,7 @@ A point of view in the world, which looks along its negative `z` axis with `y` u
 | `physical` | table or `nil` | `nil` | A physical camera with `focalLength`, `sensor`, `aperture`, `shutterTime` and `iso`, whose defaults and meaning the [guide](../3d/cameras.md#physical-cameras) lists, and which gives the field of view and the exposure. `nil` takes `fieldOfView` and `exposure` back. |
 | `exposure` | number | `1` | The factor that light takes on its way to the screen without a physical camera, above 0. |
 | `autoExposure` | table or `nil` | `nil` | The automatic exposure of the view, with `minStops`, `-4`, and `maxStops`, `4`, the range around `exposure` that it stays in, `compensation`, `0`, the stops it adds to middle gray, and `speedUp`, `3`, and `speedDown`, `1`, the stops each second it moves toward a brighter and a darker image, as [automatic exposure](../3d/rendering.md#automatic-exposure) describes. A table takes the defaults for what it leaves out, and `nil` turns it off. |
-| `toneMapping` | string | `'agx'` | The name of the tone mapping that takes the light of the view to the colors of the screen: `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which clips the light at 1 and keeps exact colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains, or one that [`graphics3d.addToneMapping`](#graphics3daddtonemappingname-shader-options) added. |
+| `toneMapping` | string | `'agx'` | The name of the tone mapping that takes the light of the view to the colors of the screen: `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which keeps exact colors and clips the light at 1 unless the view writes `linear` colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains, or one that [`graphics3d.addToneMapping`](#graphics3daddtonemappingname-shader-options) added. |
 | `toneSettings` | `Vec4` | `(0, 0, 0, 0)` | Four numbers that the tone mapping of the view reads as `tone_settings`, such as the settings of a tone mapping of the app. |
 | `agxLook` | string | `'base'` | The look of `'agx'`: `'base'`, `'punchy'` with more contrast and saturation, or `'golden'` with warm highlights and calmer colors. |
 | `whitePoint` | number | `4` | The light that `'reinhard'` takes to white, 1 or more. |
@@ -305,6 +310,61 @@ local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(0, 1.6, 4), stereo = {convergence = 3}})
 local projection = camera:eyeProjectionMatrix('left', 960, 1080)
+```
+
+## Mirrors, refractors and portals
+
+The functions of this section make the camera of the view that a flat surface shows, which draws into a render target that the material of the surface reads, as the [cameras guide](../3d/cameras.md#mirrors-refractors-and-portals) explains. A surface is a table of its three corners in meters, `lowerLeft`, `lowerRight` and `upperLeft`, whose front faces the side where the edges from the lower left corner to the lower right corner and to the upper left corner turn counter-clockwise. Each function returns a new `Camera3D` with the `'screen'` projection through the surface and an `obliquePlane` at the surface, which keeps the settings of `camera` but its `effects`, its `logarithmicDepth`, its jitter, its `viewport` and its `scissor`, or `nil` when `camera` does not stand in front of the surface.
+
+A surface without one of its corners raises `A surface needs the three corners "lowerLeft", "lowerRight" and "upperLeft".`, another key raises `Unknown option "<key>".`, and corners that form no rectangle raise the sentence of the `screen` of a camera. An `orthographic` camera raises `A camera that looks into a mirror, a refractor or a portal must have a perspective, since the view through the surface starts from its eye.`, and a camera with `stereo` raises `A camera with two eyes cannot look into a mirror, a refractor or a portal. Give each eye a camera of its own at the position of that eye.`
+
+### graphics3d.reflect(camera, mirror)
+
+Returns the camera that sees what the `mirror` shows to `camera`, whose image a mirror mesh reads with `u` from 1 at its left edge to 0 at its right one.
+
+```lua
+local m = require('haylen.math')
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+
+local mirror = {lowerLeft = m.vec3(-1, 0, -3), lowerRight = m.vec3(1, 0, -3), upperLeft = m.vec3(-1, 2, -3)}
+local reflection = graphics.newRenderTarget(512, 512, {filter = 'linear'})
+
+function scene:render()
+    local mirrored = graphics3d.reflect(camera, mirror)
+    if mirrored then
+        graphics.beginCapture(reflection)
+        graphics3d.render(world, mirrored)
+        graphics.endCapture()
+    end
+
+    graphics3d.render(world, camera)
+end
+```
+
+### graphics3d.refract(camera, surface, indexOfRefraction)
+
+Returns the camera that sees what lies behind the `surface`, such as the face of water or a block of glass, whose `indexOfRefraction` is the ratio of the speed of light in front of the surface to the speed behind it, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface. The image maps onto the surface with `u` from 0 at its left edge. An index that is not a finite number above 0 raises `The index of refraction of a surface must be a finite number above 0.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local pool = {lowerLeft = m.vec3(-2, 0, 2), lowerRight = m.vec3(2, 0, 2), upperLeft = m.vec3(-2, 0, -2)}
+local underwater = graphics3d.refract(camera, pool, 1.33)
+```
+
+### graphics3d.throughPortal(camera, entrance, exit)
+
+Returns the camera that looks out of the `exit` of a portal as `camera` looks into its `entrance`, so the entrance shows what lies in front of the exit, scaled by the width of the exit over the width of the entrance. The image maps onto the entrance with `u` from 0 at its left edge. An exit whose proportions differ from those of the entrance raises `The exit of a portal must have the proportions of its entrance, so the view out of it keeps its shape.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local door = {lowerLeft = m.vec3(-1, 0, 0), lowerRight = m.vec3(1, 0, 0), upperLeft = m.vec3(-1, 2.5, 0)}
+local far = {lowerLeft = m.vec3(40, 0, 1), lowerRight = m.vec3(40, 0, -1), upperLeft = m.vec3(40, 2.5, 1)}
+local beyond = graphics3d.throughPortal(camera, door, far)
 ```
 
 ## Camera controls
@@ -1101,7 +1161,7 @@ How a surface of a mesh draws. Every handle of one material is the same material
 | --- | --- | --- | --- |
 | `model` | string | `'lit'` | `'lit'` reflects the lights of the world by the metallic and roughness model of glTF, and `'unlit'` shows the color as it is. |
 | `baseColor` | `Color` | white | The color of the surface in sRGB, multiplied by the texture and the colors of the vertices. |
-| `baseColorTexture` | `Texture` or `nil` | `nil` | The flat texture of the color, which `uv0` of the mesh reads, as every texture of a material does. A texture of another kind raises `The base color texture of a material must be a flat texture, not one of the kind "<kind>".`, and so does every other texture with its own name. |
+| `baseColorTexture` | `Texture` or `nil` | `nil` | The flat texture of the color, which `uv0` of the mesh reads, as every texture of a material does. A texture of another kind raises `The base color texture of a material must be a flat texture, not one of the kind "<kind>".`, the depth texture of a render target raises `The base color texture of a material must hold colors, not the depth of a render target.`, and so does every other texture with its own name. |
 | `metallic` | number | `0` | From 0 for a dielectric, whose base color is the color it scatters, to 1 for a metal, whose base color tints its reflections. Another value raises `The metallic share of a material must lie from 0 to 1.` |
 | `roughness` | number | `0.5` | From 0 for a mirror to 1 for a matte surface. Another value raises `The roughness of a material must lie from 0 to 1.` |
 | `metallicRoughnessTexture` | `Texture` or `nil` | `nil` | The linear texture whose blue channel scales `metallic` and whose green channel scales `roughness`. This texture, the normal texture and the occlusion texture hold values, so a texture of another `colorSpace` raises `The metallic and roughness texture of a material holds values, not colors, so it takes a texture of the color space "linear", such as one loaded with the option colorSpace = "linear", not one of "<space>".`, and so do the other two with their own names. |
@@ -1607,6 +1667,27 @@ scene.push({
 })
 ```
 
+### graphics3d.renderGroup(world, group, subcameras, options)
+
+Draws the `RenderWorld3D` through a group camera, a `Camera3D` that sees the world once for every subcamera of the list `subcameras`, from 1 to 16 cameras, each of which draws a view of its own into its `viewport` of the destination, as the [cameras guide](../3d/cameras.md#group-cameras) explains. The frustum, the levels of detail, the layers, the lights, the shadows and the order of the draws come from the sight of the group camera, the shadows draw once for the group, and each subcamera draws from its own position, projection and viewport. The group camera sees everything that its subcameras see. It takes the options of [`graphics3d.render`](#graphics3drenderworld-camera-options) and raises its sentences for a camera that cannot draw.
+
+A list without subcameras or with more than 16 raises `A group camera draws from 1 to 16 subcameras.`, an entry that is no camera raises `Every subcamera of a group camera must be a camera.`, a group camera with `stereo` raises `A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.`, and a subcamera with `stereo` raises `A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.`
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local group = graphics3d.newCamera({position = m.vec3(0, 1.6, 0), fieldOfView = 2.2})
+local left = graphics3d.newCamera({position = group.position, viewport = {x = 0, y = 0, width = 0.5, height = 1}})
+local right = graphics3d.newCamera({position = group.position, viewport = {x = 0.5, y = 0, width = 0.5, height = 1}})
+left.rotation = m.fromAxisAngle(m.up(), 0.4)
+right.rotation = m.fromAxisAngle(m.up(), -0.4)
+
+function scene:render()
+    graphics3d.renderGroup(world, group, {left, right})
+end
+```
+
 ### graphics3d.colorFormat()
 
 Returns the format that the views of cameras without a `colorFormat` draw their light into on this device: `'rgba16Float'` where the device draws, blends and filters half floats, and `'rgba8Srgb'` elsewhere, where a view keeps its light compressed in 8 bits, as the [rendering guide](../3d/rendering.md#color-formats) explains.
@@ -1661,6 +1742,34 @@ async.spawn(function()
         print(change)
     end
     storage.writeTextAsync('screenshots/poster.png', shot.image:encodePngAsync():await()):await()
+end)
+```
+
+### graphics3d.capturePanorama(world, camera, options)
+
+Draws every direction around the `Camera3D` in the `RenderWorld3D` into an image of its own over the next frames and returns a promise of a table with the `Image` as `image`, the count of the tiles of the captures that drew it as `tiles` and the sentences that say what the panorama draws differently from the screen as `changes`, as the [rendering guide](../3d/rendering.md#panoramas) explains. A camera with `stereo` draws a panorama for each eye, the first eye in the upper half. The panorama draws the world and the camera as they are when the call is made, without the `viewport`, the `scissor` and the `autoExposure` of the camera. It ends with its owner, and then its promise never settles.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `layout` | string | `'equirectangular'` | `'equirectangular'`, an image twice as wide as it is high whose middle column looks where the camera looks, or `'cube'`, the six faces of a cube side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera. |
+| `size` | integer | `1024` | The height of the image of one eye in pixels, from 1 to 8192 for `'equirectangular'` and to 2730 for `'cube'`. |
+| `owner` | table | The default owner | The owner that the panorama ends with. |
+
+A world that is no `RenderWorld3D` or a camera that is no `Camera3D` raises an argument error, an unknown option raises `Unknown option "<key>".`, and a camera whose fields cannot draw raises the sentence that `graphics3d.render` raises. These raise their sentences:
+
+- `A panorama of a 3D view needs a render world to draw.`
+- `The size of a panorama must be from 1 to <most> pixels, so its image stays within 16384 pixels on a side.`
+- `A panorama looks in every direction, so its camera takes no oblique plane.`
+- `A panorama looks in every direction, so its camera clears to a color instead of a background image, which fits one view.`
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+local storage = require('haylen.storage')
+
+async.spawn(function()
+    local photo = graphics3d.capturePanorama(world, camera, {size = 2048}):await()
+    storage.writeTextAsync('photos/room.png', photo.image:encodePngAsync():await()):await()
 end)
 ```
 

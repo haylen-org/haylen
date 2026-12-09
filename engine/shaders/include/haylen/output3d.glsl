@@ -1,4 +1,4 @@
-// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which the output clamps. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts, and both, so a tone mapping `aces` holds `aces`, `aces_lut`, `aces_auto` and `aces_lut_auto`.
+// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which an output of encoded colors clamps, while an output of linear colors keeps what lies above 1. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts, and both, so a tone mapping `aces` holds `aces`, `aces_lut`, `aces_auto` and `aces_lut_auto`.
 @include haylen/screen.glsl
 @include haylen/tone3d.glsl
 
@@ -96,14 +96,16 @@ void main() {
         shown = haylen_contrast(shown, grade_red.a);
     }
 
-    shown = clamp(haylen_tone_map(shown), 0.0, 1.0);
+    // An output of linear colors keeps light above 1 for a render target of floats that later passes read as light, while an output of encoded colors stops at 1.
+    bool encodes = output_space.a > 0.5;
+    shown = encodes ? clamp(haylen_tone_map(shown), 0.0, 1.0) : max(haylen_tone_map(shown), vec3(0.0));
 
     // The grading of the screen works on the encoded colors, where the lift, the gamma and the gain act on what a person sees as darks, middle tones and lights.
-    vec3 encoded = output_space.a > 0.5 ? haylen_encode_srgb(shown) : shown;
+    vec3 encoded = encodes ? haylen_encode_srgb(shown) : shown;
     if (graded) {
         encoded *= grade_green.a;
         encoded = pow(max(encoded * gain.rgb + lift.rgb * (1.0 - encoded), vec3(0.0)), inverse_gamma.rgb);
-        encoded = clamp(encoded, 0.0, 1.0);
+        encoded = encodes ? clamp(encoded, 0.0, 1.0) : encoded;
 #ifdef HAYLEN_LUT
         vec3 table = texture(sampler3D(lut_texture, lut_sampler), encoded * lut.x + lut.y).rgb;
         encoded = clamp(mix(encoded, table, lut.z), 0.0, 1.0);

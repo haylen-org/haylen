@@ -69,7 +69,7 @@ print(camera:verticalFieldOfView(16 / 9), camera:appliedExposure())
 
 ## The part of the destination a view covers
 
-The `viewport` is the part of the destination that the view covers, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. Two cameras with the left and the right halves draw a split screen, and a small viewport in a corner draws a rear-view mirror. The `scissor` is the part outside which the view draws nothing, the viewport when it has none.
+The `viewport` is the part of the destination that the view covers, from `(0, 0)` at the top-left to `(1, 1)` at the bottom-right. Two cameras with the left and the right halves draw a split screen, and a small viewport in a corner draws a rear-view mirror. Each edge of a viewport rounds to the nearest pixel of the destination, so a view draws on whole pixels and two views that share an edge meet without a gap or an overlap, even where the edge falls between two pixels. The `scissor` is the part outside which the view draws nothing, the viewport when it has none.
 
 A viewport may reach past the edges of the destination, such as a pane of the UI that scrolls half off the screen or a pane that a GUI laid out in the frame before the window turned. The view keeps the projection of its whole viewport, so what it shows does not squeeze or move, and it draws only the part that lies inside the destination and the scissor, the way a graphics API clips a viewport. A view whose viewport and scissor lie wholly outside the destination draws nothing and costs nothing. A scissor may reach past the edges as well, and the destination cuts it.
 
@@ -89,6 +89,88 @@ graphics3d.render(world, camera)
 ```
 
 The `layers` of a camera are bits, and the camera draws only what shares a bit with them, such as a camera of a minimap that skips the effects of the player.
+
+## Several views in one frame
+
+A frame draws as many views as it calls `graphics3d.render`, and each view covers the viewport of its camera in the destination that is open. Three common layouts come from that alone:
+
+- A split screen gives each player a camera with a viewport of its own, such as the left half and the right half, or four quarters for four players.
+- A picture in picture draws the main view over the whole screen and a second view in a small viewport of a corner with a higher `order`, such as the rear-view mirror of a car.
+- A minimap draws a camera that looks straight down, often `orthographic`, into a render target through `graphics.beginCapture`, and a canvas of 2D draws the texture of the target in a corner of the screen, round or framed as the app likes. Its `layers` leave out what the map should not show, such as the roofs of houses.
+
+```lua
+local m = require('haylen.math')
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+
+local first = graphics3d.newCamera({viewport = {x = 0, y = 0, width = 0.5, height = 1}})
+local second = graphics3d.newCamera({viewport = {x = 0.5, y = 0, width = 0.5, height = 1}})
+local mirror = graphics3d.newCamera({viewport = {x = 0.35, y = 0.02, width = 0.3, height = 0.15}})
+local map = graphics.newRenderTarget(256, 256, {filter = 'linear'})
+local above = graphics3d.newCamera({projection = 'orthographic', orthographicSize = 60, layers = 1})
+above:lookAt(m.vec3(0, 0, 0))
+
+function scene:render()
+    graphics3d.render(world, first)
+    graphics3d.render(world, second)
+    graphics3d.render(world, mirror, {order = 1})
+    graphics.beginCapture(map)
+    graphics3d.render(world, above)
+    graphics.endCapture()
+    graphics2d.beginScreen({order = 2})
+    graphics2d.draw(map.texture, 16, 16, {pivotX = 0, pivotY = 0})
+end
+```
+
+A view that changes slowly, such as the picture of a security camera or a map, does not need a new image in every frame. A render target keeps its image until something draws into it again, so a camera that draws only when a timer says so updates its target at that interval, and every frame between shows the image it drew last. The views of the frame skip it, so it costs nothing in those frames.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+local timer = require('haylen.timer')
+
+local monitor = graphics.newRenderTarget(320, 180, {filter = 'linear'})
+local due = true
+timer.every(0.25, function() due = true end, {owner = scene})
+
+function scene:render()
+    if due then
+        due = false
+        graphics.beginCapture(monitor)
+        graphics3d.render(world, securityCamera)
+        graphics.endCapture()
+    end
+end
+```
+
+## Group cameras
+
+A group camera draws several subcameras into the viewports of one destination with one preparation of the world: the group camera sees the world once for all of them, so the frustum, the levels of detail, the lights, the shadows and the order of the draws come from its sight, and each subcamera draws that list from its own position, projection and viewport. The function `graphics3d.renderGroup(world, group, subcameras, options)` takes the group camera and a list of up to 16 subcameras. The shadows of the lights draw once for the group, and the first subcamera that shows in the destination leads the others, which read its shadows.
+
+The group camera must see everything that every subcamera sees, such as a camera with a wider field of view between the subcameras. A subcamera draws what the group sees with the `layers` of the group. Two uses suit it most:
+
+- A wall of displays or a panel of several cameras that look at the same place from close positions, such as a security desk or a cockpit with three windows, where the views share most of what they see.
+- The two eyes of a headset outside a runtime of XR, such as the views that a test or a stream draws side by side, each a subcamera with the `frustum` projection of its eye.
+
+```lua
+local m = require('haylen.math')
+local graphics3d = require('haylen.graphics3d')
+
+local group = graphics3d.newCamera({position = m.vec3(0, 1.6, 0), fieldOfView = 2.2})
+local panes = {}
+for index = 0, 2 do
+    local pane = graphics3d.newCamera({position = group.position, viewport = {x = index / 3, y = 0, width = 1 / 3, height = 1}})
+    pane.rotation = m.fromAxisAngle(m.up(), (1 - index) * 0.7)
+    panes[#panes + 1] = pane
+end
+
+function scene:render()
+    graphics3d.renderGroup(world, group, panes)
+end
+```
+
+A group camera takes no stereo, since one sight sees for every subcamera, and neither does a subcamera, so each eye is a subcamera of its own. A list without subcameras or with more than 16 raises `A group camera draws from 1 to 16 subcameras.`, an entry that is no camera raises `Every subcamera of a group camera must be a camera.`, and a stereo group or subcamera raises a sentence that says to give each eye a subcamera of its own.
 
 ## What a view clears
 
@@ -158,6 +240,42 @@ local graphics3d = require('haylen.graphics3d')
 local reflection = graphics3d.newCamera({position = m.vec3(0, -2, 6), target = m.vec3(0, 0, 0)})
 reflection.obliquePlane = m.plane(m.vec3(0, 1, 0), 0)
 ```
+
+## Mirrors, refractors and portals
+
+A flat surface that shows another view, a mirror, the face of water or glass that a person looks into, or the entrance of a portal, draws that view into a render target, and the material of the surface reads the texture of the target. The functions `graphics3d.reflect`, `graphics3d.refract` and `graphics3d.throughPortal` make the camera of that view from the camera of the frame and the corners of the surface, `lowerLeft`, `lowerRight` and `upperLeft`, whose front faces the side where the edges from the lower left corner to the lower right corner and to the upper left corner turn counter-clockwise. Each camera that comes back has a `screen` projection through the surface and an oblique plane at the surface, so nothing between its eye and the surface hides the view, and it covers its whole target. It keeps the settings of the camera of the frame but its effects, its logarithmic depth, its jitter, its viewport and its scissor. A camera that stands behind the surface sees nothing through it, so the functions return `nil` and the app skips the view.
+
+- A mirror reflects the eye through its plane. Its image runs from the right edge of the mirror to the left one, as a reflection does, so the mesh of the mirror reads it with `u` from 1 at its left edge to 0 at its right one.
+- A refractor looks into what lies behind its surface with an index of refraction, such as 1.33 from air into water. Each point behind the surface shows at the depth that refraction gives it for a view straight onto the surface, such as the floor of a pool that looks closer than it is.
+- A portal looks out of its exit as the camera looks into its entrance, scaled by the width of the exit over the width of the entrance, so the exit takes the proportions of the entrance.
+
+```lua
+local m = require('haylen.math')
+local graphics = require('haylen.graphics')
+local graphics3d = require('haylen.graphics3d')
+
+local corners = {lowerLeft = m.vec3(-1, 0, -3), lowerRight = m.vec3(1, 0, -3), upperLeft = m.vec3(-1, 2, -3)}
+local reflection = graphics.newRenderTarget(512, 512, {filter = 'linear', depthFormat = 'depth32Float'})
+local glass = graphics3d.newMesh({
+    positions = {corners.lowerLeft, corners.lowerRight, m.vec3(1, 2, -3), corners.upperLeft},
+    uv0 = {m.vec2(1, 1), m.vec2(0, 1), m.vec2(0, 0), m.vec2(1, 0)},
+    indices = {1, 2, 3, 1, 3, 4},
+})
+world:add({mesh = glass, materials = {graphics3d.newMaterial({model = 'unlit', baseColorTexture = reflection.texture})}})
+
+function scene:render()
+    local mirrored = graphics3d.reflect(camera, corners)
+    if mirrored then
+        graphics.beginCapture(reflection)
+        graphics3d.render(world, mirrored)
+        graphics.endCapture()
+    end
+
+    graphics3d.render(world, camera)
+end
+```
+
+The views of a frame draw before the captures take their images, so a mirror that sees itself, or two mirrors that face each other, show the image that their target held in the frame before, one reflection deeper in every frame, and no pass ever samples the image it draws into. A camera with an `orthographic` projection or with stereo raises a sentence, since a view through a surface starts from one eye, and each eye of a stereo view takes a camera of its own at the position of that eye.
 
 ## Screens that follow the head
 

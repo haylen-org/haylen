@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "haylen/math/Math.hpp"
+#include "math/Panorama3D.hpp"
 
 namespace haylen::math {
 
@@ -20,24 +21,6 @@ std::array<float, SphericalHarmonics::kCount> SphericalHarmonics::getBasis(Vec3 
 void SphericalHarmonics::checkSide(std::size_t side, const char* sentence) {
     if (side == 0 || side > kMaxSide) {
         throw std::invalid_argument(sentence);
-    }
-}
-
-// The texel at `u` to the right and `v` down from the middle of a face, each from -1 to 1, looks along the axis of the face.
-Vec3 SphericalHarmonics::getCubeDirection(int face, float u, float v) noexcept {
-    switch (face) {
-    case 0:
-        return {1.0F, -v, -u};
-    case 1:
-        return {-1.0F, -v, u};
-    case 2:
-        return {u, 1.0F, v};
-    case 3:
-        return {u, -1.0F, -v};
-    case 4:
-        return {u, -v, 1.0F};
-    default:
-        return {-u, -v, -1.0F};
     }
 }
 
@@ -61,7 +44,7 @@ SphericalHarmonics SphericalHarmonics::fromCubemap(std::span<const float> rgb, s
                 const double left = -1.0 + texel * static_cast<double>(column);
                 const auto u = static_cast<float>(left + texel / 2.0);
                 const double solidAngle = corner(left, top) - corner(left, top + texel) - corner(left + texel, top) + corner(left + texel, top + texel);
-                result.projectTexel(getCubeDirection(face, u, v), rgb, first, static_cast<float>(solidAngle));
+                result.projectTexel(Panorama3D::getCubeDirection(face, u, v), rgb, first, static_cast<float>(solidAngle));
                 first += 3;
             }
         }
@@ -88,8 +71,7 @@ SphericalHarmonics SphericalHarmonics::fromPanorama(std::span<const float> rgb, 
         const double sine = std::sin(polar);
         const auto solidAngle = static_cast<float>(across * down * sine);
         for (std::size_t column = 0; column < width; ++column) {
-            const double azimuth = Math::kTau - across * (static_cast<double>(column) + 0.5);
-            const Vec3 direction{static_cast<float>(sine * std::sin(azimuth)), static_cast<float>(std::cos(polar)), static_cast<float>(sine * std::cos(azimuth))};
+            const Vec3 direction = Panorama3D::getEquirectangularDirection((static_cast<double>(column) + 0.5) / static_cast<double>(width), (static_cast<double>(row) + 0.5) / static_cast<double>(height));
             result.projectTexel(direction, rgb, first, solidAngle);
             first += 3;
         }

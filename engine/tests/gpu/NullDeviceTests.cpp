@@ -309,6 +309,27 @@ TEST_F(NullDeviceTest, SamplesNoImageThatThePassResolvesInto) {
     device.commit();
 }
 
+// A pass that draws depth samples no depth that it writes, such as a view of a render target whose material reads the depth of the same target, while the depth of another target stays readable.
+TEST_F(NullDeviceTest, SamplesNoDepthThatThePassDrawsInto) {
+    NullDevice device;
+    const std::array<Device::TextureBinding, 1> textures{{{.slot = 0, .sampleType = Device::SampleType::Depth}}};
+    const std::array<Device::SamplerBinding, 1> samplers{{{.slot = 0, .type = Device::SamplerType::Comparison}}};
+    const Device::Pipeline pipeline = device.makePipeline({.program = device.makeProgram({.textures = textures, .samplers = samplers, .label = "depth"}), .depthStencil = {.format = Device::PixelFormat::Depth32Float}, .label = "depth"});
+    const Device::Image depth = device.makeImage({.width = 2, .height = 2, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "depth"});
+    const Device::Image other = device.makeImage({.width = 2, .height = 2, .format = Device::PixelFormat::Depth32Float, .kind = Device::ImageKind::DepthStencil, .label = "other"});
+
+    device.beginPass({.depthStencil = Device::DepthStencilAttachment{.image = depth}});
+    device.applyPipeline(pipeline);
+    Device::Bindings bindings;
+    bindings.textures[0] = depth;
+    bindings.samplers[0] = device.makeSampler({.compare = Device::CompareFunction::Less});
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyBindings(bindings); }), gpu::ContractError::Rule::Bindings);
+    bindings.textures[0] = other;
+    EXPECT_NO_THROW(device.applyBindings(bindings));
+    device.endPass();
+    device.commit();
+}
+
 // A multisampled texture slot is flat and reads unfilterable floats or integers on a device with multisampled textures, and it takes a multisampled color image whose format and count the device reads, while a slot of one sample takes none.
 TEST_F(NullDeviceTest, ReadsTheSamplesOfMultisampledImagesThroughMultisampledSlots) {
     NullDevice device;

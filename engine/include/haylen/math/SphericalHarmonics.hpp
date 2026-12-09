@@ -69,9 +69,6 @@ class SphericalHarmonics final {
     // The Lambert law over the bands of order 0, 1 and 2.
     static constexpr std::array<float, 3> kLambertBands{Math::kPi, Math::kTau / 3.0F, Math::kPi / 4.0F};
 
-    // Returns the direction of a texel of a face of a cube in the order of `fromCubemap`.
-    [[nodiscard]] static Vec3 getCubeDirection(int face, float u, float v) noexcept;
-
     // Throws `std::invalid_argument` for a side of 0 or above `kMaxSide`.
     static void checkSide(std::size_t side, const char* sentence);
 

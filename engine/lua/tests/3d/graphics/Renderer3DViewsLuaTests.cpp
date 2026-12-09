@@ -1,0 +1,96 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <string>
+
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "support/LuaFixture.hpp"
+
+namespace haylen::lua::graphics3d {
+
+// Draws the views of group cameras, mirrors, refractors, portals and panoramas from Lua, on the headless engine.
+class Renderer3DViewsLuaTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        // clang-format off
+        fixture.runLua(R"(
+            m = require('haylen.math')
+            graphics3d = require('haylen.graphics3d')
+            mesh = graphics3d.newMesh({positions = {m.vec3(-1, -1, 0), m.vec3(1, -1, 0), m.vec3(0, 1, 0)}, indices = {1, 2, 3}})
+            world = graphics3d.newRenderWorld()
+            world:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
+            camera = graphics3d.newCamera({position = m.vec3(0.5, 0, 3)})
+            wall = {lowerLeft = m.vec3(-1, -1, 0), lowerRight = m.vec3(1, -1, 0), upperLeft = m.vec3(-1, 1, 0)}
+            f = function(...) local parts = {} for _, value in ipairs({...}) do parts[#parts + 1] = string.format('%.2f', value) end return table.concat(parts, ' ') end
+        )");
+        // clang-format on
+    }
+
+    std::string lua(const std::string& source) {
+        return fixture.lua(source);
+    }
+
+    // Runs the Lua body inside the render hook of a scene for one frame and returns the first error, or `nil`.
+    std::string render(const std::string& body) {
+        lua("require('haylen.scene').clear() renderError = nil require('haylen.scene').push({render = function() local ok, message = pcall(function() " + body + " end) if not ok then renderError = message end end})");
+        fixture.frames(1);
+        return lua("return tostring(renderError)");
+    }
+
+    test::LuaFixture fixture;
+};
+
+// The subcameras of a group camera draw a view each through the sight of the group, and the group refuses what it cannot draw.
+TEST_F(Renderer3DViewsLuaTest, DrawsTheSubcamerasOfAGroupCamera) {
+    // clang-format off
+    fixture.runLua(R"(
+        left = graphics3d.newCamera({position = m.vec3(0, 0, 5), viewport = {x = 0, y = 0, width = 0.5, height = 1}})
+        right = graphics3d.newCamera({position = m.vec3(0, 0, 5), viewport = {x = 0.5, y = 0, width = 0.5, height = 1}})
+        group = graphics3d.newCamera({position = m.vec3(0, 0, 5)})
+    )");
+    // clang-format on
+    EXPECT_EQ(render("graphics3d.renderGroup(world, group, {left, right}, {order = 1})"), "nil");
+    EXPECT_EQ(fixture.engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().views, 2U);
+
+    EXPECT_NE(render("graphics3d.renderGroup(world, group, {})").find("A group camera draws from 1 to 16 subcameras."), std::string::npos);
+    EXPECT_NE(render("local many = {} for index = 1, 17 do many[index] = left end graphics3d.renderGroup(world, group, many)").find("A group camera draws from 1 to 16 subcameras."), std::string::npos);
+    EXPECT_NE(render("graphics3d.renderGroup(world, group, {left, 'right'})").find("Every subcamera of a group camera must be a camera."), std::string::npos);
+    EXPECT_NE(render("graphics3d.renderGroup(world, group, {left}, {orders = 1})").find("Unknown option \"orders\"."), std::string::npos);
+}
+
+// A mirror, a refractor and a portal each give a camera of the screen projection that looks through the surface, or nil for a camera behind it, and refuse what they cannot look through.
+TEST_F(Renderer3DViewsLuaTest, MakesTheCamerasOfMirrorsRefractorsAndPortals) {
+    EXPECT_EQ(lua("local mirrored = graphics3d.reflect(camera, wall) return mirrored.projection .. ' ' .. f(mirrored.position.x, mirrored.position.z, mirrored.screen.lowerLeft.x) .. ' ' .. tostring(mirrored.obliquePlane ~= nil)"), "screen 0.50 -3.00 1.00 true");
+    EXPECT_EQ(lua("local seen = graphics3d.refract(camera, wall, 1.5) return f(seen.position.z, seen.screen.lowerLeft.x)"), "4.50 -1.00");
+    EXPECT_EQ(lua("local exit = {lowerLeft = m.vec3(10, -2, 2), lowerRight = m.vec3(10, -2, -2), upperLeft = m.vec3(10, 2, 2)} local out = graphics3d.throughPortal(camera, wall, exit) return f(out.position.x, out.position.y, out.position.z)"), "4.00 0.00 1.00");
+    EXPECT_EQ(lua("camera.position = m.vec3(0, 0, -2) return tostring(graphics3d.reflect(camera, wall))"), "nil");
+
+    EXPECT_NE(lua("graphics3d.reflect(camera, {lowerLeft = m.vec3(0, 0, 0), lowerRight = m.vec3(1, 0, 0)})").find("A surface needs the three corners \"lowerLeft\", \"lowerRight\" and \"upperLeft\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.reflect(camera, {lowerLeft = m.vec3(0, 0, 0), lowerRight = m.vec3(1, 0, 0), upperLeft = m.vec3(0, 1, 0), upperRight = m.vec3(1, 1, 0)})").find("Unknown option \"upperRight\"."), std::string::npos);
+    EXPECT_NE(lua("graphics3d.refract(camera, wall, 0)").find("The index of refraction of a surface must be a finite number above 0."), std::string::npos);
+    EXPECT_NE(lua("camera.projection = 'orthographic' graphics3d.reflect(camera, wall)").find("must have a perspective"), std::string::npos);
+}
+
+// A panorama draws every direction around the camera over the next frames and resolves with an image in its layout, while its options take their checks.
+TEST_F(Renderer3DViewsLuaTest, CapturesAPanoramaInItsLayout) {
+    // clang-format off
+    fixture.runLua(R"(
+        async = require('async')
+        async.spawn(function()
+            local sphere = graphics3d.capturePanorama(world, camera, {size = 8}):await()
+            local cube = graphics3d.capturePanorama(world, camera, {layout = 'cube', size = 4}):await()
+            done = string.format('%dx%d %d %dx%d', sphere.image.width, sphere.image.height, sphere.tiles, cube.image.width, cube.image.height)
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return done") != "nil" || fixture.engine().getError() != nullptr; }, std::chrono::seconds(60)));
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(lua("return done"), "16x8 6 24x4");
+    EXPECT_NE(lua("graphics3d.capturePanorama(world, camera, {layout = 'sphere'})").find("sphere"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.capturePanorama(world, camera, {size = 0})").find("The size of a panorama must be from 1 to 8192 pixels"), std::string::npos);
+    EXPECT_NE(lua("graphics3d.capturePanorama(world, camera, {quality = 1})").find("Unknown option \"quality\"."), std::string::npos);
+}
+
+} // namespace haylen::lua::graphics3d

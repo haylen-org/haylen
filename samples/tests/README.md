@@ -491,6 +491,9 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-032` | Shadow atlas | A hundred spot lights in a grid that cast the shadows of the posts under them from tiles of one atlas, which follow how much of the screen each light covers and which the atlas keeps while nothing changes, with a post that bobs or every spot that sways, and the tiles that the frame drew and kept. |  |
 | `G3D-033` | Shadow filters | Four stands of a post and a leaning plank under spot lights that filter their shadows with PCF, PCSS, VSM and EVSM side by side, with the size of the source of the light, the blur of the variance filters and a sun that takes each filter in turn. |  |
 | `G3D-034` | World anchors | Names over three walkers that circle a wall, which shrink as they walk away and fade, hide or keep showing while the wall covers them, and an objective marker that keeps to the edge of the view with an arrow toward it while the camera looks away. |  |
+| `G3D-037` | Several views | Two cars that drive around a ring of pillars, seen on a split screen with a camera that follows each car, through a picture in picture whose small view looks behind the red car, or with a minimap that a camera above the ring draws into a render target every frame, every half second or every two seconds. |  |
+| `G3D-038` | Mirrors, refractors and portals | A camera that sways in front of a mirror on a wall, circles a pool whose water shows its floor closer than it lies, or walks past a door whose portal opens onto a garden far away, each surface showing the view that a camera of its own draws into a render target. |  |
+| `G3D-039` | Group cameras and panoramas | A courtyard of colored pillars seen through three panes of a group camera that prepares the courtyard once for all three, or captured in every direction into a cube, an equirectangular or a stereo panorama, which a board in the courtyard and a sprite both show. |  |
 
 #### 3D animation (A3D)
 

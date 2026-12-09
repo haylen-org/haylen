@@ -14,7 +14,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render`, captures them into images with `capture` and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, captures them into images with `capture` and into panoramas with `capturePanorama`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -25,6 +25,7 @@ class Graphics3DBinding final {
     static constexpr std::array<std::string_view, 4> kCaptureFields{"width", "height", "tileSize", "owner"};
     static constexpr std::array<std::string_view, 7> kWindFields{"direction", "strength", "frequency", "gustLength", "flutter", "bendHeight", "benders"};
     static constexpr std::array<std::string_view, 2> kBenderFields{"center", "radius"};
+    static constexpr std::array<std::string_view, 3> kPanoramaFields{"layout", "size", "owner"};
 
     static int open(lua_State* L);
 
@@ -32,8 +33,14 @@ class Graphics3DBinding final {
     static int render(lua_State* L);
     [[nodiscard]] static haylen::graphics3d::Renderer3D::ViewOptions readViewOptions(lua_State* L, int index);
 
+    // Draws a world through each subcamera of a list into a view of the frame, with one preparation of the world through the group camera, with `renderGroup(world, camera, subcameras, {order})`.
+    static int renderGroup(lua_State* L);
+
     // Draws a world through a camera into an image of its own over the next frames with `capture(world, camera, {width, height, tileSize, owner})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The capture ends with its owner, and without one it takes the default owner.
     static int capture(lua_State* L);
+    // Draws the world in every direction around a camera into a panorama over the next frames with `capturePanorama(world, camera, {layout, size, owner})`, which returns a promise of a table with the `image`, the count of its `tiles` and the sentences of its `changes`. The panorama ends with its owner, and without one it takes the default owner.
+    static int capturePanorama(lua_State* L);
+    [[nodiscard]] static int pushOptionalOwner(lua_State* L, int index);
     static void settleCapture(const lua::Promise& promise, std::optional<haylen::graphics3d::Renderer3D::Capture> drawn, const std::string& error);
     static void pushCapture(lua_State* L, const std::shared_ptr<haylen::graphics3d::Renderer3D::Capture>& capture);
 

@@ -87,6 +87,42 @@ scene.push({
 
 The `clear` of the camera says how a view meets what lies under it. A view that clears to its `clearColor` covers its area, a view that clears only its depth draws its surfaces over what lies under it, and a view that clears nothing starts from what the view in the same place drew in the frame before.
 
+## Views into render targets
+
+A view into a render target draws while a capture of [`graphics.beginCapture`](../lua-api/graphics.md#graphicsbegincapturetarget-options) is open, and the target takes every attachment that the [render target guide](../graphics/rendering.md#render-targets) describes:
+
+- Colors. The view covers its viewport of the first color of the target, which a material of 3D or a sprite of 2D then shows through `target.texture`, such as a screen in a room, a mirror or a portrait.
+- Depth. A target with a `depthFormat` that is not memoryless keeps the depth of the views that draw into it: each view writes the depth of its opaque and masked surfaces there after its light, through the projection of its camera, the first view of the frame into the target clears it, and the nearest surface of the views that cover a pixel keeps its depth. With `depthTexture`, a material reads it as `target.depthTexture` through a texture of the sample type `depth`, such as fog that thickens with the distance or a soft edge where water meets the shore.
+- Samples. A target of several samples draws the image of each view into its samples, which resolve into its texture, so the edges of what the target shows stay smooth when a sprite scales it, and a depth that the target keeps resolves by its `depthResolve`.
+- High dynamic range. A view whose camera writes `linear` colors with the tone mapping `'none'` keeps its light above 1 in a target of floats, such as `rgba16Float`, so a material that reads the target takes the light as it is, such as the bright sky that a reflection shows on wet ground.
+
+```lua
+local graphics = require('haylen.graphics')
+local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
+
+local portrait = graphics.newRenderTarget(256, 256, {
+    colors = {'rgba16Float'},
+    filter = 'linear',
+    depthFormat = 'depth32Float',
+    depthTexture = true,
+    samples = 4,
+})
+local studio = graphics3d.newCamera({outputColorSpace = 'linear', toneMapping = 'none'})
+local frame = graphics3d.newMaterial({model = 'unlit', baseColorTexture = portrait.texture})
+
+function scene:render()
+    graphics.beginCapture(portrait)
+    graphics3d.render(world, studio)
+    graphics.endCapture()
+    graphics3d.render(world, camera)
+    graphics2d.beginScreen({order = 1})
+    graphics2d.draw(portrait.texture, 16, 16, {pivotX = 0, pivotY = 0, scaleX = 0.5, scaleY = 0.5})
+end
+```
+
+A view draws into an image of its own, and the capture takes it into the target once every view of the target drew, so a material that reads the target of its own view, such as a mirror that sees itself, shows what the target held in the frame before, and no pass samples the image it draws into. A material takes only the colors of a target, so a depth texture as the texture of a material raises `The base color texture of a material must hold colors, not the depth of a render target.`, and so does every other texture with its own name.
+
 ## What a view skips
 
 A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.
@@ -290,7 +326,7 @@ The `toneMapping` of a camera picks the curve:
 - `'reinhard'` compresses each channel of the light so that the `whitePoint` of the camera, 4 by default, reaches white, a soft and even curve that rolls bright colors toward white. It clips the light above the white point, so the white point is the brightest light that the view keeps.
 - `'cineon'` follows the curve of a film print, with deep shadows and soft highlights.
 - `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
-- `'none'` clips the light at 1 and keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it.
+- `'none'` keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it. It clips the light at 1, unless the view writes `linear` colors, which keep the light above 1 for a render target of floats.
 
 The clear color of a view lies behind its surfaces in the same light, so the curve takes it too, and a camera whose background must match the color of the app around it takes `'none'`. The canvases of 2D and the UI never go through a curve, so they keep their exact colors over and under the views.
 
@@ -330,7 +366,7 @@ A C++ plugin adds a shader the same way through `Renderer3D::addToneMapping`, so
 
 ## Output color space
 
-The `outputColorSpace` of a camera names the colors that its view writes into its destination. `'srgb'`, the default, writes the colors of sRGB, which the window of an app shows. `'displayP3'` writes the colors of Display P3, with its wider red and green and the same curve, for a render target that a screen of Display P3 shows or that the app saves as an image of that space, so the colors of textures of Display P3 that sRGB cannot show keep their saturation there. `'linear'` writes linear colors without the curve, for a render target of floats that later passes read as light. Each color of the view comes into the gamut of the output with its hue kept before the curve, toward the gray of the same luminance, so a color that the output cannot show loses only the saturation that it lacks.
+The `outputColorSpace` of a camera names the colors that its view writes into its destination. `'srgb'`, the default, writes the colors of sRGB, which the window of an app shows. `'displayP3'` writes the colors of Display P3, with its wider red and green and the same curve, for a render target that a screen of Display P3 shows or that the app saves as an image of that space, so the colors of textures of Display P3 that sRGB cannot show keep their saturation there. `'linear'` writes linear colors without the curve, for a render target of floats that later passes read as light, and with the tone mapping `'none'` it keeps the light above 1, so the target holds the high dynamic range of the view. Each color of the view comes into the gamut of the output with its hue kept before the curve, toward the gray of the same luminance, so a color that the output cannot show loses only the saturation that it lacks.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -475,6 +511,29 @@ async.spawn(function()
     end
 end)
 ```
+
+### Panoramas
+
+A panorama draws every direction around a camera into one image, such as a photo of virtual reality, a frame of a 360 degree video or the six faces of an environment map. The function `graphics3d.capturePanorama(world, camera, options)` draws it over the next frames through captures of views that each see a part of every direction, and joins their images on the task pool. Its `layout` is `'equirectangular'`, the default, an image twice as wide as it is high whose rows run from straight up to straight down and whose middle column looks where the camera looks, turning right toward its right edge, as the photos and videos of virtual reality take it, or `'cube'`, the six faces side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera, with the rows of each face from the top. Its `size` is the height of the image in pixels, 1024 by default.
+
+One eye draws the six faces of a cube from the position of the camera. A camera with `stereo` draws a panorama for each eye, the left eye in the upper half and the right eye in the lower half, or the other way around with `swapEyes`, as the stereo photos and videos of virtual reality lay them out: each eye draws 24 slices around the horizon from its side of the middle of each slice, half the `eyeSeparation` away, so the depth holds all the way around, and both eyes share the faces straight up and down, into which the slices blend between 55 and 65 degrees above and below the horizon, where the depth fades out.
+
+```lua
+local async = require('async')
+local graphics3d = require('haylen.graphics3d')
+
+async.spawn(function()
+    local photo = graphics3d.capturePanorama(world, camera, {size = 2048}):await()
+    print(photo.image.width .. ' by ' .. photo.image.height)
+    local eyes = graphics3d.newCamera({position = camera.position, stereo = {eyeSeparation = 0.064}})
+    local video = graphics3d.capturePanorama(world, eyes, {size = 1920}):await()
+    for _, change in ipairs(video.changes) do
+        print(change)
+    end
+end)
+```
+
+Each view of a panorama draws 32 pixels past its part, so the effects that read around a pixel find what lies there, and the answer lists what the panorama draws differently from the screen, such as the automatic exposure of a camera, which the panorama leaves out so every direction shows the same light. A camera with an oblique plane or a background image raises a sentence, since a panorama looks in every direction.
 
 ## Effects of the lens
 

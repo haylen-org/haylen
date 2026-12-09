@@ -192,6 +192,21 @@ TEST_F(Camera3DTest, CutsTheViewAtTheObliquePlane) {
     EXPECT_GT(above, 1.0F);
 }
 
+// A camera that looks through a screen takes its oblique plane in the axes of the screen, whatever its rotation holds.
+TEST_F(Camera3DTest, CutsTheViewOfAScreenAtTheObliquePlane) {
+    Camera3D camera;
+    camera.projection = Camera3D::Projection::Screen;
+    camera.screen = {.lowerLeft = {0.0F, -1.0F, 1.0F}, .lowerRight = {0.0F, -1.0F, -1.0F}, .upperLeft = {0.0F, 1.0F, 1.0F}};
+    camera.position = {5.0F, 0.0F, 0.0F};
+    camera.obliquePlane = math::Plane{{-1.0F, 0.0F, 0.0F}, -2.0F};
+
+    const float kept = depthOf(camera, {1.0F, 0.0F, 0.0F}, math::Mat4::DepthRange::ZeroToOne, true);
+    const float cut = depthOf(camera, {3.0F, 0.0F, 0.0F}, math::Mat4::DepthRange::ZeroToOne, true);
+    EXPECT_GE(kept, 0.0F);
+    EXPECT_LE(kept, 1.0F);
+    EXPECT_GT(cut, 1.0F);
+}
+
 // A jitter of one pixel moves every point by one pixel of the view, whatever its depth.
 TEST_F(Camera3DTest, MovesTheViewByTheJitterInPixels) {
     Camera3D camera = facingOrigin();

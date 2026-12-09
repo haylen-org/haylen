@@ -25,6 +25,7 @@
 #include "3d/graphics/Deformations3D.hpp"
 #include "3d/graphics/LightClusters3D.hpp"
 #include "3d/graphics/OcclusionVolume3D.hpp"
+#include "3d/graphics/PanoramaCapture3D.hpp"
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
@@ -224,6 +225,11 @@ struct Renderer3D::State {
         std::uint64_t tileFrame = 0;
         graphics::RenderTarget lockedExposure{};
         bool measuresWhole = false;
+
+        // For a view of a group camera: the camera of the group, whose sight culls, chooses the lights and plans the shadows for every view of the group, its projection, and the index of the view that leads the group, which the view that leads it leaves empty.
+        const Camera3D* group = nullptr;
+        math::Mat4 groupProjection{};
+        std::optional<std::size_t> leader{};
     };
 
     // A capture that waits or draws: what it draws, the size of its image, the resolution scale and the reach of its tiles, the tiles of the image in pixels, the core of each tile and the part with its guard band, the tile it draws, the step it takes, whether its camera adapts its exposure, its number, the number of the tile that draws and its frames so far, the target of the tile or of the view of the whole image, the exposure that the tiles read, the image it fills, what it changed, the callback that takes the image and its owner.
@@ -477,6 +483,13 @@ struct Renderer3D::State {
         graphics::RenderTarget lockedExposure;
         bool measuresWhole = false;
 
+        // The view that culls, chooses the lights and plans and draws the shadows of the views of its group camera, through the camera of the group and its projection, which the other views of the group take as they are, or the view itself without a group, and the render target of the capture whose depth the view writes its surfaces into.
+        std::size_t leader = 0;
+        bool grouped = false;
+        Camera3D group;
+        math::Mat4 groupProjection;
+        graphics::RenderTarget depthTarget;
+
         // The camera of the app whose anchors the view measures after its G-buffer in this frame, or null.
         const Camera3D* anchorCamera = nullptr;
     };
@@ -679,8 +692,11 @@ struct Renderer3D::State {
     static constexpr int kCasterMomentsBlock = 3;
     static constexpr int kTilesBlock = 0;
 
-    // The state of a pass that draws casters into a tile of the atlas or into the image of the moments of a tile: the view whose block the casters draw through with the matrix of the tile, so a surface shader that moves its vertices, or turns them to the camera, casts the shadow of what the view sees, the stream that holds the records of their runs, the instances of the world of the view, what the pass applied last, and for the moments of a variance filter the block of their light, which the casters then write as a color.
+    // The state of a pass that draws casters into a depth image, a tile of the atlas, the image of the moments of a tile or the depth of a render target: the format and the samples of its depth, the label of its pipelines, the view whose block the casters draw through with the matrix of the pass, so a surface shader that moves its vertices, or turns them to the camera, draws the depth of what the view sees, the stream that holds the records of their runs, the instances of the world of the view, what the pass applied last, and for the moments of a variance filter the block of their light, which the casters then write as a color.
     struct CasterPass {
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Depth32Float;
+        int samples = 1;
+        std::string_view label;
         const View* view = nullptr;
         const Stream* stream = nullptr;
         ViewBlock viewBlock;
@@ -697,6 +713,10 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kPrepassKey = 1ULL << 41U;
     static constexpr std::uint64_t kCasterKey = 1ULL << 50U;
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
+
+    // The places of the count of samples and of the depth format in the key of a caster pipeline, past its caster bits, so a caster draws into the atlas and into the depth of a render target through pipelines of their own.
+    static constexpr std::uint32_t kCasterSamplesShift = 24U;
+    static constexpr std::uint32_t kCasterFormatShift = 32U;
 
     // The formats of the images of weighted transparency: half floats for the sums of the light and the alpha that each surface adds, and bytes for the revealage, the product of 1 minus the alpha of every surface.
     static constexpr gpu::Device::PixelFormat kSumsFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -792,6 +812,15 @@ struct Renderer3D::State {
     void loadLtcTable();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
     [[nodiscard]] std::size_t addView(const std::shared_ptr<RenderWorld3D>& world, const Sight& sight, const math::Rect& destination, int samples, gpu::Device::PixelFormat format);
+    // Where a view of a camera lands in the destination: the area that its viewport covers, its size in whole pixels, and the format and the samples of its image.
+    struct Placement {
+        math::Rect area;
+        math::Vec2 size;
+        gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
+        int samples = 1;
+    };
+
+    [[nodiscard]] std::optional<Placement> placeView(const Camera3D& camera, const math::Rect& destination);
     [[nodiscard]] static Sight seeEye(const Camera3D& camera, Camera3D::Eye eye, const math::Rect& area, math::Vec2 size, const DepthConvention3D& depth);
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     [[nodiscard]] static ViewTile3D scaleTile(const ViewTile3D& tile, float scale) noexcept;
@@ -835,6 +864,9 @@ struct Renderer3D::State {
 
     [[nodiscard]] static OutputSpace getOutputSpace(graphics::Texture::ColorSpace space) noexcept;
     void cull(View& view) const;
+    void follow(View& view, const View& leader) const;
+    [[nodiscard]] static const Camera3D& getSightCamera(const View& view) noexcept;
+    [[nodiscard]] const Stream& getStream(const View& view) const noexcept;
     static void gatherOcclusion(View& view);
     static void keepLevels(View& view) noexcept;
     [[nodiscard]] static std::uint32_t chooseLevel(std::span<const MeshData3D::Lod> lods, float share, std::uint32_t current) noexcept;
@@ -843,6 +875,7 @@ struct Renderer3D::State {
     [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
     void chooseLights(View& view) const;
+    void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
@@ -905,7 +938,9 @@ struct Renderer3D::State {
     void drawExposurePass(const graphics::RenderTarget& target, std::string_view program, const gpu::Device::Bindings& bindings, std::span<const std::byte> block);
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
-    [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh);
+    [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label);
+    void drawTargetDepth(const View& view);
+    [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels);
 
@@ -979,6 +1014,10 @@ struct Renderer3D::State {
     std::vector<CaptureJob> captures;
     std::uint64_t captureNumber = 0;
     core::LifetimeSource reading;
+
+    // The render targets whose depth a view of the frame wrote, which the first view of the frame clears, and the view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
+    std::vector<graphics::RenderTarget> depthTargets;
+    std::size_t shadowsHeld = 0;
     AnchorProbes3D anchors;
 };
 
@@ -2069,9 +2108,10 @@ void Renderer3D::State::cull(View& view) const {
     chooseLights(view);
     const bool shadowed = view.shadows.hasTiles();
     const RenderWorld3D::Instances instances = view.world->getInstances();
-    const math::Frustum frustum = math::Frustum::fromMatrix(view.viewProjection, depth.depthRange);
-    const math::Vec3 eye = view.camera.position;
-    const math::Vec3 forward = view.camera.getForward();
+    const math::Frustum frustum = math::Frustum::fromMatrix(view.grouped ? view.planningViewProjection : view.viewProjection, depth.depthRange);
+    const Camera3D& sight = getSightCamera(view);
+    const math::Vec3 eye = sight.position;
+    const math::Vec3 forward = sight.getForward();
     view.draws.clear();
     view.instances = 0;
     view.culled = 0;
@@ -2080,9 +2120,10 @@ void Renderer3D::State::cull(View& view) const {
     view.lodDraws = 0;
     gatherOcclusion(view);
     const std::span<const std::uint8_t> lodLevels = std::as_const(*view.world).getLodLevels();
-    const bool perspective = view.projection.get(3, 3) == 0.0F;
+    const math::Mat4& projection = view.grouped ? view.groupProjection : view.projection;
+    const bool perspective = projection.get(3, 3) == 0.0F;
     // The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level.
-    const float scale = std::max(view.projection.get(0, 0), view.projection.get(1, 1));
+    const float scale = std::max(projection.get(0, 0), projection.get(1, 1));
     view.weightedDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
@@ -2090,7 +2131,7 @@ void Renderer3D::State::cull(View& view) const {
 
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
         const RenderWorld3D::Batch& batch = instances.batches[place];
-        if (instances.visible[place] == 0 || (instances.layers[place] & view.camera.layers) == 0 || (batch.batched && batch.transforms.empty())) {
+        if (instances.visible[place] == 0 || (instances.layers[place] & sight.layers) == 0 || (batch.batched && batch.transforms.empty())) {
             continue;
         }
 
@@ -2118,7 +2159,7 @@ void Renderer3D::State::cull(View& view) const {
         const Mesh3D& mesh = instances.meshes[place];
         const std::vector<Material3D>& materials = instances.materials[place];
         const float distance = math::Vec3::dot(bounds.center - eye, forward);
-        const float share = bounds.radius * scale / (perspective ? std::max(range, view.camera.nearPlane) : 1.0F);
+        const float share = bounds.radius * scale / (perspective ? std::max(range, sight.nearPlane) : 1.0F);
         const std::uint32_t level = chooseLevel(mesh.getLods(), share * instances.lodBiases[place], lodLevels[place]);
         view.lodDraws += level > 0 ? 1U : 0U;
         const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
@@ -2173,15 +2214,61 @@ void Renderer3D::State::sortDraws(std::vector<Draw>& draws) {
     // clang-format on
 }
 
+// A view of a group camera takes what the view that leads the group culled, chose and planned through the sight of the group: its draws in their order with the runs of its stream, its lights with their tiles of the shadow atlas, whose shadows the leader draws, and its counts. Its own camera gives the eye of its lights, its clusters and its contact shadows.
+void Renderer3D::State::follow(View& view, const View& leader) const {
+    planner.begin(view.shadows, view.camera);
+    view.draws = leader.draws;
+    view.instances = leader.instances;
+    view.culled = leader.culled;
+    view.distanceCulled = leader.distanceCulled;
+    view.occlusionCulled = leader.occlusionCulled;
+    view.lodDraws = leader.lodDraws;
+    view.transmissiveDraws = leader.transmissiveDraws;
+    view.softDraws = leader.softDraws;
+    view.shaded = leader.shaded;
+    view.stream.runPlaces.clear();
+    for (std::vector<Draw>& casters : view.casters) {
+        casters.clear();
+    }
+
+    view.weightedDraws = 0;
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    for (const Draw& draw : view.draws) {
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
+    }
+
+    view.lightCandidates = leader.lightCandidates;
+    view.lightsCut = leader.lightsCut;
+    view.wantsShadows = leader.wantsShadows;
+    const std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
+    writeLights(view, taken);
+    for (std::size_t index = 0; index < taken; ++index) {
+        view.lights.extras[index][2] = leader.lights.extras[index][2];
+    }
+
+    assignContactShadows(view, taken);
+}
+
+const Camera3D& Renderer3D::State::getSightCamera(const View& view) noexcept {
+    return view.grouped ? view.group : view.camera;
+}
+
+// The draws of a view of a group camera are those of the view leading it, so they draw the runs of its stream.
+const Renderer3D::State::Stream& Renderer3D::State::getStream(const View& view) const noexcept {
+    return views[view.leader].stream;
+}
+
 // Keeps the volumes of the occluders of the world that the camera sees through its layers and that cover the most of its sight, at most `kMaxViewOccluders`, so the cost of the test of each instance stays bounded however many occluders the world holds.
 void Renderer3D::State::gatherOcclusion(View& view) {
     view.occluderVolumes.clear();
+    const Camera3D& sight = getSightCamera(view);
     for (const RenderWorld3D::Occluder& occluder : view.world->getOccluders()) {
-        if ((occluder.layers & view.camera.layers) == 0) {
+        if ((occluder.layers & sight.layers) == 0) {
             continue;
         }
 
-        const std::optional<OcclusionVolume3D> volume = OcclusionVolume3D::fromOccluder(occluder, view.camera.position);
+        const std::optional<OcclusionVolume3D> volume = OcclusionVolume3D::fromOccluder(occluder, sight.position);
         if (!volume) {
             continue;
         }
@@ -2281,7 +2368,7 @@ bool Renderer3D::State::sharesDraw(const Draw& draw, const Draw& run, const Rend
 void Renderer3D::State::chooseLights(View& view) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
     const math::Frustum frustum = math::Frustum::fromMatrix(view.planningViewProjection, depth.depthRange);
-    const math::Vec3 eye = view.camera.position;
+    const math::Vec3 eye = getSightCamera(view).position;
     view.lightCandidates.clear();
 
     for (std::uint32_t place = 0; place < lights.size(); ++place) {
@@ -2315,7 +2402,15 @@ void Renderer3D::State::chooseLights(View& view) const {
     });
     // clang-format on
 
-    // The lights without a position come first, and the clusters of the view list those with one.
+    writeLights(view, taken);
+    planShadows(view, taken);
+    assignContactShadows(view, taken);
+}
+
+// The lights block of a view holds the lights it took from its eye: the lights without a position come first, and the clusters of the view list those with one.
+void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
+    const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
+    const math::Vec3 eye = view.camera.position;
     const auto globals = static_cast<std::size_t>(std::ranges::count_if(view.lightCandidates.begin(), view.lightCandidates.begin() + static_cast<std::ptrdiff_t>(taken), [](const LightCandidate& candidate) { return !candidate.positional; }));
     LightsBlock& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
@@ -2332,8 +2427,6 @@ void Renderer3D::State::chooseLights(View& view) const {
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
     block.screen = {occludes ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F};
     buildClusters(view, globals, taken);
-    planShadows(view, taken);
-    assignContactShadows(view, taken);
 }
 
 // A point of the world, with a w of 1, or a direction, with a w of 0, in the space of the camera.
@@ -2465,7 +2558,8 @@ void Renderer3D::State::prepareClusters(View& view) {
 // The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
 void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
     const std::span<const RenderWorld3D::LightOptions> lights = view.world->getLights();
-    planner.begin(view.shadows, view.camera);
+    const Camera3D& sight = getSightCamera(view);
+    planner.begin(view.shadows, sight);
     view.wantsShadows = false;
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
@@ -2484,13 +2578,13 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
         const auto height = static_cast<float>(view.tile.height);
         switch (light.type) {
         case RenderWorld3D::LightType::Directional:
-            first = planner.addSun(view.shadows, *view.world, view.camera, view.planningViewProjection, view.planningInverse, light);
+            first = planner.addSun(view.shadows, *view.world, sight, view.planningViewProjection, view.planningInverse, light);
             break;
         case RenderWorld3D::LightType::Spot:
-            first = planner.addSpot(view.shadows, place, index, light, view.planningViewProjection, view.camera.getUp(), height);
+            first = planner.addSpot(view.shadows, place, index, light, view.planningViewProjection, sight.getUp(), height);
             break;
         case RenderWorld3D::LightType::Point:
-            first = planner.addPoint(view.shadows, place, index, light, view.planningViewProjection, view.camera.getUp(), height);
+            first = planner.addPoint(view.shadows, place, index, light, view.planningViewProjection, sight.getUp(), height);
             break;
         case RenderWorld3D::LightType::Ambient:
         case RenderWorld3D::LightType::Hemisphere:
@@ -2521,14 +2615,20 @@ void Renderer3D::State::cacheShadows() {
     });
     // clang-format on
 
+    // A light whose tiles found no room lights without shadows in the view that planned it and in the views of its group, which took its lights.
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < viewCount; ++index) {
         View& view = views[index];
         for (const ShadowPlanner3D::Request& request : view.shadows.requests) {
             if (request.entry) {
                 ShadowPlanner3D::setSlot(view.shadows.block, request.slot, entries[shadowCache.getPlaced(*request.entry)].slot);
-            } else {
-                view.lights.extras[request.index][2] = 0.0F;
+                continue;
+            }
+
+            for (std::size_t other = 0; other < viewCount; ++other) {
+                if (views[other].leader == index) {
+                    views[other].lights.extras[request.index][2] = 0.0F;
+                }
             }
         }
     }
@@ -2866,17 +2966,19 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
     return moves;
 }
 
-// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas while the cache holds no tile, and a cascade of moments draws through `drawMoments`.
+// The tiles of spot and point lights draw before the first view reads the atlas, and each view then draws the cascades of its sun: a cascade of depths clears to the farthest depth and takes its casters in a pass that keeps the other tiles, or clears the whole atlas when the cache holds no tile, and a cascade of moments draws its moments and blurs them into its tile of the atlas of the moments. The views of a group camera read the cascades that the view leading them drew, while the atlas still holds them.
 void Renderer3D::State::drawShadows(View& view) {
     drawLocalShadows();
-    const ShadowPlanner3D::Plan& plan = view.shadows;
-    if (plan.cascadeCount == 0) {
+    const View& leader = views[view.leader];
+    const ShadowPlanner3D::Plan& plan = leader.shadows;
+    if (plan.cascadeCount == 0 || shadowsHeld == view.leader + 1) {
         return;
     }
 
+    shadowsHeld = view.leader + 1;
     if (isMoments(plan.cascades[0].filter)) {
         for (std::size_t cascade = 0; cascade < plan.cascadeCount; ++cascade) {
-            drawMoments(plan.cascades[cascade], view.casters[cascade], view, view.stream);
+            drawMoments(plan.cascades[cascade], leader.casters[cascade], leader, leader.stream);
             ++stats.shadowTiles;
         }
 
@@ -2892,11 +2994,62 @@ void Renderer3D::State::drawShadows(View& view) {
             clearTile(plan.cascades[cascade].pixels);
         }
 
-        drawCasters(plan.cascades[cascade], view.casters[cascade], view, view.stream, false);
+        drawCasters(plan.cascades[cascade], leader.casters[cascade], leader, leader.stream, false);
         ++stats.shadowTiles;
     }
 
     composer.endPass();
+}
+
+// A view whose destination is a render target with a depth attachment that outlives its passes writes the depth of its opaque and masked surfaces there, in its area and its scissor, through the caster variants of their surface shaders with the projection of its camera without the jitter of its antialiasing, so later passes and draws read the depth of what the target shows. The first view of the frame that writes into the target clears its depth, the nearest surface of the views that cover a pixel keeps its depth there, and a target with several samples resolves its depth into its depth texture after each view.
+void Renderer3D::State::drawTargetDepth(const View& view) {
+    if (!view.depthTarget.isValid()) {
+        return;
+    }
+
+    const graphics::RenderTarget& target = view.depthTarget;
+    const graphics::RenderTarget::Options& options = target.getOptions();
+    const bool first = std::ranges::find(depthTargets, target) == depthTargets.end();
+    if (first) {
+        depthTargets.push_back(target);
+    }
+
+    gpu::Device::DepthStencilAttachment attachment{.image = target.getDepthAttachment(), .depthLoad = first ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .clearDepth = depth.reversedDepth ? 0.0F : 1.0F};
+    if (options.samples > 1 && options.depthTexture) {
+        attachment.resolve = target.getDepthTexture().getResource()->getImage();
+        attachment.resolveMode = options.depthResolve;
+    }
+
+    composer.beginPass({.depthStencil = attachment, .label = "haylen-depth3d-pass"});
+    ++stats.passes;
+    const math::Rect clip = view.scissor.intersection({0.0F, 0.0F, target.getSize().x, target.getSize().y});
+    if (clip.isEmpty()) {
+        composer.endPass();
+        return;
+    }
+
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyViewport(view.area);
+    gpu.applyScissor(clip);
+    CasterPass pass{.format = *options.depthFormat, .samples = options.samples, .label = "haylen-depth3d", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
+    pass.viewBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
+    for (const Draw& draw : view.draws) {
+        const Material3D& material = getMaterial(pass.instances.materials[draw.place], pass.instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        if (getDrawQueue(material) > Queue::Mask) {
+            break;
+        }
+
+        if (writesDepth(material.getOptions())) {
+            drawCaster(pass, draw);
+        }
+    }
+
+    composer.endPass();
+}
+
+// A target keeps its depth from one pass to the next where it has a depth attachment and is not memoryless.
+bool Renderer3D::State::keepsDepth(const graphics::RenderTarget& target) noexcept {
+    return target.getOptions().depthFormat.has_value() && !target.getOptions().memoryless;
 }
 
 // The tiles of the cache that changed since they last drew draw once in a frame, before the first view reads the atlas, through the first view of their world, with the runs of their casters in the stream of the shadows of the world: the tiles of depths in one pass that keeps the others, and the tiles of moments one by one.
@@ -2958,7 +3111,7 @@ void Renderer3D::State::drawCasters(const ShadowPlanner3D::Tile& tile, std::span
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
 
-    CasterPass pass{.view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances()};
+    CasterPass pass{.format = *shadowFormat, .samples = 1, .label = "haylen-shadow3d", .view = &view, .stream = &stream, .viewBlock = view.block, .instances = view.world->getInstances()};
     pass.viewBlock.viewProjection = tile.viewProjection.values;
     if (moments) {
         const float exponential = tile.filter == RenderWorld3D::ShadowFilter::Evsm ? 1.0F : 0.0F;
@@ -2982,7 +3135,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
         return;
     }
 
-    const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits, mesh);
+    const gpu::Device::Pipeline pipeline = getCasterPipeline(getSurfaceShader(material), bits, mesh, pass.format, pass.samples, pass.label);
     if (pipeline != pass.applied.pipeline) {
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&pass.viewBlock, 1)));
@@ -3164,7 +3317,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], view.stream, draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     if (material.hasShader()) {
         bindMaterialTextures(bindings, material);
@@ -3547,7 +3700,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], view.stream, draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     const Material3D::Options& options = material.getOptions();
     if (material.hasShader()) {
@@ -3658,7 +3811,8 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         return;
     }
 
-    const bool shadowed = view.shadows.hasTiles();
+    const View& leader = views[view.leader];
+    const bool shadowed = leader.shadows.hasTiles();
     const bool screen = view.outputs.reflections || view.outputs.indirect || view.outputs.occlusion != gpu::Device::ColorMask::None;
     const bool transmits = view.transmits && isTransmissive(material.getOptions());
     std::uint32_t bits = getPipelineBits(mesh, material, shadowed, transmits) | (view.logarithmicDepth ? kLogDepthBit : 0U);
@@ -3671,7 +3825,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     if ((bits & kShadowBit) != 0) {
-        bits |= (view.shadows.pcss ? kPcssBit : 0U) | (view.shadows.moments ? kMomentsBit : 0U);
+        bits |= (leader.shadows.pcss ? kPcssBit : 0U) | (leader.shadows.moments ? kMomentsBit : 0U);
     }
 
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
@@ -3689,7 +3843,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     gpu::Device::Bindings bindings;
-    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], view.stream, draw, instances);
+    const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     if ((bits & kLitBit) != 0) {
@@ -3716,9 +3870,9 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         }
     }
 
-    // The percentage-closer soft shadows read the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the linear sampler of the table of rectangle lights.
+    // A view of a group camera reads the shadows block of the view that leads the group. The percentage-closer soft shadows read the depths of the atlas one by one through the sampler of single texels, and the variance filters blend the moments through the linear sampler of the table of rectangle lights.
     if ((bits & kShadowBit) != 0) {
-        bindings.uniformBuffers[kShadowsBlock] = {.buffer = view.shadowsBuffer.getGpuBuffer()};
+        bindings.uniformBuffers[kShadowsBlock] = {.buffer = leader.shadowsBuffer.getGpuBuffer()};
         bindings.textures[kShadowSlot] = shadowAtlas.isValid() ? shadowAtlas.get() : shadowStandIn.get();
         bindings.samplers[kShadowSlot] = shadowSampler.get();
     }
@@ -3882,9 +4036,9 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
     return keepPipeline(shader, key, program, std::move(made));
 }
 
-// The pipelines of the casters live with the surface shader, one for each set of caster bits, and draw depth into the format of the atlas, with the half floats of the moments for a caster of a variance filter.
-gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh) {
-    const std::uint64_t key = kCasterKey | bits;
+// The pipelines of the casters live with the surface shader, one for each set of caster bits, format and count of samples, and draw depth, into the atlas of the shadows or the depth of a render target, with the half floats of the moments for a caster of a variance filter.
+gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label) {
+    const std::uint64_t key = kCasterKey | bits | (static_cast<std::uint64_t>(samples) << kCasterSamplesShift) | (static_cast<std::uint64_t>(format) << kCasterFormatShift);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -3894,7 +4048,7 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     const bool doubleSided = (bits & ShadowPlanner3D::kDoubleSidedBit) != 0;
     const bool moments = (bits & ShadowPlanner3D::kMomentsBit) != 0;
-    const gpu::Device::DepthStencil depthStencil{.format = *shadowFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
+    const gpu::Device::DepthStencil depthStencil{.format = format, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
     const gpu::Device::ColorTarget color{.format = kMomentsFormat};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
         .program = program.program.get(),
@@ -3905,7 +4059,8 @@ gpu::Device::Pipeline Renderer3D::State::getCasterPipeline(const graphics::Shade
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
-        .label = "haylen-shadow3d",
+        .sampleCount = samples,
+        .label = label,
     }));
     return keepPipeline(shader, key, program, std::move(made));
 }
@@ -4011,6 +4166,16 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.tileFrame = sight.tileFrame;
     view.lockedExposure = sight.lockedExposure;
     view.measuresWhole = sight.measuresWhole;
+    view.grouped = sight.group != nullptr;
+    view.leader = sight.leader.value_or(viewCount);
+    if (sight.group != nullptr) {
+        view.group = *sight.group;
+        view.groupProjection = sight.groupProjection;
+    }
+
+    const std::size_t into = composer.getCurrentDestination();
+    const bool writesTargetDepth = into != 0 && keepsDepth(composer.getCaptureTarget(into));
+    view.depthTarget = writesTargetDepth ? composer.getCaptureTarget(into) : graphics::RenderTarget{};
     view.tile = sight.capture != 0 ? scaleTile(sight.tile, camera.resolutionScale) : ViewTile3D{.width = width, .height = height};
 
     view.drawnFrame = frame;
@@ -4045,6 +4210,11 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     view.inverseViewProjection = view.viewProjection.getInverse();
     view.planningViewProjection = sight.wholeProjection ? *sight.wholeProjection * sight.viewMatrix : view.viewProjection;
     view.planningInverse = sight.wholeProjection ? view.planningViewProjection.getInverse() : view.inverseViewProjection;
+    if (sight.group != nullptr) {
+        view.planningViewProjection = sight.groupProjection * sight.group->getViewMatrix();
+        view.planningInverse = view.planningViewProjection.getInverse();
+    }
+
     // An orthographic projection spreads its depth evenly along the distance already, so its views keep the depth of clip space.
     view.logarithmicDepth = camera.logarithmicDepth && camera.projection != Camera3D::Projection::Orthographic;
     view.prepassed = camera.depthPrepass && (!view.logarithmicDepth || device.getGpu().getCapabilities().colorlessFragmentDepth);
@@ -4090,6 +4260,34 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
 // A side of a view in pixels at a resolution scale, at least one pixel.
 int Renderer3D::State::scaleSide(int side, float scale) noexcept {
     return std::max(1, static_cast<int>(std::lround(static_cast<float>(side) * scale)));
+}
+
+// A view covers the viewport of its camera in the destination, in whole pixels that the resolution scale may not take past the largest image of the device, and a view whose viewport and scissor lie wholly outside the destination shows nothing, so it draws nothing. Each edge of the viewport rounds to the nearest pixel, so the image of the view lands on the pixels it covers without a resample, and views that share an edge meet without a gap or an overlap on every graphics API.
+std::optional<Renderer3D::State::Placement> Renderer3D::State::placeView(const Camera3D& camera, const math::Rect& destination) {
+    const math::Rect part = camera.getViewArea(destination);
+    const float left = std::round(part.x);
+    const float top = std::round(part.y);
+    const math::Rect area{left, top, std::max(1.0F, std::round(part.getRight()) - left), std::max(1.0F, std::round(part.getBottom()) - top)};
+    if (camera.scissor) {
+        Camera3D::checkPart(*camera.scissor);
+    }
+
+    const auto [format, samples] = checkCamera(camera);
+    const math::Vec2 size{area.width, area.height};
+    Camera3D::checkResolutionScale(camera.resolutionScale);
+    const int largest = device.getGpu().getCapabilities().maxImageSize;
+    const int scaledWidth = scaleSide(static_cast<int>(size.x), camera.resolutionScale);
+    const int scaledHeight = scaleSide(static_cast<int>(size.y), camera.resolutionScale);
+    if (scaledWidth > largest || scaledHeight > largest) {
+        throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the resolution scale of the camera.", size.x, size.y, camera.resolutionScale, scaledWidth, scaledHeight, largest));
+    }
+
+    const math::Rect shown = camera.scissor ? placePart(*camera.scissor, destination).intersection(area) : area;
+    if (shown.intersection(destination).isEmpty()) {
+        return std::nullopt;
+    }
+
+    return Placement{.area = area, .size = size, .format = format, .samples = samples};
 }
 
 // An eye of a stereo camera sees through the camera moved to the eye, which ranks its lights and plans its shadows from there, with the projection of the eye for the whole area, so an eye that covers half the area squeezes the view into its half as a display of stereo halves takes it.
@@ -4579,6 +4777,10 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
     current.captures.push_back(std::move(job));
 }
 
+void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PanoramaOptions& options, CaptureCallback done, core::Lifetime owner) {
+    PanoramaCapture3D::start(*this, state->jobs, std::move(world), camera, options, std::move(done), std::move(owner));
+}
+
 // A capture whose owner ended leaves without a word, and a capture that cannot draw its step, such as one whose camera names an effect that left since, ends with the sentence that says why.
 void Renderer3D::drawCaptures() {
     State& current = *state;
@@ -4631,27 +4833,12 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     }
 
     const math::Rect destination = current.getDestination(current.composer.getCurrentDestination());
-    const math::Rect area = camera.getViewArea(destination);
-    if (camera.scissor) {
-        Camera3D::checkPart(*camera.scissor);
-    }
-
-    const auto [format, samples] = current.checkCamera(camera);
-    const math::Vec2 size{std::max(1.0F, std::round(area.width)), std::max(1.0F, std::round(area.height))};
-    Camera3D::checkResolutionScale(camera.resolutionScale);
-    const int largest = current.device.getGpu().getCapabilities().maxImageSize;
-    const int scaledWidth = State::scaleSide(static_cast<int>(size.x), camera.resolutionScale);
-    const int scaledHeight = State::scaleSide(static_cast<int>(size.y), camera.resolutionScale);
-    if (scaledWidth > largest || scaledHeight > largest) {
-        throw std::invalid_argument(std::format("A 3D view of {} by {} pixels at the resolution scale {} draws {} by {} pixels, more than this device holds in an image, {} pixels on a side. Lower the resolution scale of the camera.", size.x, size.y, camera.resolutionScale, scaledWidth, scaledHeight, largest));
-    }
-
-    // A view whose viewport and scissor lie wholly outside the destination shows nothing, so it draws nothing.
-    const math::Rect shown = camera.scissor ? State::placePart(*camera.scissor, destination).intersection(area) : area;
-    if (shown.intersection(destination).isEmpty()) {
+    const std::optional<State::Placement> placed = current.placeView(camera, destination);
+    if (!placed) {
         return;
     }
 
+    const auto [area, size, format, samples] = *placed;
     if (!camera.stereo) {
         const math::Mat4 projection = camera.getProjectionMatrix(size, current.depth.depthRange, current.depth.reversedDepth);
         const State::Sight sight{.camera = &camera, .position = camera.position, .width = static_cast<int>(size.x), .height = static_cast<int>(size.y), .viewMatrix = camera.getViewMatrix(), .projection = projection, .area = area};
@@ -4666,16 +4853,16 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     State::Sight second = State::seeEye(camera, secondEye, area, size, current.depth);
     switch (stereo.layout) {
     case Camera3D::StereoLayout::SideBySide:
-        first.area.width = area.width * 0.5F;
-        second.area = {area.x + first.area.width, area.y, first.area.width, area.height};
-        first.width = std::max(1, static_cast<int>(std::lround(first.area.width)));
-        second.width = first.width;
+        first.area.width = std::round(area.width * 0.5F);
+        second.area = {first.area.getRight(), area.y, std::max(1.0F, area.width - first.area.width), area.height};
+        first.width = static_cast<int>(first.area.width);
+        second.width = static_cast<int>(second.area.width);
         break;
     case Camera3D::StereoLayout::TopAndBottom:
-        first.area.height = area.height * 0.5F;
-        second.area = {area.x, area.y + first.area.height, area.width, first.area.height};
-        first.height = std::max(1, static_cast<int>(std::lround(first.area.height)));
-        second.height = first.height;
+        first.area.height = std::round(area.height * 0.5F);
+        second.area = {area.x, first.area.getBottom(), area.width, std::max(1.0F, area.height - first.area.height)};
+        first.height = static_cast<int>(first.area.height);
+        second.height = static_cast<int>(second.area.height);
         break;
     case Camera3D::StereoLayout::Anaglyph:
         first.channels = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(gpu::Device::ColorMask::Red) | static_cast<std::uint8_t>(gpu::Device::ColorMask::Alpha));
@@ -4695,6 +4882,63 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
 
 void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera) {
     render(std::move(world), camera, ViewOptions{});
+}
+
+// Every subcamera is checked before the first one draws, so a group that cannot draw adds no view, and the first subcamera that shows in the destination leads the others.
+void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
+    State& current = *state;
+    if (!current.drawing) {
+        throw std::logic_error("A 3D view draws only while the frame draws, such as in the render hook of a scene.");
+    }
+
+    if (!world) {
+        throw std::invalid_argument("A 3D view needs a render world to draw.");
+    }
+
+    if (subcameras.empty() || subcameras.size() > kMaxSubcameras) {
+        throw std::invalid_argument(std::format("A group camera draws from 1 to {} subcameras.", kMaxSubcameras));
+    }
+
+    if (group.stereo) {
+        throw std::invalid_argument("A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.");
+    }
+
+    const math::Rect destination = current.getDestination(current.composer.getCurrentDestination());
+    const math::Rect groupArea = group.getViewArea(destination);
+    const math::Vec2 groupSize{std::max(1.0F, std::round(groupArea.width)), std::max(1.0F, std::round(groupArea.height))};
+    const math::Mat4 groupProjection = group.getProjectionMatrix(groupSize, current.depth.depthRange, current.depth.reversedDepth);
+    std::array<std::optional<State::Placement>, kMaxSubcameras> placements{};
+    for (std::size_t index = 0; index < subcameras.size(); ++index) {
+        const Camera3D* subcamera = subcameras[index];
+        if (subcamera == nullptr) {
+            throw std::invalid_argument("Every subcamera of a group camera must be a camera.");
+        }
+
+        if (subcamera->stereo) {
+            throw std::invalid_argument("A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.");
+        }
+
+        placements[index] = current.placeView(*subcamera, destination);
+    }
+
+    std::optional<std::size_t> leader;
+    for (std::size_t index = 0; index < subcameras.size(); ++index) {
+        if (!placements[index]) {
+            continue;
+        }
+
+        const Camera3D& subcamera = *subcameras[index];
+        const State::Placement& placed = *placements[index];
+        const math::Mat4 projection = subcamera.getProjectionMatrix(placed.size, current.depth.depthRange, current.depth.reversedDepth);
+        const State::Sight sight{.camera = &subcamera, .position = subcamera.position, .width = static_cast<int>(placed.size.x), .height = static_cast<int>(placed.size.y), .viewMatrix = subcamera.getViewMatrix(), .projection = projection, .area = placed.area, .group = &group, .groupProjection = groupProjection, .leader = leader};
+        const std::size_t view = current.addView(world, sight, destination, placed.samples, placed.format);
+        current.composer.addEntry(*this, view, options.order);
+        leader = leader.value_or(view);
+    }
+}
+
+void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras) {
+    renderGroup(std::move(world), group, subcameras, ViewOptions{});
 }
 
 core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEffect3D> effect, core::Lifetime owner) {
@@ -4815,14 +5059,37 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // clang-format off
     current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
         for (std::size_t index = begin; index < end; ++index) {
-            current.cull(current.views[index]);
+            if (current.views[index].leader == index) {
+                current.cull(current.views[index]);
+            }
         }
     });
     // clang-format on
 
-    // Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views.
+    // The views of group cameras take what the views leading them culled, once those culled.
+    bool follows = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        current.keepLevels(current.views[index]);
+        follows = follows || current.views[index].leader != index;
+    }
+
+    if (follows) {
+        // clang-format off
+        current.jobs.parallelFor(0, current.viewCount, 1, [&current](std::size_t begin, std::size_t end) {
+            for (std::size_t index = begin; index < end; ++index) {
+                State::View& view = current.views[index];
+                if (view.leader != index) {
+                    current.follow(view, current.views[view.leader]);
+                }
+            }
+        });
+        // clang-format on
+    }
+
+    // Views cull in parallel and each reads the levels of detail of the frame before, so the levels they chose reach their worlds only once every view culled, in the order of the views, and the views of a group camera keep the levels of the view leading them.
+    for (std::size_t index = 0; index < current.viewCount; ++index) {
+        if (current.views[index].leader == index) {
+            current.keepLevels(current.views[index]);
+        }
     }
 
     // The tiles of spot and point lights collect their casters at the levels that the views chose, once every view planned its lights.
@@ -4932,6 +5199,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
 
     state->runPostEffects(view);
     state->rescale(view);
+    state->drawTargetDepth(view);
 }
 
 void Renderer3D::setFrameSeconds(float seconds) noexcept {
@@ -5005,9 +5273,12 @@ void Renderer3D::endFrame() noexcept {
         current.views[index].postEffects.clear();
         current.views[index].postNames.clear();
         current.views[index].lockedExposure = {};
+        current.views[index].depthTarget = {};
     }
 
     current.viewCount = 0;
+    current.depthTargets.clear();
+    current.shadowsHeld = 0;
     for (State::WorldBuffer& buffer : current.buffers) {
         buffer.drawn = false;
     }

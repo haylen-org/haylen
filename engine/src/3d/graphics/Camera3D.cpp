@@ -331,7 +331,7 @@ math::Mat4 Camera3D::getProjectionMatrix(math::Vec2 size, math::Mat4::DepthRange
 
     // The plane reaches the projection in the space of the camera, where the camera sits at the origin and looks along negative z.
     if (obliquePlane) {
-        const math::Vec3 normal = rotation.getInverse().rotate(obliquePlane->normal);
+        const math::Vec3 normal = getOrientation().getInverse().rotate(obliquePlane->normal);
         const math::Plane local{normal, obliquePlane->distance - math::Vec3::dot(obliquePlane->normal, position)};
         result = result.getObliqueNearPlane(local, depthRange, reversedDepth);
     }

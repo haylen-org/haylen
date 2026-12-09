@@ -1,10 +1,16 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
@@ -16,6 +22,7 @@
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/FrameSource.hpp"
@@ -80,9 +87,16 @@ class Renderer3D final : public graphics::FrameSource {
     Renderer3D(const Renderer3D&) = delete;
     Renderer3D& operator=(const Renderer3D&) = delete;
 
-    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. A viewport that reaches past the destination keeps its projection and draws only the part inside the destination, and a view that lies wholly outside it draws nothing. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw, whose samples the device does not draw with the formats of the views, that names an effect that no connected effect holds, an antialiasing that no connected antialiasing holds, an effect of the lens that no connected one holds or a tone mapping that no connected tone mapping holds or whose connection is blocked, and for a camera with effects on a device that samples no depth image of the format of the views.
+    // Draws the world through the camera into a view of the destination that the frame sends its entries to, the screen or the capture that is open, covering the viewport of the camera, or into a view for each eye of a stereo camera, laid out on the viewport by the layout of its stereo. A viewport that reaches past the destination keeps its projection and draws only the part inside the destination, and a view that lies wholly outside it draws nothing. A view into a render target that keeps a depth attachment writes the depth of its opaque and masked surfaces there too, through the projection of its camera, which the first view of the frame into the target clears and where the nearest surface of the views that cover a pixel stays. Throws `std::logic_error` outside the drawing of a frame, and `std::invalid_argument` without a world, for a camera whose fields cannot draw, whose samples the device does not draw with the formats of the views, that names an effect that no connected effect holds, an antialiasing that no connected antialiasing holds, an effect of the lens that no connected one holds or a tone mapping that no connected tone mapping holds or whose connection is blocked, and for a camera with effects on a device that samples no depth image of the format of the views.
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const ViewOptions& options);
     void render(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera);
+
+    // The most subcameras that one group camera draws.
+    static constexpr std::size_t kMaxSubcameras = 16;
+
+    // Draws the world through each subcamera into a view of the destination that covers the viewport of that subcamera, as `render` does, while the views share one preparation of the world through the group camera: the views cull the instances that the group camera cannot see, take the levels of detail, the occluders and the layers that it sees, take the lights that reach its sight, ranked from its position, and read the shadows planned for it, which draw once for every view, and draw their surfaces in the order of their distance from it. Each subcamera keeps its own position, projection, viewport, settings of its image, effects and tone mapping, and lights its surfaces from its own eye. The group camera spans what every subcamera sees, such as a camera between the eyes of a headset with a field of view that holds both, or a camera that holds the panes of a wall of screens. Throws as `render` does, and `std::invalid_argument` for no subcamera or more than `kMaxSubcameras`, a missing subcamera, or a group camera or a subcamera with stereo.
+    void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options);
+    void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras);
 
     // The size in pixels of the image that a capture draws, from 1 to `graphics::Image::kMaxSide` on a side, and the most pixels on a side of each tile that draws a part of it, a multiple of `kTileAlignment`, or 0 for the largest tile that the device draws up to `kTileSize`.
     struct CaptureOptions {
@@ -109,6 +123,25 @@ class Renderer3D final : public graphics::FrameSource {
 
     // Draws the world through the camera into an image of the size of the options over the next frames, in tiles that each draw a part of the image with a guard band of `kGuardBand` pixels around it, so the image may be larger than the largest image the device holds, and hands the image to `done` on the frame thread, or nothing with the sentence that says why. Each tile draws frames until its effects and its antialiasing hold still, at most `kMaxTileFrames`, the automatic exposure of the camera measures the whole view once and holds in every tile, the noise and the jitter of every tile follow its place in the whole image, and an effect that reads farther than the guard band reads as far as the band in every tile, which `Capture::changes` states, so the tiles meet without a seam. A capture draws the whole view of the camera, without its viewport and its scissor, the world and the camera as they are when the call is made, and one capture after another. Throws `std::invalid_argument` without a world, for a stereo camera, a size or a tile size outside its range, and for every camera that `render` refuses.
     void capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner = {});
+
+    // The layout of the image of a panorama: the six faces of a cube side by side in the order positive x, negative x, positive y, negative y, positive z and negative z of the axes of the camera, with the rows of each face from the top, as graphics APIs lay out cube textures, or an equirectangular image twice as wide as it is high, whose rows run from straight up to straight down and whose middle column looks where the camera looks, turning right toward its right edge, as the photos and videos of virtual reality take it.
+    enum class PanoramaLayout : std::uint8_t {
+        Cube,
+        Equirectangular,
+    };
+
+    // The layout of a panorama and the size in pixels of a side of each face of a cube, or of the height of an equirectangular image.
+    struct PanoramaOptions {
+        PanoramaLayout layout = PanoramaLayout::Equirectangular;
+        int size = 1024;
+    };
+
+    // Draws the world in every direction around the camera into a panorama over the next frames, through captures of views that each see a part of it, and hands the image to `done` on the frame thread, or nothing with the sentence that says why. A camera with stereo draws a panorama for each eye apart by its eye separation, the eye on the left of each direction and the eye on the right, as stereo panoramas do, which stack with the left eye on top unless the stereo swaps its eyes. The views toward straight up and straight down stand between the eyes, so the depth of a stereo panorama fades out above and below 55 degrees. Every view keeps the exposure of the camera without its automatic exposure, so every direction shows the same light, and draws `kPanoramaMargin` pixels past its part, where an effect of the screen that reads farther may show a seam, which `Capture::changes` states. The panorama turns with the camera and ignores its projection, its viewport and its scissor. Throws `std::invalid_argument` without a world, for a size whose image would be larger than `graphics::Image::kMaxSide` on a side or below 1, a camera with an oblique plane or a background image, and for every camera that `capture` refuses.
+    void capturePanorama(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PanoramaOptions& options, CaptureCallback done, core::Lifetime owner = {});
+
+    // The pixels that each view of a panorama draws past its part, and the count of the slices of each eye of a stereo panorama around the horizon.
+    static constexpr int kPanoramaMargin = 32;
+    static constexpr int kPanoramaSlices = 24;
 
     // Draws the next frame of the capture that runs, which the 3D plugin calls once in every frame after the app drew, and whether a capture waits or runs, which keeps an app that redraws on change drawing.
     void drawCaptures();
@@ -168,3 +201,21 @@ class Renderer3D final : public graphics::FrameSource {
 };
 
 } // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::Renderer3D::PanoramaLayout> {
+    using Value = haylen::graphics3d::Renderer3D::PanoramaLayout;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 2> kNames{{{"cube", Value::Cube}, {"equirectangular", Value::Equirectangular}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

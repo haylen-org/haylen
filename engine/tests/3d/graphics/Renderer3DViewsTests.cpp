@@ -1,0 +1,331 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <chrono>
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/PlanarCamera3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/math/Plane.hpp"
+#include "haylen/math/Quat.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
+#include "support/AllocationTracker.hpp"
+#include "support/DrawingScene.hpp"
+#include "support/EngineFixture.hpp"
+
+namespace haylen::graphics3d {
+
+// Draws the views of a frame on the null device: group cameras that share one preparation of the world, render targets that keep the depth of their views, mirrors whose material reads their own target, and panoramas.
+class Renderer3DViewsTest : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        MeshData3D data;
+        data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
+        data.indices = {0, 1, 2};
+        mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+        group.position = {0.0F, 0.0F, 10.0F};
+        left = group;
+        left.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
+        right = group;
+        right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
+        right.position = {0.5F, 0.0F, 10.0F};
+    }
+
+    [[nodiscard]] Renderer3D& getRenderer() {
+        return fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+    }
+
+    [[nodiscard]] gpu::NullDevice& getGpu() {
+        return fixture.host().getGpu();
+    }
+
+    MeshInstance3D addAt(math::Vec3 position, const Material3D& material) {
+        return world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose(position, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    }
+
+    // Draws the scene in every frame from now on.
+    void drawEachFrame(std::function<void(core::Engine&)> draw) {
+        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+    }
+
+    [[nodiscard]] int countDrawingPasses() {
+        int count = 0;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            count += pass.draws > 0 ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    // Returns the sentence of the refusal of the call, or an empty one when it draws.
+    [[nodiscard]] static std::string refusal(const std::function<void()>& call) {
+        try {
+            call();
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+
+        return "";
+    }
+
+    // Draws a panorama of the world from the camera and returns it, failing the test when it does not arrive.
+    [[nodiscard]] std::optional<Renderer3D::Capture> drawPanorama(const Camera3D& from, const Renderer3D::PanoramaOptions& options) {
+        std::optional<Renderer3D::Capture> captured;
+        std::string failure;
+        const core::LifetimeSource owner;
+        // clang-format off
+        getRenderer().capturePanorama(world, from, options, [&captured, &failure](std::optional<Renderer3D::Capture> capture, const std::string& error) {
+            captured = std::move(capture);
+            failure = error;
+        }, owner.getLifetime());
+        // clang-format on
+        EXPECT_TRUE(fixture.frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }, std::chrono::seconds(60)));
+        EXPECT_TRUE(failure.empty()) << failure;
+        return captured;
+    }
+
+    test::EngineFixture fixture;
+    Mesh3D mesh;
+    Camera3D group;
+    Camera3D left;
+    Camera3D right;
+    std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+};
+
+// The subcameras of a group camera draw a view each, while the group sees the world once for all of them, so the shadows of its lights draw once and every view draws what the group sees.
+TEST_F(Renderer3DViewsTest, DrawsTheSubcamerasOfAGroupWithOnePreparationOfTheWorld) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    // clang-format off
+    drawEachFrame([this](core::Engine&) {
+        getRenderer().render(world, left);
+        getRenderer().render(world, right);
+    });
+    // clang-format on
+    fixture.frames(2);
+    const std::size_t separatePasses = getGpu().getLastFrame().passes.size();
+    const Renderer3D::Stats separate = getRenderer().getStats();
+    EXPECT_EQ(separate.views, 2U);
+
+    const std::array<const Camera3D*, 2> subcameras{&left, &right};
+    // clang-format off
+    drawEachFrame([this, &subcameras](core::Engine&) {
+        getRenderer().renderGroup(world, group, subcameras);
+    });
+    // clang-format on
+    fixture.frames(2);
+    const Renderer3D::Stats grouped = getRenderer().getStats();
+    EXPECT_EQ(grouped.views, 2U);
+    EXPECT_EQ(grouped.instances, separate.instances);
+    EXPECT_EQ(grouped.shadowTiles * 2, separate.shadowTiles);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size() + 1, separatePasses);
+}
+
+// A subcamera that lies wholly outside the destination draws nothing, and the next one that shows leads the group.
+TEST_F(Renderer3DViewsTest, LeadsTheGroupWithTheFirstSubcameraThatShows) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    Camera3D outside = left;
+    outside.viewport = {2.0F, 0.0F, 0.5F, 1.0F};
+    const std::array<const Camera3D*, 3> subcameras{&outside, &left, &right};
+    // clang-format off
+    drawEachFrame([this, &subcameras](core::Engine&) {
+        getRenderer().renderGroup(world, group, subcameras);
+    });
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+    EXPECT_GT(getRenderer().getStats().shadowTiles, 0U);
+}
+
+// A group camera refuses what it cannot draw before any of its subcameras draws.
+TEST_F(Renderer3DViewsTest, RefusesGroupsThatCannotDraw) {
+    const std::array<const Camera3D*, 2> subcameras{&left, &right};
+    EXPECT_THROW(getRenderer().renderGroup(world, group, subcameras), std::logic_error);
+
+    Camera3D eyes = group;
+    eyes.stereo = Camera3D::Stereo{};
+    const std::array<const Camera3D*, 2> stereoSubcamera{&left, &eyes};
+    const std::array<const Camera3D*, 2> missing{&left, nullptr};
+    std::vector<const Camera3D*> many(Renderer3D::kMaxSubcameras + 1, &left);
+    std::vector<std::string> errors;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        errors.clear();
+        errors.push_back(refusal([&] { getRenderer().renderGroup(nullptr, group, subcameras); }));
+        errors.push_back(refusal([&] { getRenderer().renderGroup(world, group, std::span<const Camera3D* const>{}); }));
+        errors.push_back(refusal([&] { getRenderer().renderGroup(world, group, many); }));
+        errors.push_back(refusal([&] { getRenderer().renderGroup(world, eyes, subcameras); }));
+        errors.push_back(refusal([&] { getRenderer().renderGroup(world, group, missing); }));
+        errors.push_back(refusal([&] { getRenderer().renderGroup(world, group, stereoSubcamera); }));
+    });
+    // clang-format on
+    fixture.frames(1);
+
+    EXPECT_EQ(errors, (std::vector<std::string>{
+                          "A 3D view needs a render world to draw.",
+                          "A group camera draws from 1 to 16 subcameras.",
+                          "A group camera draws from 1 to 16 subcameras.",
+                          "A group camera sees for its subcameras through one sight, so it takes no stereo. Give each eye a subcamera of its own.",
+                          "Every subcamera of a group camera must be a camera.",
+                          "A subcamera of a group camera draws one view, so it takes no stereo. Give each eye a subcamera of its own.",
+                      }));
+    EXPECT_EQ(getRenderer().getStats().views, 0U);
+}
+
+// A view into a render target that keeps its depth writes the depth of its opaque surfaces there after its light, once for each view, while a memoryless target and a target without depth take only the light.
+TEST_F(Renderer3DViewsTest, WritesTheDepthOfItsViewsIntoARenderTargetThatKeepsIt) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(addAt({0.0F, 0.0F, 1.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend})));
+    graphics::Device& device = fixture.engine().getGraphics();
+    graphics::RenderTarget target = device.createRenderTarget(64, 32, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .depthTexture = true});
+    std::vector<Camera3D> cameras{group};
+    // clang-format off
+    drawEachFrame([this, &target, &cameras](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        for (const Camera3D& camera : cameras) {
+            getRenderer().render(world, camera);
+        }
+
+        engine.getFrameComposer().endCapture();
+    });
+    // clang-format on
+    fixture.frames(1);
+
+    // The view draws its samples and resolves them, its depth pass draws the opaque surface alone, the capture takes the image and the screen draws nothing of it.
+    const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 5U);
+    EXPECT_EQ(frame.passes[0].draws, 2);
+    EXPECT_EQ(frame.passes[2].colors, 0U);
+    EXPECT_EQ(frame.passes[2].draws, 1);
+    EXPECT_EQ(frame.passes[3].draws, 1);
+    EXPECT_TRUE(frame.passes[4].swapchain);
+
+    cameras = {left, right};
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 8U);
+
+    target = device.createRenderTarget(64, 32, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .memoryless = true});
+    cameras = {group};
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+
+    target = device.createRenderTarget(64, 32);
+    fixture.frames(1);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
+}
+
+// A mirror draws into a render target that its own material reads, which shows the image of the frame before, since the views of a frame draw before the captures take them, and never samples the target that a pass draws into.
+TEST_F(Renderer3DViewsTest, ShowsTheImageOfTheFrameBeforeOnAMirrorThatSeesItself) {
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::RenderTarget reflection = device.createRenderTarget(64, 64, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float});
+    const Camera3D::Screen mirror{.lowerLeft = {-1.0F, -1.0F, 0.0F}, .lowerRight = {1.0F, -1.0F, 0.0F}, .upperLeft = {-1.0F, 1.0F, 0.0F}};
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.model = Material3D::Model::Unlit, .baseColorTexture = reflection.getTexture()})));
+    static_cast<void>(addAt({0.0F, 0.0F, 2.0F}, Material3D::create()));
+    // clang-format off
+    drawEachFrame([this, &reflection, &mirror](core::Engine& engine) {
+        const std::optional<Camera3D> reflected = PlanarCamera3D::reflect(group, mirror);
+        ASSERT_TRUE(reflected.has_value());
+        engine.getFrameComposer().beginCapture(reflection);
+        getRenderer().render(world, *reflected);
+        engine.getFrameComposer().endCapture();
+        getRenderer().render(world, group);
+    });
+    // clang-format on
+    fixture.frames(3);
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
+    EXPECT_GE(countDrawingPasses(), 5);
+}
+
+// The views of a group camera and of a render target that keeps its depth draw the same frame again without allocating.
+TEST_F(Renderer3DViewsTest, DrawsGroupsAndTargetDepthWithoutAllocating) {
+    for (int index = 0; index < 20; ++index) {
+        static_cast<void>(addAt({static_cast<float>(index % 5) - 2.0F, static_cast<float>(index / 5) - 2.0F, 0.0F}, Material3D::create()));
+    }
+
+    static_cast<void>(world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true}));
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(64, 64, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .samples = 4, .depthTexture = true});
+    const std::array<const Camera3D*, 2> subcameras{&left, &right};
+    // clang-format off
+    const auto measure = [&](std::function<void(core::Engine&)> draw) {
+        drawEachFrame(std::move(draw));
+        fixture.frames(5);
+        const test::AllocationTracker tracker;
+        fixture.frames(10);
+        return tracker.getTotal();
+    };
+    const std::size_t empty = measure([](core::Engine&) {});
+    const std::size_t drawn = measure([&](core::Engine& engine) {
+        getRenderer().renderGroup(world, group, subcameras);
+        engine.getFrameComposer().beginCapture(target);
+        getRenderer().render(world, group);
+        engine.getFrameComposer().endCapture();
+    });
+    // clang-format on
+    EXPECT_EQ(drawn, empty);
+}
+
+// A panorama draws a capture for each face of a cube around the camera, or for each slice of each eye of a stereo camera and the two faces straight up and down, and lays them out as the six faces of a cube or as an equirectangular image, the eye that comes first on top.
+TEST_F(Renderer3DViewsTest, DrawsAPanoramaInTheLayoutItNames) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    group.autoExposure = Camera3D::AutoExposure{};
+    const std::optional<Renderer3D::Capture> sphere = drawPanorama(group, {.layout = Renderer3D::PanoramaLayout::Equirectangular, .size = 8});
+    ASSERT_TRUE(sphere.has_value());
+    EXPECT_EQ(sphere->image.getWidth(), 16);
+    EXPECT_EQ(sphere->image.getHeight(), 8);
+    EXPECT_EQ(sphere->tiles, 6);
+    EXPECT_EQ(sphere->changes, (std::vector<std::string>{"The panorama keeps the exposure of the camera without its automatic exposure, so every direction shows the same light."}));
+
+    group.autoExposure.reset();
+    const std::optional<Renderer3D::Capture> cube = drawPanorama(group, {.layout = Renderer3D::PanoramaLayout::Cube, .size = 8});
+    ASSERT_TRUE(cube.has_value());
+    EXPECT_EQ(cube->image.getWidth(), 48);
+    EXPECT_EQ(cube->image.getHeight(), 8);
+
+    group.stereo = Camera3D::Stereo{};
+    const std::optional<Renderer3D::Capture> stereo = drawPanorama(group, {.size = 8});
+    ASSERT_TRUE(stereo.has_value());
+    EXPECT_EQ(stereo->image.getWidth(), 16);
+    EXPECT_EQ(stereo->image.getHeight(), 16);
+    EXPECT_EQ(stereo->tiles, 2 * Renderer3D::kPanoramaSlices + 2);
+    EXPECT_FALSE(getRenderer().isCapturing());
+}
+
+// A panorama refuses a size beyond the largest image, a camera with an oblique plane or a background image, and a world it cannot draw.
+TEST_F(Renderer3DViewsTest, RefusesPanoramasItCannotDraw) {
+    const auto ignore = [](std::optional<Renderer3D::Capture>, const std::string&) {};
+    Camera3D cut = group;
+    cut.obliquePlane = math::Plane{{0.0F, 0.0F, 1.0F}, 0.0F};
+    Camera3D backdrop = group;
+    backdrop.clear = Camera3D::Clear::Image;
+    EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(nullptr, group, {}, ignore); }), "A panorama of a 3D view needs a render world to draw.");
+    EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, group, {.size = 0}, ignore); }), "The size of a panorama must be from 1 to 8192 pixels, so its image stays within 16384 pixels on a side.");
+    EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, group, {.layout = Renderer3D::PanoramaLayout::Cube, .size = 4096}, ignore); }), "The size of a panorama must be from 1 to 2730 pixels, so its image stays within 16384 pixels on a side.");
+    EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, cut, {}, ignore); }), "A panorama looks in every direction, so its camera takes no oblique plane.");
+    EXPECT_EQ(refusal([&] { getRenderer().capturePanorama(world, backdrop, {}, ignore); }), "A panorama looks in every direction, so its camera clears to a color instead of a background image, which fits one view.");
+    EXPECT_FALSE(getRenderer().isCapturing());
+}
+
+} // namespace haylen::graphics3d

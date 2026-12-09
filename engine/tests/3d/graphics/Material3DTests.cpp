@@ -8,6 +8,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/RenderTarget.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
@@ -76,6 +77,21 @@ TEST_F(Material3DTest, TakesOnlyLinearTexturesForItsValues) {
 
     EXPECT_THROW(static_cast<void>(Material3D::create({.metallicRoughnessTexture = colors})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Material3D::create({.occlusionTexture = colors})), std::invalid_argument);
+}
+
+// The depth texture of a render target holds distances, so a material takes the color of the target and refuses its depth.
+TEST_F(Material3DTest, TakesTheColorOfARenderTargetAndRefusesItsDepth) {
+    test::EngineFixture fixture;
+    graphics::Device& device = fixture.engine().getGraphics();
+    const graphics::RenderTarget target = device.createRenderTarget(4, 4, {}, {.depthFormat = gpu::Device::PixelFormat::Depth32Float, .depthTexture = true});
+
+    EXPECT_NO_THROW(static_cast<void>(Material3D::create({.baseColorTexture = target.getTexture(), .emissiveTexture = target.getTexture()})));
+    try {
+        static_cast<void>(Material3D::create({.baseColorTexture = target.getDepthTexture()}));
+        ADD_FAILURE() << "The material took the depth of a render target for its colors.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_EQ(std::string_view(error.what()), "The base color texture of a material must hold colors, not the depth of a render target.");
+    }
 }
 
 } // namespace haylen::graphics3d

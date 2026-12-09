@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "gpu/ImageInfo.hpp"
+
 namespace haylen::graphics3d {
 
 // The options of a material, the version of its last change and its number, and the values of the uniforms and textures of its surface shader by name, so a reloaded shader takes the ones that still fit it, with their bytes as the blocks of the shader lay them out, packed again once the values or the version of the shader changed.
@@ -354,6 +356,10 @@ void Material3D::checkData(const graphics::Texture& texture, std::string_view ro
 void Material3D::checkTexture(const graphics::Texture& texture, std::string_view role) {
     if (texture.isValid() && texture.getType() != gpu::Device::TextureType::Flat) {
         throw std::invalid_argument(std::format("The {} texture of a material must be a flat texture, not one of the kind \"{}\".", role, graphics::Texture::typeName(texture.getType())));
+    }
+
+    if (texture.isValid() && gpu::ImageInfo::isDepth(texture.getFormat())) {
+        throw std::invalid_argument(std::format("The {} texture of a material must hold colors, not the depth of a render target.", role));
     }
 }
 

@@ -76,8 +76,10 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Mesh3DTests.cpp
   3d/graphics/MeshData3DTests.cpp
   3d/graphics/MeshTools3DTests.cpp
+  3d/graphics/PlanarCamera3DTests.cpp
   3d/graphics/Primitives3DTests.cpp
   3d/graphics/Renderer3DTests.cpp
+  3d/graphics/Renderer3DViewsTests.cpp
   3d/graphics/Shaders3DTests.cpp
   3d/graphics/ShadowAtlas3DTests.cpp
   3d/graphics/ShadowCache3DTests.cpp

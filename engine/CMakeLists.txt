@@ -278,6 +278,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/MotionBlur3D.cpp
   src/3d/graphics/OcclusionVolume3D.cpp
   src/3d/graphics/OrbitControl3D.cpp
+  src/3d/graphics/PanoramaCapture3D.cpp
+  src/3d/graphics/PlanarCamera3D.cpp
   src/3d/graphics/Primitives3D.cpp
   src/3d/graphics/RadialBlur3D.cpp
   src/3d/graphics/RailControl3D.cpp
@@ -667,6 +669,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/NurbsBasis.cpp
   src/math/NurbsSurface.cpp
   src/math/NurbsVolume.cpp
+  src/math/Panorama3D.cpp
   src/math/ParallelTransport.cpp
   src/math/ParametricCurve3D.cpp
   src/math/Obb.cpp

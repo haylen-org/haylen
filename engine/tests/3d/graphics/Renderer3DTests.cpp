@@ -44,6 +44,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -372,6 +373,36 @@ TEST_F(Renderer3DTest, DrawsThePartOfAViewportOnTheScreen) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().views, 0U);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 1U);
+}
+
+// Two views that split a capture of an odd width in halves each cover whole pixels and meet at one edge, so no column between them stays without either view.
+TEST_F(Renderer3DTest, PlacesViewsThatShareAnEdgeOnWholePixels) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(65, 32);
+    Camera3D left = camera;
+    left.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
+    Camera3D right = camera;
+    right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
+    // clang-format off
+    drawEachFrame([&](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        getRenderer().render(world, left);
+        getRenderer().render(world, right);
+        engine.getFrameComposer().endCapture();
+    });
+    // clang-format on
+    getGpu().setRecordingDraws(true);
+    fixture.frames(1);
+
+    std::vector<math::Rect> scissors;
+    for (const gpu::NullDevice::DrawRecord& record : getGpu().getLastDraws()) {
+        EXPECT_EQ(record.scissor.x, std::round(record.scissor.x));
+        EXPECT_EQ(record.scissor.getRight(), std::round(record.scissor.getRight()));
+        scissors.push_back(record.scissor);
+    }
+
+    EXPECT_NE(std::ranges::find(scissors, math::Rect{0.0F, 0.0F, 33.0F, 32.0F}), scissors.end());
+    EXPECT_NE(std::ranges::find(scissors, math::Rect{33.0F, 0.0F, 32.0F, 32.0F}), scissors.end());
 }
 
 // A thousand triangles of two materials added in shuffled order draw with one change of pipeline for each material, since opaque and masked surfaces sort by pipeline first, and the triangles of each material draw in one instanced draw.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,7 @@
 #include "gpu/support/ImageComparison.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/3d/animation/SkinWeights3D.hpp"
 #include "haylen/3d/animation/Skinning3D.hpp"
@@ -39,6 +41,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -284,20 +287,24 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         }));
         // clang-format on
         fixture->frames(frames);
+        return readTarget(target);
+    }
 
+    // Reads the pixels of the render target back, after the frames that drew it.
+    [[nodiscard]] graphics::Image readTarget(const graphics::RenderTarget& read) {
         std::optional<graphics::Image> image;
         std::string failure;
         bool done = false;
         // The read ends with this call, so a read that the wait gave up on never writes into it later.
         const core::LifetimeSource reading;
         // clang-format off
-        fixture->engine().getGraphics().readTarget(target, [&](std::optional<graphics::Image> read, const std::string& error) {
-            image = std::move(read);
+        fixture->engine().getGraphics().readTarget(read, [&](std::optional<graphics::Image> pixels, const std::string& error) {
+            image = std::move(pixels);
             failure = error;
             done = true;
         }, reading.getLifetime());
         // clang-format on
-        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the scene never finished.";
+        EXPECT_TRUE(fixture->frameUntil([&done] { return done; })) << "The read of the target never finished.";
         if (!image) {
             ADD_FAILURE() << failure;
             return graphics::Image(1, 1, math::Color::transparent());
@@ -2933,6 +2940,235 @@ TEST_P(GpuRenderer3DTest, KeepsTheScatteredLightOfASurfaceOutsideTheTransmissive
 
     EXPECT_GT(scattered, 0.2F);
     EXPECT_NEAR(kept, scattered, 0.01F);
+}
+
+// A view into a render target that keeps its depth writes the depth of its surfaces there, with one sample or with several resolved into its depth texture, which a 2D material of an app reads as gray: the clear depth where nothing lies and the depth of the triangle, a sixth or five sixths of the way between the near and far planes as the device keeps depth, in the middle, while the color of the target shows the triangle.
+TEST_P(GpuRenderer3DTest, WritesTheDepthOfItsViewIntoARenderTargetThatKeepsIt) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    const Device::Capabilities& able = graphics.getGpu().getCapabilities();
+    const Device::PixelFormat depthFormat = renderer.getDepthFormat();
+    if (!able.getFormat(depthFormat).sample) {
+        GTEST_SKIP() << "This device samples no depth image of the format of the views, so no material reads the depth of a target.";
+    }
+
+    triangle = makeTriangle();
+    addAt(triangle, 0.0F, math::Color::fromHex(0xFF0000FFU));
+    camera.nearPlane = 1.0F;
+    camera.farPlane = 10.0F;
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getTargetDepthShader());
+    const bool reversed = renderer.getDepthConvention().reversedDepth;
+    const float cleared = reversed ? 0.0F : 1.0F;
+    const float drawn = reversed ? 1.0F / 6.0F : 5.0F / 6.0F;
+    for (const int samples : {1, 4}) {
+        const bool resolves = able.hasDepthResolve(Device::DepthResolve::SampleZero) && (able.getFormat(depthFormat).sampleCounts & static_cast<unsigned>(samples)) != 0;
+        if (samples > 1 && !resolves) {
+            continue;
+        }
+
+        const graphics::RenderTarget scene = graphics.createRenderTarget(kSize, kSize, {}, {.depthFormat = depthFormat, .samples = samples, .depthTexture = true});
+        graphics2d::Material depthView(shader);
+        depthView.setTexture("scene_depth", scene.getDepthTexture());
+        const math::Rect visible = fixture->engine().getViewport().getVisibleRect();
+        // clang-format off
+        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &scene, &depthView, visible](core::Engine& engine) {
+            engine.getFrameComposer().beginCapture(scene);
+            engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+            engine.getFrameComposer().endCapture();
+            engine.getFrameComposer().beginCapture(target);
+            graphics2d::Renderer2D& flat = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
+            flat.beginScreen();
+            flat.draw({.texture = scene.getTexture(), .position = visible.getCenter(), .size = {visible.width, visible.height}, .order = {.material = depthView}});
+            engine.getFrameComposer().endCapture();
+        }));
+        // clang-format on
+        fixture->frames(2);
+
+        const graphics::Image depth = readTarget(target);
+        EXPECT_NEAR(depth.getPixel(2, 2).r, cleared, kTolerance) << samples << " samples";
+        EXPECT_NEAR(depth.getPixel(kSize / 2, kSize / 2).r, drawn, 0.01F) << samples << " samples";
+        const graphics::Image color = readTarget(scene);
+        expectColor(color, kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+        expectColor(color, 2, 2, math::Color::black());
+    }
+}
+
+// A view of linear colors without tone mapping keeps the light above 1 in a render target of half floats, which an unlit material reads as light: a glow of 3 times white at a quarter of its strength shows as three quarters of white, not as a quarter.
+TEST_P(GpuRenderer3DTest, KeepsTheHighDynamicRangeOfAViewInARenderTargetOfFloats) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const Device::FormatSupport& halves = graphics.getGpu().getCapabilities().getFormat(Device::PixelFormat::Rgba16Float);
+    if (!halves.render || !halves.filter) {
+        GTEST_SKIP() << "This device draws or filters no images of half floats.";
+    }
+
+    const graphics::RenderTarget light = graphics.createRenderTarget(kSize, kSize, {}, {.colors = {Device::PixelFormat::Rgba16Float}});
+    const std::shared_ptr<graphics3d::RenderWorld3D> glowing = std::make_shared<graphics3d::RenderWorld3D>();
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::white(), .emissiveStrength = 3.0F});
+    static_cast<void>(glowing->add({.mesh = makeWall(true), .materials = {glow}}));
+    graphics3d::Camera3D linear = camera;
+    linear.outputColorSpace = graphics::Texture::ColorSpace::Linear;
+    const graphics3d::Material3D screen = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromLinear({0.25F, 0.25F, 0.25F, 1.0F}), .baseColorTexture = light.getTexture()});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {screen}}));
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &light, &glowing, &linear](core::Engine& engine) {
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        engine.getFrameComposer().beginCapture(light);
+        renderer.render(glowing, linear);
+        engine.getFrameComposer().endCapture();
+        engine.getFrameComposer().beginCapture(target);
+        renderer.render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(3);
+    expectColor(readTarget(target), kSize / 2, kSize / 2, math::Color::fromLinear({0.75F, 0.75F, 0.75F, 1.0F}));
+}
+
+// The subcameras of a group camera that split its view in two halves through frustum projections draw the image that the group camera draws alone, its lights and the shadows of its sun alike, since the group sees the world for both.
+TEST_P(GpuRenderer3DTest, DrawsTheImageOfOneCameraThroughTheSubcamerasOfAGroup) {
+    addLit(makeWall(true), math::Mat4::compose({0.0F, -1.0F, 0.0F}, math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, -math::Math::kPi * 0.5F), {1.0F, 1.0F, 1.0F}));
+    addLit(makeCube(1.0F), math::Mat4::compose({0.3F, -0.5F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-1.0F, -1.0F, -0.5F}.getNormalized(), .castsShadows = true}));
+    const graphics::Image alone = readScene();
+
+    const float half = camera.fieldOfView * 0.5F;
+    graphics3d::Camera3D left = camera;
+    left.projection = graphics3d::Camera3D::Projection::Frustum;
+    left.edges = {.left = -half, .right = 0.0F, .bottom = -half, .top = half};
+    left.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
+    graphics3d::Camera3D right = left;
+    right.edges = {.left = 0.0F, .right = half, .bottom = -half, .top = half};
+    right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
+    const std::array<const graphics3d::Camera3D*, 2> subcameras{&left, &right};
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &subcameras](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().renderGroup(world, camera, subcameras);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(2);
+    const graphics::Image grouped = readTarget(target);
+    for (int y = 0; y < kSize; y += 3) {
+        for (int x = 0; x < kSize; x += 3) {
+            expectColor(grouped, x, y, alone.getPixel(x, y));
+        }
+    }
+}
+
+// A mirror whose unlit material reads the render target of its reflected camera shows what stands in front of it as a mirror does, upright on every graphics API: a red square high at the right of the camera shows high at the right of the mirror and a blue one low at its left, while the camera sees only their backs, which no face draws.
+TEST_P(GpuRenderer3DTest, ReflectsWhatStandsInFrontOfAMirrorUpright) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::RenderTarget reflection = graphics.createRenderTarget(kSize, kSize);
+    graphics3d::MeshData3D glass;
+    glass.positions = {{-1.0F, -1.0F, 0.0F}, {1.0F, -1.0F, 0.0F}, {1.0F, 1.0F, 0.0F}, {-1.0F, 1.0F, 0.0F}};
+    glass.uv0 = {{1.0F, 1.0F}, {0.0F, 1.0F}, {0.0F, 0.0F}, {1.0F, 0.0F}};
+    glass.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Material3D mirrored = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColorTexture = reflection.getTexture()});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(graphics, glass), .materials = {mirrored}}));
+
+    // Squares that face the mirror, away from the camera.
+    graphics3d::MeshData3D square;
+    square.positions = {{-0.4F, -0.4F, 0.0F}, {0.4F, -0.4F, 0.0F}, {0.4F, 0.4F, 0.0F}, {-0.4F, 0.4F, 0.0F}};
+    square.indices = {0, 2, 1, 0, 3, 2};
+    const graphics3d::Mesh3D facing = graphics3d::Mesh3D::create(graphics, square);
+    for (const auto& [place, color] : {std::pair{math::Vec3{0.5F, 0.4F, 2.0F}, math::Color::fromHex(0xFF0000FFU)}, std::pair{math::Vec3{-0.5F, -0.4F, 2.0F}, math::Color::fromHex(0x0000FFFFU)}}) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color});
+        static_cast<void>(world->add({.mesh = facing, .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    const graphics3d::Camera3D::Screen mirror{.lowerLeft = {-1.0F, -1.0F, 0.0F}, .lowerRight = {1.0F, -1.0F, 0.0F}, .upperLeft = {-1.0F, 1.0F, 0.0F}};
+    std::optional<graphics3d::Camera3D> reflected = graphics3d::PlanarCamera3D::reflect(camera, mirror);
+    ASSERT_TRUE(reflected.has_value());
+    reflected->clearColor = math::Color::fromHex(0x00FF00FFU);
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &reflection, &reflected](core::Engine& engine) {
+        graphics3d::Renderer3D& renderer = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+        engine.getFrameComposer().beginCapture(reflection);
+        renderer.render(world, *reflected);
+        engine.getFrameComposer().endCapture();
+        engine.getFrameComposer().beginCapture(target);
+        renderer.render(world, camera);
+        engine.getFrameComposer().endCapture();
+    }));
+    // clang-format on
+    fixture->frames(3);
+
+    // The squares stand 6 meters from the eye in the mirror, so their middles show at two thirds of their place from the middle of the mirror plane, about 4.6 pixels across and 3.7 pixels up or down, and the sky of the reflection fills the corners of the mirror where a mirror upside down would show them.
+    const graphics::Image image = readTarget(target);
+    const math::Color sky = math::Color::fromHex(0x00FF00FFU);
+    expectColor(image, kSize / 2 + 5, kSize / 2 - 4, math::Color::fromHex(0xFF0000FFU));
+    expectColor(image, kSize / 2 - 6, kSize / 2 + 4, math::Color::fromHex(0x0000FFFFU));
+    expectColor(image, kSize / 2 + 5, kSize / 2 + 4, sky);
+    expectColor(image, kSize / 2 - 6, kSize / 2 - 4, sky);
+    expectColor(image, kSize / 2, kSize / 2 - 10, sky);
+    expectColor(image, 2, 2, math::Color::black());
+}
+
+// A panorama from inside a box whose six walls each have a color of their own shows each wall where its layout looks: the equirectangular image looks ahead at its middle column, to the right at three quarters, to the left at a quarter, behind at its edges, up at its top row and down at its bottom row, the faces of a cube show the walls of positive x, negative x, positive y, negative y, positive z and negative z in that order, and each eye of a stereo panorama shows the walls in its half of the image.
+TEST_P(GpuRenderer3DTest, DrawsEveryDirectionAroundTheCameraIntoAPanorama) {
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const math::Color right = math::Color::fromHex(0xFF0000FFU);
+    const math::Color left = math::Color::fromHex(0x00FFFFFFU);
+    const math::Color up = math::Color::fromHex(0x00FF00FFU);
+    const math::Color down = math::Color::fromHex(0xFF00FFFFU);
+    const math::Color behind = math::Color::fromHex(0x0000FFFFU);
+    const math::Color ahead = math::Color::fromHex(0xFFFF00FFU);
+    const std::array<std::tuple<math::Vec3, math::Vec3, float, math::Color>, 6> walls{{
+        {{5.0F, 0.0F, 0.0F}, math::Vec3::up(), -math::Math::kPi * 0.5F, right},
+        {{-5.0F, 0.0F, 0.0F}, math::Vec3::up(), math::Math::kPi * 0.5F, left},
+        {{0.0F, 5.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, math::Math::kPi * 0.5F, up},
+        {{0.0F, -5.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, -math::Math::kPi * 0.5F, down},
+        {{0.0F, 0.0F, 5.0F}, math::Vec3::up(), math::Math::kPi, behind},
+        {{0.0F, 0.0F, -5.0F}, math::Vec3::up(), 0.0F, ahead},
+    }};
+    for (const auto& [place, axis, angle, color] : walls) {
+        const graphics3d::Material3D material = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = color});
+        static_cast<void>(world->add({.mesh = wall, .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::fromAxisAngle(axis, angle), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    camera.position = {};
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    // clang-format off
+    const auto draw = [this, &renderer](const graphics3d::Renderer3D::PanoramaOptions& options) {
+        std::optional<graphics3d::Renderer3D::Capture> captured;
+        std::string failure;
+        const core::LifetimeSource owner;
+        renderer.capturePanorama(world, camera, options, [&captured, &failure](std::optional<graphics3d::Renderer3D::Capture> capture, const std::string& error) {
+            captured = std::move(capture);
+            failure = error;
+        }, owner.getLifetime());
+        EXPECT_TRUE(fixture->frameUntil([&captured, &failure] { return captured.has_value() || !failure.empty(); }, std::chrono::seconds(60)));
+        EXPECT_TRUE(failure.empty()) << failure;
+        return captured ? std::move(captured->image) : graphics::Image(1, 1, math::Color::transparent());
+    };
+    // clang-format on
+
+    const graphics::Image sphere = draw({.layout = graphics3d::Renderer3D::PanoramaLayout::Equirectangular, .size = 32});
+    ASSERT_EQ(sphere.getWidth(), 64);
+    expectColor(sphere, 32, 16, ahead);
+    expectColor(sphere, 48, 16, right);
+    expectColor(sphere, 16, 16, left);
+    expectColor(sphere, 0, 16, behind);
+    expectColor(sphere, 63, 16, behind);
+    expectColor(sphere, 32, 0, up);
+    expectColor(sphere, 32, 31, down);
+
+    const graphics::Image cube = draw({.layout = graphics3d::Renderer3D::PanoramaLayout::Cube, .size = 16});
+    ASSERT_EQ(cube.getWidth(), 96);
+    for (const auto& [face, color] : {std::pair{0, right}, std::pair{1, left}, std::pair{2, up}, std::pair{3, down}, std::pair{4, behind}, std::pair{5, ahead}}) {
+        expectColor(cube, face * 16 + 8, 8, color);
+    }
+
+    camera.stereo = graphics3d::Camera3D::Stereo{};
+    const graphics::Image eyes = draw({.size = 32});
+    ASSERT_EQ(eyes.getHeight(), 64);
+    for (const int top : {0, 32}) {
+        expectColor(eyes, 32, top + 16, ahead);
+        expectColor(eyes, 48, top + 16, right);
+        expectColor(eyes, 32, top + 1, up);
+        expectColor(eyes, 32, top + 30, down);
+    }
 }
 
 // The view measures from the depth of its G-buffer how much of each anchor it sees: an anchor behind a wall reads hidden a frame or more later, while one in front of the wall and one on its surface read seen, and an anchor right of the view and one behind the camera read unseen, since the view cannot see them.
