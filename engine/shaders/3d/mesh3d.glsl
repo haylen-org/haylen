@@ -72,10 +72,11 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows with the soft filters of their lights and the light of the screen. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, the G-buffer takes the normals, the alpha of a mask and the motion, the revealage of weighted transparency the texture and the vertex colors that its alpha reads, and the shadow maps the alpha of a mask, with the moments of the variance filters. Each view variant compiles with and without logarithmic depth, and every variant with and without a skin and morph targets.
+// Unlit surfaces take a texture, vertex colors and a mask, and lit ones also their normals, the textures of their materials, shadows with the soft filters of their lights and the light of the screen. Transmissive surfaces read the shadows, the light of the screen and every texture of their material whatever they hold, so they pick only their normals, tangents, textures and vertex colors, the G-buffer takes the normals, the alpha of a mask and the motion, the revealage of weighted transparency the texture and the vertex colors that its alpha reads, the shadow maps the alpha of a mask with the moments of the variance filters, and the mask of outlines what the G-buffer takes but the motion. Each view variant compiles with and without logarithmic depth, and every variant with and without a skin and morph targets.
 @variants surface3d [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants surface3d (lit) [uv|maps|normal|normal uv|normal maps|normal tangent maps] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants surface3d (lit) [maps|normal|normal maps|normal tangent maps] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
 @variants surface3d (gbuffer) [normal] [mask|uv mask|color mask|uv color mask] [motion] [logdepth] [skin] [morph]
 @variants surface3d (reveal) [uv] [color] [logdepth] [skin] [morph]
 @variants surface3d (caster) [mask|uv mask|color mask|uv color mask] [skin] [morph] [moments]
+@variants surface3d (outline) [normal] [mask|uv mask|color mask|uv color mask] [logdepth] [skin] [morph]

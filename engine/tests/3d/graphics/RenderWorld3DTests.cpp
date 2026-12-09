@@ -343,6 +343,33 @@ TEST_F(RenderWorld3DTest, RefusesDrawDistancesOutOfOrderAndBiasesAtOrBelowZero) 
 }
 
 // The bounds of a batched instance hold every copy, placed in the space of the instance, and each change of the copies grows the revision of the batch.
+// An outline belongs to its instance through every removal that moves it, the world counts the instances that draw one, and an outline that cannot draw is refused.
+TEST_F(RenderWorld3DTest, KeepsTheOutlinesOfItsInstancesAndCountsThem) {
+    const RenderWorld3D::Outline outline{.color = kRed, .width = 3.0F, .hiddenOpacity = 0.5F};
+    const MeshInstance3D first = world.add({.mesh = mesh, .materials = {material}, .outline = outline});
+    const MeshInstance3D second = addAt(1.0F);
+    const MeshInstance3D third = addAt(2.0F);
+    EXPECT_EQ(world.getOutline(first), outline);
+    EXPECT_FALSE(world.getOutline(second).has_value());
+    EXPECT_EQ(world.getOutlinedCount(), 1U);
+
+    world.setOutline(third, RenderWorld3D::Outline{});
+    EXPECT_EQ(world.getOutlinedCount(), 2U);
+    world.remove(first);
+    EXPECT_EQ(world.getOutlinedCount(), 1U);
+    EXPECT_EQ(world.getOutline(third), RenderWorld3D::Outline{});
+    world.setOutline(third, std::nullopt);
+    EXPECT_EQ(world.getOutlinedCount(), 0U);
+
+    EXPECT_THROW(world.setOutline(second, RenderWorld3D::Outline{.width = 0.0F}), std::invalid_argument);
+    EXPECT_THROW(world.setOutline(second, RenderWorld3D::Outline{.width = RenderWorld3D::kMaxOutlineWidth + 1.0F}), std::invalid_argument);
+    EXPECT_THROW(world.setOutline(second, RenderWorld3D::Outline{.hiddenOpacity = 1.5F}), std::invalid_argument);
+    EXPECT_THROW(world.setOutline(second, RenderWorld3D::Outline{.color = {.r = 2.0F, .g = 0.0F, .b = 0.0F, .a = 1.0F}}), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(world.add({.mesh = mesh, .materials = {material}, .outline = RenderWorld3D::Outline{.width = -1.0F}})), std::invalid_argument);
+    EXPECT_EQ(world.getOutlinedCount(), 0U);
+    EXPECT_EQ(world.size(), 2U);
+}
+
 TEST_F(RenderWorld3DTest, BoundsEveryCopyOfABatchAndCountsItsChanges) {
     const MeshInstance3D instance = addAt(10.0F);
     const std::vector<math::Mat4> copies{placedAt(-5.0F), placedAt(5.0F)};

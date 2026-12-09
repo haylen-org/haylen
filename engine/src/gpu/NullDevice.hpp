@@ -162,6 +162,11 @@ class NullDevice final : public Device {
         return trims;
     }
 
+    // How many images exist now, so a test sees that a part of the engine keeps none it does not need.
+    [[nodiscard]] std::size_t getImageCount() const noexcept {
+        return images.size();
+    }
+
     void resizeSurface(const Surface::Size& size) override;
     void detachSurface() override;
     void attachSurface(const Surface& surface) override;

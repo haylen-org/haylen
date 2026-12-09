@@ -53,8 +53,9 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// An impostor takes texture coordinates and normals, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer and the shadow maps with the moments of the variance filters.
+// An impostor takes texture coordinates and normals, and cuts its outline by its mask in the views with the soft filters of the shadows of their lights, the G-buffer, the mask of outlines and the shadow maps with the moments of the variance filters.
 @variants surface3d (lit) (normal) (uv) [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (uv) [mask] [logdepth]
 @variants surface3d (gbuffer) (normal) (uv) [mask] [motion] [logdepth]
 @variants surface3d (caster) (uv) [mask] [moments]
+@variants surface3d (outline) (normal) (uv) [mask] [logdepth]

@@ -46,6 +46,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
 | `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
+| `outlines` | The [outlines](#outlines) of mesh instances, which read the thin G-buffer, so an app that draws them declares `screenEffects` too. |
 | `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
 | `shadows` | The shadows of lights. |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
@@ -776,6 +777,22 @@ void HazePlugin::start(haylen::core::Engine& engine) {
 }
 ```
 
+## Outlines
+
+An outline is a line of a constant width around the silhouette of a mesh instance as a view sees it, such as the mark of a selected object, the item a player can pick up or a unit under the cursor. The property `outline` of an instance turns it on: `true` for a white line of 2 points, or a table of its `color`, its `width` in points of the screen, at most 32, and its `hiddenOpacity`, the share of its alpha where the instance lies behind other surfaces, `0.35` by default, so a selected unit behind a wall still shows faintly. The outline keeps its width at every distance and every density of the screen, and it fades over one pixel at its outer side.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local crate = world:add({mesh = crateMesh, materials = {wood}, outline = true})
+crate.outline = {color = {r = 1, g = 0.8, b = 0.2, a = 1}, width = 3, hiddenOpacity = 0}
+crate.outline = nil
+```
+
+A view draws its outlines in three steps. First the outlined instances draw a mask through the variant `outline` of the [surface contract](surfaces.md#variants), with the samples of the view and without the jitter of its antialiasing, so the line holds still and meets the smoothed edge of the instance. Each pixel of the mask holds the share that the instances cover, the share of it in sight, which the depth of the thin G-buffer decides with a tolerance of one percent of the distance, and the style of the outline. Then a search finds along each row of the mask the nearest covered pixel in sight and the nearest one hidden, within the widest outline of the view, and the edge finds along each column the nearest of those and draws the line over the destination of the view after its tone mapping, in the color of the nearest instance. The search and the edge cover only the part of the view that the outlined instances reach. An instance of the overlay queue keeps its outline in sight wherever it lies.
+
+A view draws at most 16 different outlines in a frame, and a frame that asks for more fails with a sentence that says so, while every instance with the same color, width and hidden opacity shares one. A view whose world has no outline draws none of these passes and keeps none of their images. Outlines need the features `outlines` and `screenEffects` in [`graphics3d.features`](#features-of-3d), and a device that samples no depth image of a view draws no outline and warns once.
+
 ## Depth
 
 Each view has a depth image of its own, with the samples of its color. A view clears its depth and draws its opaque and masked surfaces with the depth test, so near surfaces hide far ones whatever order they were added in.
@@ -794,7 +811,7 @@ Each draw binds the block of its instance, the block of the lights of its view, 
 
 ## What a frame costs
 
-The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
+The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, outlines add a pass of their instances and two passes over the part of the view that they reach, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
 
 ## From C++
 
