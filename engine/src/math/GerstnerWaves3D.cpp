@@ -47,8 +47,8 @@ Vec3 GerstnerWaves3D::getDisplacement(Vec2 point, float time) const noexcept {
         const Constants& wave = constants[index];
         const float amplitude = waves[index].amplitude;
         const float angle = angleOf(index, point, time);
-        const float along = wave.sharpness * amplitude * std::cos(angle);
-        moved += {wave.direction.x * along, amplitude * std::sin(angle), wave.direction.y * along};
+        const float along = wave.sharpness * amplitude * Math::cos(angle);
+        moved += {wave.direction.x * along, amplitude * Math::sin(angle), wave.direction.y * along};
     }
 
     return moved;
@@ -69,8 +69,8 @@ GerstnerWaves3D::Sample GerstnerWaves3D::sample(Vec2 point, float time) const no
         const Constants& wave = constants[index];
         const float amplitude = waves[index].amplitude;
         const float angle = angleOf(index, rest, time);
-        const float sine = std::sin(angle);
-        const float cosine = std::cos(angle);
+        const float sine = Math::sin(angle);
+        const float cosine = Math::cos(angle);
         result.height += amplitude * sine;
         slope += {wave.direction.x * wave.number * amplitude * cosine, 0.0F, wave.direction.y * wave.number * amplitude * cosine};
         lift += wave.sharpness * wave.number * amplitude * sine;

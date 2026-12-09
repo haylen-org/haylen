@@ -92,6 +92,7 @@ set(HAYLEN_TEST_SOURCES
   3d/physics/CollisionFilterTests.cpp
   3d/physics/CollisionShape3DTests.cpp
   3d/physics/ContactTests.cpp
+  3d/physics/DeterminismTests.cpp
   3d/physics/FractureTests.cpp
   3d/physics/GltfPhysicsTests.cpp
   3d/physics/HelperTests.cpp
@@ -214,6 +215,7 @@ set(HAYLEN_TEST_SOURCES
   math/ColorTransformTests.cpp
   math/Geometry3DTests.cpp
   math/GerstnerWaves3DTests.cpp
+  math/MathTests.cpp
   math/MatrixTests.cpp
   math/Noise3DTests.cpp
   math/PolygonTests.cpp

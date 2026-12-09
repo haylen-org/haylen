@@ -415,3 +415,14 @@ local m = require('haylen.math')
 local measured = m.vec3(1.0000001, 2, 3)
 print(measured == m.vec3(1, 2, 3), measured:approximately({1, 2, 3})) -- false true
 ```
+
+## The same result on every platform
+
+The sine, the cosine and the exponential of the C library may differ in their last bit from one system to another, while the functions `m.sin`, `m.cos` and `m.exp`, `math::Math::sin`, `cos` and `exp` in C++, give the same float on every platform. The engine computes with them whatever feeds its 3D physics, so a world steps to the same state everywhere, as the [physics guide](../3d/physics.md#determinism) explains. A game whose players step one world on different devices computes what it feeds the world with them too.
+
+```lua
+local m = require('haylen.math')
+
+local angle = 0.8
+local wind = m.vec3(m.cos(angle), 0, m.sin(angle)) * 12
+```

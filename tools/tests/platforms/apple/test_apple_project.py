@@ -193,6 +193,7 @@ class AppleProjectTest:
             "TARGETED_DEVICE_FAMILY": "2, 1",
             "CODE_SIGN_IDENTITY": "Apple Distribution",
             "OTHER_LDFLAGS": ["-ObjC"],
+            "OTHER_CFLAGS": "-DGAME=1",
             "ENABLE_BITCODE": False,
         }
         app = apple.app({"platforms": {"apple": {"team": "ABCDE12345", "buildSettings": settings}, "ios": {"minimumSystemVersion": "17.0"}}})
@@ -200,6 +201,7 @@ class AppleProjectTest:
         assert (base["ARCHS"], base["IPHONEOS_DEPLOYMENT_TARGET"], base["TARGETED_DEVICE_FAMILY"]) == ("arm64", "17.0", "2, 1")
         assert base["CODE_SIGN_IDENTITY"] == "Apple Distribution"
         assert base["OTHER_LDFLAGS"] == ["$(inherited)", "-ObjC"]
+        assert base["OTHER_CFLAGS"] == ["$(inherited)", *AppleFixture.COMPILE_OPTIONS, "-DGAME=1"]
         assert base["ENABLE_BITCODE"] is False
 
     def test_devices_sign_with_the_team_of_the_app(self, apple):

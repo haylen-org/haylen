@@ -233,6 +233,7 @@ class AppleProject:
             "ARCHS": architectures,
             "ONLY_ACTIVE_ARCH": "NO",
             "GCC_PREPROCESSOR_DEFINITIONS": ["$(inherited)", *definitions],
+            "OTHER_CFLAGS": ["$(inherited)", *sdk_settings["compileOptions"]],
         }
         if entitlements:
             settings["CODE_SIGN_ENTITLEMENTS"] = self.in_project(AppleProject.ENTITLEMENTS)

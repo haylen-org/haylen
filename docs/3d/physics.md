@@ -73,13 +73,17 @@ The limits of a world keep its memory bounded. A step that finds more pairs of t
 
 ## Determinism
 
-A world gives the same result for the same input on the same platform and the same build of the app, whatever threads its steps run on. The method `world:stateHash` hashes the whole state of the world, every body, contact and constraint, bit for bit, so two runs compare one number. A replay checks that it plays back the game it recorded, and a game that runs in lockstep over the network checks that the players stay in step.
+A world gives the same result to the bit for the same input on every platform, whatever threads its steps run on: Windows, macOS, Linux, iOS and the other Apple platforms, Android and the web, on x64 and on arm64 alike. The method `world:stateHash` hashes the whole state of the world, every body, contact and constraint, bit for bit, so two runs compare one number. A replay checks that it plays back the game it recorded, and the players of a game with rollback or lockstep over the network send each other their inputs alone and check with the hash that they stay in step, a desktop and a phone together.
 
 ```lua
 local hash = world:stateHash()
 ```
 
-Different platforms and builds round some numbers differently, so the hashes of a desktop and a phone may differ.
+Three things keep the result the same everywhere. Jolt Physics builds in its cross-platform deterministic mode, which replaces the math of the C library with its own. Every part of the engine and of the apps compiles without fusing a multiplication and an addition into one rounding, which Clang and GCC would otherwise do on arm64. And the engine code that feeds the steps, such as waves, boats, vehicles, characters and senses, computes its sines, cosines and exponentials with `m.sin`, `m.cos` and `m.exp` of [`haylen.math`](../lua-api/math.md), which give the same bits on every platform. A test of the engine steps one scene of stacks, joints, a car and a boat on waves and checks one hash on every platform that continuous integration runs.
+
+The result is the same when the inputs are the same, so a game builds its worlds in the same order on every device and computes what it feeds them with the math of the engine. The functions `math.sin`, `math.cos`, `math.exp` and the other functions of the standard `math` library of Lua come from the C library of each platform and can differ in their last bit, so a value that reaches a world, such as the direction of a push, comes from `m.sin` and `m.cos` instead, and the quaternions of `m.quat` built from an axis and an angle or from Euler angles already do.
+
+The deterministic mode costs a little speed. The [physics benchmark](../tools/benchmarks.md) steps a 3D pile of 4000 falling boxes in 4.66 milliseconds on one thread, against 4.41 milliseconds without the mode, about 6 percent more, and in 2.45 milliseconds on four threads, against 2.39 milliseconds, on an x64 machine of the cloud.
 
 ## Saving and restoring the state
 

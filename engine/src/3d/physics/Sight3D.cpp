@@ -9,6 +9,7 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/Senses3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
 
@@ -127,14 +128,14 @@ void Sight3D::getDebugLines(std::vector<math::Segment3D>& lines, std::size_t rim
     const math::Vec3 side = math::Vec3::cross(forward, helper).getNormalized();
     const math::Vec3 lift = math::Vec3::cross(side, forward);
     const float half = options.angle * 0.5F;
-    const math::Vec3 center = eye + forward * (options.range * std::cos(half));
-    const float radius = options.range * std::sin(half);
+    const math::Vec3 center = eye + forward * (options.range * math::Math::cos(half));
+    const float radius = options.range * math::Math::sin(half);
     const std::size_t segments = std::max<std::size_t>(rimSegments, 4);
 
     // clang-format off
     const auto rimAt = [&](std::size_t index) {
         const float around = 2.0F * std::numbers::pi_v<float> * static_cast<float>(index) / static_cast<float>(segments);
-        return center + (side * std::cos(around) + lift * std::sin(around)) * radius;
+        return center + (side * math::Math::cos(around) + lift * math::Math::sin(around)) * radius;
     };
     // clang-format on
     for (std::size_t index = 0; index < segments; ++index) {

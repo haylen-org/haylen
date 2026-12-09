@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <tuple>
+#include <utility>
 
 #include "3d/physics/jolt/BodyEvents3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
@@ -113,7 +114,7 @@ void ContactRecorder3D::settle(const JPH::BodyLockInterfaceNoLock& bodies, std::
 
 // A sleeping pair waits for the step after one of its bodies woke, in which Jolt finds the pair again if it still touches.
 void ContactRecorder3D::checkWokenPairs(const JPH::BodyLockInterfaceNoLock& bodies) {
-    std::ranges::sort(woken, {}, &Wake::body);
+    std::ranges::sort(woken, {}, [](const Wake& wake) { return std::pair(wake.body, wake.deadline); });
     for (auto pair = touches.begin(); pair != touches.end();) {
         if (!pair->asleep) {
             ++pair;
@@ -321,7 +322,7 @@ void ContactRecorder3D::endStep(const JPH::PhysicsSystem& system) {
                 event.points[index].normalImpulse = impulses[index];
             }
 
-            event.tangentImpulse = std::hypot(friction[0], friction[1]);
+            event.tangentImpulse = std::sqrt(friction[0] * friction[0] + friction[1] * friction[1]);
         }
 
         published.push_back(event);

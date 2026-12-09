@@ -26,7 +26,7 @@ add_custom_command(OUTPUT "${lua_framework_library}"
 )
 add_custom_target(haylen-framework ALL DEPENDS "${framework_library}" "${lua_framework_library}")
 
-# The settings that the Apple projects of apps take from the SDK: the system frameworks of every Apple platform by the names of the SDK, and the preprocessor definitions that sources compile with against the headers of the engine, as `haylen::engine` gives them to CMake projects.
+# The settings that the Apple projects of apps take from the SDK: the system frameworks of every Apple platform by the names of the SDK, and the preprocessor definitions and compile options that sources compile with against the headers of the engine, as `haylen::engine` gives them to CMake projects.
 set(settings_json "{}")
 set(frameworks_json "{}")
 foreach(platform IN ITEMS iOS macCatalyst tvOS visionOS macOS)
@@ -43,6 +43,12 @@ foreach(definition IN LISTS HAYLEN_SDK_DEFINITIONS ITEMS "IMGUI_USER_CONFIG=\\\"
   string(JSON definitions_json SET "${definitions_json}" ${length} "\"${definition}\"")
 endforeach()
 string(JSON settings_json SET "${settings_json}" definitions "${definitions_json}")
+set(options_json "[]")
+foreach(option IN LISTS HAYLEN_FLOAT_OPTIONS)
+  string(JSON length LENGTH "${options_json}")
+  string(JSON options_json SET "${options_json}" ${length} "\"${option}\"")
+endforeach()
+string(JSON settings_json SET "${settings_json}" compileOptions "${options_json}")
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/haylen-framework/haylen-apple.json" CONTENT "${settings_json}\n" @ONLY)
 
 install(FILES "${framework_library}" "${lua_framework_library}" DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT haylen-framework)

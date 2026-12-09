@@ -9,6 +9,7 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/CharacterMotion3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics3d {
 
@@ -117,7 +118,7 @@ void Character3D::update(float deltaSeconds) {
     // The motion slides a sideways velocity along a slope at the share of it that lies in the slope, so the character moves faster sideways by the inverse of that share, and keeps the sideways part of the velocity that the geometry let through at that share, so walls and steep ground take from it while a slope it can climb leaves it whole. The ground averages the normals of what the character touches, so a ground that leans more than the slope of the character holds a wall or an edge beside the floor, which the character slides along as it is.
     const math::Vec3 sideways = velocity - options.up * math::Vec3::dot(velocity, options.up);
     const math::Vec3 inSlope = sideways - ground.normal * math::Vec3::dot(sideways, ground.normal);
-    const bool slope = math::Vec3::dot(ground.normal, options.up) >= std::cos(options.maxSlopeAngle);
+    const bool slope = math::Vec3::dot(ground.normal, options.up) >= math::Math::cos(options.maxSlopeAngle);
     const float share = slope && inSlope.getLength() > kStill ? inSlope.getLength() / sideways.getLength() : 1.0F;
     const math::Vec3 moved = motion->move(sideways / share + carried, gravity, deltaSeconds) - carried;
     velocity = (moved - options.up * math::Vec3::dot(moved, options.up)) * share;

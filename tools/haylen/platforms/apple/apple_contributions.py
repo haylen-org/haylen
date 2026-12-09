@@ -130,7 +130,7 @@ class AppleContributions:
         settings = {
             "type": "object",
             "additionalProperties": {"anyOf": [{"type": ["string", "number", "boolean"]}, {"type": "array", "items": {"type": "string"}}]},
-            "description": "Xcode build settings of the app target in every configuration, which win over the ones of the backend. A setting that another owner settles, such as the architectures, the oldest system version, the devices or the identity of the app, takes only the value of that owner, and the flags of OTHER_LDFLAGS join the flags of the backend.",
+            "description": "Xcode build settings of the app target in every configuration, which win over the ones of the backend. A setting that another owner settles, such as the architectures, the oldest system version, the devices or the identity of the app, takes only the value of that owner, and the flags of OTHER_CFLAGS and OTHER_LDFLAGS join the flags of the backend and the SDK.",
         }
         apple = {
             "type": "object",

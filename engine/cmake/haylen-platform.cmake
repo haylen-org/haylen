@@ -100,4 +100,11 @@ if(NOT EMSCRIPTEN AND NOT MSVC AND (CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64" OR
 endif()
 add_compile_options(${HAYLEN_X64_INSTRUCTIONS})
 
+# Every target compiles without fusing a multiplication and an addition into one operation, which Clang and GCC do by default where the processor has the instruction, such as on Apple silicon and the arm64 of Android, while x86-64-v2 and WebAssembly have none, so the physics of Jolt, which builds cross-platform deterministic, and the engine code that feeds its steps round the same way on every platform. MSVC fuses nothing under its default `/fp:precise`.
+set(HAYLEN_FLOAT_OPTIONS "")
+if(NOT MSVC)
+  set(HAYLEN_FLOAT_OPTIONS -ffp-contract=off)
+endif()
+add_compile_options(${HAYLEN_FLOAT_OPTIONS})
+
 message(STATUS "Haylen platform: \"${HAYLEN_PLATFORM}\"")

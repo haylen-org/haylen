@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace haylen::math {
 
@@ -71,10 +72,22 @@ class Math final {
         return (wrapped < 0.0F ? wrapped + kTau : wrapped) - kPi;
     }
 
-    // Returns the interpolation factor for frame-rate independent exponential smoothing at the given rate per second.
+    // Returns the interpolation factor for frame-rate independent exponential smoothing at the given rate per second, the same to the bit on every platform.
     [[nodiscard]] static float dampFactor(float rate, float deltaSeconds) noexcept {
-        return 1.0F - std::exp(-rate * deltaSeconds);
+        return 1.0F - exp(-rate * deltaSeconds);
     }
+
+    // The sine, cosine and exponential of the engine, which give the same result to the bit on every platform and compiler, unlike those of the C library. Physics and everything that feeds a step use them, so worlds step alike everywhere.
+    [[nodiscard]] static float sin(float angle) noexcept;
+    [[nodiscard]] static float cos(float angle) noexcept;
+    [[nodiscard]] static float exp(float power) noexcept;
+
+  private:
+    // The sine and cosine of an angle within a quarter turn of zero.
+    [[nodiscard]] static double sinNearZero(double angle) noexcept;
+    [[nodiscard]] static double cosNearZero(double angle) noexcept;
+    // The angle reduced to within a quarter turn of zero, and the quarter turns taken from it.
+    [[nodiscard]] static double reduce(double angle, std::int64_t& quarters) noexcept;
 };
 
 } // namespace haylen::math

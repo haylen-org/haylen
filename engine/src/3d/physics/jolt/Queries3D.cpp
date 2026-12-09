@@ -11,6 +11,7 @@
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 
 #include <algorithm>
+#include <tuple>
 
 #include "3d/physics/jolt/BodyCollector3D.hpp"
 #include "3d/physics/jolt/Converter.hpp"
@@ -70,7 +71,7 @@ Simulation::Hit Queries3D::makeHit(const JPH::CollideShapeResult& result, float 
 }
 
 void Queries3D::sortHits(std::vector<Simulation::Hit>& hits) {
-    std::ranges::sort(hits, {}, &Simulation::Hit::fraction);
+    std::ranges::sort(hits, {}, [](const Simulation::Hit& hit) { return std::tuple(hit.fraction, hit.body, hit.child); });
 }
 
 void Queries3D::sortBodies(std::vector<Simulation::BodyId>& bodies) {

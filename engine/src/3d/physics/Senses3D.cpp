@@ -12,6 +12,7 @@
 #include "haylen/3d/physics/Sight3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Ray3D.hpp"
 
 namespace haylen::physics3d {
@@ -140,7 +141,7 @@ void Senses3D::look() {
         for (std::size_t index = begin; index < end; ++index) {
             Sight3D& sight = *looking[index];
             const std::uint32_t self = sight.options.body.getId();
-            const float halfCosine = std::cos(sight.options.angle * 0.5F);
+            const float halfCosine = math::Math::cos(sight.options.angle * 0.5F);
             for (Sight3D::Candidate& candidate : sight.candidates) {
                 const math::Vec3 offset = candidate.point - sight.eyePoint;
                 const float distance = offset.getLength();

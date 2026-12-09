@@ -19,13 +19,13 @@ std::string_view Quat::eulerOrderName(EulerOrder value) noexcept {
 }
 
 Quat Quat::fromAxisAngle(Vec3 axis, float angle) {
-    const Vec3 direction = axis.getNormalized() * std::sin(angle * 0.5F);
-    return {direction.x, direction.y, direction.z, std::cos(angle * 0.5F)};
+    const Vec3 direction = axis.getNormalized() * Math::sin(angle * 0.5F);
+    return {direction.x, direction.y, direction.z, Math::cos(angle * 0.5F)};
 }
 
 Quat Quat::fromAxis(char axis, float angle) noexcept {
-    const float sine = std::sin(angle * 0.5F);
-    const float cosine = std::cos(angle * 0.5F);
+    const float sine = Math::sin(angle * 0.5F);
+    const float cosine = Math::cos(angle * 0.5F);
     if (axis == 'x') {
         return {sine, 0.0F, 0.0F, cosine};
     }

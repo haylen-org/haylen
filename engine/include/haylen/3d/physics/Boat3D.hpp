@@ -63,7 +63,6 @@ class Boat3D final {
     void requireLive() const;
     void update(float deltaSeconds);
     [[nodiscard]] bool touchesWater(math::Vec3 surfaceUp) const;
-    [[nodiscard]] static float lost(float rate, float deltaSeconds);
     void drag(math::Vec3 forward, math::Vec3 up, float deltaSeconds);
     void push(math::Vec3 forward, math::Vec3 up);
 

@@ -650,6 +650,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/KalmanFilter.cpp
   src/math/LowPassFilter.cpp
   src/math/MarchingSquares.cpp
+  src/math/Math.cpp
   src/math/Mat3.cpp
   src/math/Mat4.cpp
   src/math/MatrixBatch.cpp
@@ -1001,6 +1002,10 @@ endif()
 # App code compiles with the x64 instructions of the engine too, so the inline functions it shares with the engine keep one code.
 if(HAYLEN_X64_INSTRUCTIONS)
   target_compile_options(haylen-engine INTERFACE ${HAYLEN_X64_INSTRUCTIONS})
+endif()
+# App code compiles without fused operations too, so the inline functions of the math it shares with the engine keep the rounding of the engine.
+if(HAYLEN_FLOAT_OPTIONS)
+  target_compile_options(haylen-engine INTERFACE ${HAYLEN_FLOAT_OPTIONS})
 endif()
 target_include_directories(haylen-engine
   PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include" "${HAYLEN_GENERATED_INCLUDE_DIR}"

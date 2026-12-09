@@ -3845,7 +3845,7 @@ print(m.degrees(turn)) -- close to 20
 
 ### m.dampFactor(rate, dt)
 
-Returns `1 - exp(-rate * dt)`, the share of the way to move this frame, so that smoothing behaves the same at any frame rate. A higher `rate` follows the target faster.
+Returns `1 - m.exp(-rate * dt)`, the share of the way to move this frame, so that smoothing behaves the same at any frame rate. A higher `rate` follows the target faster.
 
 ```lua
 local m = require('haylen.math')
@@ -3859,6 +3859,18 @@ scene.push({
         camera.x = m.lerp(camera.x, player.x, m.dampFactor(8, dt))
     end,
 })
+```
+
+### m.sin(radians), m.cos(radians) and m.exp(power)
+
+Return the sine and the cosine of an angle and e raised to a power, like `math.sin`, `math.cos` and `math.exp`, which come from the C library of each platform and may differ in their last bit from one system to another. These give the same number to the bit on every platform, as a float, so a game whose players step the same 3D physics world, such as a game with rollback, computes what it feeds the world with them. The physics, `m.dampFactor` and the quaternions that `m.quat` builds from an axis and an angle or from Euler angles use them too.
+
+```lua
+local m = require('haylen.math')
+
+local heading = 0.25
+local push = m.vec3(m.sin(heading), 0, m.cos(heading)) * 40
+print(m.exp(0)) -- 1.0
 ```
 
 ### m.radians(degrees)

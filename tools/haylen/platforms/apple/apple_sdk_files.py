@@ -3,7 +3,7 @@ class AppleSdkFiles:
 
     - `framework`: `Haylen.xcframework`, the engine and the runtime of every slice with the public headers.
     - `lua`: `HaylenLua.xcframework`, the Lua layer and the Lua player of every slice, which only the apps that run Lua link. The link takes the player only when nothing else defines `haylen::core::Application::create` and `configureProcess`, so every app defines them once.
-    - `settings`: `haylen-apple.json`, the system frameworks that the engine links on each platform and the preprocessor definitions that C++ sources compile with against the headers.
+    - `settings`: `haylen-apple.json`, the system frameworks that the engine links on each platform and the preprocessor definitions and compile options that C++ sources compile with against the headers.
     - `privacy`: the privacy manifest of the engine.
     - `swiftHelpers`: the Swift helpers of the bridge, which every app compiles.
     - `include`: the public headers, and `cmake`: the CMake package whose `haylen::native` native libraries compile against.

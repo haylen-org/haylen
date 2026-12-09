@@ -7,6 +7,7 @@
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
 #include "haylen/3d/physics/World.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::physics3d {
@@ -82,23 +83,18 @@ bool Boat3D::touchesWater(math::Vec3 surfaceUp) const {
     return water.contains(keel);
 }
 
-// A drag is a rate per second, so the share of the speed it takes in a step is the same whatever the steps add up to.
-float Boat3D::lost(float rate, float deltaSeconds) {
-    return 1.0F - std::exp(-rate * deltaSeconds);
-}
-
 // The water takes away a share of the speed of the hull through it, more across the hull than along it, and a share of its turn.
 void Boat3D::drag(math::Vec3 forward, math::Vec3 up, float deltaSeconds) {
     Body& body = options.body;
     const math::Vec3 flow = water.getOptions().flow;
     const math::Vec3 side = math::Vec3::cross(forward, up);
     const math::Vec3 through = body.getLinearVelocity() - flow;
-    const float along = math::Vec3::dot(through, forward) * lost(options.forwardDrag, deltaSeconds);
-    const float across = math::Vec3::dot(through, side) * lost(options.sideDrag, deltaSeconds);
+    const float along = math::Vec3::dot(through, forward) * math::Math::dampFactor(options.forwardDrag, deltaSeconds);
+    const float across = math::Vec3::dot(through, side) * math::Math::dampFactor(options.sideDrag, deltaSeconds);
     body.setLinearVelocity(body.getLinearVelocity() - forward * along - side * across);
 
     const math::Vec3 turn = body.getAngularVelocity();
-    const float around = math::Vec3::dot(turn, up) * lost(options.turnDrag, deltaSeconds);
+    const float around = math::Vec3::dot(turn, up) * math::Math::dampFactor(options.turnDrag, deltaSeconds);
     body.setAngularVelocity(turn - up * around);
 }
 

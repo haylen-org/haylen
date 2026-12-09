@@ -281,7 +281,7 @@ SoftBodyShape3D::Settings SoftBodyShape3D::Settings::sphere(const Sphere& sphere
         const float polar = math::Math::kPi * static_cast<float>(ring + 1) / static_cast<float>(rings + 1);
         for (std::uint32_t segment = 0; segment < segments; ++segment) {
             const float around = math::Math::kTau * static_cast<float>(segment) / static_cast<float>(segments);
-            settings.vertices.push_back(math::Vec3{std::sin(polar) * std::cos(around), std::cos(polar), std::sin(polar) * std::sin(around)} * sphere.radius);
+            settings.vertices.push_back(math::Vec3{math::Math::sin(polar) * math::Math::cos(around), math::Math::cos(polar), math::Math::sin(polar) * math::Math::sin(around)} * sphere.radius);
         }
     }
 
