@@ -1,5 +1,6 @@
--- Clip editing: a paper plane flies a figure eight from a clip baked in Lua at 60 keys a second, in the left pane as it is and in the right pane through the edit that the person picks: a trim of the part between two times, the clip joined with a loop in the air, a resample at fewer frames a second, an optimization or a compression within a tolerance, or the clip made additive against its own pose at a time. Beads mark the keys of each position track and dots trace its curve, so fewer keys and corners show at once, and the status compares the keys, the memory and the largest gap from the original.
+-- Clip editing: a paper plane flies a figure eight from a clip baked in Lua at 60 keys a second, in the left pane as it is and in the right pane through the edit that the person picks: a trim of the part between two times, the clip joined with a loop in the air, a resample at fewer frames a second, an optimization or a compression within a tolerance, or the clip made additive against its own pose at a time, which a pose adds by a weight over that pose, with a line from the reference pose to the plane that shows the difference it adds. Beads mark the keys of each position track and dots trace its curve, so fewer keys and corners show at once, and the status compares the keys, the memory and the largest gap from the original.
 local animation3d = require('haylen.animation3d')
+local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -35,6 +36,7 @@ function ClipEditing:enter()
     self.rate = 8
     self.trimStart, self.trimEnd = 1, 3
     self.referenceTime = 0
+    self.weight = 1
     self.results = Results(self.entry.code)
     self.original = ClipEditing.bake('flight', ClipEditing.flightTime, ClipEditing.figureEight, {bank = 2.5, events = {{time = 1, name = 'chime'}, {time = 3, name = 'chime'}}})
     self.originalText = ClipEditing.describe(self.original)
@@ -49,6 +51,8 @@ function ClipEditing:enter()
     local floor = parts.material('grass')
     local sphere = shapes.sphere(1)
     self.sphere, self.beadMaterial = sphere, bead
+    -- A pose of one bone named after the target of the tracks, which the additive clip moves over the reference pose of the flight.
+    self.pose = animation3d.newPose(animation3d.newSkeleton({{name = 'Plane'}}))
     self.views = {}
     for pane = 1, 2 do
         local world = self:renderWorld(pane)
@@ -57,7 +61,7 @@ function ClipEditing:enter()
         for index = 1, ClipEditing.curveDots do
             view.dots[index] = world:add({mesh = sphere, materials = {dot}, castsShadows = false})
         end
-        view.reference = world:add({mesh = sphere, materials = {parts.material('sun')}, transform = m.compose({0, 0, 0}, nil, {0.08, 0.08, 0.08}), visible = false})
+        view.reference = world:add({mesh = sphere, materials = {parts.material('sun')}, castsShadows = false, visible = false})
         view.player = animation3d.newClipPlayer(self.original)
         view.player:on('event', function() view.glow = ClipEditing.glowTime end, {owner = self})
         self.views[pane] = view
@@ -66,7 +70,7 @@ function ClipEditing:enter()
     self.orbit:frame(m.box({-2.6, 0, -1.8}, {2.6, 2.6, 1.8}))
 
     self:frame({
-        hint = 'The left plane flies the clip as it was baked, the right one the edit you pick. The coral beads mark the keys of the position track: an optimization keeps the keys that a straight line cannot bring back, and a resample keeps a fixed rate, whose corners show at a few frames a second.',
+        hint = 'The left plane flies the clip as it was baked, the right one the edit you pick. The coral beads mark the keys of the position track: an optimization keeps the keys that a straight line cannot bring back, and a resample keeps a fixed rate, whose corners show at a few frames a second. The additive clip holds only the difference from the pose at its reference time, the yellow ball, and the line shows what it adds over that pose: at full weight the plane flies the whole figure eight, and a lower weight flies a smaller one around the ball.',
         code = self:source(),
         controls = {
             ui.formField{label = 'Edit', ui.stepper{id = 'edit', items = ClipEditing.edits, selected = self.edit, wrap = true, onChange = function(event) self:setValue('edit', event.value) end}},
@@ -74,6 +78,7 @@ function ClipEditing:enter()
             ui.formField{label = 'Frames a second of a resample', ui.slider{id = 'rate', min = 1, max = 30, step = 1, value = self.rate, showValue = true, decimals = 0, onChange = function(event) self:setValue('rate', event.value) end}},
             ui.formField{label = 'Part that a trim keeps, in seconds', ui.rangeSlider{id = 'trim', min = 0, max = ClipEditing.flightTime, step = 0.25, low = self.trimStart, high = self.trimEnd, showValue = true, onChange = function(event) self:setTrim(event.low, event.high) end}},
             ui.formField{label = 'Time of the reference pose of the additive clip', ui.slider{id = 'reference', min = 0, max = ClipEditing.flightTime, step = 0.25, value = self.referenceTime, showValue = true, onChange = function(event) self:setValue('referenceTime', event.value) end}},
+            ui.formField{label = 'Weight of the additive clip over its reference pose', ui.slider{id = 'weight', min = 0, max = 1, step = 0.05, value = self.weight, showValue = true, decimals = 2, onChange = function(event) self:setValue('weight', event.value) end}},
         },
     })
 end
@@ -161,8 +166,9 @@ function ClipEditing:applyEdit()
     right.player.clip = edited
     right.player.time = math.min(self.views[1].player.time, edited.duration)
     right.reference.visible = self.edit == 'additive'
-    self:placeKeys(self.views[1], self.original)
-    self:placeKeys(right, edited)
+    right.reference.transform = m.compose(self.original:track('Plane', 'position'):sample(self.referenceTime), nil, {0.08, 0.08, 0.08})
+    self:placeKeys(self.views[1], self.original, false)
+    self:placeKeys(right, edited, self.edit == 'additive')
     self.gap = self:largestGap(edited)
     self.editedText = ClipEditing.describe(edited)
     self:setCode(self:source())
@@ -178,6 +184,21 @@ function ClipEditing:checkFirstEdit(edited)
     local before, after = self.original.tracks[1].keyCount, edited.tracks[1].keyCount
     local kept = after < before / 2 and self.gap <= self.tolerance / 100 + 1.0e-3
     self.results:set('optimize', kept and 'pass' or 'fail', 'An optimized clip keeps fewer keys within its tolerance', string.format('The position track went from %d keys to %d, and each key of the original is at most %.2f cm away on any axis, within a tolerance of %.1f cm.', before, after, self.gap * 100, self.tolerance))
+    self:checkAdditive()
+end
+
+-- The flight made additive against its pose at a second and added at full weight over that pose flies the flight again, so the plane stays on its figure eight in the air.
+function ClipEditing:checkAdditive()
+    local additive = self.original:toAdditive(self.original, {time = 1})
+    local track = self.original:track('Plane', 'position')
+    local largest = 0
+    for step = 0, 16 do
+        local time = step / 16 * ClipEditing.flightTime
+        self.pose:sample(self.original, 1)
+        self.pose:sampleAdditive(additive, time, {weight = 1})
+        largest = math.max(largest, (self.pose:transform('Plane').position - track:sample(time)):length())
+    end
+    self.results:set('additive', largest < 1.0e-3 and 'pass' or 'fail', 'An additive clip added at full weight over its reference pose flies the flight again', string.format('The plane strays at most %.2f mm from the flight.', largest * 1000))
 end
 
 -- How far the edit strays from each key of the original on any axis, which is what the tolerance of an optimization bounds. An additive clip, a trim or a joined loop runs on other times, so it has no such gap.
@@ -195,8 +216,23 @@ function ClipEditing:largestGap(edited)
     return largest
 end
 
+-- Where the plane of a clip stands at a time: the value of its position track, or for an additive clip its difference added by the weight over the reference pose of the flight.
+function ClipEditing:positionOf(clip, time, additive)
+    if not additive then
+        return clip:track('Plane', 'position'):sample(time)
+    end
+    return self:addedOver(clip, time).position
+end
+
+-- The transform of the plane with the additive clip at a time added by the weight over the pose of the flight at the reference time.
+function ClipEditing:addedOver(clip, time)
+    self.pose:sample(self.original, self.referenceTime)
+    self.pose:sampleAdditive(clip, time, {weight = self.weight})
+    return self.pose:transform('Plane')
+end
+
 -- A bead on every key of the position track of a clip and dots along its curve.
-function ClipEditing:placeKeys(view, clip)
+function ClipEditing:placeKeys(view, clip, additive)
     local track = clip:track('Plane', 'position')
     local times = track:times()
     for index = 1, math.max(#times, #view.beads) do
@@ -207,11 +243,11 @@ function ClipEditing:placeKeys(view, clip)
         end
         bead.visible = index <= #times
         if index <= #times then
-            bead.transform = m.compose(track:sample(times[index]), nil, {0.035, 0.035, 0.035})
+            bead.transform = m.compose(self:positionOf(clip, times[index], additive), nil, {0.035, 0.035, 0.035})
         end
     end
     for index, dot in ipairs(view.dots) do
-        dot.transform = m.compose(track:sample((index - 1) / (#view.dots - 1) * clip.duration), nil, {0.015, 0.015, 0.015})
+        dot.transform = m.compose(self:positionOf(clip, (index - 1) / (#view.dots - 1) * clip.duration, additive), nil, {0.015, 0.015, 0.015})
     end
 end
 
@@ -232,6 +268,10 @@ function ClipEditing:source()
         "print(flight:track('Plane', 'position').keyCount, edited.memorySize)",
         'player.clip = edited',
     }
+    if self.edit == 'additive' then
+        lines[4] = string.format('pose:sample(flight, %.2f)', self.referenceTime)
+        lines[5] = string.format('pose:sampleAdditive(edited, player.time, {weight = %.2f})', self.weight)
+    end
     return table.concat(lines, '\n')
 end
 
@@ -245,7 +285,14 @@ function ClipEditing:update(dt)
     for _, view in ipairs(self.views) do
         local player = view.player
         player:update(dt)
-        view.plane.transform = m.compose(player:value('Plane', 'position'), player:value('Plane', 'rotation'))
+        if view == self.views[2] and self.edit == 'additive' then
+            local added = self:addedOver(player.clip, player.time)
+            view.position = added.position
+            view.plane.transform = m.compose(added.position, added.rotation)
+        else
+            view.position = player:value('Plane', 'position')
+            view.plane.transform = m.compose(view.position, player:value('Plane', 'rotation'))
+        end
         view.glow = math.max(view.glow - dt, 0)
         view.plane.tint = view.glow > 0 and parts.colors.sun or {r = 1, g = 1, b = 1, a = 1}
     end
@@ -254,12 +301,31 @@ function ClipEditing:update(dt)
 end
 
 function ClipEditing:draw()
+    self:drawDifference()
     for pane, text in ipairs({'Original, baked at 60 keys a second', 'Edited'}) do
         local rect = self.orbit.panes[pane].rect
         if rect then
             Test.caption(text, rect.x + 12, rect.y + self.caption / 2, {color = Test.ink, anchor = {0, 0.5}, wrap = false, maxWidth = rect.width - 24, minScale = 0.5, layer = 40})
         end
     end
+end
+
+-- The line from the reference pose to the plane of the additive clip, which is the difference that the clip adds at this time, with the name of the reference above its start and the name of the difference past its end.
+function ClipEditing:drawDifference()
+    local plane = self.views[2].position
+    if self.edit ~= 'additive' or not plane then
+        return
+    end
+    local eye = self:eye(2)
+    local reference = self.original:track('Plane', 'position'):sample(self.referenceTime)
+    local fromX, fromY, fromDepth = eye:project(reference)
+    local toX, toY, toDepth = eye:project(plane)
+    if fromDepth <= 0 or toDepth <= 0 then
+        return
+    end
+    graphics2d.drawLine(fromX, fromY, toX, toY, 3, Test.warm, {layer = 50})
+    Test.caption('Reference pose', fromX - 10, fromY - 10, {size = 18, color = '#FFFFFFFF', anchor = {1, 1}, wrap = false, layer = 52})
+    Test.caption('Added difference', toX + 12, toY + 12, {size = 18, color = Test.warm, anchor = {0, 0}, wrap = false, layer = 52})
 end
 
 return ClipEditing
