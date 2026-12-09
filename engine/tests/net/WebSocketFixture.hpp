@@ -9,6 +9,7 @@
 #include <Poco/Net/HTTPServerParams.h>
 #include <Poco/Net/HTTPServerRequest.h>
 #include <Poco/Net/HTTPServerResponse.h>
+#include <Poco/Net/NetException.h>
 #include <Poco/Net/ServerSocket.h>
 #include <Poco/Net/WebSocket.h>
 #include <Poco/Timespan.h>
@@ -16,8 +17,10 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -32,6 +35,10 @@ class WebSocketFixture : public ::testing::Test {
     // A server reads each frame and serves for a bounded time, so a test that hangs ends instead of keeping its threads.
     static constexpr long kReceiveSeconds = 30;
     static constexpr std::chrono::seconds kServeLimit{60};
+
+    // The refused addresses take their ports below the first port that any system hands to a bind to port 0, which is 32768 on Linux and Android and 49152 on the others.
+    static constexpr std::uint16_t kFirstRefusedPort = 20000;
+    static constexpr std::uint16_t kFirstEphemeralPort = 32768;
 
     class EchoServer final {
       public:
@@ -166,12 +173,20 @@ class WebSocketFixture : public ::testing::Test {
         return done();
     }
 
-    // Returns an address where nothing listens, so every connection attempt fails at once.
+    // Returns an address where nothing listens, so every connection attempt is refused at once. No bind to port 0 hands out its port, so no server of a test that runs beside it, in this process or another, takes the port and answers.
     static std::string refusedUrl() {
-        Poco::Net::ServerSocket unused(Poco::Net::SocketAddress("127.0.0.1", 0));
-        const std::string url = "ws://127.0.0.1:" + std::to_string(unused.address().port());
-        unused.close();
-        return url;
+        for (std::uint16_t port = kFirstRefusedPort; port < kFirstEphemeralPort; ++port) {
+            try {
+                Poco::Net::ServerSocket probe;
+                probe.bind(Poco::Net::SocketAddress("127.0.0.1", port), false);
+                probe.close();
+                return "ws://127.0.0.1:" + std::to_string(port);
+            } catch (const Poco::Net::NetException&) {
+                continue;
+            }
+        }
+
+        throw std::runtime_error("No port from " + std::to_string(kFirstRefusedPort) + " to " + std::to_string(kFirstEphemeralPort - 1) + " is free on 127.0.0.1 for a refused address.");
     }
 };
 
