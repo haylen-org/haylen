@@ -131,11 +131,8 @@ Renderer2D::Renderer2D(graphics::Device& device, core::JobSystem& jobs, graphics
     state->quad = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"}));
 
     constexpr std::uint16_t kFull = 65535;
-    const std::array<GpuInstance, 2> screen{
-        GpuInstance{.position = {0.0F, 0.0F}, .size = {1.0F, 1.0F}, .uv = {0, 0, kFull, kFull}, .color = 0xFFFFFFFFU, .flash = 0, .rotation = 0.0F, .parameters = {0, 0, 0, 0}, .pivot = {0.0F, 0.0F}},
-        GpuInstance{.position = {0.0F, 0.0F}, .size = {1.0F, 1.0F}, .uv = {0, kFull, kFull, 0}, .color = 0xFFFFFFFFU, .flash = 0, .rotation = 0.0F, .parameters = {0, 0, 0, 0}, .pivot = {0.0F, 0.0F}},
-    };
-    state->screen = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(screen)), .usage = {.vertex = true}, .label = "haylen-screen"}));
+    const GpuInstance screen{.position = {0.0F, 0.0F}, .size = {1.0F, 1.0F}, .uv = {0, 0, kFull, kFull}, .color = 0xFFFFFFFFU, .flash = 0, .rotation = 0.0F, .parameters = {0, 0, 0, 0}, .pivot = {0.0F, 0.0F}};
+    state->screen = device.own(device.getGpu().makeBuffer({.data = std::as_bytes(std::span(&screen, 1)), .usage = {.vertex = true}, .label = "haylen-screen"}));
     state->loadPrograms();
 
     // Light maps hold light in floating point where the device renders, blends and filters it, so lights can brighten the scene beyond its unlit colors.
@@ -548,20 +545,18 @@ void Renderer2D::drawMesh(const Mesh& mesh, const DrawOrder& order, const math::
     addMesh(mesh.getTexture(), mesh.getVertices(), mesh.getIndices(), order, &transform, fadeEdges);
 }
 
-// Render targets of GPU devices that start at the bottom row are flipped, like sprites flip them, so meshes sample them upright.
 void Renderer2D::addMesh(const graphics::Texture& texture, std::span<const MeshVertex> vertices, std::span<const std::uint32_t> indices, const DrawOrder& order, const math::Transform2D* transform, bool fadeEdges) {
     if (!state->accepts(order)) {
         return;
     }
 
     const graphics::Texture& used = texture.isValid() ? texture : state->white;
-    const bool flipped = used.getResource()->isFlipped();
     std::vector<GpuVertex>& packed = state->scratchVertices;
     packed.clear();
     FrameStorage::reserveFor(packed, vertices.size());
     for (const MeshVertex& vertex : vertices) {
         const math::Vec2 position = transform != nullptr ? transform->apply(vertex.position) : vertex.position;
-        packed.push_back({{position.x, position.y}, {vertex.uv.x, flipped ? 1.0F - vertex.uv.y : vertex.uv.y}, vertex.color.toRgba8()});
+        packed.push_back({{position.x, position.y}, {vertex.uv.x, vertex.uv.y}, vertex.color.toRgba8()});
     }
 
     if (!fadeEdges) {
@@ -579,7 +574,7 @@ void Renderer2D::drawStroke(std::span<const math::Vec2> points, const Stroke& st
     }
 
     const graphics::Texture& used = stroke.texture.isValid() ? stroke.texture : state->white;
-    state->strokes.build(points, stroke, state->getPixelSize(), used.getSize(), used.getResource()->isFlipped());
+    state->strokes.build(points, stroke, state->getPixelSize(), used.getSize());
     state->addMesh(used, state->strokes.getVertices(), state->strokes.getIndices(), order);
 }
 
@@ -834,7 +829,7 @@ void Renderer2D::drawPoints(std::span<const math::Vec2> points, float radius, st
     FrameStorage::reserveFor(dots, points.size());
     for (std::size_t index = 0; index < points.size(); ++index) {
         const Shape dot{.bounds = math::Rect::fromCenter(points[index], {radius * 2.0F, radius * 2.0F}), .radii = {radius, radius, radius, radius}, .color = colors[colors.size() == 1 ? 0 : index]};
-        dots.push_back(GpuInstance::makeShape(dot, margin, false));
+        dots.push_back(GpuInstance::makeShape(dot, margin));
     }
 
     state->addInstances(Program::Shape, order, state->white, dots, lowestPoint(points) + radius);

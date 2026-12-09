@@ -6,7 +6,7 @@
 @include haylen/tone3d.glsl
 
 @fs bloom3d_fs
-// The settings: the threshold of the light that glows and the share of the threshold over which the glow fades in, 1 for a view whose light is compressed, as in a view of 8 bits, and the spread of the tent in pixels of its source. The size: 1 over the size of the source image and 1 over the size of the image that the pass draws into. The glow: its intensity, the intensity of the dirt of the lens, and 1 when the rows of the images run from the bottom.
+// The settings: the threshold of the light that glows and the share of the threshold over which the glow fades in, 1 for a view whose light is compressed, as in a view of 8 bits, and the spread of the tent in pixels of its source. The size: 1 over the size of the source image and 1 over the size of the image that the pass draws into. The glow: its intensity and the intensity of the dirt of the lens.
 layout(binding=0) uniform bloom3d_params {
     vec4 settings;
     vec4 size;
@@ -48,8 +48,7 @@ void main() {
 #if defined(HAYLEN_COMBINE)
     vec4 light = textureLod(sampler2D(source_image, source_sampler), uv, 0.0);
     vec3 spread = textureLod(sampler2D(glow_image, glow_sampler), uv, 0.0).rgb;
-    vec2 dirt_place = glow.z > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv;
-    vec3 dirt = textureLod(sampler2D(dirt_image, dirt_sampler), dirt_place, 0.0).rgb;
+    vec3 dirt = textureLod(sampler2D(dirt_image, dirt_sampler), uv, 0.0).rgb;
     vec3 color = settings.z > 0.5 ? haylen_expand_light(light.rgb) : light.rgb;
     color += spread * (glow.x + dirt * glow.y);
     if (settings.z > 0.5) {

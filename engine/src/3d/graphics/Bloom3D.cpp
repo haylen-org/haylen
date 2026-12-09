@@ -205,7 +205,6 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     State::Chain& chain = current.prepareChain(frame.view, frame.width, frame.height, State::getReachedLevels(current.options, frame.tile.reach));
     const Options& options = current.options;
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
-    const bool rowsFromBottom = !current.device.getGpu().getCapabilities().originTopLeft;
 
     State::Block block{.settings = {options.threshold, options.knee, frame.compresses ? 1.0F : 0.0F, options.radius}};
     gpu::Device::Image source = frame.light;
@@ -242,7 +241,7 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
 
     const graphics::Texture& dirt = options.dirt.isValid() ? options.dirt : current.device.getWhiteTexture();
     block.size = {1.0F / static_cast<float>(frame.width), 1.0F / static_cast<float>(frame.height), 1.0F / static_cast<float>(frame.width), 1.0F / static_cast<float>(frame.height)};
-    block.glow = {options.intensity, options.dirt.isValid() ? options.dirtIntensity : 0.0F, rowsFromBottom ? 1.0F : 0.0F, 0.0F};
+    block.glow = {options.intensity, options.dirt.isValid() ? options.dirtIntensity : 0.0F, 0.0F, 0.0F};
     gpu::Device::Bindings bindings;
     bindings.textures[State::kSourceSlot] = frame.light;
     bindings.samplers[State::kSourceSlot] = linear;

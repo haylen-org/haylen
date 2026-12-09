@@ -103,7 +103,7 @@ void haylen_vertex_main() {
     haylen_source = vec4(0.0, 0.0, 1.0, 1.0);
     haylen_data = vec4(0.0);
 #elif defined(HAYLEN_SHAPE)
-    // The quad reaches past the edge by the margin, where the edge fades out, and turns with the shape around its center, while the texture coordinates go from 0 to 1 across the rectangle of the shape, upright on a flipped texture. The flags of the form say whether the shape is an ellipse and whether its texture is flipped. The fragment stage measures from the center in the frame of the shape, where the border and the radii of the corners take their shares of the shorter half side, and from the same point turned so the sector lies around the x axis. The edge fades over the softness, or over one pixel, the mean of how far the point of the shape moves from one pixel to the next across and down, which the canvas fixes for the whole shape since it maps the canvas to the pixels without bending it.
+    // The quad reaches past the edge by the margin, where the edge fades out, and turns with the shape around its center, while the texture coordinates go from 0 to 1 across the rectangle of the shape. The flags of the form say whether the shape is an ellipse. The fragment stage measures from the center in the frame of the shape, where the border and the radii of the corners take their shares of the shorter half side, and from the same point turned so the sector lies around the x axis. The edge fades over the softness, or over one pixel, the mean of how far the point of the shape moves from one pixel to the next across and down, which the canvas fixes for the whole shape since it maps the canvas to the pixels without bending it.
     vec2 local = (corner * 2.0 - 1.0) * (shape_half_size + shape_reach.y);
     float sine = sin(shape_rotation);
     float cosine = cos(shape_rotation);
@@ -112,9 +112,6 @@ void haylen_vertex_main() {
     haylen_output_point = world;
     float flags = floor(shape_form.w * 65535.0 + 0.5);
     uv = local / shape_half_size * 0.5 + 0.5;
-    if (flags >= 2.0) {
-        uv.y = 1.0 - uv.y;
-    }
     color = shape_color;
     haylen_flash = vec4(0.0);
     haylen_text_style = vec3(0.0);
@@ -128,7 +125,7 @@ void haylen_vertex_main() {
     vec2 across = 0.5 * haylen_viewport.x * vec2(view_projection[0].x, view_projection[1].x);
     vec2 down = 0.5 * haylen_viewport.y * vec2(view_projection[0].y, view_projection[1].y);
     float pixel = 0.5 * (length(across) + length(down)) / max(abs(across.x * down.y - across.y * down.x), 0.000001);
-    haylen_shape_form = vec4(shape_form.x * shorter, max(max(pixel, shape_reach.x), 0.000001), shorter, mod(flags, 2.0));
+    haylen_shape_form = vec4(shape_form.x * shorter, max(max(pixel, shape_reach.x), 0.000001), shorter, flags);
     haylen_shape_radii = shape_radii * shorter;
     haylen_shape_border = shape_border_color;
 #else

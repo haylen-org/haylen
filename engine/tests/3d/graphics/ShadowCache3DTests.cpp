@@ -27,7 +27,7 @@ class ShadowCache3DTest : public ::testing::Test {
     RenderWorld3D world;
     RenderWorld3D::LightOptions spot{.type = RenderWorld3D::LightType::Spot, .castsShadows = true};
     RenderWorld3D::LightOptions point{.type = RenderWorld3D::LightType::Point, .castsShadows = true};
-    ShadowPlanner3D planner{{}, true, kMaxImageSize, true};
+    ShadowPlanner3D planner{{}, kMaxImageSize, true};
     ShadowCache3D cache{planner};
 };
 

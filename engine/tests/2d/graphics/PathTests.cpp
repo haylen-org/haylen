@@ -280,8 +280,8 @@ TEST_F(PathCoverageTest, StrokesEveryOutlineAndKeepsItsTriangles) {
     EXPECT_THROW(static_cast<void>(tessellation.getStroke(path, perPoint, 1.0F, {1.0F, 1.0F}, strokes)), std::invalid_argument);
 }
 
-// A tinted mesh takes the color with the coverage of each vertex as its alpha, lands where the transform places it and flips its rows for a texture that starts at the bottom.
-TEST(PathDrawTest, TintsPlacesAndFlipsTheTrianglesOfAPath) {
+// A tinted mesh takes the color with the coverage of each vertex as its alpha, lands where the transform places it and keeps the texture coordinates of its vertices, since render targets keep their top row first as textures do.
+TEST(PathDrawTest, TintsAndPlacesTheTrianglesOfAPath) {
     test::EngineFixture fixture;
     RendererState state{fixture.engine().getGraphics(), fixture.engine().getJobs(), fixture.engine().getFrameComposer(), fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer()};
     state.pixelRect = {0.0F, 0.0F, 100.0F, 100.0F};
@@ -290,7 +290,6 @@ TEST(PathDrawTest, TintsPlacesAndFlipsTheTrianglesOfAPath) {
     const std::array<GpuVertex, 3> vertices{GpuVertex{{0.0F, 0.0F}, {0.0F, 0.25F}, 0xFFFFFFFFU}, GpuVertex{{10.0F, 0.0F}, {1.0F, 0.25F}, 0x80FFFFFFU}, GpuVertex{{0.0F, 10.0F}, {0.0F, 1.0F}, 0x00FFFFFFU}};
     const std::array<std::uint32_t, 3> indices{0, 1, 2};
     const haylen::graphics::RenderTarget target = fixture.engine().getGraphics().createRenderTarget(8, 8);
-    const bool flipped = target.getTexture().getResource()->isFlipped();
 
     state.addTintedMesh(target.getTexture(), vertices, indices, haylen::math::Color{1.0F, 0.0F, 0.0F, 0.5F}, haylen::math::Transform2D::compose({50.0F, 20.0F}, 0.0F, {2.0F, 2.0F}), {});
     ASSERT_EQ(state.vertices.size(), 3U);
@@ -299,7 +298,7 @@ TEST(PathDrawTest, TintsPlacesAndFlipsTheTrianglesOfAPath) {
     EXPECT_EQ(state.vertices[0].color, 0x800000FFU);
     EXPECT_EQ(state.vertices[1].color, 0x400000FFU);
     EXPECT_EQ(state.vertices[2].color, 0x000000FFU);
-    EXPECT_FLOAT_EQ(state.vertices[0].uv[1], flipped ? 0.75F : 0.25F);
+    EXPECT_FLOAT_EQ(state.vertices[0].uv[1], 0.25F);
     state.closeCanvas();
     state.resetFrame();
 }

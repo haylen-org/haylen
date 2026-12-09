@@ -197,7 +197,6 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     const gpu::Device::Pipeline summing = current.getSumPipeline();
     const Options& options = current.options;
     const math::Vec3 camera = frame.viewMatrix.getAffineInverse().getTranslation();
-    const bool rowsFromBottom = frame.reconstruction.size[2] > 0.5F;
     const std::array<float, 4> area{1.0F / static_cast<float>(images.width), 1.0F / static_cast<float>(images.height), 0.0F, 0.0F};
     bool summed = false;
     for (const RenderWorld3D::LightOptions& light : frame.lights) {
@@ -210,9 +209,9 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
             continue;
         }
 
-        // The place of the light follows the rows of the images as they lie in memory.
+        // The place of the light counts its rows from the top of the images.
         const float across = placement->device.x * 0.5F + 0.5F;
-        const float down = rowsFromBottom ? placement->device.y * 0.5F + 0.5F : 0.5F - placement->device.y * 0.5F;
+        const float down = 0.5F - placement->device.y * 0.5F;
         const std::array<float, 4> place{across, down, placement->along, placement->directional ? 0.0F : 1.0F};
         const math::Color color = light.color.getLinear();
         const float strength = ViewLight3D::findLightAtCamera(light, camera) * frame.exposure * options.intensity;

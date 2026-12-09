@@ -11,7 +11,7 @@
 @end
 
 @block haylen_output3d_fragment
-// The settings: 1 in the first number when the rows of the image run from the bottom, as on OpenGL, the lines that the view covers in the second, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the third, and 1 in the fourth when the camera grades its colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, and `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes.
+// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, and 1 in the third when the camera grades its colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, and `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes.
 layout(binding=0) uniform output3d_params {
     vec4 settings;
     vec4 area;
@@ -70,16 +70,15 @@ vec3 haylen_from_output(vec3 light) {
 @block haylen_output3d_main
 // The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. A view of half floats keeps the colors of textures of Display P3 that sRGB cannot show, and the light of the view comes into the gamut of the output with its hue kept before its contrast and its curve. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
 void main() {
-    if (settings.y > 0.5) {
+    if (settings.x > 0.5) {
         vec2 pixel = floor(area.xy + uv * area.zw);
-        float line = settings.y > 1.5 ? pixel.y : pixel.x;
-        if (mod(line, 2.0) != settings.z) {
+        float line = settings.x > 1.5 ? pixel.y : pixel.x;
+        if (mod(line, 2.0) != settings.y) {
             discard;
         }
     }
 
-    vec2 point = settings.x > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv;
-    vec4 light = texture(sampler2D(view_texture, view_sampler), point);
+    vec4 light = texture(sampler2D(view_texture, view_sampler), uv);
     vec3 straight = light.a > 0.0 ? light.rgb / light.a : vec3(0.0);
     if (lut.w > 0.5) {
         straight = haylen_expand_light(straight);
@@ -87,7 +86,7 @@ void main() {
 #ifdef HAYLEN_AUTO_EXPOSURE
     straight *= exp2(texture(sampler2D(exposure_texture, exposure_sampler), vec2(0.5)).r);
 #endif
-    bool graded = settings.w > 0.5;
+    bool graded = settings.z > 0.5;
     if (graded) {
         straight = haylen_grade_light(straight, grade_red, grade_green, grade_blue);
     }

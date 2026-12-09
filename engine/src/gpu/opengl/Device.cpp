@@ -54,11 +54,6 @@ Device::Device(Api flavour, const Surface& surface, bool validation) : context(m
         gl.enable(Gl::kTextureCubeMapSeamless);
     }
 
-    // The vertex stages write depth from 0 to 1, which clip control maps onto the depth of the attachments without the loss of precision that a range from -1 to 1 brings to reversed depth.
-    if (gl.getFeatures().clipControl) {
-        gl.clipControl(Gl::kLowerLeft, Gl::kZeroToOne);
-    }
-
     if (!gl.isWeb()) {
         ring = std::make_unique<UploadRing>(gl, state, kFramesInFlight);
     }
@@ -179,7 +174,6 @@ void Device::readCapabilities() {
     capabilities.multisampledTextures = multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;
-    capabilities.originTopLeft = false;
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
     capabilities.independentBlend = features.drawBuffersIndexed;
 
@@ -611,7 +605,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
         throw ContractError(ContractError::Rule::Program);
     }
 
-    auto program = std::make_shared<ShaderProgram>(gl, state, desc);
+    auto program = std::make_shared<ShaderProgram>(gl, state, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
     return {programs.add(std::move(program))};
 }
@@ -933,6 +927,9 @@ void Device::beginPass(const PassDesc& desc) {
     pass = {};
     applied = nullptr;
 
+    // Render targets keep their first row at the top, as the images that the device uploads do, while the swapchain keeps the bottom row of the window first, as the window system shows it.
+    state.setRowsFlipped(!swapchain);
+
     if (swapchain) {
         beginSwapchainPass(desc);
     } else {
@@ -1162,7 +1159,8 @@ StateCache::Rectangle Device::toWindow(const math::Rect& pixels) const noexcept 
     const auto right = static_cast<Gl::Int>(std::lround(pixels.x + pixels.width));
     const auto top = static_cast<Gl::Int>(std::lround(pixels.y));
     const auto bottom = static_cast<Gl::Int>(std::lround(pixels.y + pixels.height));
-    return {.x = left, .y = pass.height - bottom, .width = std::max(0, right - left), .height = std::max(0, bottom - top)};
+    const Gl::Int first = pass.swapchain ? pass.height - bottom : top;
+    return {.x = left, .y = first, .width = std::max(0, right - left), .height = std::max(0, bottom - top)};
 }
 
 void Device::applyViewport(const math::Rect& pixels) {
@@ -1194,6 +1192,7 @@ void Device::applyPipeline(Pipeline pipeline) {
     appliedBlocks = 0;
     bufferBlocks = 0;
     state.useProgram(applied->shader->getName());
+    applied->shader->setFlipped(!pass.swapchain);
     state.bindVertexArray(applied->vertexArray->getName());
     state.applyRaster(applied->raster);
 }

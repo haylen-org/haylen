@@ -19,8 +19,8 @@ class StrokeBuilder final {
     static constexpr int kMaxArcSteps = 64;
     static constexpr float kMinStep = 1e-6F;
 
-    // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points, `textureSize` the size of the texture in pixels and `flippedRows` turns its rows over for render targets that start at the bottom. Throws `std::invalid_argument` for a stroke whose values cannot draw.
-    void build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize, bool flippedRows);
+    // Replaces the vertices and indices with the triangles of the stroke, where `pixelSize` is the length of one pixel of the destination in the units of the points and `textureSize` the size of the texture in pixels. Throws `std::invalid_argument` for a stroke whose values cannot draw.
+    void build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize);
 
     [[nodiscard]] const std::vector<GpuVertex>& getVertices() const noexcept {
         return vertices;
@@ -76,7 +76,6 @@ class StrokeBuilder final {
     float miterLimit = 4.0F;
     float pixel = 1.0F;
     float textureScale = 0.0F;
-    bool flipped = false;
     bool continues = false;
 };
 

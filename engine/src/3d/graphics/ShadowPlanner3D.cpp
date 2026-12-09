@@ -11,7 +11,7 @@
 
 namespace haylen::graphics3d {
 
-ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, bool topLeft, int maxImageSize, bool moments) noexcept : depth(convention), originTopLeft(topLeft), momentsDrawn(moments) {
+ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, int maxImageSize, bool moments) noexcept : depth(convention), momentsDrawn(moments) {
     // A device whose images stay below the full atlas takes an atlas of half the size, with tiles of half the size.
     if (maxImageSize < atlasWidth) {
         atlasWidth /= 2;
@@ -379,15 +379,14 @@ math::Rect ShadowPlanner3D::getCascadePixels(std::size_t cascade) const noexcept
     return {static_cast<float>(cascade % 2) * size, static_cast<float>(cascade / 2) * size, size, size};
 }
 
-// Takes clip space to the texture coordinates of the pixels of the tile, whose rows run from the top of the atlas on most devices and from its bottom on OpenGL, and to a depth from 0 to 1.
+// Takes clip space to the texture coordinates of the pixels of the tile, whose rows run from the top of the atlas, and to a depth from 0 to 1.
 math::Mat4 ShadowPlanner3D::makeLookup(const math::Mat4& viewProjection, const math::Rect& pixels) const noexcept {
     const auto width = static_cast<float>(atlasWidth);
     const auto height = static_cast<float>(atlasHeight);
     const float scaleX = pixels.width * 0.5F / width;
     const float offsetX = (pixels.x + pixels.width * 0.5F) / width;
-    const float topY = (pixels.y + pixels.height * 0.5F) / height;
-    const float scaleY = originTopLeft ? -pixels.height * 0.5F / height : pixels.height * 0.5F / height;
-    const float offsetY = originTopLeft ? topY : 1.0F - topY;
+    const float scaleY = -pixels.height * 0.5F / height;
+    const float offsetY = (pixels.y + pixels.height * 0.5F) / height;
     const bool half = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
     const float scaleZ = half ? 0.5F : 1.0F;
     const float offsetZ = half ? 0.5F : 0.0F;
@@ -402,11 +401,7 @@ std::array<float, 4> ShadowPlanner3D::makeRect(const math::Rect& pixels) const n
     const float right = (pixels.x + pixels.width - kRectMargin) / width;
     const float top = (pixels.y + kRectMargin) / height;
     const float bottom = (pixels.y + pixels.height - kRectMargin) / height;
-    if (originTopLeft) {
-        return {left, top, right, bottom};
-    }
-
-    return {left, 1.0F - bottom, right, 1.0F - top};
+    return {left, top, right, bottom};
 }
 
 // The digest of the casters adds the digest of each one, so it holds the same for the same casters in any order, and their count.

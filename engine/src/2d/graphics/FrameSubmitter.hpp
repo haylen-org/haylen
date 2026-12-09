@@ -157,7 +157,6 @@ class FrameSubmitter final {
 
     struct BackdropFragmentParams {
         Vector settings{};
-        Vector flips{};
     };
 
     struct MetaballVertexParams {

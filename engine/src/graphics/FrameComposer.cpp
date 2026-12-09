@@ -57,7 +57,7 @@ struct FrameComposer::State {
     static constexpr int kTurnBlock = 1;
     static constexpr int kSourceImage = 0;
 
-    // The filter program copies an image when the first of its settings is 2, and flips its rows when the third is 1.
+    // The filter program copies an image when the first of its settings is 2.
     static constexpr float kCopyMode = 2.0F;
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
@@ -444,7 +444,7 @@ void FrameComposer::copy(const RenderTarget& image, const math::Rect& area, cons
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnParams turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const State::CopyParams params{.settings = {State::kCopyMode, 0.0F, gpu.getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}};
+    const State::CopyParams params{.settings = {State::kCopyMode, 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(State::kCopyBlock, std::as_bytes(std::span(&params, 1)));
     gpu.draw(0, 3, 1);

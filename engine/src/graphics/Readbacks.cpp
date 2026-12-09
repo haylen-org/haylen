@@ -58,10 +58,9 @@ void Readbacks::process(gpu::Device& gpu, core::JobSystem& jobs) {
 
         const int width = resource.getWidth();
         const int height = resource.getHeight();
-        const bool flipped = resource.isFlipped();
         TargetCallback done = std::move(read.done);
         reads.erase(reads.begin() + static_cast<std::ptrdiff_t>(index));
-        deliver(jobs, std::move(*copied), width, height, flipped, std::move(done));
+        deliver(jobs, std::move(*copied), width, height, std::move(done));
     }
 
     for (auto& [done, error] : failed) {
@@ -76,11 +75,11 @@ gpu::Device::ReadbackLayout Readbacks::getLayout(const TargetCallback& done) noe
 }
 
 // Pixels become an image of straight colors, and light keeps its floats as they are, each with its top row first.
-void Readbacks::deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, bool flipped, TargetCallback done) {
+void Readbacks::deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, TargetCallback done) {
     if (Device::ReadCallback* imageDone = std::get_if<Device::ReadCallback>(&done)) {
         // clang-format off
-        jobs.run([pixels = std::move(copied), width, height, flipped]() mutable {
-            return Image::fromRendered(std::move(pixels), width, height, flipped);
+        jobs.run([pixels = std::move(copied), width, height]() mutable {
+            return Image::fromRendered(std::move(pixels), width, height);
         }, [callback = std::move(*imageDone)](core::JobSystem::Result<Image> result) {
             callback(std::move(result.value), result.error);
         });
@@ -89,22 +88,18 @@ void Readbacks::deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied,
     }
 
     // clang-format off
-    jobs.run([floats = std::move(copied), width, height, flipped] {
-        return makeLight(floats, width, height, flipped);
+    jobs.run([floats = std::move(copied), width, height] {
+        return makeLight(floats, width, height);
     }, [callback = std::get<Device::LightReadCallback>(std::move(done))](core::JobSystem::Result<Device::TargetLight> result) {
         callback(std::move(result.value), result.error);
     });
     // clang-format on
 }
 
-Device::TargetLight Readbacks::makeLight(const std::vector<std::uint8_t>& copied, int width, int height, bool flipped) {
-    const std::size_t rowValues = static_cast<std::size_t>(width) * 4;
-    Device::TargetLight light{.width = width, .height = height, .values = std::vector<float>(rowValues * static_cast<std::size_t>(height))};
-    for (int row = 0; row < height; ++row) {
-        const int source = flipped ? height - 1 - row : row;
-        std::memcpy(light.values.data() + static_cast<std::size_t>(row) * rowValues, copied.data() + static_cast<std::size_t>(source) * rowValues * sizeof(float), rowValues * sizeof(float));
-    }
-
+Device::TargetLight Readbacks::makeLight(const std::vector<std::uint8_t>& copied, int width, int height) {
+    const std::size_t values = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    Device::TargetLight light{.width = width, .height = height, .values = std::vector<float>(values)};
+    std::memcpy(light.values.data(), copied.data(), values * sizeof(float));
     return light;
 }
 

@@ -7,7 +7,7 @@ layout(binding=0) uniform metaball_vs_params {
     mat4 view_projection;
     // Area: the world rectangle the surface can cover, xy its top-left corner and zw its size.
     vec4 area;
-    // Field: x is 1 when the field image starts at its bottom row, and y is 1 when the blend mode of the draw expects colors premultiplied by their alpha.
+    // Field: x is 1 when the blend mode of the draw expects colors premultiplied by their alpha.
     vec4 field;
 };
 
@@ -17,12 +17,12 @@ flat out float haylen_output_premultiply;
 out vec2 haylen_output_point;
 
 void main() {
-    haylen_output_premultiply = field.y;
+    haylen_output_premultiply = field.x;
     haylen_output_point = area.xy + corner * area.zw;
     vec4 position = view_projection * vec4(haylen_output_point, 0.0, 1.0);
     gl_Position = position;
     vec2 device = position.xy / position.w;
-    field_uv = vec2(device.x * 0.5 + 0.5, field.x > 0.5 ? device.y * 0.5 + 0.5 : 0.5 - device.y * 0.5);
+    field_uv = vec2(device.x * 0.5 + 0.5, 0.5 - device.y * 0.5);
 }
 @end
 

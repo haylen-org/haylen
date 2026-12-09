@@ -49,10 +49,9 @@ float read_depth(ivec2 texel) {
     return texelFetch(sampler2D(depth_image, depth_sampler), clamp(texel, ivec2(0), ivec2(view_size.xy) - 1), 0).r;
 }
 
-// The texel of the depth image that a texel of half the size reads: the first of the four it covers, counted from the top of the image, so it is the same pixel on every graphics API.
+// The texel of the depth image that a texel of half the size reads: the first of the four it covers.
 ivec2 source_texel(ivec2 half_texel) {
-    ivec2 first = min(haylen_view_flip_texel(half_texel, half_size.y, view_size) * 2, ivec2(view_size.xy) - 1);
-    return haylen_view_flip_texel(first, view_size.y, view_size);
+    return min(half_texel * 2, ivec2(view_size.xy) - 1);
 }
 
 #ifdef HAYLEN_UPSAMPLE
@@ -66,8 +65,7 @@ void main() {
     }
 
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
-    // The taps count their rows from the top of the image, as the pixels of half the size do.
-    vec2 center = haylen_view_flip_point(gl_FragCoord.xy, view_size.y, view_size) * 0.5 - 0.5;
+    vec2 center = gl_FragCoord.xy * 0.5 - 0.5;
     ivec2 base = ivec2(floor(center)) - 1;
     ivec2 last = ivec2(half_size.xy) - 1;
     vec4 sum = vec4(0.0);
@@ -75,13 +73,12 @@ void main() {
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 4; ++x) {
             ivec2 tap = clamp(base + ivec2(x, y), ivec2(0), last);
-            ivec2 stored = haylen_view_flip_texel(tap, half_size.y, view_size);
-            float tap_depth = read_depth(source_texel(stored));
+            float tap_depth = read_depth(source_texel(tap));
             if (tap_depth != settings.w) {
                 float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
                 vec2 offset = vec2(tap) - center;
                 float weight = exp(-0.5 * dot(offset, offset)) * exp(-abs(tap_distance - distance) / (0.05 * distance)) + 1e-5;
-                sum += texelFetch(sampler2D(half_light, half_sampler), stored, 0) * weight;
+                sum += texelFetch(sampler2D(half_light, half_sampler), tap, 0) * weight;
                 weights += weight;
             }
         }
@@ -136,10 +133,7 @@ vec4 light_at(vec3 origin, vec3 direction, float far, vec2 landing) {
         return vec4(0.0);
     }
     vec2 device = clip.xy / clip.w;
-    if (view_size.z < 0.5) {
-        device.y = -device.y;
-    }
-    vec2 place = device * 0.5 + 0.5;
+    vec2 place = vec2(device.x, -device.y) * 0.5 + 0.5;
     if (any(lessThan(place, vec2(0.0))) || any(greaterThan(place, vec2(1.0)))) {
         return vec4(0.0);
     }
@@ -232,7 +226,7 @@ void main() {
         n = -n;
     }
 
-    vec2 place = haylen_view_flip_point(gl_FragCoord.xy, half_size.y, view_size) + noise.yz;
+    vec2 place = gl_FragCoord.xy + noise.yz;
     vec2 random = vec2(pixel_noise(place, noise.x), pixel_noise(place.yx + 31.0, noise.x));
     float start = pixel_noise(place + 57.0, noise.x);
     vec3 origin = p + n * (0.002 * -p.z);

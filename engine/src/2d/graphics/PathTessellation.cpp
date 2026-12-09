@@ -162,7 +162,7 @@ void PathTessellation::buildStroke(StrokeBuild& stroke, const Stroke& value, flo
     for (std::size_t outline = 0; outline < outlines.counts.size(); ++outline) {
         const std::uint32_t count = outlines.counts[outline];
         white.closed = outlines.closed[outline] != 0;
-        strokes.build(std::span(outlines.points).subspan(first, count), white, pixel, textureSize, false);
+        strokes.build(std::span(outlines.points).subspan(first, count), white, pixel, textureSize);
         first += count;
 
         const auto base = static_cast<std::uint32_t>(triangles.vertices.size());

@@ -261,7 +261,7 @@ struct Renderer3D::State {
         core::Lifetime owner{};
     };
 
-    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels and 1 when its rows run from the bottom, which the motion of the G-buffer reads, the position of the camera with the time of the world, and the right and up axes of the camera, the first with the time of the world in the frame before.
+    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, the position of the camera with the time of the world, and the right and up axes of the camera, the first with the time of the world in the frame before.
     struct ViewBlock {
         std::array<float, 16> viewProjection{};
         std::array<float, 4> depthRow{};
@@ -491,7 +491,7 @@ struct Renderer3D::State {
         std::array<float, 4> attenuation{};
     };
 
-    // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, and the size of the view in pixels, 1 when its rows run from the bottom and the count of the mip levels of the copy of its light.
+    // The block of the transmission of the mesh program: the turn of the world into the clip space of the view, and the size of the view in pixels with the count of the mip levels of the copy of its light in its fourth number.
     struct TransmissionBlock {
         std::array<float, 16> viewProjection{};
         std::array<float, 4> pixels{};
@@ -906,7 +906,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getExposurePipeline(std::string_view program);
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh);
-    [[nodiscard]] static OutputBlock makeOutputBlock(const View& view, float rowsFromBottom);
+    [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels);
 
     graphics::Device& device;
@@ -982,7 +982,7 @@ struct Renderer3D::State {
     AnchorProbes3D anchors;
 };
 
-Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().originTopLeft, graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics) {
+Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, graphics::FrameComposer& frames, const Shaders3D& packages) : device(graphics), jobs(workers), composer(frames), shaders(packages), planner(DepthConvention3D::of(graphics.getGpu().getCapabilities()), graphics.getGpu().getCapabilities().maxImageSize, drawsMoments(graphics.getGpu().getCapabilities())), shadowCache(planner), anchors(graphics) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     depth = DepthConvention3D::of(capabilities);
 
@@ -2379,7 +2379,7 @@ void Renderer3D::State::placeDepth(View& view) const {
     view.block.depthRow = {-matrix[2], -matrix[6], -matrix[10], -matrix[14]};
     view.block.previousViewProjection = (applyJitter(view.previousSteadyProjection, view.jitter, view.width, view.height) * view.previousViewMatrix).values;
     view.block.previousDepthRow = {-previous[2], -previous[6], -previous[10], -previous[14]};
-    view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), device.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F};
+    view.block.pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, 0.0F};
 
     // The camera and its axes, which the rows of the view matrix hold, keep the times of the world that the upload of the frame gives them.
     const math::Vec3 eye = view.camera.position;
@@ -2424,8 +2424,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
         view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint8_t>(index)});
     }
 
-    const bool rowsFromBottom = !device.getGpu().getCapabilities().originTopLeft;
-    view.clusters.build({.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height, .rowsFromBottom = rowsFromBottom}, view.clusterLights);
+    view.clusters.build({.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height}, view.clusterLights);
 
     LightsBlock& block = view.lights;
     block.depthRow = view.block.depthRow;
@@ -3036,10 +3035,8 @@ void Renderer3D::State::drawMoments(const ShadowPlanner3D::Tile& tile, std::span
 
     const auto size = static_cast<float>(side);
     const math::Rect placed{tile.pixels.x * 0.5F, tile.pixels.y * 0.5F, size, size};
-    const auto height = static_cast<float>(planner.getAtlasHeight() / 2);
-    const float firstRow = device.getGpu().getCapabilities().originTopLeft ? placed.y : height - placed.y - size;
     blurMoments(scratch.moments.get(), scratch.blurred.get(), {0.0F, 0.0F, size, size}, {1.0F, 0.0F, tile.blur, exponential ? 0.0F : 1.0F}, {0.0F, 0.0F});
-    blurMoments(scratch.blurred.get(), shadowMoments.get(), placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, firstRow});
+    blurMoments(scratch.blurred.get(), shadowMoments.get(), placed, {0.0F, 1.0F, tile.blur, exponential ? 0.0F : 1.0F}, {placed.x, placed.y});
 }
 
 // One pass of the blur writes the pixels of the destination, keeping the rest of an atlas, and each pixel reads the pixels of the source around its place past the first pixel of the destination. The settings hold the step between lookups, the radius and 1 for the moments of the variance filter, whose two parts of each moment the blur adds and splits again.
@@ -3257,13 +3254,12 @@ void Renderer3D::State::keepLight(const View& view) {
     ++stats.drawCalls;
 }
 
-// The numbers of `ViewEffect3D::Reconstruction`: the size of the view, whether its rows run from the bottom and whether its depth is logarithmic, the entries of the projection, stored by columns, that place a point along x and y and give the w of clip space, and the numbers that turn a depth of the depth image into a distance: the entries of the projection that give the depth of clip space with the scale and offset of the range of depth of the graphics API, or the settings of logarithmic depth.
+// The numbers of `ViewEffect3D::Reconstruction`: the size of the view and whether its depth is logarithmic, the entries of the projection, stored by columns, that place a point along x and y and give the w of clip space, and the numbers that turn a depth of the depth image into a distance: the entries of the projection that give the depth of clip space with the scale and offset of the range of depth of the graphics API, or the settings of logarithmic depth.
 ViewEffect3D::Reconstruction Renderer3D::State::makeReconstruction(const View& view) const noexcept {
     const std::array<float, 16>& projection = view.projection.values;
-    const bool rowsFromBottom = !device.getGpu().getCapabilities().originTopLeft;
     const bool negativeOne = depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne;
     ViewEffect3D::Reconstruction reconstruction{
-        .size = {static_cast<float>(view.width), static_cast<float>(view.height), rowsFromBottom ? 1.0F : 0.0F, view.logarithmicDepth ? 1.0F : 0.0F},
+        .size = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, view.logarithmicDepth ? 1.0F : 0.0F},
         .projection = {projection[0], projection[5], projection[8], projection[9]},
         .offsets = {projection[12], projection[13], projection[11], projection[15]},
         .depth = {projection[10], projection[14], negativeOne ? 0.5F : 1.0F, negativeOne ? 0.5F : 0.0F},
@@ -3684,7 +3680,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
         if (transmits) {
-            const TransmissionBlock block{.viewProjection = view.viewProjection.values, .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), view.block.pixels[2], static_cast<float>(view.copyLevels)}};
+            const TransmissionBlock block{.viewProjection = view.viewProjection.values, .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, static_cast<float>(view.copyLevels)}};
             gpu.applyUniforms(kTransmissionBlock, std::as_bytes(std::span(&block, 1)));
         }
 
@@ -3925,7 +3921,6 @@ void Renderer3D::State::drawBackground(const View& view) {
     const Camera3D::Background& background = view.camera.background;
     const std::array<float, 16>& projection = view.projection.values;
     const float aspect = view.capture != 0 ? static_cast<float>(view.tile.width) / static_cast<float>(view.tile.height) : std::abs(projection[5] / projection[0]);
-    const bool rowsFromBottom = !gpu.getCapabilities().originTopLeft;
 
     // The image fits the whole image that a tile draws a part of, so the points of the tile move to their place in it.
     const std::array<float, 4> whole = getBackgroundFit(background, aspect);
@@ -3936,7 +3931,7 @@ void Renderer3D::State::drawBackground(const View& view) {
     const SkyBlock block{
         .fit = {whole[0] * acrossShare, whole[1] * downShare, whole[0] * left + whole[2], whole[1] * top + whole[3]},
         .settings = {background.intensity * view.exposure, view.compresses ? 1.0F : 0.0F, background.fit == Camera3D::BackgroundFit::Contain ? 1.0F : 0.0F, background.image.isSampledEncoded() ? 1.0F : 0.0F},
-        .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), rowsFromBottom ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F},
+        .pixels = {static_cast<float>(view.width), static_cast<float>(view.height), 0.0F, view.unsignedLight ? 1.0F : 0.0F},
     };
     const SkyDepthBlock far{.farDepth = {depth.reversedDepth ? 0.0F : 1.0F, 0.0F, 0.0F, 0.0F}};
 
@@ -4232,13 +4227,13 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFo
 }
 
 // A camera whose grading changes nothing keeps its colors out of the grading of the output, and the base look of AgX out of its look.
-Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& view, float rowsFromBottom) {
+Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& view) {
     const Camera3D& camera = view.camera;
     const Camera3D::Grading& grading = camera.grading;
     const bool graded = !grading.isNeutral();
     const AgxLookValues& look = kAgxLooks[static_cast<std::size_t>(camera.agxLook)];
 
-    OutputBlock block{.settings = {rowsFromBottom, static_cast<float>(view.lines), static_cast<float>(view.parity), graded ? 1.0F : 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
+    OutputBlock block{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), graded ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
     block.gradeBlue[3] = camera.whitePoint;
     block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
     block.lookPower = {look.power.x, look.power.y, look.power.z, camera.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
@@ -4985,8 +4980,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const float rowsFromBottom = gpu.getCapabilities().originTopLeft ? 0.0F : 1.0F;
-    const State::OutputBlock output = State::makeOutputBlock(view, rowsFromBottom);
+    const State::OutputBlock output = State::makeOutputBlock(view);
     gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
     gpu.applyUniforms(State::kOutputBlock, std::as_bytes(std::span(&output, 1)));
     gpu.draw(0, 3, 1);

@@ -43,12 +43,8 @@ GpuInstance GpuInstance::make(const graphics::TextureResource& texture, const Sp
     const auto height = static_cast<float>(texture.getHeight());
     const math::Rect source = sprite.source.isEmpty() ? math::Rect{0.0F, 0.0F, width, height} : sprite.source;
 
-    float top = source.getTop() / height;
-    float bottom = source.getBottom() / height;
-    if (texture.isFlipped()) {
-        top = 1.0F - top;
-        bottom = 1.0F - bottom;
-    }
+    const float top = source.getTop() / height;
+    const float bottom = source.getBottom() / height;
 
     const std::uint8_t shortening = unsignedByte(1.0F - std::fabs(std::cos(sprite.tilt)), 1.0F);
     GpuInstance packed{
@@ -136,7 +132,7 @@ GpuInstance GpuInstance::makeEffect(const SpriteEffect& effect, math::Vec2 sourc
     });
 }
 
-GpuInstance GpuInstance::makeShape(const Shape& shape, float margin, bool flipped) noexcept {
+GpuInstance GpuInstance::makeShape(const Shape& shape, float margin) noexcept {
     static_assert(sizeof(ShapeRecord) == sizeof(GpuInstance));
     const math::Vec2 center = shape.bounds.getCenter();
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
@@ -144,7 +140,7 @@ GpuInstance GpuInstance::makeShape(const Shape& shape, float margin, bool flippe
     const auto share = [shorter](float value) { return unorm16(shorter > 0.0F ? value / shorter : 0.0F); };
     const float turned = std::fmod(shape.startAngle, math::Math::kTau);
     const float start = turned < 0.0F ? turned + math::Math::kTau : turned;
-    const auto flags = static_cast<std::uint16_t>((shape.kind == Shape::Kind::Ellipse ? kEllipseFlag : 0U) | (flipped ? kFlippedFlag : 0U));
+    const auto flags = static_cast<std::uint16_t>(shape.kind == Shape::Kind::Ellipse ? kEllipseFlag : 0U);
     return std::bit_cast<GpuInstance>(ShapeRecord{
         .center = {center.x, center.y},
         .halfSize = {half.x, half.y},

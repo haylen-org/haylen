@@ -11,11 +11,14 @@
 
 namespace haylen::gpu::opengl {
 
-ShaderProgram::ShaderProgram(Gl& functions, StateCache& cache, const Device::ProgramDesc& desc) : gl(functions), state(cache) {
-    const Gl::Uint vertex = compile(Gl::kVertexShader, desc.vertex.source, desc.label);
+ShaderProgram::ShaderProgram(Gl& functions, StateCache& cache, const Device::ProgramDesc& desc, bool flips) : gl(functions), state(cache), flipsRows(flips) {
+    const bool facing = flipsRows && readsFrontFacing(desc.fragment.source);
+    const std::string flipping = flipsRows ? makeFlippingVertex(desc.vertex.source, desc.label, facing) : std::string();
+    const std::string facingFragment = facing ? makeFacingFragment(desc.fragment.source, desc.label) : std::string();
+    const Gl::Uint vertex = compile(Gl::kVertexShader, flipsRows ? std::string_view(flipping) : desc.vertex.source, desc.label);
     Gl::Uint fragment = 0;
     try {
-        fragment = compile(Gl::kFragmentShader, desc.fragment.source, desc.label);
+        fragment = compile(Gl::kFragmentShader, facing ? std::string_view(facingFragment) : desc.fragment.source, desc.label);
         link(desc, vertex, fragment);
     } catch (...) {
         gl.deleteShader(vertex);
@@ -29,6 +32,7 @@ ShaderProgram::ShaderProgram(Gl& functions, StateCache& cache, const Device::Pro
     try {
         readBlocks(desc);
         readUnits(desc);
+        readFlip();
     } catch (...) {
         gl.deleteProgram(name);
         state.forgetProgram(name);
@@ -39,6 +43,83 @@ ShaderProgram::ShaderProgram(Gl& functions, StateCache& cache, const Device::Pro
 ShaderProgram::~ShaderProgram() {
     gl.deleteProgram(name);
     state.forgetProgram(name);
+}
+
+// The vertex stage runs the code of the package under another name and then turns the position it wrote upside down by the sign of a uniform of its own, as the driver layers that bring the origin of other graphics APIs to OpenGL do. The name of the code is a definition of the preprocessor that follows the version line, so it reaches the entry point wherever the code declares it, and it belongs to this device alone, so it never meets a function of the shader library, such as `haylen_vertex_main` of the materials. For a fragment stage that reads which face it draws, the vertex stage also hands it the sign of the turn in a flat varying.
+std::string ShaderProgram::makeFlippingVertex(std::string_view source, std::string_view label, bool carriesFacing) {
+    const std::size_t versionEnd = source.find('\n');
+    if (!source.starts_with("#version") || versionEnd == std::string_view::npos) {
+        throw std::runtime_error(std::format("The vertex stage of the program \"{}\" does not start with its version line.", label));
+    }
+
+    const std::string_view version = source.substr(0, versionEnd + 1);
+    const std::string_view code = source.substr(versionEnd + 1);
+    std::string text;
+    text.reserve(source.size() + 192);
+    text.append(version);
+    text.append("#define main haylen_opengl_vertex_entry\n");
+    text.append(code);
+    text.append("\n#undef main\n"
+                "uniform highp float haylen_flip_y;\n");
+    if (carriesFacing) {
+        text.append("flat out highp float haylen_facing_flip;\n");
+    }
+
+    text.append("void main() {\n"
+                "    haylen_opengl_vertex_entry();\n"
+                "    gl_Position.y *= haylen_flip_y;\n");
+    if (carriesFacing) {
+        text.append("    haylen_facing_flip = haylen_flip_y;\n");
+    }
+
+    text.append("}\n");
+    return text;
+}
+
+// The fragment stage of a program that flips rows sees the winding of every triangle turned over while its rows flip, so it reads which face it draws through the sign of the turn, which the vertex stage hands it in a flat varying. This holds whatever the driver does with the winding of the front faces, which the state of the device leaves as the pipeline says, and adds no uniform to the fragment stage, whose uniforms some drivers count after the registers of its uniform blocks. The varying follows the version line and the extensions, which come before any declaration.
+std::string ShaderProgram::makeFacingFragment(std::string_view source, std::string_view label) {
+    std::size_t headerEnd = source.find('\n');
+    if (!source.starts_with("#version") || headerEnd == std::string_view::npos) {
+        throw std::runtime_error(std::format("The fragment stage of the program \"{}\" does not start with its version line.", label));
+    }
+
+    while (source.substr(headerEnd + 1).starts_with("#extension")) {
+        const std::size_t lineEnd = source.find('\n', headerEnd + 1);
+        if (lineEnd == std::string_view::npos) {
+            break;
+        }
+        headerEnd = lineEnd;
+    }
+
+    std::string text;
+    text.reserve(source.size() + 256);
+    text.append(source.substr(0, headerEnd + 1));
+    text.append("flat in highp float haylen_facing_flip;\n");
+
+    std::size_t from = headerEnd + 1;
+    for (std::size_t found = source.find(kFacing, from); found != std::string_view::npos; found = source.find(kFacing, from)) {
+        const std::size_t end = found + kFacing.size();
+        const bool whole = !isIdentifierCharacter(source, found - 1) && !isIdentifierCharacter(source, end);
+        text.append(source.substr(from, found - from));
+        text.append(whole ? "(gl_FrontFacing == (haylen_facing_flip > 0.0))" : kFacing);
+        from = end;
+    }
+
+    text.append(source.substr(from));
+    return text;
+}
+
+bool ShaderProgram::readsFrontFacing(std::string_view source) noexcept {
+    return source.find(kFacing) != std::string_view::npos;
+}
+
+bool ShaderProgram::isIdentifierCharacter(std::string_view source, std::size_t index) noexcept {
+    if (index >= source.size()) {
+        return false;
+    }
+
+    const char character = source[index];
+    return character == '_' || (character >= '0' && character <= '9') || (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
 }
 
 Gl::Uint ShaderProgram::compile(Gl::Enum stage, std::string_view source, std::string_view label) {
@@ -126,6 +207,26 @@ void ShaderProgram::readUnits(const Device::ProgramDesc& desc) {
         gl.uniform1i(gl.getUniformLocation(name, std::string(pair.glslName).c_str()), static_cast<Gl::Int>(units.size()));
         units.push_back({.texture = static_cast<std::size_t>(pair.texture), .sampler = static_cast<std::size_t>(pair.sampler), .target = texture->multisampled ? Gl::kTexture2dMultisample : Conversions::toTextureTarget(texture->type)});
     }
+}
+
+// A program that flips rows starts upright, with the sign of its uniform at 1.
+void ShaderProgram::readFlip() {
+    if (!flipsRows) {
+        return;
+    }
+
+    flipLocation = gl.getUniformLocation(name, "haylen_flip_y");
+    gl.uniform1f(flipLocation, 1.0F);
+    flipped = false;
+}
+
+void ShaderProgram::setFlipped(bool value) {
+    if (!flipsRows || flipped == value) {
+        return;
+    }
+
+    flipped = value;
+    gl.uniform1f(flipLocation, flipped ? -1.0F : 1.0F);
 }
 
 const ShaderProgram::Block* ShaderProgram::findBlock(int slot) const noexcept {

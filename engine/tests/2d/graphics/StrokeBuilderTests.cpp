@@ -24,7 +24,7 @@ namespace haylen::graphics2d {
 class StrokeBuilderTest : public ::testing::Test {
   protected:
     void build(std::span<const math::Vec2> points, const Stroke& stroke, math::Vec2 textureSize = {1.0F, 1.0F}) {
-        builder.build(points, stroke, 1.0F, textureSize, false);
+        builder.build(points, stroke, 1.0F, textureSize);
     }
 
     [[nodiscard]] std::size_t sections() const {

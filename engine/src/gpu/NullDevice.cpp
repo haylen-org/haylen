@@ -24,7 +24,7 @@ std::optional<std::vector<std::uint8_t>> NullDevice::NullReadback::poll() {
 }
 
 Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
-    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .originTopLeft = true, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .storageBuffers = true, .indirectBuffers = true, .maxUniformBlockSize = kMaxUniformBlockSize};
+    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .storageBuffers = true, .indirectBuffers = true, .maxUniformBlockSize = kMaxUniformBlockSize};
     capabilities.cubeArrays = true;
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;

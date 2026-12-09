@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -29,7 +30,8 @@ class ShaderProgram final {
         Gl::Enum target = Gl::kTexture2d;
     };
 
-    ShaderProgram(Gl& functions, StateCache& cache, const Device::ProgramDesc& desc);
+    // Compiles and links the program. A program that `flipsRows` makes turns clip space upside down in its vertex stage while `setFlipped` says so, which a context without clip control draws render targets with, and its fragment stage sees the faces of the pipeline as they were before the turn.
+    ShaderProgram(Gl& functions, StateCache& cache, const Device::ProgramDesc& desc, bool flipsRows);
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;
     ~ShaderProgram();
@@ -49,17 +51,30 @@ class ShaderProgram final {
         return units;
     }
 
+    // Turns clip space of the vertex stage upside down, or back, on a program that flips rows while it is in use.
+    void setFlipped(bool value);
+
   private:
+    static constexpr std::string_view kFacing = "gl_FrontFacing";
+
+    [[nodiscard]] static std::string makeFlippingVertex(std::string_view source, std::string_view label, bool carriesFacing);
+    [[nodiscard]] static std::string makeFacingFragment(std::string_view source, std::string_view label);
+    [[nodiscard]] static bool readsFrontFacing(std::string_view source) noexcept;
+    [[nodiscard]] static bool isIdentifierCharacter(std::string_view source, std::size_t index) noexcept;
     [[nodiscard]] Gl::Uint compile(Gl::Enum stage, std::string_view source, std::string_view label);
     void link(const Device::ProgramDesc& desc, Gl::Uint vertex, Gl::Uint fragment);
     void readBlocks(const Device::ProgramDesc& desc);
     void readUnits(const Device::ProgramDesc& desc);
+    void readFlip();
 
     Gl& gl;
     StateCache& state;
     Gl::Uint name = 0;
     std::vector<Block> blocks;
     std::vector<Unit> units;
+    bool flipsRows = false;
+    bool flipped = false;
+    Gl::Int flipLocation = -1;
 };
 
 } // namespace haylen::gpu::opengl

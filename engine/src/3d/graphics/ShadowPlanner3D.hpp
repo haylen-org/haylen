@@ -125,7 +125,7 @@ class ShadowPlanner3D final {
     };
 
     // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them.
-    ShadowPlanner3D(const DepthConvention3D& depth, bool originTopLeft, int maxImageSize, bool moments) noexcept;
+    ShadowPlanner3D(const DepthConvention3D& depth, int maxImageSize, bool moments) noexcept;
 
     [[nodiscard]] int getAtlasWidth() const noexcept {
         return atlasWidth;
@@ -211,7 +211,6 @@ class ShadowPlanner3D final {
     [[nodiscard]] std::uint64_t collectCasters(Tile& tile, const RenderWorld3D& world, const math::Frustum& frustum) const;
 
     DepthConvention3D depth;
-    bool originTopLeft = true;
     bool momentsDrawn = false;
     int atlasWidth = 4096;
     int atlasHeight = 2048;

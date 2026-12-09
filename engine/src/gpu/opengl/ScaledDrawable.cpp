@@ -32,7 +32,7 @@ const Device::ProgramDesc ScaledDrawable::kProgram{
 };
 
 // The targets are made first, since only they can fail, and a constructor that throws runs no destructor.
-ScaledDrawable::ScaledDrawable(Gl& functions, StateCache& cache, const Surface::Size& value, int sampleCount) : gl(functions), state(cache), program(functions, cache, kProgram), size(value), samples(sampleCount) {
+ScaledDrawable::ScaledDrawable(Gl& functions, StateCache& cache, const Surface::Size& value, int sampleCount) : gl(functions), state(cache), program(functions, cache, kProgram, false), size(value), samples(sampleCount) {
     makeTargets();
     gl.genVertexArrays(1, &vertexArray);
     gl.genSamplers(1, &sampler);
@@ -124,7 +124,7 @@ void ScaledDrawable::destroyTargets() noexcept {
     }
 }
 
-// The drawable holds the values that the passes stored, so neither the resolve nor the drawing converts them to sRGB, whatever an offscreen pass left on.
+// The drawable holds the values that the passes stored, so neither the resolve nor the drawing converts them to sRGB or turns them upside down, whatever an offscreen pass left on.
 void ScaledDrawable::present() {
     state.setFramebufferSrgb(false);
 
@@ -136,6 +136,7 @@ void ScaledDrawable::present() {
     }
 
     state.bindDrawFramebuffer(0);
+    state.setRowsFlipped(false);
     state.useProgram(program.getName());
     state.applyRaster({});
     state.setViewport({.x = 0, .y = 0, .width = size.windowWidth, .height = size.windowHeight});

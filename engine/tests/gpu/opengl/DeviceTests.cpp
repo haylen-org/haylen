@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -8,6 +9,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -49,6 +51,31 @@ class OpenGlDeviceTest : public OpenGlTest {
         GlContext& inner;
         std::string name;
         std::vector<std::string>& log;
+    };
+
+    // The context of the test as a driver without clip control shows it, which finds no function of clip control.
+    class ClipControlHidden final : public GlContext {
+      public:
+        explicit ClipControlHidden(GlContext& drawable) : inner(drawable) {}
+
+        void makeCurrent() override {
+            inner.makeCurrent();
+        }
+
+        void swapBuffers() override {
+            inner.swapBuffers();
+        }
+
+        void setSwapInterval(int value) override {
+            inner.setSwapInterval(value);
+        }
+
+        [[nodiscard]] void* getProcAddress(const char* symbol) override {
+            return std::string_view(symbol).starts_with("glClipControl") ? nullptr : inner.getProcAddress(symbol);
+        }
+
+      private:
+        GlContext& inner;
     };
 
     static constexpr Gl::Enum kResetNotificationStrategy = 0x8256;
@@ -108,6 +135,54 @@ class OpenGlDeviceTest : public OpenGlTest {
     void TearDown() override {
         device.reset();
         OpenGlTest::TearDown();
+    }
+
+    // The pixel of the first column of a row of a render target 16 pixels wide.
+    static std::array<std::uint8_t, 4> getFirstPixel(const std::vector<std::uint8_t>& pixels, std::size_t row) {
+        const std::size_t first = row * 16U * 4U;
+        return {pixels[first], pixels[first + 1], pixels[first + 2], pixels[first + 3]};
+    }
+
+    // Draws one triangle that winds counter-clockwise over the whole viewport, with the back faces culled, into the top half of a render target, red where the fragment stage sees a front face and green where it sees a back one, and reads the render target back.
+    std::vector<std::uint8_t> drawIntoTheTopHalf() {
+        const std::string header = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
+        const std::string corner = header + "in vec2 position;\nvoid main() { gl_Position = vec4(position, 0.0, 1.0); }\n";
+        const std::string red = header + "out vec4 color;\nvoid main() { color = gl_FrontFacing ? vec4(1.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0); }\n";
+        const std::array<Device::Attribute, 1> attributes{{{.location = 0, .name = "position"}}};
+        const Device::Program solid = device->makeProgram({.vertex = {.source = corner}, .fragment = {.source = red}, .attributes = attributes, .label = "solid"});
+        const std::array<Device::VertexBufferLayout, 1> layouts{{{.stride = 8}}};
+        const std::array<Device::VertexAttribute, 1> inputs{{{.location = 0, .buffer = 0, .format = Device::VertexFormat::Float2}}};
+        const std::array<Device::ColorTarget, 1> colors{};
+        const Device::Pipeline culled = device->makePipeline({.program = solid, .buffers = layouts, .attributes = inputs, .colors = colors, .cullMode = Device::CullMode::Back, .label = "solid"});
+        const std::array<float, 6> corners{-1.0F, -1.0F, 3.0F, -1.0F, -1.0F, 3.0F};
+        const Device::Buffer triangle = device->makeBuffer({.data = std::as_bytes(std::span(corners)), .usage = {.vertex = true}, .label = "triangle"});
+        const Device::Image half = device->makeImage({.width = 16, .height = 16, .kind = Device::ImageKind::RenderTarget, .label = "half"});
+
+        const std::array<Device::ColorAttachment, 1> attachments{{{.image = half}}};
+        device->beginPass({.colors = attachments, .label = "half"});
+        device->applyViewport({0.0F, 0.0F, 16.0F, 8.0F});
+        device->applyPipeline(culled);
+        Device::Bindings bindings;
+        bindings.vertexBuffers[0] = triangle;
+        device->applyBindings(bindings);
+        device->draw(0, 3, 1);
+        device->endPass();
+        device->commit();
+
+        const std::unique_ptr<Device::Readback> copy = device->readImage(half, 16, 16, Device::ReadbackLayout::Rgba8);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::nanoseconds(kCopyTimeout);
+        std::optional<std::vector<std::uint8_t>> pixels = copy->poll();
+        while (!pixels && std::chrono::steady_clock::now() < deadline) {
+            device->commit();
+            pixels = copy->poll();
+        }
+
+        EXPECT_TRUE(pixels.has_value()) << "The GPU did not finish the copy of the render target within a minute.";
+        device->destroy(half);
+        device->destroy(triangle);
+        device->destroy(culled);
+        device->destroy(solid);
+        return pixels.value_or(std::vector<std::uint8_t>{});
     }
 
     // Makes what a frame of sprites needs: a program with a block and a texture, a pipeline with an instanced buffer, a dynamic buffer and image, and a render target.
@@ -186,10 +261,33 @@ TEST_P(OpenGlDeviceTest, RefusesAContextOfTheOtherFlavour) {
     EXPECT_THROW(static_cast<void>(Device::create(other, context->getSurface(), {})), std::runtime_error);
 }
 
-TEST_P(OpenGlDeviceTest, ReportsTheBottomRowAsTheFirstRow) {
-    EXPECT_FALSE(device->getCapabilities().originTopLeft);
+TEST_P(OpenGlDeviceTest, ReportsItsFlavourAndItsLanguage) {
     EXPECT_EQ(device->getApi(), GetParam());
     EXPECT_EQ(device->getLanguage(), GetParam() == Device::Api::OpenGl ? Device::Language::Glsl430 : Device::Language::Glsl300es);
+}
+
+// Render targets keep the top of clip space in their first rows, as the images that the device uploads do, through clip control or, on a context without it, through vertex stages that turn clip space upside down with the winding of the front faces. So a viewport at the top of a render target holds a triangle that winds counter-clockwise past the culling of back faces, whose fragments see a front face, and the rows of that viewport come back first.
+TEST_P(OpenGlDeviceTest, DrawsTheTopOfClipSpaceIntoTheFirstRowsOfARenderTarget) {
+    // The devices share the context of the test, so the device without clip control draws first, before the other one moves the origin of the context.
+    ClipControlHidden hidden(*context);
+    for (const bool clipControl : {false, true}) {
+        Surface surface = context->getSurface();
+        if (!clipControl) {
+            surface.gl = &hidden;
+        }
+
+        device.reset();
+        device = Device::create(GetParam(), surface, {.validation = true});
+        const std::vector<std::uint8_t> pixels = drawIntoTheTopHalf();
+        ASSERT_EQ(pixels.size(), 16U * 16U * 4U) << clipControl;
+
+        const std::array<std::uint8_t, 4> red{255, 0, 0, 255};
+        const std::array<std::uint8_t, 4> clear{};
+        EXPECT_EQ(getFirstPixel(pixels, 0), red) << clipControl;
+        EXPECT_EQ(getFirstPixel(pixels, 7), red) << clipControl;
+        EXPECT_EQ(getFirstPixel(pixels, 8), clear) << clipControl;
+        EXPECT_EQ(getFirstPixel(pixels, 15), clear) << clipControl;
+    }
 }
 
 // The context of the tests and the benchmarks is lost when the GPU resets, as the contexts of apps are, so the device sees the reset instead of waiting for frames that the GPU never finishes.

@@ -406,11 +406,11 @@ TEST(DeviceTest, RefusesRenderTargetsThatTheDeviceCannotDraw) {
 }
 
 TEST(ImageTest, TurnsRenderedPixelsIntoStraightColorsAndPngFiles) {
-    // Two rows of one pixel each, stored bottom row first: a red at half alpha, premultiplied, under an opaque blue.
-    const graphics::Image image = graphics::Image::fromRendered({0, 0, 255, 255, 128, 0, 0, 128}, 1, 2, true);
+    // Two rows of one pixel each, the top row first: a red at half alpha, premultiplied, over an opaque blue.
+    const graphics::Image image = graphics::Image::fromRendered({128, 0, 0, 128, 0, 0, 255, 255}, 1, 2);
     EXPECT_EQ(image.getPixel(0, 0), math::Color::fromRgba8(255, 0, 0, 128));
     EXPECT_EQ(image.getPixel(0, 1), math::Color::fromRgba8(0, 0, 255, 255));
-    EXPECT_EQ(graphics::Image::fromRendered({10, 20, 30, 0}, 1, 1, false).getPixel(0, 0), math::Color::fromRgba8(10, 20, 30, 0));
+    EXPECT_EQ(graphics::Image::fromRendered({10, 20, 30, 0}, 1, 1).getPixel(0, 0), math::Color::fromRgba8(10, 20, 30, 0));
 
     graphics::Image picture(5, 3, math::Color::fromHex(0xFF336699U));
     picture.setPixel(4, 2, math::Color::fromRgba8(1, 2, 3, 4));

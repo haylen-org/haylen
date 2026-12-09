@@ -24,8 +24,6 @@ void main() {
 layout(binding=1) uniform backdrop_fs_params {
     // Settings: x is the blend mode from 0 for overlay to 8 for exclusion, y the progress of the mask, z is 1 when the mask is reversed and w the opacity.
     vec4 settings;
-    // Flips: x is 1 when the rows of the image run upward and y when those of the mask do.
-    vec4 flips;
 };
 layout(binding=0) uniform texture2D image_texture;
 layout(binding=1) uniform texture2D mask_texture;
@@ -84,8 +82,8 @@ vec3 blend(vec3 below, vec3 above) {
 
 // The image of the group, with its opacity and its fade, lands on the image below as the blend mode mixes their colors where both cover, and as plain compositing where only one of them does. Both images hold premultiplied colors, and so does the result, which replaces the pixel below.
 void main() {
-    vec4 above = texture(sampler2D(image_texture, backdrop_sampler), flips.x > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv);
-    float cover = texture(sampler2D(mask_texture, backdrop_sampler), flips.y > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv).a;
+    vec4 above = texture(sampler2D(image_texture, backdrop_sampler), uv);
+    float cover = texture(sampler2D(mask_texture, backdrop_sampler), uv).a;
     cover = settings.z > 0.5 ? 1.0 - cover : cover;
     above *= mix(1.0, cover, settings.y) * settings.w * haylen_fade();
     vec4 below = texelFetch(sampler2D(backdrop_texture, backdrop_sampler), ivec2(gl_FragCoord.xy), 0);

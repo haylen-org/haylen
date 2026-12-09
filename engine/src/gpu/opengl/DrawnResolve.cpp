@@ -6,7 +6,7 @@ const std::array<Device::TextureBinding, 1> DrawnResolve::kTextures{{{.slot = 0}
 const std::array<Device::SamplerBinding, 1> DrawnResolve::kSamplers{{{.slot = 0}}};
 const std::array<Device::TexturePair, 1> DrawnResolve::kPairs{{{.texture = 0, .sampler = 0, .glslName = "resolved"}}};
 
-// One triangle covers the viewport, and each pixel takes the texel at its own place, since the flat texture and the layer both keep their bottom row first.
+// One triangle covers the viewport, and each pixel takes the texel at its own place, since the flat texture and the layer keep their rows in the same order.
 const Device::ProgramDesc DrawnResolve::kProgram{
     .vertex = {.source = "#version 300 es\n"
                          "void main() {\n"
@@ -26,7 +26,7 @@ const Device::ProgramDesc DrawnResolve::kProgram{
     .label = "haylen-drawn-resolve",
 };
 
-DrawnResolve::DrawnResolve(Gl& functions, StateCache& cache) : gl(functions), state(cache), program(functions, cache, kProgram) {
+DrawnResolve::DrawnResolve(Gl& functions, StateCache& cache) : gl(functions), state(cache), program(functions, cache, kProgram, false) {
     gl.genVertexArrays(1, &vertexArray);
 }
 

@@ -41,6 +41,7 @@ void StateCache::reset() {
     cull = false;
     cullFace = Gl::kBack;
     frontFace = Gl::kCounterClockwise;
+    facesTurned = false;
     polygonOffset = false;
     polygonOffsetFactor = 0.0F;
     polygonOffsetUnits = 0.0F;
@@ -60,6 +61,12 @@ void StateCache::reset() {
     if (gl.isDesktop()) {
         framebufferSrgb = false;
         gl.disable(Gl::kFramebufferSrgb);
+    }
+
+    // The vertex stages write depth from 0 to 1, which clip control maps onto the depth of the attachments without the loss of precision that a range from -1 to 1 brings to reversed depth.
+    if (gl.getFeatures().clipControl) {
+        clipOrigin = Gl::kLowerLeft;
+        gl.clipControl(clipOrigin, Gl::kZeroToOne);
     }
 
     viewport = {};
@@ -214,15 +221,18 @@ void StateCache::applyStencil(const Raster& raster) {
         return;
     }
 
-    const bool functionsChanged = stencilFront.compare != raster.stencilFront.compare || stencilBack.compare != raster.stencilBack.compare || stencilReadMask != raster.stencilReadMask;
-    const bool operationsChanged = !hasSameOperations(stencilFront, raster.stencilFront) || !hasSameOperations(stencilBack, raster.stencilBack);
+    // Clip space upside down turns the winding of every triangle over, so the faces that the driver sees as back faces take the stencil state of the front faces of the pipeline.
+    const StencilFace& front = facesTurned ? raster.stencilBack : raster.stencilFront;
+    const StencilFace& back = facesTurned ? raster.stencilFront : raster.stencilBack;
+    const bool functionsChanged = stencilFront.compare != front.compare || stencilBack.compare != back.compare || stencilReadMask != raster.stencilReadMask;
+    const bool operationsChanged = !hasSameOperations(stencilFront, front) || !hasSameOperations(stencilBack, back);
     if (operationsChanged) {
-        gl.stencilOpSeparate(Gl::kFront, raster.stencilFront.fail, raster.stencilFront.depthFail, raster.stencilFront.pass);
-        gl.stencilOpSeparate(Gl::kBack, raster.stencilBack.fail, raster.stencilBack.depthFail, raster.stencilBack.pass);
+        gl.stencilOpSeparate(Gl::kFront, front.fail, front.depthFail, front.pass);
+        gl.stencilOpSeparate(Gl::kBack, back.fail, back.depthFail, back.pass);
     }
 
-    stencilFront = raster.stencilFront;
-    stencilBack = raster.stencilBack;
+    stencilFront = front;
+    stencilBack = back;
     stencilReadMask = raster.stencilReadMask;
 
     if (functionsChanged) {
@@ -238,14 +248,30 @@ void StateCache::applyStencil(const Raster& raster) {
 void StateCache::applyFaces(const Raster& raster) {
     setCapability(cull, Gl::kCullFace, raster.cull);
 
-    if (raster.cull && cullFace != raster.cullFace) {
-        cullFace = raster.cullFace;
+    // Clip space upside down turns the winding of every triangle over, so the face that the pipeline culls is the other one for the driver, which keeps the winding of the pipeline for its front faces.
+    const Gl::Enum turned = raster.cullFace == Gl::kBack ? Gl::kFront : Gl::kBack;
+    const Gl::Enum culled = facesTurned ? turned : raster.cullFace;
+    if (raster.cull && cullFace != culled) {
+        cullFace = culled;
         gl.cullFace(cullFace);
     }
 
     if (frontFace != raster.frontFace) {
         frontFace = raster.frontFace;
         gl.frontFace(frontFace);
+    }
+}
+
+void StateCache::setRowsFlipped(bool value) {
+    if (!gl.getFeatures().clipControl) {
+        facesTurned = value;
+        return;
+    }
+
+    const Gl::Enum origin = value ? Gl::kUpperLeft : Gl::kLowerLeft;
+    if (clipOrigin != origin) {
+        clipOrigin = origin;
+        gl.clipControl(clipOrigin, Gl::kZeroToOne);
     }
 }
 

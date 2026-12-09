@@ -67,7 +67,7 @@ TEST_F(ShapeRecordTest, PacksTheFieldsTheShapeProgramReads) {
         .borderColor = haylen::math::Color::fromHex(0x10203040U),
         .softness = 3.0F,
     };
-    const GpuInstance packed = GpuInstance::makeShape(shape, 1.5F, false);
+    const GpuInstance packed = GpuInstance::makeShape(shape, 1.5F);
     EXPECT_FLOAT_EQ(at<float>(packed, 0), 30.0F);
     EXPECT_FLOAT_EQ(at<float>(packed, 4), 28.0F);
     EXPECT_FLOAT_EQ(at<float>(packed, 8), 20.0F);
@@ -89,8 +89,8 @@ TEST_F(ShapeRecordTest, PacksTheFieldsTheShapeProgramReads) {
     EXPECT_NEAR(share(packed, 46), 0.0F, 0.0001F);
 
     // Half floats keep tiny pixels of zoomed canvases and clamp huge ones.
-    EXPECT_NEAR(half(GpuInstance::makeShape(shape, 0.0003F, false), 22), 0.0003F, 0.000001F);
-    EXPECT_FLOAT_EQ(half(GpuInstance::makeShape(shape, 1.0e9F, false), 22), 65504.0F);
+    EXPECT_NEAR(half(GpuInstance::makeShape(shape, 0.0003F), 22), 0.0003F, 0.000001F);
+    EXPECT_FLOAT_EQ(half(GpuInstance::makeShape(shape, 1.0e9F), 22), 65504.0F);
 
     // A distortion draw lowers the coverage of the fill and of the border alike.
     GpuInstance faded = packed;
@@ -100,11 +100,10 @@ TEST_F(ShapeRecordTest, PacksTheFieldsTheShapeProgramReads) {
     EXPECT_EQ(at<std::uint32_t>(faded, 24) & 0x00FFFFFFU, shape.color.toRgba8() & 0x00FFFFFFU);
 }
 
-// The last number of the form tells the shape program to measure an ellipse instead of the rounded rectangle and to turn a flipped texture upright, while the radii of an ellipse go unused.
-TEST_F(ShapeRecordTest, PacksTheKindAndTheFlipOfItsTexture) {
-    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F, false), 38), 1U);
-    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F, true), 38), 2U);
-    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F, true), 38), 3U);
+// The last number of the form tells the shape program to measure an ellipse instead of the rounded rectangle, while the radii of an ellipse go unused.
+TEST_F(ShapeRecordTest, PacksItsKind) {
+    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.kind = Shape::Kind::Ellipse, .bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 1U);
+    EXPECT_EQ(at<std::uint16_t>(GpuInstance::makeShape({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}}, 1.0F), 38), 0U);
     EXPECT_EQ(Shape::kindFromName("ellipse"), Shape::Kind::Ellipse);
     EXPECT_EQ(Shape::kindName(Shape::Kind::Rectangle), "rectangle");
     EXPECT_FALSE(Shape::kindFromName("oval").has_value());

@@ -44,7 +44,7 @@ TEST(GraphicsLuaTest, ReportsTheCapabilitiesOfTheDeviceAndOfEachFormat) {
     fixture.runLua("graphics = require('haylen.graphics') capabilities = graphics.capabilities()");
 
     EXPECT_EQ(fixture.lua("return capabilities.maxTextureSize .. ' ' .. capabilities.maxArrayLayers .. ' ' .. capabilities.maxVolumeSize .. ' ' .. capabilities.maxCubeSize"), "16384 2048 2048 16384");
-    EXPECT_EQ(fixture.lua("return tostring(capabilities.originTopLeft) .. ' ' .. capabilities.depthRange .. ' ' .. tostring(capabilities.independentBlend) .. ' ' .. tostring(capabilities.gpuTiming)"), "true zeroToOne false false");
+    EXPECT_EQ(fixture.lua("return capabilities.depthRange .. ' ' .. tostring(capabilities.independentBlend) .. ' ' .. tostring(capabilities.gpuTiming)"), "zeroToOne false false");
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('rgba16Float') return tostring(s.sample) .. tostring(s.filter) .. tostring(s.render) .. tostring(s.blend) .. ' ' .. table.concat(s.sampleCounts, ',')"), "truetruetruetrue 1,2,4,8");
     EXPECT_EQ(fixture.lua("return tostring(capabilities.multisampledTextures) .. ' ' .. table.concat(graphics.formatSupport('rgba16Float').sampledCounts, ',') .. ' ' .. #graphics.formatSupport('depth32Float').sampledCounts"), "true 2,4,8 0");
     EXPECT_EQ(fixture.lua("local s = graphics.formatSupport('rgba32Float') return tostring(s.filter) .. ' ' .. tostring(s.blend) .. ' ' .. tostring(s.storage)"), "false false true");

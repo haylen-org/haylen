@@ -326,7 +326,6 @@ Texture Device::createView(const Texture& texture, const TextureView& view) {
     resource->id = state->nextTextureId++;
     resource->options = viewed->options;
     resource->format = viewed->format;
-    resource->flipped = viewed->flipped;
     resource->type = view.type;
     resource->layers = volume ? std::max(1, viewed->layers >> view.mipLevel) : view.layers;
     resource->mipLevels = view.mipLevels;

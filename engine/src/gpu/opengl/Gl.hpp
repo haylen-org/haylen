@@ -72,6 +72,7 @@ class Gl final {
     static constexpr Enum kProgramPointSize = 0x8642;
     static constexpr Enum kTextureCubeMapSeamless = 0x884F;
     static constexpr Enum kLowerLeft = 0x8CA1;
+    static constexpr Enum kUpperLeft = 0x8CA2;
     static constexpr Enum kZeroToOne = 0x935F;
     static constexpr Enum kDebugOutput = 0x92E0;
     static constexpr Enum kDebugOutputSynchronous = 0x8242;
@@ -419,6 +420,7 @@ class Gl final {
     void (*useProgram)(Uint program) = nullptr;
     Int (*getUniformLocation)(Uint program, const char* name) = nullptr;
     void (*uniform1i)(Int location, Int value) = nullptr;
+    void (*uniform1f)(Int location, Float value) = nullptr;
     Uint (*getUniformBlockIndex)(Uint program, const char* name) = nullptr;
     void (*uniformBlockBinding)(Uint program, Uint block, Uint binding) = nullptr;
 

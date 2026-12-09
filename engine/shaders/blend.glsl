@@ -33,7 +33,7 @@ layout(binding=1) uniform blend_fs_params {
     // Shape: xy is the center, z the dissolve cell size and w the largest pixelate block.
     vec4 shape;
     vec4 color;
-    // Image: xy is the pixel size of the first image, z the aspect of the area and w the flip flags, 1 for the first image and 2 for the second.
+    // Image: xy is the pixel size of the first image and z the aspect of the area.
     vec4 image;
     // Fade: x is the opacity the whole result takes, y is 1 when the first image holds premultiplied colors that the blend of the draw takes straight, as the image of a group, and z the size in units of the canvas of the cells that dither the share of a mask that shows, or 0.
     vec4 fade;
@@ -50,13 +50,11 @@ const float PI = 3.14159265;
 const float EDGE = 0.04;
 
 vec4 sample_from(vec2 point) {
-    vec2 flipped = mod(image.w, 2.0) >= 1.0 ? vec2(point.x, 1.0 - point.y) : point;
-    return texture(sampler2D(from_texture, blend_sampler), flipped);
+    return texture(sampler2D(from_texture, blend_sampler), point);
 }
 
 vec4 sample_to(vec2 point) {
-    vec2 flipped = image.w >= 2.0 ? vec2(point.x, 1.0 - point.y) : point;
-    return texture(sampler2D(to_texture, blend_sampler), flipped);
+    return texture(sampler2D(to_texture, blend_sampler), point);
 }
 
 // Stretches the progress past the edge width so the first image is whole at 0 and the second one is whole at 1.

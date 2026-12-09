@@ -97,7 +97,6 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.depthLayers = true;
     result.imageViews = true;
     result.multisampledTextures = true;
-    result.originTopLeft = true;
     result.independentBlend = true;
     result.depthResolves = 0;
     result.memorylessAttachments = false;

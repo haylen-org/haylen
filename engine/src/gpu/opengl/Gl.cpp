@@ -240,6 +240,7 @@ void Gl::loadCore(GlContext& context) {
     require(context, useProgram, "glUseProgram");
     require(context, getUniformLocation, "glGetUniformLocation");
     require(context, uniform1i, "glUniform1i");
+    require(context, uniform1f, "glUniform1f");
     require(context, getUniformBlockIndex, "glGetUniformBlockIndex");
     require(context, uniformBlockBinding, "glUniformBlockBinding");
 

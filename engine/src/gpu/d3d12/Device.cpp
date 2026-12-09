@@ -155,7 +155,6 @@ void Device::readCapabilities() {
     capabilities.maxArrayLayers = D3D12_REQ_TEXTURE2D_ARRAY_AXIS_DIMENSION;
     capabilities.maxVolumeSize = D3D12_REQ_TEXTURE3D_U_V_OR_W_DIMENSION;
     capabilities.maxCubeSize = D3D12_REQ_TEXTURECUBE_DIMENSION;
-    capabilities.originTopLeft = true;
     capabilities.independentBlend = true;
     capabilities.gpuTiming = true;
     capabilities.maxAnisotropy = 16;

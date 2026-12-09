@@ -23,7 +23,7 @@ const PostProcess FrameSubmitter::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter::applyBlock(int slot, const Block& block) {
     static_assert(sizeof(VertexParams) == RendererState::kVertexBlockSize && sizeof(DrawParams) == RendererState::kDrawBlockSize && sizeof(LitParams) == RendererState::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 176 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
-    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 80 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 32 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(GlassParams) == 48);
+    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 80 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 16 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(GlassParams) == 48);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
@@ -773,7 +773,7 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
         .fade = {post.fade.r, post.fade.g, post.fade.b, post.fade.a},
         .grading = {post.saturation, post.brightness, post.contrast, grades ? post.colorLutStrength : 0.0F},
         .vignette = {post.vignetteStrength, post.vignetteRadius, post.vignetteSoftness, blooms ? post.bloomStrength : 0.0F},
-        .flags = {lit ? 1.0F : 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, stageFlag, distorts ? 1.0F : 0.0F},
+        .flags = {lit ? 1.0F : 0.0F, stageFlag, distorts ? 1.0F : 0.0F, 0.0F},
         .view = {canvas.viewSize.x, canvas.viewSize.y, post.distortion, post.chromaticAberration},
         .shape = {post.pixelate, grades ? post.colorLut.getSize().y : 0.0F, distorts ? post.distortion * kBendDeviation : 0.0F, 0.0F},
         .visionRed = {vision[0][0], vision[0][1], vision[0][2], 0.0F},
@@ -802,7 +802,7 @@ void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics
 
     const bool shrinks = step.isZero();
     const FilterParams params{
-        .settings = {shrinks ? 0.0F : 1.0F, threshold, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F},
+        .settings = {shrinks ? 0.0F : 1.0F, threshold, 0.0F, 0.0F},
         .offset = {step.x / size.x, step.y / size.y, 0.5F / size.x, 0.5F / size.y},
     };
     applyTurn();
@@ -823,7 +823,7 @@ void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::
     bindings.textures[RendererState::kFilterSource] = source.getTexture().getResource()->getImage();
     bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     state.getGpu().applyBindings(bindings);
-    const FilterParams params{.settings = {2.0F, 0.0F, state.getGpu().getCapabilities().originTopLeft ? 0.0F : 1.0F, 0.0F}, .offset = {}};
+    const FilterParams params{.settings = {2.0F, 0.0F, 0.0F, 0.0F}, .offset = {}};
     applyTurn();
     applyBlock(0, params);
     state.getGpu().draw(0, 3, 1);
@@ -890,7 +890,6 @@ void FrameSubmitter::drawPostMaterial(std::size_t shadeIndex, const graphics::Te
     gpu::Device::Bindings bindings;
     bindings.vertexBuffers[0] = state.quad.get();
     bindings.vertexBuffers[1] = state.screen.get();
-    bindings.vertexOffsets[1] = resource.isFlipped() ? static_cast<int>(sizeof(GpuInstance)) : 0;
     bindMaterial(bindings, shade, resource, pass, Program::Sprite);
     state.getGpu().applyBindings(bindings);
     state.getGpu().draw(0, 4, 1);
@@ -1145,14 +1144,13 @@ void FrameSubmitter::drawImageBlend(const Command& command, const Matrix& matrix
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, getTextureForm(from), command.tint);
 
-    const float flips = (from.isFlipped() ? 1.0F : 0.0F) + (to.isFlipped() ? 2.0F : 0.0F);
     const float rows = draw.rows.getLength();
     const float columns = draw.columns.getLength();
     const BlendFragmentParams fragment{
         .settings = {static_cast<float>(blend.pattern), blend.progress, blend.reversed ? 1.0F : 0.0F, blend.angle},
         .shape = {blend.center.x, blend.center.y, blend.cellSize, blend.blockSize},
         .color = {blend.color.r, blend.color.g, blend.color.b, blend.color.a},
-        .image = {static_cast<float>(from.getWidth()), static_cast<float>(from.getHeight()), columns > 0.0F ? rows / columns : 1.0F, flips},
+        .image = {static_cast<float>(from.getWidth()), static_cast<float>(from.getHeight()), columns > 0.0F ? rows / columns : 1.0F, 0.0F},
         .fade = {draw.opacity, draw.straighten ? 1.0F : 0.0F, draw.dither, 0.0F},
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
@@ -1193,7 +1191,6 @@ void FrameSubmitter::drawBackdrop(const Canvas& canvas, const Command& command, 
     const float mode = static_cast<float>(static_cast<int>(command.blend) - static_cast<int>(graphics::BlendMode::Type::Overlay));
     const BackdropFragmentParams fragment{
         .settings = {mode, draw.blend.progress, draw.blend.reversed ? 1.0F : 0.0F, draw.opacity},
-        .flips = {image.isFlipped() ? 1.0F : 0.0F, mask.isFlipped() ? 1.0F : 0.0F, 0.0F, 0.0F},
     };
     applyBlock(RendererState::kFragmentBlock, fragment);
     state.getGpu().draw(0, 4, 1);
@@ -1417,8 +1414,7 @@ void FrameSubmitter::drawMetaball(const Command& command, const Matrix& matrix) 
     vertex.area[1] = draw.area.y;
     vertex.area[2] = draw.area.width;
     vertex.area[3] = draw.area.height;
-    vertex.field[0] = field.isFlipped() ? 1.0F : 0.0F;
-    vertex.field[1] = static_cast<float>(RendererState::getOutputColors(command.blend));
+    vertex.field[0] = static_cast<float>(RendererState::getOutputColors(command.blend));
     applyBlock(RendererState::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, getTextureForm(field), command.tint);
 

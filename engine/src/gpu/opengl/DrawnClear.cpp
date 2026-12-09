@@ -37,7 +37,7 @@ const Device::ProgramDesc DrawnClear::kProgram{
     .label = "haylen-drawn-clear",
 };
 
-DrawnClear::DrawnClear(Gl& functions, StateCache& cache) : gl(functions), state(cache), program(functions, cache, kProgram) {
+DrawnClear::DrawnClear(Gl& functions, StateCache& cache) : gl(functions), state(cache), program(functions, cache, kProgram, false) {
     gl.genVertexArrays(1, &vertexArray);
     gl.genBuffers(1, &valueBuffer);
     state.bindBuffer(Gl::kUniformBuffer, valueBuffer);

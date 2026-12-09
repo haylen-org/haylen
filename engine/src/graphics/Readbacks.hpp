@@ -54,8 +54,8 @@ class Readbacks final {
 
     void processBufferReads(gpu::Device& gpu);
     [[nodiscard]] static gpu::Device::ReadbackLayout getLayout(const TargetCallback& done) noexcept;
-    static void deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, bool flipped, TargetCallback done);
-    [[nodiscard]] static Device::TargetLight makeLight(const std::vector<std::uint8_t>& copied, int width, int height, bool flipped);
+    static void deliver(core::JobSystem& jobs, std::vector<std::uint8_t> copied, int width, int height, TargetCallback done);
+    [[nodiscard]] static Device::TargetLight makeLight(const std::vector<std::uint8_t>& copied, int width, int height);
     static void fail(TargetCallback& done, const std::string& error);
 
     std::vector<PendingRead> reads;

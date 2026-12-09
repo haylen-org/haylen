@@ -15,7 +15,7 @@ void main() {
 @end
 
 @fs sky3d_image_fs
-// The scale and offset that take a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, whose texture coordinates outside the image show nothing, and 1 for an image of sRGB values that the sampler does not decode. The pixels: the size of the view, 1 when its rows run from the bottom and 1 for a view whose format holds no light below 0.
+// The scale and offset that take a point of the view, from 0 at the top-left to 1 at the bottom-right, to the texture coordinates of the image. The settings: the factor of the light, which holds the intensity and the exposure, 1 for a view of 8 bits, which keeps its light compressed, 1 for an image that the fit contains, whose texture coordinates outside the image show nothing, and 1 for an image of sRGB values that the sampler does not decode. The pixels: the size of the view and, in the fourth number, 1 for a view whose format holds no light below 0.
 layout(binding=0) uniform sky3d_image_params {
     vec4 fit;
     vec4 settings;
@@ -31,9 +31,6 @@ out vec4 frag_color;
 
 void main() {
     vec2 point = gl_FragCoord.xy / pixels.xy;
-    if (pixels.z > 0.5) {
-        point.y = 1.0 - point.y;
-    }
 
     // The image is read before the bars of a contained image discard their pixels, so its lookup keeps the slopes of its texture coordinates in every pixel.
     vec2 uv = point * fit.xy + fit.zw;

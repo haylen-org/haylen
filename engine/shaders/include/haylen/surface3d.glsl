@@ -25,7 +25,7 @@
 @include haylen/lighting3d.glsl
 @include haylen/deform3d.glsl
 @vs haylen_surface3d_vs
-// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels with 1 when its rows run from the bottom, the position of the camera with the time of the world in seconds, the right and up axes of the camera with the time of the world in the frame before, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
+// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, the position of the camera with the time of the world in seconds, the right and up axes of the camera with the time of the world in the frame before, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
 layout(binding=0) uniform haylen_surface_view {
     mat4 haylen_view_projection;
     vec4 haylen_view_depth_row;
@@ -436,13 +436,7 @@ void main() {
 #ifdef HAYLEN_MASK
     // A hashed surface draws where its alpha reaches the noise of the point, and a masked one with several samples in each pixel turns its alpha into the share of the samples it covers, sharpened to a step one pixel wide at the cutoff, so the cut edge smooths without blurring the inside. With one sample, a masked surface draws only where its alpha reaches the cutoff.
     if (haylen_draw_settings.z > 2.5) {
-#ifdef HAYLEN_CASTER
-        // A caster takes the noise that stays on its surface, which reads no pixel.
-        vec2 pixel = gl_FragCoord.xy;
-#else
-        vec2 pixel = haylen_pixel_from_top();
-#endif
-        if (s.alpha < haylen_hashed_alpha_threshold(f.object_position, pixel, haylen_draw_settings.w)) {
+        if (s.alpha < haylen_hashed_alpha_threshold(f.object_position, gl_FragCoord.xy, haylen_draw_settings.w)) {
             discard;
         }
     } else if (haylen_draw_settings.z > 1.5) {
@@ -456,8 +450,7 @@ void main() {
     haylen_frag_color = vec4(haylen_fold_normal(s.normal), s.roughness, 1.0);
 #ifdef HAYLEN_MOTION
     // The pixels that the point of the surface moved by since the frame before, and its distance along the camera then. Both clip positions reach the fragment through the same interpolation, so a point that stays keeps no motion where a GPU snaps the corners of a triangle to its grid of subpixels, which moves the pixel of the fragment from the point.
-    vec2 flip = vec2(1.0, haylen_motion_pixels.z < 0.5 ? -1.0 : 1.0);
-    vec2 moved = (haylen_current_clip.xy / haylen_current_clip.w - haylen_previous_clip.xy / haylen_previous_clip.w) * flip * 0.5;
+    vec2 moved = (haylen_current_clip.xy / haylen_current_clip.w - haylen_previous_clip.xy / haylen_previous_clip.w) * vec2(0.5, -0.5);
     haylen_frag_motion = vec4(moved * haylen_motion_pixels.xy, haylen_depths.y, 1.0);
 #endif
 #elif defined(HAYLEN_REVEAL)

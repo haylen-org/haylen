@@ -486,9 +486,6 @@ class Device {
         // Whether a draw that samples a depth image through a sampler that does not compare keeps the comparisons of its other samplers, which the shadows of 3D need and a driver of the table of driver issues lacks.
         bool depthReadsBesideComparisons = true;
 
-        // Whether the first row of a render target is its top row, as on Metal, Direct3D, Vulkan and WebGPU, rather than its bottom row, as on OpenGL.
-        bool originTopLeft = true;
-
         // The range of depth in clip space that the vertex stages write and the device maps onto the depth of its attachments: `0` to `1` on Metal, Direct3D, Vulkan and WebGPU, and on OpenGL, OpenGL ES and WebGL2 where the driver takes the range through clip control, and `-1` to `1` on those without it, whose projections take the range.
         math::Mat4::DepthRange depthRange = math::Mat4::DepthRange::ZeroToOne;
 
@@ -826,7 +823,7 @@ class Device {
         RgbaFloat,
     };
 
-    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. The pixels of a render target come in the `ReadbackLayout` that the read names, from the first row the device stores, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
+    // A copy to memory the CPU reads, which `poll` hands over once the GPU finished it, and never again. The pixels of a render target come in the `ReadbackLayout` that the read names, from its top row, and a multisampled image is read through its resolve image. The bytes of a buffer come as they are.
     class Readback {
       public:
         virtual ~Readback() = default;
@@ -940,7 +937,7 @@ class Device {
     // Lets go of a surface that `addSurface` made, whose objects the frames in flight still draw into wait for them.
     virtual void removeSurface(int surface) = 0;
 
-    // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its first row and column, in the layout that names how the copy hands them over, which must come after the frame that renders it was committed.
+    // Starts copying a region of the pixels of the first mip level and layer of a render target, the first slice of a volume, of the width and the height from its top row and its first column, in the layout that names how the copy hands them over, which must come after the frame that renders it was committed.
     [[nodiscard]] virtual std::unique_ptr<Readback> readImage(Image image, int width, int height, ReadbackLayout layout) = 0;
 
     // Starts copying a range of a buffer that is a copy source, at an offset and of a size that are multiples of 4, outside a pass. The copy reads what the committed frames left in the buffer, so it comes after the frame that wrote it was committed.

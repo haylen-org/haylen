@@ -42,8 +42,8 @@ class Image final {
     // Decodes PNG, JPEG, WebP, TGA, BMP and GIF data into the buffer the decoder fills, still WebP images lossy, lossless or with alpha, checking the size its header declares before it allocates a pixel, so data from anywhere, such as a downloaded picture, can name the longest side it accepts. Throws `std::runtime_error` when the data is not a supported image or declares an image with a side longer than the largest side, with the name of the file in the message when the data comes from one, and `std::invalid_argument` for a largest side under 1 or above `kMaxSide`.
     [[nodiscard]] static Image decode(std::span<const std::uint8_t> encoded, int maxSide = kMaxSide, std::string_view file = {});
 
-    // Turns the pixels a render target holds, premultiplied by alpha and with the bottom row first where the GPU device stores them so, into an image of straight colors with the top row first.
-    [[nodiscard]] static Image fromRendered(std::vector<std::uint8_t> data, int columns, int rows, bool bottomUp);
+    // Turns the pixels a render target holds, premultiplied by alpha with the top row first, into an image of straight colors.
+    [[nodiscard]] static Image fromRendered(std::vector<std::uint8_t> data, int columns, int rows);
 
     // Encodes the image as a PNG file.
     [[nodiscard]] std::vector<std::uint8_t> encodePng() const;

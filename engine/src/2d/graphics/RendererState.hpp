@@ -144,7 +144,7 @@ struct RendererState {
     graphics::Texture transparent;
     graphics::GpuObject<gpu::Device::Buffer> quad;
 
-    // Two instances that cover the unit square, the second with its rows flipped for render targets that start at the bottom, which post-processing materials draw with.
+    // One instance that covers the unit square, which post-processing materials draw with.
     graphics::GpuObject<gpu::Device::Buffer> screen;
 
     // The packages of the programs of the renderer, read from the engine when it starts, and their pipelines.
@@ -347,7 +347,7 @@ struct RendererState {
     // Meshes stand on their lowest vertex.
     void addMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder& order);
 
-    // Adds a mesh of white vertices whose alpha holds their coverage, tinted by the color, placed by the transform and with its rows flipped for a texture that starts at the bottom.
+    // Adds a mesh of white vertices whose alpha holds their coverage, tinted by the color and placed by the transform.
     void addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order);
 
     // Adds a shade that copies the values a material has now, for the post-processing passes of the frame.

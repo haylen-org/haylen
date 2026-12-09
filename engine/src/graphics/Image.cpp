@@ -209,19 +209,10 @@ void Image::appendPng(void* context, void* data, int size) {
     // clang-format on
 }
 
-// Rows are swapped when the GPU device stores the bottom row first, and colors are divided by their alpha, once the image checked that the data fills it.
-Image Image::fromRendered(std::vector<std::uint8_t> data, int columns, int rows, bool bottomUp) {
+// Colors are divided by their alpha once the image checked that the data fills it.
+Image Image::fromRendered(std::vector<std::uint8_t> data, int columns, int rows) {
     Image image(columns, rows, std::move(data));
     const std::span<std::uint8_t> pixels = image.getWritablePixels();
-    const auto rowBytes = static_cast<std::size_t>(columns) * 4U;
-    if (bottomUp) {
-        for (int row = 0; row < rows / 2; ++row) {
-            const std::span<std::uint8_t> top = pixels.subspan(static_cast<std::size_t>(row) * rowBytes, rowBytes);
-            const std::span<std::uint8_t> bottom = pixels.subspan(static_cast<std::size_t>(rows - 1 - row) * rowBytes, rowBytes);
-            std::ranges::swap_ranges(top, bottom);
-        }
-    }
-
     for (std::size_t offset = 0; offset < pixels.size(); offset += 4) {
         const unsigned alpha = pixels[offset + 3];
         if (alpha == 0U || alpha == 255U) {

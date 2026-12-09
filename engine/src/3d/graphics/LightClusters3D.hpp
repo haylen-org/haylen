@@ -24,14 +24,13 @@ class LightClusters3D final {
     static constexpr int kTableHeight = (kCellCount + kTableWidth - 1) / kTableWidth;
     static constexpr int kListWidth = 256;
 
-    // What the view looks through: the matrices of the camera, its near plane, the size of its image in pixels and whether the rows of the image run from the bottom, as on OpenGL.
+    // What the view looks through: the matrices of the camera, its near plane and the size of its image in pixels.
     struct Frame {
         math::Mat4 view;
         math::Mat4 projection;
         float nearPlane = 0.1F;
         int width = 1;
         int height = 1;
-        bool rowsFromBottom = false;
 
         [[nodiscard]] bool operator==(const Frame&) const noexcept = default;
     };
@@ -51,7 +50,7 @@ class LightClusters3D final {
     // Whether the last build changed the table or the list, which their images then take again.
     [[nodiscard]] bool isChanged() const noexcept;
 
-    // The settings of the grid that the mesh program reads: the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and the near distance, the scale of the slices and the far distance past which no light reaches.
+    // The settings of the grid that the mesh program reads: the size of a tile in pixels, and the near distance, the scale of the slices and the far distance past which no light reaches.
     [[nodiscard]] std::array<float, 4> getTiles() const noexcept;
     [[nodiscard]] std::array<float, 4> getSlices() const noexcept;
 

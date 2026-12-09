@@ -57,8 +57,8 @@ struct GpuInstance {
     // Packs the effect of a sprite into the record that follows its own, which the effect program reads at the same instance. The reach grows the quad of the sprite by the outline and the glow, as a share of its source of `sourceSize` pixels.
     [[nodiscard]] static GpuInstance makeEffect(const SpriteEffect& effect, math::Vec2 sourceSize) noexcept;
 
-    // Packs a shape for the shape program, whose quad reaches past the edge of the shape by the margin, so the fade of the edge fits inside it. A flipped texture, a render target of a GPU device that starts at the bottom row, draws upright.
-    [[nodiscard]] static GpuInstance makeShape(const Shape& shape, float margin, bool flipped) noexcept;
+    // Packs a shape for the shape program, whose quad reaches past the edge of the shape by the margin, so the fade of the edge fits inside it.
+    [[nodiscard]] static GpuInstance makeShape(const Shape& shape, float margin) noexcept;
 
     // Multiplies the alpha of the colors of a sprite or of a shape, such as by the strength of a distortion draw.
     void fade(float amount) noexcept;
@@ -134,7 +134,6 @@ struct GpuInstance {
 
     // The flags of a shape, which the shape program reads from the last number of its form.
     static constexpr std::uint16_t kEllipseFlag = 1;
-    static constexpr std::uint16_t kFlippedFlag = 2;
 
     [[nodiscard]] static std::uint16_t unorm16(float value) noexcept;
     [[nodiscard]] static std::uint32_t scaleAlpha(std::uint32_t color, float amount) noexcept;

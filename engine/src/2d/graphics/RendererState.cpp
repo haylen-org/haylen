@@ -737,7 +737,7 @@ void RendererState::addInstances(Program program, const DrawOrder& order, const 
 
 void RendererState::addShape(const Shape& shape, const DrawOrder& order) {
     const graphics::Texture& texture = shape.texture.isValid() ? shape.texture : white;
-    const GpuInstance packed = GpuInstance::makeShape(shape, getPixelSize() + shape.softness * 0.5F, texture.getResource()->isFlipped());
+    const GpuInstance packed = GpuInstance::makeShape(shape, getPixelSize() + shape.softness * 0.5F);
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     const float lowest = shape.bounds.getCenter().y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y;
     addInstances(Program::Shape, order, texture, std::span(&packed, 1), lowest);
@@ -773,7 +773,7 @@ void RendererState::addBox(const math::Rect& rect, const Box2D& box, const DrawO
 // A part that the shape program draws records the instance of its shape, as `drawShape` does, and any other part records the records of the variant of its features, with the ramps of its gradients as its texture.
 void RendererState::addBoxPart(const BoxInstance::Part& part, float margin, const DrawOrder& order, float standingY) {
     if (const std::optional<Shape> shape = BoxInstance::asShape(part)) {
-        const GpuInstance packed = GpuInstance::makeShape(*shape, margin, false);
+        const GpuInstance packed = GpuInstance::makeShape(*shape, margin);
         addInstances(Program::Shape, order, white, std::span(&packed, 1), standingY);
         return;
     }
@@ -809,7 +809,7 @@ void RendererState::addBoxShadow(const BoxInstance::Part& part, const Box2D::Sha
 // The glass reads the corners of its turned rectangle, moved out by the reach of its quad, where its edge fades, and by its refraction, which reads that far past the edge, placed in its canvas by the transform of the draw.
 void RendererState::addGlass(const Shape& shape, const Glass& glass, const DrawOrder& order) {
     const float margin = getPixelSize() + shape.softness * 0.5F;
-    const GpuInstance packed = GpuInstance::makeShape(shape, margin, false);
+    const GpuInstance packed = GpuInstance::makeShape(shape, margin);
     const math::Vec2 center = shape.bounds.getCenter();
     const math::Vec2 half = shape.bounds.getSize() * 0.5F + math::Vec2{margin + glass.refraction, margin + glass.refraction};
     const float cosine = std::cos(shape.rotation);
@@ -870,7 +870,6 @@ void RendererState::addMesh(const graphics::Texture& texture, std::span<const Gp
 }
 
 void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<const GpuVertex> meshVertices, std::span<const std::uint32_t> meshIndices, math::Color color, const math::Transform2D& placement, const DrawOrder& order) {
-    const bool flipped = texture.getResource()->isFlipped();
     const std::uint32_t rgb = color.toRgba8() & 0x00FFFFFFU;
     const float alpha = std::clamp(color.a, 0.0F, 1.0F);
     std::vector<GpuVertex>& packed = scratchVertices;
@@ -879,7 +878,7 @@ void RendererState::addTintedMesh(const graphics::Texture& texture, std::span<co
     for (const GpuVertex& vertex : meshVertices) {
         const math::Vec2 position = placement.apply({vertex.position[0], vertex.position[1]});
         const auto coverage = static_cast<std::uint32_t>(std::lround(static_cast<float>(vertex.color >> 24U) * alpha));
-        packed.push_back({{position.x, position.y}, {vertex.uv[0], flipped ? 1.0F - vertex.uv[1] : vertex.uv[1]}, rgb | (coverage << 24U)});
+        packed.push_back({{position.x, position.y}, {vertex.uv[0], vertex.uv[1]}, rgb | (coverage << 24U)});
     }
 
     addMesh(texture, packed, meshIndices, order);

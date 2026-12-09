@@ -48,10 +48,9 @@ float read_depth(ivec2 texel) {
     return texelFetch(sampler2D(depth_image, depth_sampler), clamp(texel, ivec2(0), last), 0).r;
 }
 
-// The texel of the depth image that a texel of half the size measures: the first of the four it covers, counted from the top of the image, so it is the same pixel on every graphics API.
+// The texel of the depth image that a texel of half the size measures: the first of the four it covers.
 ivec2 source_texel(ivec2 half_texel) {
-    ivec2 first = min(haylen_view_flip_texel(half_texel, half_size.y, view_size) * 2, ivec2(view_size.xy) - 1);
-    return haylen_view_flip_texel(first, view_size.y, view_size);
+    return min(half_texel * 2, ivec2(view_size.xy) - 1);
 }
 
 #ifdef HAYLEN_BLUR
@@ -65,8 +64,7 @@ void main() {
     }
 
     float distance = haylen_view_distance(depth, view_size, view_offsets, view_depth);
-    // The taps count their rows from the top of the image, as the pixels of half the size do.
-    vec2 center = haylen_view_flip_point(gl_FragCoord.xy, view_size.y, view_size) * 0.5 - 0.5;
+    vec2 center = gl_FragCoord.xy * 0.5 - 0.5;
     ivec2 base = ivec2(floor(center)) - 1;
     ivec2 last = ivec2(half_size.xy) - 1;
     float sum = 0.0;
@@ -74,15 +72,14 @@ void main() {
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 4; ++x) {
             ivec2 tap = clamp(base + ivec2(x, y), ivec2(0), last);
-            ivec2 stored = haylen_view_flip_texel(tap, half_size.y, view_size);
-            float tap_depth = read_depth(source_texel(stored));
+            float tap_depth = read_depth(source_texel(tap));
             if (tap_depth != settings.w) {
                 float tap_distance = haylen_view_distance(tap_depth, view_size, view_offsets, view_depth);
                 vec2 offset = vec2(tap) - center;
                 float near = exp(-0.5 * dot(offset, offset));
                 float same = exp(-abs(tap_distance - distance) / (0.05 * distance));
                 float weight = near * same + 1e-5;
-                sum += texelFetch(sampler2D(half_occlusion, half_sampler), stored, 0).r * weight;
+                sum += texelFetch(sampler2D(half_occlusion, half_sampler), tap, 0).r * weight;
                 weights += weight;
             }
         }
@@ -114,9 +111,7 @@ vec3 surface_point(vec2 place, float depth) {
     vec3 normal = read_normal(texel);
     vec3 on_ray = haylen_view_position(place, depth, view_size, view_projection, view_offsets, view_depth);
     vec2 device = place / view_size.xy * 2.0 - 1.0;
-    if (view_size.z < 0.5) {
-        device.y = -device.y;
-    }
+    device.y = -device.y;
 
     // The ray of the place moves by this much in x and y for each meter along z, by the projection.
     vec3 ray = vec3((device.x * view_offsets.z - view_projection.z) / view_projection.x, (device.y * view_offsets.z - view_projection.w) / view_projection.y, 1.0);
@@ -166,15 +161,14 @@ void main() {
     // The radius covers this many pixels of the view at the depth of the point, kept within a quarter of the whole image and the reach of a tile.
     float w = view_offsets.z * p.z + view_offsets.w;
     float reach = min(settings.x * view_projection.x * view_size.x * 0.5 / w, half_size.z);
-    vec2 place = haylen_view_flip_point(gl_FragCoord.xy, half_size.y, view_size) + noise.yz;
+    vec2 place = gl_FragCoord.xy + noise.yz;
     float turn = pixel_noise(place, noise.x);
     float jitter = pixel_noise(place.yx + 17.0, noise.x);
     float visible = 0.0;
     float open = 0.0;
     for (int slice = 0; slice < kSlices; ++slice) {
         float angle = (float(slice) + turn) * 3.14159265 / float(kSlices);
-        // The angle turns from the top of the image, so a slice runs along the same line of the image on every graphics API.
-        vec2 direction = vec2(cos(angle), view_size.z > 0.5 ? -sin(angle) : sin(angle));
+        vec2 direction = vec2(cos(angle), sin(angle));
         vec3 along = haylen_view_position(pixel + direction, depth, view_size, view_projection, view_offsets, view_depth) - p;
         vec3 axis = normalize(cross(along, v));
         vec3 projected = n - axis * dot(n, axis);
@@ -217,7 +211,7 @@ void main() {
     }
 
     // The samples turn around the normal by one of 16 angles, laid out over each square of 4 by 4 pixels as an ordered dither, so the blur, which takes 4 by 4 pixels, gathers every angle and leaves no pattern.
-    ivec2 cell = ivec2(haylen_view_flip_point(gl_FragCoord.xy, half_size.y, view_size) + noise.yz) & 3;
+    ivec2 cell = ivec2(gl_FragCoord.xy + noise.yz) & 3;
     int crossed = cell.x ^ cell.y;
     int order = ((crossed & 1) << 3) | ((cell.y & 1) << 2) | (crossed & 2) | ((cell.y & 2) >> 1);
     float turn = 6.28318531 * (float(order) + 0.5) / 16.0;

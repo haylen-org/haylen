@@ -7,10 +7,9 @@
 namespace haylen::graphics3d {
 
 CameraEffect3D::Rows CameraEffect3D::getRows(const PostEffect3D::Frame& frame) noexcept {
-    const bool rowsFromBottom = !frame.device.getGpu().getCapabilities().originTopLeft;
     return {
         .place = {static_cast<float>(frame.tile.x), static_cast<float>(frame.tile.y), 1.0F / static_cast<float>(frame.tile.width), 1.0F / static_cast<float>(frame.tile.height)},
-        .view = {static_cast<float>(frame.width), static_cast<float>(frame.height), rowsFromBottom ? 1.0F : 0.0F, frame.compresses ? 1.0F : 0.0F},
+        .view = {static_cast<float>(frame.width), static_cast<float>(frame.height), 0.0F, frame.compresses ? 1.0F : 0.0F},
     };
 }
 

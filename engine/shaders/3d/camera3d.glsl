@@ -1,19 +1,12 @@
-// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the view in the image and 1 over the size of the image, and `view`, the size of the view in pixels, 1 where its rows run from the bottom and 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, and mix the blurred light over the light of the view with `dof3d_combine`. The program `motion3d` blurs each pixel along the motion of what it shows, and `radial3d` blurs each pixel around a center or toward it.
+// The effects of a camera over the light of a 3D view. Every program places a pixel in the whole image that the view draws a part of, with `place`, the left and top edges of the view in the image and 1 over the size of the image, and `view`, the size of the view in pixels and, in its fourth number, 1 where its light is compressed as x / (1 + x), as in a view of 8 bits. The program `lens3d` bends the image as a lens does, splits its colors at the edges, sharpens it, darkens its corners and adds the grain of film in one pass. The programs of the depth of field measure the blur of each pixel from its distance or its place into an image of half the size with `dof3d_coc`, gather the light of a disc or of the shape of the blades of an aperture around each pixel of that image with `dof3d_gather`, and mix the blurred light over the light of the view with `dof3d_combine`. The program `motion3d` blurs each pixel along the motion of what it shows, and `radial3d` blurs each pixel around a center or toward it.
 @include haylen/screen.glsl
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
 
 @block haylen_camera3d
 // The place of the pixel in the whole image, in pixels from its top-left corner.
-vec2 camera3d_image_pixel(vec4 place, vec4 view) {
-    vec2 pixel = gl_FragCoord.xy;
-    float down = view.z > 0.5 ? view.y - pixel.y : pixel.y;
-    return place.xy + vec2(pixel.x, down);
-}
-
-// Turns a move in pixels of the image, whose rows run down, into a move in the rows of the view as they lie in memory.
-vec2 camera3d_memory_move(vec2 move, vec4 view) {
-    return view.z > 0.5 ? vec2(move.x, -move.y) : move;
+vec2 camera3d_image_pixel(vec4 place) {
+    return place.xy + gl_FragCoord.xy;
 }
 
 vec3 camera3d_read(texture2D image, sampler lookup, vec2 pixel, vec4 view) {
@@ -59,17 +52,16 @@ void main() {
     vec2 size = 1.0 / place.zw;
     vec2 half_size = size * 0.5;
     vec2 aspect = vec2(half_size.x / half_size.y, 1.0);
-    vec2 from_center = (camera3d_image_pixel(place, view) - half_size) / half_size.y;
+    vec2 from_center = (camera3d_image_pixel(place) - half_size) / half_size.y;
     float corner = dot(aspect, aspect);
     float spread = dot(from_center, from_center) / corner;
     vec2 bent = from_center * (1.0 + lens.y * spread) * lens.z;
 
     vec2 move = camera3d_bound((bent - from_center) * half_size.y, grain.w);
     vec2 split = camera3d_bound(bent * lens.x * half_size.y, grain.w);
-    vec2 at = gl_FragCoord.xy + camera3d_memory_move(move, view);
-    vec2 apart = camera3d_memory_move(split, view);
+    vec2 at = gl_FragCoord.xy + move;
     vec3 center = camera3d_read(light_image, light_sampler, at, view);
-    vec3 color = vec3(camera3d_read(light_image, light_sampler, at + apart, view).r, center.g, camera3d_read(light_image, light_sampler, at - apart, view).b);
+    vec3 color = vec3(camera3d_read(light_image, light_sampler, at + split, view).r, center.g, camera3d_read(light_image, light_sampler, at - split, view).b);
 
     if (lens.w > 0.0) {
         vec3 around = camera3d_read(light_image, light_sampler, at + vec2(1.0, 0.0), view) + camera3d_read(light_image, light_sampler, at - vec2(1.0, 0.0), view) + camera3d_read(light_image, light_sampler, at + vec2(0.0, 1.0), view) + camera3d_read(light_image, light_sampler, at - vec2(0.0, 1.0), view);
@@ -82,7 +74,7 @@ void main() {
     }
 
     if (grain.x > 0.0) {
-        float noise = lens3d_noise(floor(camera3d_image_pixel(place, view) / grain.y)) - 0.5;
+        float noise = lens3d_noise(floor(camera3d_image_pixel(place) / grain.y)) - 0.5;
         color *= max(1.0 + noise * 2.0 * grain.x, 0.0);
     }
 
@@ -121,8 +113,7 @@ out vec4 frag_color;
 // The blur of a pixel of the view, in pixels of the half image, below 0 in front of the focus.
 float dof3d_blur(ivec2 pixel) {
     if (focus.x > 1.5) {
-        float down = view.z > 0.5 ? view.y - float(pixel.y) : float(pixel.y);
-        float across = abs((place.y + down) * place.w - band.x);
+        float across = abs((place.y + float(pixel.y)) * place.w - band.x);
         return clamp((across - focus.z) / transitions.x, 0.0, 1.0) * transitions.z;
     }
 
@@ -265,7 +256,7 @@ out vec4 frag_color;
 @include_block haylen_camera3d
 
 void main() {
-    vec2 pixel = camera3d_image_pixel(place, view);
+    vec2 pixel = camera3d_image_pixel(place);
     vec2 away = pixel - center.xy / place.zw;
     float alpha = texelFetch(sampler2D(light_image, light_sampler), ivec2(gl_FragCoord.xy), 0).a;
     int count = int(settings.z);
@@ -280,7 +271,7 @@ void main() {
             target = away * (1.0 - (along + 0.5) * settings.y);
         }
         vec2 move = camera3d_bound(target - away, settings.w);
-        sum += camera3d_read(light_image, light_sampler, gl_FragCoord.xy + camera3d_memory_move(move, view), view);
+        sum += camera3d_read(light_image, light_sampler, gl_FragCoord.xy + move, view);
     }
     frag_color = vec4(camera3d_store(sum / float(count), view), alpha);
 }

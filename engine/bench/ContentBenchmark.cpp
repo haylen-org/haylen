@@ -214,7 +214,7 @@ class ContentBenchmark final {
         }
 
         writeFile(folder / "content" / "images" / "scene.rgba", pixels);
-        writeFile(folder / "content" / "images" / "scene.png", graphics::Image::fromRendered(pixels, kImageSize, kImageSize, false).encodePng());
+        writeFile(folder / "content" / "images" / "scene.png", graphics::Image::fromRendered(pixels, kImageSize, kImageSize).encodePng());
     }
 
     static void printValue(const char* name, double value, const char* unit) {

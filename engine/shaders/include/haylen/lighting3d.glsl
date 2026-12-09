@@ -1,6 +1,6 @@
 // The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @block haylen_lighting3d
-// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, the height of the image and 1 when its rows run from the bottom, and their near distance, the scale of their slices and their far distance, 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity.
+// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, and their near distance, the scale of their slices and their far distance, 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity.
 #ifndef HAYLEN_CASTER
 layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_eye;
@@ -16,11 +16,6 @@ layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_light_colors[128];
     vec4 haylen_light_extras[128];
 };
-
-// The pixel of the fragment counted from the top of the image, which the clusters of the lights and the noise of the screen read, so they fall on the same pixels on every graphics API.
-vec2 haylen_pixel_from_top() {
-    return vec2(gl_FragCoord.x, haylen_cluster_tiles.w > 0.5 ? haylen_cluster_tiles.z - gl_FragCoord.y : gl_FragCoord.y);
-}
 #endif
 #ifdef HAYLEN_MOMENTS
 // The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments and the surfaces that read them share.
@@ -78,7 +73,7 @@ layout(binding=11) uniform texture2D haylen_view_reflections;
 layout(binding=12) uniform texture2D haylen_view_indirect;
 #endif
 #ifdef HAYLEN_TRANSMISSION
-// The copy of the light of the view that the transmissive surfaces show behind them, the light times the exposure of the view, kept compressed in a view of 8 bits, with smaller mip levels that blur it for rough surfaces, and the turn of the world into the clip space of the view with the size of the view in pixels, 1 when its rows run from the bottom and the count of the mip levels of the copy.
+// The copy of the light of the view that the transmissive surfaces show behind them, the light times the exposure of the view, kept compressed in a view of 8 bits, with smaller mip levels that blur it for rough surfaces, and the turn of the world into the clip space of the view with the size of the view in pixels and the count of the mip levels of the copy in its fourth number.
 layout(binding=5) uniform haylen_surface_transmission {
     mat4 haylen_transmission_view_projection;
     vec4 haylen_transmission_pixels;
@@ -492,7 +487,7 @@ int haylen_find_cluster(float depth) {
         return -1;
     }
 
-    vec2 pixel = haylen_pixel_from_top();
+    vec2 pixel = gl_FragCoord.xy;
     int column = min(int(pixel.x / haylen_cluster_tiles.x), 15);
     int row = min(int(pixel.y / haylen_cluster_tiles.y), 8);
     int slice = depth <= haylen_cluster_slices.x ? 0 : clamp(int(floor(log(depth / haylen_cluster_slices.x) * haylen_cluster_slices.y)), 0, 23);
@@ -594,9 +589,7 @@ vec3 haylen_transmit_light(vec3 n, vec3 v, vec3 p, vec3 base, float metallic, fl
     vec3 ray = refract(-v, n, 1.0 / ior) * thickness;
     vec4 clip = haylen_transmission_view_projection * vec4(p + ray, 1.0);
     vec2 device = clip.xy / max(clip.w, 1e-6);
-    if (haylen_transmission_pixels.z < 0.5) {
-        device.y = -device.y;
-    }
+    device.y = -device.y;
     float spread = roughness * clamp(ior * 2.0 - 2.0, 0.0, 1.0);
     float level = log2(max(haylen_transmission_pixels.x, haylen_transmission_pixels.y)) * spread;
     vec3 behind = textureLod(sampler2D(haylen_view_copy, haylen_view_copy_sampler), device * 0.5 + 0.5, min(level, haylen_transmission_pixels.w - 1.0)).rgb;

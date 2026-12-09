@@ -64,7 +64,7 @@ int StrokeBuilder::arcSteps(float angle, float half) const noexcept {
     return std::max(static_cast<int>(steps), 1);
 }
 
-void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize, bool flippedRows) {
+void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stroke, float pixelSize, math::Vec2 textureSize) {
     validate(points, stroke);
     vertices.clear();
     indices.clear();
@@ -72,7 +72,6 @@ void StrokeBuilder::build(std::span<const math::Vec2> points, const Stroke& stro
     cap = stroke.cap;
     miterLimit = stroke.miterLimit;
     pixel = std::max(pixelSize, 1e-6F);
-    flipped = flippedRows;
 
     collect(points, stroke);
 
@@ -352,8 +351,6 @@ void StrokeBuilder::emit(const Section& section) {
     const std::uint32_t solid = full.toRgba8();
     const std::uint32_t clear = edge.toRgba8();
     const float u = section.distance * textureScale;
-    const float top = flipped ? 1.0F : 0.0F;
-    const float bottom = 1.0F - top;
 
     const auto base = static_cast<std::uint32_t>(vertices.size());
     const math::Vec2 leftOuter = section.center + section.left * outer;
@@ -361,10 +358,10 @@ void StrokeBuilder::emit(const Section& section) {
     const math::Vec2 rightCore = section.center + section.right * core;
     const math::Vec2 rightOuter = section.center + section.right * outer;
     FrameStorage::reserveFor(vertices, vertices.size() + 4);
-    vertices.push_back({{leftOuter.x, leftOuter.y}, {u, top}, clear});
-    vertices.push_back({{leftCore.x, leftCore.y}, {u, top}, solid});
-    vertices.push_back({{rightCore.x, rightCore.y}, {u, bottom}, solid});
-    vertices.push_back({{rightOuter.x, rightOuter.y}, {u, bottom}, clear});
+    vertices.push_back({{leftOuter.x, leftOuter.y}, {u, 0.0F}, clear});
+    vertices.push_back({{leftCore.x, leftCore.y}, {u, 0.0F}, solid});
+    vertices.push_back({{rightCore.x, rightCore.y}, {u, 1.0F}, solid});
+    vertices.push_back({{rightOuter.x, rightOuter.y}, {u, 1.0F}, clear});
 
     if (continues) {
         const std::uint32_t previous = base - 4U;

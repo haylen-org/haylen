@@ -34,7 +34,7 @@ void main() {
 @end
 
 @fs flare3d_visibility_fs
-// The light: its place in the clip space of the view divided by w, its distance along the camera, or 0 for a light at infinity, and 1 while it lies in front of the camera. The occlusion: the radius in pixels of the points that it reads, the depth that the depth image holds where no surface drew and 1 for a light with a place. The numbers of the view that turn a depth into a distance, whose size row holds the size of the view in pixels and 1 when its rows run from the bottom.
+// The light: its place in the clip space of the view divided by w, its distance along the camera, or 0 for a light at infinity, and 1 while it lies in front of the camera. The occlusion: the radius in pixels of the points that it reads, the depth that the depth image holds where no surface drew and 1 for a light with a place. The numbers of the view that turn a depth into a distance, whose size row holds the size of the view in pixels.
 layout(binding=0) uniform flare3d_visibility_params {
     vec4 light;
     vec4 occlusion;
@@ -62,10 +62,7 @@ float sees(ivec2 pixel) {
 
 // The light sits at the middle of the pixel that its place in clip space falls on.
 void main() {
-    vec2 pixel = (light.xy * 0.5 + 0.5) * view_size.xy;
-    if (view_size.z < 0.5) {
-        pixel.y = view_size.y - pixel.y;
-    }
+    vec2 pixel = vec2(light.x * 0.5 + 0.5, 0.5 - light.y * 0.5) * view_size.xy;
     float seen = 0.0;
     for (int y = -2; y <= 2; ++y) {
         for (int x = -2; x <= 2; ++x) {

@@ -9,6 +9,7 @@ layout(binding=0) uniform composite_fs_params {
     vec4 fade;
     vec4 grading;
     vec4 vignette;
+    // Flags: x enables the light map and the emission, y picks the stage, 0 for everything, 1 for the image before bloom and blur and 2 for the rest, and z enables the distortion map.
     vec4 flags;
     vec4 view;
     vec4 shape;
@@ -28,14 +29,8 @@ layout(binding=0) uniform sampler composite_sampler;
 in vec2 uv;
 out vec4 frag_color;
 
-// Flags: x enables the light map and the emission, y flips rows for backends whose render targets start at the bottom, z picks the stage, 0 for everything, 1 for the image before bloom and blur and 2 for the rest, and w enables the distortion map.
-vec2 source_point(vec2 point) {
-    return flags.y > 0.5 ? vec2(point.x, 1.0 - point.y) : point;
-}
-
 // The scene holds colors premultiplied by its coverage, which stays below 1 where a transparent window lets the desktop through, and emitted light also covers what lies behind a transparent window, the way an additive draw does.
-vec4 lit_scene(vec2 point) {
-    vec2 at = source_point(point);
+vec4 lit_scene(vec2 at) {
     vec4 scene = texture(sampler2D(scene_texture, composite_sampler), at);
 #ifdef HAYLEN_COMPOSITE_LIGHTING
     if (flags.x > 0.5) {
@@ -55,13 +50,13 @@ vec4 first_stage() {
         point = (floor(point * cells) + 0.5) / cells;
     }
 #ifdef HAYLEN_COMPOSITE_EFFECTS
-    if (flags.w > 0.5) {
+    if (flags.z > 0.5) {
         // The slope of the coverage across the deviation `shape.z` of its blur on each side, which spans 0.6827 of the step where a draw goes from nothing to full coverage, so the bend reaches `view.z` units at that edge and fades smoothly around it.
         vec2 reach = max(shape.z, 1.0) / view.xy;
-        float right = texture(sampler2D(distortion_texture, composite_sampler), source_point(point + vec2(reach.x, 0.0))).a;
-        float left = texture(sampler2D(distortion_texture, composite_sampler), source_point(point - vec2(reach.x, 0.0))).a;
-        float below = texture(sampler2D(distortion_texture, composite_sampler), source_point(point + vec2(0.0, reach.y))).a;
-        float above = texture(sampler2D(distortion_texture, composite_sampler), source_point(point - vec2(0.0, reach.y))).a;
+        float right = texture(sampler2D(distortion_texture, composite_sampler), point + vec2(reach.x, 0.0)).a;
+        float left = texture(sampler2D(distortion_texture, composite_sampler), point - vec2(reach.x, 0.0)).a;
+        float below = texture(sampler2D(distortion_texture, composite_sampler), point + vec2(0.0, reach.y)).a;
+        float above = texture(sampler2D(distortion_texture, composite_sampler), point - vec2(0.0, reach.y)).a;
         point -= vec2(right - left, below - above) * view.z / (0.6827 * view.xy);
     }
     if (view.w > 0.0) {
@@ -97,8 +92,8 @@ vec3 graded(vec3 color) {
 
 void main() {
 #ifdef HAYLEN_COMPOSITE_EFFECTS
-    vec4 image = flags.z > 1.5 ? texture(sampler2D(scene_texture, composite_sampler), source_point(uv)) : first_stage();
-    if (flags.z > 0.5 && flags.z < 1.5) {
+    vec4 image = flags.y > 1.5 ? texture(sampler2D(scene_texture, composite_sampler), uv) : first_stage();
+    if (flags.y > 0.5 && flags.y < 1.5) {
         frag_color = image;
         return;
     }
@@ -111,7 +106,7 @@ void main() {
 #ifdef HAYLEN_COMPOSITE_EFFECTS
     // Bloom adds the bright parts of the image, blurred, by `vignette.w`.
     if (vignette.w > 0.0) {
-        vec3 glow = texture(sampler2D(bloom_texture, composite_sampler), source_point(uv)).rgb * vignette.w;
+        vec3 glow = texture(sampler2D(bloom_texture, composite_sampler), uv).rgb * vignette.w;
         color += glow;
         alpha = max(alpha, max(glow.r, max(glow.g, glow.b)));
     }

@@ -64,7 +64,7 @@ bool LightClusters3D::isChanged() const noexcept {
 }
 
 std::array<float, 4> LightClusters3D::getTiles() const noexcept {
-    return {static_cast<float>(tileWidth), static_cast<float>(tileHeight), static_cast<float>(current.height), current.rowsFromBottom ? 1.0F : 0.0F};
+    return {static_cast<float>(tileWidth), static_cast<float>(tileHeight), 0.0F, 0.0F};
 }
 
 std::array<float, 4> LightClusters3D::getSlices() const noexcept {

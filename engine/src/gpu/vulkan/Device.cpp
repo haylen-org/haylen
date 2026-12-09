@@ -126,7 +126,6 @@ void Device::fillCapabilities() {
     capabilities.maxArrayLayers = static_cast<int>(limits.maxImageArrayLayers);
     capabilities.maxVolumeSize = static_cast<int>(limits.maxImageDimension3D);
     capabilities.maxCubeSize = static_cast<int>(limits.maxImageDimensionCube);
-    capabilities.originTopLeft = true;
     capabilities.independentBlend = context->getEnabledFeatures().independentBlend == VK_TRUE;
     capabilities.gpuTiming = context->getTimestampBits() > 0 && limits.timestampPeriod > 0.0F;
     capabilities.maxAnisotropy = context->getEnabledFeatures().samplerAnisotropy == VK_TRUE ? static_cast<int>(limits.maxSamplerAnisotropy) : 1;

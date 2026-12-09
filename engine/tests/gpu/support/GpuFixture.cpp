@@ -1,6 +1,5 @@
 #include "gpu/support/GpuFixture.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
@@ -159,17 +158,7 @@ void GpuFixture::drawPlane(math::Color color, float depth) {
 
 GpuFixture::Pixels GpuFixture::read(gpu::Device::Image image, int width, int height) {
     const std::unique_ptr<gpu::Device::Readback> copy = made->readImage(image, width, height, gpu::Device::ReadbackLayout::Rgba8);
-    Pixels read{.width = width, .height = height, .bytes = finishCopy(*copy)};
-
-    // A device whose render targets start at their bottom row hands that row first.
-    if (!made->getCapabilities().originTopLeft) {
-        const std::size_t row = static_cast<std::size_t>(width) * 4;
-        for (int top = 0, bottom = height - 1; top < bottom; ++top, --bottom) {
-            std::swap_ranges(read.bytes.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(top)), read.bytes.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(top + 1)), read.bytes.begin() + static_cast<std::ptrdiff_t>(row * static_cast<std::size_t>(bottom)));
-        }
-    }
-
-    return read;
+    return {.width = width, .height = height, .bytes = finishCopy(*copy)};
 }
 
 std::vector<std::uint8_t> GpuFixture::finishCopy(gpu::Device::Readback& copy) {

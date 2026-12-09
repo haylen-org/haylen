@@ -89,6 +89,9 @@ class StateCache final {
     // Opens every color channel and the depth and stencil writes and turns the scissor test off, since they limit what a clear touches. It also leaves no program bound, since some drivers check the program in use against the textures of its units at a clear, though no draw follows with them.
     void prepareClear();
 
+    // Puts the top of clip space on the first rows of the framebuffer, as render targets keep their rows, or on its last rows, as the default framebuffer shows them. Clip control moves the origin on a context that has it, and elsewhere the vertex stages of the programs turn clip space upside down themselves, so the culled face and the stencil states of the two faces trade places, while the fragment stages read which face they draw through the sign of the turn.
+    void setRowsFlipped(bool value);
+
     void setViewport(const Rectangle& value);
     void setScissor(const Rectangle& value);
     void setScissorTest(bool value);
@@ -159,6 +162,8 @@ class StateCache final {
     bool cull = false;
     Gl::Enum cullFace = Gl::kBack;
     Gl::Enum frontFace = Gl::kCounterClockwise;
+    bool facesTurned = false;
+    Gl::Enum clipOrigin = Gl::kLowerLeft;
     bool polygonOffset = false;
     Gl::Float polygonOffsetFactor = 0.0F;
     Gl::Float polygonOffsetUnits = 0.0F;

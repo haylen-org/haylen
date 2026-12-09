@@ -37,10 +37,6 @@ class TextureResource final {
         return sampler;
     }
 
-    // Whether the GPU stores the bottom row of the image first, as it does for the render targets of a device whose first row is its bottom row, so draws that sample it turn it upright.
-    [[nodiscard]] bool isFlipped() const noexcept {
-        return flipped;
-    }
     [[nodiscard]] int getWidth() const noexcept {
         return width;
     }
@@ -103,7 +99,6 @@ class TextureResource final {
     std::uint32_t id = 0;
     Texture::Options options{};
     gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8;
-    bool flipped = false;
     gpu::Device::TextureType type = gpu::Device::TextureType::Flat;
     int layers = 1;
     int mipLevels = 1;

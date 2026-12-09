@@ -302,7 +302,6 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
         }
     }
 
-    made.originTopLeft = true;
     made.independentBlend = true;
     made.gpuTiming = true;
     made.maxAnisotropy = 16;
