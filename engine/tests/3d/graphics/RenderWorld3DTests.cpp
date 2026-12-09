@@ -188,6 +188,29 @@ TEST_F(RenderWorld3DTest, PlacesManyInstancesOrNoneOfThem) {
     EXPECT_THROW(world.setTransforms(instances, std::span(refused).first(1)), std::invalid_argument);
 }
 
+// A transform or a tint that an instance already holds is no change, so a world whose values all come again in every frame lists only the instances that changed, and a teleport to the place an instance holds leaves the history of the views alone.
+TEST_F(RenderWorld3DTest, TakesAValueThatAnInstanceHoldsAsNoChange) {
+    const MeshInstance3D first = addAt(1.0F);
+    const MeshInstance3D second = addAt(2.0F);
+    world.clearChanged();
+    const std::array instances{first, second};
+    const std::array transforms{placedAt(1.0F), placedAt(3.0F)};
+    world.setTransforms(instances, transforms);
+    EXPECT_EQ(changedPlaces(), (std::vector<std::uint32_t>{1}));
+
+    world.clearChanged();
+    world.setTransform(first, placedAt(1.0F));
+    world.setTint(first, math::Color::white());
+    world.teleport(first, placedAt(1.0F));
+    EXPECT_TRUE(world.getChanged().empty());
+    EXPECT_EQ(world.getInstances().teleported[0], 0);
+
+    world.setTint(second, kRed);
+    world.teleport(first, placedAt(4.0F));
+    EXPECT_EQ(changedPlaces(), (std::vector<std::uint32_t>{0, 1}));
+    EXPECT_EQ(world.getInstances().teleported[0], 1);
+}
+
 TEST_F(RenderWorld3DTest, RefusesInstancesWithoutAMeshOrMaterialsOrWithAnInfiniteTransform) {
     EXPECT_THROW(static_cast<void>(world.add({.materials = {material}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(world.add({.mesh = mesh})), std::invalid_argument);
