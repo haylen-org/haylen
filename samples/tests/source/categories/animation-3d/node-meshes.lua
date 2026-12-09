@@ -8,10 +8,15 @@ function NodeMeshes:init(world)
     self.pieces = {}
 end
 
--- Adds an instance of a mesh that follows a node, placed by a matrix in the space of the node, and returns the instance.
+-- Adds an instance of a mesh of one material that follows a node, placed by a matrix in the space of the node, and returns the instance.
 function NodeMeshes:add(node, mesh, material, place, options)
-    local instance = self.world:add({mesh = mesh, materials = {material}, castsShadows = not (options and options.castsShadows == false)})
-    self.pieces[#self.pieces + 1] = {node = node, mesh = mesh, material = material, place = place, options = options, instance = instance}
+    return self:addParts(node, mesh, {material}, place, options)
+end
+
+-- Adds an instance of a mesh with the list of the materials of its slots, as `add` does.
+function NodeMeshes:addParts(node, mesh, materials, place, options)
+    local instance = self.world:add({mesh = mesh, materials = materials, castsShadows = not (options and options.castsShadows == false)})
+    self.pieces[#self.pieces + 1] = {node = node, mesh = mesh, materials = materials, place = place, options = options, instance = instance}
     return instance
 end
 
@@ -36,7 +41,7 @@ function NodeMeshes:copy(source, clone)
         local path = piece.node.valid and NodeMeshes.pathBelow(piece.node, source)
         if path then
             local node = path == '' and clone or clone:find(path)
-            self:add(node, piece.mesh, piece.material, piece.place, piece.options)
+            self:addParts(node, piece.mesh, piece.materials, piece.place, piece.options)
         end
     end
 end
