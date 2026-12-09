@@ -31,7 +31,7 @@ function Category.testRow(options)
         cells[2] = ui.row{width = Category.badgeWidth, children = badge and {ui.badge{text = badge, tone = 'accent'}} or {}}
     end
     cells[#cells + 1] = ui.label{text = options.description, color = options.color, grow = 1}
-    return ui.row{gap = 24, alignItems = 'center', children = cells}
+    return ui.row{gap = 24, children = cells}
 end
 
 -- Whether any test of a list carries the mark of its dimension, so the rows of the list keep a cell for it.
