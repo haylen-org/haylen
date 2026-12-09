@@ -14,6 +14,8 @@
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Obb.hpp"
+#include "haylen/math/Quat.hpp"
 #include "support/AllocationTracker.hpp"
 
 namespace haylen::physics3d {
@@ -139,6 +141,41 @@ TEST_F(Water3DTest, KeepsTheWaterOutOfItsExclusions) {
     ForceField3D::Options foreign = sea();
     foreign.exclusions = {{.body = stranger}};
     EXPECT_EQ(refusal([&] { static_cast<void>(ForceField3D(world, foreign)); }), "An exclusion of a 3D force field moves with a live body of its own world.");
+}
+
+// The boxes of the exclusions, which the water surface of the renderer cuts away, lie where the field keeps the water out: a fixed one where it was placed and one of a body moved and turned with that body, while the exclusion of a destroyed body leaves the list.
+TEST_F(Water3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
+    World world({}, backend);
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
+    Body hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
+    ForceField3D::Options harbor = sea();
+    harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 2.0F, 6.0F}}, {.body = hull, .position = {0.5F, 0.25F, 0.0F}, .size = {1.0F, 0.5F, 0.8F}}};
+    const ForceField3D water(world, harbor);
+
+    std::vector<math::Obb> boxes{math::Obb{}};
+    water.readExclusionBoxes(boxes);
+    ASSERT_EQ(boxes.size(), 2U);
+    EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
+    EXPECT_NEAR(boxes[0].halfExtents.z, 3.0F, 1.0e-5F);
+
+    // The body turns a quarter around up, so the point half a meter along its x lies half a meter along the negative z of the world.
+    const math::Obb& hold = boxes[1];
+    EXPECT_NEAR(hold.center.x, 4.0F, 1.0e-4F);
+    EXPECT_NEAR(hold.center.y, 3.25F, 1.0e-4F);
+    EXPECT_NEAR(hold.center.z, -0.5F, 1.0e-4F);
+    EXPECT_NEAR(hold.halfExtents.x, 0.5F, 1.0e-5F);
+    EXPECT_TRUE(hold.contains({4.0F, 3.25F, -0.9F}));
+    EXPECT_FALSE(hold.contains({4.0F, 3.25F, 0.1F}));
+
+    hull.setPosition({-4.0F, 3.0F, 0.0F});
+    water.readExclusionBoxes(boxes);
+    ASSERT_EQ(boxes.size(), 2U);
+    EXPECT_NEAR(boxes[1].center.x, -4.0F, 1.0e-4F);
+
+    hull.destroy();
+    water.readExclusionBoxes(boxes);
+    ASSERT_EQ(boxes.size(), 1U);
+    EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
 }
 
 TEST_F(Water3DTest, FloatsBodiesOnWavesCurrentsAndExclusionsWithoutAllocating) {

@@ -49,6 +49,7 @@
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Smaa3D.hpp"
+#include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/3d/particles/Emitter3D.hpp"
@@ -69,6 +70,7 @@
 #include "haylen/math/ColorSpace.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
@@ -2969,6 +2971,58 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
         EXPECT_GT(darkest, 0.01F) << "from " << side;
         EXPECT_GT(brightest - darkest, 0.01F) << "The waves shade the water from " << side << ".";
     }
+}
+
+// The water never shows inside a box that keeps it out, such as the dry hold of a boat, so the floor under the box shows through the water around it, and soft water fades by the depth of the water over what lies under it, so a shallow bed shows through it while the deep water keeps its color.
+TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheShallows) {
+    graphics3d::MeshData3D shallowData;
+    shallowData.positions = {{-10.0F, -10.0F, -0.2F}, {0.0F, -10.0F, -0.2F}, {0.0F, 10.0F, -0.2F}, {-10.0F, 10.0F, -0.2F}};
+    shallowData.indices = {0, 1, 2, 0, 2, 3};
+    graphics3d::MeshData3D deepData;
+    deepData.positions = {{0.0F, -20.0F, -5.0F}, {20.0F, -20.0F, -5.0F}, {20.0F, 20.0F, -5.0F}, {0.0F, 20.0F, -5.0F}};
+    deepData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Material3D bed = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), shallowData), .materials = {bed}}));
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), deepData), .materials = {bed}}));
+
+    graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Blend};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    const std::array color{0.0F, 0.3F, 0.4F, 1.0F};
+    const std::array foam{1.0F, 1.0F, 1.0F, 10.0F};
+    const std::array waterSurface{0.5F, 0.0F, 1.0F, 0.0F};
+    sea.set("water_color", color);
+    sea.set("water_foam", foam);
+    sea.set("water_surface", waterSurface);
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {sea}, .castsShadows = false}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {1.0F, 1.0F, 1.0F, 1.0F}, .groundColor = {1.0F, 1.0F, 1.0F, 1.0F}, .intensity = 1.0F}));
+
+    // Without a box or a soft edge, the water covers the whole bed with its own color, which the light of the sky that it reflects tints a little red.
+    const int middle = kSize / 2;
+    const int shallow = kSize / 4;
+    const int deep = kSize * 3 / 4;
+    const graphics::Image covered = readScene();
+    const float waterRed = covered.getPixel(deep, middle).r;
+    EXPECT_LT(waterRed, 0.5F);
+    EXPECT_GT(covered.getPixel(deep, middle).b, 0.05F);
+    EXPECT_NEAR(covered.getPixel(middle, middle).r, waterRed, 0.05F);
+    EXPECT_NEAR(covered.getPixel(shallow, middle).r, waterRed, 0.05F);
+
+    // A box around the middle of the surface cuts the water away there and leaves it everywhere else.
+    const std::array box{math::Obb{.center = {0.25F, 0.0F, 0.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 0.5F, 0.5F}}};
+    graphics3d::WaterExclusions3D::write(sea, box);
+    const graphics::Image cut = readScene();
+    EXPECT_GT(cut.getPixel(middle + 1, middle).r, 0.95F);
+    EXPECT_NEAR(cut.getPixel(shallow, middle).r, waterRed, 0.05F);
+    EXPECT_NEAR(cut.getPixel(deep, kSize / 8).r, waterRed, 0.05F);
+
+    // Soft water a meter deep in its fade shows most of the bed 20 centimeters under it and none of the bed 5 meters under it.
+    graphics3d::WaterExclusions3D::write(sea, {});
+    options.softDistance = 1.0F;
+    sea.setOptions(options);
+    const graphics::Image soft = readScene();
+    EXPECT_GT(soft.getPixel(shallow, middle).r, 0.6F);
+    EXPECT_NEAR(soft.getPixel(deep, middle).r, waterRed, 0.05F);
 }
 
 // A surface shader that gives a share of transmission keeps the light it scatters in full when its material draws it outside the transmissive pass, since no other pass draws the light behind it.

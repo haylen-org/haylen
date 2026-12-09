@@ -196,6 +196,21 @@ function scene:update(dt)
 end
 ```
 
+Water reads as water by its depth as much as by its waves. A water material with a `softDistance` fades by the depth of the water over what lies under it, measured along the camera: over a bed a few centimeters down it shows the bed, over deep water it keeps its own color, and the line where it meets a hull, a rock or a quay is soft instead of a hard cut. The fade reads the depth of the opaque surfaces of the view, so a soft water material makes its view draw a G-buffer, as soft particles do. A soft material takes no transmission.
+
+```lua
+local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1.5})
+```
+
+The water never shows inside the boxes that keep it out, such as the dry hold of a boat whose floor lies under the water line. The function `graphics3d.setWaterExclusions(material, boxes)` writes up to 8 `Obb` boxes, and the shader cuts away every point of the water inside one of them in every pass, so the floor of the hold shows through the waves around it at any angle of the boat. The exclusions of the water of [3D physics](physics.md#gravity-water-and-wind) give these boxes where they lie now with `field:exclusionBoxes()`, so what the eye sees dry is what the physics keeps dry.
+
+```lua
+function scene:update(dt)
+    graphics3d.setWaves(sea, field.waves, field.time)
+    graphics3d.setWaterExclusions(sea, field:exclusionBoxes())
+end
+```
+
 ### Foliage and wind
 
 The foliage surface sways each vertex along the wind by the square of its height over the bend height of the wind, as a stem bends more toward its tip. The function `graphics3d.setWind(material, wind)` writes the direction and strength of the wind, the frequency of its gusts, their length across the world, the flutter of the leaves, the bend height and up to 4 benders. A batch of foliage copies moves as one field, since every copy reads the gust at its own place.
@@ -212,7 +227,7 @@ An impostor stands in for a far model, such as a tree of a forest, with an atlas
 
 ## From C++
 
-A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write` and `graphics3d::Wind3D::writeTo` write water and wind, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
+A surface shader is a `graphics::Shader` in `graphics3d::Material3D::Options::shader`, and `Material3D::set`, `setTexture`, `get` and `getTexture` take the values. `graphics3d::Shaders3D::getSurface` returns the surfaces of the engine, `graphics3d::WaterWaves3D::write`, `graphics3d::WaterExclusions3D::write` and `graphics3d::Wind3D::writeTo` write the waves of water, the boxes that keep it out and the wind, `graphics3d::Impostor3D::makeQuad` makes the quad of impostors and `graphics3d::RenderWorld3D::setBatch`, `setTime` and `setTimeScale` draw batches and move the time.
 
 ```cpp
 #include "haylen/3d/graphics/Material3D.hpp"

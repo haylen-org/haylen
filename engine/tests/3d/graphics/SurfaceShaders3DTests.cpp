@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -17,6 +19,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
+#include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -24,6 +27,8 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Obb.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -72,6 +77,17 @@ class SurfaceShaders3DTest : public ::testing::Test {
         }
 
         return material;
+    }
+
+    // Whether a point of the world lies inside a box of the rows that the water surface takes, as the shader tests it.
+    [[nodiscard]] static bool isInsideBox(const std::vector<float>& rows, std::size_t box, math::Vec3 point) {
+        std::array<float, 3> place{};
+        for (std::size_t axis = 0; axis < place.size(); ++axis) {
+            const float* row = rows.data() + (box * 3 + axis) * 4;
+            place[axis] = row[0] * point.x + row[1] * point.y + row[2] * point.z + row[3];
+        }
+
+        return std::max({std::abs(place[0]), std::abs(place[1]), std::abs(place[2])}) < 1.0F;
     }
 
     void renderWorldEachFrame() {
@@ -195,6 +211,43 @@ TEST_F(SurfaceShaders3DTest, RefusesWavesForAMaterialWithoutWaterAndMoreWavesTha
     Material3D water = makeMaterial("water");
     const std::vector<math::GerstnerWaves3D::Wave> many(WaterWaves3D::kMaxWaves + 1);
     EXPECT_THROW(WaterWaves3D::write(water, math::GerstnerWaves3D(many), 0.0F), std::invalid_argument);
+}
+
+// Each box that keeps the water out reaches the shader as three rows that take a point of the world into the box, which spans -1 to 1 on each axis, so a point is cut away exactly where it lies inside the box however the box turns.
+TEST_F(SurfaceShaders3DTest, WaterTakesTheBoxesThatKeepItOutAsRowsIntoEachBox) {
+    Material3D water = makeMaterial("water");
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
+    const std::array boxes{math::Obb{.center = {1.0F, 2.0F, 3.0F}, .rotation = math::Quat::identity(), .halfExtents = {0.5F, 1.0F, 2.0F}}, math::Obb{.center = {-4.0F, 0.0F, 0.0F}, .rotation = turn, .halfExtents = {1.0F, 0.5F, 0.25F}}};
+    WaterExclusions3D::write(water, boxes);
+
+    EXPECT_FLOAT_EQ(water.get("water_exclusion_count")[0], 2.0F);
+    const std::vector<float> rows = water.get("water_exclusions");
+    ASSERT_EQ(rows.size(), WaterExclusions3D::kMaxBoxes * 12);
+    EXPECT_TRUE(isInsideBox(rows, 0, {1.4F, 2.9F, 1.1F}));
+    EXPECT_FALSE(isInsideBox(rows, 0, {1.6F, 2.0F, 3.0F}));
+    // The second box turns a quarter around up, so its long side runs along z of the world and its short side along x.
+    EXPECT_TRUE(isInsideBox(rows, 1, {-4.0F, 0.0F, 0.9F}));
+    EXPECT_FALSE(isInsideBox(rows, 1, {-4.9F, 0.0F, 0.0F}));
+    EXPECT_NEAR(rows[12 + 3], 0.0F, 1.0e-5F);
+
+    WaterExclusions3D::write(water, {});
+    EXPECT_FLOAT_EQ(water.get("water_exclusion_count")[0], 0.0F);
+}
+
+TEST_F(SurfaceShaders3DTest, RefusesBoxesForAMaterialWithoutWaterAndBoxesThatHoldNothing) {
+    const math::Obb box{.center = {}, .rotation = math::Quat::identity(), .halfExtents = {1.0F, 1.0F, 1.0F}};
+    Material3D foliage = makeMaterial("foliage");
+    EXPECT_THROW(WaterExclusions3D::write(foliage, std::array{box}), std::invalid_argument);
+
+    Material3D water = makeMaterial("water");
+    const std::vector<math::Obb> many(WaterExclusions3D::kMaxBoxes + 1, box);
+    EXPECT_THROW(WaterExclusions3D::write(water, many), std::invalid_argument);
+    math::Obb flat = box;
+    flat.halfExtents.y = 0.0F;
+    EXPECT_THROW(WaterExclusions3D::write(water, std::array{flat}), std::invalid_argument);
+    math::Obb lost = box;
+    lost.center.x = std::nanf("");
+    EXPECT_THROW(WaterExclusions3D::write(water, std::array{lost}), std::invalid_argument);
 }
 
 // The wind blows along the ground whatever the height of its direction, and each bender reaches the shader as its center and radius.
