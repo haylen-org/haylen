@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <string>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/CameraShake3D.hpp"
@@ -13,12 +15,13 @@
 #include "haylen/3d/graphics/RailControl3D.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/math/Sphere.hpp"
 #include "haylen/math/Spline3D.hpp"
 
 namespace haylen::graphics3d {
 
-// Checks the camera controls by the input of frames: the orbit, the fly, the follow with its probe, the rail, the shake, the transition and the framing distance.
+// Checks the camera controls by the input of frames: the orbit, the fly, the follow with its probe, the rail, the shake, the transition, the framing distance and the framing of a box in an area of the view.
 class CameraControl3DTest : public ::testing::Test {
   protected:
     static constexpr float kFrame = 1.0F / 60.0F;
@@ -27,6 +30,16 @@ class CameraControl3DTest : public ::testing::Test {
         Camera3D camera;
         camera.position = {0.0F, 0.0F, 5.0F};
         return camera;
+    }
+
+    // The sentence that framing refuses the box, the area or the padding with, or an empty one when it frames them.
+    [[nodiscard]] static std::string getRefusal(const Camera3D& camera, const math::Box& box, const CameraControl3D::FramingOptions& options) {
+        try {
+            static_cast<void>(CameraControl3D::getFraming(camera, box, 1.0F, options));
+        } catch (const std::invalid_argument& error) {
+            return error.what();
+        }
+        return {};
     }
 };
 
@@ -165,6 +178,56 @@ TEST_F(CameraControl3DTest, FramingDistanceFitsTheSphereInTheNarrowAngle) {
 
     EXPECT_GT(tall, wide);
     EXPECT_NEAR(CameraControl3D::getFramingDistance(camera, {{}, 1.0F}, 2.0F, 0.5F), wide * 1.5F, 1e-4F);
+}
+
+// A box framed in the right half of a wide view lands inside that half with its padding, touches it along the axis that limits it, and the target sits in the middle of the half, where a frustum projection with the edges of the framing looks.
+TEST_F(CameraControl3DTest, FramingFitsABoxInAnAreaOfTheViewThroughTheEdgesOfItsLens) {
+    Camera3D camera;
+    camera.position = {6.0F, 4.0F, 8.0F};
+    camera.lookAt({});
+    const math::Box box{{-1.0F, 0.0F, -0.5F}, {1.0F, 1.5F, 0.5F}};
+    const math::Rect destination{0.0F, 0.0F, 1600.0F, 900.0F};
+    const CameraControl3D::Framing framing = CameraControl3D::getFraming(camera, box, 16.0F / 9.0F, {.area = {0.5F, 0.0F, 0.5F, 1.0F}, .padding = 0.05F});
+
+    camera.position = framing.position;
+    camera.projection = Camera3D::Projection::Frustum;
+    camera.edges = framing.edges;
+    float left = destination.width;
+    float right = 0.0F;
+    float top = destination.height;
+    float bottom = 0.0F;
+    for (int corner = 0; corner < 8; ++corner) {
+        const math::Vec3 point{(corner & 1) != 0 ? box.max.x : box.min.x, (corner & 2) != 0 ? box.max.y : box.min.y, (corner & 4) != 0 ? box.max.z : box.min.z};
+        const math::Vec3 shown = camera.project(point, destination);
+        EXPECT_GT(shown.z, 0.0F);
+        left = std::min(left, shown.x);
+        right = std::max(right, shown.x);
+        top = std::min(top, shown.y);
+        bottom = std::max(bottom, shown.y);
+    }
+
+    EXPECT_GE(left, 840.0F - 0.1F);
+    EXPECT_LE(right, 1560.0F + 0.1F);
+    EXPECT_GE(top, 45.0F - 0.1F);
+    EXPECT_LE(bottom, 855.0F + 0.1F);
+    const bool touchesAcross = std::abs(left - 840.0F) < 0.1F && std::abs(right - 1560.0F) < 0.1F;
+    const bool touchesDown = std::abs(top - 45.0F) < 0.1F && std::abs(bottom - 855.0F) < 0.1F;
+    EXPECT_TRUE(touchesAcross || touchesDown);
+
+    const math::Vec3 middle = camera.project(framing.target, destination);
+    EXPECT_NEAR(middle.x, 1200.0F, 0.1F);
+    EXPECT_NEAR(middle.y, 450.0F, 0.1F);
+    EXPECT_NEAR(middle.z, framing.distance, 1e-3F);
+    EXPECT_NEAR((framing.position - framing.target).getLength(), framing.distance, 1e-3F);
+}
+
+TEST_F(CameraControl3DTest, FramingRefusesBoxesAreasAndPaddingItCannotUse) {
+    const Camera3D camera;
+    const math::Box box{{-1.0F, -1.0F, -1.0F}, {1.0F, 1.0F, 1.0F}};
+    EXPECT_EQ(getRefusal(camera, {{1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F}}, {}), "Framing needs a box with a size, whose corners are finite numbers.");
+    EXPECT_EQ(getRefusal(camera, box, {.area = {0.5F, 0.0F, 0.6F, 1.0F}}), "The area of framing must lie inside the view, from 0 to 1 along each axis, with a width and a height above 0.");
+    EXPECT_EQ(getRefusal(camera, box, {.padding = 0.5F}), "The padding of framing must be a number from 0 up to below 0.5, the share of the area kept clear on each side.");
+    EXPECT_EQ(getRefusal(camera, box, {}), "");
 }
 
 } // namespace haylen::graphics3d

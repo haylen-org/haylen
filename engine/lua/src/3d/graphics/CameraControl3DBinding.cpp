@@ -452,6 +452,39 @@ int CameraControl3DBinding::framingDistance(lua_State* L) {
     return 1;
 }
 
+int CameraControl3DBinding::framing(lua_State* L) {
+    const Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    const auto box = lua::Stack::read<haylen::math::Box>(L, 2);
+    const auto aspect = static_cast<float>(luaL_checknumber(L, 3));
+    CameraControl3D::FramingOptions options;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        lua::Table::checkFields(L, 4, {kFramingFields});
+        lua::Table::readField(L, 4, "area", options.area);
+        lua::Table::readField(L, 4, "padding", options.padding);
+    }
+
+    const CameraControl3D::Framing framed = CameraControl3D::getFraming(camera, box, aspect, options);
+    lua_createtable(L, 0, 4);
+    lua::Stack::push(L, framed.target);
+    lua_setfield(L, -2, "target");
+    lua_pushnumber(L, framed.distance);
+    lua_setfield(L, -2, "distance");
+    lua::Stack::push(L, framed.position);
+    lua_setfield(L, -2, "position");
+    lua_createtable(L, 0, 4);
+    lua_pushnumber(L, framed.edges.left);
+    lua_setfield(L, -2, "left");
+    lua_pushnumber(L, framed.edges.right);
+    lua_setfield(L, -2, "right");
+    lua_pushnumber(L, framed.edges.bottom);
+    lua_setfield(L, -2, "bottom");
+    lua_pushnumber(L, framed.edges.top);
+    lua_setfield(L, -2, "top");
+    lua_setfield(L, -2, "edges");
+    return 1;
+}
+
 void CameraControl3DBinding::install(lua_State* L) {
     lua::ClassBuilder<Control3D>(L).property("target", &lua::Binding::native<&getTarget>, &lua::Binding::native<&setTarget>).property("follow", &lua::Binding::native<&getFollow>, &lua::Binding::native<&setFollow>).property("targetBounds", &lua::Binding::native<&getTargetBounds>, &lua::Binding::native<&setTargetBounds>).property("distance", &lua::Binding::native<&getDistance>, &lua::Binding::native<&setDistance>).property("armLength", &lua::Binding::native<&getArmLength>).property("speed", &lua::Binding::native<&getSpeed>).property("camera", &lua::Binding::native<&getCamera>).function("update", &lua::Binding::native<&update>).function("attach", &lua::Binding::native<&attach>).install();
     lua::ClassBuilder<CameraShake3D>(L).property("trauma", &lua::Binding::native<&getTrauma>, &lua::Binding::native<&setTrauma>).function("addTrauma", &lua::Binding::native<&addTrauma>).function("apply", &lua::Binding::native<&applyShake>).install();
