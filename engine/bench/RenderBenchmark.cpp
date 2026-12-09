@@ -105,6 +105,7 @@ class RenderBenchmark final {
         measureViews3D(engine, gpu);
         measureCrowd3D(engine, gpu);
         measureBatches3D(engine, gpu);
+        measureBodies3D(engine, gpu);
         measurePacking();
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -387,6 +388,76 @@ class RenderBenchmark final {
             current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on
+    }
+
+    // The time that placing the instances takes inside the frames of a measurement, which the row of the instances prints under the row of its frame.
+    struct HandOver {
+        double milliseconds = 0.0;
+        int calls = 0;
+    };
+
+    // A bin of 4000 toys of three meshes, each with a tint of its own, under a sun with four cascades of shadows, placed in every frame from the 7 floats of each that 3D physics hands over, once with every toy at rest and once with every toy moving, so the first row shows what toys at rest cost and the second what placing and uploading every toy costs, with the time of the hand-over in C++.
+    static void measureBodies3D(core::Engine& engine, BenchmarkGpu& gpu) {
+        constexpr int kToys = 4000;
+        constexpr int kSide = 20;
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::array<graphics3d::Mesh3D, 3> meshes{graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {0.4F, 0.4F, 0.4F}, .tangents = false})), graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::sphere({.radius = 0.2F, .widthSegments = 16, .heightSegments = 8, .tangents = false})), graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::cylinder({.topRadius = 0.15F, .bottomRadius = 0.15F, .height = 0.4F, .radialSegments = 16, .tangents = false}))};
+        const graphics3d::Material3D plastic = graphics3d::Material3D::create({.roughness = 0.5F});
+        static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(engine.getGraphics(), graphics3d::Primitives3D::box({.size = {12.0F, 0.2F, 12.0F}, .tangents = false})), .materials = {graphics3d::Material3D::create({.roughness = 0.9F})}, .transform = math::Mat4::compose({0.0F, -0.1F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+
+        // The 7 floats of each toy, its position and its rotation, as `physics3d::World::readTransforms` writes them.
+        auto toys = std::make_shared<std::vector<graphics3d::MeshInstance3D>>();
+        auto places = std::make_shared<std::vector<float>>(static_cast<std::size_t>(kToys) * graphics3d::RenderWorld3D::kTransformFloats);
+        for (int index = 0; index < kToys; ++index) {
+            const math::Color tint = math::Color::fromHsv(static_cast<float>(index % 12) / 12.0F, 0.6F, 0.9F);
+            toys->push_back(world->add({.mesh = meshes[static_cast<std::size_t>(index % 3)], .materials = {plastic}, .tint = tint}));
+            const std::span<float> place = std::span(*places).subspan(static_cast<std::size_t>(index) * graphics3d::RenderWorld3D::kTransformFloats, graphics3d::RenderWorld3D::kTransformFloats);
+            const math::Quat rotation = math::Quat::fromAxisAngle(math::Vec3{1.0F, 1.0F, 0.0F}.getNormalized(), static_cast<float>(index) * 0.37F);
+            place[0] = static_cast<float>(index % kSide) * 0.5F - 4.75F;
+            place[1] = 0.2F + static_cast<float>(index / (kSide * kSide)) * 0.45F;
+            place[2] = static_cast<float>(index / kSide % kSide) * 0.5F - 4.75F;
+            place[3] = rotation.x;
+            place[4] = rotation.y;
+            place[5] = rotation.z;
+            place[6] = rotation.w;
+        }
+
+        static_cast<void>(world->addLight({.intensity = 3.0F, .direction = {-1.0F, -2.0F, -1.0F}, .castsShadows = true, .shadowCascades = 4}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.55F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.35F, 0.28F, 0.2F, 1.0F}, .intensity = 0.8F}));
+        graphics3d::Camera3D camera;
+        camera.position = {0.0F, 9.0F, 11.0F};
+        camera.lookAt({0.0F, 1.5F, 0.0F});
+        camera.samples = 1;
+        auto handOver = std::make_shared<HandOver>();
+
+        // clang-format off
+        measure(engine, gpu, "3D view, 4000 toys at rest", [world, camera, toys, places, handOver](core::Engine& current) {
+            const auto started = std::chrono::steady_clock::now();
+            world->writeTransforms(*toys, *places, {});
+            handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            ++handOver->calls;
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        printHandOver(*handOver);
+        *handOver = {};
+        measure(engine, gpu, "3D view, 4000 moving toys", [world, camera, toys, places, handOver](core::Engine& current) {
+            const auto frame = static_cast<float>(current.getClock().getFrameIndex());
+            for (std::size_t first = 0; first < places->size(); first += graphics3d::RenderWorld3D::kTransformFloats) {
+                (*places)[first + 1] += 0.01F * std::sin((*places)[first] + frame * 0.1F);
+            }
+
+            const auto started = std::chrono::steady_clock::now();
+            world->writeTransforms(*toys, *places, {});
+            handOver->milliseconds += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            ++handOver->calls;
+            current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+        });
+        // clang-format on
+        printHandOver(*handOver);
+    }
+
+    static void printHandOver(const HandOver& handOver) {
+        std::printf("%-44s %9.3f\n", "  Placing the toys in each frame", handOver.milliseconds / std::max(handOver.calls, 1));
     }
 
     // A lit floor that covers the screen under a sun and a hemisphere light, with one sample in each pixel, through a view whose effect writes no light of the screen and through one whose effect writes the occlusion image, so the difference is what the lit program pays to read the light of the screen, the occlusion image and the black texels of the reflections and the indirect light, on each pixel of the screen.
