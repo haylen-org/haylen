@@ -126,7 +126,7 @@ function InternalEdges:launch()
         local crate = half.world:addBody({shape = self.crate, position = InternalEdges.start, rotation = m.lookRotation(direction, m.vec3(0, 1, 0)), linearVelocity = direction * self.speed, friction = self.friction})
         half.crates = {crate}
         half.highest = 0
-        self:show(crate, {shape = self.crate, pane = half.pane, color = 'hot'})
+        self:show(crate, {shape = self.crate, pane = half.pane, color = 'accent'})
     end
 end
 

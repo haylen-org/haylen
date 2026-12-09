@@ -55,7 +55,7 @@ function Units:build()
         local crate = world:addBody({shape = physics3d.newBox({unit, unit, unit}), position = {0, self.height * unit, 0}})
         -- Each half draws its world at a scale that shows its crate at the same size.
         self:show(floor, {pane = index, scale = 1 / unit})
-        self:show(crate, {pane = index, scale = 1 / unit, color = 'hot'})
+        self:show(crate, {pane = index, scale = 1 / unit, color = 'accent'})
         local factor = self.scaled and unit or 1
         world.gravity = {0, -m.standardGravity * factor, 0}
         crate.maxLinearSpeed = Units.speedLimit * factor

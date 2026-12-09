@@ -25,9 +25,9 @@ Clones.pitch = math.rad(26)
 Clones.sourceItems = {{id = 'prefab', text = 'The prefab'}, {id = 'last', text = 'The last copy'}}
 Clones.parents = {{id = 'street', text = 'Under the street'}, {id = 'root', text = 'At the root'}}
 
--- The most copies, the reach of the ground that takes them, where the prefab stands on its pedestal and where the street rests.
+-- The most copies, the half reach of the floor that takes them, where the prefab stands on its pedestal and where the street rests.
 Clones.maxCopies = 16
-Clones.ground = 3.4
+Clones.floorHalf = 3.4
 Clones.pedestal = m.vec3(-3.7, 0, -1.4)
 Clones.streetHome = m.vec3(0.4, 0, -0.2)
 
@@ -204,7 +204,7 @@ end
 function Clones:act(ray)
     local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
-        self:cloneAt(m.vec3(m.clamp(hit.point.x, -Clones.ground, Clones.ground), 0, m.clamp(hit.point.z, -Clones.ground, Clones.ground)))
+        self:cloneAt(m.vec3(m.clamp(hit.point.x, -Clones.floorHalf, Clones.floorHalf), 0, m.clamp(hit.point.z, -Clones.floorHalf, Clones.floorHalf)))
     end
 end
 

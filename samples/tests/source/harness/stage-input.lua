@@ -1,0 +1,419 @@
+-- The devices of a 3D test: the handles that the person drags through the world, the presses of the mouse and the fingers, the stick and the keys that move the aim cursor, the camera or a handle, and the action button that acts at the aim cursor. It keeps its state and its methods apart from the stage, so the methods that a test adds to its stage never take the place of one of them. While the automatic run plays the test, it drags every handle by the path of a press and moves it with the path of the stick, so an unattended run takes every handle through what a person does with it.
+local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
+local input = require('haylen.input')
+local m = require('haylen.math')
+
+local Results = require('harness.results')
+local Test = require('harness.test')
+local runner = require('harness.runner')
+
+local StageInput = haylen.class('StageInput')
+
+-- The distance in points within which a press takes a handle, the radius of its ring, and the speed of a handle that a stick or the keys move, in shares of the distance of the camera each second.
+StageInput.handleReach = 44
+StageInput.handleRadius = 16
+StageInput.handleSpeed = 0.5
+
+-- How long a press of the action button may last to count as a tap rather than a hold.
+StageInput.tapTime = 0.3
+
+-- How fast the aim cursor crosses the free part of the view at the start of a move and at most once the move went on for a second, in shares of its height each second, how many points a full stick turns the camera each second, and the radius of the ring of the aim cursor.
+StageInput.aimSpeed = 0.35
+StageInput.aimTopSpeed = 1.2
+StageInput.turnSpeed = 600
+StageInput.aimRadius = 14
+
+-- The frames that the automatic run drags each handle for, then moves it with the stick, and the points of the screen that its drag travels.
+StageInput.tourDragFrames = 12
+StageInput.tourSteerFrames = 8
+StageInput.tourTravel = m.vec2(90, 40)
+
+-- The actions of the play area that move what the stepper `Move` picks, act and pick the next handle.
+StageInput.actions = {
+    {name = 'stageMove', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left'}},
+    {name = 'stageAct', type = 'button', bindings = {'key:space', 'key:enter', 'button:south'}},
+    {name = 'stageNext', type = 'button', bindings = {'key:c', 'button:rightShoulder'}},
+    {name = 'stagePrevious', type = 'button', bindings = {'button:leftShoulder'}},
+}
+
+-- The input of the 3D stage of the test `test`, which takes the presses of its orbit view before the turn of the camera.
+function StageInput:init(test)
+    self.test = test
+    self.handles = {}
+    self.moving = 'camera'
+    self.dragged = nil
+    self.pressing = nil
+    self.held = nil
+    self.actTime = nil
+    self.aim = nil
+    self.aimTime = 0
+    self.moves = true
+    self.acts = false
+    self.tour = nil
+    local orbit = test.orbit
+    orbit.claim = function(x, y) return self:claim(x, y) end
+    orbit.drag = function(x, y) self:drag(x, y) end
+    orbit.drop = function(x, y) self:drop(x, y) end
+end
+
+-- Adds a handle, with the options of `Stage3D:addHandle`.
+function StageInput:addHandle(options)
+    local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = options.pane or 1, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0}
+    self.handles[#self.handles + 1] = handle
+    return handle
+end
+
+-- The items of the stepper `Move`: the aim cursor of a test that acts, the camera and then every handle, whose items take ids of their own, so a handle may share its id with the aim cursor or the camera.
+function StageInput:moveItems()
+    local items = {}
+    if self.acts then
+        items[1] = {id = 'aim', text = 'Aim'}
+    end
+    items[#items + 1] = {id = 'camera', text = 'Camera'}
+    for _, handle in ipairs(self.handles) do
+        items[#items + 1] = {id = StageInput.itemOf(handle), text = handle.text}
+    end
+    return items
+end
+
+-- The id of the item of the stepper `Move` that picks the handle.
+function StageInput.itemOf(handle)
+    return 'handle:' .. handle.id
+end
+
+-- Moves the aim cursor, the camera or the handle of the item of the id with the stick and the keys from now on.
+function StageInput:pick(id)
+    self.moving = id
+end
+
+-- The handle that the stepper `Move` picks, or `nil` for the camera.
+function StageInput:movingHandle()
+    for _, handle in ipairs(self.handles) do
+        if StageInput.itemOf(handle) == self.moving then
+            return handle
+        end
+    end
+    return nil
+end
+
+-- Picks the next handle, or the one before it, after the aim cursor and the camera and around again.
+function StageInput:pickNext(step)
+    local ids = {}
+    for _, item in ipairs(self:moveItems()) do
+        ids[#ids + 1] = item.id
+    end
+    local place = 1
+    for index, id in ipairs(ids) do
+        if id == self.moving then
+            place = index
+        end
+    end
+    self:show(ids[(place - 1 + step) % #ids + 1])
+end
+
+-- Picks the item of the id and shows it in the stepper `Move`.
+function StageInput:show(id)
+    self.moving = id
+    self.test:set('stageMoving', {selected = id})
+end
+
+-- The free part of the first pane, where the aim cursor moves.
+function StageInput:aimArea()
+    local pane = self.test.orbit.panes[1]
+    return pane.free or pane.view or self.test.stage
+end
+
+-- The point of the screen of the aim cursor, which starts in the middle of the free part of the first pane and stays inside it.
+function StageInput:aimPoint()
+    local free = self:aimArea()
+    local at = self.aim or m.vec2(free.x + free.width / 2, free.y + free.height / 2)
+    self.aim = m.vec2(m.clamp(at.x, free.x, free.x + free.width), m.clamp(at.y, free.y, free.y + free.height))
+    return self.aim
+end
+
+-- The ray under the aim cursor, and the pane it lies in.
+function StageInput:aimRay()
+    local at = self:aimPoint()
+    return self.test:rayAt(at.x, at.y)
+end
+
+-- Moves the aim cursor by the directions over the seconds of the frame, faster the longer the move goes on.
+function StageInput:moveAim(x, y, dt)
+    self.aimTime = self.aimTime + dt
+    local speed = m.lerp(StageInput.aimSpeed, StageInput.aimTopSpeed, math.min(self.aimTime, 1)) * self:aimArea().height * dt
+    self.aim = self:aimPoint() + m.vec2(x, y) * speed
+end
+
+-- Where a handle lands on the screen, and whether it lies in front of its camera.
+function StageInput:project(handle)
+    local x, y, depth = self.test:eye(handle.pane):project(handle.get())
+    return x, y, depth > 0
+end
+
+-- The handle within reach of a point of the screen, the nearest when several are.
+function StageInput:handleAt(x, y)
+    local best, bestDistance = nil, StageInput.handleReach
+    for _, handle in ipairs(self.handles) do
+        local hx, hy, front = self:project(handle)
+        local distance = math.sqrt((hx - x) ^ 2 + (hy - y) ^ 2)
+        if front and distance < bestDistance then
+            best, bestDistance = handle, distance
+        end
+    end
+    return best
+end
+
+-- Where the ray of the screen meets the surface a handle moves on: the level it stands at, the wall through it that faces the camera, or the sphere around its center.
+function StageInput:dragPoint(handle, ray)
+    local at = handle.get()
+    if handle.plane == 'sky' then
+        local center = handle.center
+        local radius = (at - center):length()
+        local hit = ray:cast(m.sphere(center, radius))
+        if hit then
+            return hit.point
+        end
+        local closest = ray:at(math.max((center - ray.origin):dot(ray.direction), 0))
+        return center + (closest - center):normalized() * radius
+    end
+    local normal = m.vec3(0, 1, 0)
+    if handle.plane == 'wall' then
+        local forward = self.test:eye(handle.pane).forward
+        normal = m.vec3(forward.x, 0, forward.z):normalized()
+    end
+    local hit = ray:cast(m.planeFromPoint(normal, at))
+    if hit and hit.distance < 1000 then
+        return hit.point
+    end
+    return nil
+end
+
+-- Moves a handle to a point, kept inside its box and, for the sky, above the horizon of its center.
+function StageInput:moveHandle(handle, point)
+    if handle.box then
+        point = m.vec3(m.clamp(point.x, handle.box.min.x, handle.box.max.x), m.clamp(point.y, handle.box.min.y, handle.box.max.y), m.clamp(point.z, handle.box.min.z, handle.box.max.z))
+    end
+    if handle.plane == 'sky' and point.y < handle.center.y + 0.05 then
+        local radius = (handle.get() - handle.center):length()
+        local flat = m.vec3(point.x - handle.center.x, 0, point.z - handle.center.z)
+        local level = flat:length() > 1.0e-4 and flat:normalized() or m.vec3(1, 0, 0)
+        point = handle.center + (level * math.cos(0.05) + m.vec3(0, math.sin(0.05), 0)) * radius
+    end
+    handle.target = point
+    handle.set(point)
+end
+
+-- Moves a handle by the stick or the keys: across the ground along the turn of the camera, up and across a wall, or around the sky.
+function StageInput:steer(handle, x, y, dt)
+    local eye = self.test:eye(handle.pane)
+    local at = handle.get()
+    local reach = (at - eye.position):length()
+    local step = reach * StageInput.handleSpeed * dt
+    local right = m.vec3(eye.right.x, 0, eye.right.z):normalized()
+    local ahead = m.vec3(eye.forward.x, 0, eye.forward.z):normalized()
+    if handle.plane == 'sky' then
+        local radius = (at - handle.center):length()
+        local direction = (at - handle.center) / radius
+        local turned = m.fromAxisAngle({0, 1, 0}, -x * dt * 1.2):rotate(direction)
+        local axis = m.vec3(0, 1, 0):cross(turned)
+        if axis:length() > 1.0e-4 then
+            turned = m.fromAxisAngle(axis:normalized(), y * dt * 1.2):rotate(turned)
+        end
+        self:moveHandle(handle, handle.center + turned:normalized() * radius)
+    elseif handle.plane == 'wall' then
+        self:moveHandle(handle, at + right * (x * step) + m.vec3(0, -y * step, 0))
+    else
+        self:moveHandle(handle, at + right * (x * step) - ahead * (y * step))
+    end
+end
+
+-- A press of the mouse or a finger first takes the handle under it, then goes to the press of the test, and else turns the camera.
+function StageInput:claim(x, y)
+    local handle = self:handleAt(x, y)
+    if handle then
+        self.dragged = handle
+        self:show(StageInput.itemOf(handle))
+        return true
+    end
+    local ray, pane = self.test:rayAt(x, y)
+    if self.test:press(ray, pane, 'began', x, y) then
+        self.pressing = pane
+        return true
+    end
+    return false
+end
+
+function StageInput:drag(x, y)
+    local ray = self.test:rayAt(x, y)
+    if self.dragged then
+        local point = self:dragPoint(self.dragged, ray)
+        if point then
+            self:moveHandle(self.dragged, point)
+        end
+    elseif self.pressing then
+        self.test:press(ray, self.pressing, 'moved', x, y)
+    end
+end
+
+function StageInput:drop(x, y)
+    if self.pressing then
+        self.test:press(self.test:rayAt(x, y), self.pressing, 'ended', x, y)
+    end
+    self.dragged, self.pressing = nil, nil
+end
+
+-- Follows the taps, the stick, the keys and the action button, after the orbit view followed the play area.
+function StageInput:update(dt)
+    local test = self.test
+    local orbit = test.orbit
+    if orbit.tapped and self.acts then
+        local ray, pane = test:rayAt(orbit.tapX, orbit.tapY)
+        test:act(ray, pane)
+    end
+    if runner.current == test then
+        self:followTour(dt)
+    end
+    if not self.moves then
+        return
+    end
+
+    if input.pressed('stageNext') then
+        self:pickNext(1)
+    elseif input.pressed('stagePrevious') then
+        self:pickNext(-1)
+    end
+    local x, y = input.vector('stageMove')
+    local handle = not self.held and self:movingHandle()
+    if x == 0 and y == 0 then
+        self.aimTime = 0
+    elseif handle then
+        self:steer(handle, x, y, dt)
+    elseif self.moving == 'aim' or self.held then
+        self:moveAim(x, y, dt)
+    else
+        orbit:turnBy(x * StageInput.turnSpeed * dt, y * StageInput.turnSpeed * dt)
+    end
+    self:followAction(dt)
+    if self.held then
+        test:hold(self:aimRay(), self.held, 'moved')
+    end
+end
+
+-- The action button acts with a short press, and holds what the test takes with a long one, at the aim cursor.
+function StageInput:followAction(dt)
+    if not self.acts then
+        return
+    end
+    local test = self.test
+    if input.pressed('stageAct') then
+        self.actTime = 0
+    end
+    if input.down('stageAct') and self.actTime then
+        self.actTime = self.actTime + dt
+        if not self.held and self.actTime >= StageInput.tapTime then
+            local ray, pane = self:aimRay()
+            self.held = test:hold(ray, pane, 'began') and pane or nil
+            if not self.held then
+                self.actTime = nil
+            end
+        end
+    end
+    if input.released('stageAct') then
+        if self.held then
+            test:hold(self:aimRay(), self.held, 'ended')
+        elseif self.actTime and self.actTime < StageInput.tapTime then
+            test:act(self:aimRay())
+        end
+        self.held, self.actTime = nil, nil
+    end
+end
+
+-- Takes each handle in turn through a drag of a press over the screen and a move of the stick, one frame at a time, once the play area has a size.
+function StageInput:followTour(dt)
+    if #self.handles == 0 or not self.test.stage then
+        return
+    end
+    local tour = self.tour or {index = 1, frame = 0}
+    self.tour = tour
+    local handle = self.handles[tour.index]
+    if not handle then
+        return
+    end
+
+    local dragFrames, steerFrames = StageInput.tourDragFrames, StageInput.tourSteerFrames
+    tour.frame = tour.frame + 1
+    if tour.frame == 1 then
+        local x, y = self:project(handle)
+        tour.from = m.vec2(x, y)
+        tour.start = handle.get()
+        self:claim(x, y)
+    elseif tour.frame <= dragFrames then
+        local at = tour.from + StageInput.tourTravel * ((tour.frame - 1) / (dragFrames - 1))
+        self:drag(at.x, at.y)
+    elseif tour.frame == dragFrames + 1 then
+        local at = tour.from + StageInput.tourTravel
+        self:drop(at.x, at.y)
+    elseif tour.frame <= dragFrames + steerFrames + 1 then
+        self:steer(handle, -1, 0.5, dt)
+    else
+        self:checkTour(handle, tour.start)
+        tour.index, tour.frame = tour.index + 1, 0
+    end
+end
+
+-- Settles whether the drag and the stick of the automatic run handed the handle finite points inside its box and moved it, so a drag that raises, stalls or carries a handle out of its box fails the run. The test may still place what the handle moves on a surface of its own near that point, such as a walker on its navigation mesh.
+function StageInput:checkTour(handle, start)
+    local test = self.test
+    local at = handle.get()
+    local target = handle.target or at
+    local finite = StageInput.isFinite(at) and StageInput.isFinite(target)
+    local box, slack = handle.box, 1.0e-3
+    local inside = not box or (target.x >= box.min.x - slack and target.y >= box.min.y - slack and target.z >= box.min.z - slack and target.x <= box.max.x + slack and target.y <= box.max.y + slack and target.z <= box.max.z + slack)
+    local moved = finite and (at - start):length() > 1.0e-4
+    local detail = string.format('It went from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f)%s.', start.x, start.y, start.z, at.x, at.y, at.z, inside and '' or ', carried out of its box')
+    test.results = test.results or Results(test.entry.code)
+    test.results:set('stageTour-' .. handle.id, finite and inside and moved and 'pass' or 'fail', string.format('A drag and the stick move the handle %s', handle.text), detail)
+end
+
+-- Whether every coordinate of a point is a finite number.
+function StageInput.isFinite(point)
+    return math.abs(point.x) + math.abs(point.y) + math.abs(point.z) < math.huge
+end
+
+-- Each handle shows as a ring, brighter while it moves, with a line down to the level of the ground under it, and its name beside what it marks, clear of the size of the thing, so the name never covers it. The aim cursor shows as a ring while a key, a stick or a remote moves it, and hides while the person points with the mouse or a finger.
+function StageInput:draw()
+    local test = self.test
+    for _, handle in ipairs(self.handles) do
+        local x, y, front = self:project(handle)
+        if front then
+            local at = handle.get()
+            local eye = test:eye(handle.pane)
+            local active = handle == self.dragged or StageInput.itemOf(handle) == self.moving
+            if handle.plane ~= 'sky' and at.y > 0.05 then
+                local gx, gy, groundFront = eye:project(m.vec3(at.x, 0, at.z))
+                if groundFront then
+                    graphics2d.drawLine(x, y, gx, gy, 2, '#80FFFFFF', {layer = 50})
+                    graphics2d.drawCircle(gx, gy, 4, '#80FFFFFF', {layer = 50})
+                end
+            end
+            local edgeX = eye:project(at + eye.right * handle.size)
+            local clear = math.max(StageInput.handleRadius, math.abs(edgeX - x))
+            graphics2d.drawCircle(x, y, StageInput.handleRadius, active and '#B0101420' or '#80101420', {layer = 51})
+            graphics2d.drawRing(x, y, StageInput.handleRadius, active and 5 or 3, handle.color, {layer = 52})
+            local width = graphics2d.measureText(nil, handle.text, {size = 18}) + 16
+            local left = x + clear + 10
+            graphics2d.drawShape({left - 8, y - 14, width, 28}, {kind = 'rectangle', radius = 8, color = '#D0101420', layer = 52})
+            Test.caption(handle.text, left, y, {size = 18, color = '#FFFFFFFF', anchor = {0, 0.5}, wrap = false, layer = 53})
+        end
+    end
+    local device = input.lastDevice()
+    if self.acts and device ~= 'mouse' and device ~= 'touch' then
+        local at = self:aimPoint()
+        local color = self.held and Test.warm or '#E6FFFFFF'
+        graphics2d.drawRing(at.x, at.y, StageInput.aimRadius, 3, color, {layer = 60})
+        graphics2d.drawCircle(at.x, at.y, 3, color, {layer = 60})
+    end
+end
+
+return StageInput

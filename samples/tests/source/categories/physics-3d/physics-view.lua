@@ -1,4 +1,4 @@
--- The base of the tests of 3D physics, which show their worlds in 3D through the 3D renderer: each body, soft body, character, wheel and sea of a world draws as a mesh of its shape in the render world of a pane of the stage, whose camera the person turns and moves. Most tests show a problem in the world of the first pane next to its solution in the world of the second, side by side or one above the other as the play area shows them larger, with a plate in a caption over each pane that names its world. The renderer knows no physics, so the test reads where each body is in every frame and moves its mesh there. In every world that a test hands to `reach`, the person grabs a body and throws it with the mouse, a finger or a long press of the action button, and throws a ball where they tap or at the cross in the middle of the view.
+-- The base of the tests of 3D physics, which show their worlds in 3D through the 3D renderer: each body, soft body, character, wheel and sea of a world draws as the mesh of its shape in the render world of a pane of the stage, made from the geometry that the physics holds, in a material of the palette of the stage. A test that shows a problem in the world of the first pane next to its solution in the world of the second names them on a red and a green plate in the band over each pane. The renderer knows no physics, so the test reads where each body is in every frame and moves its mesh there. In every world that a test hands to `reach`, the person grabs a body with the mouse, a finger or a long press of the action button and carries it on the plane through the grab point that faces the camera, and throws a ball that lands where they tap or where the aim cursor points.
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -7,22 +7,10 @@ local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
 local Results = require('harness.results')
+local ShapeMesh = require('harness.shape-mesh')
 local Stage3D = require('harness.stage3d')
 
 local PhysicsView3D = haylen.class('PhysicsView3D', Stage3D)
-
--- The colors of the surfaces in sRGB: what does not move, the bodies that move, those that sleep, the body a test points at, the solution and the problem, soft bodies, water and wheels.
-PhysicsView3D.colors = {
-    static = {r = 0.42, g = 0.45, b = 0.52, a = 1},
-    body = {r = 0.56, g = 0.69, b = 1, a = 1},
-    resting = {r = 0.36, g = 0.43, b = 0.66, a = 1},
-    hot = {r = 0.95, g = 0.7, b = 0.23, a = 1},
-    good = {r = 0.44, g = 0.86, b = 0.63, a = 1},
-    bad = {r = 1, g = 0.54, b = 0.52, a = 1},
-    soft = {r = 0.79, g = 0.63, b = 1, a = 1},
-    water = {r = 0.24, g = 0.5, b = 0.85, a = 0.62},
-    wheel = {r = 0.18, g = 0.19, b = 0.23, a = 1},
-}
 
 -- How many worlds the test shows, each in a pane of its own, which a test that compares a problem with its solution sets to two on its own class.
 PhysicsView3D.panes = 1
@@ -36,35 +24,44 @@ PhysicsView3D.pitch = math.rad(35)
 PhysicsView3D.problemPlate = '#F2C2362F'
 PhysicsView3D.solutionPlate = '#F2278A4F'
 
--- The height of a plate, the room around it in the caption of its pane, the room between its text and its sides and the size of its text, in the units of the screen.
-PhysicsView3D.plateHeight = 28
+-- The room around a plate in the band of its pane, the room between its text and its sides and the size of its text, in the units of the screen. A text too long for its pane wraps to a second line.
 PhysicsView3D.plateMargin = 6
 PhysicsView3D.platePadding = 10
-PhysicsView3D.plateText = 16
-
--- Faces whose normals meet within this angle share them, so curved shapes draw smooth while the edges of boxes stay sharp.
-PhysicsView3D.smoothing = math.rad(46)
+PhysicsView3D.plateText = 15
 
 -- The radius of the tube of a rope and of the line that marks a length.
 PhysicsView3D.ropeRadius = 0.05
 PhysicsView3D.lineRadius = 0.025
 
--- The radius and the density of the balls that the person throws, their speed, and how many each world keeps before the oldest goes.
+-- The radius and the density of the balls that the person throws, the speed they fly at and the least time of a flight, how far in front of the camera, to its right and under it they start, the farthest surface they aim at, and how many each world keeps before the oldest goes, in meters and seconds.
 PhysicsView3D.ballRadius = 0.2
 PhysicsView3D.ballDensity = 2000
-PhysicsView3D.ballSpeed = 16
+PhysicsView3D.ballSpeed = 25
+PhysicsView3D.leastFlight = 0.15
+PhysicsView3D.throwAhead = 0.6
+PhysicsView3D.throwRight = 0.15
+PhysicsView3D.throwBelow = 0.1
+PhysicsView3D.throwReach = 200
 PhysicsView3D.maxBalls = 12
+
+-- The seconds that the ring of a throw shows at its target, and its radius in meters.
+PhysicsView3D.ringTime = 0.5
+PhysicsView3D.ringRadius = 0.35
+
+-- The methods of the physics view that the harness calls, which a test that names one of its own methods after them would replace, so the stage refuses such a test as it starts.
+PhysicsView3D.owned = {'reach', 'throwTarget', 'flashRing', 'carry', 'show', 'meshOf', 'showAll', 'showPart', 'showSoft', 'showWater', 'addMesh', 'showLine', 'forget', 'clear', 'placeRod', 'syncShown', 'syncSoft', 'sampleWater', 'syncWater', 'grow', 'extent', 'check', 'wait', 'compare', 'plate'}
 
 function PhysicsView3D:init(entry)
     PhysicsView3D.super.init(self, entry)
+    self:checkOwned(PhysicsView3D)
     self.shown = {}
     self.softs = {}
     self.seas = {}
     self.reaches = {}
-    self.meshes = setmetatable({}, {__mode = 'k'})
-    self.materials = {}
     self.ball = physics3d.newSphere(PhysicsView3D.ballRadius, {density = PhysicsView3D.ballDensity})
-    self.rod = graphics3d.newMesh({positions = PhysicsView3D.along(physics3d.newCylinder(1, 1):triangles(), 'z'), generateNormals = PhysicsView3D.smoothing})
+    self.rod = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 1, bottomRadius = 1, height = 1, radialSegments = 16}))
+    self.ringMesh = graphics3d.newMesh(graphics3d.primitives.ring({innerRadius = 0.8, outerRadius = 1, thetaSegments = 48}))
+    self.rings = {}
 end
 
 -- Mounts the frame with the play area as the first focus, and loads the actions of the test with those of the stage. The table `options` takes what `Stage3D:frame` takes, and a test gets the action that throws a ball unless it names `act = false`.
@@ -86,10 +83,11 @@ function PhysicsView3D:reach(world, options)
     if scale ~= 1 then
         ball = physics3d.newSphere(PhysicsView3D.ballRadius / scale, {density = PhysicsView3D.ballDensity * scale ^ 3})
     end
-    self.reaches[pane] = {world = world, scale = scale, ball = ball, hand = world:addGrabber({strength = options.strength or 40}), balls = {}}
+    local ring = self:renderWorld(pane):add({mesh = self.ringMesh, materials = {self:material('accent', {emissive = 3, doubleSided = true})}, castsShadows = false, visible = false})
+    self.reaches[pane] = {world = world, scale = scale, ball = ball, hand = world:addGrabber({strength = options.strength or 40}), balls = {}, ring = ring, ringTime = 0}
 end
 
--- Throws a ball along the ray from the camera into the world of the pane.
+-- Throws a ball from beside the camera, as a hand throws, at the surface under the ray: the first body that the ray meets, else the ground, along an arc that the gravity of the world bends, so it lands where the person tapped or where the aim cursor points, and a ring flashes there. A ray that meets neither sends the ball straight along it.
 function PhysicsView3D:act(ray, pane)
     pane = pane or 1
     local reach = self.reaches[pane]
@@ -101,15 +99,51 @@ function PhysicsView3D:act(ray, pane)
         self:forget(oldest)
         oldest:destroy()
     end
+
     local scale = reach.scale
-    local start = (ray.origin + ray.direction * 0.6) / scale
-    local ball = reach.world:addBody({shape = reach.ball, position = start, linearVelocity = ray.direction * (PhysicsView3D.ballSpeed / scale), motionQuality = 'linearCast'})
+    local eye = self:eye(pane)
+    local hand = ray.origin + ray.direction * PhysicsView3D.throwAhead + eye.right * PhysicsView3D.throwRight - eye.up * PhysicsView3D.throwBelow
+    local start = hand / scale
+    local speed = PhysicsView3D.ballSpeed / scale
+    local velocity = ray.direction * speed
+    local target = self:throwTarget(reach, ray)
+    if target then
+        local flight = math.max((target - start):length() / speed, PhysicsView3D.leastFlight)
+        velocity = (target - start) / flight - reach.world.gravity * (flight * 0.5)
+        self:flashRing(reach, target * scale)
+    end
+
+    local ball = reach.world:addBody({shape = reach.ball, position = start, linearVelocity = velocity, linearDamping = 0, motionQuality = 'linearCast'})
     reach.balls[#reach.balls + 1] = ball
-    self:show(ball, {shape = reach.ball, color = 'hot', pane = pane, scale = scale})
+    self:show(ball, {shape = reach.ball, color = 'accent', pane = pane, scale = scale})
     self.touched = true
 end
 
--- A press or a hold over a dynamic body takes it by the point under the ray, carries it at that distance from the camera and lets it go with the speed it moves at, so a quick drag throws it.
+-- Where a throw along the ray lands in the units of the world: the first surface of the world that the ray meets, else the ground at the level 0 in front of the camera, lifted by the radius of the ball, or `nil`.
+function PhysicsView3D:throwTarget(reach, ray)
+    local scale = reach.scale
+    local reachOf = PhysicsView3D.throwReach / scale
+    local scaled = m.ray3d(ray.origin / scale, ray.direction, reachOf)
+    local hit = reach.world:raycast(scaled)
+    if hit then
+        return hit.point + hit.normal * (PhysicsView3D.ballRadius / scale)
+    end
+    if ray.direction.y < -1.0e-3 then
+        local distance = -ray.origin.y / ray.direction.y
+        return (ray.origin + ray.direction * distance) / scale + m.vec3(0, PhysicsView3D.ballRadius / scale, 0)
+    end
+    return nil
+end
+
+-- Shows the ring of a throw at its target in the world of the reach for a moment.
+function PhysicsView3D:flashRing(reach, point)
+    local radius = PhysicsView3D.ringRadius
+    reach.ring.transform = m.compose(point + m.vec3(0, 0.01, 0), nil, {radius, radius, radius})
+    reach.ring.visible = true
+    reach.ringTime = PhysicsView3D.ringTime
+end
+
+-- A press or a hold over a dynamic body takes it by the point under the ray, carries it on the plane through the grab point that faces the camera, where the ray meets that plane, so the body follows the pointer at its own depth from any camera, and lets it go with the speed it moves at, so a quick drag throws it.
 function PhysicsView3D:carry(ray, pane, phase)
     local reach = self.reaches[pane]
     if not reach then
@@ -121,10 +155,13 @@ function PhysicsView3D:carry(ray, pane, phase)
         if not reach.hand:grab(scaled) then
             return false
         end
-        reach.distance = (reach.hand.handle - scaled.origin):length()
+        reach.plane = m.planeFromPoint(-self:eye(pane).forward, reach.hand.handle)
         self.touched = true
     elseif phase == 'moved' and reach.hand.holding then
-        reach.hand:moveTo(scaled:at(reach.distance))
+        local hit = scaled:cast(reach.plane)
+        if hit then
+            reach.hand:moveTo(hit.point)
+        end
     elseif phase == 'ended' then
         reach.hand:release()
     end
@@ -139,63 +176,22 @@ function PhysicsView3D:hold(ray, pane, phase)
     return self:carry(ray, pane, phase)
 end
 
--- Turns the camera to the `yaw` and `pitch` of the table, which the person then turns further. The camera frames the box of the world that the table names as `bounds`, such as the circle that a rotor sweeps, or else everything that the view shows in its first frame.
-function PhysicsView3D:look(options)
-    local orbit = self.orbit
-    orbit.yaw = options.yaw or orbit.yaw
-    orbit.pitch = options.pitch or orbit.pitch
-    self.bounds = options.bounds
-end
-
--- The triangles of a shape with each corner turned so the axis of the shape along `y` runs along `axis`, `x` or `z`.
-function PhysicsView3D.along(triangles, axis)
-    for corner = 1, #triangles, 3 do
-        local x, y, z = triangles[corner], triangles[corner + 1], triangles[corner + 2]
-        if axis == 'x' then
-            triangles[corner], triangles[corner + 1] = y, -x
-        else
-            triangles[corner + 1], triangles[corner + 2] = -z, y
-        end
-    end
-    return triangles
-end
-
--- The mesh of a shape, made once from its triangles.
-function PhysicsView3D:meshOf(shape)
-    local mesh = self.meshes[shape]
-    if not mesh then
-        mesh = graphics3d.newMesh({positions = shape:triangles(), generateNormals = PhysicsView3D.smoothing})
-        self.meshes[shape] = mesh
-    end
-    return mesh
-end
-
--- The material of a color of `PhysicsView3D.colors` or of a color table, made once for each name.
-function PhysicsView3D:material(color, options)
-    local key = type(color) == 'string' and color or string.format('%.3f %.3f %.3f %.3f', color.r, color.g, color.b, color.a)
-    if options and options.doubleSided then
-        key = key .. ' double'
-    end
-    local material = self.materials[key]
-    if not material then
-        local base = type(color) == 'string' and PhysicsView3D.colors[color] or color
-        material = graphics3d.newMaterial({baseColor = base, roughness = 0.62, alphaMode = base.a < 1 and 'blend' or 'opaque', doubleSided = options and options.doubleSided or false})
-        self.materials[key] = material
-    end
-    return material
-end
-
--- Shows a thing of a world that has a `position` and a `rotation`, such as a body or a character, as the mesh of its shape in a pane. The table `options` takes the `shape` to draw, the shape of the thing by default, the index of the `pane`, the first by default, the `scale` that the world draws at, such as 0.01 for a world built in centimeters, and the `color`, a name of `PhysicsView3D.colors` or a function of the thing that returns one in every frame, the color of moving bodies and of what does not move by default, and `castsShadows`.
+-- Shows a thing of a world that has a `position` and a `rotation`, such as a body or a character, as the mesh of its shape in a pane. The table `options` takes the `shape` to draw, the shape of the thing by default, the index of the `pane`, the first by default, the `scale` that the world draws at, such as 0.01 for a world built in centimeters, and the `color`, a name of the palette of the stage or a function of the thing that returns one in every frame, `body` for what moves and `scenery` for what does not by default, such as `ground` for the floor of the world, and `castsShadows`.
 function PhysicsView3D:show(thing, options)
     options = options or {}
     local shape = options.shape or thing.shape
-    local color = options.color or (thing.type == 'static' and 'static' or 'body')
+    local color = options.color or (thing.type == 'static' and 'scenery' or 'body')
     local entry = {thing = thing, shape = shape, pane = options.pane or 1, scale = options.scale or 1, color = color}
     local first = type(color) == 'function' and color(thing) or color
     entry.instance = self:renderWorld(entry.pane):add({mesh = self:meshOf(shape), materials = {self:material(first)}, castsShadows = options.castsShadows ~= false})
     self.shown[#self.shown + 1] = entry
     self:syncShown(entry)
     return entry
+end
+
+-- The mesh of a shape, made once from its geometry.
+function PhysicsView3D:meshOf(shape)
+    return ShapeMesh.of(shape)
 end
 
 -- Shows every body of the list, each as `show` does with the same options.
@@ -207,7 +203,7 @@ end
 
 -- Shows a part that a function places in every frame, such as a wheel: `place()` returns its position and rotation in its world, and the part draws the `mesh` or the mesh of the `shape` of the options in their `pane`.
 function PhysicsView3D:showPart(place, options)
-    local entry = {place = place, shape = options.shape, pane = options.pane or 1, scale = 1, color = options.color or 'static'}
+    local entry = {place = place, shape = options.shape, pane = options.pane or 1, scale = 1, color = options.color or 'scenery'}
     entry.instance = self:renderWorld(entry.pane):add({mesh = options.mesh or self:meshOf(options.shape), materials = {self:material(entry.color)}})
     self.shown[#self.shown + 1] = entry
     self:syncShown(entry)
@@ -261,9 +257,10 @@ function PhysicsView3D:showWater(field, options)
     return entry
 end
 
--- Adds a mesh to the render world of the first pane in a color, such as a marker that the test moves itself by its `transform`.
+-- Adds a mesh to the render world of the first pane in a color of the palette, such as a marker that the test moves itself by its `transform`. The table `options` takes `castsShadows`, off by default, and the `opacity` of a marker that shows what lies behind it.
 function PhysicsView3D:addMesh(mesh, color, options)
-    return self:renderWorld(1):add({mesh = mesh, materials = {self:material(color)}, castsShadows = options and options.castsShadows or false})
+    options = options or {}
+    return self:renderWorld(1):add({mesh = mesh, materials = {self:material(color, {opacity = options.opacity})}, castsShadows = options.castsShadows or false})
 end
 
 -- Shows a straight line of the world of a pane, the first by default, from one point to another, such as the length of a curtain at rest, as a thin rod of the color.
@@ -313,9 +310,7 @@ function PhysicsView3D:placeRod(instance, from, to, radius)
         return
     end
     instance.visible = true
-    local direction = span / length
-    local up = math.abs(direction.y) > 0.9 and m.vec3(1, 0, 0) or m.vec3(0, 1, 0)
-    instance.transform = m.compose((from + to) * 0.5, m.lookRotation(direction, up), {radius, radius, length})
+    instance.transform = m.compose((from + to) * 0.5, m.rotationBetween(m.up(), span / length), {radius, length, radius})
 end
 
 -- Moves the mesh of a shown thing to where its world holds it, and takes out the mesh of a thing that its world destroyed.
@@ -418,9 +413,9 @@ end
 -- Follows the play area, turns the camera from the devices and moves every mesh to where its world holds it. Tests call it first from their own update.
 function PhysicsView3D:update(dt)
     PhysicsView3D.super.update(self, dt)
-    if not self.framed then
+    if not self.framed and not self.subjectBounds then
         self.framed = true
-        self.orbit:frame(self.bounds or self:extent())
+        self.orbit:frame(self:extent())
     end
     for _, entry in ipairs(self.shown) do
         self:syncShown(entry)
@@ -430,6 +425,10 @@ function PhysicsView3D:update(dt)
     end
     for _, entry in ipairs(self.seas) do
         self:syncWater(entry)
+    end
+    for _, reach in pairs(self.reaches) do
+        reach.ringTime = reach.ringTime - dt
+        reach.ring.visible = reach.ringTime > 0
     end
 end
 
@@ -445,24 +444,28 @@ function PhysicsView3D:wait(key, name, detail)
     self.results:set(key, 'waiting', name, detail)
 end
 
--- Names the world of each pane on a plate in the caption over its view, the problem in the first pane and the solution in the second.
+-- Names the world of each pane on a plate in the band over its view: a real problem in the first pane on a red plate and its solution in the second on a green one, the same scene with one option changed. A test of one pane, or two panes that show two settings rather than a problem and its solution, titles its panes with `title` instead.
 function PhysicsView3D:compare(problem, solution)
+    if #self.orbit.panes ~= 2 then
+        error(string.format('The test %s compares panes without a problem and its solution side by side. Use a legend or a label to name what each pane shows.', self.entry.code), 2)
+    end
     self:plate(problem, PhysicsView3D.problemPlate, 1)
     self:plate(solution, PhysicsView3D.solutionPlate, 2)
 end
 
--- Draws a line of text on a plate of the color at the left of the caption of a pane, as wide as the text, and shrinks a text too long for the pane to fit it.
+-- Draws the text on a plate of the color at the left of the band of a pane, as wide as the text, which wraps to a second line inside the pane instead of shrinking.
 function PhysicsView3D:plate(text, color, pane)
     local rect = self.orbit.panes[pane].rect
     if not rect then
         return
     end
-    local margin, height = PhysicsView3D.plateMargin, PhysicsView3D.plateHeight
-    local textWidth = graphics2d.measureText(nil, text, {size = PhysicsView3D.plateText})
-    local width = math.min(textWidth + PhysicsView3D.platePadding * 2, rect.width - margin * 2)
+    local margin, padding, size = PhysicsView3D.plateMargin, PhysicsView3D.platePadding, PhysicsView3D.plateText
+    local height = self.orbit.caption - margin * 2
+    local textWidth = graphics2d.measureText(nil, text, {size = size})
+    local width = math.min(textWidth + padding * 2, rect.width - margin * 2)
     local left, top = rect.x + margin, rect.y + margin
     graphics2d.drawShape({left, top, width, height}, {kind = 'rectangle', radius = 8, color = color, layer = 40})
-    graphics2d.drawText(nil, text, left + width / 2, top + height / 2, {size = PhysicsView3D.plateText, maxWidth = width - PhysicsView3D.platePadding * 2, wrap = false, minScale = 0.5, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 41})
+    graphics2d.drawText(nil, text, left + width / 2, top + height / 2, {size = size, maxWidth = width - padding * 2, wrap = true, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 41})
 end
 
 function PhysicsView3D:draw(area)

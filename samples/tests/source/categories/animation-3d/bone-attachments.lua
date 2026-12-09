@@ -252,20 +252,20 @@ function Attachments:update(dt)
     self:status(string.format('The animator plays %s at %.2f s. The bone %s stands at (%.2f, %.2f, %.2f) and the flag at (%.2f, %.2f, %.2f), %.2f m from it.', self.animator.clip, self.animator.time, self.bone, bone.x, bone.y, bone.z, flag.x, flag.y, flag.z, (flag - bone):length()))
 end
 
--- The flag lands where the bone of the last update stands, moved by its offset: the update keeps the place it expects, and the next update compares it with where the attachment put the flag.
+-- The flag lands where the bone of the last update stands in the space of the puppet, moved by its offset: the update keeps the place it expects, and the next update compares it with where the attachment put the flag, in the space of the puppet, so a drag of the puppet between the two updates changes nothing.
 function Attachments:checkPlacement()
     if self.checked then
         return
     end
     if self.expected then
-        local gap = (self.flag.worldPosition - self.expected):length()
+        local gap = (self.puppet:toLocal(self.flag.worldPosition) - self.expected):length()
         self.checked = true
         self.results:set('placement', gap < 0.001 and 'pass' or 'fail', 'A bone attachment places its node at its bone moved by its offset', string.format('The flag stands %.2f mm from where the bone %s of the pose of the animator puts it, lifted %.2f m.', gap * 1000, self.bone, self.lift))
         return
     end
     if self.animator.time > 0 then
         local offset = m.compose(m.vec3(0, self.lift, 0), m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(self.turn)))
-        self.expected = (self.puppet.worldMatrix * self.animator:modelMatrix(self.bone) * offset):translation()
+        self.expected = (self.animator:modelMatrix(self.bone) * offset):translation()
     end
 end
 

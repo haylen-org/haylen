@@ -95,8 +95,11 @@ end
 
 -- The rocks, the pond, the agents with a line for each path and the goal, in the render world of the orbit view.
 function Flight:showWorld()
-    self.orbit = OrbitView({bounds = m.box(Flight.bounds[1], Flight.bounds[2]), yaw = math.rad(-12), pitch = math.rad(25), shadowDistance = 120})
-    local world = self.orbit.panes[1].world
+    self.orbit = OrbitView({bounds = m.box(Flight.bounds[1], Flight.bounds[2]), yaw = math.rad(-12), pitch = math.rad(25)})
+    local pane = self.orbit.panes[1]
+    pane.ownRig = true
+    pane.sun.shadowDistance = 120
+    local world = pane.world
     self.box = shapes.box(1)
     local rock = Flight.material(Flight.colors.rock)
     for _, box in ipairs(Flight.boxes) do

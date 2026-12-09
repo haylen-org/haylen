@@ -21,7 +21,7 @@ WipeStage.plateColor = '#C0101420'
 
 function WipeStage:init(entry)
     WipeStage.super.init(self, entry)
-    self.before = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView})
+    self.before = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping})
     self.split = 0.5
     self.labels = {'Without', 'With'}
     self.splitting = false
@@ -48,29 +48,23 @@ function WipeStage:lineX(view)
     return view.x + view.width * self.split
 end
 
--- A press near the line takes it, unless a handle lies under the press.
-function WipeStage:claim(x, y)
+-- A press near the line takes it and moves it until the press ends, since a press on a handle never reaches the test.
+function WipeStage:press(ray, pane, phase, x, y)
     local view = self.orbit.panes[1].view
-    if view and view:contains({x, y}) and not self:handleAt(x, y) and math.abs(x - self:lineX(view)) <= WipeStage.lineReach then
-        self.splitting = true
+    if not view then
+        return false
+    end
+    if phase == 'began' then
+        self.splitting = view:contains({x, y}) and math.abs(x - self:lineX(view)) <= WipeStage.lineReach
+        return self.splitting
+    end
+    if phase == 'moved' then
+        self.split = math.min(math.max((x - view.x) / view.width, 0), 1)
+        self:set('split', {value = self.split})
         return true
     end
-    return WipeStage.super.claim(self, x, y)
-end
-
-function WipeStage:drag(x, y)
-    local view = self.orbit.panes[1].view
-    if not self.splitting or not view then
-        WipeStage.super.drag(self, x, y)
-        return
-    end
-    self.split = math.min(math.max((x - view.x) / view.width, 0), 1)
-    self:set('split', {value = self.split})
-end
-
-function WipeStage:drop(x, y)
     self.splitting = false
-    WipeStage.super.drop(self, x, y)
+    return true
 end
 
 -- Draws the world through the camera of the pane, then the part on the left of the line again through the camera `before`, which follows the camera of the pane and clears only the depth, and the line with its plates over both.
@@ -88,6 +82,8 @@ function WipeStage:render()
         before.rotation = eye.rotation
         before.fieldOfView = eye.fieldOfView
         before.fovAxis = eye.fovAxis
+        before.projection = eye.projection
+        before.edges = eye.edges
         local viewport = eye.viewport
         before.viewport = viewport
         before.scissor = {x = viewport.x, y = viewport.y, width = viewport.width * self.split, height = viewport.height}

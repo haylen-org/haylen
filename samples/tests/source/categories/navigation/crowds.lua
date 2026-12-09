@@ -18,7 +18,7 @@ Crowds.pitch = math.rad(50)
 Crowds.avoidances = {{id = 'none', text = 'None'}, {id = 'low', text = 'Low'}, {id = 'medium', text = 'Medium'}, {id = 'high', text = 'High'}}
 
 -- The plaza, the ring of pillars and the planters, in meters.
-Crowds.ground = {center = {0, -0.25, 0}, half = {18, 0.25, 12}}
+Crowds.floor = {center = {0, -0.25, 0}, half = {18, 0.25, 12}}
 Crowds.ringRadius = 5
 Crowds.pillarCount = 6
 Crowds.planters = {{center = {0, 0.4, -10.2}, half = {3, 0.4, 0.8}}, {center = {0, 0.4, 10.2}, half = {3, 0.4, 0.8}}}
@@ -68,7 +68,7 @@ function Crowds:showLevel()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     local stone = NavDrawing.material(NavDrawing.colors.wall)
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Crowds.ground.center, Crowds.ground.half, geometry)
+    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Crowds.floor.center, Crowds.floor.half, geometry)
     local pillar = NavDrawing.cylinder(0.8, 2.5)
     for index = 1, Crowds.pillarCount do
         local angle = math.pi * 2 * index / Crowds.pillarCount

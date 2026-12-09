@@ -103,9 +103,9 @@ function GltfPhysics:paint(body)
         return 'good'
     end
     if body.sensor then
-        return self.inside > 0 and 'hot' or 'water'
+        return self.inside > 0 and 'accent' or 'water'
     end
-    return body.type == 'static' and 'static' or 'body'
+    return body.type == 'static' and 'scenery' or 'body'
 end
 
 function GltfPhysics:fixedUpdate(step)

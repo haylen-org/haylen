@@ -55,7 +55,7 @@ function Fracture:drop()
         self:show(half.slab, {pane = half.pane})
         half.fracture:add(half.slab, index == 1 and {energy = 400, pieces = self.cells} or {energy = 400, cuts = 3})
         half.falling = half.world:addBody({shape = self.ball, position = {0.3, 4.5, 0.1}})
-        self:show(half.falling, {pane = half.pane, color = 'hot'})
+        self:show(half.falling, {pane = half.pane, color = 'accent'})
     end
 end
 

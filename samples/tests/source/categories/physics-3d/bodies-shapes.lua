@@ -62,7 +62,7 @@ function BodiesShapes:enter()
     }
     self.paddle = world:addBody({type = 'kinematic', shape = physics3d.newBox({3, 0.2, 1}), position = {4, 2, 0}, angularVelocity = {0, 0, self.paddleSpeed}})
     self:showAll(self.statics)
-    self:show(self.paddle, {color = 'hot'})
+    self:show(self.paddle, {color = 'accent'})
     self:reach(world)
     self.bodies = {}
     self.next = 0

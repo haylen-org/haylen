@@ -21,7 +21,9 @@ function Joints:enter()
 
     local world = physics3d.newWorld({owner = self})
     self.world = world
-    self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({30, 0.2, 10}), position = {0, -0.1, 0}})}
+    self:look({yaw = math.rad(-30), bounds = m.box({-10.8, 0, -0.6}, {10.8, 6.4, 0.6})})
+    self.floor = world:addBody({type = 'static', shape = physics3d.newBox({25, 0.25, 4.5}), position = {0, -0.125, 0}})
+    self.statics = {}
     self.links = {}
 
     self.mill = world:addBody({shape = physics3d.newBox({3.2, 0.3, 0.3}), position = {-9, 4, 0}})
@@ -60,19 +62,23 @@ function Joints:enter()
         self.lastForce = info.force
     end, {owner = self})
 
+    self:show(self.floor, {color = 'ground'})
     self:showAll(self.statics)
-    self:show(self.mill, {color = 'hot'})
-    self:show(self.piston, {color = 'good'})
+    self:show(self.mill, {color = 'accent'})
+    self:show(self.piston, {color = 'body'})
     self:showAll(self.links)
     self:buildShelf()
     self:setSpeed(self.speed)
     self:setTarget(self.target)
     self:reach(world)
-    self:look({yaw = math.rad(-30), bounds = m.box({-11, 0, -1.5}, {11, 6.5, 1.5})})
+    self:label({text = 'Hinge motor', at = m.vec3(-9, 4, 0), around = m.box({-10.6, 2.4, -0.3}, {-7.4, 5.6, 0.3})})
+    self:label({text = 'Slider motor', at = m.vec3(-4.5, 3, 0), around = m.box({-4.9, 0, -0.5}, {-4.1, 3.5, 0.5})})
+    self:label({text = 'Distance spring', at = m.vec3(4.5, 4.5, 0), around = m.box({4, 2, -0.4}, {5, 6.1, 0.4})})
+    self:label({text = 'Fixed joint that breaks', at = m.vec3(8.15, 2.6, 0), around = m.box({7.85, 0, -0.5}, {10.55, 3, 0.5})})
 
     self:frame({
         code = self:codeText(),
-        hint = 'Press a part and drag it, or hold the action button with the cross on it, to grab it. Hold the windmill against its motor, pull the chain and the weight, or throw balls at the shelf until its joint breaks.',
+        hint = 'Each joint keeps its two bodies together in its own way. Grab a part to pull it against its joint, or throw balls at the shelf until it breaks.',
         controls = {
             ui.formField{label = 'Speed of the windmill', ui.slider{id = 'speed', value = self.speed, min = -6, max = 6, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:setSpeed(event.value) end}},
             ui.formField{label = 'Target of the piston', ui.slider{id = 'target', value = self.target, min = -1.5, max = 1.5, step = 0.1, showValue = true, decimals = 1, onChange = function(event) self:setTarget(event.value) end}},
@@ -113,7 +119,7 @@ function Joints:buildShelf()
         self.shelf:destroy()
     end
     self.shelf = self.world:addBody({shape = physics3d.newBox({2.4, 0.2, 1}), position = {9.35, 2.6, 0}})
-    self:show(self.shelf, {color = 'soft'})
+    self:show(self.shelf, {color = 'wood'})
     self.glue = self.world:addJoint('fixed', self.shelfPost, self.shelf, {breakForce = self.breakForce})
 end
 
@@ -125,7 +131,7 @@ function Joints:dropHeavyBall()
     end
     local ball = self.world:addBody({shape = self.heavyBall, position = {9.8, 7, 0}})
     self.heavyBalls[#self.heavyBalls + 1] = ball
-    self:show(ball, {shape = self.heavyBall, color = 'bad'})
+    self:show(ball, {shape = self.heavyBall, color = 'metal'})
 end
 
 function Joints:fixedUpdate(step)

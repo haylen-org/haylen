@@ -80,7 +80,7 @@ function Water:build()
         local half = {world = world, sea = sea, boat = boat, cargo = cargo, extra = {}, pane = index, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
         self:showAll({bed, light, heavy}, {pane = half.pane})
         self:show(boat, {shape = self.hull, pane = half.pane})
-        self:show(cargo, {pane = half.pane, color = 'hot'})
+        self:show(cargo, {pane = half.pane, color = 'accent'})
         self:showWater(sea, {pane = half.pane, x = -4.5, z = -3, width = 9, depth = 6, columns = 64, rows = 33, carve = index == 2 and function(positions) self:dryHold(half, positions) end or nil})
         self:reach(world, {pane = index})
         self.halves[index] = half
@@ -117,7 +117,7 @@ function Water:dropCargo()
             local above = half.boat.position + half.boat.rotation:rotate(m.vec3((math.random() - 0.5) * 0.6, 1, 0))
             local crate = half.world:addBody({shape = self.cargoShape, position = above, sleepEnabled = false})
             half.extra[#half.extra + 1] = crate
-            self:show(crate, {shape = self.cargoShape, pane = half.pane, color = 'hot'})
+            self:show(crate, {shape = self.cargoShape, pane = half.pane, color = 'accent'})
         end
     end
     self:changed()

@@ -50,7 +50,7 @@ function SlopesSteps:enter()
             half.walker = half.character.body
         end
         self:showAll(statics, {pane = index})
-        self:show(half.walker, {shape = standing, pane = index, color = 'hot'})
+        self:show(half.walker, {shape = standing, pane = index, color = 'accent'})
         self:reach(world, {pane = index})
         self.halves[index] = half
     end

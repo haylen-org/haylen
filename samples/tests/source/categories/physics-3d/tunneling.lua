@@ -39,7 +39,7 @@ function Tunneling:enter()
             self:touched(half, first, second)
         end, {owner = self})
         self:show(floor, {pane = index})
-        self:show(wall, {pane = index, color = 'static'})
+        self:show(wall, {pane = index, color = 'scenery'})
         self.halves[index] = half
     end
     self.clock = 0
@@ -76,7 +76,7 @@ function Tunneling:setThickness(value)
     for _, half in ipairs(self.halves) do
         self:forget(half.wall)
         half.wall.shape = shape
-        self:show(half.wall, {pane = half.pane, color = 'static'})
+        self:show(half.wall, {pane = half.pane, color = 'scenery'})
     end
 end
 
@@ -90,7 +90,7 @@ function Tunneling:fire(start, direction)
     for _, half in ipairs(self.halves) do
         local ball = half.world:addBody({shape = self.shot, position = start, linearVelocity = direction * self.speed, gravityScale = 0, motionQuality = half.quality})
         half.shots[#half.shots + 1] = {body = ball, age = 0, last = start, touched = false, crossed = false}
-        self:show(ball, {shape = self.shot, pane = half.pane, color = 'hot'})
+        self:show(ball, {shape = self.shot, pane = half.pane, color = 'accent'})
     end
 end
 
