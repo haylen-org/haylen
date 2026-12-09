@@ -808,6 +808,7 @@ struct Renderer3D::State {
     [[nodiscard]] static MaterialBlock makeMaterialBlock(const Material3D::Options& options, AlphaDraw alpha, float noise) noexcept;
     void bindTexture(gpu::Device::Bindings& bindings, std::size_t slot, const graphics::Texture& texture) const;
 
+    [[nodiscard]] bool waitsForShaders();
     void loadShaders();
     void loadLtcTable();
     [[nodiscard]] math::Rect getDestination(std::size_t destination) const;
@@ -1004,6 +1005,10 @@ struct Renderer3D::State {
     // The uniform block slots that the program of each pipeline of a surface shader declares, by the pipeline, since a compiler leaves out a block that a variant never reads.
     std::unordered_map<std::uint64_t, std::uint8_t> programBlocks;
     bool drawing = false;
+
+    // Whether the shader packages of 3D finished reading, and whether a view or a capture of this frame waited for them.
+    bool shadersRead = false;
+    bool waitedForShaders = false;
     Stats stats;
     EffectEntry::Registry effects;
     ToneEntry::Registry toneMappings;
@@ -1527,6 +1532,17 @@ std::array<float, 4> Renderer3D::State::getLightExtra(const RenderWorld3D::Light
     }
 
     return {};
+}
+
+// The views and the captures of 3D wait without drawing until the shader packages finished reading on the I/O pool, which their first request starts, so no frame waits for a read.
+bool Renderer3D::State::waitsForShaders() {
+    if (!shadersRead) {
+        shaders.preload();
+        shadersRead = shaders.isLoaded();
+        waitedForShaders = waitedForShaders || !shadersRead;
+    }
+
+    return !shadersRead;
 }
 
 // The programs are made the first time a view needs them, and their stages start compiling on the queue of preparations where the device compiles a program when it is made.
@@ -4775,6 +4791,7 @@ void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& c
     job.owner = owner;
     State::planCapture(job, tileSize);
     current.captures.push_back(std::move(job));
+    current.shaders.preload();
 }
 
 void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PanoramaOptions& options, CaptureCallback done, core::Lifetime owner) {
@@ -4789,7 +4806,7 @@ void Renderer3D::drawCaptures() {
     }
 
     std::erase_if(current.captures, [](const State::CaptureJob& job) { return job.owner.isEnded(); });
-    if (current.captures.empty()) {
+    if (current.captures.empty() || current.waitsForShaders()) {
         return;
     }
 
@@ -4806,12 +4823,17 @@ bool Renderer3D::isCapturing() const noexcept {
     return !state->captures.empty();
 }
 
+bool Renderer3D::isReadingShaders() const noexcept {
+    return state->waitedForShaders;
+}
+
 void Renderer3D::addAnchor(const std::shared_ptr<Anchor3D>& anchor) {
     if (!anchor) {
         throw std::invalid_argument("The 3D renderer needs an anchor to measure.");
     }
 
     state->anchors.add(anchor);
+    state->shaders.preload();
 }
 
 void Renderer3D::removeAnchor(const Anchor3D& anchor) {
@@ -4834,7 +4856,7 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
 
     const math::Rect destination = current.getDestination(current.composer.getCurrentDestination());
     const std::optional<State::Placement> placed = current.placeView(camera, destination);
-    if (!placed) {
+    if (!placed || current.waitsForShaders()) {
         return;
     }
 
@@ -4919,6 +4941,10 @@ void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3
         }
 
         placements[index] = current.placeView(*subcamera, destination);
+    }
+
+    if (current.waitsForShaders()) {
+        return;
     }
 
     std::optional<std::size_t> leader;
@@ -5040,6 +5066,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
 
 void Renderer3D::beginFrame(graphics::FrameComposer&) {
     state->drawing = true;
+    state->waitedForShaders = false;
     state->localDrawn = false;
     state->stats = {};
     ++state->frame;

@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -13,16 +12,15 @@
 
 namespace haylen::graphics3d {
 
-Shaders3D::Shaders3D(Features3D declared) : features(declared) {}
+Shaders3D::Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers) : features(declared), package(source), jobs(workers) {}
 
-void Shaders3D::load(core::Engine& engine) {
-    if (!features.hasAny()) {
+void Shaders3D::preload() const {
+    // The reads that start wait for the lock until every entry is in place, so no read finds the entries while they grow.
+    const std::scoped_lock lock(state->mutex);
+    if (std::exchange(state->started, true)) {
         return;
     }
 
-    // The reads that start wait for the lock until every entry is in place, so no read finds the entries while they grow.
-    io::Package& package = engine.getPackage();
-    const std::scoped_lock lock(state->mutex);
     for (const auto& [name, needed] : Features3D::kPackages) {
         if (features.findMissingPackage(name)) {
             continue;
@@ -38,11 +36,11 @@ void Shaders3D::load(core::Engine& engine) {
 
         // The index of the package reads on the I/O pool, and the code of its programs stays compressed until a view asks for them.
         // clang-format off
-        entry.task = engine.getJobs().schedule([shared = state, &package, path, key = std::string(name)] {
+        entry.task = jobs.schedule([shared = state, &source = package, path, key = std::string(name)] {
             graphics::Shader shader;
             std::string failure;
             try {
-                shader = graphics::Shader::parse(package.read(path), path);
+                shader = graphics::Shader::parse(source.read(path), path);
             } catch (const std::exception& exception) {
                 failure = exception.what();
             }
@@ -62,8 +60,12 @@ void Shaders3D::load(core::Engine& engine) {
 }
 
 bool Shaders3D::isLoaded() const {
+    if (!features.hasAny()) {
+        return true;
+    }
+
     const std::scoped_lock lock(state->mutex);
-    return std::ranges::all_of(state->entries, [](const auto& entry) { return entry.second.finished; });
+    return state->started && std::ranges::all_of(state->entries, [](const auto& entry) { return entry.second.finished; });
 }
 
 const graphics::Shader& Shaders3D::get(std::string_view name) const {
@@ -71,6 +73,7 @@ const graphics::Shader& Shaders3D::get(std::string_view name) const {
         throw std::invalid_argument(Features3D::describeMissing(*missing));
     }
 
+    preload();
     std::unique_lock lock(state->mutex);
     const auto found = state->entries.find(name);
     if (found == state->entries.end()) {

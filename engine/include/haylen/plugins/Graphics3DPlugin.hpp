@@ -19,7 +19,7 @@ class Graphics3DPlugin final : public core::Plugin {
     void stop(core::Engine& engine) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);
 
-    // The captures of the renderer draw their next frame once the app drew, over everything else of the frame.
+    // The captures of the renderer draw their next frame once the app drew, over everything else of the frame, and a frame whose views or captures waited for the shader packages of 3D is incomplete.
     void renderOverlay(core::Engine& engine, const core::Plugin::StageContext& context);
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
@@ -30,7 +30,7 @@ class Graphics3DPlugin final : public core::Plugin {
     [[nodiscard]] const graphics3d::Shaders3D& getShaders() const;
 
   private:
-    // A view that adapts its exposure keeps moving it and a capture draws over several frames, so an app that redraws on change keeps drawing while one does.
+    // A view that adapts its exposure keeps moving it, a capture draws over several frames and a view waits for the shader packages of 3D to read, so an app that redraws on change keeps drawing while one does.
     [[nodiscard]] bool isMoving() const;
 
     std::unique_ptr<graphics3d::Shaders3D> shaders;

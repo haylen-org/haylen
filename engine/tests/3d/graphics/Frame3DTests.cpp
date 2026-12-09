@@ -55,6 +55,10 @@ namespace haylen::graphics3d {
 // Plays one frame of 3D the way an app runs it through the plugins of 3D together: a tree of nodes whose meshes the scene places in a render world, a skinned character and a quad of morph targets that animators play, boxes of a physics world that move their nodes, and lights that cast shadows, drawn through a camera.
 class Frame3DTest : public ::testing::Test {
   protected:
+    void SetUp() override {
+        ASSERT_TRUE(fixture.readShaders3D());
+    }
+
     // The scene of the app: it steps the physics world in the fixed steps and moves the nodes of the boxes to their bodies, bends the meshes of the character and the quad by what the animators played in the update, and places every mesh at its node and draws the world in the render.
     class PlayingScene final : public core::Scene {
       public:

@@ -53,6 +53,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/graphics/Renderer3DLuaTests.cpp
   3d/graphics/Renderer3DViewsLuaTests.cpp
   3d/graphics/RenderWorld3DLuaTests.cpp
+  3d/graphics/Shaders3DLuaTests.cpp
   3d/graphics/SurfaceShaders3DLuaTests.cpp
   3d/navigation/Navigation3DLuaTests.cpp
   3d/nodes/NodeTree3DTests.cpp

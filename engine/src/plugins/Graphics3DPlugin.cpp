@@ -21,10 +21,9 @@ void Graphics3DPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&Graphics3DPlugin::renderOverlay>(core::Stages::kOverlay);
 }
 
-// The shader packages of 3D that the features of the app need start reading on the I/O pool.
+// The shader packages of 3D start reading once the app uses 3D, so an app that never draws 3D reads none.
 void Graphics3DPlugin::start(core::Engine& engine) {
-    shaders = std::make_unique<graphics3d::Shaders3D>(graphics3d::Features3D::readSection(engine.getConfig().graphics3d));
-    shaders->load(engine);
+    shaders = std::make_unique<graphics3d::Shaders3D>(graphics3d::Features3D::readSection(engine.getConfig().graphics3d), engine.getPackage(), engine.getJobs());
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer = std::make_unique<graphics3d::Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);
@@ -45,8 +44,12 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer->setReducedMotion(engine.getAccessibility().getSettings().reducedMotion);
 }
 
-void Graphics3DPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContext&) {
+// A frame whose views or captures wait for the shader packages of 3D shows without them, so it is incomplete and the splash screen stays.
+void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     renderer->drawCaptures();
+    if (renderer->isReadingShaders()) {
+        engine.getFrames().markIncomplete();
+    }
 }
 
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
@@ -56,7 +59,7 @@ void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::S
 }
 
 bool Graphics3DPlugin::isMoving() const {
-    return renderer && (renderer->isSettling() || renderer->isCapturing());
+    return renderer && (renderer->isSettling() || renderer->isCapturing() || renderer->isReadingShaders());
 }
 
 const graphics3d::Shaders3D& Graphics3DPlugin::getShaders() const {

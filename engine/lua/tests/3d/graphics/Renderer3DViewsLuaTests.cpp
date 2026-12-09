@@ -26,6 +26,7 @@ class Renderer3DViewsLuaTest : public ::testing::Test {
             f = function(...) local parts = {} for _, value in ipairs({...}) do parts[#parts + 1] = string.format('%.2f', value) end return table.concat(parts, ' ') end
         )");
         // clang-format on
+        ASSERT_TRUE(fixture.readShaders3D());
     }
 
     std::string lua(const std::string& source) {

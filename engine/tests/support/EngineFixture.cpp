@@ -3,11 +3,13 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "io/OverlayPackage.hpp"
 #include "platform/SdkShaders.hpp"
 #include "support/EventLoop.hpp"
@@ -124,6 +126,12 @@ bool EngineFixture::frameUntil(const std::function<bool()>& condition, std::chro
     }
 
     return true;
+}
+
+bool EngineFixture::readShaders3D() {
+    const graphics3d::Shaders3D& shaders = runningEngine->getService<plugins::Graphics3DPlugin>().getShaders();
+    shaders.preload();
+    return frameUntil([&shaders] { return shaders.isLoaded(); });
 }
 
 bool EngineFixture::canTakeFrame() const {

@@ -158,6 +158,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             GTEST_SKIP() << "The device of \"" << DeviceFactory::getApiName(GetParam()) << "\" cannot start on this machine: " << error.what();
         }
 
+        ASSERT_TRUE(fixture->readShaders3D());
         target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);
         camera.position = {0.0F, 0.0F, 4.0F};
         camera.clearColor = math::Color::black();

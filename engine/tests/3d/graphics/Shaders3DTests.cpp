@@ -16,6 +16,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -28,7 +29,7 @@
 
 namespace haylen::graphics3d {
 
-// The shader packages of 3D that an app carries in `haylen-shaders`: read off the frame thread before the app starts, decoded a program at a time, kept by the features of 3D that `haylen.json` declares, and refused for a draw that needs a feature the app left out.
+// The shader packages of 3D that an app carries in `haylen-shaders`: read off the frame thread once the app uses 3D, decoded a program at a time, kept by the features of 3D that `haylen.json` declares, and refused for a draw that needs a feature the app left out.
 class Shaders3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static Mesh3D makeMesh(core::Engine& engine, bool colors) {
@@ -55,13 +56,25 @@ class Shaders3DTest : public ::testing::Test {
         // clang-format on
     }
 
+    // The shader packages of 3D that readers of the package opened so far.
+    [[nodiscard]] static std::size_t countPackageReads(const test::ReadRecordingPackage& recording) {
+        std::size_t count = 0;
+        for (const auto& [path, thread] : recording.getReads()) {
+            if (path.starts_with("haylen-shaders/")) {
+                ++count;
+            }
+        }
+
+        return count;
+    }
+
     [[nodiscard]] static std::string features(std::string_view list) {
         return std::string(R"({"name": "Test App", "identifier": "com.haylen.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
     }
 };
 
-// The first view of 3D never reads or parses a shader package on the frame thread: the packages read on the I/O pool when the plugin starts, which `ShaderTest` shows decode only the chunks of the programs a draw asks for.
-TEST_F(Shaders3DTest, ReadsThePackagesOffTheFrameThreadAndDecodesOnlyWhatAViewDraws) {
+// An app reads no shader package of 3D until it uses 3D, and its first view starts the reads on the I/O pool and waits for them without drawing, in frames that are incomplete, so no frame reads or parses a package. `ShaderTest` shows that a view decodes only the chunks of the programs it draws.
+TEST_F(Shaders3DTest, ReadsNoPackageBeforeTheFirstViewAndReadsThemOffTheFrameThread) {
     std::shared_ptr<test::ReadRecordingPackage> recording;
     // clang-format off
     test::EngineFixture fixture({}, nullptr, {.wrapPackage = [&recording](std::shared_ptr<io::Package> package) {
@@ -70,23 +83,26 @@ TEST_F(Shaders3DTest, ReadsThePackagesOffTheFrameThreadAndDecodesOnlyWhatAViewDr
     }});
     // clang-format on
     const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
-    ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
+    fixture.frames(3);
+    EXPECT_EQ(countPackageReads(*recording), 0U);
+    EXPECT_FALSE(shaders.isLoaded());
 
-    const std::thread::id frameThread = std::this_thread::get_id();
-    int packages = 0;
-    for (const auto& [path, thread] : recording->getReads()) {
-        if (path.starts_with("haylen-shaders/")) {
-            ++packages;
-            EXPECT_NE(thread, frameThread) << path;
-        }
-    }
-
-    EXPECT_EQ(packages, static_cast<int>(Features3D::kPackages.size()));
-
-    // The first view finds the packages read and parses none on the frame thread.
+    // While the packages read, the view draws nothing and its frames are incomplete.
+    const Renderer3D& renderer = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+    recording->holdReads("haylen-shaders/");
     drawMesh(fixture, makeMesh(fixture.engine(), false));
     fixture.frames(2);
+    EXPECT_TRUE(renderer.isReadingShaders());
+    EXPECT_FALSE(shaders.isLoaded());
+    EXPECT_EQ(renderer.getStats().views, 0U);
+    EXPECT_FALSE(fixture.engine().isFrameComplete());
+
+    recording->releaseReads();
+    ASSERT_TRUE(fixture.frameUntil([&renderer] { return renderer.getStats().views == 1; }));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_FALSE(renderer.isReadingShaders());
+    EXPECT_EQ(countPackageReads(*recording), Features3D::kPackages.size());
+    const std::thread::id frameThread = std::this_thread::get_id();
     for (const auto& [path, thread] : recording->getReads()) {
         EXPECT_FALSE(path.starts_with("haylen-shaders/") && thread == frameThread) << path;
     }
@@ -95,8 +111,8 @@ TEST_F(Shaders3DTest, ReadsThePackagesOffTheFrameThreadAndDecodesOnlyWhatAViewDr
 // A draw whose variant needs a feature of 3D that `graphics3d.features` leaves out fails at its first draw with the sentence that names the key, and never draws another variant.
 TEST_F(Shaders3DTest, RefusesADrawThatNeedsAFeatureTheAppDidNotDeclare) {
     test::EngineFixture fixture({{"haylen.json", features(R"(["shadows"])")}});
+    ASSERT_TRUE(fixture.readShaders3D());
     const Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
-    ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
     EXPECT_TRUE(shaders.getFeatures().has("shadows"));
     EXPECT_FALSE(shaders.getFeatures().has("vertexColors"));
     EXPECT_THROW(static_cast<void>(shaders.get("weighted3d")), std::invalid_argument);
@@ -124,8 +140,7 @@ TEST_F(Shaders3DTest, RefusesADeformedDrawWithoutTheFeatureOfItsDeformation) {
     for (std::size_t index = 0; index < cases.size(); ++index) {
         test::EngineFixture fixture({{"haylen.json", features(std::string("[\"") + std::string(cases[index].second) + "\"]")}});
         drawMesh(fixture, Mesh3D::create(fixture.engine().getGraphics(), *cases[index].first));
-        fixture.frames(2);
-        ASSERT_NE(fixture.engine().getError(), nullptr);
+        ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getError() != nullptr; }));
         EXPECT_EQ(std::string(fixture.engine().getError()->what()), Features3D::describeMissing(missing[index]));
     }
 }

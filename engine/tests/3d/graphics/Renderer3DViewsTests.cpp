@@ -39,6 +39,7 @@ namespace haylen::graphics3d {
 class Renderer3DViewsTest : public ::testing::Test {
   protected:
     void SetUp() override {
+        ASSERT_TRUE(fixture.readShaders3D());
         MeshData3D data;
         data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
         data.indices = {0, 1, 2};

@@ -68,6 +68,9 @@ class EngineFixture {
     void frames(int count, double seconds = 1.0 / 60.0);
     bool frameUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
 
+    // Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. Returns false when they did not read within the bound of `frameUntil`.
+    [[nodiscard]] bool readShaders3D();
+
   protected:
     // A fixture whose application, when a test gives none, is the one that the maker makes, with the files that the package holds by default.
     EngineFixture(std::map<std::string, std::string> files, std::unique_ptr<core::Application> application, Options options, ApplicationMaker maker);

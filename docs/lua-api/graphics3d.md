@@ -1634,7 +1634,7 @@ forest.materials[1]:set('impostor_frames', {8, 0, 0, 0})
 
 ## Views
 
-A view draws a render world through a camera into the frame. The [rendering guide](../3d/rendering.md) explains how a view draws, what it costs and how views and 2D canvases share the screen.
+A view draws a render world through a camera into the frame. The [rendering guide](../3d/rendering.md) explains how a view draws, what it costs and how views and 2D canvases share the screen. The shader packages of 3D start reading when a script first requires the module, and views draw nothing until they are read, in frames that keep the splash screen, as the [guide](../3d/rendering.md) says.
 
 ### graphics3d.render(world, camera, options)
 

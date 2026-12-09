@@ -36,6 +36,7 @@
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Connection.hpp"
@@ -95,6 +96,7 @@ class RenderBenchmark final {
         measureText(engine, gpu);
         measureRichText(engine, gpu);
         measureInterface(engine, gpu);
+        readShaders3D(engine);
         measureViews3D(engine, gpu);
         measureSpots3D(engine, gpu);
         measureCrowd3D(engine, gpu);
@@ -202,6 +204,15 @@ class RenderBenchmark final {
         const std::size_t drawCalls = counters.get("drawCalls");
         const std::size_t instances = counters.get("instances") + counters.get("instances3D");
         std::printf("%-44.*s %9s %9s %7zu %9zu %11.1f %9.1f %11.2f\n", static_cast<int>(name.size()), name.data(), gpu.formatFrameTime().c_str(), gpu.formatGpuTime().c_str(), drawCalls, instances, static_cast<double>(uploaded) / kFrames / 1024.0, static_cast<double>(Allocations::count) / kFrames, static_cast<double>(Allocations::total) / kFrames / 1024.0);
+    }
+
+    // The views of 3D draw once the shader packages of 3D read on the I/O pool, so the benchmark reads them before it measures a view.
+    static void readShaders3D(core::Engine& engine) {
+        const graphics3d::Shaders3D& shaders = engine.getService<haylen::plugins::Graphics3DPlugin>().getShaders();
+        shaders.preload();
+        while (!shaders.isLoaded()) {
+            engine.frame(kFrameSeconds);
+        }
     }
 
     // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.

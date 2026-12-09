@@ -223,6 +223,7 @@ class Renderer3DTest : public ::testing::Test {
     };
 
     void SetUp() override {
+        ASSERT_TRUE(fixture.readShaders3D());
         MeshData3D data;
         data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.0F, 0.5F, 0.0F}};
         data.indices = {0, 1, 2};
@@ -1138,6 +1139,7 @@ TEST(Renderer3DDeviceTest, FiltersMomentsWithPcfWhereTheDeviceFiltersNoHalfFloat
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
     std::vector<std::string> warnings;
     // clang-format off
     test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
@@ -1351,6 +1353,7 @@ TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoSto
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
     std::vector<std::string> warnings;
     // clang-format off
     test::LogListener listener([&warnings](core::Log::Level level, std::string_view line) {
@@ -1399,6 +1402,7 @@ TEST(Renderer3DDeviceTest, DrawsViewsIntoEightBitsWhereTheDeviceBlendsNoHalfFloa
     };
     // clang-format on
     test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
     std::vector<std::string> notes;
     // clang-format off
     test::LogListener listener([&notes](core::Log::Level, std::string_view line) {
@@ -1441,6 +1445,7 @@ TEST(Renderer3DDeviceTest, SkipsTheDepthPrepassOfLogarithmicDepthWhereTheDeviceL
         };
         // clang-format on
         test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        ASSERT_TRUE(fixture.readShaders3D());
         std::vector<std::string> notes;
         // clang-format off
         test::LogListener listener([&notes](core::Log::Level, std::string_view line) {
@@ -1493,6 +1498,7 @@ TEST(Renderer3DDeviceTest, WeighsTheSamplesOfViewsWhereTheDeviceReadsThem) {
         };
         // clang-format on
         test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        ASSERT_TRUE(fixture.readShaders3D());
         std::vector<std::string> notes;
         // clang-format off
         test::LogListener listener([&notes](core::Log::Level, std::string_view line) {
@@ -2172,8 +2178,8 @@ TEST_F(Renderer3DTest, MovesTheTimeOfTheWorldWithTheFramesThatDrawIt) {
 
 // A soft surface reads the depth of the opaque surfaces behind it, so its view draws a G-buffer that a view of the same surface with a hard edge skips.
 TEST_F(Renderer3DTest, DrawsAGBufferForTheDepthThatSoftSurfacesRead) {
+    ASSERT_TRUE(fixture.readShaders3D());
     const graphics3d::Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
-    ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
     Material3D::Options options{.alphaMode = Material3D::AlphaMode::Blend};
     options.shader = shaders.getSurface("particle");
     Material3D material = Material3D::create(options);

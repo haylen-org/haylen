@@ -21,8 +21,8 @@ namespace haylen::terrain3d {
 class TerrainSurface3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
+        ASSERT_TRUE(fixture.readShaders3D());
         const graphics3d::Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
-        ASSERT_TRUE(fixture.frameUntil([&shaders] { return shaders.isLoaded(); }));
         graphics3d::Material3D::Options options;
         options.shader = shaders.getSurface("terrain");
         material = graphics3d::Material3D::create(options);

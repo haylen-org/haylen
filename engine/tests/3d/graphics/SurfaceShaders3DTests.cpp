@@ -34,7 +34,7 @@ namespace haylen::graphics3d {
 class SurfaceShaders3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        ASSERT_TRUE(fixture.frameUntil([this] { return getShaders().isLoaded(); }));
+        ASSERT_TRUE(fixture.readShaders3D());
         camera.position = {0.0F, 2.0F, 10.0F};
     }
 

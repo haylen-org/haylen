@@ -118,6 +118,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
         };
         // clang-format on
         fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        ASSERT_TRUE(fixture->readShaders3D());
         useSize(kSize);
     }
 
