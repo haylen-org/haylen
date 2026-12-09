@@ -5,6 +5,7 @@ local log = require('haylen.log')
 local scene = require('haylen.scene')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
+local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
 local catalog = require('harness.catalog')
@@ -141,6 +142,7 @@ function runner.next()
     if runner.timer then
         runner.timer:cancel()
     end
+    runner.stopWatching()
     runner.index = runner.index + 1
     runner.show()
     local test = runner.queue[runner.index]
@@ -152,6 +154,8 @@ function runner.next()
     log.info(string.format('[%s] Running "%s".', test.code, test.title))
     runner.current = require(test.module)(test)
     scene.push(runner.current)
+    runner.watched = nil
+    runner.watch = timer.every(0, function() runner.watchStage(test) end, {processMode = 'always', unscaled = true})
     -- The run counts real frames whatever a test does to the time scale or the game pause.
     runner.timer = timer.after(runner.seconds, function()
         runner.timer = nil
@@ -163,6 +167,39 @@ function runner.next()
         scene.popTo(1)
         runner.next()
     end, {processMode = 'always', unscaled = true})
+end
+
+-- The play area of a test keeps its size from the first frame that lays it out while the window and its safe area keep theirs, so nothing that the test shows moves under the person, and a test whose play area changes alone fails once.
+function runner.watchStage(test)
+    local stage = runner.current and runner.current.stage
+    if not stage then
+        return
+    end
+    local visible, safe = viewport.visibleRect(), viewport.safeRect()
+    local screen = string.format('%g %g %g %g %g %g', visible.width, visible.height, safe.x, safe.y, safe.width, safe.height)
+    local watched = runner.watched
+    if not watched or watched.screen ~= screen then
+        runner.watched = {width = stage.width, height = stage.height, screen = screen}
+        return
+    end
+    if watched.width == stage.width and watched.height == stage.height then
+        return
+    end
+    local message = string.format('The play area changed from %.1f by %.1f to %.1f by %.1f units while the window and its safe area kept their size.', watched.width, watched.height, stage.width, stage.height)
+    runner.watched = {width = stage.width, height = stage.height, screen = screen}
+    local failure = runner.failures[#runner.failures]
+    if failure and failure.test == test then
+        return
+    end
+    runner.failures[#runner.failures + 1] = {test = test, message = message}
+    log.error(string.format('[%s] Failed: %s', test.code, message))
+end
+
+function runner.stopWatching()
+    if runner.watch then
+        runner.watch:cancel()
+        runner.watch = nil
+    end
 end
 
 -- Writes the last lines of the checks of the test that ends, and fails it when the log still lags behind its cards, so the log of a run ends with the numbers that the screen shows.
@@ -212,6 +249,7 @@ function runner.stop()
         runner.timer:cancel()
         runner.timer = nil
     end
+    runner.stopWatching()
     runner.disconnect()
     window.setKeepScreenOn(runner.screenKeptOn)
     navigation.reopen(nil)
