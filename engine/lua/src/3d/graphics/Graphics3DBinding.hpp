@@ -14,7 +14,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics3d {
 
-// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, captures them into images with `capture` and into panoramas with `capturePanorama`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
+// Installs `haylen.graphics3d` with its cameras, meshes, materials, render worlds, the effects of the screen, ambient occlusions, contact shadows, reflections and global illumination of the screen, the methods of antialiasing, temporal and fast approximate, and the effects of the lens, such as bloom, tells the tier of the renderer with `tier`, gives the surface shaders of the engine with `getShader`, their waves of water with `setWaves` and the boxes that keep their water out with `setWaterExclusions`, their wind with `setWind` and the quad of impostors with `newImpostorMesh`, draws worlds through cameras with `render` and through the subcameras of a group camera with `renderGroup`, captures them into images with `capture` and into panoramas with `capturePanorama`, makes the cameras of mirrors, refractors and portals with `reflect`, `refract` and `throughPortal`, and offers effects, methods of antialiasing, effects of the lens and tone mappings to the views of cameras with `addEffect`, `addAntialiasing`, `addPostEffect` and `addToneMapping`.
 class Graphics3DBinding final {
   public:
     static void install(lua_State* L);
@@ -64,6 +64,9 @@ class Graphics3DBinding final {
 
     // Writes Gerstner waves into a material of the water surface shader with `setWaves(material, waves, time)`, the waves of `math.newGerstnerWaves3D` or a list of their tables, at the time in seconds of the waves of the physics.
     static int setWaves(lua_State* L);
+
+    // Writes the boxes where a material of the water surface shader never shows its water with `setWaterExclusions(material, boxes)`, a list of up to 8 `Obb`, such as those of `field:exclusionBoxes()`.
+    static int setWaterExclusions(lua_State* L);
 
     // Writes a wind into a material of the foliage surface shader with `setWind(material, {direction, strength, frequency, gustLength, flutter, bendHeight, benders})`, whose benders are up to 4 tables `{center, radius}`.
     static int setWind(lua_State* L);

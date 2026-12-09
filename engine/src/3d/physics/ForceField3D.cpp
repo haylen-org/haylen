@@ -140,29 +140,38 @@ ForceField3D::Surface ForceField3D::getSurface(math::Vec3 point) const {
     return {.point = options.position + options.rotation.rotate(surface), .normal = options.rotation.rotate(wave.normal), .velocity = options.flow + options.rotation.rotate(velocity)};
 }
 
+math::Obb ForceField3D::placeExclusion(const Exclusion& exclusion) {
+    const math::Vec3 half = exclusion.size * 0.5F;
+    if (!exclusion.body) {
+        return {.center = exclusion.position, .rotation = exclusion.rotation, .halfExtents = half};
+    }
+
+    const Body::Transform carrier = exclusion.body->getTransform();
+    return {.center = carrier.position + carrier.rotation.rotate(exclusion.position), .rotation = carrier.rotation * exclusion.rotation, .halfExtents = half};
+}
+
 // A box of a body moves with the body and never keeps the water from that body itself.
 bool ForceField3D::isExcluded(const Body& body, math::Vec3 center) const {
     for (const Exclusion& exclusion : options.exclusions) {
-        math::Vec3 position = exclusion.position;
-        math::Quat rotation = exclusion.rotation;
-        if (exclusion.body) {
-            if (!exclusion.body->isValid() || *exclusion.body == body) {
-                continue;
-            }
-
-            const Body::Transform carrier = exclusion.body->getTransform();
-            position = carrier.position + carrier.rotation.rotate(exclusion.position);
-            rotation = carrier.rotation * exclusion.rotation;
+        if (exclusion.body && (!exclusion.body->isValid() || *exclusion.body == body)) {
+            continue;
         }
 
-        const math::Vec3 local = rotation.getInverse().rotate(center - position);
-        const math::Vec3 half = exclusion.size * 0.5F;
-        if (std::abs(local.x) <= half.x && std::abs(local.y) <= half.y && std::abs(local.z) <= half.z) {
+        if (placeExclusion(exclusion).contains(center)) {
             return true;
         }
     }
 
     return false;
+}
+
+void ForceField3D::readExclusionBoxes(std::vector<math::Obb>& boxes) const {
+    boxes.clear();
+    for (const Exclusion& exclusion : options.exclusions) {
+        if (!exclusion.body || exclusion.body->isValid()) {
+            boxes.push_back(placeExclusion(exclusion));
+        }
+    }
 }
 
 // The surface at the center and at the four ends of the footprint of the body along the axes of the box gives the plane through the mean height, tilted by the slope from end to end, and the mean velocity of the water there.

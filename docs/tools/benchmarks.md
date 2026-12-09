@@ -40,6 +40,8 @@ The `render` benchmark also measures a 3D view of the whole screen, 768 lit boxe
 
 The `render` benchmark also draws 500 characters of 64 joints that bend every frame, twice. The CPU row bends the vertices of each character on the frame thread and uploads them into a dynamic mesh of its own, while the GPU row draws 500 instances of one skinned mesh and hands each its palette, which the vertex stage bends it by, so the difference between the two rows is what skinning on the GPU saves the frame thread.
 
+The `render` benchmark also measures a sea of waves that covers the screen over a bank of sand, once with a hard edge where the water meets the sand, once with the soft edge of `softDistance`, which fades the water over its first meter of depth, and once with 8 boxes that keep the water out on top of that. On the Apple M5 Pro at 1920 by 1080 pixels with 4 samples, the median of five runs of the GPU time of the water was 3.2 ms, the soft edge added about 0.3 ms and one draw, the G-buffer that gives the water the depth of what lies under it, and the 8 boxes added about 0.4 ms more.
+
 The `render` benchmark also counts the allocations of the frame thread per frame. On a real device they include what the device and the driver of its API allocate through the allocation functions of C++. The Metal driver of Apple, for example, allocates two small blocks for every command buffer, which no device of the engine can avoid, so a scene that allocates nothing on the null device shows two allocations per frame on Metal.
 
 ## Software rasterizers

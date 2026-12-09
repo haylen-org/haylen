@@ -37,4 +37,23 @@ TEST(Water3DLuaTest, FloatsBodiesOnWavesCurrentsAndExclusions) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addForceField, world, {kind = 'buoyancy', size = {1, 1, 1}, exclusions = {{depth = 1}}}) return message:match('Unknown.*')"), "Unknown option \"depth\".");
 }
 
+// The boxes of the exclusions follow their bodies, so the water surface of a render world keeps a dry hold where the physics keeps it.
+TEST(Water3DLuaTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        hull = world:addBody({shape = physics3d.newBox({2, 1, 1}, {density = 500}), position = {4, 3, 0}})
+        sea = world:addForceField({kind = 'buoyancy', position = {0, -5, 0}, size = {60, 10, 60}, exclusions = {{position = {0, -2, 0}, size = {4, 2, 6}}, {body = hull, position = {0.5, 0.25, 0}, size = {1, 0.5, 0.8}}}})
+        boxes = sea:exclusionBoxes()
+    )");
+    // clang-format on
+
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_EQ(fixture.lua("local hold = boxes[2] return string.format('%d %.2f %.2f %.2f %.2f %s', #boxes, hold.center.x, hold.center.y, hold.halfExtents.x, boxes[1].halfExtents.z, tostring(hold:contains({4.6, 3.25, 0})))"), "2 4.50 3.25 0.50 3.00 true");
+    EXPECT_EQ(fixture.lua("hull.position = {-4, 3, 0} return string.format('%.2f', sea:exclusionBoxes()[2].center.x)"), "-3.50");
+    EXPECT_EQ(fixture.lua("hull:destroy() return #sea:exclusionBoxes()"), "1");
+}
+
 } // namespace haylen::lua::physics3d

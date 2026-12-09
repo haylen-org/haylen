@@ -647,6 +647,14 @@ local surface, normal = sea:surface(camera.position)
 local underwater = camera.position.y < surface.y
 ```
 
+### field:exclusionBoxes()
+
+Returns the boxes of the exclusions of the water where they lie now, a list of [`Obb`](math.md#obb), each moved and turned with its body, without the exclusions of destroyed bodies, such as for the water surface of the renderer, which cuts them away with [`graphics3d.setWaterExclusions`](graphics3d.md#graphics3dsetwaterexclusionsmaterial-boxes), so a dry hold shows dry.
+
+```lua
+graphics3d.setWaterExclusions(seaMaterial, sea:exclusionBoxes())
+```
+
 ### field:destroy()
 
 Stops the field at once. Destroying a destroyed field does nothing.

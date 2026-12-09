@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/math/Box.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
+#include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -112,6 +113,9 @@ class ForceField3D final {
     // The surface of the water above or below the point, with its waves at the time of the field and the velocity of its flow, flow map and waves there. Allocates nothing.
     [[nodiscard]] Surface getSurface(math::Vec3 point) const;
 
+    // Writes the box of each exclusion where it lies now in the world into the list, which it clears first, such as for a water surface that keeps the water it draws out of a dry hold. A box of a body moves with that body, and an exclusion whose body was destroyed writes no box. Allocates only while the list grows.
+    void readExclusionBoxes(std::vector<math::Obb>& boxes) const;
+
     // The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. Throws `std::invalid_argument` for a time that is not finite.
     [[nodiscard]] float getTime() const noexcept {
         return time;
@@ -133,6 +137,7 @@ class ForceField3D final {
 
     void check(const Options& value) const;
     [[nodiscard]] math::Vec3 sampleFlowMap(math::Vec3 local) const;
+    [[nodiscard]] static math::Obb placeExclusion(const Exclusion& exclusion);
     [[nodiscard]] bool isExcluded(const Body& body, math::Vec3 center) const;
     [[nodiscard]] Surface getSurfaceUnder(const Body& body, math::Vec3 center) const;
     [[nodiscard]] float fade(float distance) const;

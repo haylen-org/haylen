@@ -56,6 +56,20 @@ TEST_F(SurfaceShaders3DLuaTest, WritesWavesOfWaterAndTheWindOfFoliage) {
     EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.getShader('foliage')}) local ok, message = pcall(graphics3d.setWind, foliage, {gusts = 1}) return message").find("Unknown option \"gusts\"."), std::string::npos);
 }
 
+TEST_F(SurfaceShaders3DLuaTest, WritesTheBoxesThatKeepTheWaterOut) {
+    // clang-format off
+    EXPECT_EQ(lua(R"(
+        local water = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', softDistance = 1})
+        graphics3d.setWaterExclusions(water, {m.obb({1, 2, 3}, nil, {0.5, 1, 2}), m.obb({0, 0, 0}, nil, {1, 1, 1})})
+        local rows = water:get('water_exclusions')
+        local count = water:get('water_exclusion_count')
+        return string.format('%g %g %g', count.r, rows[1], rows[4])
+    )"), "2 2 -2");
+    // clang-format on
+    EXPECT_NE(lua("local water = graphics3d.newMaterial({shader = graphics3d.getShader('water')}) local boxes = {} for index = 1, 9 do boxes[index] = m.obb({0, 0, 0}, nil, {1, 1, 1}) end local ok, message = pcall(graphics3d.setWaterExclusions, water, boxes) return message").find("The water surface cuts away at most 8 boxes, while the list holds 9."), std::string::npos);
+    EXPECT_NE(lua("local foliage = graphics3d.newMaterial({shader = graphics3d.getShader('foliage')}) local ok, message = pcall(graphics3d.setWaterExclusions, foliage, {}) return message").find("Only a material with the water surface shader"), std::string::npos);
+}
+
 TEST_F(SurfaceShaders3DLuaTest, DrawsBatchesAndMovesTheTimeOfTheWorld) {
     // clang-format off
     EXPECT_EQ(lua(R"(
