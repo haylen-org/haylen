@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "support/AllocationTracker.hpp"
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::physics2d {
@@ -52,6 +53,30 @@ TEST_F(PhysicsFeaturesLuaTest, BuildsRopesBridgesRagdollsAndVehicles) {
     EXPECT_NE(lua("physics2d.newRagdoll(world, {stiffness = 2})").find("A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("physics2d.newVehicle(world, {topSpeed = 0})").find("A vehicle needs"), std::string::npos);
     EXPECT_NE(lua("return car.motorSpeed").find("has no member \"motorSpeed\""), std::string::npos);
+}
+
+// A scene that hands the transforms of its bodies over in every frame reads and writes them through lists that the binding reuses.
+TEST_F(PhysicsFeaturesLuaTest, ReadsAndWritesTheTransformsOfBodiesInFramesThatAllocateNothing) {
+    // clang-format off
+    fixture.runLua(R"(
+        bodies = {}
+        for index = 1, 100 do
+            bodies[index] = world:createBody({x = index * 10, y = 0})
+            bodies[index]:addBox(8, 8)
+        end
+        places = require('haylen.collections').newFloatBuffer(3 * 100)
+        require('haylen.scene').push({update = function()
+            world:readTransforms(bodies, places)
+            world:writeTransforms(bodies, places)
+        end})
+    )");
+    // clang-format on
+
+    fixture.frames(10);
+    EXPECT_EQ(lua("return places:get(10) .. ' ' .. bodies[4].x"), "40.0 40.0");
+    const test::AllocationTracker tracker;
+    fixture.frames(30);
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 TEST_F(PhysicsFeaturesLuaTest, MovesABodyToAnotherWorldWithItsData) {
