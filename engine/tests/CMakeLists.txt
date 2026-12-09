@@ -71,6 +71,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/Camera3DTests.cpp
   3d/graphics/CameraControl3DTests.cpp
   3d/graphics/Frame3DTests.cpp
+  3d/graphics/Gizmo3DTests.cpp
   3d/graphics/LightClusters3DTests.cpp
   3d/graphics/Material3DTests.cpp
   3d/graphics/Mesh3DTests.cpp
@@ -193,6 +194,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/SurfaceTurnTests.cpp
   graphics/FrameComposerTests.cpp
   graphics/GradientTests.cpp
+  graphics/GizmoTests.cpp
   graphics/ColorLutTests.cpp
   graphics/TextureImageTests.cpp
   graphics/GraphicsTests.cpp

@@ -264,6 +264,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/FlyControl3D.cpp
   src/3d/graphics/FollowControl3D.cpp
   src/3d/graphics/Fxaa3D.cpp
+  src/3d/graphics/Gizmo3D.cpp
   src/3d/graphics/Lens3D.cpp
   src/3d/graphics/Impostor3D.cpp
   src/3d/graphics/LensFlares3D.cpp
@@ -291,6 +292,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/TangentSpace3D.cpp
   src/3d/graphics/TemporalAntialiasing3D.cpp
   src/3d/graphics/TilePlace3D.cpp
+  src/3d/graphics/ViewGizmo3D.cpp
   src/3d/graphics/ViewLight3D.cpp
   src/3d/graphics/WaterWaves3D.cpp
   src/3d/graphics/Wind3D.cpp
@@ -577,6 +579,10 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Device.cpp
   src/graphics/DeviceState.cpp
   src/graphics/FrameComposer.cpp
+  src/graphics/Gizmo.cpp
+  src/graphics/GizmoDrag.cpp
+  src/graphics/GizmoPointHandle.cpp
+  src/graphics/GizmoView.cpp
   src/graphics/GpuObject.cpp
   src/graphics/Gradient.cpp
   src/graphics/ImageFilters.cpp
@@ -601,6 +607,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/VectorImage.cpp
   src/graphics/VectorImageResource.cpp
   src/graphics/Video.cpp
+  src/graphics/TransformHandle.cpp
   src/graphics/Viewport.cpp
   src/input/ActionMap.cpp
   src/input/ActionMaps.cpp

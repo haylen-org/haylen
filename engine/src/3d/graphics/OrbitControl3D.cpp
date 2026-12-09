@@ -44,6 +44,20 @@ void OrbitControl3D::setDistance(float value) {
     goalDistance = std::clamp(value, options.minDistance, options.maxDistance);
 }
 
+void OrbitControl3D::lookFrom(math::Vec3 side) {
+    if (!side.isFinite() || side.getLength() <= 0.0F) {
+        throw std::invalid_argument("The direction that an orbit control looks from must be finite with a length above 0.");
+    }
+
+    const math::Vec3 forward = side.getNormalized() * -1.0F;
+    const bool vertical = forward.x * forward.x + forward.z * forward.z < 1.0e-6F;
+    const float yaw = vertical ? goalAngles.x : std::atan2(-forward.x, -forward.z);
+    const float pitch = std::asin(std::clamp(forward.y, -1.0F, 1.0F));
+    goalAngles = {yaw, isFree() ? pitch : std::clamp(pitch, options.minPitch, options.maxPitch)};
+    goalTurn = getTurn(goalAngles.x, goalAngles.y);
+    spin = {};
+}
+
 void OrbitControl3D::attach(const Camera3D& camera) {
     const math::Vec3 offset = camera.position - goalTarget;
     goalDistance = distance = std::clamp(offset.getLength(), options.minDistance, options.maxDistance);
