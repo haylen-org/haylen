@@ -26,6 +26,7 @@
 #include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -239,6 +240,7 @@ class UiPlugin final : public core::Plugin {
     void drawPresented(const Mounted& entry, ui::Presentation& presentation, const ui::Navigation::Look& look, bool inert);
     void drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, bool inert, float opacity);
     void drawAnchored(const Mounted& entry, bool inert);
+    void drawLeader(const ui::GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity);
     [[nodiscard]] static float getLookOpacity(const ui::Navigation::Look& look) noexcept;
 
     // Whether a GUI laid out in an earlier frame with every picture it shows, which the navigation waits for before a screen moves in.
@@ -266,6 +268,9 @@ class UiPlugin final : public core::Plugin {
     void drawCurrent(core::Engine& engine, const core::SceneView& view);
     // The size of the text of the insets that the safe area overlay shows.
     static constexpr float kSafeAreaLabelSize = 24.0F;
+
+    // The radius of the dot at the end of a leader of an anchored GUI, as a share of the width of its line.
+    static constexpr float kLeaderDotScale = 1.75F;
 
     void drawSafeArea();
     static void drawSafeAreaLabel(ImDrawList& list, const math::Rect& display, const math::Rect& safe, ImU32 color);
