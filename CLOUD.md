@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | gates9 | US$99.81 (US$39.48 billed, plus estimates) | US$210 | 🟢 |
+| 🟢 | 🔶 AWS EC2 | gates9 | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None, haylen-mac-1 ran from 2026-11-30 23:36 until its deletion on 2026-12-04 | About €32 (estimate) | Inside the cloud Mac share of AWS EC2 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-09, at the launch of gates9
+Last updated: 2026-12-09, at the check of the billing data
 
 ## 🏃 Running Now
 
@@ -60,17 +60,17 @@ Last updated: 2026-12-09, at the launch of gates9
 
 ## 💰 Budget
 
-Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 23.
+Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 22.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$99.81 | Billing data of 2026-12-01 (US$39.48), plus the batches since | US$110.19 | US$4.79 | Follows the batches |
+| 🟡 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$172.91 | Cost Explorer of 2026-12-09: EC2 compute US$144.18, volumes US$6.13, tax US$21.02, the rest US$1.58, with today partly posted and gates9 still running | US$37.09 | US$1.69 | About US$190 once today posts, any new machine needs a go |
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
 | 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$13 (estimate) | Hourly price × hours | | | About US$40 with the days the owner allowed |
-| 🟢 | **Total** | US$220 | US$100.01 | | US$119.99 | US$5.22 | Follows the batches |
+| 🟡 | **Total** | US$220 | US$173.11 | | US$46.89 | US$2.13 | About US$190 once today posts |
 
 ## 🗓️ Planned
 
