@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <map>
 #include <memory>
@@ -13,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/EmbeddedFiles.hpp"
 #include "gpu/NullDevice.hpp"
 #include "graphics/ShaderPackage.hpp"
 #include "graphics/ShaderPackageWriter.hpp"
@@ -95,6 +99,47 @@ class ShaderTest : public ::testing::Test {
 
     [[nodiscard]] static graphics::ShaderPackage::Layout& layout(Contents& contents) {
         return contents.layouts.front();
+    }
+
+    // What OpenGL ES 3.0 and WebGL2 guarantee every device: uniform blocks per stage and their size in bytes, texture units per stage and in all, and vertex attributes.
+    static constexpr std::size_t kGuaranteedBlocks = 12;
+    static constexpr std::uint32_t kGuaranteedBlockSize = 16384;
+    static constexpr std::size_t kGuaranteedStageTextures = 16;
+    static constexpr std::size_t kGuaranteedTextures = 32;
+    static constexpr std::size_t kGuaranteedAttributes = 16;
+    static constexpr std::array<std::string_view, 2> kStageNames{"vertex", "fragment"};
+
+    // The first guarantee of OpenGL ES 3.0 and WebGL2 that a reflection passes, or an empty text when it fits them all.
+    [[nodiscard]] static std::string findPassedGuarantee(const graphics::ShaderPackage::Layout& reflection) {
+        std::array<std::size_t, 2> blocks{};
+        std::array<std::size_t, 2> textures{};
+        for (const graphics::ShaderPackage::Block& block : reflection.blocks) {
+            ++blocks.at(block.stage);
+            if (block.size > kGuaranteedBlockSize) {
+                return std::format("its uniform block \"{}\" holds {} bytes, past {}", block.name, block.size, kGuaranteedBlockSize);
+            }
+        }
+
+        for (const graphics::ShaderPackage::Pair& pair : reflection.pairs) {
+            ++textures.at(pair.stage);
+        }
+
+        for (std::size_t stage = 0; stage < blocks.size(); ++stage) {
+            if (blocks[stage] > kGuaranteedBlocks) {
+                return std::format("its {} stage reads {} uniform blocks, past {}", kStageNames[stage], blocks[stage], kGuaranteedBlocks);
+            }
+            if (textures[stage] > kGuaranteedStageTextures) {
+                return std::format("its {} stage reads {} textures, past {}", kStageNames[stage], textures[stage], kGuaranteedStageTextures);
+            }
+        }
+
+        if (textures[0] + textures[1] > kGuaranteedTextures) {
+            return std::format("its stages read {} textures, past {}", textures[0] + textures[1], kGuaranteedTextures);
+        }
+        if (reflection.attributes.size() > kGuaranteedAttributes) {
+            return std::format("it takes {} vertex attributes, past {}", reflection.attributes.size(), kGuaranteedAttributes);
+        }
+        return {};
     }
 };
 
@@ -232,6 +277,34 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].count = 0; }), Problem::UniformLayout);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].offset = 4294967295; }), Problem::UniformLayout);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 4294967280; }), std::nullopt);
+}
+
+// Every program of the engine, of 2D and of 3D, fits what OpenGL ES 3.0 and WebGL2 guarantee every device, so each links on the smallest device of those APIs. The shader language keeps every uniform in a block, so the blocks and the textures of the reflection hold what a program reads.
+TEST_F(ShaderTest, EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee) {
+    std::vector<std::vector<std::uint8_t>> packages;
+    for (const std::span<const std::uint8_t> embedded : {core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader()}) {
+        packages.emplace_back(embedded.begin(), embedded.end());
+    }
+
+    const std::filesystem::path folder = test::TestPaths::getShaders() / "haylen-shaders";
+    ASSERT_TRUE(std::filesystem::is_directory(folder)) << folder;
+    for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(folder)) {
+        if (entry.path().extension() == ".shader") {
+            packages.push_back(test::TestFiles::read(entry.path()));
+        }
+    }
+
+    std::size_t programs = 0;
+    for (std::vector<std::uint8_t>& bytes : packages) {
+        const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(std::move(bytes));
+        for (const graphics::ShaderPackage::Program& program : package->getPrograms()) {
+            const std::string passed = findPassedGuarantee(package->getLayouts().at(program.layout));
+            EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than OpenGL ES 3.0 and WebGL2 guarantee: " << passed << ".";
+            ++programs;
+        }
+    }
+
+    EXPECT_GT(programs, 1000U);
 }
 
 // A package reads its index alone, and the code of a program decodes on the queue of preparations, only the chunks of the programs that a draw asks for, while the programs share one reflection and one interface for each target.
