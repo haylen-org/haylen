@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (392 tasks) | DOING (33 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (87 tasks) | DONE (115 tasks, 30 days) |
+| TODO (393 tasks) | DOING (33 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (87 tasks) | DONE (115 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-104 · Rótulos e marcadores presos ao mundo](#kb-104)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
@@ -135,6 +135,7 @@
 | **[KB-630 · Refazer os testes de audio-3d e hybrid no palco 3D e no estilo de arte](#kb-630)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | — |
 | **[KB-631 · Vidro do G3D-021 sem refração e com sombra totalmente escura, e lupa deslocada do G3D-019](#kb-631)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | — |
 | **[KB-632 · Pacotes de shaders 3D cresceram de 6,4 MB para 17,5 MB e o content tool recomprime cada build](#kb-632)**<br>🟠 high · `improvement` · 6/10 | — | — | — | — | — |
+| **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | — |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -17676,6 +17677,29 @@ O banco do KB-617 mostra que um quadro 3D em que tudo se move aloca na thread do
 
 - None
 
+### KB-636
+
+- **Title:** A tela de erro desenhou com uma textura de tipo inválido no Windows Debug
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** KB-607
+
+#### Description
+
+Num gate de Windows Debug da linha do port (`60ae60a4b`), uma asserção disse que a tela de erro desenhou com a textura branca do renderer com um tipo fora da faixa, o que aponta uma escrita perdida na memória. O defeito não se repetiu: 16 execuções com page heap completo dentro do cdb, 60 execuções em ondas de 6 processos e duas rodadas da suíte inteira com 6 jobs passaram no notebook, e Linux com ASan e TSan e o Mac com as opções de malloc que acham escritas perdidas também passaram. Todos os membros da textura têm valor inicial, e nada do port escreve nela fora do `graphics::Device`. A causa ainda não tem prova, então nada é corrigido por palpite: os próximos gates de Windows rodam com o observador que despeja as pilhas de um teste preso, e a primeira repetição dá o caminho que escreve. As notas estão em `designs/port-defects.md`.
+
+#### Acceptance criteria
+
+- [ ] A escrita que estraga a textura está provada com a pilha de quem escreve.
+- [ ] A correção vem com um teste que falha sem ela.
+- [ ] Os gates de Windows Debug da linha passam sem a asserção.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17698,7 +17722,7 @@ O banco do KB-617 mostra que um quadro 3D em que tudo se move aloca na thread do
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-636. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-637. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
