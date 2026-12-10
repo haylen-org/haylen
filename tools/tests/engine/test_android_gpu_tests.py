@@ -1,3 +1,4 @@
+import functools
 import shlex
 import subprocess
 import tarfile
@@ -12,7 +13,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class AndroidGpuTestsTest:
-    """The GPU tests of Android build alone for the ABI of the device as the library of a test app, which starts with the variables of the tests and leaves results that the run copies back only when it wrote them."""
+    """The GPU tests of Android build alone for the ABI of the device as the library of a test app, which replaces the copy that an earlier run left on the device, starts with the variables of the tests and leaves results that the run copies back only when it wrote them."""
 
     @staticmethod
     def sdk(tmp_path: Path) -> Path:
@@ -40,6 +41,25 @@ class AndroidGpuTestsTest:
         assert command[10:12] == ["--esa", "environment"]
         assert shlex.split(command[12]) == ["GTEST_FILTER=GpuBlendTest.*:Gpu*Test.Draws*,GTEST_PROBE=a\\,b,HAYLEN_TEST_GRAPHICS_API=vulkan"]
         assert "--esa" not in tests.launch_command("SERIAL", None, {"HOME": "/home/me"})
+
+    @staticmethod
+    def packages(listed: str, command: list[str]) -> str:
+        """Answers `pm list packages` with the packages of `listed`, which holds every package whose name contains the text that the command asks for."""
+        return listed if command[-4:-1] == ["pm", "list", "packages"] else ""
+
+    def test_the_test_app_that_an_earlier_run_left_is_uninstalled_before_the_install(self, tmp_path):
+        apk = tmp_path / "haylen-gpu-tests.apk"
+        listed = f"package:{AndroidGpuTests.APP}.helper\npackage:{AndroidGpuTests.APP}\n"
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, functools.partial(AndroidGpuTestsTest.packages, listed))
+        AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
+        assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], ["uninstall", AndroidGpuTests.APP], ["install", str(apk)]]
+
+    def test_a_device_without_the_test_app_only_installs_it(self, tmp_path):
+        apk = tmp_path / "haylen-gpu-tests.apk"
+        listed = f"package:{AndroidGpuTests.APP}.helper\n"
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, functools.partial(AndroidGpuTestsTest.packages, listed))
+        AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
+        assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], ["install", str(apk)]]
 
     @staticmethod
     def device_without_results(command: list, **_: object) -> subprocess.CompletedProcess:

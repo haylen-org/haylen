@@ -59,7 +59,7 @@ class AndroidGpuTests:
         Folders.remove(output)
         with device as serial:
             self.context.terminal.step(f'Installing the GPU test app on "{serial}"')
-            self.context.process.run(self.bridge.command(serial, "install", "-r", apk))
+            self.bridge.install_test_app(serial, AndroidGpuTests.APP, apk)
             self.print_renderer(serial)
             try:
                 where = f'on "{api}" on "{serial}"' if api else f'on every device of the build on "{serial}"'

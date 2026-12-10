@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.android_ndk import AndroidNdk
@@ -33,6 +35,17 @@ class AndroidDebugBridge:
             names = ", ".join(f'"{name}"' for name in devices)
             raise UnsupportedTargetError(f'Name the Android device with "--device", because {len(devices)} are connected: {names}. {UnsupportedTargetError.DEVICES_HINT}')
         return devices[0]
+
+    def holds(self, serial: str, package: str) -> bool:
+        """Whether an app of the package is installed on the device, which `pm` lists among the packages whose names contain the text it takes."""
+        listed = self.context.process.capture(self.command(serial, "shell", "pm", "list", "packages", package)).splitlines()
+        return f"package:{package}" in (line.strip() for line in listed)
+
+    def install_test_app(self, serial: str, package: str, apk: Path) -> None:
+        """Installs a test app of the tooling after it uninstalls the copy that an earlier run left on the device, which a run that ended before its own uninstall leaves behind and another build tree may have signed with another key. Only the test apps of the tooling go through here, never the app of a developer, whose data an uninstall would take."""
+        if self.holds(serial, package):
+            self.context.process.run(self.command(serial, "uninstall", package))
+        self.context.process.run(self.command(serial, "install", apk))
 
     def property(self, serial: str, name: str) -> str:
         return self.context.process.capture(self.command(serial, "shell", "getprop", name)).strip()

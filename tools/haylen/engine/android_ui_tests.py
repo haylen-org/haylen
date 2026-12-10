@@ -100,8 +100,8 @@ class AndroidUiTests:
         with device as serial:
             name = self.bridge.name(serial)
             self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
-            for apk in (app, runner):
-                self.context.process.run(self.bridge.command(serial, "install", "-r", apk))
+            self.context.process.run(self.bridge.command(serial, "install", "-r", app))
+            self.bridge.install_test_app(serial, AndroidUiTests.RUNNER, runner)
             self.context.terminal.step(f'Running the UI tests on "{name}"')
             kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
             for setting, value in AndroidUiTests.SETTINGS.items():
