@@ -111,6 +111,7 @@ The struct `EngineFixture::Options` has four options:
 | `restart()` | Replaces the engine with a new one that runs the package with the application of the fixture on the same host, as the runtime restarts an app. What the host keeps, such as the covers of the app, outlives it. |
 | `frames(count, seconds)` | Runs `count` frames of `seconds` each, one sixtieth of a second by default. |
 | `frameUntil(condition, timeout)` | Runs frames until `condition` returns `true` or the timeout passes, ten seconds by default. It sleeps one millisecond between frames, so worker threads can finish. It returns whether the condition was met. |
+| `readShaders3D()` | Starts reading the shader packages of 3D, as the first view of an app does, and runs frames until they are read, so the views of the next frame draw. It returns whether they were read within the bound of `frameUntil`. |
 
 The class `haylen::test::LuaFixture` of `engine/lua/tests/support/` is the engine fixture of the tests that run Lua. It adds an empty `source/main.lua` unless the map has one, runs a `lua::Application` unless the test gives another application, at the start and at every restart, and adds these members:
 
