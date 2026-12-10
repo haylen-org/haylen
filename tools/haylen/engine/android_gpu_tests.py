@@ -29,6 +29,8 @@ class AndroidGpuTests:
 
     APP = "com.haylen.gputests"
     LOG_TAG = "haylen-gpu-tests"
+    # The tag that the engine logs under, `core::Log::kPlatformName`, whose workarounds and warnings the run shows next to what the tests print.
+    ENGINE_LOG_TAG = "haylen"
     MANIFEST = Repository.ENGINE / "tests" / "gpu" / "android" / "AndroidManifest.xml"
     REFERENCES = Repository.ENGINE / "tests" / "data" / "gpu"
     LIBRARY = "libhaylen-gpu-tests.so"
@@ -127,7 +129,7 @@ class AndroidGpuTests:
         process = self.process_id(serial)
         if not process:
             return
-        log = [str(part) for part in self.bridge.command(serial, "logcat", "-v", "raw", f"--pid={process}", "-s", f"{AndroidGpuTests.LOG_TAG}:I")]
+        log = [str(part) for part in self.log_command(serial, process)]
         printed: list[str] = []
         with subprocess.Popen(log, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace") as reader:
             follower = threading.Thread(target=self.forward, args=(reader.stdout, printed), daemon=True)
@@ -140,6 +142,10 @@ class AndroidGpuTests:
         lines = [line for line in dumped if not line.startswith(AndroidGpuTests.LOG_BEGINNING)]
         for line in lines[len(printed) :]:
             self.context.terminal.verbatim(line)
+
+    def log_command(self, serial: str, process: str) -> list[object]:
+        """The command that reads the log of the process of the test app: what the tests print and what the engine logs."""
+        return self.bridge.command(serial, "logcat", "-v", "raw", f"--pid={process}", "-s", f"{AndroidGpuTests.LOG_TAG}:I", f"{AndroidGpuTests.ENGINE_LOG_TAG}:I")
 
     def forward(self, lines: TextIO, printed: list[str]) -> None:
         for line in lines:

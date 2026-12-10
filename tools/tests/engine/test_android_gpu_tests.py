@@ -3,6 +3,7 @@ import shlex
 import subprocess
 import tarfile
 from pathlib import Path
+from typing import BinaryIO
 
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_test_device import AndroidTestDevice
@@ -13,7 +14,36 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class AndroidGpuTestsTest:
-    """The GPU tests of Android build alone for the ABI of the device as the library of a test app, which replaces the copy that an earlier run left on the device, starts with the variables of the tests and leaves results that the run copies back only when it wrote them."""
+    """The GPU tests of Android build alone for the ABI of the device as the library of a test app, which replaces the copy that an earlier run left on the device, starts with the variables of the tests and leaves results that the run copies back only when it wrote them, and an emulator that ends while the run uses it leaves its output and its crash dumps where the run names them."""
+
+    class DyingEmulator:
+        """An emulator process that writes the line that names the folder of its crash dumps into its output, as the emulator does as it starts, and that ends when a test says so, or the stream of the log of the device, which writes a line of the device."""
+
+        crashes = Path()
+        started = False
+        answering = True
+        DEVICE_LINE = "12-10 08:00:00.000  512  512 W Watchdog: the last line of the device"
+
+        def __init__(self, command: list[str], stdout: BinaryIO, stderr: int) -> None:
+            self.command = command
+            self.ended: int | None = None
+            if "logcat" in command:
+                stdout.write(f"{AndroidGpuTestsTest.DyingEmulator.DEVICE_LINE}\n".encode())
+                return
+            AndroidGpuTestsTest.DyingEmulator.started = True
+            stdout.write(f"INFO | Storing crashdata in: {AndroidGpuTestsTest.DyingEmulator.crashes}, detection is enabled for process: 1\n".encode())
+
+        def terminate(self) -> None:
+            self.ended = 0
+
+        def poll(self) -> int | None:
+            return self.ended
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+        def kill(self) -> None:
+            self.ended = -9
 
     @staticmethod
     def sdk(tmp_path: Path) -> Path:
@@ -61,6 +91,11 @@ class AndroidGpuTestsTest:
         AndroidGpuTests(recorded.context).bridge.install_test_app("SERIAL", AndroidGpuTests.APP, apk)
         assert [command[3:] for command in recorded.commands] == [["shell", "pm", "list", "packages", AndroidGpuTests.APP], ["install", str(apk)]]
 
+    def test_the_run_reads_what_the_tests_print_and_what_the_engine_logs(self, tmp_path):
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
+        command = [str(part) for part in AndroidGpuTests(recorded.context).log_command("SERIAL", "42")]
+        assert command[3:] == ["logcat", "-v", "raw", "--pid=42", "-s", "haylen-gpu-tests:I", "haylen:I"]
+
     @staticmethod
     def device_without_results(command: list, **_: object) -> subprocess.CompletedProcess:
         """Answers adb for a device that holds no results: the command `exec-out` of adb ends with status 0 even when the command on the device fails, and hands its error text as the output."""
@@ -74,6 +109,61 @@ class AndroidGpuTestsTest:
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
         AndroidGpuTests(recorded.context).copy_results("SERIAL", tmp_path / "gpu-test-output")
         assert opened == []
+
+    @staticmethod
+    def booted_emulator(command: list[str]) -> str:
+        """Answers adb and the emulator for an emulator of the virtual device "Phone" that booted."""
+        if command[-1] == "-list-avds":
+            return "Phone"
+        if command[-1] == "devices":
+            listed = AndroidGpuTestsTest.DyingEmulator.started and AndroidGpuTestsTest.DyingEmulator.answering
+            return "List of devices attached\nemulator-5554\tdevice\n" if listed else "List of devices attached\n"
+        return "1" if command[-1] == "sys.boot_completed" else ""
+
+    def test_an_emulator_that_ends_during_the_run_names_its_log_and_keeps_its_crash_dumps(self, tmp_path, monkeypatch):
+        crashes = tmp_path / "emu-crash.db"
+        (crashes / "completed").mkdir(parents=True)
+        monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "crashes", crashes)
+        monkeypatch.setattr(AndroidTestDevice, "LOG", tmp_path / "logs" / "android-emulator.log")
+        monkeypatch.setattr(AndroidTestDevice, "CRASHES", tmp_path / "logs" / "android-emulator-crashes")
+        monkeypatch.setattr(AndroidTestDevice, "DEVICE_LOG", tmp_path / "logs" / "android-device.log")
+        monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "started", False)
+        monkeypatch.setattr(subprocess, "Popen", AndroidGpuTestsTest.DyingEmulator)
+        monkeypatch.setattr(subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 0))
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, AndroidGpuTestsTest.booted_emulator)
+        device = AndroidTestDevice(recorded.context, AndroidSdk(recorded.context.environment), None)
+
+        with device as serial:
+            assert serial == "emulator-5554"
+            (crashes / "completed" / "hang.dmp").write_bytes(b"dump")
+            device.emulator.ended = 1
+
+        output = recorded.output.getvalue()
+        assert 'The emulator of "Phone" ended while the run used it, so the device went offline.' in output
+        assert "android-emulator-crashes" in output
+        assert (tmp_path / "logs" / "android-emulator-crashes" / "hang.dmp").read_bytes() == b"dump"
+        assert "Storing crashdata in:" in (tmp_path / "logs" / "android-emulator.log").read_text(encoding="utf-8")
+
+    def test_an_emulator_that_stops_answering_during_the_run_names_its_log(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "crashes", tmp_path / "emu-crash.db")
+        monkeypatch.setattr(AndroidTestDevice, "LOG", tmp_path / "logs" / "android-emulator.log")
+        monkeypatch.setattr(AndroidTestDevice, "CRASHES", tmp_path / "logs" / "android-emulator-crashes")
+        monkeypatch.setattr(AndroidTestDevice, "DEVICE_LOG", tmp_path / "logs" / "android-device.log")
+        monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "started", False)
+        monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "answering", True)
+        monkeypatch.setattr(subprocess, "Popen", AndroidGpuTestsTest.DyingEmulator)
+        monkeypatch.setattr(subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 0))
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, AndroidGpuTestsTest.booted_emulator)
+
+        with AndroidTestDevice(recorded.context, AndroidSdk(recorded.context.environment), None):
+            AndroidGpuTestsTest.DyingEmulator.answering = False
+
+        output = recorded.output.getvalue()
+        assert 'The emulator of "Phone" stopped answering while the run used it, so the device went offline.' in output
+        assert "android-emulator.log" in output
+        assert "it wrote no crash dump" in output
+        assert "android-device.log" in output
+        assert AndroidGpuTestsTest.DyingEmulator.DEVICE_LINE in (tmp_path / "logs" / "android-device.log").read_text(encoding="utf-8")
 
     def test_the_app_compiles_against_the_newest_platform_of_the_sdk(self, tmp_path):
         sdk = AndroidGpuTestsTest.sdk(tmp_path)
