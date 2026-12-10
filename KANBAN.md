@@ -11869,6 +11869,7 @@ Em 2026-12-03, os testes `Renderer3DTest.DrawsAFrameThatRepeatsWithoutAllocating
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** A causa ainda não tem prova. No CI, depois do giro de 180 graus, o sistema dá o teclado como mostrado, mas ele não aparece na tela, e no emulador local o defeito apareceu uma vez em cerca de 100 giros, com a camada do teclado em alfa zero e o app sem responder ao controle mais novo do teclado. Os testes de interface do Android agora salvam as camadas, o estado do app e o do teclado quando falham, então a próxima falha no CI traz a causa. As notas estão em `designs/KB-425.md`.
 
 #### Description
 
