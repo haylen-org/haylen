@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟡 | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | facing2, a c8i.8xlarge spot with the Android GPU tests of the facing fix | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-09, at the start of haylen-batch-mac2
+Last updated: 2026-12-10, at the start of facing2
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-09, at the start of haylen-batch-mac2
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | facing2 | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1d | 2026-12-10 11:20 UTC | Shutdown timer at 3 hours | The Android GPU tests on the emulator of CI with the facing fix of the OpenGL flip path and without it | About US$0.60 | Running |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-10 11:04 | facing | 🔶 AWS EC2 | 🤖 Android | c8i.8xlarge spot | 8 min | US$0.10 (estimate) | ❌ the launch stopped when SSH refused the machine after too many keys of the agent, fixed by offering only the key of the session, then the machine was deleted and launched again as facing2 | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-09 18:20 | gates9 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge on demand | 287 min | US$7.20 (estimate) | ✅ the renderer port with clang and both sanitizers, ✅ the contact shadows on Vulkan, OpenGL, WebGPU, WebGL2 and GCC, ✅ the dimension menu with the test project, ✅ every GUI block alone and the GUI head with every step, ❌ GCC on the netfix commit alone, a shadowed name fixed in the line, ✅ the picking line with every commit alone, the test project, GPU devices, browsers, GCC and both sanitizers, ✅ the 3D joints and vehicles line with every commit alone, GCC and the new golden hash on Linux and the web, ✅ the gizmo line with every commit alone, GPU devices, browsers, GCC and both sanitizers, ✅ the node tests with the test project, ❌ the stage line on a missing designated initializer that only Linux clang raises, fixed in the line, and the first round of the GUI and picking sanitizers on a full disk, which passed when run again | Not reported | ✅ terminated at 23:03, no instance, volume, group or key left |
 | 🟢 | 2026-12-09 03:07 | renderer3d-gate | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.4xlarge on demand | 421 min | US$5.96 (estimate) | ✅ the six commits of the second 3D renderer block gated, ✅ the four commits of the port block each alone with clang and GCC, ✅ the head on Vulkan, OpenGL, WebGPU and WebGL2, the headless shards, the address sanitizer (4292) and the thread sanitizer (4293, one timeout under the load of the capture lanes passed alone), ✅ 644 capture pairs on four APIs, ✅ the contact shadows commit built with its engine tests and the shadow GPU tests on Vulkan and OpenGL, its full gate left for the next machine | Not reported | ✅ terminated at 10:08, no instance, volume, group or key left |
 | 🟢 | 2026-12-09 07:17 | gui7 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge on demand | 164 min | US$4.65 (estimate) | ✅ GUI blocks 7, 8 and 9 alone with clang and warnings as errors, ✅ the head with clang, GCC, WebGPU, WebGL2, the address sanitizer, format and pytest, ✅ the thread sanitizer once a fixture keeps its refused port bound (its own commit), ✅ the headless test project in three shards at block 9 and at the head, ✅ the captures of two base runs and of every block | Not reported | ✅ terminated at 10:00, no instance, volume, group or key left |
