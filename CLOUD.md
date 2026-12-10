@@ -19,7 +19,7 @@ Last updated: 2026-12-10, at the start of hang
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | hang | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1d | 2026-12-10 19:45 UTC | Shutdown timer at 2 hours | The Android GPU tests on the emulator of CI with the final head of the 3D port line and the four probes of the hang of the shadow filter test | About US$0.60 | Running |
+| 🟢 | hang | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1c | 2026-12-10 19:45 UTC | Shutdown timer at 2 hours | The Android GPU tests on the emulator of CI with the final head of the 3D port line and the four probes of the hang of the shadow filter test | About US$0.60 | Running |
 
 ### 🟣 Scaleway
 
