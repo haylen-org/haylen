@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (393 tasks) | DOING (33 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (87 tasks) | DONE (115 tasks, 30 days) |
+| TODO (394 tasks) | DOING (33 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (87 tasks) | DONE (115 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-104 · Rótulos e marcadores presos ao mundo](#kb-104)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-602 · Vídeos do Runner no iPhone e na Apple TV e as notas para a revisão da Apple do build 6](#kb-602)**<br>🟠 high · `task` · 3/10 |
@@ -386,6 +386,7 @@
 | **[KB-633 · Camadas de animação no Animator3D e no ClipPlayer3D](#kb-633)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-634 · Corpos articulados 3D em coordenadas reduzidas para correntes e ragdolls que não esticam](#kb-634)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-635 · Alocações por quadro ao enviar fluxos 3D grandes que mudaram](#kb-635)**<br>🟡 medium · `improvement` · 4/10 | — | — | — | — | — |
+| **[KB-637 · Os testes de interface leem onde está o foco das GUIs da engine](#kb-637)**<br>🟡 medium · `improvement` · 5/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -17700,6 +17701,29 @@ Num gate de Windows Debug da linha do port (`60ae60a4b`), uma asserção disse q
 
 - None
 
+### KB-637
+
+- **Title:** Os testes de interface leem onde está o foco das GUIs da engine
+- **Status:** todo
+- **Type:** improvement
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent:** KB-618
+
+#### Description
+
+No XCUITest, `hasFocus` só lê o foco do UIKit, e uma GUI da engine guarda o foco dela, então um teste do Apple TV não sabe qual controle tem o foco. O teste do campo de busca do menu (`RemoteTextInputTests`) precisa por isso apertar um número fixo de vezes para cima, em vez de andar até a busca ter o foco. O certo é a árvore de acessibilidade da engine dizer qual elemento tem o foco da GUI, como os controles nativos fazem, em todas as plataformas que leem essa árvore (Apple, Android, Windows), para os testes de interface e os leitores de tela verem o mesmo foco. Depois os testes que andam pelo foco esperam o controle certo ter o foco, com uma frase clara quando ele não chega.
+
+#### Acceptance criteria
+
+- [ ] Um teste de interface de cada plataforma lê qual elemento tem o foco da GUI.
+- [ ] O teste da busca do Apple TV anda até a busca ter o foco, sem número fixo de toques.
+- [ ] Os docs de acessibilidade e de testes descrevem como ler o foco.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17722,7 +17746,7 @@ Num gate de Windows Debug da linha do port (`60ae60a4b`), uma asserção disse q
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-637. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-638. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
