@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | probes, a c8i.8xlarge spot with the Android GPU tests of the shadow probes | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the end of facing4
+Last updated: 2026-12-10, at the start of probes
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-10, at the end of facing4
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | probes | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1d | 2026-12-10 13:05 UTC | Shutdown timer at 2 hours | The Android GPU tests on the emulator of CI with the two probes of the black shadows of 3D and the head they change | About US$0.60 | Running |
 
 ### 🟣 Scaleway
 
