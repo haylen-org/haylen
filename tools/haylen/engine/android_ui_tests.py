@@ -34,6 +34,8 @@ class AndroidUiTests:
     INSTRUMENTATION = f"{RUNNER}/androidx.test.runner.AndroidJUnitRunner"
     # The folder of the screenshots in the files of the runner on the device.
     DEVICE_OUTPUT = "ui-tests"
+    # The files that the tests save in that folder: the screenshots and the reports of the state of the keyboard that a failed test keeps.
+    RESULT_SUFFIXES = (".png", ".txt")
     # The file of the log of the device after a failed run, next to the screenshots of the run.
     DEVICE_LOG = "logcat.txt"
     # The line of the output of "am instrument -r" that starts the status of a test, which the bound of the start of the run waits for.
@@ -115,7 +117,7 @@ class AndroidUiTests:
                     self.restore_setting(serial, setting, value)
                 if acceleration is not None:
                     self.context.process.run(self.bridge.command(serial, "emu", "sensor", "set", "acceleration", acceleration))
-                self.copy_screenshots(serial, output)
+                self.copy_results(serial, output)
                 for package in (identifier, AndroidUiTests.RUNNER):
                     subprocess.run([str(part) for part in self.bridge.command(serial, "uninstall", package)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         if any(output.iterdir()):
@@ -177,8 +179,8 @@ class AndroidUiTests:
             subprocess.run([str(part) for part in self.bridge.command(serial, "logcat", "-d", "-v", "threadtime")], stdout=log, stderr=subprocess.STDOUT, check=False)
         self.context.terminal.info(f"The log of the device during the UI tests is in `{Repository.shown(path)}`.")
 
-    def copy_screenshots(self, serial: str, output: Path) -> None:
-        """Copies the screenshots that the tests saved in the files of the runner, which a debuggable app lets adb read. A run whose tests saved none, such as one that failed before its first screenshot, leaves no folder to copy."""
+    def copy_results(self, serial: str, output: Path) -> None:
+        """Copies the screenshots and the failure reports that the tests saved in the files of the runner, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
         folder = f"files/{AndroidUiTests.DEVICE_OUTPUT}"
         exists = subprocess.run([str(part) for part in self.bridge.command(serial, "shell", "run-as", AndroidUiTests.RUNNER, "test", "-d", folder)], capture_output=True, check=False)
         if exists.returncode != 0:
@@ -187,5 +189,5 @@ class AndroidUiTests:
         archived = subprocess.run(command, capture_output=True, check=True)
         with tarfile.open(fileobj=io.BytesIO(archived.stdout)) as archive:
             for member in archive.getmembers():
-                if member.isfile() and member.name.endswith(".png"):
+                if member.isfile() and member.name.endswith(AndroidUiTests.RESULT_SUFFIXES):
                     (output / Path(member.name).name).write_bytes(archive.extractfile(member).read())

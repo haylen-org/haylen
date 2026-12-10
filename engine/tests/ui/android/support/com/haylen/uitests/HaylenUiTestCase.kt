@@ -50,6 +50,8 @@ abstract class HaylenUiTestCase {
         const val TURN_KEY = "haylenTurn"
         // The state of the keyboard of the system in the report of the input method service, "dumpsys input_method", which every version of Android from Android 8.1 prints in this form, once for each user from Android 16.
         val KEYBOARD_STATE = Regex("mInputShown=(true|false)")
+        // The sections of the report of the window of the app, "dumpsys activity <package>", that tell how the app sees the keyboard: its view root with its frames, the choreographer of its main thread, its insets with the state of the keyboard, the view that has the focus and the messages that wait on its main thread.
+        val APP_SECTIONS = listOf("ViewRoot:", "Choreographer:", "InsetsController:", "View Hierarchy:", "Looper (main")
     }
 
     val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -95,6 +97,7 @@ abstract class HaylenUiTestCase {
                     if (window != null) {
                         saveWindow(window, "failed-${description.methodName}")
                     }
+                    saveKeyboardReports("failed-${description.methodName}")
                     throw failure
                 } finally {
                     stop()
@@ -407,6 +410,58 @@ abstract class HaylenUiTestCase {
     // Saves a picture of the window of the app, never the whole screen, as a PNG named after the text in the folder "ui-tests" of the files of the runner, which the run copies back.
     fun saveScreenshot(name: String) {
         saveWindow(waitFor(By.pkg(identifier).depth(0), "the window of the app"), name)
+    }
+
+    // Saves what each part of the system holds about the keyboard as the failure left it, next to the picture of the window, since a keyboard that every service believes shown can still be missing from the screen: the layers of the keyboard and of the app that SurfaceFlinger composes with their alpha and the reason they show or not, how the window of the app sees the keyboard, and the insets provider of the keyboard in the window manager. The report of the window manager comes last, since dumping it makes the window manager send the app the controls of its insets again.
+    private fun saveKeyboardReports(name: String) {
+        val surfaces = device.executeShellCommand("dumpsys SurfaceFlinger").lines()
+        val layers = surfaces.filter { line -> line.contains("─") && isKeyboardOrApp(line) } + layerBlocks(surfaces)
+        saveReport("$name-layers", layers)
+        val app = device.executeShellCommand("dumpsys activity $identifier").lines()
+        saveReport("$name-app", APP_SECTIONS.flatMap { title -> indentedBlocks(app) { line -> line.trimStart().startsWith(title) } })
+        val window = device.executeShellCommand("dumpsys window").lines()
+        saveReport("$name-window", indentedBlocks(window) { line -> line.trim() == "ImeInsetsSourceProvider" || line.contains("mType=ime") })
+    }
+
+    private fun isKeyboardOrApp(line: String): Boolean = line.contains("InputMethod") || line.contains("ImeContainer") || line.contains(identifier)
+
+    // Each layer of the input list of SurfaceFlinger that belongs to the keyboard or the app, which the list names with every layer that takes input, visible or not, with the reason.
+    private fun layerBlocks(surfaces: List<String>): List<String> {
+        val start = surfaces.indexOfFirst { line -> line == "Input list" }
+        if (start < 0) {
+            return listOf("The report of SurfaceFlinger holds no \"Input list\".")
+        }
+
+        val inputs = surfaces.drop(start + 1).takeWhile { line -> line.isEmpty() || line.startsWith(" ") || line.startsWith("LayerStack") }
+        return indentedBlocks(inputs) { line -> line.trimStart().startsWith("Layer [") && isKeyboardOrApp(line) }
+    }
+
+    // The lines that the filter picks, each with the lines indented deeper under it.
+    private fun indentedBlocks(lines: List<String>, picks: (String) -> Boolean): List<String> {
+        val kept = mutableListOf<String>()
+        var index = 0
+        while (index < lines.size) {
+            if (!picks(lines[index])) {
+                index++
+                continue
+            }
+
+            val depth = lines[index].length - lines[index].trimStart().length
+            kept.add(lines[index])
+            index++
+            while (index < lines.size && lines[index].isNotBlank() && lines[index].length - lines[index].trimStart().length > depth) {
+                kept.add(lines[index])
+                index++
+            }
+        }
+        return kept
+    }
+
+    // Saves a report of the failure as a text file in the folder "ui-tests" of the files of the runner, which the run copies back next to the pictures.
+    private fun saveReport(name: String, lines: List<String>) {
+        val folder = File(instrumentation.context.filesDir, "ui-tests")
+        folder.mkdirs()
+        File(folder, "$name.txt").writeText(lines.joinToString("\n", postfix = "\n"))
     }
 
     private fun saveWindow(window: UiObject2, name: String) {
