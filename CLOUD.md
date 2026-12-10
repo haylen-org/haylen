@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the end of facing3
+Last updated: 2026-12-10, at the end of facing4
 
 ## 🏃 Running Now
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-10 12:20 | facing4 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 9 min | US$0.10 (estimate) | ✅ the lighting tests of 3D pass on the OpenGL ES of the emulator of CI with the facing carried by the vertex stage, ❌ the shadows of 3D read black on that driver and the device went offline during the shadow filter tests, which the line investigates | 99.7 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:40 | facing3 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 10 min | US$0.12 (estimate) | ✅ the emulator of CI ran the whole GPU suite with the facing fix, ❌ 53 tests of OpenGL ES, since the uniform the fix added to the lit fragment stages pushed them past the uniform vectors of the driver, which shows that those stages already sit near the limit, so the line fixes both | 100.0 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:20 | facing2 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 13 min | US$0.15 (estimate) | ✅ without the facing fix, the 14 lighting tests of 3D fail on the OpenGL ES of the emulator of CI as in the matrix, ❌ the emulator went offline during the shadow filter tests, and the run with the fix could not install over the test app that the dead run left, a defect of the tooling that the line fixes, so the fix runs again alone on facing3 | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:04 | facing | 🔶 AWS EC2 | 🤖 Android | c8i.8xlarge spot | 8 min | US$0.10 (estimate) | ❌ the launch stopped when SSH refused the machine after too many keys of the agent, fixed by offering only the key of the session, then the machine was deleted and launched again as facing2 | | ✅ terminated, no volume, group or key left |
