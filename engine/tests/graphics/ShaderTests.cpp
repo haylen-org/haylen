@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -16,6 +17,7 @@
 #include "graphics/ShaderPackageWriter.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Material.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/SerialQueue.hpp"
@@ -59,6 +61,34 @@ class ShaderTest : public ::testing::Test {
 
     [[nodiscard]] static graphics::ShaderPackage::Program& sprite(Contents& contents) {
         return contents.programs.front();
+    }
+
+    // A package of many programs with code for the device of a port, which no shader of the engine holds, so the preparations that the null device counts are those of the package alone.
+    [[nodiscard]] static std::string writePortPrograms(int count) {
+        const std::vector<graphics::ShaderPackage::Binding> bindings{{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 2}, {.slot = 1, .set = 0, .binding = 3}};
+        Contents contents = test::ShaderPackages::withTarget(test::ShaderPackages::kPort, test::ShaderPackages::bytes("PORT"), bindings);
+        const graphics::ShaderPackage::Program first = contents.programs.front();
+        for (int copy = 1; copy < count; ++copy) {
+            graphics::ShaderPackage::Program program = first;
+            program.name = std::format("sprite_{}", copy);
+            program.program = program.name;
+            contents.programs.push_back(std::move(program));
+        }
+
+        const std::vector<std::uint8_t> bytes = test::ShaderPackages::write(contents);
+        return {bytes.begin(), bytes.end()};
+    }
+
+    [[nodiscard]] static test::EngineFixture::Options portDevice() {
+        // clang-format off
+        return {.gpuDevice = [] {
+            return std::make_unique<gpu::NullDevice>(gpu::Device::Language::Port, gpu::NullDevice::getDefaultCapabilities(), gpu::Device::Api::Port);
+        }};
+        // clang-format on
+    }
+
+    [[nodiscard]] static const gpu::NullDevice& getGpu(test::EngineFixture& fixture) {
+        return dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
     }
 };
 
@@ -380,6 +410,52 @@ TEST_F(ShaderTest, ReportsAFullShaderPool) {
 
     shaders.clear();
     device.collectGarbage();
+}
+
+// Many `.shader` files decode at once on the task pool, and each one starts decoding the code of its programs when it reaches the app, so the device prepares them before the frame after it.
+TEST_F(ShaderTest, PreparesTheProgramsOfShaderAssetsThatDecodeAtOnce) {
+    constexpr int kFiles = 16;
+    constexpr int kPrograms = 40;
+    const std::string package = writePortPrograms(kPrograms);
+    std::map<std::string, std::string> files;
+    for (int file = 0; file < kFiles; ++file) {
+        files.emplace(std::format("content/shaders/many-{}.shader", file), package);
+    }
+
+    test::EngineFixture fixture(std::move(files), nullptr, portDevice());
+    std::vector<graphics::Shader> loaded;
+    for (int file = 0; file < kFiles; ++file) {
+        // clang-format off
+        fixture.engine().getAssets().loadAsync("shader", std::format("shaders/many-{}.shader", file), [&loaded](std::shared_ptr<void> asset, const std::string& error) {
+            ASSERT_TRUE(error.empty()) << error;
+            const graphics::Shader shader(std::static_pointer_cast<graphics::ShaderResource>(asset));
+            EXPECT_EQ(shader.getResource()->decodes.size(), static_cast<std::size_t>(kPrograms));
+            for (const auto& [name, decode] : shader.getResource()->decodes) {
+                decode.task.wait();
+            }
+
+            loaded.push_back(shader);
+        });
+        // clang-format on
+    }
+
+    ASSERT_TRUE(fixture.frameUntil([&loaded] { return loaded.size() == static_cast<std::size_t>(kFiles); }));
+    EXPECT_EQ(getGpu(fixture).getPreparedPrograms(), kFiles * kPrograms);
+}
+
+// A reload gives the live shader the programs of the file and prepares them, since every handle draws with it.
+TEST_F(ShaderTest, PreparesTheProgramsOfAShaderAssetThatReloads) {
+    constexpr int kPrograms = 3;
+    const std::string package = writePortPrograms(kPrograms);
+    test::EngineFixture fixture({{"content/shaders/many.shader", package}}, nullptr, portDevice());
+    assets::Manager& assets = fixture.engine().getAssets();
+    const graphics::Shader shader = assets.shader("shaders/many.shader");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return getGpu(fixture).getPreparedPrograms() == kPrograms; }));
+
+    fixture.package().setFile("content/shaders/many.shader", test::TestFiles::bytes(package));
+    EXPECT_EQ(assets.reload("shaders/many.shader"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(shader.getResource()->decodes.size(), static_cast<std::size_t>(kPrograms));
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return getGpu(fixture).getPreparedPrograms() == 2 * kPrograms; }));
 }
 
 } // namespace haylen::graphics

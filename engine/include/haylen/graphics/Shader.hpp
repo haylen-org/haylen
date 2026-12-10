@@ -113,7 +113,7 @@ class Shader final {
     // Returns the location of the vertex input of the name in the program, or nothing when the program reads no such input.
     [[nodiscard]] std::optional<int> findAttribute(std::string_view program, std::string_view input) const;
 
-    // Starts decoding the code of a program for the language of the device on its queue of preparations, once, and hands the program to the device to prepare once it decoded, where the device compiles stages when a program is made, so its first draw waits less. Throws `std::invalid_argument` when the shader has no such program.
+    // Starts decoding the code of a program for the language of the device on its queue of preparations, once, and hands the program to the device to prepare once it decoded, where the device compiles stages when a program is made, so its first draw waits less. It runs on the frame thread, which owns the preparations of the device. Throws `std::invalid_argument` when the shader has no such program.
     void request(Device& device, std::string_view program) const;
 
     // Requests every program of the shader.

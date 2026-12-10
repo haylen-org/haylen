@@ -66,7 +66,7 @@ class Manager final {
     using Decoder = std::function<std::shared_ptr<void>(Request&)>;
     using Finalizer = std::function<std::shared_ptr<void>(std::shared_ptr<void>, const Request&)>;
 
-    // Loader for one kind of asset. The function `normalize` validates the options and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes, and `finalize` runs on the frame thread, where GPU resources may be created. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
+    // Loader for one kind of asset. The function `normalize` validates the options and returns their canonical form, so equal options share one cached asset. The function `decode` runs on a worker thread with the file bytes and builds plain data that only its result holds, and `finalize` and `reload` run on the frame thread, where GPU resources may be created and the asset may reach the graphics device. An asset for whose normalized options `streams` returns true never has its file read whole: its decoder receives a reader of the file instead and runs on the I/O pool, since it reads as it decodes, so files of any size, such as long music, load in bounded memory.
     struct Type {
         std::string name;
         std::vector<std::string> extensions{};

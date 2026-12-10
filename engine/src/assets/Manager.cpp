@@ -309,16 +309,18 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
             core::JsonValidator::requireKnownOptions(options, {}, "shader asset options");
             return core::Json::object();
         },
-        .decode = [this](Request& request) -> std::shared_ptr<void> {
-            const graphics::Shader shader = graphics::Shader::parse(request.bytes, request.path);
-            shader.prepare(device);
-            return shader.getResource();
+        .decode = [](Request& request) -> std::shared_ptr<void> {
+            return graphics::Shader::parse(request.bytes, request.path).getResource();
         },
-        .finalize = [](std::shared_ptr<void> decoded, const Request&) { return decoded; },
+        .finalize = [this](std::shared_ptr<void> decoded, const Request&) -> std::shared_ptr<void> {
+            const graphics::Shader shader(std::static_pointer_cast<graphics::ShaderResource>(decoded));
+            shader.prepare(device);
+            return decoded;
+        },
         .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
-            const graphics::Shader fresh = graphics::Shader::parse(request.bytes, request.path);
-            fresh.prepare(device);
-            graphics::Shader(std::static_pointer_cast<graphics::ShaderResource>(asset)).replace(fresh);
+            graphics::Shader live(std::static_pointer_cast<graphics::ShaderResource>(asset));
+            live.replace(graphics::Shader::parse(request.bytes, request.path));
+            live.prepare(device);
         },
     });
     registerType({
