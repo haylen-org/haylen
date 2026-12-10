@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the end of probes
+Last updated: 2026-12-10, when haylen-batch-mac2 was kept a second day
 
 ## 🏃 Running Now
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-10, at the end of probes
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac2 | 🍎 macOS 27 | M2-M Mac mini | Hourly, 24-hour minimum | fr-par-1 | 2026-12-09 23:51 UTC | Scheduled deletion at the end of its first day, 2026-12-10 23:51 UTC, kept longer only within the owner's US$30 | The Metal and simulator gates and the macOS jobs of the CI as self-hosted runners | €0.17 | About €4.10 a day (estimate) |
+| 🟢 | haylen-batch-mac2 | 🍎 macOS 27 | M2-M Mac mini | Hourly, 24-hour minimum | fr-par-1 | 2026-12-09 23:51 UTC | Kept a second day for the final matrix of the 3D port line and the matrix of main, within the owner's US$30, deleted once they end | The Metal and simulator gates and the macOS jobs of the CI as self-hosted runners | €0.17 | About €4.10 a day (estimate) |
 
 ### 🔷 Azure
 
