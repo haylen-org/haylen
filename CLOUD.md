@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | facing3, a c8i.8xlarge spot with the Android GPU tests of the facing fix | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the start of facing3
+Last updated: 2026-12-10, at the end of facing3
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-10, at the start of facing3
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | facing3 | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1 | 2026-12-10 11:40 UTC | Shutdown timer at 2 hours | The Android GPU tests on the emulator of CI with the facing fix of the OpenGL flip path | About US$0.60 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-10 11:40 | facing3 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 10 min | US$0.12 (estimate) | ✅ the emulator of CI ran the whole GPU suite with the facing fix, ❌ 53 tests of OpenGL ES, since the uniform the fix added to the lit fragment stages pushed them past the uniform vectors of the driver, which shows that those stages already sit near the limit, so the line fixes both | 100.0 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:20 | facing2 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 13 min | US$0.15 (estimate) | ✅ without the facing fix, the 14 lighting tests of 3D fail on the OpenGL ES of the emulator of CI as in the matrix, ❌ the emulator went offline during the shadow filter tests, and the run with the fix could not install over the test app that the dead run left, a defect of the tooling that the line fixes, so the fix runs again alone on facing3 | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:04 | facing | 🔶 AWS EC2 | 🤖 Android | c8i.8xlarge spot | 8 min | US$0.10 (estimate) | ❌ the launch stopped when SSH refused the machine after too many keys of the agent, fixed by offering only the key of the session, then the machine was deleted and launched again as facing2 | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-09 18:20 | gates9 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge on demand | 287 min | US$7.20 (estimate) | ✅ the renderer port with clang and both sanitizers, ✅ the contact shadows on Vulkan, OpenGL, WebGPU, WebGL2 and GCC, ✅ the dimension menu with the test project, ✅ every GUI block alone and the GUI head with every step, ❌ GCC on the netfix commit alone, a shadowed name fixed in the line, ✅ the picking line with every commit alone, the test project, GPU devices, browsers, GCC and both sanitizers, ✅ the 3D joints and vehicles line with every commit alone, GCC and the new golden hash on Linux and the web, ✅ the gizmo line with every commit alone, GPU devices, browsers, GCC and both sanitizers, ✅ the node tests with the test project, ❌ the stage line on a missing designated initializer that only Linux clang raises, fixed in the line, and the first round of the GUI and picking sanitizers on a full disk, which passed when run again | Not reported | ✅ terminated at 23:03, no instance, volume, group or key left |
