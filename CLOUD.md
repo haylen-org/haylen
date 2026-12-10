@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | land6, a c8i.8xlarge spot with the Android GPU suite of the final head | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the start of land6
+Last updated: 2026-12-10, at the end of land6
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-10, at the start of land6
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | land6 | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1b | 2026-12-10 21:20 UTC | Shutdown timer at 2 hours | The whole GPU suite of Android twice on the emulator of CI with the final head of the 3D port line and the log of the device | About US$0.60 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-10 21:20 | land6 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot in us-east-1b | 12 min | US$0.12 (estimate) | ✅ the whole GPU suite of Android passed on the emulator of CI with the final head of the 3D port line, which draws without shadows on that driver, ❌ the second run was lost when AWS took the spot machine back | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 19:45 | hang | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot in us-east-1c, since the other zones had no spot capacity | 34 min | US$0.35 (estimate) | ✅ the four probes placed the hang of the shadow filter test after the draws of the point light, ❌ the head with the driver entry still draws black shadows on the OpenGL ES of the emulator of CI, which the line investigates | 96.5 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-10 13:05 | probes | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 16 min | US$0.18 (estimate) | ✅ the shadows of 3D draw right on the OpenGL ES of the emulator of CI once the searches no longer read the atlas through a second sampler, which names the cause, while the size of the block of tiles does not matter, ❌ the emulator stops answering in the shadow filter test on all three heads, a second defect that the line splits next | 99.9 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 12:20 | facing4 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 9 min | US$0.10 (estimate) | ✅ the lighting tests of 3D pass on the OpenGL ES of the emulator of CI with the facing carried by the vertex stage, ❌ the shadows of 3D read black on that driver and the device went offline during the shadow filter tests, which the line investigates | 99.7 % | ✅ terminated, no volume, group or key left |
