@@ -437,8 +437,8 @@ TEST(Renderer2DTest, RejectsDrawsThatSampleTheirOwnTarget) {
 // A material compiled with another version of the shader library fails when a pass first draws with it, and the pass ends with the frame, so the next frames draw normally.
 TEST(Renderer2DTest, EndsTheFrameWhenAMaterialFailsInsideAPass) {
     test::EngineFixture fixture;
-    const graphics::ShaderPackage::Program program{.blocks = {{.name = "haylen_vs_params", .stage = 0, .slot = 0, .size = 64, .members = {{.name = "view_projection", .type = "mat4", .count = 1, .offset = 0}}}}, .outputs = 1};
-    const Material material{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::material("stale", program)))};
+    const graphics::ShaderPackage::Layout layout{.blocks = {{.name = "haylen_vs_params", .stage = 0, .slot = 0, .size = 64, .members = {{.name = "view_projection", .type = "mat4", .count = 1, .offset = 0}}}}, .outputs = 1};
+    const Material material{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::material("stale", layout)))};
     const graphics::Texture white = fixture.engine().getGraphics().getWhiteTexture();
 
     // clang-format off

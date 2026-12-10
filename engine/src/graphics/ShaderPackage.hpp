@@ -15,11 +15,11 @@
 
 namespace haylen::graphics {
 
-// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: its index is read whole, and its chunks of code decode one at a time, the first time a source they hold is asked for. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
+// A shader package of the format that the Haylen shader compiler writes, with every count, offset and size of its bytes checked: its index is read whole, with each reflection and interface once, and its chunks of code decode one at a time, the first time a source they hold is asked for. The bytes of a package are hostile until they pass these checks. Every method may run on any thread.
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 6;
+    static constexpr std::uint32_t kVersion = 7;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The targets in the order the format numbers them, the last one written by the shader tool of a port.
@@ -84,15 +84,23 @@ class ShaderPackage final {
         int binding = 0;
     };
 
+    // The reflection of a program, which the variants of a program share: its vertex inputs, uniform blocks, textures, samplers, pairs and color outputs.
+    struct Layout {
+        std::vector<Attribute> attributes{};
+        std::vector<Block> blocks{};
+        std::vector<Texture> textures{};
+        std::vector<Sampler> samplers{};
+        std::vector<Pair> pairs{};
+        int outputs = 0;
+    };
+
     struct Stage {
-        std::size_t source = 0;
         std::string entry{};
         std::string profile{};
     };
 
-    // The code of a program for one target: its stages and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
-    struct Code {
-        std::uint8_t target = 0;
+    // The entry points of a program for one target and the bindings of its slots, or for the GLSL targets the names of its uniform blocks.
+    struct Interface {
         Stage vertex{};
         Stage fragment{};
         std::vector<Binding> blocks{};
@@ -101,16 +109,19 @@ class ShaderPackage final {
         std::vector<std::pair<int, std::string>> blockNames{};
     };
 
+    // The code of a program for one target: the sources of its stages and its interface.
+    struct Code {
+        std::uint8_t target = 0;
+        std::size_t vertex = 0;
+        std::size_t fragment = 0;
+        std::size_t interface = 0;
+    };
+
     struct Program {
         std::string name{};
         std::string program{};
         std::uint64_t key = 0;
-        std::vector<Attribute> attributes{};
-        std::vector<Block> blocks{};
-        std::vector<Texture> textures{};
-        std::vector<Sampler> samplers{};
-        std::vector<Pair> pairs{};
-        int outputs = 0;
+        std::size_t layout = 0;
         std::vector<Code> codes{};
     };
 
@@ -145,6 +156,12 @@ class ShaderPackage final {
     }
     [[nodiscard]] const std::vector<std::uint8_t>& getTargets() const noexcept {
         return targets;
+    }
+    [[nodiscard]] const std::vector<Layout>& getLayouts() const noexcept {
+        return layouts;
+    }
+    [[nodiscard]] const std::vector<Interface>& getInterfaces() const noexcept {
+        return interfaces;
     }
     [[nodiscard]] const std::vector<Program>& getPrograms() const noexcept {
         return programs;
@@ -194,8 +211,10 @@ class ShaderPackage final {
 
     [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit);
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
+    [[nodiscard]] static Layout readLayout(Cursor& index);
+    [[nodiscard]] static Interface readInterface(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;
-    [[nodiscard]] Stage readStage(Cursor& index, std::uint8_t target) const;
+    [[nodiscard]] std::size_t readSource(Cursor& index, std::uint8_t target) const;
     void readIndex(std::span<const std::uint8_t> index, std::size_t area);
 
     std::vector<std::uint8_t> bytes;
@@ -205,6 +224,8 @@ class ShaderPackage final {
     std::vector<std::uint8_t> targets;
     std::vector<Chunk> chunks;
     std::vector<Source> sources;
+    std::vector<Layout> layouts;
+    std::vector<Interface> interfaces;
     std::vector<Program> programs;
 
     mutable std::mutex decoding;

@@ -12,7 +12,7 @@
 
 namespace haylen::graphics {
 
-// Writes shader packages in the format that `ShaderPackage` reads and the Haylen shader compiler writes, the same bytes for the same contents, and keeps the programs of a package that a filter accepts, as the content tool does for the features of 3D of an app. It belongs to the writing side of the tools and the tests, which apps never link.
+// Writes shader packages in the format that `ShaderPackage` reads and the Haylen shader compiler writes, the same bytes for the same contents, and keeps the programs of a package that a filter accepts, as the content tool does for the features of 3D of an app, decoding only the chunks that hold their code. It belongs to the writing side of the tools and the tests, which apps never link.
 class ShaderPackageWriter final {
   public:
     // The number of sources that one chunk holds at most, and the level of zstd of the index and the chunks, as the shader compiler writes them.
@@ -26,32 +26,33 @@ class ShaderPackageWriter final {
         std::vector<std::byte> library{};
     };
 
-    // Everything a package holds, with the code of every source decoded, whose programs name their sources by their places in `sources`.
+    // Everything a package holds, with the code of every source decoded, whose programs name their layouts, interfaces and sources by their places in the lists.
     struct Contents {
         std::string name{};
         std::vector<ShaderPackage::Feature> features{};
         std::vector<std::uint8_t> targets{};
         std::vector<Source> sources{};
+        std::vector<ShaderPackage::Layout> layouts{};
+        std::vector<ShaderPackage::Interface> interfaces{};
         std::vector<ShaderPackage::Program> programs{};
     };
 
     ShaderPackageWriter() = delete;
 
-    // Throws `std::invalid_argument` for contents that the format cannot hold, such as a program that names a source it lacks or a count past what the format counts.
+    // Throws `std::invalid_argument` for contents that the format cannot hold, such as a program that names a source, a layout or an interface it lacks, or a count past what the format counts.
     [[nodiscard]] static std::vector<std::uint8_t> write(const Contents& contents);
 
-    // The contents of a package with the code of every source decoded.
-    [[nodiscard]] static Contents read(const ShaderPackage& package);
-
-    // Keeps the programs that the filter accepts and the sources that they use, in their order. Throws `std::invalid_argument` when the filter keeps no program.
-    [[nodiscard]] static Contents keep(Contents contents, const std::function<bool(const ShaderPackage::Program& program)>& accepts);
+    // The programs of a package that the filter accepts, with the sources, layouts and interfaces that they use in their order, which decodes only the chunks that hold those sources. Throws `std::invalid_argument` when the filter keeps no program.
+    [[nodiscard]] static Contents keep(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts);
 
   private:
     class Bytes;
 
     [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes);
-    static void writeProgram(Bytes& index, const ShaderPackage::Program& program, std::size_t sources);
+    static void writeLayout(Bytes& index, const ShaderPackage::Layout& layout);
+    static void writeInterface(Bytes& index, const ShaderPackage::Interface& interface);
     static void writeBindings(Bytes& index, const std::vector<ShaderPackage::Binding>& bindings);
+    [[nodiscard]] static std::vector<std::size_t> renumber(const std::vector<bool>& used);
 };
 
 } // namespace haylen::graphics

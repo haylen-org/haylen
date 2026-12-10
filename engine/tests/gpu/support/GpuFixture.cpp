@@ -125,7 +125,8 @@ gpu::Device::Program GpuFixture::program(std::string_view name) {
 }
 
 int GpuFixture::attribute(std::string_view programName, std::string_view input) const {
-    const graphics::ShaderResource::Attribute* found = shaders.getResource()->getInfo(programName).findAttribute(input);
+    const graphics::ShaderResource& resource = *shaders.getResource();
+    const graphics::ShaderResource::Attribute* found = resource.layouts[resource.getInfo(programName).layout].findAttribute(input);
     if (found == nullptr) {
         throw std::invalid_argument(std::format("The program \"{}\" has no input \"{}\".", programName, input));
     }

@@ -6,12 +6,14 @@
 #include <cstdint>
 #include <exception>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -29,14 +31,8 @@ class SerialQueue;
 
 namespace haylen::graphics {
 
-// The contents of a shader package that the Haylen shader compiler writes: the reflection of every program and where its code lies for every shader language, read and checked once, the code that decodes on the queue of preparations the first time a program is asked for, and the GPU programs and pipelines made from it on the frame thread, which go to the device graveyard when the contents change or the last handle goes away.
+// The contents of a shader package that the Haylen shader compiler writes: the reflections and interfaces that the programs share, read and checked once each, and every program with where its code lies for every shader language, the code that decodes on the queue of preparations the first time a program is asked for, and the GPU programs and pipelines made from it on the frame thread, which go to the device graveyard when the contents change or the last handle goes away.
 struct ShaderResource {
-    struct StageCode {
-        std::size_t source = 0;
-        std::string entry{};
-        std::string profile{};
-    };
-
     // A uniform block that the OpenGL languages find by its name.
     struct GlslBlock {
         int slot = 0;
@@ -50,14 +46,23 @@ struct ShaderResource {
         int set = 0;
     };
 
-    // The code of a program in one shader language, with the binding of every slot.
-    struct Target {
-        StageCode vertex{};
-        StageCode fragment{};
+    // The entry points of a program in one shader language and the binding of every slot of its reflection, which the programs that share a reflection and an interface share.
+    struct InterfaceInfo {
+        std::string vertexEntry{};
+        std::string vertexProfile{};
+        std::string fragmentEntry{};
+        std::string fragmentProfile{};
         std::vector<Binding> blockBindings{};
         std::vector<Binding> textureBindings{};
         std::vector<Binding> samplerBindings{};
         std::vector<GlslBlock> glslBlocks{};
+    };
+
+    // The code of a program in one shader language: the sources of its stages and its interface in `interfaces`.
+    struct Target {
+        std::size_t vertex = 0;
+        std::size_t fragment = 0;
+        std::size_t interface = 0;
     };
 
     struct Block {
@@ -95,19 +100,24 @@ struct ShaderResource {
         std::string name{};
     };
 
-    // One program of the package: the program of the source it is a variant of, the features of its key, its vertex inputs, its bindings and its code for each shader language it was compiled for.
-    struct ProgramInfo {
-        std::string program{};
-        std::uint64_t key = 0;
+    // The reflection of the programs that share it: their vertex inputs, uniform blocks, textures, samplers, pairs and color outputs.
+    struct LayoutInfo {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
         std::vector<TextureInfo> textures{};
         std::vector<SamplerInfo> samplers{};
         std::vector<Pair> pairs{};
         int outputs = 1;
-        std::array<std::optional<Target>, 10> targets{};
 
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
+    };
+
+    // One program of the package: the program of the source it is a variant of, the features of its key, its reflection in `layouts` and its code for each shader language it was compiled for.
+    struct ProgramInfo {
+        std::string program{};
+        std::uint64_t key = 0;
+        std::size_t layout = 0;
+        std::array<std::optional<Target>, 10> targets{};
     };
 
     [[nodiscard]] static bool isEngineBlock(std::string_view block) noexcept;
@@ -131,6 +141,8 @@ struct ShaderResource {
     };
 
     std::shared_ptr<const ShaderPackage> package;
+    std::vector<LayoutInfo> layouts;
+    std::vector<InterfaceInfo> interfaces;
     std::unordered_map<std::string, ProgramInfo, NameHash, std::equal_to<>> programs;
     std::uint32_t version = 1;
 
@@ -198,17 +210,19 @@ struct ShaderResource {
     [[nodiscard]] static gpu::Device::SamplerType readSamplerType(std::uint8_t value);
     [[nodiscard]] static Binding findBinding(const std::vector<Binding>& bindings, int slot) noexcept;
     [[nodiscard]] static std::vector<Binding> readBindings(const std::vector<ShaderPackage::Binding>& entries, std::span<const int> slots, gpu::Device::Language language);
-    [[nodiscard]] static ProgramInfo readProgram(const ShaderPackage::Program& program);
-    void readMaterialBlocks(const ShaderPackage::Program& program);
-    void readMaterialBindings(const ProgramInfo& program);
+    [[nodiscard]] static LayoutInfo readLayout(const ShaderPackage::Layout& layout);
+    [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Device::Language language);
+    [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
+    void readMaterialBlocks(const ShaderPackage::Layout& layout);
+    void readMaterialBindings(const LayoutInfo& layout);
 
-    // Decodes the code of a program for a language, which checks that a SPIR-V module or the code of a port holds whole words.
-    static void decode(const ShaderPackage& package, const ProgramInfo& program, gpu::Device::Language language);
+    // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.
+    static void decode(const ShaderPackage& package, const Target& target, gpu::Device::Language language);
     static void wait(const Decode& decode);
-    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, const StageCode& stage, gpu::Device::Language language);
+    [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Device::Language language);
 
     // Describes a program for a device, or for the language of none, which gives no code.
-    static void describe(const ShaderPackage& package, const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described);
+    void describe(const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described) const;
 };
 
 } // namespace haylen::graphics

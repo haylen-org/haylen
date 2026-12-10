@@ -443,7 +443,7 @@ local glow = graphics2d.newMaterial(assets.shader('shaders/inner-glow.shader'), 
 
 ## The .shader file
 
-A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 6 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants and every program with its key, its reflection and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target, each compressed with zstd on its own.
+A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 7 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, each reflection and each interface of a target once, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
 
 
 The engine reads the index of the file on a worker thread and keeps the chunks of code compressed. The first time a draw uses a program, the queue of preparations decodes the chunks of its stages for the shader language of the GPU device, and the engine creates the program on the frame thread from them. It creates the pipelines for each blend mode and kind of target the same way. Once the file is read, the frame thread hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
@@ -452,7 +452,7 @@ The shaders of the engine are packages of the same format. The engine compiles t
 
 Reading the file also checks it, so a damaged or hand-edited file fails at once instead of when a draw uses it. The file must follow these rules:
 
-- It is a version 6 package, whose index and chunks lie inside the file and decompress to the sizes they declare.
+- It is a version 7 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
 - Every attribute, uniform block, texture and sampler fits the binding slots of every GPU device, and no two uniform blocks, textures or samplers of a program share a slot. Every binding number is in range.
 - Every uniform block takes a multiple of 16 bytes, and every uniform of a block fits inside it.
 - Every stage names a source of the file, and every pair names a texture and a sampler that its program declares.

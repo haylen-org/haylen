@@ -155,7 +155,8 @@ const Shader::Program& Shader::getProgram(Device& device, std::string_view progr
 }
 
 std::optional<int> Shader::findAttribute(std::string_view program, std::string_view input) const {
-    const ShaderResource::Attribute* attribute = getChecked().getInfo(program).findAttribute(input);
+    const ShaderResource& shader = getChecked();
+    const ShaderResource::Attribute* attribute = shader.layouts[shader.getInfo(program).layout].findAttribute(input);
     return attribute != nullptr ? std::optional(attribute->location) : std::nullopt;
 }
 
@@ -199,6 +200,8 @@ void Shader::replace(const Shader& fresh) {
     target.uniforms = source.uniforms;
     target.textures = source.textures;
     target.package = source.package;
+    target.layouts = source.layouts;
+    target.interfaces = source.interfaces;
     target.programs = source.programs;
     target.decodes.clear();
     ++target.version;

@@ -24,21 +24,21 @@ namespace haylen::gpu {
 class GpuMetalLibrariesTest : public test::GpuFixture {
   protected:
     // Whether the package holds a Metal library next to the source of the stage that Metal loads and that has the entry point of the stage.
-    static ::testing::AssertionResult loads(id<MTLDevice> metal, const graphics::ShaderPackage& package, const graphics::ShaderResource::StageCode& stage) {
-        const graphics::ShaderPackage::SourceBytes bytes = package.getSource(stage.source);
+    static ::testing::AssertionResult loads(id<MTLDevice> metal, const graphics::ShaderPackage& package, std::size_t source, const std::string& entry) {
+        const graphics::ShaderPackage::SourceBytes bytes = package.getSource(source);
         if (bytes.library.empty()) {
-            return ::testing::AssertionFailure() << "The package holds no library for the source " << stage.source << ".";
+            return ::testing::AssertionFailure() << "The package holds no library for the source " << source << ".";
         }
 
         dispatch_data_t code = dispatch_data_create(bytes.library.data(), bytes.library.size(), nil, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
         NSError* failure = nil;
         id<MTLLibrary> loaded = [metal newLibraryWithData:code error:&failure];
         if (loaded == nil) {
-            return ::testing::AssertionFailure() << "Metal does not load the library of the source " << stage.source << ": " << (failure == nil ? "no reason" : failure.localizedDescription.UTF8String);
+            return ::testing::AssertionFailure() << "Metal does not load the library of the source " << source << ": " << (failure == nil ? "no reason" : failure.localizedDescription.UTF8String);
         }
 
-        if ([loaded newFunctionWithName:@(stage.entry.c_str())] == nil) {
-            return ::testing::AssertionFailure() << "The library of the source " << stage.source << " has no function \"" << stage.entry << "\".";
+        if ([loaded newFunctionWithName:@(entry.c_str())] == nil) {
+            return ::testing::AssertionFailure() << "The library of the source " << source << " has no function \"" << entry << "\".";
         }
 
         return ::testing::AssertionSuccess();
@@ -70,8 +70,10 @@ TEST_P(GpuMetalLibrariesTest, HoldsALibraryForEveryStageOfTheRenderer) {
         const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
         for (const auto& [name, info] : resource->programs) {
             ASSERT_TRUE(info.targets[language].has_value()) << "The program \"" << resource->name << "/" << name << "\" has no Metal code.";
-            EXPECT_TRUE(loads(metal, *resource->package, info.targets[language]->vertex)) << "In the vertex stage of \"" << resource->name << "/" << name << "\".";
-            EXPECT_TRUE(loads(metal, *resource->package, info.targets[language]->fragment)) << "In the fragment stage of \"" << resource->name << "/" << name << "\".";
+            const graphics::ShaderResource::Target& target = *info.targets[language];
+            const graphics::ShaderResource::InterfaceInfo& interface = resource->interfaces[target.interface];
+            EXPECT_TRUE(loads(metal, *resource->package, target.vertex, interface.vertexEntry)) << "In the vertex stage of \"" << resource->name << "/" << name << "\".";
+            EXPECT_TRUE(loads(metal, *resource->package, target.fragment, interface.fragmentEntry)) << "In the fragment stage of \"" << resource->name << "/" << name << "\".";
             stages += 2;
         }
     }

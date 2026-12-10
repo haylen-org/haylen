@@ -8,9 +8,7 @@
 namespace haylen::test {
 
 graphics::ShaderPackageWriter::Contents ShaderPackages::small() {
-    graphics::ShaderPackage::Program sprite{
-        .name = "sprite",
-        .program = "sprite",
+    graphics::ShaderPackage::Layout layout{
         .attributes = {{.location = 0, .name = "corner", .type = "vec2"}},
         .blocks = {{.name = "params", .stage = 1, .slot = 1, .size = 16, .members = {{.name = "tint", .type = "vec4", .count = 1, .offset = 0}}}},
         .textures = {{.name = "mask", .stage = 1, .slot = 1, .type = 0, .sampleType = 0}},
@@ -18,12 +16,17 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::small() {
         .pairs = {{.stage = 1, .texture = 1, .sampler = 1, .name = "mask_mask_sampler"}},
         .outputs = 1,
     };
-    sprite.codes.push_back({.target = kMetalMacos, .vertex = {.source = 0, .entry = "main0"}, .fragment = {.source = 0, .entry = "main0"}, .blocks = {{.slot = 1, .set = 0, .binding = 1}}, .textures = {{.slot = 1, .set = 0, .binding = 1}}, .samplers = {{.slot = 1, .set = 0, .binding = 1}}});
-    sprite.codes.push_back({.target = kGlsl430, .vertex = {.source = 1, .entry = "main"}, .fragment = {.source = 1, .entry = "main"}, .blockNames = {{1, "params"}}});
+    graphics::ShaderPackage::Interface metal{.vertex = {.entry = "main0"}, .fragment = {.entry = "main0"}, .blocks = {{.slot = 1, .set = 0, .binding = 1}}, .textures = {{.slot = 1, .set = 0, .binding = 1}}, .samplers = {{.slot = 1, .set = 0, .binding = 1}}};
+    graphics::ShaderPackage::Interface glsl{.vertex = {.entry = "main"}, .fragment = {.entry = "main"}, .blockNames = {{1, "params"}}};
+    graphics::ShaderPackage::Program sprite{.name = "sprite", .program = "sprite", .layout = 0};
+    sprite.codes.push_back({.target = kMetalMacos, .vertex = 0, .fragment = 0, .interface = 0});
+    sprite.codes.push_back({.target = kGlsl430, .vertex = 1, .fragment = 1, .interface = 1});
     return {
         .name = "small",
         .targets = {kMetalMacos, kGlsl430},
         .sources = {{.target = kMetalMacos, .code = bytes("void main() {}")}, {.target = kGlsl430, .code = bytes("void main() {}")}},
+        .layouts = {std::move(layout)},
+        .interfaces = {std::move(metal), std::move(glsl)},
         .programs = {std::move(sprite)},
     };
 }
@@ -32,18 +35,16 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
     graphics::ShaderPackageWriter::Contents contents = small();
     contents.targets.push_back(target);
     contents.sources.push_back({.target = target, .code = std::move(code)});
+    contents.interfaces.push_back({.vertex = {.entry = "main"}, .fragment = {.entry = "main"}, .blocks = {bindings[0]}, .textures = {bindings[1]}, .samplers = {bindings[2]}});
     const std::size_t source = contents.sources.size() - 1;
-    contents.programs[0].codes.push_back({.target = target, .vertex = {.source = source, .entry = "main"}, .fragment = {.source = source, .entry = "main"}, .blocks = {bindings[0]}, .textures = {bindings[1]}, .samplers = {bindings[2]}});
+    contents.programs[0].codes.push_back({.target = target, .vertex = source, .fragment = source, .interface = contents.interfaces.size() - 1});
     return contents;
 }
 
-graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_view name, const graphics::ShaderPackage::Program& program) {
-    graphics::ShaderPackageWriter::Contents contents{.name = std::string(name), .features = {{.name = "batch", .defines = {"HAYLEN_BATCH"}}, {.name = "text", .defines = {"HAYLEN_TEXT"}}, {.name = "mesh", .defines = {"HAYLEN_MESH"}}, {.name = "shape", .defines = {"HAYLEN_SHAPE"}}, {.name = "lit", .defines = {"HAYLEN_LIT"}}}};
+graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_view name, const graphics::ShaderPackage::Layout& layout) {
+    graphics::ShaderPackageWriter::Contents contents{.name = std::string(name), .features = {{.name = "batch", .defines = {"HAYLEN_BATCH"}}, {.name = "text", .defines = {"HAYLEN_TEXT"}}, {.name = "mesh", .defines = {"HAYLEN_MESH"}}, {.name = "shape", .defines = {"HAYLEN_SHAPE"}}, {.name = "lit", .defines = {"HAYLEN_LIT"}}}, .layouts = {layout}};
     for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
-        graphics::ShaderPackage::Program made = program;
-        made.program = std::string(name);
-        made.name = std::string(name);
-        made.key = 0;
+        graphics::ShaderPackage::Program made{.name = std::string(name), .program = std::string(name), .layout = 0};
         for (const std::string_view feature : graphics2d::Material::getFeatures(variant)) {
             const auto found = std::ranges::find(contents.features, feature, &graphics::ShaderPackage::Feature::name);
             made.key |= std::uint64_t{1} << static_cast<std::size_t>(found - contents.features.begin());

@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
@@ -32,6 +33,7 @@
 #include "support/MaterialShaders.hpp"
 #include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::graphics {
 
@@ -89,6 +91,10 @@ class ShaderTest : public ::testing::Test {
 
     [[nodiscard]] static const gpu::NullDevice& getGpu(test::EngineFixture& fixture) {
         return dynamic_cast<const gpu::NullDevice&>(fixture.engine().getGraphics().getGpu());
+    }
+
+    [[nodiscard]] static graphics::ShaderPackage::Layout& layout(Contents& contents) {
+        return contents.layouts.front();
     }
 };
 
@@ -180,8 +186,11 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     huge[19] = 0x7F;
     EXPECT_EQ(readError(huge), Problem::Code);
 
-    // Every chunk lies inside the file and decodes to the size it declares.
+    // Every chunk lies inside the file and decodes to the size it declares, and every program names a reflection of the file.
     EXPECT_EQ(readError(std::span(valid).first(valid.size() - 1)), Problem::Code);
+    Contents unnamed = test::ShaderPackages::small();
+    sprite(unnamed).layout = 1;
+    EXPECT_THROW(static_cast<void>(test::ShaderPackages::write(unnamed)), std::invalid_argument);
 
     const graphics::Shader empty;
     EXPECT_FALSE(empty.isValid());
@@ -192,40 +201,40 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
 
 TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     // Every slot and source index stays inside the bind slots of every GPU device and the sources of the package of its target.
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).attributes[0].location = 16; }), Problem::SlotRange);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].slot = 8; }), Problem::SlotRange);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).textures[0].slot = 32; }), Problem::SlotRange);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).samplers[0].slot = 12; }), Problem::SlotRange);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).pairs[0].texture = 2; }), Problem::UnknownPair);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].fragment.source = 0; }), Problem::MissingSource);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).outputs = 9; }), Problem::Outputs);
-    EXPECT_FALSE(changeError([](Contents& contents) { sprite(contents).outputs = 0; }).has_value());
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).attributes[0].location = 16; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].slot = 8; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].slot = 32; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).samplers[0].slot = 12; }), Problem::SlotRange);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).pairs[0].texture = 2; }), Problem::UnknownPair);
+    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].fragment = 0; }), Problem::MissingSource);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).outputs = 9; }), Problem::Outputs);
+    EXPECT_FALSE(changeError([](Contents& contents) { layout(contents).outputs = 0; }).has_value());
 
     // Values outside the ones the shader compiler writes fail instead of taking a default.
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].stage = 2; }), Problem::Stage);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).textures[0].type = 6; }), Problem::TextureType);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).textures[0].sampleType = 5; }), Problem::SampleType);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).samplers[0].type = 3; }), Problem::SamplerType);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].type = "mat3"; }), Problem::UniformType);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].stage = 2; }), Problem::Stage);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].type = 6; }), Problem::TextureType);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].sampleType = 5; }), Problem::SampleType);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).samplers[0].type = 3; }), Problem::SamplerType);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].type = "mat3"; }), Problem::UniformType);
     EXPECT_EQ(changeError([](Contents& contents) { contents.targets[1] = 9; }), Problem::UnknownLanguage);
     EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).key = 1; }), Problem::Structure);
     EXPECT_EQ(changeError([](Contents& contents) { contents.programs.push_back(contents.programs.front()); }), Problem::Structure);
 
     // Blocks hold whole vectors, OpenGL finds each block of the program by a name, and every other language binds every slot.
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].size = 24; }), Problem::BlockSize);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].blockNames[0].second.clear(); }), Problem::OpenGlBlock);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[1].blockNames.emplace_back(2, "extra"); }), Problem::OpenGlBlock);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).codes[0].textures.clear(); }), Problem::MissingBinding);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 24; }), Problem::BlockSize);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[1].blockNames[0].second.clear(); }), Problem::OpenGlBlock);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[1].blockNames.emplace_back(2, "extra"); }), Problem::OpenGlBlock);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[0].textures.clear(); }), Problem::MissingBinding);
 
     // Materials write every uniform inside its block.
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].offset = 4; }), Problem::UniformLayout);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].count = 2; }), Problem::UniformLayout);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].count = 0; }), Problem::UniformLayout);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].members[0].offset = 4294967295; }), Problem::UniformLayout);
-    EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).blocks[0].size = 4294967280; }), std::nullopt);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].offset = 4; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].count = 2; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].count = 0; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].offset = 4294967295; }), Problem::UniformLayout);
+    EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 4294967280; }), std::nullopt);
 }
 
-// A package reads its index alone, and the code of a program decodes on the queue of preparations, only the chunks of the programs that a draw asks for.
+// A package reads its index alone, and the code of a program decodes on the queue of preparations, only the chunks of the programs that a draw asks for, while the programs share one reflection and one interface for each target.
 TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     // Forty copies of the program with sources of their own fill several chunks of each target.
     Contents contents = test::ShaderPackages::small();
@@ -236,26 +245,61 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
         program.name = std::format("sprite_{}", copy);
         metal.push_back({.target = test::ShaderPackages::kMetalMacos, .code = test::ShaderPackages::bytes(std::format("void main() {{ /* {} */ }}", copy))});
         glsl.push_back({.target = test::ShaderPackages::kGlsl430, .code = test::ShaderPackages::bytes(std::format("void main() {{ /* {} */ }}", copy))});
-        program.codes[0].vertex.source = program.codes[0].fragment.source = metal.size() - 1;
-        program.codes[1].vertex.source = program.codes[1].fragment.source = glsl.size() - 1;
+        program.codes[0].vertex = program.codes[0].fragment = metal.size() - 1;
+        program.codes[1].vertex = program.codes[1].fragment = glsl.size() - 1;
         contents.programs.push_back(std::move(program));
     }
 
     for (graphics::ShaderPackage::Program& program : contents.programs) {
-        program.codes[1].vertex.source = program.codes[1].fragment.source = program.codes[1].vertex.source + metal.size();
+        program.codes[1].vertex = program.codes[1].fragment = program.codes[1].vertex + metal.size();
     }
 
     contents.sources = metal;
     contents.sources.insert(contents.sources.end(), glsl.begin(), glsl.end());
     const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
-    const std::shared_ptr<const graphics::ShaderPackage>& package = shader.getResource()->package;
+    const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
+    const std::shared_ptr<const graphics::ShaderPackage>& package = resource->package;
     EXPECT_EQ(package->getChunkCount(), 6U);
     EXPECT_EQ(package->getDecodedChunkCount(), 0U);
+    EXPECT_EQ(resource->layouts.size(), 1U);
+    EXPECT_EQ(resource->interfaces.size(), 2U);
+    EXPECT_EQ(resource->getInfo("sprite_39").layout, resource->getInfo("sprite").layout);
 
     test::EngineFixture fixture;
     gpu::NullDevice device(gpu::Device::Language::MetalMacos);
-    (void)shader.getResource()->getProgram(device, fixture.engine().getGraphics().getPreparations(), "sprite_39");
+    (void)resource->getProgram(device, fixture.engine().getGraphics().getPreparations(), "sprite_39");
     EXPECT_EQ(package->getDecodedChunkCount(), 1U);
+}
+
+// Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
+TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
+    const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "mesh3d.shader");
+    const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
+    const std::string first = full->getPrograms().front().name;
+    const std::string last = full->getPrograms().back().name;
+    // clang-format off
+    const Contents kept = graphics::ShaderPackageWriter::keep(*full, [&first, &last](const graphics::ShaderPackage::Program& program) {
+        return program.name == first || program.name == last;
+    });
+    // clang-format on
+    const std::vector<std::uint8_t> written = graphics::ShaderPackageWriter::write(kept);
+    EXPECT_GT(full->getDecodedChunkCount(), 0U);
+    EXPECT_LE(full->getDecodedChunkCount(), 2U * full->getTargets().size() * 2U);
+    EXPECT_LT(written.size(), bytes.size() / 20);
+
+    const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(written);
+    ASSERT_EQ(read->getPrograms().size(), 2U);
+    EXPECT_EQ(read->getLayouts().size(), 2U);
+    for (const graphics::ShaderPackage::Program& program : read->getPrograms()) {
+        const auto original = std::ranges::find(full->getPrograms(), program.name, &graphics::ShaderPackage::Program::name);
+        ASSERT_NE(original, full->getPrograms().end());
+        for (std::size_t target = 0; target < program.codes.size(); ++target) {
+            for (const auto& [source, from] : {std::pair(program.codes[target].vertex, original->codes[target].vertex), std::pair(program.codes[target].fragment, original->codes[target].fragment)}) {
+                EXPECT_TRUE(std::ranges::equal(read->getSource(source).code, full->getSource(from).code)) << program.name;
+                EXPECT_TRUE(std::ranges::equal(read->getSource(source).library, full->getSource(from).library)) << program.name;
+            }
+        }
+    }
 }
 
 // The renderer makes each of its programs the first time a draw needs it, so starting an engine compiles no shader and a frame of sprites compiles only the sprite program.
