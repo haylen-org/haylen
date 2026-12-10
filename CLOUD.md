@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | probes, a c8i.8xlarge spot with the Android GPU tests of the shadow probes | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the start of probes
+Last updated: 2026-12-10, at the end of probes
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-10, at the start of probes
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | probes | 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1d | 2026-12-10 13:05 UTC | Shutdown timer at 2 hours | The Android GPU tests on the emulator of CI with the two probes of the black shadows of 3D and the head they change | About US$0.60 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-10 13:05 | probes | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 16 min | US$0.18 (estimate) | ✅ the shadows of 3D draw right on the OpenGL ES of the emulator of CI once the searches no longer read the atlas through a second sampler, which names the cause, while the size of the block of tiles does not matter, ❌ the emulator stops answering in the shadow filter test on all three heads, a second defect that the line splits next | 99.9 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 12:20 | facing4 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 9 min | US$0.10 (estimate) | ✅ the lighting tests of 3D pass on the OpenGL ES of the emulator of CI with the facing carried by the vertex stage, ❌ the shadows of 3D read black on that driver and the device went offline during the shadow filter tests, which the line investigates | 99.7 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:40 | facing3 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 10 min | US$0.12 (estimate) | ✅ the emulator of CI ran the whole GPU suite with the facing fix, ❌ 53 tests of OpenGL ES, since the uniform the fix added to the lit fragment stages pushed them past the uniform vectors of the driver, which shows that those stages already sit near the limit, so the line fixes both | 100.0 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 11:20 | facing2 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 13 min | US$0.15 (estimate) | ✅ without the facing fix, the 14 lighting tests of 3D fail on the OpenGL ES of the emulator of CI as in the matrix, ❌ the emulator went offline during the shadow filter tests, and the run with the fix could not install over the test app that the dead run left, a defect of the tooling that the line fixes, so the fix runs again alone on facing3 | | ✅ terminated, no volume, group or key left |
