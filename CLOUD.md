@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | streams2, a c8i.8xlarge spot with the rebased stream branches | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-11, at the start of streams2
+Last updated: 2026-12-11, at the end of streams2
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-11, at the start of streams2
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | streams2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge | Spot | us-east-1b | 2026-12-11 05:45 UTC | Shutdown timer at 8 hours, kept for the gizmo line | The steps of the rebased stream branches that streams did not pass, on a disk of 300 GB, inside the owner's US$8 | About US$0.60 | Running |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-11 05:45 | streams2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot with a disk of 300 GB | 241 min | US$2.60 (estimate) | ✅ 73 steps of the nine rebased stream branches passed and none failed: every commit alone, GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the test project and the Android GPU tests, while the Android GPU tests and GCC of the head of the glass line had not run yet when the owner stopped the night's work | 82.8 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-11 04:05 | streams | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 80 min | US$0.80 (estimate) | ✅ 38 steps of the rebased stream branches, among them the heads of the noise and water lines on every GPU device and browser, ❌ the disk of 120 GB filled once three more lines joined the machine, so every later build stopped and the steps run again on streams2 with a disk of 300 GB, and the WebGPU of the head of the nodes line ran out of time in three tests under the load, which a card follows | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-09 23:51 | haylen-batch-mac2 | 🟣 Scaleway | 🍎 macOS 27 | M2-M hourly | About 25 hours | About €4.50 (estimate) | ✅ two self-hosted runners for the macOS jobs of the matrices of the picking and test menu line, the 3D port line and main, all green, deleted once the matrix of main ended, with the repository variable and both runners removed first | | ✅ deleted, no server left, no runner and no variable left |
 | 🟢 | 2026-12-10 21:20 | land6 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot in us-east-1b | 12 min | US$0.12 (estimate) | ✅ the whole GPU suite of Android passed on the emulator of CI with the final head of the 3D port line, which draws without shadows on that driver, ❌ the second run was lost when AWS took the spot machine back | | ✅ terminated, no volume, group or key left |
