@@ -15592,6 +15592,8 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/car-dashboard` desenha o 
 - A parte da Apple espera o KB-538: hoje o runtime da Apple responde a configuração de toda cena com o seu próprio delegate, então a cena do CarPlay nunca chega a um plugin, e uma abertura pelo carro trataria a cena do CarPlay como a janela do app. O plugin local `dashboard-car` ainda não existe.
 - No branch `carplay-dashboard` o plugin local `dashboard-car` mostra no CarPlay o template de mapa, a prévia das rotas e a navegação com as manobras que o Lua do sample manda, com instrução, símbolo, imagem do cruzamento, distância, tempo e faixas. O build do simulador do iOS passou na verificação com o manifesto de cenas e a permissão de mapas do CarPlay. Faltam as capturas da tela do CarPlay do simulador e a resposta à Apple, numa rodada curta com a janela do DeviceHub depois que as linhas do renderizador, das demos 3D e da GUI entrarem.
 
+- Em 2026-12-11 as primeiras capturas saíram do simulador do iOS 18.6 pelo Simulator do Xcode 26.6, já que o Xcode 27.2 só liga o CarPlay a um iPhone físico e o host do CarPlay do iOS 26.5 cai em todo `CPMapTemplate` (manda `vehicleSupportsDestinationSharing` a um `CPSTemplateInstance` que não o implementa). O dono recusou essas capturas: o fundo atrás dos templates era uma vista lisa. O app desenha o mapa na tela inteira do CarPlay pela engine, com rota, carro, câmera que segue, paletas de dia e de noite e a área que os templates cobrem livre, com uma nota de desenho antes do código, e as capturas novas entram na pasta com nomes novos.
+
 #### Attachments
 
 - None
