@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (397 tasks) | DOING (23 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (98 tasks) | DONE (116 tasks, 30 days) |
+| TODO (398 tasks) | DOING (23 tasks) | BLOCKED (2 tasks) | REVIEW (1 tasks) | TESTING (98 tasks) | DONE (116 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-638 · O compilador de shaders recusa um programa que passa do que o OpenGL ES 3.0 e o WebGL2 garantem](#kb-638)**<br>🟡 medium · `test` · 4/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-479 · Bloco 3 da GUI: propriedades e eventos tipados dos componentes](#kb-479)**<br>🔴 critical · `refactor` · 8/10 | **[KB-104 · Rótulos e marcadores presos ao mundo](#kb-104)**<br>🟡 medium · `feature` · 5/10 |
@@ -390,6 +390,7 @@
 | **[KB-640 · A instalação dos pacotes de shaders 3D apaga o pacote cuja fonte saiu](#kb-640)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-641 · Os seis testes 3D que entraram depois do palco compartilhado passam a usar o palco](#kb-641)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
 | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
+| **[KB-643 · O teste do tap de áudio falha às vezes com a máquina carregada](#kb-643)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -17844,6 +17845,28 @@ No lote Linux com a máquina carregada, o WebGPU da ponta de `nodes-3d-r` falhou
 
 - None
 
+### KB-643
+
+- **Title:** O teste do tap de áudio falha às vezes com a máquina carregada
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 3
+
+#### Description
+
+Numa rodada completa de `haylen test` no Mac com avisos como erros e a máquina carregada, `AudioTapTest.HearsWhatTheOutputOfThePlatformPlays` (`engine/tests/audio/AudioTapTests.cpp:273`) falhou uma vez: o registro da saída da plataforma não bateu com os quadros que o tap ouviu. O mesmo teste passou dez vezes seguidas sozinho e a rodada seguinte passou inteira, e a branch em que aconteceu não toca no áudio, então o defeito já está na `main`. Achar a raiz da corrida entre a saída da plataforma e o tap, sem afrouxar o teste nem esperar mais tempo.
+
+#### Acceptance criteria
+
+- [ ] A causa da diferença entre o registro e os quadros do tap está explicada.
+- [ ] O teste passa em execuções repetidas com a máquina carregada e nos sanitizadores de threads e de endereços.
+- [ ] Um teste falha sem a correção.
+
+#### Attachments
+
+- None
+
 ## Working agreements
 
 ### Scope and flow
@@ -17866,7 +17889,7 @@ No lote Linux com a máquina carregada, o WebGPU da ponta de `nodes-3d-r` falhou
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-643. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-644. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
