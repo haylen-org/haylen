@@ -228,7 +228,7 @@ Each platform delivers keys in its own way. The engine keeps one rule everywhere
 
 ### Mouse
 
-Mouse buttons are `'left'`, `'right'` and `'middle'`. The function `input.mousePosition()` returns the position of the mouse in design coordinates. The function `input.mouseDelta()` returns the movement of this frame, which keeps working while [`haylen.window`](../lua-api/window.md) locks the mouse. The function `input.mouseScroll()` returns the scroll of the wheel or the trackpad, in steps of a wheel. On Android 14 and later the two-finger swipe of a touchpad scrolls the same way, as the trackpads of macOS do, and never reaches the app as a touch. The function `input.setScrollSpeed()` and the key `input.scrollSpeed` of `haylen.json` make every scroll faster or slower. The function `input.mouseInside()` tells whether the mouse is over the window.
+Mouse buttons are `'left'`, `'right'` and `'middle'`. The function `input.mousePosition()` returns the position of the mouse in design coordinates. The function `input.mouseDelta()` returns the movement of this frame, which keeps working while [`haylen.window`](../lua-api/window.md) locks the mouse. The function `input.mouseScroll()` returns the scroll of the wheel or the trackpad, in steps of a wheel. On Android 14 and later the two-finger swipe of a touchpad scrolls the same way, as the trackpads of macOS do, and never reaches the app as a touch. The function `input.setScrollSpeed()` and the key `input.scrollSpeed` of `haylen.json` make every scroll faster or slower. A display that a plugin provides, such as the car display of CarPlay, keeps its own scroll, which `input.mouseScroll(display)` reads with the id of the display, as [input of other displays](#input-of-other-displays) explains. The function `input.mouseInside()` tells whether the mouse is over the window.
 
 A camera turns a point in design coordinates, the space of the mouse, into a place in the world with `camera:screenToWorld`. It counts the viewport of the camera too.
 
@@ -443,6 +443,23 @@ scene.push({
         if e.type == 'keyDown' and not e['repeat'] then
             input.defineAction({name = 'jump', type = 'button', bindings = {'key:' .. e.key, 'button:south'}})
             scene.pop()
+        end
+    end,
+})
+```
+
+### Input of other displays
+
+A display that a plugin provides, such as the car display of CarPlay or of Android Auto, hands its input to the input of the engine, tagged with the id of the display in the field `display` of the event, which is empty for the window of the app. The input reaches every part of the engine as the input of the window does: the listeners of `input::Input::listen` and the hook `event` of the top scene hear it with its tag. Its keys, such as the directions and the select of a knob, join the keyboard, so the action map and the focus of the UI follow them. Its pointer keeps the points of its display, so it never moves the pointer of the window, never reaches the GUIs of the window and adds its scroll up apart, which `input.mouseScroll(display)` reads. The [displays guide](../platform/displays.md#displays-from-plugins) explains how a plugin provides a display.
+
+```lua
+local input = require('haylen.input')
+local scene = require('haylen.scene')
+
+scene.push({
+    event = function(self, e)
+        if e.display == 'dashboard-car.carplay' and e.type == 'mouseScroll' then
+            self.panX, self.panY = (self.panX or 0) + e.scrollX, (self.panY or 0) + e.scrollY
         end
     end,
 })

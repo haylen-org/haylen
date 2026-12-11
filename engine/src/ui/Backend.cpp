@@ -552,9 +552,9 @@ void Backend::setKeyboardArea(const math::Rect& designArea) {
     textSession->setKeyboardFrame(designArea.isEmpty() ? math::Rect{} : math::Rect::fromMinMax(toUi(designArea.getMin()), toUi(designArea.getMax())));
 }
 
-// The mouse that a finger drives for the app never reaches ImGui, which follows the finger itself, so a drag of the finger scrolls the area under it.
+// The mouse that a finger drives for the app never reaches ImGui, which follows the finger itself, so a drag of the finger scrolls the area under it. The pointer of a display that a plugin provides points at that display, which shows no GUI of the window.
 void Backend::handlePointer(const platform::Event& event, const graphics::Viewport& viewport) {
-    if (event.fromTouch) {
+    if (event.fromTouch || event.isPointerOfProvidedDisplay()) {
         return;
     }
 

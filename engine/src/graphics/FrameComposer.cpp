@@ -88,6 +88,7 @@ struct FrameComposer::State {
     std::optional<Shader> filter;
     bool passOpen = false;
     bool submitting = false;
+    bool windowShown = true;
     Stats stats;
 };
 
@@ -264,7 +265,10 @@ void FrameComposer::endFrame(bool transparent) {
 
         current.submitting = true;
         renderOffscreen();
-        renderScreen(transparent);
+        if (current.windowShown) {
+            renderScreen(transparent);
+        }
+
         renderPresentations();
         current.submitting = false;
         current.device.getGpu().commit();
@@ -284,6 +288,10 @@ void FrameComposer::endFrame(bool transparent) {
     }
 
     finishFrame();
+}
+
+void FrameComposer::setWindowShown(bool value) noexcept {
+    state->windowShown = value;
 }
 
 void FrameComposer::processReads() {

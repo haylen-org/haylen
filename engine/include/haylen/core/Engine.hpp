@@ -708,6 +708,7 @@ class Engine final {
     void releaseHeldInput();
     void refreshForegroundState();
     [[nodiscard]] AppState getForegroundState() const noexcept;
+    [[nodiscard]] AppState getSuspendedState() const noexcept;
     void applyCover();
     void applyStateMute();
     void followBackgroundPlayback();

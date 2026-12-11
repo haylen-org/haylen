@@ -116,7 +116,7 @@ The platform moves the app between three states. The function `haylen.appState()
 | State | Meaning | Event |
 | --- | --- | --- |
 | `'active'` | In the foreground with the focus. | `appActive` |
-| `'inactive'` | Still visible, but the window lost the focus, the system interrupted the app, such as with a phone call, or native UI of a plugin covers it. | `appInactive` |
+| `'inactive'` | Still visible, but the window lost the focus, the system interrupted the app, such as with a phone call, or native UI of a plugin covers it. A window in the background also leaves the app inactive while a [display of a plugin](../platform/displays.md#displays-from-plugins) shows it, such as the car display of CarPlay while the phone is locked, so the app keeps drawing there. | `appInactive` |
 | `'background'` | Hidden, such as a minimized window, another app on a phone or a hidden browser tab. | `appBackground` |
 
 Each platform tells the engine about these changes in its own way.

@@ -735,6 +735,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/VideoStream.cpp
   src/platform/Display.cpp
   src/platform/Displays.cpp
+  src/platform/DisplaysService.cpp
   src/platform/Outputs.cpp
   src/platform/Window.cpp
   src/platform/WindowPlacement.cpp
@@ -1209,6 +1210,7 @@ elseif(APPLE)
     src/platform/apple/AppleBattery.mm
     src/platform/apple/AppleBridge.mm
     src/platform/apple/AppleDesktop.mm
+    src/platform/apple/AppleDisplayFrames.mm
     src/platform/apple/AppleDisplays.mm
     src/platform/apple/AppleCutouts.mm
     src/platform/apple/AppleFold.mm
@@ -1243,7 +1245,9 @@ elseif(APPLE)
     src/platform/apple/HaylenAccessibilityView.mm
     src/platform/apple/HaylenAudioStream.mm
     src/platform/apple/HaylenBridge.mm
+    src/platform/apple/HaylenDisplay.mm
     src/platform/apple/HaylenDisplaySceneDelegate.mm
+    src/platform/apple/HaylenDisplayView.mm
     src/platform/apple/HaylenFieldEditor.mm
     src/platform/apple/HaylenOverlay.mm
     src/platform/apple/HaylenOverlayItem.mm

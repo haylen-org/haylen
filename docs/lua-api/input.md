@@ -245,9 +245,11 @@ scene.push({
 })
 ```
 
-### input.mouseScroll()
+### input.mouseScroll(display)
 
 Returns the scroll of this frame as two numbers, horizontal and vertical, in steps of a wheel. Positive values scroll to the left and up. A step of a mouse wheel counts as `1`, and a trackpad counts every 40 points of the screen it moves as one step. Chromium and Safari report most mouse wheels to a page in points, about 100 for a step, so there a step counts as about `2.5`. The speed of [`input.setScrollSpeed`](#inputsetscrollspeedspeed) multiplies both numbers.
+
+Without `display` it is the scroll of the window. With the id of a display that a plugin provides, it is the scroll of that display, such as a pan of the map of the car display of CarPlay, in the same steps, which never adds to the scroll of the window.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -261,6 +263,9 @@ scene.push({
     update = function(self, dt)
         local _, scroll = input.mouseScroll()
         self.camera:zoomAt(1 + scroll * 0.1, input.mousePosition())
+        -- A pan of the car display moves its map, which the window never hears.
+        local panX, panY = input.mouseScroll('dashboard-car.carplay')
+        self.panX, self.panY = (self.panX or 0) + panX * 40, (self.panY or 0) + panY * 40
     end,
 })
 ```
@@ -2111,7 +2116,7 @@ scene.push({
 
 ## Events
 
-A scene with an `event(self, e)` hook receives every input event of the player as a table, as soon as it arrives and before the frame that uses it. The changes of the window and the system, such as the app going to the background, reach the listeners of [`haylen.events`](events.md#engine-events) instead. The field `type` names the event, and the other fields depend on the type. Positions and movements are in design coordinates. Key, character, mouse and touch events also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the event happened.
+A scene with an `event(self, e)` hook receives every input event of the player as a table, as soon as it arrives and before the frame that uses it. The changes of the window and the system, such as the app going to the background, reach the listeners of [`haylen.events`](events.md#engine-events) instead. The field `type` names the event, and the other fields depend on the type. Positions and movements are in design coordinates. An event of a display that a plugin provides, such as the car display of CarPlay, carries the id of that display in `display`, with its positions in the points of that display, as the [input guide](../input/input.md#input-of-other-displays) explains. Key, character, mouse and touch events also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held when the event happened.
 
 | Type | Fields |
 | --- | --- |

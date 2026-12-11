@@ -10,7 +10,7 @@ local display = require('haylen.display')
 
 ### display.list()
 
-Returns every display of the device as a list of tables, in the order of the platform. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreen()`](#displayrequesteveryscreen) asks for.
+Returns every display of the device as a list of tables, in the order of the platform, and then the displays that plugins provide, such as the car display of CarPlay. The list always holds at least one display, and the primary one is flagged. A browser lists only the screen of the page until the person lets the page see every screen, which [`display.requestEveryScreen()`](#displayrequesteveryscreen) asks for.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -22,6 +22,9 @@ Returns every display of the device as a list of tables, in the order of the pla
 | `refreshRate` | number | The frames per second that the display shows, or `0` where the platform does not tell it, as browsers never do. |
 | `primary` | boolean | `true` for the primary display: the main monitor of a desktop and the built-in screen of a phone or a tablet. |
 | `modes` | list | The modes that the display can run in, each a table with `width` and `height` in pixels, `refreshRate` and `scale`. The function [`window.setFullscreen`](window.md#windowsetfullscreenenabled-options) takes one for exclusive fullscreen. The list is empty where the platform has no modes, as on the web. |
+| `origin` | string | `'system'` for a display of the device, or `'plugin'` for a display that a plugin provides, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
+| `plugin` | string or `nil` | The id of the plugin that provides the display, such as `'dashboard-car'`. |
+| `appearance` | string or `nil` | `'light'` or `'dark'` for a display that tells which colors it shows, such as the night mode of a car, and `nil` where the display does not tell. |
 
 The displays of a desktop share the points of the desktop, from the top left corner of the primary display, as the [desktop guide](../platform/desktop.md#desktop-points) explains. Each display of a phone, a tablet, a TV or Android has its own points from its own top left corner. Browsers place their screens in CSS pixels of the screen space of the device.
 
@@ -133,6 +136,8 @@ An output of the app on another display, which `display.open` returns.
 | `ending` | string or `nil` | Once closed, why: `'app'` for `output:close()`, `'person'` for a window that the person closed, `'disconnected'` for a display that went away, or `'unsupported'` where the platform or the graphics API cannot show it there. |
 | `width`, `height` | integer | The size of its target in pixels, the size of the drawable of its display, or `0` before it first shows. |
 | `scale` | number | The pixels in a point of its display. |
+| `workArea` | `Rect` | The part of the output that its display leaves free, in its points from its top left corner, such as the map of a car display without the panels that the system draws over it. It is the whole output where nothing covers it, and it follows `displayChanged`. |
+| `appearance` | string or `nil` | `'light'` or `'dark'` where the display tells which colors it shows, and `nil` otherwise. It follows `displayChanged`. |
 | `target` | `RenderTarget` or `nil` | The render target that the app draws into, `nil` before the output first shows. It changes when the display changes its size. |
 | `clearColor` | `Color` | The color of the bars around the target. It can be set. |
 
@@ -158,7 +163,7 @@ The displays publish these events on [`haylen.events`](events.md#engine-events).
 | --- | --- | --- |
 | `displayConnected` | A display connected, or a browser showed the page another screen. | `{display, name}`, the id and the name of the display. |
 | `displayDisconnected` | A display disconnected. | `{display, name}` |
-| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, modes or name, such as when the taskbar moved or the resolution changed. | `{display, name}` |
+| `displayChanged` | A display changed its bounds, work area, scale, refresh rate, modes, name or appearance, such as when the taskbar moved, the resolution changed or a car display turned to night. | `{display, name}` |
 | `windowDisplayChanged` | The window moved to another display, as `display.current()` reports it. | `{display}`, the id of the display. |
 | `outputShown` | The display shows an output, the first time or after it was hidden. | `{output, display, width, height, scale}`, where `output` is the `id` of the output and the size is in pixels. |
 | `outputResized` | The target of an output that shows changed its size with its display. | `{output, display, width, height, scale}` |
@@ -180,7 +185,7 @@ end)
 
 ## C++
 
-C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns, and opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreen()` does. The platform reports its displays through `platform::Window::getDisplays()` and `getDisplayId()`.
+C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns, and a plugin adds its displays through its static `add`, `update`, `remove`, `setForeground` and `postInput`, or through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), and opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreen()` does. The platform reports its displays through `platform::Window::getDisplays()` and `getDisplayId()`.
 
 ## Errors
 

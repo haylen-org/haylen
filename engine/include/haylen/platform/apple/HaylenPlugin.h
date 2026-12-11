@@ -12,6 +12,7 @@
 
 #import "haylen/platform/apple/HaylenAudioStream.h"
 #import "haylen/platform/apple/HaylenBridge.h"
+#import "haylen/platform/apple/HaylenDisplay.h"
 #import "haylen/platform/apple/HaylenRequirements.h"
 #import "haylen/platform/apple/HaylenScreen.h"
 #import "haylen/platform/apple/HaylenVideoStream.h"
@@ -110,6 +111,11 @@ NS_SWIFT_SENDABLE
 
 // Opens the audio stream `name` of the plugin, which the app plays through `handle:audioStream(name)`, with its sample rate, its channels, its format and room for `capacity` frames, or returns the stream that is open already. Returns `nil` and logs why for an empty name, a rate, channel count or capacity below 1, or a stream that is open with another rate, channel count or format.
 - (nullable HaylenAudioStream*)openAudioStream:(NSString*)name sampleRate:(NSInteger)sampleRate channels:(NSInteger)channels format:(HaylenAudioStreamFormat)format capacity:(NSInteger)capacity NS_SWIFT_NAME(openAudioStream(_:sampleRate:channels:format:capacity:));
+
+#if !TARGET_OS_OSX
+// Adds the display `<id>.<name>` of the plugin with the title that people read, which shows the app over the whole view, such as the window of the car display of CarPlay, under the other subviews of the view. The engine lists it among its displays until the plugin removes it, also while the app starts again. Returns `nil` and logs why for an empty name or a name that a display of the plugin has.
+- (nullable HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view NS_SWIFT_NAME(addDisplay(_:title:view:)) NS_SWIFT_UI_ACTOR;
+#endif
 
 // A retained event waits for the first listener of its name, such as the link that opened the app, which arrives before the app listens. The batched events of a name that arrive in one frame reach the app as one list in order, such as the readings of a sensor. NSData values anywhere inside a payload cross as byte buffers.
 - (void)emit:(NSString*)event payload:(nullable id)payload;

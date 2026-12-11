@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Log.hpp"
@@ -19,6 +20,7 @@
 
 #if !TARGET_OS_OSX
 #import "platform/apple/ApplePresenter.hpp"
+#import "platform/apple/HaylenDisplay+Runtime.h"
 #endif
 
 using haylen::core::Log;
@@ -94,6 +96,21 @@ using haylen::platform::VideoStream;
     });
     // clang-format on
 }
+
+#if !TARGET_OS_OSX
+- (HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view {
+    // clang-format off
+    return BoundaryGuard::run(__func__, nil, [&]() -> HaylenDisplay* {
+        if (name.length == 0) {
+            throw std::invalid_argument("A display of the plugin \"" + std::string(self.identifier.UTF8String) + "\" needs a name.");
+        }
+
+        NSString* identifier = [NSString stringWithFormat:@"%@.%@", self.identifier, name];
+        return [[HaylenDisplay alloc] initWithIdentifier:identifier plugin:self.identifier title:title view:view];
+    });
+    // clang-format on
+}
+#endif
 
 - (HaylenAudioStream*)openAudioStream:(NSString*)name sampleRate:(NSInteger)sampleRate channels:(NSInteger)channels format:(HaylenAudioStreamFormat)format capacity:(NSInteger)capacity {
     // clang-format off

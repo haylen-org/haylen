@@ -61,6 +61,7 @@
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "platform/DisplaysService.hpp"
 #include "platform/Host.hpp"
 
 namespace haylen::core {
@@ -82,6 +83,7 @@ struct EngineState {
     std::unique_ptr<FramesService> framesService;
     std::unique_ptr<ProfilerService> profilerService;
     std::unique_ptr<StartHoldsService> startHoldsService;
+    platform::DisplaysService displaysService;
     std::shared_ptr<io::Package> package;
     AppConfig config;
     std::unique_ptr<Application> application;
@@ -127,6 +129,8 @@ struct EngineState {
     // The input of the player that arrived since the stage `haylen.stage.input` of the last frame, in its order, and the storage that the stage hands to the listeners, which the next frame reuses.
     std::vector<platform::Event> queuedInput;
     std::vector<platform::Event> deliveredInput;
+    // What the displays that plugins provide reported since the last frame, which the platform stage handles like the reports of the platform, in storage that every frame reuses.
+    std::vector<platform::Event> displayNews;
 
     // The window, the keyboard, the network and the gamepads as the app last heard of them, so every change is published once. A connected gamepad keeps its name here so its disconnection can report it.
     bool fullscreen = false;
@@ -162,6 +166,8 @@ struct EngineState {
 
     // An app in the foreground is active only while its window has the focus, no interruption of the system, such as a phone call, holds it and no native UI of a plugin covers it.
     bool focused = true;
+    // Whether the platform put the window of the app in the background, while a display that a plugin provides may still show the app, such as a car display while the phone is locked.
+    bool windowSuspended = false;
     bool interrupted = false;
     bool covered = false;
 

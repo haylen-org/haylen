@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <functional>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
@@ -87,6 +89,8 @@ class Input final {
     [[nodiscard]] math::Vec2 getMouseScroll() const noexcept {
         return mouseScroll;
     }
+    // The scroll of the frame on a display that a plugin provides, such as a pan on the car display of CarPlay, in the same steps, which never adds to the scroll of the window.
+    [[nodiscard]] math::Vec2 getMouseScroll(std::string_view display) const noexcept;
     [[nodiscard]] bool isMouseInside() const noexcept {
         return mouseInside;
     }
@@ -144,6 +148,11 @@ class Input final {
     [[nodiscard]] bool isActive() const noexcept;
 
   private:
+    struct DisplayScroll {
+        std::string display;
+        math::Vec2 scroll{};
+    };
+
     static const GamepadState kDisconnectedGamepad;
 
     core::Signal<const platform::Event&> listeners;
@@ -153,6 +162,7 @@ class Input final {
     [[nodiscard]] static float applyDeadzone(float value, float threshold) noexcept;
 
     void handleTouches(const platform::Event& event, const graphics::Viewport& viewport);
+    void addDisplayScroll(const std::string& display, math::Vec2 scroll);
     [[nodiscard]] Touch* findActiveTouch(std::uint64_t id) noexcept;
     void hideButtons(std::size_t index) noexcept;
     [[nodiscard]] bool hasGamepadPress(std::size_t index) const noexcept;
@@ -176,6 +186,7 @@ class Input final {
     math::Vec2 mouseFramebufferPosition{};
     math::Vec2 mouseDelta{};
     math::Vec2 mouseScroll{};
+    std::vector<DisplayScroll> displayScrolls;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
     bool mouseInside = false;

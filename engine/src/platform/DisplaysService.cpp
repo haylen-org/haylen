@@ -1,0 +1,130 @@
+#include "platform/DisplaysService.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <stdexcept>
+#include <string>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/input/Controls.hpp"
+#include "haylen/platform/Displays.hpp"
+
+namespace haylen::platform {
+
+// A display that `Displays` refuses, such as one whose id another display has, fails the call as invalid with the sentence of `Displays`.
+void DisplaysService::add(const DisplaysClient::Description& description) {
+    try {
+        Displays::add(toDisplay(description), toSurface(description));
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    }
+}
+
+void DisplaysService::update(const DisplaysClient::Description& description) {
+    requireProvided(description.id);
+    Displays::update(toDisplay(description), toSurface(description).size);
+}
+
+void DisplaysService::setPresence(std::string_view id, DisplaysClient::Presence presence) {
+    requireProvided(id);
+    Displays::setForeground(id, presence == DisplaysClient::Presence::Foreground);
+}
+
+void DisplaysService::postInput(std::string_view id, const DisplaysClient::Input& input) {
+    requireProvided(id);
+    Displays::postInput(id, toEvent(input));
+}
+
+void DisplaysService::remove(std::string_view id) noexcept {
+    Displays::remove(id);
+}
+
+Display DisplaysService::toDisplay(const DisplaysClient::Description& description) {
+    if (description.scale <= 0.0F || !std::isfinite(description.scale)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs a scale above 0, the pixels in a point of the display.", description.id));
+    }
+
+    if (description.bounds.width <= 0.0F || description.bounds.height <= 0.0F) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs bounds with an area.", description.id));
+    }
+
+    Display display{.id = std::string(description.id), .name = std::string(description.name), .bounds = description.bounds, .workArea = description.workArea, .scale = description.scale, .refreshRate = description.refreshRate};
+    display.plugin = std::string(description.plugin);
+    if (description.appearance == DisplaysClient::Appearance::Light) {
+        display.appearance = Theme::Light;
+    } else if (description.appearance == DisplaysClient::Appearance::Dark) {
+        display.appearance = Theme::Dark;
+    }
+
+    return display;
+}
+
+// The surface covers the bounds of the display in its pixels.
+gpu::Surface DisplaysService::toSurface(const DisplaysClient::Description& description) {
+    gpu::Surface surface;
+    const int width = static_cast<int>(std::lround(description.bounds.width * description.scale));
+    const int height = static_cast<int>(std::lround(description.bounds.height * description.scale));
+    surface.size = {.width = width, .height = height, .windowWidth = width, .windowHeight = height};
+    void* handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(description.surface));
+    if (handle == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The display \"{}\" needs the native handle of its surface.", description.id));
+    }
+
+    if (description.surfaceKind == DisplaysClient::SurfaceKind::MetalLayer) {
+        surface.kind = gpu::Surface::Kind::MetalLayer;
+        surface.layer = handle;
+    } else {
+        surface.kind = gpu::Surface::Kind::Android;
+        surface.window = handle;
+    }
+
+    return surface;
+}
+
+Event DisplaysService::toEvent(const DisplaysClient::Input& input) {
+    Event event{.position = input.position};
+    if (input.kind == DisplaysClient::InputKind::Scroll) {
+        event.type = Event::Type::MouseScroll;
+        event.scroll = input.scroll;
+        event.preciseScroll = input.precise;
+        event.scrollPhase = toPhase(input.phase);
+        return event;
+    }
+
+    const std::optional<input::Key> key = input::Controls::keyFromName(input.key);
+    if (!key) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The key \"{}\" is no key of the engine. Name a key as the scripts name it, such as \"up\" or \"enter\".", input.key));
+    }
+
+    event.type = input.kind == DisplaysClient::InputKind::KeyDown ? Event::Type::KeyDown : Event::Type::KeyUp;
+    event.key = *key;
+    return event;
+}
+
+Event::ScrollPhase DisplaysService::toPhase(DisplaysClient::ScrollPhase phase) noexcept {
+    switch (phase) {
+    case DisplaysClient::ScrollPhase::Began:
+        return Event::ScrollPhase::Began;
+    case DisplaysClient::ScrollPhase::Changed:
+        return Event::ScrollPhase::Changed;
+    case DisplaysClient::ScrollPhase::Ended:
+        return Event::ScrollPhase::Ended;
+    case DisplaysClient::ScrollPhase::Momentum:
+        return Event::ScrollPhase::Momentum;
+    case DisplaysClient::ScrollPhase::None:
+        return Event::ScrollPhase::None;
+    }
+
+    return Event::ScrollPhase::None;
+}
+
+void DisplaysService::requireProvided(std::string_view id) {
+    if (Displays::findProvided(id) == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No plugin provides the display \"{}\". Add it with \"add\" first.", id));
+    }
+}
+
+} // namespace haylen::platform

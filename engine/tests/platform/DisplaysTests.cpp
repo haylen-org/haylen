@@ -1,0 +1,223 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "gpu/NullDevice.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Plugin.hpp"
+#include "haylen/core/PluginDefinition.hpp"
+#include "haylen/core/PluginSet.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/Key.hpp"
+#include "haylen/platform/Displays.hpp"
+#include "haylen/platform/DisplaysClient.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/Output.hpp"
+#include "haylen/platform/Outputs.hpp"
+#include "platform/headless/HeadlessHost.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/TestApplication.hpp"
+
+namespace haylen::platform {
+
+// The displays that plugins provide through `haylen.platform.Displays`, such as the car display of CarPlay: the engine lists them with the displays of the system, the app opens outputs on them, and their input reaches the input of the engine with the id of the display.
+class DisplaysTest : public ::testing::Test {
+  protected:
+    // A plugin that reaches the displays through the contract, as a plugin of any language does.
+    class Provider final : public core::Plugin {
+      public:
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("test.car");
+            definition.setName("Car");
+            definition.require(DisplaysClient::kName, object);
+        }
+
+        [[nodiscard]] DisplaysClient client() const noexcept {
+            return DisplaysClient(object);
+        }
+
+      private:
+        HaylenObject object{};
+    };
+
+    // A fixture whose app adds the provider at every start.
+    class Fixture final : public test::EngineFixture {
+      public:
+        explicit Fixture(Provider*& provider) : EngineFixture({}, nullptr, {}, [&provider] { return std::make_unique<test::TestApplication>(nullptr, [&provider](core::PluginSet& set) { add(set, provider); }); }) {}
+
+      private:
+        static void add(core::PluginSet& set, Provider*& provider) {
+            auto made = std::make_unique<Provider>();
+            provider = made.get();
+            set.add(std::move(made));
+        }
+    };
+
+    // The displays of a plugin last for the process, so every test removes the ones it added.
+    void TearDown() override {
+        Displays::remove("test.car.dash");
+    }
+
+    // A car display of 800 by 480 points at twice the pixels, whose panels cover its left part.
+    [[nodiscard]] static DisplaysClient::Description describe() {
+        return {.id = "test.car.dash", .plugin = "test.car", .name = "Dash", .bounds = {0.0F, 0.0F, 800.0F, 480.0F}, .workArea = {300.0F, 0.0F, 500.0F, 480.0F}, .scale = 2.0F, .refreshRate = 60.0F, .appearance = DisplaysClient::Appearance::Dark, .surfaceKind = DisplaysClient::SurfaceKind::MetalLayer, .surface = 0x1000, .next = nullptr};
+    }
+};
+
+TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
+    Provider* provider = nullptr;
+    Fixture fixture(provider);
+    fixture.frames(1);
+    ASSERT_NE(provider, nullptr);
+    std::vector<std::string> heard;
+    core::LifetimeSource owner;
+    fixture.engine().getEvents().on<Displays::DisplayConnected>([&heard](const Displays::DisplayConnected& event, core::EventBus::Event&) { heard.push_back("connected " + std::string(event.display)); }, {.owner = owner.getLifetime()});
+    fixture.engine().getEvents().on<Displays::DisplayChanged>([&heard](const Displays::DisplayChanged& event, core::EventBus::Event&) { heard.push_back("changed " + std::string(event.display)); }, {.owner = owner.getLifetime()});
+    fixture.engine().getEvents().on<Outputs::OutputShown>([&heard](const Outputs::OutputShown& event, core::EventBus::Event&) { heard.push_back("shown " + std::to_string(event.width)); }, {.owner = owner.getLifetime()});
+    fixture.engine().getEvents().on<Outputs::OutputHidden>([&heard](const Outputs::OutputHidden&, core::EventBus::Event&) { heard.emplace_back("hidden"); }, {.owner = owner.getLifetime()});
+    fixture.engine().getEvents().on<Outputs::OutputClosed>([&heard](const Outputs::OutputClosed& event, core::EventBus::Event&) { heard.push_back("closed " + std::to_string(static_cast<int>(event.ending))); }, {.owner = owner.getLifetime()});
+
+    // The display joins the list in the next frame, after the displays of the system, with its plugin and its appearance.
+    provider->client().add(describe());
+    EXPECT_EQ(fixture.engine().getDisplays().find("test.car.dash"), nullptr);
+    fixture.frames(1);
+    const Display* display = fixture.engine().getDisplays().find("test.car.dash");
+    ASSERT_NE(display, nullptr);
+    EXPECT_EQ(display->origin, Display::Origin::Plugin);
+    EXPECT_EQ(display->plugin, "test.car");
+    EXPECT_EQ(display->appearance, std::optional(Theme::Dark));
+    EXPECT_EQ(fixture.engine().getDisplays().getAll().back().id, "test.car.dash");
+
+    // An output on it shows in the next frame on the surface of the display, in its pixels, with its work area and its appearance.
+    const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
+    EXPECT_TRUE(fixture.host().getOutputRequests().empty());
+    fixture.frames(1);
+    EXPECT_EQ(output->getState(), Output::State::Shown);
+    EXPECT_EQ(output->getSurfaceSize(), (math::Vec2{1600.0F, 960.0F}));
+    EXPECT_EQ(output->getWorkArea(), (math::Rect{300.0F, 0.0F, 500.0F, 480.0F}));
+    EXPECT_EQ(output->getAppearance(), std::optional(Theme::Dark));
+    ASSERT_EQ(fixture.host().getGpu().getAddedSurfaces().size(), 1U);
+    EXPECT_EQ(fixture.host().getGpu().getAddedSurfaces().begin()->second.layer, reinterpret_cast<void*>(0x1000));
+
+    // A change of the work area and the appearance reaches the output, a display in the background hides it, and a removed display ends it.
+    DisplaysClient::Description lighter = describe();
+    lighter.workArea = {0.0F, 0.0F, 800.0F, 380.0F};
+    lighter.appearance = DisplaysClient::Appearance::Light;
+    provider->client().update(lighter);
+    fixture.frames(1);
+    EXPECT_EQ(output->getWorkArea(), (math::Rect{0.0F, 0.0F, 800.0F, 380.0F}));
+    EXPECT_EQ(output->getAppearance(), std::optional(Theme::Light));
+    provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Background);
+    fixture.frames(1);
+    EXPECT_EQ(output->getState(), Output::State::Hidden);
+    EXPECT_TRUE(fixture.host().getGpu().getAddedSurfaces().empty());
+    provider->client().remove("test.car.dash");
+    fixture.frames(1);
+    EXPECT_EQ(output->getState(), Output::State::Closed);
+    EXPECT_EQ(output->getEnding(), Output::Ending::Disconnected);
+    EXPECT_TRUE(fixture.host().getClosedOutputs().empty());
+    EXPECT_EQ(heard, (std::vector<std::string>{"connected test.car.dash", "shown 1600", "changed test.car.dash", "hidden", "closed 2"}));
+}
+
+TEST_F(DisplaysTest, RefusesDisplaysAndInputThatItCannotTakeWithTheReason) {
+    Provider* provider = nullptr;
+    Fixture fixture(provider);
+    fixture.frames(1);
+    ASSERT_NE(provider, nullptr);
+    DisplaysClient::Description foreign = describe();
+    foreign.id = "other.dash";
+    try {
+        provider->client().add(foreign);
+        FAIL() << "A display whose id does not start with its plugin was added.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "The display \"other.dash\" of the plugin \"test.car\" needs an id that starts with \"test.car.\".");
+    }
+
+    provider->client().add(describe());
+    try {
+        provider->client().add(describe());
+        FAIL() << "A display was added twice.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "The display \"test.car.dash\" exists already, so a plugin provides it once.");
+    }
+
+    try {
+        provider->client().postInput("test.car.gone", {.kind = DisplaysClient::InputKind::Scroll, .position = {}, .scroll = {}, .precise = true, .phase = DisplaysClient::ScrollPhase::None, .key = {}, .next = nullptr});
+        FAIL() << "Input reached a display that no plugin provides.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_NOT_FOUND);
+    }
+
+    try {
+        provider->client().postInput("test.car.dash", {.kind = DisplaysClient::InputKind::KeyDown, .position = {}, .scroll = {}, .precise = false, .phase = DisplaysClient::ScrollPhase::None, .key = "knob", .next = nullptr});
+        FAIL() << "A key without a name of the engine reached the input.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "The key \"knob\" is no key of the engine. Name a key as the scripts name it, such as \"up\" or \"enter\".");
+    }
+}
+
+TEST_F(DisplaysTest, HandsTheInputOfADisplayToTheInputWithTheIdOfTheDisplay) {
+    Provider* provider = nullptr;
+    Fixture fixture(provider);
+    fixture.frames(1);
+    ASSERT_NE(provider, nullptr);
+    provider->client().add(describe());
+    fixture.frames(1);
+    std::vector<std::string> heard;
+    core::LifetimeSource owner;
+    const core::Connection listening = fixture.engine().getInput().listen([&heard](const Event& event) { heard.push_back(std::string(Event::kTypeNames[static_cast<std::size_t>(event.type)].first) + " " + event.display); }, owner.getLifetime());
+
+    // A pan of the display adds up apart from the scroll of the window, and its keys join the keyboard of the app, such as the directions of a knob.
+    provider->client().postInput("test.car.dash", {.kind = DisplaysClient::InputKind::Scroll, .position = {400.0F, 240.0F}, .scroll = {0.0F, 120.0F}, .precise = true, .phase = DisplaysClient::ScrollPhase::Changed, .key = {}, .next = nullptr});
+    provider->client().postInput("test.car.dash", {.kind = DisplaysClient::InputKind::KeyDown, .position = {}, .scroll = {}, .precise = false, .phase = DisplaysClient::ScrollPhase::None, .key = "left", .next = nullptr});
+    fixture.engine().frame(1.0 / 60.0);
+    EXPECT_EQ(heard, (std::vector<std::string>{"mouseScroll test.car.dash", "keyDown test.car.dash"}));
+    EXPECT_TRUE(fixture.engine().getInput().isKeyDown(input::Key::Left));
+
+    // The scroll of the frame adds up for the display alone until the frame ends.
+    fixture.engine().handleEvent({.type = Event::Type::MouseScroll, .scroll = {0.0F, 80.0F}, .preciseScroll = true, .display = "test.car.dash"});
+    EXPECT_EQ(fixture.engine().getInput().getMouseScroll("test.car.dash"), (math::Vec2{0.0F, 2.0F}));
+    EXPECT_EQ(fixture.engine().getInput().getMouseScroll(), (math::Vec2{}));
+}
+
+// A window that the platform puts in the background leaves the app in the foreground while a display of a plugin shows it, such as a car display while the phone is locked.
+TEST_F(DisplaysTest, KeepsTheAppInTheForegroundWhileADisplayOfAPluginShowsIt) {
+    Provider* provider = nullptr;
+    Fixture fixture(provider);
+    fixture.frames(1);
+    ASSERT_NE(provider, nullptr);
+    provider->client().add(describe());
+    fixture.frames(1);
+    const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
+    fixture.frames(1);
+    fixture.engine().handleEvent({.type = Event::Type::Suspended});
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Inactive);
+
+    // The frames draw the output of the display and leave the window in the background alone.
+    fixture.engine().requestRedraw();
+    fixture.frames(1);
+    const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+    EXPECT_TRUE(std::ranges::any_of(passes, [&output](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == output->getSurface(); }));
+    EXPECT_FALSE(std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; }));
+    provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Background);
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Background);
+    provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Foreground);
+    fixture.engine().handleEvent({.type = Event::Type::Resumed});
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Active);
+}
+
+} // namespace haylen::platform

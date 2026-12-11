@@ -11,7 +11,9 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Theme.hpp"
 
 namespace haylen::platform {
 
@@ -89,6 +91,16 @@ class Output final {
         return surfaceSize;
     }
 
+    // The part of the output that its display leaves free, in its points from its top left corner, such as the map of a car display without the panels that the system draws over it, or the whole output where nothing covers it.
+    [[nodiscard]] const math::Rect& getWorkArea() const noexcept {
+        return workArea;
+    }
+
+    // Whether the display of the output shows light or dark colors, which a display that a plugin provides tells, such as the night mode of a car, and empty where the display does not tell.
+    [[nodiscard]] std::optional<Theme> getAppearance() const noexcept {
+        return appearance;
+    }
+
   private:
     friend class Outputs;
 
@@ -101,6 +113,9 @@ class Output final {
     math::Color clearColor;
     int surface = 0;
     math::Vec2 surfaceSize;
+    math::Rect workArea;
+    std::optional<Theme> appearance;
+    bool provided = false;
 };
 
 } // namespace haylen::platform

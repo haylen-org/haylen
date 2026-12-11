@@ -21,7 +21,10 @@ Outputs::Outputs(Host& source, Displays& known, graphics::Device& device, core::
 Outputs::~Outputs() {
     for (const std::shared_ptr<Output>& output : outputs) {
         releaseSurface(*output);
-        host.closeOutput(output->id);
+        if (!output->provided) {
+            host.closeOutput(output->id);
+        }
+
         output->state = Output::State::Closed;
     }
 }
@@ -41,8 +44,28 @@ std::shared_ptr<Output> Outputs::open(std::string_view display, const Output::Op
 
     auto output = std::make_shared<Output>(nextId++, std::string(display), options.clearColor);
     outputs.push_back(output);
+    output->provided = Displays::findProvided(display) != nullptr;
+    follow(*output);
+
+    // The surface of a display that a plugin provides is there already, and the output shows it when the engine follows the displays in its next frame, as an output of the system shows once the platform reported it.
+    if (output->provided) {
+        Displays::announce();
+        return output;
+    }
+
     host.openOutput(output->id, display, options);
     return output;
+}
+
+// The output reads the work area and the appearance of its display, with the work area in its own points.
+void Outputs::follow(Output& output) const {
+    const Display* display = displays.find(output.displayId);
+    if (display == nullptr) {
+        return;
+    }
+
+    output.workArea = {display->workArea.x - display->bounds.x, display->workArea.y - display->bounds.y, display->workArea.width, display->workArea.height};
+    output.appearance = display->appearance;
 }
 
 void Outputs::close(Output& output) {
@@ -88,12 +111,33 @@ void Outputs::refresh(std::uint32_t number) {
 void Outputs::followDisplays() {
     snapshot.assign(outputs.begin(), outputs.end());
     for (const std::shared_ptr<Output>& output : snapshot) {
-        if (output->state != Output::State::Closed && displays.find(output->displayId) == nullptr) {
+        if (output->state == Output::State::Closed) {
+            continue;
+        }
+
+        if (displays.find(output->displayId) == nullptr) {
             end(*output, Output::Ending::Disconnected, {});
+            continue;
+        }
+
+        follow(*output);
+        if (output->provided) {
+            showProvided(*output);
         }
     }
 
     snapshot.clear();
+}
+
+// An output of a display that a plugin provides shows on the surface of that display while it is in the foreground, and hides while it is in the background, as the output of a platform does while the platform holds its surface back.
+void Outputs::showProvided(Output& output) {
+    const Displays::Provided* provided = Displays::findProvided(output.displayId);
+    if (provided == nullptr || !provided->foreground || !provided->surface.size.hasArea()) {
+        hide(output);
+        return;
+    }
+
+    show(output, provided->surface, provided->display.scale, true);
 }
 
 // A GPU device that draws into no surface beyond the window ends the output, since nothing can show it.
@@ -151,7 +195,10 @@ void Outputs::releaseSurface(Output& output) {
 // The GPU device lets go of the surface before the platform forgets the output and closes what showed it, however it ended.
 void Outputs::end(Output& output, Output::Ending ending, std::string_view reason) {
     releaseSurface(output);
-    host.closeOutput(output.id);
+    if (!output.provided) {
+        host.closeOutput(output.id);
+    }
+
     output.state = Output::State::Closed;
     output.ending = ending;
     if (!reason.empty()) {

@@ -38,6 +38,15 @@ void Input::dispatch(const platform::Event& event) {
 }
 
 void Input::handleEvent(const platform::Event& event, const graphics::Viewport& viewport) {
+    // The pointer of a display that a plugin provides keeps the points of that display, so only its scroll adds up, apart from the pointer of the window.
+    if (event.isPointerOfProvidedDisplay()) {
+        if (event.type == platform::Event::Type::MouseScroll) {
+            addDisplayScroll(event.display, event.preciseScroll ? event.scroll / kPointsPerLine : event.scroll);
+        }
+
+        return;
+    }
+
     switch (event.type) {
     case platform::Event::Type::KeyDown:
         if (keyIndex(event.key) < Controls::kKeyCount && !event.repeat) {
@@ -268,7 +277,27 @@ void Input::followViewport(const graphics::Viewport& previous, const graphics::V
     }
 }
 
+void Input::addDisplayScroll(const std::string& display, math::Vec2 scroll) {
+    const auto found = std::ranges::find(displayScrolls, display, &DisplayScroll::display);
+    if (found != displayScrolls.end()) {
+        found->scroll += scroll;
+        return;
+    }
+
+    displayScrolls.push_back({.display = display, .scroll = scroll});
+}
+
+math::Vec2 Input::getMouseScroll(std::string_view display) const noexcept {
+    const auto found = std::ranges::find(displayScrolls, display, &DisplayScroll::display);
+    return found != displayScrolls.end() ? found->scroll : math::Vec2{};
+}
+
+// The scroll of each display goes back to nothing and keeps its entry, so the frames of a display that scrolls often allocate nothing.
 void Input::endFrame() {
+    for (DisplayScroll& entry : displayScrolls) {
+        entry.scroll = {};
+    }
+
     keysPressed.reset();
     keysReleased.reset();
     mousePressed.reset();

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
@@ -234,6 +235,28 @@ TEST_F(DisplayLuaTest, ShowsAnOutputOnAnotherDisplay) {
     EXPECT_EQ(fixture.host().getClosedOutputs(), (std::vector<std::uint32_t>{1}));
     EXPECT_EQ(fixture.host().getSurfacesAtClose(), (std::vector<std::size_t>{0}));
     EXPECT_TRUE(fixture.engine().getOutputs().getAll().empty());
+}
+
+// A display that a plugin provides, such as the car display of CarPlay, lists after the displays of the system with its plugin and its appearance, and an output on it shows on its surface with its work area.
+TEST_F(DisplayLuaTest, ShowsAnOutputOnADisplayOfAPlugin) {
+    test::LuaFixture fixture;
+    fixture.frames(1);
+    haylen::platform::Display car{.id = "maps.car", .name = "Car", .bounds = {0.0F, 0.0F, 800.0F, 480.0F}, .workArea = {300.0F, 0.0F, 500.0F, 480.0F}, .scale = 2.0F};
+    car.plugin = "maps";
+    car.appearance = haylen::platform::Theme::Dark;
+    haylen::gpu::Surface surface;
+    surface.layer = &car;
+    surface.size = {.width = 1600, .height = 960, .windowWidth = 1600, .windowHeight = 960};
+    haylen::platform::Displays::add(car, surface);
+    fixture.frames(1);
+    fixture.runLua("display = require('haylen.display') local listed = display.list() car = listed[#listed]");
+    EXPECT_EQ(fixture.lua("return car.id .. ' ' .. car.origin .. ' ' .. car.plugin .. ' ' .. car.appearance"), "maps.car plugin maps dark");
+    fixture.runLua("output = display.open('maps.car')");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.width .. 'x' .. output.height .. ' ' .. output.workArea.x .. ' ' .. output.workArea.width .. ' ' .. output.appearance"), "shown 1600x960 300.0 500.0 dark");
+    haylen::platform::Displays::remove("maps.car");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.ending"), "closed disconnected");
 }
 
 // A display that leaves the list ends its output whatever the platform reported, such as a monitor turned off that SDL still lists as connected.

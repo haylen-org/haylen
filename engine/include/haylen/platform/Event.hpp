@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -114,6 +115,9 @@ struct Event {
     // The output whose report changed, or that the pointer of the event is over, or 0 for the window of the app. The position of a pointer over an output is in its points.
     std::uint32_t output = 0;
 
+    // The display that a plugin provides and that received the input, such as the car display of CarPlay, or an empty text for the window of the app. The input of such a display reaches the app with the input of the window, its keys join the keyboard and its pointer keeps positions in the points of its display.
+    std::string display{};
+
     [[nodiscard]] static std::string_view memoryLevelName(MemoryLevel value) noexcept {
         return std::ranges::find(kMemoryLevelNames, value, &std::pair<std::string_view, MemoryLevel>::second)->first;
     }
@@ -144,6 +148,30 @@ struct Event {
         default:
             return false;
         }
+    }
+
+    // Returns whether the event is the pointer of the player: mouse buttons, movement and scrolling, the pointer entering or leaving, and touches.
+    [[nodiscard]] bool isPointer() const noexcept {
+        switch (type) {
+        case Type::MouseDown:
+        case Type::MouseUp:
+        case Type::MouseMove:
+        case Type::MouseScroll:
+        case Type::MouseEnter:
+        case Type::MouseLeave:
+        case Type::TouchBegan:
+        case Type::TouchMoved:
+        case Type::TouchEnded:
+        case Type::TouchCancelled:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    // Returns whether the event is the pointer of a display that a plugin provides, which keeps the positions of that display and never moves the pointer of the window.
+    [[nodiscard]] bool isPointerOfProvidedDisplay() const noexcept {
+        return !display.empty() && isPointer();
     }
 };
 

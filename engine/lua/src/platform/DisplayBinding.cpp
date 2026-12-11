@@ -2,8 +2,11 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
+#include <string_view>
+#include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -19,7 +22,7 @@
 namespace haylen::lua::platform {
 
 void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& display) {
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 11);
     lua::Stack::push(L, display.id);
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, display.name);
@@ -34,6 +37,17 @@ void DisplayBinding::pushDisplay(lua_State* L, const haylen::platform::Display& 
     lua_setfield(L, -2, "refreshRate");
     lua::Stack::push(L, display.primary);
     lua_setfield(L, -2, "primary");
+    lua::Stack::push(L, std::ranges::find(haylen::platform::Display::kOriginNames, display.origin, &std::pair<std::string_view, haylen::platform::Display::Origin>::second)->first);
+    lua_setfield(L, -2, "origin");
+    if (!display.plugin.empty()) {
+        lua::Stack::push(L, display.plugin);
+        lua_setfield(L, -2, "plugin");
+    }
+
+    if (display.appearance) {
+        lua::Stack::push(L, *display.appearance);
+        lua_setfield(L, -2, "appearance");
+    }
 
     lua_createtable(L, static_cast<int>(display.modes.size()), 0);
     for (std::size_t index = 0; index < display.modes.size(); ++index) {

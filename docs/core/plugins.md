@@ -258,6 +258,7 @@ Each engine provides these services to the plugins of the engine:
 | `haylen.core.Profiler` | Opens and closes the zones of a plugin in the profiler of the engine, and hands every zone that closes to the sinks of plugins. |
 | `haylen.core.StartHolds` | Holds the start of the app with an owner, a reason and a bound, as [the start holds](architecture.md#resource-ownership) describe. |
 | `haylen.core.Types` | Registers the types of a plugin with their properties, methods and events, and reads, writes and calls the members of any registered type, as [the types guide](types.md#types-of-plugins) describes. |
+| `haylen.platform.Displays` | Adds, changes and removes the displays that a plugin shows the app on, such as the car display of CarPlay, which last for the whole process, and hands the engine their input, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
 
 ## Owners, callbacks and jobs
 

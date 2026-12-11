@@ -178,7 +178,52 @@ events.on('displayConnected', function(info)
 end)
 ```
 
-The car display of CarPlay is no display of the engine, and `display.list()` leaves it out. Its scene belongs to the plugin that runs its role, which shows the templates of CarPlay there, as [scenes of plugins](plugins.md#scenes-of-plugins) describes.
+## Displays from plugins
+
+A plugin can show the app on a surface of its own as one more display, such as the car display of CarPlay, whose scene the plugin runs as [scenes of plugins](plugins.md#scenes-of-plugins) describes, or the surface that Android Auto hands a navigation app. The display is a display of the engine like any other: `display.list()` lists it after the displays of the system with `origin` set to `'plugin'` and the id of its plugin, the app hears `displayConnected`, `displayChanged` and `displayDisconnected`, and `display.open(id)` opens an output on it that draws into its surface through the GPU device of the app. Its id starts with the id of its plugin and a dot, such as `dashboard-car.carplay`.
+
+- **What it tells.** Its bounds and scale, its work area, the part that nothing covers, such as the map of a car display without the panels and buttons that the system draws over it, and its appearance, `'light'` or `'dark'`, such as the night mode of a car. An output reads them as `output.workArea` and `output.appearance`, and a change publishes `displayChanged`.
+- **Lasting across restarts.** A display that a plugin provides lasts for the whole process until the plugin removes it, so an app that starts again, such as after a reload, lists it at once and opens its output again.
+- **Showing and hiding.** The plugin tells whether the display shows the app now. Its output hides while it does not, and shows again on the same surface. While it shows, the app stays in the foreground and keeps running its frames, also while the window of the app is in the background, such as a car display while the phone is locked. The app is then inactive, since its window takes no input.
+- **Input.** The input of the display reaches the input of the engine with the id of the display, as [input of other displays](../input/input.md#input-of-other-displays) explains, such as a pan of the map or the knob of a car.
+- **How a plugin adds it.** A plugin of any language adds, changes and removes its displays through the service `haylen.platform.Displays` of the [plugin contract](../reference/contract.md), with the native handle of its surface. The native part of an Apple plugin calls `addDisplay(_:title:view:)` of its `HaylenPluginContext`, which covers a view of the plugin with the view that the GPU device draws into, as [the Apple context](plugins.md#the-apple-context) describes. Android hands the `ANativeWindow` of a surface, such as the `Surface` of the `SurfaceCallback` of Android Auto, through the same service, and an Android face of the plugin context for it is not there yet.
+
+```lua
+local display = require('haylen.display')
+local events = require('haylen.events')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local car = nil
+local camera = graphics2d.newCamera()
+
+events.on('displayConnected', function(info)
+    if info.display == 'dashboard-car.carplay' then
+        car = display.open(info.display)
+    end
+end)
+
+scene.push({
+    render = function(self)
+        if car and car.shown then
+            local area = car.workArea
+            camera.x, camera.y = car.width / 2, car.height / 2
+            graphics2d.beginTarget(car.target, camera, {clear = car.appearance == 'dark' and '#FF141B3A' or '#FFE9DFC7'})
+            -- The car sits in the middle of the part that the panels leave free.
+            graphics2d.drawCircle((area.x + area.width / 2) * car.scale, (area.y + area.height * 0.7) * car.scale, 12 * car.scale, '#FFFFC93C')
+        end
+    end,
+})
+```
+
+| Platform | Displays from plugins |
+| --- | --- |
+| iOS and iPadOS | A view of a plugin, such as the window of the scene of CarPlay, which exists on iOS alone, through `addDisplay` of the Apple context. Works with Metal. Its frames run at the refreshes of the screen of its window while the window of the app is in the background, and the display tells the rate of that screen. |
+| Mac Catalyst, tvOS | A view of a plugin through `addDisplay` of the Apple context, as on iOS. Works with Metal. |
+| visionOS | A view of a plugin through `addDisplay` of the Apple context. Works with Metal. visionOS shows windows without screens, so the frames run at the refreshes that the system paces for the scenes of the app, and the display tells no refresh rate. |
+| Android | The service of the contract takes the `ANativeWindow` of a surface. The Kotlin face of the plugin context is not there yet. |
+| macOS | The service of the contract with a `CAMetalLayer`, since the Apple context adds displays from the views of UIKit alone. |
+| Windows, Linux, web | None, since the service takes the Metal layers of Apple platforms and the windows of Android. |
 
 ## Every screen of a browser
 

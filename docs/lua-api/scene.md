@@ -800,7 +800,7 @@ A scene hears two kinds of events: the input of the player, through its hook `ev
 
 ### Input events
 
-The hook `event` of the top scene receives one table for every input event of the player, after the autoloads received it. Its field `type` names the event, and the other fields depend on the type. Positions and movements are in design units, the same space the app draws in. The events of keys, characters, the mouse buttons, mouse moves, scrolls and touches also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held during the event.
+The hook `event` of the top scene receives one table for every input event of the player, after the autoloads received it. Its field `type` names the event, and the other fields depend on the type. Positions and movements are in design units, the same space the app draws in. An event of a display that a plugin provides, such as a pan or a knob of the car display of CarPlay, carries the id of that display in `display`, and its positions are in the points of that display. The events of keys, characters, the mouse buttons, mouse moves, scrolls and touches also carry `modifiers`, a table with the booleans `shift`, `control`, `alt` and `super` for the modifier keys held during the event.
 
 | `type` | Other fields and meaning |
 | --- | --- |

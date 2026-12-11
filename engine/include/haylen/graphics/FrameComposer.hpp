@@ -87,6 +87,9 @@ class FrameComposer final : public debug::StatsSource {
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
 
+    // Sets whether the frames draw the window, which a window in the background does not, while the outputs of displays that still show the app, such as a car display, still draw. A frame without the window opens no pass of its swapchain.
+    void setWindowShown(bool value) noexcept;
+
     // Renders and commits the frame. A transparent window composes the alpha of the frame with the desktop, and every other frame keeps alpha 1 whatever it draws. A failure inside a pass ends it and the frame before it goes on, and every source drops what it recorded either way.
     void endFrame(bool transparent);
 

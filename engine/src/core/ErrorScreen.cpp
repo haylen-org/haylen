@@ -444,7 +444,12 @@ void ErrorScreen::update() {
     }
 }
 
+// The pointer of a display that a plugin provides points at that display, which shows no error screen.
 void ErrorScreen::handleEvent(const platform::Event& event) {
+    if (event.isPointerOfProvidedDisplay()) {
+        return;
+    }
+
     switch (event.type) {
     case platform::Event::Type::KeyDown:
         handleKey(event);

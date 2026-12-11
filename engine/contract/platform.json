@@ -1,0 +1,137 @@
+{
+  "context": "platform",
+  "documentation": "The services through which plugins extend the platform of the engine: the displays that plugins show the app on.",
+  "services": [
+    {
+      "name": "Displays",
+      "kind": "singleton",
+      "documentation": "The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them.",
+      "enums": [
+        {
+          "name": "Appearance",
+          "documentation": "Whether a display shows light or dark colors.",
+          "values": [
+            {"name": "unspecified", "documentation": "The display does not tell."},
+            {"name": "light", "documentation": "The display shows light colors."},
+            {"name": "dark", "documentation": "The display shows dark colors, such as the night mode of a car."}
+          ]
+        },
+        {
+          "name": "SurfaceKind",
+          "documentation": "What the native handle of the surface of a display is.",
+          "values": [
+            {"name": "metalLayer", "documentation": "A `CAMetalLayer` on Apple platforms."},
+            {"name": "androidWindow", "documentation": "An `ANativeWindow` on Android."}
+          ]
+        },
+        {
+          "name": "Presence",
+          "documentation": "Whether a display shows the app now.",
+          "values": [
+            {"name": "foreground", "documentation": "The display shows the app, which keeps running its frames, also while the window of the app is in the background."},
+            {"name": "background", "documentation": "The display holds its surface back, so its output hides."}
+          ]
+        },
+        {
+          "name": "InputKind",
+          "documentation": "The kind of an input that a display received.",
+          "values": [
+            {"name": "scroll", "documentation": "A scroll or a pan, such as a pan of the map of a car display."},
+            {"name": "keyDown", "documentation": "A key that went down, such as a direction or the select of a knob."},
+            {"name": "keyUp", "documentation": "A key that went up."}
+          ]
+        },
+        {
+          "name": "ScrollPhase",
+          "documentation": "The phase of the gesture that a precise scroll belongs to.",
+          "values": [
+            {"name": "none", "documentation": "The scroll belongs to no gesture, such as a step of a wheel."},
+            {"name": "began", "documentation": "The gesture began."},
+            {"name": "changed", "documentation": "The gesture moved."},
+            {"name": "ended", "documentation": "The gesture ended."},
+            {"name": "momentum", "documentation": "The system moves on after the gesture ended."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Description",
+          "documentation": "What a display tells, with the surface that the engine draws its output into.",
+          "fields": [
+            {"name": "id", "type": "string", "documentation": "The id of the display, which starts with the id of the plugin and a dot, such as `maps.car`."},
+            {"name": "plugin", "type": "string", "documentation": "The id of the plugin that provides the display."},
+            {"name": "name", "type": "string", "documentation": "The name of the display that people read."},
+            {"name": "bounds", "type": "rect", "documentation": "The whole display in its points, from its top left corner."},
+            {"name": "workArea", "type": "rect", "documentation": "The part of the display that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it."},
+            {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the display."},
+            {"name": "refreshRate", "type": "f32", "documentation": "The frames per second of the display, or 0 when the plugin does not know them."},
+            {"name": "appearance", "type": "enum<Appearance>", "documentation": "Whether the display shows light or dark colors."},
+            {"name": "surfaceKind", "type": "enum<SurfaceKind>", "documentation": "What the native handle of the surface is."},
+            {"name": "surface", "type": "u64", "documentation": "The native handle of the surface, which the plugin keeps alive until it removes the display."}
+          ]
+        },
+        {
+          "name": "Input",
+          "documentation": "An input that a display received, which reaches the input of the engine with the id of the display.",
+          "fields": [
+            {"name": "kind", "type": "enum<InputKind>", "documentation": "The kind of the input."},
+            {"name": "position", "type": "vec2", "documentation": "Where the input happened, in the points of the display."},
+            {"name": "scroll", "type": "vec2", "documentation": "How far a scroll moves, in points for a precise scroll and in steps of a wheel otherwise, with positive values for scrolling up and to the left, as the content follows a finger that moves down and to the right."},
+            {"name": "precise", "type": "bool", "documentation": "Whether the scroll is in points, as a pan of a finger or of a knob is."},
+            {"name": "phase", "type": "enum<ScrollPhase>", "documentation": "The phase of the gesture of a precise scroll."},
+            {"name": "key", "type": "string", "documentation": "The name of a key, such as `up`, `left` or `enter`, as the scripts name keys."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a display, which the engine lists and publishes as connected in its next frame.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "parameters": [
+            {"name": "description", "type": "struct<Description>", "documentation": "What the display tells."}
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "unsupported"],
+          "parameters": [
+            {"name": "description", "type": "struct<Description>", "documentation": "What the display tells now, with the id of the display."}
+          ]
+        },
+        {
+          "name": "setPresence",
+          "documentation": "Tells whether a display shows the app now.",
+          "thread": "frame",
+          "errors": ["notFound"],
+          "parameters": [
+            {"name": "id", "type": "string", "documentation": "The id of the display."},
+            {"name": "presence", "type": "enum<Presence>", "documentation": "Whether the display shows the app."}
+          ]
+        },
+        {
+          "name": "postInput",
+          "documentation": "Hands the engine an input that a display received, which reaches the input of the engine in its next frame.",
+          "thread": "frame",
+          "errors": ["invalid", "notFound", "unsupported"],
+          "parameters": [
+            {"name": "id", "type": "string", "documentation": "The id of the display."},
+            {"name": "input", "type": "struct<Input>", "documentation": "The input."}
+          ]
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a display, which ends its output as `disconnected` in the next frame of the engine.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "id", "type": "string", "documentation": "The id of the display."}
+          ]
+        }
+      ]
+    }
+  ]
+}

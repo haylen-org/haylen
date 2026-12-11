@@ -26,7 +26,7 @@ class InputBinding final {
   public:
     static void install(lua_State* L);
 
-    // Pushes an event as a table with positions converted to design coordinates.
+    // Pushes an event as a table with positions converted to design coordinates, or in the points of the display that a plugin provides for an event of that display, whose id the field `display` names.
     static void pushEvent(lua_State* L, const haylen::platform::Event& event);
 
   private:
@@ -42,6 +42,8 @@ class InputBinding final {
     static int pushPair(lua_State* L, haylen::math::Vec2 value);
     static void pushTouch(lua_State* L, const haylen::input::Touch& finger);
     static void pushTouches(lua_State* L, std::span<const haylen::input::Touch> fingers);
+    [[nodiscard]] static haylen::math::Vec2 toEventPoint(lua_State* L, const haylen::platform::Event& event, haylen::math::Vec2 position);
+    [[nodiscard]] static haylen::math::Vec2 toEventDelta(lua_State* L, const haylen::platform::Event& event);
 
     static int keyDown(lua_State* L);
     static int keyPressed(lua_State* L);

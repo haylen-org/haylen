@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 4 of the contract.
+The engine follows version 5 of the contract.
 
 ## The context core
 
@@ -419,3 +419,99 @@ How a hold keeps the start of the app.
 | `owner` | `owner` | The owner whose end ends the hold. |
 | `seconds` | `f64` | The longest the hold keeps the start, after which the log names its reason and the app starts, or 0 for a hold without a bound. |
 | `reason` | `string` | What the hold waits for, in a sentence that the log shows when the bound passes. |
+
+## The context platform
+
+The services through which plugins extend the platform of the engine: the displays that plugins show the app on.
+
+### `haylen.platform.Displays`
+
+A singleton service. The displays that plugins add to the displays of the engine, such as the car display of CarPlay or of Android Auto. A display of a plugin is listed and published like a display of the system, the app opens an output on it, and its input reaches the input of the engine with the id of the display. The displays of a plugin last for the whole process until the plugin removes them. The C++ layer calls it through `platform::DisplaysClient` and implements it through `platform::DisplaysProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `add(description: struct<Description>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds a display, which the engine lists and publishes as connected in its next frame. |
+| `update(description: struct<Description>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Changes what a display tells, such as its size, its work area or its appearance, which the engine publishes as changed in its next frame. |
+| `setPresence(id: string, presence: enum<Presence>)` | Nothing | `frame` | `notFound` | Tells whether a display shows the app now. |
+| `postInput(id: string, input: struct<Input>)` | Nothing | `frame` | `invalid`, `notFound`, `unsupported` | Hands the engine an input that a display received, which reaches the input of the engine in its next frame. |
+| `remove(id: string)` | Nothing | `frame` | None | Removes a display, which ends its output as `disconnected` in the next frame of the engine. |
+
+#### The enum `Displays.Appearance` of platform
+
+Whether a display shows light or dark colors.
+
+| Value | Description |
+| --- | --- |
+| `unspecified` | The display does not tell. |
+| `light` | The display shows light colors. |
+| `dark` | The display shows dark colors, such as the night mode of a car. |
+
+#### The enum `Displays.SurfaceKind` of platform
+
+What the native handle of the surface of a display is.
+
+| Value | Description |
+| --- | --- |
+| `metalLayer` | A `CAMetalLayer` on Apple platforms. |
+| `androidWindow` | An `ANativeWindow` on Android. |
+
+#### The enum `Displays.Presence` of platform
+
+Whether a display shows the app now.
+
+| Value | Description |
+| --- | --- |
+| `foreground` | The display shows the app, which keeps running its frames, also while the window of the app is in the background. |
+| `background` | The display holds its surface back, so its output hides. |
+
+#### The enum `Displays.InputKind` of platform
+
+The kind of an input that a display received.
+
+| Value | Description |
+| --- | --- |
+| `scroll` | A scroll or a pan, such as a pan of the map of a car display. |
+| `keyDown` | A key that went down, such as a direction or the select of a knob. |
+| `keyUp` | A key that went up. |
+
+#### The enum `Displays.ScrollPhase` of platform
+
+The phase of the gesture that a precise scroll belongs to.
+
+| Value | Description |
+| --- | --- |
+| `none` | The scroll belongs to no gesture, such as a step of a wheel. |
+| `began` | The gesture began. |
+| `changed` | The gesture moved. |
+| `ended` | The gesture ended. |
+| `momentum` | The system moves on after the gesture ended. |
+
+#### The struct `Displays.Description` of platform
+
+What a display tells, with the surface that the engine draws its output into.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `string` | The id of the display, which starts with the id of the plugin and a dot, such as `maps.car`. |
+| `plugin` | `string` | The id of the plugin that provides the display. |
+| `name` | `string` | The name of the display that people read. |
+| `bounds` | `rect` | The whole display in its points, from its top left corner. |
+| `workArea` | `rect` | The part of the display that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it. |
+| `scale` | `f32` | The pixels in a point of the display. |
+| `refreshRate` | `f32` | The frames per second of the display, or 0 when the plugin does not know them. |
+| `appearance` | `enum<Appearance>` | Whether the display shows light or dark colors. |
+| `surfaceKind` | `enum<SurfaceKind>` | What the native handle of the surface is. |
+| `surface` | `u64` | The native handle of the surface, which the plugin keeps alive until it removes the display. |
+
+#### The struct `Displays.Input` of platform
+
+An input that a display received, which reaches the input of the engine with the id of the display.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<InputKind>` | The kind of the input. |
+| `position` | `vec2` | Where the input happened, in the points of the display. |
+| `scroll` | `vec2` | How far a scroll moves, in points for a precise scroll and in steps of a wheel otherwise, with positive values for scrolling up and to the left, as the content follows a finger that moves down and to the right. |
+| `precise` | `bool` | Whether the scroll is in points, as a pan of a finger or of a knob is. |
+| `phase` | `enum<ScrollPhase>` | The phase of the gesture of a precise scroll. |
+| `key` | `string` | The name of a key, such as `up`, `left` or `enter`, as the scripts name keys. |

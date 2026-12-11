@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
@@ -129,8 +130,30 @@ int InputBinding::mouseDelta(lua_State* L) {
     return pushPair(L, getInput(L).getMouseDelta());
 }
 
+// A display names the scroll of that display, such as the car display of CarPlay, apart from the scroll of the window.
 int InputBinding::mouseScroll(lua_State* L) {
-    return pushPair(L, getInput(L).getMouseScroll());
+    if (lua_isnoneornil(L, 1)) {
+        return pushPair(L, getInput(L).getMouseScroll());
+    }
+
+    return pushPair(L, getInput(L).getMouseScroll(lua::Stack::read<std::string_view>(L, 1)));
+}
+
+// The positions of the window reach scripts in design units, and the positions of a display that a plugin provides in the points of that display.
+haylen::math::Vec2 InputBinding::toEventPoint(lua_State* L, const haylen::platform::Event& event, haylen::math::Vec2 position) {
+    if (!event.display.empty()) {
+        return position;
+    }
+
+    return lua::Runtime::getEngine(L).getViewport().toDesign(position);
+}
+
+haylen::math::Vec2 InputBinding::toEventDelta(lua_State* L, const haylen::platform::Event& event) {
+    if (!event.display.empty()) {
+        return event.delta;
+    }
+
+    return event.delta / lua::Runtime::getEngine(L).getViewport().getPixelsPerUnit();
 }
 
 int InputBinding::mouseInside(lua_State* L) {
@@ -507,10 +530,13 @@ void InputBinding::install(lua_State* L) {
 }
 
 void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event) {
-    const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getViewport();
     lua_createtable(L, 0, 8);
     lua::Stack::push(L, event.type);
     lua_setfield(L, -2, "type");
+    if (!event.display.empty()) {
+        lua::Stack::push(L, event.display);
+        lua_setfield(L, -2, "display");
+    }
 
     switch (event.type) {
     case haylen::platform::Event::Type::KeyDown:
@@ -529,7 +555,7 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
     }
     case haylen::platform::Event::Type::MouseDown:
     case haylen::platform::Event::Type::MouseUp: {
-        const haylen::math::Vec2 position = viewport.toDesign(event.position);
+        const haylen::math::Vec2 position = toEventPoint(L, event, event.position);
         lua::Stack::push(L, event.mouseButton);
         lua_setfield(L, -2, "button");
         lua::Stack::push(L, position.x);
@@ -539,8 +565,8 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
         break;
     }
     case haylen::platform::Event::Type::MouseMove: {
-        const haylen::math::Vec2 position = viewport.toDesign(event.position);
-        const haylen::math::Vec2 delta = event.delta / viewport.getPixelsPerUnit();
+        const haylen::math::Vec2 position = toEventPoint(L, event, event.position);
+        const haylen::math::Vec2 delta = toEventDelta(L, event);
         lua::Stack::push(L, position.x);
         lua_setfield(L, -2, "x");
         lua::Stack::push(L, position.y);
@@ -566,7 +592,7 @@ void InputBinding::pushEvent(lua_State* L, const haylen::platform::Event& event)
         lua_createtable(L, static_cast<int>(event.touchCount), 0);
         for (std::size_t index = 0; index < event.touchCount; ++index) {
             const haylen::platform::TouchPoint& point = event.touches[index];
-            const haylen::math::Vec2 position = viewport.toDesign(point.position);
+            const haylen::math::Vec2 position = toEventPoint(L, event, point.position);
             lua_createtable(L, 0, 4);
             lua::Stack::push(L, point.id);
             lua_setfield(L, -2, "id");

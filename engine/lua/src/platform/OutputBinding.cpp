@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -17,6 +18,7 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/Outputs.hpp"
+#include "haylen/platform/System.hpp"
 
 namespace haylen::lua::platform {
 
@@ -114,6 +116,23 @@ int OutputBinding::setClearColor(lua_State* L) {
     return 0;
 }
 
+int OutputBinding::workArea(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::platform::Output>(L, 1).getWorkArea());
+    return 1;
+}
+
+// The appearance is `nil` where the display does not tell it.
+int OutputBinding::appearance(lua_State* L) {
+    const std::optional<haylen::platform::Theme> value = lua::Userdata::check<haylen::platform::Output>(L, 1).getAppearance();
+    if (!value) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, *value);
+    return 1;
+}
+
 int OutputBinding::close(lua_State* L) {
     lua::Runtime::getEngine(L).getOutputs().close(lua::Userdata::check<haylen::platform::Output>(L, 1));
     return 0;
@@ -172,7 +191,7 @@ void OutputBinding::pushInput(lua_State* L, const haylen::platform::Outputs::Out
 
 void OutputBinding::install(lua_State* L) {
     lua::core::EventsBinding::addPayload<haylen::platform::Outputs::OutputInput>(&pushInput);
-    lua::ClassBuilder<haylen::platform::Output>(L).property("id", &id).property("display", &display).property("state", &state).property("shown", &shown).property("ending", &ending).property("width", &width).property("height", &height).property("scale", &scale).property("target", &target).property("clearColor", &clearColor, &lua::Binding::native<&setClearColor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::platform::Output>).install();
+    lua::ClassBuilder<haylen::platform::Output>(L).property("id", &id).property("display", &display).property("state", &state).property("shown", &shown).property("ending", &ending).property("width", &width).property("height", &height).property("scale", &scale).property("workArea", &workArea).property("appearance", &appearance).property("target", &target).property("clearColor", &clearColor, &lua::Binding::native<&setClearColor>).function("close", &lua::Binding::native<&close>).meta("__eq", &lua::Userdata::equal<haylen::platform::Output>).install();
 }
 
 } // namespace haylen::lua::platform

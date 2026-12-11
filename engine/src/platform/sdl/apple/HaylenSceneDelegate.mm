@@ -7,6 +7,7 @@
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
 #import "platform/apple/AppleBackgroundAudio.hpp"
+#import "platform/apple/AppleDisplayFrames.hpp"
 #import "platform/apple/AppleOrientation.hpp"
 #import "platform/apple/ApplePlugins.hpp"
 #import "platform/apple/AppleScenes.hpp"
@@ -18,6 +19,7 @@
 #include "platform/sdl/Runtime.hpp"
 
 using haylen::platform::AppleBackgroundAudio;
+using haylen::platform::AppleDisplayFrames;
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 using haylen::platform::AppleOrientation;
 #endif
@@ -238,6 +240,7 @@ using haylen::platform::Player;
     }
 
     AppleBackgroundAudio::enterForeground();
+    AppleDisplayFrames::setWindowHidden(false, nil);
     [super sceneWillEnterForeground:scene];
 
     for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
@@ -245,13 +248,20 @@ using haylen::platform::Player;
     }
 }
 
-// The frames of an app that plays audio in the background go on there from a timer, after the app heard that it went there.
+// The frames of an app that plays audio in the background go on there from a timer, after the app heard that it went there, and the frames of an app that a display of a plugin still shows, such as a car display, go on at the refreshes of that display.
 - (void)sceneDidEnterBackground:(UIScene*)scene {
     if (!holdsApp) {
         return;
     }
 
     [super sceneDidEnterBackground:scene];
+    // clang-format off
+    AppleDisplayFrames::setWindowHidden(true, ^{
+      if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
+          BoundaryGuard::run("a frame of a display of a plugin", [&] { runtime->playBackgroundFrame(); });
+      }
+    });
+    // clang-format on
     // clang-format off
     BoundaryGuard::run(__func__, [] {
         AppleBackgroundAudio::enterBackground(^{

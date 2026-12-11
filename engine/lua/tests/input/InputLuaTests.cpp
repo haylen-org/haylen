@@ -54,6 +54,18 @@ TEST_F(InputLuaTest, ReadsKeyboardState) {
     EXPECT_NE(lua("return input.keyDown('hyperspace')").find("error: "), std::string::npos);
 }
 
+// The scroll of a display that a plugin provides, such as a pan of the car display of CarPlay, adds up apart from the scroll of the window, and its keys join the keyboard.
+TEST_F(InputLuaTest, ReadsTheInputOfADisplayOfAPluginApartFromTheWindow) {
+    haylen::core::Engine& engine = fixture.engine();
+    fixture.frames(1);
+    engine.handleEvent({.type = haylen::platform::Event::Type::MouseScroll, .scroll = {0.0F, 80.0F}, .preciseScroll = true, .display = "maps.car"});
+    engine.handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::Up, .display = "maps.car"});
+    EXPECT_EQ(lua("local x, y = input.mouseScroll() return x .. ',' .. y"), "0.0,0.0");
+    EXPECT_EQ(lua("local x, y = input.mouseScroll('maps.car') return x .. ',' .. y"), "0.0,2.0");
+    EXPECT_EQ(lua("local x, y = input.mouseScroll('maps.other') return x .. ',' .. y"), "0.0,0.0");
+    EXPECT_EQ(lua("return input.keyDown('up')"), "true");
+}
+
 TEST_F(InputLuaTest, ReadsMouseInDesignCoordinates) {
     haylen::core::Engine& engine = fixture.engine();
     fixture.host().resize({960.0F, 540.0F});

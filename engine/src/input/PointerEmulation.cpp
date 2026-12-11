@@ -23,6 +23,9 @@ void PointerEmulation::releaseAll() noexcept {
 // A press keeps the device it started as until it ends, also when the app changes the emulation meanwhile, so nothing stays held.
 std::span<const platform::Event> PointerEmulation::convert(const platform::Event& event, const Input& input, const graphics::Viewport& viewport) {
     count = 0;
+    if (event.isPointerOfProvidedDisplay()) {
+        return {&event, 1};
+    }
 
     switch (event.type) {
     case platform::Event::Type::MouseDown:

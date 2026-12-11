@@ -40,6 +40,8 @@ class OutputBinding final {
     static int width(lua_State* L);
     static int height(lua_State* L);
     static int scale(lua_State* L);
+    static int workArea(lua_State* L);
+    static int appearance(lua_State* L);
     static int target(lua_State* L);
     static int clearColor(lua_State* L);
     static int setClearColor(lua_State* L);

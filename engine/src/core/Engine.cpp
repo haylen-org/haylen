@@ -35,6 +35,7 @@
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
+#include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
@@ -69,7 +70,7 @@ PluginSet Engine::createPlugins(platform::Host& host, Application& application) 
 }
 
 bool Engine::provides(std::string_view service) noexcept {
-    static constexpr std::array<std::string_view, 8> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName};
+    static constexpr std::array<std::string_view, 9> kServices{kService, PluginsClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, platform::DisplaysClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();
 }
 
@@ -186,6 +187,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     current.services.set(FramesClient::kName, current.framesService->getObject());
     current.services.set(ProfilerClient::kName, current.profilerService->getObject());
     current.services.set(StartHoldsClient::kName, current.startHoldsService->getObject());
+    current.services.set(platform::DisplaysClient::kName, current.displaysService.getObject());
     current.plugins = std::make_unique<PluginScope>(std::move(plugins), current.services, current.kernel.getScope());
     current.plugins->setMarkers(&current.frames);
     current.pluginsService.setScope(current.plugins.get());
@@ -486,6 +488,13 @@ void Engine::runPlatformStage(float delta) {
         requestRedraw();
     }
 
+    platform::Displays::takeNews(current.displayNews);
+    for (const platform::Event& news : current.displayNews) {
+        handleEvent(news);
+    }
+
+    current.displayNews.clear();
+
     const debug::ProfileScope scope(current.profiler, "platform");
     const bool replied = current.platform->pump();
     const bool answered = current.system->pump();
@@ -720,6 +729,7 @@ void Engine::render() {
 
     try {
         const debug::ProfileScope scope(profiler, "submit");
+        composer.setWindowShown(!current.windowSuspended);
         composer.endFrame(current.host.isFrameTransparent());
     } catch (const std::exception& exception) {
         reportError(exception);
@@ -854,9 +864,11 @@ void Engine::dispatchEvent(const platform::Event& event) {
             refreshForegroundState();
             break;
         case platform::Event::Type::Suspended:
-            setAppState(AppState::Background);
+            current.windowSuspended = true;
+            setAppState(getSuspendedState());
             break;
         case platform::Event::Type::Resumed:
+            current.windowSuspended = false;
             setAppState(getForegroundState());
             break;
         case platform::Event::Type::InterruptionBegan:
@@ -893,6 +905,10 @@ void Engine::dispatchEvent(const platform::Event& event) {
         case platform::Event::Type::DisplaysChanged:
             current.displays->refresh();
             current.outputs->followDisplays();
+            if (current.windowSuspended) {
+                setAppState(getSuspendedState());
+            }
+
             break;
         case platform::Event::Type::NetworkChanged: {
             // The first report publishes the state the app starts in, and later reports publish only changes.
@@ -1016,6 +1032,11 @@ void Engine::refreshForegroundState() {
     }
 
     setAppState(getForegroundState());
+}
+
+// A window in the background leaves the app in the background, unless a display that a plugin provides shows the app, such as a car display while the phone is locked, which keeps the app in the foreground without the input of its window.
+Engine::AppState Engine::getSuspendedState() const noexcept {
+    return platform::Displays::hasForegroundProvided() ? AppState::Inactive : AppState::Background;
 }
 
 // An app in the foreground is active only while its window has the focus, no interruption of the system holds it and no native UI of a plugin covers it, also when it comes back from the background.
