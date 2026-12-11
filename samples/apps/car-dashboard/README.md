@@ -43,13 +43,13 @@ The sample owns all its data. The road scene, GPS map, battery, climate, instrum
 
 On iOS the dashboard also drives the car display of CarPlay through its local plugin [`dashboard-car`](plugins/dashboard-car/README.md). The car display shows a map template with zoom buttons that zoom the map of the dashboard. Its button `Routes` previews the three routes with their streets, distance and travel time, and `Go` starts the route on the dashboard and its guidance on the car display. The guidance shows the next maneuvers of the Lua route, each with its instruction, turn symbol, crossing, lanes, distance and time, and follows the car as it drives, until it arrives or the driver presses `End`. A route that the console of the dashboard starts gets its guidance on the car display too.
 
-To see it in the iOS Simulator, run the app on an iPhone simulator, attach its CarPlay display from the window of the device tools of Xcode and open Car Dashboard there. The plugin declares the entitlement `com.apple.developer.carplay-maps`, which the simulator honors, while a device needs a provisioning profile with that entitlement, which Apple grants to navigation apps on request.
+To see it in the iOS Simulator, run the app on an iPhone simulator of iOS 18, open that simulator in the Simulator app of Xcode 26, attach its CarPlay display with I/O > External Displays > CarPlay and open Car Dashboard there. The device tools of Xcode 27 attach a CarPlay display only to a physical iPhone, and the CarPlay host of the iOS 26.5 simulator ends as soon as any map template loads. The plugin declares the entitlement `com.apple.developer.carplay-maps`, which the simulator honors, while a device needs a provisioning profile with that entitlement, which Apple grants to navigation apps on request.
 
 The car display has limits that the [plugin](plugins/dashboard-car/README.md#limits) explains:
 
 - Its base view is plain, since the engine draws its outputs only on the displays that the platform hands it, which the car display is not yet, so the map of the dashboard does not show there.
 - Opened from the car while the app is not running, it shows the map template at once and the routes once the app runs on the phone.
-- No public tool attaches the CarPlay display of the simulator without a window, so `CarPlayTests` skips itself without that display, and the car display itself is checked by captures of it.
+- No command attaches the CarPlay display of the simulator without a window, so `CarPlayTests` runs once that display is attached and skips itself without it.
 
 ## Implementation and verification
 

@@ -341,7 +341,21 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     }
 
     private func estimates(_ distance: Double, _ seconds: Double) -> CPTravelEstimates {
-        CPTravelEstimates(distanceRemaining: Measurement(value: distance, unit: UnitLength.meters), timeRemaining: seconds)
+        CPTravelEstimates(distanceRemaining: displayed(distance), timeRemaining: seconds)
+    }
+
+    // Shows a distance in the units and the steps that the person reads on the road, kilometers or miles to a tenth and meters or feet below one of them to a round step, since CarPlay shows a measurement as it carries it.
+    private func displayed(_ meters: Double) -> Measurement<UnitLength> {
+        let distance = Measurement(value: meters, unit: UnitLength.meters)
+        let imperial = Locale.current.measurementSystem != .metric
+        let long = distance.converted(to: imperial ? .miles : .kilometers)
+        guard long.value < 1 else {
+            return Measurement(value: (long.value * 10).rounded() / 10, unit: long.unit)
+        }
+
+        let short = distance.converted(to: imperial ? .feet : .meters)
+        let step = imperial ? 50.0 : 10.0
+        return Measurement(value: (short.value / step).rounded() * step, unit: short.unit)
     }
 
     private func symbol(_ kind: String) -> UIImage? {

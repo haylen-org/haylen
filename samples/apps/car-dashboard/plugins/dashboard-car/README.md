@@ -47,7 +47,7 @@ The native part turns every maneuver of the Lua route into a `CPManeuver` of the
 | `maneuverType` and `roadFollowingManeuverVariants` | The type of the turn or the arrival and the `road` after it, from iOS 17.4. |
 | `linkedLaneGuidance` | The lanes and `laneInstruction` as a `CPLaneGuidance`, from iOS 18. |
 
-The session shows the next two maneuvers in `upcomingManeuvers`. Every `updateGuidance` updates the travel estimates of the next maneuver and of the trip, and a new `maneuver` moves the list on with the lane guidance of that maneuver.
+Every travel estimate shows its distance in the units of the region of the person, in kilometers or miles to a tenth from one of them up, and below that in meters rounded to 10 or in feet rounded to 50. The session shows the next two maneuvers in `upcomingManeuvers`. Every `updateGuidance` updates the travel estimates of the next maneuver and of the trip, and a new `maneuver` moves the list on with the lane guidance of that maneuver.
 
 ## Setup
 
@@ -62,4 +62,4 @@ The iOS Simulator honors the entitlement, so the car display works there without
 
 - The base view of the car display is plain. The map of the dashboard draws through the engine, and the engine draws an output only on the displays that the platform hands it, which the car display is not yet, so the car display shows the templates of CarPlay over a plain view.
 - When the person opens the app from the car while it is not running, the car display shows the map template at once, and the routes follow once the person opens the app on the phone, since the trips come from the Lua route.
-- No public tool attaches the CarPlay display of the iOS Simulator without a window of the device tools of Xcode, so the UI test `CarPlayTests` of the app skips itself without that display, and the car display itself is checked by captures of that display.
+- No command attaches the CarPlay display of the iOS Simulator without a window, so the UI test `CarPlayTests` of the app runs once the Simulator app of Xcode 26 attached that display and skips itself without it. The CarPlay host of the iOS 26.5 simulator ends as soon as any map template loads, so the car display runs on a simulator of another iOS version, such as iOS 18.6.
