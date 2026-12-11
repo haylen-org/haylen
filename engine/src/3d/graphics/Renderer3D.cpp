@@ -611,8 +611,7 @@ struct Renderer3D::State {
     static constexpr std::size_t kClusterTableSlot = 6;
     static constexpr std::size_t kClusterListSlot = 7;
     static constexpr std::size_t kOcclusionSlot = 8;
-    static constexpr std::size_t kLtcMatricesSlot = 9;
-    static constexpr std::size_t kLtcAmplitudesSlot = 10;
+    static constexpr std::size_t kLtcSlot = 9;
     static constexpr std::size_t kReflectionsSlot = 11;
     static constexpr std::size_t kIndirectSlot = 12;
 
@@ -627,7 +626,7 @@ struct Renderer3D::State {
     static constexpr std::size_t kMeshDeformSlot = 21;
     static constexpr std::size_t kDeformSamplerSlot = 10;
 
-    // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a texel of each of its two images.
+    // The table of the linearly transformed cosines of rectangle lights: cells across the roughness and down the angle of the view, each of eight half floats that split into a texel of each of the two layers of its image.
     static constexpr int kLtcSide = 64;
     static constexpr int kOutputBlock = 0;
     static constexpr int kTurnBlock = 1;
@@ -990,8 +989,7 @@ struct Renderer3D::State {
     bool settling = false;
     std::uint64_t frame = 0;
     std::vector<std::weak_ptr<void>> reported;
-    graphics::GpuObject<gpu::Device::Image> ltcMatrices;
-    graphics::GpuObject<gpu::Device::Image> ltcAmplitudes;
+    graphics::GpuObject<gpu::Device::Image> ltcTable;
     graphics::GpuObject<gpu::Device::Image> blackTexel;
     gpu::Device::Sampler ltcSampler{};
     bool averageWarned = false;
@@ -1570,24 +1568,22 @@ void Renderer3D::State::loadShaders() {
     loadLtcTable();
 }
 
-// The table splits into an image of the inverse matrices and one of the amplitudes, which lit surfaces read between its cells with the linear filter.
+// The table splits into the two layers of one image, the inverse matrices and the amplitudes, which lit surfaces read between its cells with the linear filter through one binding.
 void Renderer3D::State::loadLtcTable() {
     const std::span<const std::uint8_t> table = core::EmbeddedFiles::getLtcTable();
     constexpr std::size_t kCells = static_cast<std::size_t>(kLtcSide) * kLtcSide;
     constexpr std::size_t kHalfBytes = 2;
     constexpr std::size_t kTexelBytes = 4 * kHalfBytes;
-    std::vector<std::byte> matrices(kCells * kTexelBytes);
-    std::vector<std::byte> amplitudes(kCells * kTexelBytes);
+    constexpr std::size_t kLayerBytes = kCells * kTexelBytes;
+    std::vector<std::byte> layers(2 * kLayerBytes);
     for (std::size_t cell = 0; cell < kCells; ++cell) {
-        std::memcpy(matrices.data() + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes, kTexelBytes);
-        std::memcpy(amplitudes.data() + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes + kTexelBytes, kTexelBytes);
+        std::memcpy(layers.data() + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes, kTexelBytes);
+        std::memcpy(layers.data() + kLayerBytes + cell * kTexelBytes, table.data() + cell * 2 * kTexelBytes + kTexelBytes, kTexelBytes);
     }
 
     gpu::Device& gpu = device.getGpu();
-    const std::array<std::span<const std::byte>, 1> matrixLevels{std::span<const std::byte>(matrices)};
-    const std::array<std::span<const std::byte>, 1> amplitudeLevels{std::span<const std::byte>(amplitudes)};
-    ltcMatrices = device.own(gpu.makeImage({.width = kLtcSide, .height = kLtcSide, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = matrixLevels, .label = "haylen-ltc3d-matrices"}));
-    ltcAmplitudes = device.own(gpu.makeImage({.width = kLtcSide, .height = kLtcSide, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = amplitudeLevels, .label = "haylen-ltc3d-amplitudes"}));
+    const std::array<std::span<const std::byte>, 1> levels{std::span<const std::byte>(layers)};
+    ltcTable = device.own(gpu.makeImage({.type = gpu::Device::TextureType::Array, .width = kLtcSide, .height = kLtcSide, .layers = 2, .format = gpu::Device::PixelFormat::Rgba16Float, .levels = levels, .label = "haylen-ltc3d-table"}));
     ltcSampler = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 }
 
@@ -3867,8 +3863,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
         bindings.textures[kClusterListSlot] = view.clusterList.get();
         bindings.samplers[kClusterTableSlot] = clusterSampler;
         bindings.samplers[kClusterListSlot] = clusterSampler;
-        bindings.textures[kLtcMatricesSlot] = ltcMatrices.get();
-        bindings.textures[kLtcAmplitudesSlot] = ltcAmplitudes.get();
+        bindings.textures[kLtcSlot] = ltcTable.get();
         bindings.samplers[kLinearSamplerSlot] = ltcSampler;
     }
 
