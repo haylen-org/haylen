@@ -8,10 +8,10 @@
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
-| 🟢 | 🟣 Scaleway | haylen-batch-mac2, an M2-M Mac from 2026-12-09 23:51 | About €32 for haylen-mac-1, plus about €4.10 a day for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
+| ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-10, at the end of land6
+Last updated: 2026-12-11, at the deletion of haylen-batch-mac2
 
 ## 🏃 Running Now
 
@@ -25,7 +25,7 @@ Last updated: 2026-12-10, at the end of land6
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac2 | 🍎 macOS 27 | M2-M Mac mini | Hourly, 24-hour minimum | fr-par-1 | 2026-12-09 23:51 UTC | Kept a second day for the final matrix of the 3D port line and the matrix of main, within the owner's US$30, deleted once they end | The Metal and simulator gates and the macOS jobs of the CI as self-hosted runners | €0.17 | About €4.10 a day (estimate) |
+| ⚪ | None | | | | | | | | | |
 
 ### 🔷 Azure
 
@@ -69,7 +69,7 @@ Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 2
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
-| 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$13 (estimate) | Hourly price × hours | | | About US$40 with the days the owner allowed |
+| 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$40 (estimate) | Hourly price × hours | | | About US$40, nothing runs |
 | 🟡 | **Total** | US$220 | US$173.11 | | US$46.89 | US$2.13 | About US$190 once today posts |
 
 ## 🗓️ Planned
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-09 23:51 | haylen-batch-mac2 | 🟣 Scaleway | 🍎 macOS 27 | M2-M hourly | About 25 hours | About €4.50 (estimate) | ✅ two self-hosted runners for the macOS jobs of the matrices of the picking and test menu line, the 3D port line and main, all green, deleted once the matrix of main ended, with the repository variable and both runners removed first | | ✅ deleted, no server left, no runner and no variable left |
 | 🟢 | 2026-12-10 21:20 | land6 | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot in us-east-1b | 12 min | US$0.12 (estimate) | ✅ the whole GPU suite of Android passed on the emulator of CI with the final head of the 3D port line, which draws without shadows on that driver, ❌ the second run was lost when AWS took the spot machine back | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-10 19:45 | hang | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot in us-east-1c, since the other zones had no spot capacity | 34 min | US$0.35 (estimate) | ✅ the four probes placed the hang of the shadow filter test after the draws of the point light, ❌ the head with the driver entry still draws black shadows on the OpenGL ES of the emulator of CI, which the line investigates | 96.5 % | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-10 13:05 | probes | 🔶 AWS EC2 | 🤖 Android, 🎮 GPU | c8i.8xlarge spot | 16 min | US$0.18 (estimate) | ✅ the shadows of 3D draw right on the OpenGL ES of the emulator of CI once the searches no longer read the atlas through a second sampler, which names the cause, while the size of the block of tiles does not matter, ❌ the emulator stops answering in the shadow filter test on all three heads, a second defect that the line splits next | 99.9 % | ✅ terminated, no volume, group or key left |
