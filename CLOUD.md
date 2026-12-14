@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | One spot machine, fix, for the joined 3D and stage lines | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | No machine runs | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-14, after the launch of fix
+Last updated: 2026-12-14, after the deletion of fix
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-14, after the launch of fix
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | fix | 🐧 Linux | c8i.8xlarge with a disk of 300 GB | Spot | us-east-1d | 2026-12-14 22:40 | 2026-12-15 03:40 | The 3D tests of the test project that fail once the 3D and stage lines join, and their fixes | About US$0.60 | Not posted yet |
+| ⚪ | None | | | | | | | | | |
 
 ### 🟣 Scaleway
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-14 22:40 | fix | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge spot with a disk of 300 GB in us-east-1d | 39 min | US$0.40 (estimate) | ✅ the joined 3D and stage lines passed the 4499 engine tests and the whole test project in three shards, after their fixes of the overlays of the 3D node tests and of the stale compiled ground shader of the 3D stage | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-14 10:40 | dev | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot with a disk of 300 GB in us-east-1b | 176 min | US$1.80 (estimate) | ✅ the lines of the 3D landing and the stage built and tested their fixes, ❌ AWS took the spot machine back at 13:36 UTC while the proof of the WebGL2 frames fix and the Linux SDK of the editor check fix still built, so the full matrix of CI gates both fixes | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-11 05:45 | streams2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot with a disk of 300 GB | 241 min | US$2.60 (estimate) | ✅ 73 steps of the nine rebased stream branches passed and none failed: every commit alone, GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the test project and the Android GPU tests, while the Android GPU tests and GCC of the head of the glass line had not run yet when the owner stopped the night's work | 82.8 % | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-11 04:05 | streams | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot | 80 min | US$0.80 (estimate) | ✅ 38 steps of the rebased stream branches, among them the heads of the noise and water lines on every GPU device and browser, ❌ the disk of 120 GB filled once three more lines joined the machine, so every later build stopped and the steps run again on streams2 with a disk of 300 GB, and the WebGPU of the head of the nodes line ran out of time in three tests under the load, which a card follows | | ✅ terminated, no volume, group or key left |
