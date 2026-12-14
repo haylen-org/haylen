@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (442 tasks) | DOING (23 tasks) | BLOCKED (2 tasks) | REVIEW (1 task) | TESTING (21 tasks) | DONE (149 tasks, 30 days) |
+| TODO (443 tasks) | DOING (23 tasks) | BLOCKED (2 tasks) | REVIEW (1 task) | TESTING (21 tasks) | DONE (149 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-618 · Separar os testes 2D e 3D no menu do projeto de testes](#kb-618)**<br>🟠 high · `improvement` · 5/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-612 · No A3D-002 o clipe aditivo voa acima do chão como os outros](#kb-612)**<br>🟠 high · `bug` · 3/10 |
@@ -115,7 +115,7 @@
 | **[KB-569 · Servidor dedicado: o app como alvo de servidor sem janela, GPU e áudio para Linux x64 e arm64, com imagem de contêiner](#kb-569)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-114 · Imagens WebP](#kb-114)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-570 · Ponto de encontro e relay no servidor dedicado: salas, códigos de convite, lista de partidas e migração do anfitrião](#kb-570)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-106 · Leitor de glTF 2.0 em haylen::gltf (engine/src/3d/gltf/)](#kb-106)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-571 · Relógio da partida, passo fixo em rede e atraso de entrada](#kb-571)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-053 · Samplers completos](#kb-053)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-572 · Rollback completo: sessão, predição dos comandos, volta e reexecução de todo o estado do jogo em 2D e 3D, e relatório de dessincronia](#kb-572)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-052 · Formatos de pixel novos com tabelas de capacidade por API (filtrável, renderizável, mesclável e de storage)](#kb-052)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-572 · As peças da engine para os modelos de rede: foto e volta de todo o estado do jogo em 2D e 3D, histórico de comandos por passo e relatório de dessincronia](#kb-572)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-052 · Formatos de pixel novos com tabelas de capacidade por API (filtrável, renderizável, mesclável e de storage)](#kb-052)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-573 · Determinismo do código do jogo em Lua: aleatório da sessão, ordem das tabelas, tempo e checagem em desenvolvimento](#kb-573)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-045 · Usos de buffer separados do modo de atualização em gpu::Device (engine/include/haylen/gpu/Device.hpp)](#kb-045)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-574 · Servidor com predição e ressimulação: predição local, correção do servidor, suavização do erro e compensação de latência](#kb-574)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-032 · Convenções 3D fixas em toda a engine](#kb-032)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-575 · Replicação de estado: objetos de rede com dono, propriedades do registro de tipos, compressão por diferença, relevância, interpolação e RPCs](#kb-575)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-013 · Conferir a entrada de texto no Windows (numa VM da Azure) e no Mac Catalyst por testes automáticos](#kb-013)**<br>🟠 high · `task` · 3/10 |
@@ -435,6 +435,7 @@
 | **[KB-641 · Os seis testes 3D que entraram depois do palco compartilhado passam a usar o palco](#kb-641)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
 | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | — |
 | **[KB-643 · O teste do tap de áudio falha às vezes com a máquina carregada](#kb-643)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
+| **[KB-644 · Plugin de rollback no repositório de plugins, usado pelos exemplos multijogador](#kb-644)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -16105,7 +16106,7 @@ Etapa: multijogador. Os jogadores concordam no relógio da partida e no número 
 
 ### KB-572
 
-- **Title:** Rollback completo: sessão, predição dos comandos, volta e reexecução de todo o estado do jogo em 2D e 3D, e relatório de dessincronia
+- **Title:** As peças da engine para os modelos de rede: foto e volta de todo o estado do jogo em 2D e 3D, histórico de comandos por passo e relatório de dessincronia
 - **Status:** todo
 - **Type:** feature
 - **Priority:** high
@@ -16115,13 +16116,14 @@ Etapa: multijogador. Os jogadores concordam no relógio da partida e no número 
 
 #### Description
 
-Etapa: multijogador. A sessão de rollback guarda a foto de cada passo de todo o estado que participa: a física 2D e 3D, os nós, as animações, os timers, os tweens e o estado do jogo em Lua que o app marca. Ela prevê os comandos dos outros jogadores, volta e reexecuta quando um comando chega, e mantém os efeitos que não voltam, como sons e partículas, sem repetir. O hash de cada passo é trocado entre os jogadores, e uma dessincronia gera um relatório com o passo e o que divergiu. Inclui a foto e o determinismo entre plataformas da física 2D.
+Etapa: multijogador. A engine traz as peças que todo modelo de rede usa e não obriga nenhum modelo: os modelos, como o rollback, o lockstep e o servidor que manda, são plugins que usam essas peças, e cada exemplo usa o plugin do modelo que lhe serve. A engine tira a foto de cada passo de todo o estado que participa, a física 2D e 3D, os nós, as animações, os timers, os tweens e o estado do jogo em Lua que o app marca, e volta a qualquer foto guardada. Ela guarda os comandos de cada jogador por passo, reexecuta passos a partir de uma foto sem repetir os efeitos que não voltam, como sons e partículas, calcula o hash de cada passo e gera, numa dessincronia, um relatório com o passo e o que divergiu. Inclui o determinismo da física 2D entre plataformas, como a física 3D já tem.
 
 #### Acceptance criteria
 
-- [ ] Testes de CPU com latência, perda e comandos atrasados que chegam sempre ao mesmo hash.
+- [ ] Testes de CPU que voltam a uma foto, reexecutam com os comandos guardados e chegam sempre ao mesmo hash, com comandos atrasados.
 - [ ] A física 2D chega ao mesmo hash em todas as plataformas do CI.
-- [ ] A API em C++ e Lua, um teste do projeto de testes com dois jogadores e a documentação.
+- [ ] Os efeitos que não voltam não se repetem numa reexecução, com teste.
+- [ ] A API em C++ e Lua e a documentação, que mostra como um plugin monta um modelo de rede com essas peças.
 
 #### Attachments
 
@@ -17727,6 +17729,29 @@ Numa rodada completa de `haylen test` no Mac com avisos como erros e a máquina 
 
 - None
 
+### KB-644
+
+- **Title:** Plugin de rollback no repositório de plugins, usado pelos exemplos multijogador
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 8
+- **Parent:** KB-564
+
+#### Description
+
+O modelo de rede de rollback vive num plugin do repositório `haylen-plugins`, montado só com as peças da engine do KB-572: a sessão prevê os comandos dos outros jogadores, volta à foto do passo certo quando um comando chega, reexecuta até o passo atual e troca o hash de cada passo para achar uma dessincronia. O plugin escolhe o atraso de entrada, quantos passos prever e o que fazer numa diferença grande, e funciona com qualquer transporte que o app use, como o Colyseus, a Steam ou o WebRTC do navegador. Os exemplos multijogador que usam rollback usam esse plugin.
+
+#### Acceptance criteria
+
+- [ ] Testes com latência, perda e comandos atrasados que chegam sempre ao mesmo hash.
+- [ ] Um exemplo com dois jogadores joga pela rede com o plugin.
+- [ ] O README do plugin descreve a API Lua e as escolhas de cada jogo.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -17751,7 +17776,7 @@ Numa rodada completa de `haylen test` no Mac com avisos como erros e a máquina 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-644. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-645. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
