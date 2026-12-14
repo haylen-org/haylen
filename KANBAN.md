@@ -15562,6 +15562,8 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 
 - Em 2026-12-07 a Apple deu à conta pessoal do dono a permissão do CarPlay para apps de áudio (o framework CarPlay). A permissão de navegação, pedida para `com.haylen.cardashboard`, ainda espera a resposta. A permissão é ligada no App ID `com.haylen.music` quando este cartão começar, junto com o perfil que assina o app.
 
+- Em 2026-12-14 o dono habilitou o CarPlay de áudio no identificador do app de música.
+
 #### Attachments
 
 - None
@@ -15593,6 +15595,8 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/car-dashboard` desenha o 
 - No branch `carplay-dashboard` o plugin local `dashboard-car` mostra no CarPlay o template de mapa, a prévia das rotas e a navegação com as manobras que o Lua do sample manda, com instrução, símbolo, imagem do cruzamento, distância, tempo e faixas. O build do simulador do iOS passou na verificação com o manifesto de cenas e a permissão de mapas do CarPlay. Faltam as capturas da tela do CarPlay do simulador e a resposta à Apple, numa rodada curta com a janela do DeviceHub depois que as linhas do renderizador, das demos 3D e da GUI entrarem.
 
 - Em 2026-12-11 as primeiras capturas saíram do simulador do iOS 18.6 pelo Simulator do Xcode 26.6, já que o Xcode 27.2 só liga o CarPlay a um iPhone físico e o host do CarPlay do iOS 26.5 cai em todo `CPMapTemplate` (manda `vehicleSupportsDestinationSharing` a um `CPSTemplateInstance` que não o implementa). O dono recusou essas capturas: o fundo atrás dos templates era uma vista lisa. O app desenha o mapa na tela inteira do CarPlay pela engine, com rota, carro, câmera que segue, paletas de dia e de noite e a área que os templates cobrem livre, com uma nota de desenho antes do código, e as capturas novas entram na pasta com nomes novos.
+
+- Em 2026-12-14 o dono habilitou o CarPlay de navegação no identificador do Car Dashboard. O app segue o modelo dos apps de navegação conhecidos: o mapa da Haylen ocupa a tela toda, a barra e os botões dos templates da Apple somem sozinhos e só voltam num toque, e os ícones desses botões são desenhados pela Haylen. O CarPlay não entrega toques à vista base, e a Apple aceita botões só dos templates, então nenhum botão interativo fica desenhado dentro do mapa. A parte da engine que deixa um plugin entregar uma tela já está no branch `carplay-map` sobre a `main`.
 
 #### Attachments
 
