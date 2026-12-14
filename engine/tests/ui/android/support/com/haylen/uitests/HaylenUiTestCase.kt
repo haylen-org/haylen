@@ -357,16 +357,21 @@ abstract class HaylenUiTestCase {
         assertTrue("The app stays in front after Home.", device.wait(Until.gone(By.pkg(identifier).depth(0)), TIMEOUT))
     }
 
-    // Waits until the keyboard of the system shows, so the keys that a test types reach the field that edits instead of the controls of the app. Android shows it while a hardware keyboard is attached only with the setting "show_ime_with_hard_keyboard", which "haylen test --ui" turns on for the run.
+    // Waits until the keyboard of the system shows its keys on the screen, so the keys that a test types or the back button that it presses reach the keyboard that a person would see. The input method service records the keyboard as shown as soon as it takes the request, while the window of the keyboard is still on its way, and a back button pressed in that moment can leave the system unable to show the keyboard for the next field. Android shows it while a hardware keyboard is attached only with the setting "show_ime_with_hard_keyboard", which "haylen test --ui" turns on for the run.
     fun waitForKeyboard() {
-        waitUntil("The keyboard of the system does not show.") { isKeyboardShown() }
+        val keys = keyboardKey()
+        waitUntil("The keyboard of the system does not show its keys.") { isKeyboardShown() && device.hasObject(keys) }
     }
 
-    // Taps the key of the keyboard of the system whose content description is the name, such as "o", "Space" or "Delete". Gboard names the view of each key by its place on the keyboard, such as "D09" for the ninth key of the top row of letters or "key_pos_space", while the suggestions above the keys have no name and take the word they offer as their description, so a suggestion that reads as a key, such as the word "l", never takes the tap.
+    // Taps the key of the keyboard of the system whose content description is the name, such as "o", "Space" or "Delete".
     fun pressKey(name: String) {
+        waitFor(keyboardKey().desc(name), "the key \"$name\" of the keyboard").click()
+    }
+
+    // The keys of the keyboard of the system. Gboard names the view of each key by its place on the keyboard, such as "D09" for the ninth key of the top row of letters or "key_pos_space", while the suggestions above the keys have no name and take the word they offer as their description, so a suggestion that reads as a key, such as the word "l", never takes a tap.
+    private fun keyboardKey(): BySelector {
         val keyboard = device.executeShellCommand("settings get secure default_input_method").trim().substringBefore("/")
-        val key = By.res(Pattern.compile(Pattern.quote(keyboard) + ":id/([A-E]\\d{2}|key_pos_\\w+)")).desc(name)
-        waitFor(key, "the key \"$name\" of the keyboard").click()
+        return By.res(Pattern.compile(Pattern.quote(keyboard) + ":id/([A-E]\\d{2}|key_pos_\\w+)"))
     }
 
     // Types the text with the keys of the keyboard of the system, one tap each, as a person types on a phone. Key events that a test injects go through the input method first, and one that it does not answer in time reaches the field as well, so the field would type it twice.
