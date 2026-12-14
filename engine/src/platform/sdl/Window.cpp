@@ -102,24 +102,29 @@ void Window::renewGlContext() {
     }
 }
 
-// The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it.
+// The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it. SDL measures the scales from the size of the window, so a window without pixels, such as a canvas that its page hides, keeps the scales it last had until it has pixels again.
 void Window::refresh() noexcept {
     int pixelWidth = 0;
     int pixelHeight = 0;
     SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
     const float displayScale = SDL_GetWindowDisplayScale(window);
     const gpu::Surface::Size size = PixelDensityCap::apply(pixelWidth, pixelHeight, displayScale, maxPixelDensity);
-    const float share = PixelDensityCap::getShare(size);
 
     windowWidth.store(pixelWidth);
     windowHeight.store(pixelHeight);
     width.store(size.width);
     height.store(size.height);
-    scale.store(SDL_GetWindowPixelDensity(window) * share);
-    dpiScale.store(displayScale * share);
 #if defined(__EMSCRIPTEN__)
     WebPage::setDrawableWidth(size.width);
 #endif
+
+    if (pixelWidth <= 0 || pixelHeight <= 0) {
+        return;
+    }
+
+    const float share = PixelDensityCap::getShare(size);
+    scale.store(SDL_GetWindowPixelDensity(window) * share);
+    dpiScale.store(displayScale * share);
 }
 
 math::Vec2 Window::getPixelSize() const noexcept {

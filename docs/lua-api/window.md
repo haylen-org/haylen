@@ -23,7 +23,7 @@ print(string.format('Rendering at %dx%d pixels.', width, height))
 
 ### window.dpiScale()
 
-Returns how many framebuffer pixels fit in one window point. It is `2.0` on a Retina display and `1.0` on a standard one. On Android a point is a density-independent pixel, so a phone of 420 dots per inch reports `2.625`. On the web a point is a CSS pixel.
+Returns how many framebuffer pixels fit in one window point. It is `2.0` on a Retina display and `1.0` on a standard one. On Android a point is a density-independent pixel, so a phone of 420 dots per inch reports `2.625`. On the web a point is a CSS pixel. A window without area, such as a canvas that its page hides with `display: none`, keeps the value it had until it has an area again.
 
 ```lua
 local window = require('haylen.window')
