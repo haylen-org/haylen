@@ -97,7 +97,7 @@ function Finding:enter()
         hint = 'Every plant is a node with tags and a data table, and its label shows them. The test finds each tag by itself until you pick one: the plants of the tag light up. Tap a plant to pick it and see its path, key, tags and data, water it to add a tag, pull it out and see that its key finds nothing, or turn bed B off.',
         act = 'Pick the plant there',
         code = self:source(),
-        overlay = {ui.panel{anchor = 'topLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'found', text = self:foundText(), font = 'monospace', wrap = false}}},
+        overlay = {ui.panel{id = 'foundPanel', anchor = 'topLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'found', text = self:foundText(), font = 'monospace', wrap = false}}},
         controls = {
             ui.formField{label = 'Find the tag', ui.stepper{id = 'tag', items = Finding.tagItems, selected = self.tag, wrap = true, onChange = function(event) self:stopTour() self:setTag(event.value) end}},
             ui.button{id = 'water', text = 'Water the picked plant', onClick = function() self:stopTour() self:water() end},

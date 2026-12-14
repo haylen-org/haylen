@@ -74,7 +74,7 @@ function ManyNodes:enter()
     self:frame({
         hint = 'Every bird is a node under the flock node, so moving or turning the flock node carries them all. One call writes the local places of every bird from a float buffer, and one call reads their world places back for their meshes. Drag or turn the flock, and grow it past 4096 birds to see its update run on the worker threads.',
         code = self:source(),
-        overlay = {ui.panel{anchor = 'topLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'calls', text = '', font = 'monospace', wrap = false}}},
+        overlay = {ui.panel{id = 'callsPanel', anchor = 'topLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'calls', text = '', font = 'monospace', wrap = false}}},
         controls = {
             ui.formField{label = 'Birds', ui.slider{id = 'count', min = 50, max = ManyNodes.maxCount, step = 50, value = ManyNodes.startCount, showValue = true, decimals = 0, onChange = function(event) self:chooseCount(event.value) end}},
             ui.formField{label = 'Speed (m/s)', ui.slider{id = 'speed', min = 0, max = 4, step = 0.25, value = self.speed, showValue = true, decimals = 2, onChange = function(event) self.speed = event.value end}},

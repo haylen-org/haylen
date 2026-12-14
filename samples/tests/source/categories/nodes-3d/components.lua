@@ -68,7 +68,7 @@ function Components:enter()
     self:frame({
         hint = 'A component is a behavior that a node carries, here an animator that turns the sails. The test saves the components of the left windmill and loads them onto the right one, then pauses the game: each windmill lives in a tree with its own process mode. Take over with any control: set the animator by name, take it off, change the modes or pause the game.',
         code = self:source(),
-        overlay = {ui.panel{anchor = 'top', anchorTo = 'parent', margin = 16, padding = {10, 18}, ui.richText{id = 'banner', text = self:bannerText(), font = 'monospace', wrap = false}}},
+        overlay = {ui.panel{id = 'bannerPanel', anchor = 'top', anchorTo = 'parent', margin = 16, padding = {10, 18}, ui.richText{id = 'banner', text = self:bannerText(), font = 'monospace', wrap = false}}},
         controls = {
             ui.toggle{id = 'animator', text = 'The left windmill has an animator', checked = true, onChange = function(event) self:stopTour() self:setAttached(event.checked) end},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -3, max = 3, step = 0.25, value = 1, showValue = true, decimals = 2, onChange = function(event) self:stopTour() self:setProperty('speed', event.value) end}},

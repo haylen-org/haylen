@@ -87,7 +87,7 @@ function Clones:enter()
         hint = 'The prefab is a lantern made once and kept off, so it neither shows nor swings, and every lantern on the street is a clone of it. Tap the ground to clone it there, clone the last copy to see its swing go on from its time, and drag the street: the copies under it ride along, and the copies at the root stay.',
         act = 'Clone a lantern there',
         code = self:source(),
-        overlay = {ui.panel{anchor = 'bottomLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'counts', text = self:countsText(), font = 'monospace', wrap = false}}},
+        overlay = {ui.panel{id = 'countsPanel', anchor = 'bottomLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'counts', text = self:countsText(), font = 'monospace', wrap = false}}},
         controls = {
             ui.formField{label = 'Clone', ui.stepper{id = 'from', items = Clones.sourceItems, selected = self.from, wrap = true, onChange = function(event) self:setOption('from', event.value) end}},
             ui.formField{label = 'Put the copy', ui.stepper{id = 'parent', items = Clones.parents, selected = self.parent, wrap = true, onChange = function(event) self:setOption('parent', event.value) end}},
