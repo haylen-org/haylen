@@ -60,17 +60,17 @@ Last updated: 2026-12-11, at the end of streams2
 
 ## 💰 Budget
 
-Monthly limit: US$220 from 2026-11-30. Month: 2026-12. Days left in the month: 22.
+Monthly limit: US$220 from 2026-11-30, and US$320 for 2026-12 with the US$100 that the owner added on 2026-12-14 for parallel Linux lines. Month: 2026-12. Days left in the month: 22.
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟡 | 🔶 AWS EC2 | US$210 (Linux batches US$175, the cloud Mac US$30, the image US$5) | US$172.91 | Cost Explorer of 2026-12-09: EC2 compute US$144.18, volumes US$6.13, tax US$21.02, the rest US$1.58, with today partly posted and gates9 still running | US$37.09 | US$1.69 | About US$190 once today posts, any new machine needs a go |
+| 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | US$172.91 | Cost Explorer of 2026-12-09: EC2 compute US$144.18, volumes US$6.13, tax US$21.02, the rest US$1.58, with today partly posted and gates9 still running | US$37.09 | US$1.69 | About US$190 once today posts, any new machine needs a go |
 | 🟢 | 🔷 Azure | US$10 | US$0.20 (estimate) | The disk of the deallocated VM | US$9.80 | US$0.33 | US$5.90 |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟢 | Cache bucket | Inside the shares above | Not measured | | | | |
 | 🟢 | 🟣 Scaleway | Inside the cloud Mac share of AWS EC2 | About US$40 (estimate) | Hourly price × hours | | | About US$40, nothing runs |
-| 🟡 | **Total** | US$220 | US$173.11 | | US$46.89 | US$2.13 | About US$190 once today posts |
+| 🟡 | **Total** | US$320 | US$173.11 | | US$46.89 | US$2.13 | About US$190 once today posts |
 
 ## 🗓️ Planned
 
