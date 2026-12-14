@@ -1,6 +1,6 @@
 # 🚘 Dashboard Car
 
-A local plugin of the [car dashboard](../../README.md) that shows its routes on the car display of CarPlay. The car display has a map template with zoom buttons, the previews of the trips with their routes and travel times, and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route as the car drives. The plugin uses the CarPlay and MapKit frameworks of iOS alone. Its native part runs on iOS, and on every other platform `car.available()` is false, so the app leaves the car display alone.
+A local plugin of the [car dashboard](../../README.md) that shows the app on the car display of CarPlay like the leading navigation apps. The app draws its own map on the whole car display, under a map template whose buttons carry images that the app renders, with the previews of the trips with their routes and travel times, and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route as the car drives. The plugin uses the CarPlay and MapKit frameworks of iOS alone. Its native part runs on iOS, and on every other platform `car.available()` is false, so the app leaves the car display alone.
 
 ## Lua API
 
@@ -24,13 +24,29 @@ end
 | Function | Meaning |
 | --- | --- |
 | `car.available()` | Whether the native part of the plugin runs on this platform, which only iOS loads. |
+| `car.display` | The id of the car display, `dashboard-car.carplay`, which the engine lists among its displays while CarPlay shows the app, so the app opens an output there and draws its map. |
 | `car.setTrips(trips)` | Hands over the trips that the button `Routes` of the car display previews. Each trip is `{id, name, summary, details, distance, seconds, latitude, longitude}`, with the distance in meters and the time in seconds. Answers `{connected}`, whether a car display shows now. |
 | `car.startGuidance(guidance)` | Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`. Each maneuver is `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive`, and each lane is `{angles, highlighted, preferred}` in degrees, `0` straight on and `90` to the right. Answers `{connected}`, and fails with the code `invalidParams` for a trip that `setTrips` did not hand over or a list without maneuvers. |
+| `car.setButtonImages(scale, images)` | Hands over the images of the buttons, a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut` and `pan` for the map buttons and `routes`, `close`, `recenter` and `end` for the buttons of the navigation bar. A button shows once its images arrived. Answers `{connected}`, and fails with the code `invalidParams` for an image without a name, a style or the bytes of a PNG file. |
 | `car.updateGuidance(progress)` | Tells the guidance where the car is, `{maneuver, distance, seconds, tripDistance, tripSeconds}`, where `maneuver` is the place in the list of the next maneuver and the rest is what remains to it and to the destination. It sends without an answer. |
 | `car.endGuidance(arrived)` | Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise. Answers `{connected}`. |
 | `car.onTripStarted(listener, options)` | Calls `listener` with `{trip}` when the driver starts the trip of that id from its preview. |
 | `car.onZoom(listener, options)` | Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map. |
 | `car.onGuidanceEnded(listener, options)` | Calls `listener` with `{}` when the driver presses `End` or the system ends the guidance. |
+| `car.onPreview(listener, options)` | Calls `listener` with `{trip}` when the driver previews the trip of that id, and with `{}` when the previews close, so the map shows the trip that the driver looks at. |
+| `car.onRecenter(listener, options)` | Calls `listener` with `{}` when the driver leaves the panning of the map with `Done`, so the map follows the car again. |
+
+## The map of the car display
+
+The plugin hands the base view of the scene of CarPlay to the engine as the display `dashboard-car.carplay`, through `addDisplay` of its context, as [displays from plugins](../../../../../docs/platform/displays.md#displays-from-plugins) describes. So the app draws its own map under the templates of CarPlay, on an output of that display:
+
+- The safe area of the view follows the panels and buttons that CarPlay draws over the map, and becomes the work area of the display, so the app keeps the car and the street names in the part that shows.
+- The content style of the scene of CarPlay, the day and night of the car, becomes the appearance of the display.
+- The display shows the app while the scene of CarPlay is in the foreground, also while the phone is locked.
+- The map template hides its navigation bar and its map buttons by themselves a few seconds after the last touch, through `automaticallyHidesNavigationBar` and `hidesButtonsWithNavigationBar`, and a tap on the map brings them back, so the map fills the display.
+- The map buttons and the buttons of the navigation bar show the images of `setButtonImages`. Each map button joins its two images in a `UIImageAsset`, so CarPlay shows the one of the day or the night of the car as it is, and CarPlay tints the images of the bar like its own symbols. The bar holds the button of the routes, the button that closes their previews, the button that ends the guidance or the button that leaves the panning, one at a time.
+- The previews tell the app which trip the driver looks at, through `preview`, as CarPlay asks a navigation app to show the trip of a preview on its map.
+- The third map button opens the panning interface of CarPlay. A pan of a finger, the arrows of the interface and the knob of the car reach the engine as the scroll of the display, which the app reads with `input.mouseScroll(car.display)`, and `Done` closes the interface and sends `recenter`.
 
 The listeners return connections and take the `owner` of `options`, as [`handle:on`](../../../../../docs/lua-api/platform.md#handleonevent-listener-options) describes.
 
@@ -56,10 +72,10 @@ The plugin declares everything CarPlay needs in its `plugin.json`, so the app on
 - The scene of the car display, an `appleScene` of the role `CPTemplateApplicationSceneSessionRoleApplication` with the delegate `DashboardCarSceneDelegate`, as [scenes of plugins](../../../../../docs/platform/plugins.md#scenes-of-plugins) describes.
 - The entitlement `com.apple.developer.carplay-maps`, in Debug and Release alike, and the frameworks `CarPlay.framework` and `MapKit.framework`.
 
-The iOS Simulator honors the entitlement, so the car display works there without a grant. A build for a device signs only with a provisioning profile that holds the entitlement, which Apple grants to a navigation app on request.
+The iOS Simulator honors the entitlement, so the car display works there without a grant. A build for a device signs only with a provisioning profile that holds the entitlement, which Apple grants to a navigation app on request. Apple granted it to the bundle identifier `com.haylen.cardashboard` of the sample, so a device build signed with a profile that holds it runs the car display on a car or on the CarPlay Simulator.
 
 ## Limits
 
-- The base view of the car display is plain. The map of the dashboard draws through the engine, and the engine draws an output only on the displays that the platform hands it, which the car display is not yet, so the car display shows the templates of CarPlay over a plain view.
-- When the person opens the app from the car while it is not running, the car display shows the map template at once, and the routes follow once the person opens the app on the phone, since the trips come from the Lua route.
+- When the person opens the app from the car while it is not running, the car display shows the map template over a navy view at once, and the map, the buttons and the routes follow once the person opens the app on the phone, since they come from the Lua of the app.
+- The app keeps drawing the car display while the phone is locked, which only a device shows, since the simulator does not lock the phone with CarPlay attached.
 - No command attaches the CarPlay display of the iOS Simulator without a window, so the UI test `CarPlayTests` of the app runs once the Simulator app of Xcode 26 attached that display and skips itself without it. The CarPlay host of the iOS 26.5 simulator ends as soon as any map template loads, so the car display runs on a simulator of another iOS version, such as iOS 18.6.

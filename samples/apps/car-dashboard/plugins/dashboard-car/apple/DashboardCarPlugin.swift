@@ -22,5 +22,14 @@ final class DashboardCarPlugin: NSObject, HaylenPlugin {
             DashboardCarNavigator.shared.end(arrived: params.arrived)
             return DashboardCarNavigator.shared.status
         }
+        // The images cross as bytes, which the Objective-C API of the context hands over as `Data` in its dictionaries, since the helpers for Codable values carry JSON alone.
+        context.registerHandler("setButtonImages") { params, reply in
+            do throws(HaylenFailure) {
+                try DashboardCarNavigator.shared.setButtonImages(params)
+                reply(true, ["connected": DashboardCarNavigator.shared.status.connected])
+            } catch {
+                reply(false, ["message": error.message, "code": error.code ?? "invalidParams"])
+            }
+        }
     }
 }

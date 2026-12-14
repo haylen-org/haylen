@@ -2,7 +2,7 @@ import CarPlay
 import MapKit
 import UIKit
 
-// The car display of the dashboard on CarPlay: a map template with zoom buttons, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. It keeps what the app sent, so a car display that connects later shows it at once.
+// The car display of the dashboard on CarPlay: a map template over the map that the app draws, with buttons whose images the app renders, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. The navigation bar and the map buttons hide a few seconds after the last touch and come back with a tap, as in the leading navigation apps, so the map fills the display. It keeps what the app sent, so a car display that connects later shows it at once.
 @MainActor
 final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     struct Trip: Decodable {
@@ -60,14 +60,18 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
 
     static let shared = DashboardCarNavigator()
 
-    private static let baseColor = UIColor(red: 0.008, green: 0.027, blue: 0.071, alpha: 1)
     private static let guidanceColor = UIColor(red: 0.043, green: 0.133, blue: 0.224, alpha: 1)
     private static let roadColor = UIColor(white: 1, alpha: 0.35)
     private static let junctionSize = CGSize(width: 140, height: 100)
+    private static let knobStep: CGFloat = 80
+    private static let styles: [String: UIUserInterfaceStyle] = ["light": .light, "dark": .dark]
 
     var context: HaylenPluginContext?
 
     private var interfaceController: CPInterfaceController?
+    private var mapController: DashboardCarMapController?
+    private var panning = false
+    private var panned = CGPoint.zero
     private var mapTemplate: CPMapTemplate?
     private var trips: [Trip] = []
     private var previews: [CPTrip] = []
@@ -78,20 +82,22 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     private var maneuvers: [CPManeuver] = []
     private var laneGuidances: [NSObject?] = []
     private var currentManeuver = -1
+    private var buttonImages: [String: UIImage] = [:]
 
     var status: Status {
         Status(connected: mapTemplate != nil)
     }
 
-    func connect(_ controller: CPInterfaceController, window: CPWindow) {
-        let base = UIViewController()
-        base.view.backgroundColor = Self.baseColor
+    func connect(_ controller: CPInterfaceController, window: CPWindow, style: UIUserInterfaceStyle) {
+        let base = DashboardCarMapController(context: context, style: style)
         window.rootViewController = base
+        mapController = base
 
         let template = CPMapTemplate()
         template.mapDelegate = self
         template.guidanceBackgroundColor = Self.guidanceColor
-        template.mapButtons = [zoomButton("plus.magnifyingglass", direction: "in"), zoomButton("minus.magnifyingglass", direction: "out")]
+        template.automaticallyHidesNavigationBar = true
+        template.hidesButtonsWithNavigationBar = true
         interfaceController = controller
         mapTemplate = template
         controller.setRootTemplate(template, animated: false, completion: nil)
@@ -103,6 +109,9 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     }
 
     func disconnect() {
+        mapController?.remove()
+        mapController = nil
+        panning = false
         interfaceController = nil
         mapTemplate = nil
         previews = []
@@ -111,6 +120,38 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         maneuvers = []
         laneGuidances = []
         currentManeuver = -1
+    }
+
+    func setContentStyle(_ style: UIUserInterfaceStyle) {
+        mapController?.style = style
+    }
+
+    // The car display shows the app while its scene is in the foreground, also while the phone is locked.
+    func setShowing(_ value: Bool) {
+        mapController?.isShowing = value
+    }
+
+    // Takes the images of the buttons, a PNG file for each name and style that the app rendered at the scale of the car display, and joins the two styles of each name, so CarPlay picks the one of the day or the night of the car.
+    func setButtonImages(_ params: Any) throws(HaylenFailure) {
+        guard let values = params as? [String: Any], let scale = values["scale"] as? Double, scale > 0, let list = values["images"] as? [[String: Any]] else {
+            throw HaylenFailure("The method \"setButtonImages\" needs a scale and a list of images.", code: "invalidParams")
+        }
+
+        var assets: [String: UIImageAsset] = [:]
+        for entry in list {
+            guard let name = entry["name"] as? String, let styleName = entry["style"] as? String, let style = Self.styles[styleName], let data = entry["png"] as? Data, let image = UIImage(data: data, scale: scale) else {
+                throw HaylenFailure("Every image of \"setButtonImages\" needs a name, the style \"light\" or \"dark\" and the bytes of a PNG file.", code: "invalidParams")
+            }
+
+            let asset = assets[name] ?? UIImageAsset()
+            let traits = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: style), UITraitCollection(displayScale: scale)])
+            asset.register(image.withRenderingMode(.alwaysOriginal), with: traits)
+            assets[name] = asset
+        }
+        for (name, asset) in assets {
+            buttonImages[name] = asset.image(with: UITraitCollection(displayScale: scale))
+        }
+        updateButtons()
     }
 
     func setTrips(_ list: [Trip]) {
@@ -158,12 +199,64 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         mapTemplate.hideTripPreviews()
         previews = []
         updateButtons()
+        context?.emit("preview", payload: [:])
         context?.emit("tripStarted", payload: ["trip": id])
+    }
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, selectedPreviewFor trip: CPTrip, using routeChoice: CPRouteChoice) {
+        if let id = trip.userInfo as? Int {
+            context?.emit("preview", payload: ["trip": id])
+        }
     }
 
     func mapTemplateDidCancelNavigation(_ mapTemplate: CPMapTemplate) {
         clearGuidance()
         context?.emit("guidanceEnded", payload: [:])
+    }
+
+    func mapTemplateDidShowPanningInterface(_ mapTemplate: CPMapTemplate) {
+        panning = true
+        updateButtons()
+    }
+
+    func mapTemplateDidDismissPanningInterface(_ mapTemplate: CPMapTemplate) {
+        panning = false
+        updateButtons()
+        context?.emit("recenter", payload: [:])
+    }
+
+    // A pan of the map reaches the app as the scroll of the car display, in the points that the finger moved since the last update.
+    func mapTemplateDidBeginPanGesture(_ mapTemplate: CPMapTemplate) {
+        panned = .zero
+        mapController?.postPan(.zero, phase: .began)
+    }
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, didUpdatePanGestureWithTranslation translation: CGPoint, velocity: CGPoint) {
+        let step = CGPoint(x: translation.x - panned.x, y: translation.y - panned.y)
+        panned = translation
+        mapController?.postPan(step, phase: .changed)
+    }
+
+    func mapTemplate(_ mapTemplate: CPMapTemplate, didEndPanGestureWithVelocity velocity: CGPoint) {
+        mapController?.postPan(.zero, phase: .ended)
+    }
+
+    // The arrows of the panning interface and the knob move the map by a step, as a short pan does.
+    func mapTemplate(_ mapTemplate: CPMapTemplate, panWith direction: CPMapTemplate.PanDirection) {
+        var step = CGPoint.zero
+        if direction.contains(.left) {
+            step.x += Self.knobStep
+        }
+        if direction.contains(.right) {
+            step.x -= Self.knobStep
+        }
+        if direction.contains(.up) {
+            step.y += Self.knobStep
+        }
+        if direction.contains(.down) {
+            step.y -= Self.knobStep
+        }
+        mapController?.postPan(step, phase: .none)
     }
 
     private func begin(_ value: Guidance) {
@@ -226,21 +319,46 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         updateButtons()
     }
 
+    // The bar holds what the driver does next: the routes, closing their previews, ending the guidance or leaving the panning of the map, and the map holds the zoom and the panning. A button shows once the app handed over its images.
     private func updateButtons() {
         guard let mapTemplate else {
             return
         }
 
-        if session != nil {
-            mapTemplate.leadingNavigationBarButtons = []
-            mapTemplate.trailingNavigationBarButtons = [CPBarButton(title: "End") { [weak self] _ in self?.endByDriver() }]
+        var leading: [CPBarButton] = []
+        var trailing: [CPBarButton] = []
+        if panning {
+            trailing = barButton("recenter") { [weak self] in self?.mapTemplate?.dismissPanningInterface(animated: true) }
+        } else if session != nil {
+            trailing = barButton("end") { [weak self] in self?.endByDriver() }
         } else if !previews.isEmpty {
-            mapTemplate.leadingNavigationBarButtons = [CPBarButton(title: "Close") { [weak self] _ in self?.hidePreviews() }]
-            mapTemplate.trailingNavigationBarButtons = []
-        } else {
-            mapTemplate.leadingNavigationBarButtons = trips.isEmpty ? [] : [CPBarButton(title: "Routes") { [weak self] _ in self?.showPreviews() }]
-            mapTemplate.trailingNavigationBarButtons = []
+            leading = barButton("close") { [weak self] in self?.hidePreviews() }
+        } else if !trips.isEmpty {
+            leading = barButton("routes") { [weak self] in self?.showPreviews() }
         }
+        mapTemplate.leadingNavigationBarButtons = leading
+        mapTemplate.trailingNavigationBarButtons = trailing
+        mapTemplate.mapButtons = mapButton("zoomIn") { [weak self] in self?.context?.emit("zoom", payload: ["direction": "in"]) }
+            + mapButton("zoomOut") { [weak self] in self?.context?.emit("zoom", payload: ["direction": "out"]) }
+            + mapButton("pan") { [weak self] in self?.mapTemplate?.showPanningInterface(animated: true) }
+    }
+
+    private func barButton(_ name: String, action: @escaping @MainActor () -> Void) -> [CPBarButton] {
+        guard let image = buttonImages[name] else {
+            return []
+        }
+
+        return [CPBarButton(image: image) { _ in action() }]
+    }
+
+    private func mapButton(_ name: String, action: @escaping @MainActor () -> Void) -> [CPMapButton] {
+        guard let image = buttonImages[name] else {
+            return []
+        }
+
+        let button = CPMapButton { _ in action() }
+        button.image = image
+        return [button]
     }
 
     private func showPreviews() {
@@ -255,26 +373,22 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
             mapTemplate.updateEstimates(estimates(trip.distance, trip.seconds), for: preview)
         }
         updateButtons()
+        if let first = trips.first {
+            context?.emit("preview", payload: ["trip": first.id])
+        }
     }
 
     private func hidePreviews() {
         mapTemplate?.hideTripPreviews()
         previews = []
         updateButtons()
+        context?.emit("preview", payload: [:])
     }
 
     private func endByDriver() {
         session?.cancelTrip()
         clearGuidance()
         context?.emit("guidanceEnded", payload: [:])
-    }
-
-    private func zoomButton(_ symbol: String, direction: String) -> CPMapButton {
-        let button = CPMapButton { [weak self] _ in
-            self?.context?.emit("zoom", payload: ["direction": direction])
-        }
-        button.image = UIImage(systemName: symbol)
-        return button
     }
 
     private func makeTrip(_ trip: Trip) -> CPTrip {

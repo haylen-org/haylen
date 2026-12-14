@@ -4,6 +4,9 @@ local platform = require('haylen.platform')
 local handle = platform.plugin('dashboard-car')
 local car = {}
 
+-- The id of the car display, which the engine lists among its displays while CarPlay shows the app, so the app opens an output on it and draws its map there.
+car.display = 'dashboard-car.carplay'
+
 -- Whether the native part of the plugin runs on this platform, which only iOS loads.
 function car.available()
     return handle.native
@@ -17,6 +20,15 @@ end
 -- Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`, each `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive` and each lane is `{angles, highlighted, preferred}` in degrees. Answers `{connected}`.
 function car.startGuidance(guidance)
     return handle:call('startGuidance', guidance)
+end
+
+-- Hands over the images of the buttons that CarPlay draws over the map, `images` a list of `{name, style, png}` with the bytes of a PNG file of `scale` pixels in a point for each button and each style, `light` or `dark`. The names are `zoomIn`, `zoomOut`, `pan`, `routes`, `close`, `recenter` and `end`, and a button shows once its images arrived. Answers `{connected}`.
+function car.setButtonImages(scale, images)
+    local list = {}
+    for index, image in ipairs(images) do
+        list[index] = {name = image.name, style = image.style, png = platform.bytes(image.png)}
+    end
+    return handle:call('setButtonImages', {scale = scale, images = list})
 end
 
 -- Tells the guidance where the car is, `{maneuver, distance, seconds, tripDistance, tripSeconds}`, where `maneuver` is the place in the list of the next maneuver and the rest is what remains to it and to the destination.
@@ -37,6 +49,16 @@ end
 -- Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map.
 function car.onZoom(listener, options)
     return handle:on('zoom', listener, options)
+end
+
+-- Calls `listener` with `{trip}` when the driver previews the trip of that id, and with `{}` when the previews close, so the map shows the trip that the driver looks at.
+function car.onPreview(listener, options)
+    return handle:on('preview', listener, options)
+end
+
+-- Calls `listener` with `{}` when the driver leaves the panning of the map with `Done`, so the map follows the car again.
+function car.onRecenter(listener, options)
+    return handle:on('recenter', listener, options)
 end
 
 -- Calls `listener` with `{}` when the driver or the system ends the guidance on the car display.

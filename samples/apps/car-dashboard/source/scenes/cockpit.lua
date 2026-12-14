@@ -1,4 +1,5 @@
 local assets = require('haylen.assets')
+local display = require('haylen.display')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
@@ -7,6 +8,8 @@ local window = require('haylen.window')
 
 local car = require('dashboard-car')
 
+local CarButtons = require('car-buttons')
+local CarMap = require('car-map')
 local Cluster = require('cluster')
 local Console = require('console')
 local Controls = require('controls')
@@ -46,6 +49,10 @@ function Cockpit:enter()
     self.panels = Panels.new(images, icons)
     self.controls = Controls.new(self, self.drive, self.panels.map, self.media)
     self.guidance = Guidance.new(self, self.drive, self.panels.map, car)
+    self.carMap = CarMap.new(self.drive, self.panels.map, self.guidance)
+    self.carButtons = CarButtons.new(self, car)
+    self.delta = 0
+    self:followCarDisplay()
     self.camera = graphics2d.newCamera()
     self.canvas = {debugDrawings = false}
     self.backdrop = {pivotX = 0, pivotY = 0}
@@ -54,6 +61,35 @@ function Cockpit:enter()
     self:listen('windowSafeAreaChanged', function() self:layOut() end)
     if haylen.platform == 'headless' then
         require('tour').start(self)
+    end
+end
+
+-- The map of the car display draws on an output of the display that the plugin adds while CarPlay shows the app, which comes and goes with the car.
+function Cockpit:followCarDisplay()
+    for _, shown in ipairs(display.list()) do
+        if shown.id == car.display then
+            self:openCarDisplay()
+        end
+    end
+    self:listen('displayConnected', function(info)
+        if info.display == car.display then
+            self:openCarDisplay()
+        end
+    end)
+    self:listen('outputClosed', function(info)
+        if self.carOutput and info.output == self.carOutput.id then
+            self.carOutput = nil
+        end
+    end)
+    if car.available() then
+        car.onRecenter(function() self.carMap:recenter() end, {owner = self})
+        car.onPreview(function(event) self.carMap:preview(event.trip) end, {owner = self})
+    end
+end
+
+function Cockpit:openCarDisplay()
+    if self.carOutput == nil then
+        self.carOutput = display.open(car.display, {clearColor = CarMap.palettes.night.ground})
     end
 end
 
@@ -82,6 +118,7 @@ function Cockpit:layOut()
 end
 
 function Cockpit:update(dt)
+    self.delta = dt
     self.drive:update(dt)
     self.guidance:update(dt)
     self.controls:update(dt)
@@ -116,6 +153,11 @@ function Cockpit:render()
     panels:drawTyres(layout.tyres, drive)
     panels:drawAssistants(layout.assistants, drive)
     self.controls:draw(layout)
+    if self.carOutput and self.carOutput.shown then
+        self.carMap:draw(self.carOutput, self.delta, car.display)
+        self.carButtons:request(self.carOutput.scale)
+    end
+    self.carButtons:render()
 end
 
 function Cockpit:exit()

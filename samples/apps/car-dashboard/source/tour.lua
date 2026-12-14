@@ -1,10 +1,13 @@
 local async = require('async')
 local accessibility = require('haylen.accessibility')
+local graphics = require('haylen.graphics')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 
+local CarButtons = require('car-buttons')
+local CarMap = require('car-map')
 local Drive = require('drive')
 local Guidance = require('guidance')
 local Map = require('map')
@@ -49,6 +52,7 @@ function Tour.recordingCar()
     function car.startGuidance(guidance) car.calls[#car.calls + 1] = {name = 'startGuidance', guidance = guidance} end
     function car.updateGuidance(progress) car.calls[#car.calls + 1] = {name = 'updateGuidance', progress = progress} end
     function car.endGuidance(arrived) car.calls[#car.calls + 1] = {name = 'endGuidance', arrived = arrived} end
+    function car.setButtonImages(scale, images) car.calls[#car.calls + 1] = {name = 'setButtonImages', scale = scale, images = images} end
     function car.onTripStarted(listener) car.listeners.tripStarted = listener end
     function car.onZoom(listener) car.listeners.zoom = listener end
     function car.onGuidanceEnded(listener) car.listeners.guidanceEnded = listener end
@@ -109,6 +113,125 @@ function Tour.checkGuidance(cockpit)
     guidance:update(0.1)
     local ended = car.calls[#car.calls]
     assert(car.calls[6].guidance.trip == 3 and ended.name == 'endGuidance' and ended.arrived, 'The arrival must end the guidance.')
+end
+
+-- The map of the car display keeps the car at its height in the free part of the display, turns with the car, names the streets of the route inside the free part, shows a whole trip that the driver previews and crosses to night.
+function Tour.checkCarMap()
+    local drive = Drive.new()
+    local carMap = CarMap.new(drive, {zoom = 1}, {guidedTrip = 1})
+    local area = {x = 300, y = 0, width = 500, height = 480}
+    carMap:layout(1 / 60, 1600, 960, 2, area)
+    local carY = area.height * 2 * CarMap.carHeight
+    local x, y = carMap:project(drive.x, drive.y)
+    assert(math.abs(x - 1100) < 1e-3 and math.abs(y - carY) < 1e-3, 'The car must sit in the middle of the free part at its height there.')
+    local aheadX, aheadY = carMap:project(drive.x + drive.headingX * 100, drive.y + drive.headingY * 100)
+    assert(math.abs(aheadX - x) < 1e-3 and aheadY < y, 'The road ahead must point up the display.')
+
+    assert(carMap.labelCount >= 1 and carMap.labelCount <= CarMap.maxLabels, 'The map must name the streets of the route.')
+    assert(CarMap.labelPoints >= CarMap.minimumLabelPoints, 'Street names must stay legible at car distance.')
+    for index = 1, carMap.labelCount do
+        local label = carMap.labels[index]
+        assert(carMap:inArea(label.x, label.y, 0), 'A street name must stay clear of the panels.')
+        assert(math.abs(label.rotation) <= math.pi * 0.5 + 1e-6, 'A street name must never read upside down.')
+    end
+
+    -- The free part of the display grows when CarPlay hides its bar, and the camera glides there instead of jumping.
+    carMap:layout(1 / 60, 1600, 960, 2, {x = 300, y = 0, width = 500, height = 600})
+    assert(carMap.areaHeight > 960 and carMap.areaHeight < 1200, 'The camera must glide to the new free part of the display.')
+    carMap:layout(1 / 60, 1600, 960, 2, area)
+
+    -- A turn turns the camera smoothly over several frames instead of at once.
+    local before = carMap.angle
+    drive:advance(drive:distanceToTurn())
+    carMap:layout(1 / 60, 1600, 960, 2, area)
+    local turned = carMap.angle - before
+    assert(math.abs(turned) > 0 and math.abs(turned) < math.pi * 0.25, 'The camera must turn smoothly with the car.')
+
+    -- Near a turn of the guidance, the camera closes in and keeps the turn in the free part, ahead of the car.
+    drive:advance(drive:distanceToTurn() - 150)
+    for _ = 1, 240 do
+        carMap:layout(1 / 60, 1600, 960, 2, area)
+    end
+    local turnX, turnY = carMap:project(drive.x + drive.headingX * drive:distanceToTurn(), drive.y + drive.headingY * drive:distanceToTurn())
+    local carX2, carY2 = carMap:project(drive.x, drive.y)
+    assert(carMap:inArea(turnX, turnY, 0) and turnY < carY2 and carMap.meters < CarMap.straightMeters, 'The camera must close in on the turn ahead and keep it in view.')
+
+    -- A preview shows its whole trip north up in the free part, and the camera comes back to the car once it closes.
+    -- On the way, the details of the city fade out with the zoom instead of popping, until the overview shows.
+    carMap:preview(2)
+    local detail, largest = carMap:fadeDetails(), 0
+    for _ = 1, 240 do
+        carMap:layout(1 / 60, 1600, 960, 2, area)
+        local next = carMap:fadeDetails()
+        largest, detail = math.max(largest, math.abs(next - detail)), next
+    end
+    assert(carMap.overview == 1, 'The camera must reach the preview.')
+    assert(detail == 0 and largest < 0.2, 'The details of the city must fade into the overview of the preview.')
+    for index = 1, carMap.tripCount do
+        local cornerX, cornerY = carMap:project(carMap.trip[index * 2 - 1], carMap.trip[index * 2])
+        assert(carMap:inArea(cornerX, cornerY, 0), 'The whole trip must show in the free part of the display.')
+    end
+    local northX, northY = carMap:project(0, -100)
+    local startX, startY = carMap:project(0, 0)
+    assert(math.abs(northX - startX) < 1e-3 and northY < startY, 'A preview must show north up.')
+    carMap:preview(nil)
+    for _ = 1, 240 do
+        carMap:layout(1 / 60, 1600, 960, 2, area)
+    end
+    x, y = carMap:project(drive.x, drive.y)
+    assert(carMap.overview == 0 and math.abs(x - 1100) < 1e-3 and math.abs(y - carY) < 1e-3, 'The camera must follow the car again.')
+
+    carMap:blend(1 / 60, 'light')
+    assert(carMap.night == 0 and tostring(carMap.colors.ground) == CarMap.palettes.day.ground, 'The first frame must take the appearance of the display at once.')
+    carMap:blend(CarMap.nightSeconds * 0.5, 'dark')
+    assert(math.abs(carMap.night - 0.5) < 1e-6, 'Night must cross in over its time.')
+    carMap:blend(CarMap.nightSeconds, 'dark')
+    assert(carMap.night == 1 and tostring(carMap.colors.ground) == CarMap.palettes.night.ground, 'The night colors must arrive.')
+end
+
+-- The engine renders an image of every button of the car display for the day and the night at the scale of the display, and the plugin receives each as a PNG file.
+function Tour.checkCarButtons(cockpit)
+    local buttons = cockpit.carButtons
+    local recorder = Tour.recordingCar()
+    local car = buttons.car
+    buttons.car = recorder
+    buttons:request(2)
+    local call = Tour.waitFor(function() return recorder.calls[1] end, 'The car display did not receive the images of its buttons.')
+    buttons.car = car
+    assert(call.name == 'setButtonImages' and call.scale == 2 and #call.images == #CarButtons.buttons * #CarButtons.styles, 'Every button needs an image for the day and one for the night.')
+
+    local kinds, seen = {}, {}
+    for _, button in ipairs(CarButtons.buttons) do
+        kinds[button.name] = CarButtons.kinds[button.kind]
+    end
+    for _, image in ipairs(call.images) do
+        local decoded = graphics.decodeImage(image.png)
+        local side = kinds[image.name].points * 2
+        assert(decoded.width == side and decoded.height == side, 'A button image must take the size of its kind at the scale of the car display.')
+        seen[image.name .. '.' .. image.style] = true
+    end
+    for _, button in ipairs(CarButtons.buttons) do
+        for _, style in ipairs(CarButtons.styles) do
+            assert(seen[button.name .. '.' .. style], 'The image of the button "' .. button.name .. '" is missing for the style "' .. style .. '".')
+        end
+    end
+end
+
+-- The map of the car display draws its city, the guided route, a previewed trip, the car and the names into an output of the car display at its scale, by day and by night.
+function Tour.checkCarMapDraws(cockpit)
+    local guidance, carMap = cockpit.guidance, cockpit.carMap
+    local output = {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(1600, 960), workArea = {x = 300, y = 0, width = 500, height = 480}}
+    local guided = guidance.guidedTrip
+    guidance.guidedTrip = cockpit.drive.routeIndex
+    cockpit.carOutput = output
+    local start = haylen.elapsed()
+    Tour.waitFor(function() return carMap.night == 1 and haylen.elapsed() > start + 0.3 end, 'The map of the car display did not draw by night.')
+    assert(carMap.labelCount >= 1, 'The map of the car display must name the streets of the guided route.')
+    carMap:preview(3)
+    output.appearance = 'light'
+    Tour.waitFor(function() return carMap.overview == 1 and carMap.night == 0 end, 'The map of the car display did not show the preview by day.')
+    carMap:preview(nil)
+    cockpit.carOutput, guidance.guidedTrip = nil, guided
 end
 
 function Tour.waitFor(check, message)
@@ -222,6 +345,9 @@ function Tour.start(cockpit)
         accessibility.setTreeEnabled(true)
         Tour.checkRoutes()
         Tour.checkGuidance(cockpit)
+        Tour.checkCarMap()
+        Tour.checkCarButtons(cockpit)
+        Tour.checkCarMapDraws(cockpit)
         Tour.checkControls(cockpit)
         log.info('Dashboard tour verified driving, map and climate.')
         Tour.checkMedia(cockpit)
