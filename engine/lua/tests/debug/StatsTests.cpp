@@ -188,7 +188,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
 TEST(StatsTest, CapturesFramesCountersAndMemory) {
     test::LuaFixture fixture;
     haylen::plugins::DebugPlugin& plugin = fixture.engine().getService<haylen::plugins::DebugPlugin>();
-    fixture.runLua("require('haylen.tween').to({x = 0}, 5, {x = 1}) require('haylen.timer').after(5, function() end) require('haylen.scene').push({})");
+    fixture.runLua("tweened = {x = 0} require('haylen.tween').to(tweened, 5, {x = 1}) require('haylen.timer').after(5, function() end) require('haylen.scene').push({})");
     fixture.frames(6);
 
     const haylen::debug::Stats stats = plugin.captureStats(fixture.engine());
