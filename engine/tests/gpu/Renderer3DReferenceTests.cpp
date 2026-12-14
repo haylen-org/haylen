@@ -276,21 +276,21 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
         return fixture->engine().getGraphics().createTexture(document.decodeImage(source, graphics::Image::kMaxSide), options);
     }
 
-    // Draws the world through the camera into the target in every frame from now on, and runs the frames before the frame that the next read copies.
+    // Draws the world through the camera into the target in the frames of the count and in none after them, so the frames that wait for a read add no work to the GPU, and runs the frames before the last, which the next read copies.
     void drawFrames(int frames) {
         // clang-format off
         fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             engine.getFrameComposer().endCapture();
-        }));
+        }, frames));
         // clang-format on
-        fixture->frames(frames);
+        fixture->frames(frames - 1);
     }
 
     // Reads the target as the view drew it in its frame of the count, from 1 for its first frame, since a read copies the target as the next frame draws it.
     [[nodiscard]] graphics::Image readScene(int frame) {
-        drawFrames(frame - 1);
+        drawFrames(frame);
 
         std::optional<graphics::Image> image;
         std::string failure;
@@ -315,7 +315,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
 
     // Reads the light of the target as the view drew it in its frame of the count, as `readScene` reads its image.
     [[nodiscard]] graphics::Device::TargetLight readLight(int frame) {
-        drawFrames(frame - 1);
+        drawFrames(frame);
 
         std::optional<graphics::Device::TargetLight> light;
         std::string failure;

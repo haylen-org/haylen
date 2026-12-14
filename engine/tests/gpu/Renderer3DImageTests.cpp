@@ -297,10 +297,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         static_cast<void>(world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose({0.0F, 0.0F, z}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
     }
 
-    // Draws the world through the camera into the target for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back.
-    [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}, int frames = 2) {
+    // Replaces the scene with one that draws the world through the camera into the target, with the 2D of `overlay` after it, in every frame, or in the frames of a count and in none after them, so the frames that wait for a read add no work to the GPU.
+    void drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
         // clang-format off
-        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay](core::Engine& engine) {
+        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             if (overlay) {
@@ -308,10 +308,22 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             }
 
             engine.getFrameComposer().endCapture();
-        }));
+        }, frames));
         // clang-format on
-        fixture->frames(frames);
+    }
+
+    // Draws the world for the frames, two unless the test lets the history of effects gather, with the 2D of `overlay` after it, and reads the target back as the last of them drew it, since a read copies the target after the next frame.
+    [[nodiscard]] graphics::Image readScene(std::function<void(graphics2d::Renderer2D&)> overlay = {}, int frames = 2) {
+        drawScene(std::move(overlay), frames);
+        fixture->frames(frames - 1);
         return readTarget(target);
+    }
+
+    // Draws the world in one frame and returns what the renderer counted in it.
+    [[nodiscard]] graphics3d::Renderer3D::Stats readStats() {
+        drawScene({}, 1);
+        fixture->frames(1);
+        return fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats();
     }
 
     // Reads the pixels of the render target back, after the frames that drew it.
@@ -540,11 +552,13 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return changed;
     }
 
-    // Draws the world from a cut of the camera until the view keeps its image, and expects the next frame to hold the same bytes in every pixel.
+    // Draws the world from a cut of the camera in every frame until the view keeps its image, and expects a later frame to hold the same bytes in every pixel, since the view keeps its history only while it draws in every frame.
     void expectStillImage(const std::string& what) {
         camera.cut();
-        const graphics::Image kept = readScene({}, kKeepFrames);
-        const graphics::Image next = readScene({}, 1);
+        drawScene({}, std::nullopt);
+        fixture->frames(kKeepFrames - 1);
+        const graphics::Image kept = readTarget(target);
+        const graphics::Image next = readTarget(target);
         ASSERT_EQ(kept.getPixels().size(), next.getPixels().size()) << what;
         EXPECT_EQ(countChangedPixels(kept, next), 0) << what;
     }
@@ -1116,10 +1130,10 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfAHundredSpotLights) {
     camera.position = {0.0F, 45.0F, 0.01F};
     camera.lookAt({0.0F, 0.0F, 0.0F});
     const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
-    const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     for (int pass = 0; pass < 2; ++pass) {
         const graphics::Image image = readScene({}, 1);
-        EXPECT_EQ(renderer.getStats().shadowTiles + renderer.getStats().shadowTilesCached, 100U);
+        const graphics3d::Renderer3D::Stats stats = readStats();
+        EXPECT_EQ(stats.shadowTiles + stats.shadowTilesCached, 100U);
         for (const math::Vec3 place : places) {
             const math::Vec3 shadowed = camera.project(place + math::Vec3{1.2F, 0.0F, 0.0F}, destination);
             const math::Vec3 beside = camera.project(place + math::Vec3{-0.6F, 0.0F, 0.0F}, destination);
@@ -1165,6 +1179,8 @@ TEST_P(GpuRenderer3DTest, HardensTheShadowOfAnEdgeWhereItsCasterMeetsItsReceiver
     // The one cascade fits the floor that the view sees, so its texels are about as large as the pixels of the view, and 5 meters from the wall the end of the wall stands 5 meters over the floor, past where the penumbra of the sun widens to the tent.
     graphics3d::RenderWorld3D::LightOptions sun{.intensity = math::Math::kPi, .direction = math::Vec3{1.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true, .shadowCascades = 1, .shadowDistance = 40.0F, .sourceAngle = 0.05F};
     const graphics3d::LightInstance3D light = world->addLight(sun);
+    // The edges that the test measures lie inside the floor, where the samples of a pixel all take the light of its center, so the view draws one sample in each pixel.
+    camera.samples = 1;
     const float contact = measureShadowEdge(0.2F);
     const float away = measureShadowEdge(5.0F);
     EXPECT_GT(away, contact * 2.0F) << "The edge is " << contact << " pixels wide at the foot of the wall and " << away << " pixels wide 5 meters from it.";
@@ -1202,7 +1218,7 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
     }
 
     const graphics::Image image = readScene();
-    EXPECT_EQ(fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().lightsCut, 0U);
+    EXPECT_EQ(readStats().lightsCut, 0U);
     for (int row = 0; row < 8; ++row) {
         for (int column = 0; column < 16; ++column) {
             EXPECT_NEAR(readLight(image, 8 + 16 * column, 16 + 32 * row), 0.216F, kLightTolerance) << "under the lamp of column " << column << " and row " << row;
@@ -1311,6 +1327,7 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
 
     // The first view compiles the programs of the renderer, which takes seconds on a software rasterizer, so the scene draws once before the captures and the wait for each capture covers its own frames, while the scene goes on drawing in every frame of the captures, as an app draws its screen.
     static_cast<void>(readScene());
+    drawScene({}, std::nullopt);
     // clang-format off
     const auto capture = [this, &renderer](int tileSize) {
         std::optional<graphics3d::Renderer3D::Capture> captured;
@@ -2849,7 +2866,7 @@ TEST_P(GpuRenderer3DTest, DrawsAHundredThousandCopiesInTwoBatchesWithoutADrawFor
     }
 
     EXPECT_EQ(gaps, 0);
-    EXPECT_LE(fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getStats().drawCalls, 8U);
+    EXPECT_LE(readStats().drawCalls, 8U);
 }
 
 // A particle of the surface shader of the engine faces the camera at the place of its copy, and its additive share adds its light to the wall behind it, while a particle without it covers the wall.
@@ -3413,7 +3430,7 @@ TEST_P(GpuRenderer3DTest, MeasuresHowMuchOfEachAnchorTheViewSees) {
         renderer.addAnchor(anchor);
     }
 
-    static_cast<void>(readScene());
+    drawScene({}, std::nullopt);
     EXPECT_TRUE(fixture->frameUntil([&hidden] { return hidden->getVisibility() < 0.01F; })) << "The anchor behind the wall never read hidden.";
     EXPECT_FLOAT_EQ(shown->getVisibility(), 1.0F);
     EXPECT_FLOAT_EQ(touching->getVisibility(), 1.0F);
