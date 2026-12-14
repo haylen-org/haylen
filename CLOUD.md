@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | dev, a c8i.8xlarge spot shared by the lines of work | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-11, at the end of streams2
+Last updated: 2026-12-14, at the start of dev
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-11, at the end of streams2
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | dev | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-14 21:30 UTC | Shutdown timer at 12 hours, extended while lines work | The shared machine where up to four lines of work build and test in trees of their own, out of the US$100 that the owner added for December | About US$0.60 | Running |
 
 ### 🟣 Scaleway
 
