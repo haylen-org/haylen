@@ -6,12 +6,14 @@ from haylen.core.repository import Repository
 
 
 class TestDimensionsTest:
-    """Every test of the test project declares the dimension that its code uses, and the sections of its menu that name a dimension hold no category of the other one, so the filter and the marks of the menu tell the truth."""
+    """Every test of the test project declares the dimension that its code uses, the sections of its menu that name a dimension hold no category of the other one, so the filter and the marks of the menu tell the truth, and every test of 3D shows its scene on the 3D stage unless its manifest marks it as a world of its own."""
 
     SOURCE = Repository.ROOT / "samples" / "tests" / "source"
     CATALOG = SOURCE / "harness" / "catalog.lua"
     ENTRY = re.compile(r"\{code = '(?P<code>[A-Z0-9]+-\d{3})',(?P<fields>.*?)\bmodule = '(?P<module>[a-z0-9-]+)'")
     DIMENSION = re.compile(r"\bdimension = '([^']*)'")
+    WORLD = re.compile(r"\bworld = true\b")
+    STAGE = "harness.stage3d"
     REQUIRE = re.compile(r"""\brequire\(\s*['"]([^'"]+)['"]\s*\)""")
     SECTION = re.compile(r"\{title = '(?P<title>[^']+)', folders = \{(?P<folders>[^}]*)\}\}")
     MODULE_3D = re.compile(r"haylen\.[a-z0-9]+3d")
@@ -59,8 +61,20 @@ class TestDimensionsTest:
         return None
 
     @staticmethod
-    def entries(manifest: Path) -> list[tuple[str, str | None, str]]:
-        """The code, the dimension and the module of every test of a manifest."""
+    def stage_problem(code: str, dimension: str | None, module: str, world: bool) -> str | None:
+        """What is wrong with the scene of a test of 3D, which shows its subject on the 3D stage unless its manifest marks it as a world of its own, or nothing."""
+        if dimension == "2d":
+            return f'{code} is marked "world" and is a test of 2D.' if world else None
+        on_stage = TestDimensionsTest.STAGE in TestDimensionsTest.requires(module, set())
+        if world and on_stage:
+            return f'{code} is marked "world" and shows its scene on the 3D stage.'
+        if not world and not on_stage:
+            return f'{code} is a test of 3D that neither shows its scene on the 3D stage nor is marked "world".'
+        return None
+
+    @staticmethod
+    def entries(manifest: Path) -> list[tuple[str, str | None, str, bool]]:
+        """The code, the dimension, the module and the mark of a world of its own of every test of a manifest."""
         folder = manifest.parent.name
         found = []
         for line in manifest.read_text(encoding="utf-8").splitlines():
@@ -68,7 +82,8 @@ class TestDimensionsTest:
             if entry is None:
                 continue
             dimension = TestDimensionsTest.DIMENSION.search(entry.group("fields"))
-            found.append((entry.group("code"), dimension.group(1) if dimension else None, f"categories.{folder}.{entry.group('module')}"))
+            world = TestDimensionsTest.WORLD.search(line[entry.end() :]) is not None
+            found.append((entry.group("code"), dimension.group(1) if dimension else None, f"categories.{folder}.{entry.group('module')}", world))
         return found
 
     @staticmethod
@@ -102,17 +117,35 @@ class TestDimensionsTest:
         assert manifests
         problems = []
         for manifest in manifests:
-            for code, dimension, module in TestDimensionsTest.entries(manifest):
+            for code, dimension, module, _ in TestDimensionsTest.entries(manifest):
                 problem = TestDimensionsTest.problem(code, dimension, module)
                 if problem:
                     problems.append(problem)
         assert problems == []
 
     def test_the_sections_of_a_dimension_hold_categories_of_that_dimension(self):
-        dimensions = {manifest.parent.name: {dimension for _, dimension, _ in TestDimensionsTest.entries(manifest)} for manifest in TestDimensionsTest.manifests()}
+        dimensions = {manifest.parent.name: {dimension for _, dimension, _, _ in TestDimensionsTest.entries(manifest)} for manifest in TestDimensionsTest.manifests()}
         catalog = TestDimensionsTest.CATALOG.read_text(encoding="utf-8")
         assert TestDimensionsTest.SECTION.search(catalog)
         assert TestDimensionsTest.section_problems(catalog, dimensions) == []
+
+    def test_every_test_of_3d_shows_the_stage_or_builds_its_world(self):
+        manifests = TestDimensionsTest.manifests()
+        assert manifests
+        problems = []
+        for manifest in manifests:
+            for code, dimension, module, world in TestDimensionsTest.entries(manifest):
+                problem = TestDimensionsTest.stage_problem(code, dimension, module, world)
+                if problem:
+                    problems.append(problem)
+        assert problems == []
+
+    def test_the_stage_check_names_a_test_off_the_stage_and_a_world_on_it(self):
+        assert TestDimensionsTest.stage_problem("G3D-004", "3d", "categories.graphics-3d.shadows", False) is None
+        assert TestDimensionsTest.stage_problem("G3D-027", "3d", "categories.graphics-3d.water", True) is None
+        assert "neither shows" in TestDimensionsTest.stage_problem("G3D-027", "3d", "categories.graphics-3d.water", False)
+        assert "shows its scene on the 3D stage" in TestDimensionsTest.stage_problem("G3D-004", "3d", "categories.graphics-3d.shadows", True)
+        assert "is a test of 2D" in TestDimensionsTest.stage_problem("SPR-001", "2d", "categories.sprites.basics", True)
 
     def test_the_checks_name_a_missing_or_wrong_dimension_and_a_section_that_drifts(self):
         assert "needs a" in TestDimensionsTest.problem("SPR-001", None, "categories.sprites.basics")
