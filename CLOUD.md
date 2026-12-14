@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | No machine runs | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | One spot machine, fix, for the joined 3D and stage lines | US$172.91 (Cost Explorer of 2026-12-09, tax included, today not yet posted) | US$210 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-14, after AWS took dev back
+Last updated: 2026-12-14, after the launch of fix
 
 ## 🏃 Running Now
 
@@ -19,6 +19,7 @@ Last updated: 2026-12-14, after AWS took dev back
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | fix | 🐧 Linux | c8i.8xlarge with a disk of 300 GB | Spot | us-east-1d | 2026-12-14 22:40 | 2026-12-15 03:40 | The 3D tests of the test project that fail once the 3D and stage lines join, and their fixes | About US$0.60 | Not posted yet |
 
 ### 🟣 Scaleway
 
