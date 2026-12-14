@@ -17825,6 +17825,10 @@ A linha do palco 3D compartilhado diz no `AGENTS.md` que todo teste 3D do projet
 - [ ] As capturas de cada um foram revistas contra a descrição do teste no WebGPU e no WebGL2.
 - [ ] O projeto de testes roda limpo no player headless.
 
+#### Progress
+
+- Em 2026-12-14 a varredura achou 17 testes 3D fora do palco, não seis. A regra passa a separar pelo assunto do teste: os testes cujo assunto é um objeto ou um efeito visto sobre um chão usam o palco compartilhado (os seis e mais primitivas, controles de câmera, efeitos de câmera, shaders de superfície e partículas), e os testes cujo assunto é o próprio mundo (água, folhagem, terreno, âncoras no mundo, o voo da navegação e a vista 3D dentro de uma GUI) montam o seu mundo no mesmo estilo de arte, com as mesmas luzes e convenções de câmera. O texto do `AGENTS.md` e o teste do repositório seguem essa divisão.
+
 #### Attachments
 
 - None
