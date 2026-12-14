@@ -1,4 +1,4 @@
--- The panes of a 3D test: one, or several that share the play area, each a render world under the light rig of the stage, seen by a camera in perspective that one orbit control of the engine turns around the subject. The cameras of the other panes copy the camera of the first, so worlds that a test compares show alike. The camera keeps a field of view of 40 degrees along the shorter side of its pane, so the perspective is the same in a wide window, on the headless player and on a tall phone, and it frames the box of the subject whole inside the part of the pane that the overlays of the test leave free, through a lens shift that puts the middle of that part on the axis of the camera, so the orbit still turns around the middle of the subject. Several panes split the play area side by side or one above the other, whichever shows the subject larger. The person turns the camera by dragging over the play area and with the right stick, pans it with a right or middle drag and two fingers, and moves it closer with the wheel, a pinch, Z and X or the triggers, within limits that never lose the subject.
+-- The panes of a 3D test: one, or several that share the play area, each a render world under the light rig of the stage, seen by a camera in perspective that one orbit control of the engine turns around the subject. The cameras of the other panes copy the camera of the first, so worlds that a test compares show alike. The camera keeps a field of view of 40 degrees along the shorter side of its pane, so the perspective is the same in a wide window, on the headless player and on a tall phone, and it frames the box of the subject whole inside the part of the pane that the overlays of the test leave free, through a lens shift that puts the middle of that part on the axis of the camera, so the orbit still turns around the middle of the subject. Several panes split the play area side by side or one above the other, and four panes also in two rows of two, whichever shows the subject larger. The person turns the camera by dragging over the play area and with the right stick, pans it with a right or middle drag and two fingers, and moves it closer with the wheel, a pinch, Z and X or the triggers, within limits that never lose the subject.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -81,7 +81,7 @@ function OrbitView:init(options)
         local world = graphics3d.newRenderWorld()
         local sky = world:addLight({type = 'hemisphere', color = OrbitView.skyColor, groundColor = OrbitView.groundColor, intensity = OrbitView.skyIntensity})
         local sun = world:addLight({type = 'directional', color = OrbitView.sunColor, intensity = OrbitView.sunIntensity, direction = sunDirection, castsShadows = true, shadowCascades = 2, shadowDistance = 30})
-        local eye = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping, effects = {'ambientOcclusion'}})
+        local eye = OrbitView.newEye()
         self.panes[index] = {world = world, sky = sky, sun = sun, eye = eye, ownRig = false}
     end
     local backdrop = graphics.newImage(4, 256)
@@ -97,6 +97,22 @@ function OrbitView:init(options)
     end
 end
 
+-- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage and ambient occlusion, which clears only the depth, so it draws over the backdrop. The table `options` takes the other properties of a camera, such as `fieldOfView` or `postEffects`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.
+function OrbitView.newEye(options)
+    local settings = {clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping, effects = {'ambientOcclusion'}}
+    for key, value in pairs(options or {}) do
+        settings[key] = value
+    end
+    return graphics3d.newCamera(settings)
+end
+
+-- Gives a camera the rectangle of the screen to draw into, as a share of the visible area, and the axis of its field of view along the shorter side of the rectangle, as the cameras of the panes take them.
+function OrbitView.place(eye, rect)
+    local visible = viewport.visibleRect()
+    eye.viewport = {x = (rect.x - visible.x) / visible.width, y = (rect.y - visible.y) / visible.height, width = rect.width / visible.width, height = rect.height / visible.height}
+    eye.fovAxis = rect.width >= rect.height and 'vertical' or 'horizontal'
+end
+
 -- The direction the sun shines along for a camera that starts at the yaw: from 45 degrees to the left of the camera and 50 degrees above the horizon, so the faces toward the camera catch the light and the shadows fall to the right of what casts them.
 function OrbitView.sunDirection(yaw)
     local toCamera = m.vec3(math.sin(yaw), 0, math.cos(yaw))
@@ -106,10 +122,13 @@ function OrbitView.sunDirection(yaw)
     return -toSun
 end
 
--- Frames the box of the subject in every pane, now and whenever the play area or its overlays change.
-function OrbitView:frame(box)
+-- Frames the box of the subject in every pane, now and whenever the play area or its overlays change, from the turn of the camera as it stands, or from the starting yaw and pitch again when `restart` is `true`, such as for a subject in another place of the world.
+function OrbitView:frame(box, restart)
     self.bounds = box
     self.arranged = nil
+    if restart then
+        self.control = nil
+    end
 end
 
 -- Frames the subject again from where the camera turned to, gliding there, as the F key, the right stick pressed and a double tap on empty space do.
@@ -176,10 +195,27 @@ function OrbitView:freeOf(view)
     return free
 end
 
--- The rectangles of the panes in the play area `stage`, side by side for the layout `columns` and one above the other for `rows`, with the gap between them.
+-- The layouts that the panes take: side by side, one above the other, and for four panes also two rows of two.
+function OrbitView:layouts()
+    if #self.panes == 4 then
+        return {'columns', 'rows', 'grid'}
+    end
+    return {'columns', 'rows'}
+end
+
+-- The rectangles of the panes in the play area `stage`, side by side for the layout `columns`, one above the other for `rows` and two rows of two for `grid`, with the gap between them.
 function OrbitView:split(stage, layout)
     local count = #self.panes
     local rects = {}
+    if layout == 'grid' then
+        local width = (stage.width - OrbitView.gap) / 2
+        local height = (stage.height - OrbitView.gap) / 2
+        for index = 1, count do
+            local column, row = (index - 1) % 2, (index - 1) // 2
+            rects[index] = m.rect(stage.x + column * (width + OrbitView.gap), stage.y + row * (height + OrbitView.gap), width, height)
+        end
+        return rects
+    end
     if layout == 'columns' then
         local width = (stage.width - OrbitView.gap * (count - 1)) / count
         for index = 1, count do
@@ -204,7 +240,7 @@ function OrbitView:framingIn(rect)
     return graphics3d.framing(eye, self.bounds, view.width / view.height, {area = area, padding = (1 - OrbitView.fill) / 2})
 end
 
--- Splits the play area among the panes when its size, the visible area, the covers or the framed box change: several panes take the layout that frames the subject closer, so worlds that are wide stack in a wide play area and worlds that are tall stand side by side in a tall one. Each camera takes the viewport of its pane at once, so the rays of the first frame already go through the pane, and the subject is framed again.
+-- Splits the play area among the panes when its size, the visible area, the covers or the framed box change: several panes take the layout that frames the subject closer, so worlds that are wide stack in a wide play area, worlds that are tall stand side by side in a tall one and four worlds take two rows of two where that shows them larger. Each camera takes the viewport of its pane at once, so the rays of the first frame already go through the pane, and the subject is framed again.
 function OrbitView:arrange(stage)
     local visible = viewport.visibleRect()
     local parts = {stage.x, stage.y, stage.width, stage.height, visible.x, visible.y, visible.width, visible.height}
@@ -225,16 +261,21 @@ function OrbitView:arrange(stage)
         self:turnToStart()
     end
     if #self.panes > 1 and self.bounds then
-        local columns, rows = self:split(stage, 'columns'), self:split(stage, 'rows')
-        self.layout = self:framingIn(rows[1]).distance < self:framingIn(columns[1]).distance and 'rows' or 'columns'
+        local nearest = math.huge
+        for _, layout in ipairs(self:layouts()) do
+            local distance = self:framingIn(self:split(stage, layout)[1]).distance
+            if distance < nearest then
+                nearest = distance
+                self.layout = layout
+            end
+        end
     end
     for index, rect in ipairs(self:split(stage, self.layout)) do
         local pane = self.panes[index]
         pane.rect = rect
         pane.view = self:viewOf(rect)
         pane.free = self:freeOf(pane.view)
-        local view = pane.view
-        pane.eye.viewport = {x = (view.x - visible.x) / visible.width, y = (view.y - visible.y) / visible.height, width = view.width / visible.width, height = view.height / visible.height}
+        OrbitView.place(pane.eye, pane.view)
     end
     if self.bounds then
         self:fit(true)
@@ -415,6 +456,17 @@ end
 
 -- Paints the backdrop of each pane and draws its world over it, behind the canvases of the test, which take the stage camera of the harness on top of it.
 function OrbitView:render(stage)
+    self:drawBackdrop(stage)
+    if not stage then
+        return
+    end
+    for _, pane in ipairs(self.panes) do
+        graphics3d.render(pane.world, pane.eye)
+    end
+end
+
+-- Paints the background of the screen and the backdrop of each pane of the play area `stage`, behind the views that draw over it.
+function OrbitView:drawBackdrop(stage)
     graphics2d.beginScreen({order = -1})
     local visible = viewport.visibleRect()
     graphics2d.drawRect(visible, ui.themeColor('background'))
@@ -424,7 +476,6 @@ function OrbitView:render(stage)
     for _, pane in ipairs(self.panes) do
         local rect = pane.rect or stage
         graphics2d.draw(self.backdrop, rect.x, rect.y, {width = rect.width, height = rect.height, pivotX = 0, pivotY = 0})
-        graphics3d.render(pane.world, pane.eye)
     end
 end
 

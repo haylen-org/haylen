@@ -35,7 +35,7 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// The plinth reads the normals of its mesh alone, in the views, the G-buffer and the shadow maps.
-@variants surface3d (lit) (normal) [shadows] [occlusion] [logdepth]
+// The plinth reads the normals of its mesh alone, in the views, the G-buffer and the shadow maps, and takes the shadows of every filter, the soft ones of PCSS and the moments of the variance filters included.
+@variants surface3d (lit) (normal) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth]
 @variants surface3d (gbuffer) (normal) [motion] [logdepth]
 @variants surface3d (caster)

@@ -1,83 +1,105 @@
--- Shadow filters: four stands side by side, each a post and a plank that leans from the floor up over it, under a spot light of its own that filters its shadows with "pcf", "pcss", "vsm" and "evsm" from left to right, with the size of the source of the light, the blur of the variance filters and a sun that takes each filter in turn.
+-- Shadow filters: a plank that leans from the plinth up over it and a ball on a pole, in four panes side by side under a spot light that filters its shadows with "pcf", "pcss", "vsm" and "evsm", each pane close on the shadow of the plank from where it leaves the plinth to where it falls far below it, with the size of the source of the light, the blur of the variance filters and a sun that filters its shadows as the spot of its pane does.
 local debugging = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
-local Test = require('harness.test')
-local shapes = require('categories.graphics-3d.shapes')
+local Stage3D = require('harness.stage3d')
 
-local ShadowFilters = haylen.class('ShadowFilters', Test)
+local ShadowFilters = haylen.class('ShadowFilters', Stage3D)
 
-local kFilters = {'pcf', 'pcss', 'vsm', 'evsm'}
-local kSources = {{id = '0.02', text = 'Small source'}, {id = '0.1', text = 'Medium source'}, {id = '0.25', text = 'Large source'}}
-local kBlurs = {{id = '0', text = 'No blur'}, {id = '2', text = '2 texels'}, {id = '4', text = '4 texels'}, {id = '8', text = '8 texels'}}
-local kSuns = {{id = 'off', text = 'No sun'}, {id = 'pcf', text = 'PCF'}, {id = 'pcss', text = 'PCSS'}, {id = 'vsm', text = 'VSM'}, {id = 'evsm', text = 'EVSM'}}
+ShadowFilters.panes = 4
 
-local kCode = [[
-world:addLight({type = 'spot', intensity = 40, range = 8,
-    position = m.vec3(-0.3, 3.2, 0.2), castsShadows = true,
-    shadowFilter = 'pcss', sourceRadius = 0.1})
-world:addLight({type = 'spot', intensity = 40, range = 8,
-    position = m.vec3(2.7, 3.2, 0.2), castsShadows = true,
-    shadowFilter = 'vsm', shadowBlur = 2})]]
+ShadowFilters.filters = {'pcf', 'pcss', 'vsm', 'evsm'}
+ShadowFilters.filterNames = {pcf = 'PCF', pcss = 'PCSS', vsm = 'VSM', evsm = 'EVSM'}
+ShadowFilters.sources = {{id = '0.08', text = 'Small source'}, {id = '0.3', text = 'Medium source'}, {id = '0.6', text = 'Large source'}}
+ShadowFilters.blurs = {{id = '0', text = 'No blur'}, {id = '2', text = '2 texels'}, {id = '4', text = '4 texels'}, {id = '8', text = '8 texels'}}
+
+-- Where the spot of each pane hangs and where it shines, from the right of the stand down toward the left, so every shadow falls on the open plinth beside what casts it, where the camera sees it.
+ShadowFilters.spotAt = m.vec3(1.2, 3.2, 0.2)
+ShadowFilters.spotDirection = m.vec3(-1.8, -3.2, -0.2)
+
+-- Where the ball stands at the top of its pole, inside the cone of the spot.
+ShadowFilters.ballAt = m.vec3(0.6, 0.9, -0.5)
+
+-- The faint sky that leaves the spot to show its shadows.
+ShadowFilters.skyIntensity = 0.6
+
+-- The radius of the source of the spots and the blur of the variance filters that the test starts with.
+ShadowFilters.source = 0.3
+ShadowFilters.blur = 4
+
+-- The shadows of the plank and of the ball on the plinth, from the sharp start of the shadow of the plank where it leaves the plinth at the front to its soft end below the high back of the plank, which each pane frames close.
+ShadowFilters.bounds = m.box({-0.95, 0, -1.05}, {0.75, 0.3, 1.45})
+ShadowFilters.yaw = math.rad(-10)
+ShadowFilters.pitch = math.rad(52)
+
+ShadowFilters.code = [[
+world:addLight({type = 'spot', intensity = 60, range = 8,
+    position = m.vec3(1.2, 3.2, 0.2), castsShadows = true,
+    shadowFilter = 'pcss', sourceRadius = 0.3})
+world:addLight({type = 'spot', intensity = 60, range = 8,
+    position = m.vec3(1.2, 3.2, 0.2), castsShadows = true,
+    shadowFilter = 'vsm', shadowBlur = 4})]]
 
 function ShadowFilters:enter()
-    self.world = graphics3d.newRenderWorld()
-    local floor = graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})
-    local wood = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.5, b = 0.3, a = 1}, roughness = 0.7})
-    local red = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.18, b = 0.16, a = 1}, roughness = 0.4})
-    local box = shapes.box(1)
-    local sphere = shapes.sphere(0.2)
-    self.world:add({mesh = shapes.floor(24), materials = {floor}})
-    self.world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.7, b = 1, a = 1}, groundColor = {r = 0.35, g = 0.28, b = 0.2, a = 1}, intensity = 0.2})
+    self:look({bounds = ShadowFilters.bounds, yaw = ShadowFilters.yaw, pitch = ShadowFilters.pitch})
+    self:ground({size = m.vec2(5, 5.5), center = m.vec2(-0.2, 0.1)})
+    local primitives = graphics3d.primitives
+    local plank = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.5, 0.06, 2.2), radius = 0.025, segments = 3}))
+    local ball = graphics3d.newMesh(primitives.sphere({radius = 0.2, widthSegments = 40, heightSegments = 20}))
+    local top = ShadowFilters.ballAt
+    local pole = graphics3d.newMesh(primitives.cylinder({topRadius = 0.025, bottomRadius = 0.025, height = ShadowFilters.ballAt.y, radialSegments = 16}))
     self.spots = {}
-    for index, filter in ipairs(kFilters) do
-        local x = (index - 2.5) * 3
-        -- The plank touches the floor at its front end, so its shadow starts sharp there and softens as it rises toward the back.
-        self.world:add({mesh = box, materials = {wood}, transform = m.compose({x, 0.55, 0.2}, m.fromAxisAngle(m.vec3(1, 0, 0), 0.5), {0.5, 0.06, 2.2})})
-        self.world:add({mesh = box, materials = {wood}, transform = m.compose({x - 0.6, 0.6, -0.6}, m.fromAxisAngle(m.up(), 0), {0.12, 1.2, 0.12})})
-        self.world:add({mesh = sphere, materials = {red}, transform = m.compose({x + 0.6, 1.3, -1.5})})
-        -- The spot shines from the right of its stand down toward the left, so every shadow falls on the open floor beside what casts it, where the camera sees it, and its narrow cone keeps to its own stand.
-        self.spots[index] = self.world:addLight({type = 'spot', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 40, range = 8, position = m.vec3(x + 1.2, 3.2, 0.2), direction = m.vec3(-1.8, -3.2, -0.2), innerConeAngle = 0.25, outerConeAngle = 0.45, castsShadows = true, shadowFilter = filter, sourceRadius = 0.1})
+    self.suns = {}
+    for index, filter in ipairs(ShadowFilters.filters) do
+        local world = self:renderWorld(index)
+        -- The plank touches the plinth at its front end, so its shadow starts sharp there and softens as it rises toward the back.
+        world:add({mesh = plank, materials = {self:material('wood')}, transform = m.compose({0, 0.62, 0.2}, m.fromAxisAngle(m.right(), 0.6))})
+        -- The ball stands high on a thin pole, so its shadow falls far from it and the soft filters blur it the most.
+        world:add({mesh = pole, materials = {self:material('metal')}, transform = m.compose({top.x, top.y / 2, top.z})})
+        world:add({mesh = ball, materials = {self:material('bad')}, transform = m.compose(top)})
+        self.spots[index] = world:addLight({type = 'spot', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 60, range = 8, position = ShadowFilters.spotAt, direction = ShadowFilters.spotDirection, innerConeAngle = 0.3, outerConeAngle = 0.55, castsShadows = true, shadowFilter = filter, sourceRadius = ShadowFilters.source, shadowBlur = ShadowFilters.blur})
+        local rig = self:rig(index)
+        rig.sky.intensity = ShadowFilters.skyIntensity
+        rig.sun.visible = false
+        rig.sun.shadowFilter = filter
+        rig.sun.shadowCascades = 2
+        rig.sun.shadowDistance = 12
+        rig.sun.sourceAngle = ShadowFilters.source * 0.5
+        rig.sun.shadowBlur = ShadowFilters.blur
+        self.suns[index] = rig.sun
+        self:title(index, ShadowFilters.filterNames[filter])
     end
-    self.sun = self.world:addLight({type = 'directional', color = {r = 1, g = 0.96, b = 0.88, a = 1}, intensity = 1.5, direction = m.vec3(-1, -2, -0.6), castsShadows = true, shadowCascades = 2, sourceAngle = 0.05, visible = false})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 4.6, 6.2), clearColor = Test.stageColor})
-    self.eye:lookAt(m.vec3(0, 0.2, -0.2))
     self:frame({
-        hint = 'From left to right the filters are PCF, PCSS, VSM and EVSM. Each spot shines from the right, so the shadows fall on the floor to the left of what casts them: the shadow of each plank starts sharp where it meets the floor, and the soft filters blur it more the higher the plank rises.',
-        code = kCode,
+        hint = 'Each pane shows the shadow of the same plank under a spot that filters it another way. PCF keeps one hard edge along the whole shadow. PCSS starts sharp where the plank leaves the plinth and softens as the plank rises, more with a larger source, and the ball high on its pole casts the softest shadow. VSM and EVSM blur the whole edge by the texels of the blur.',
         controls = {
-            ui.formField{label = 'Source', ui.stepper{id = 'source', items = kSources, selected = '0.1', onChange = function(event) self:setSource(tonumber(event.value)) end}},
-            ui.formField{label = 'Blur', ui.stepper{id = 'blur', items = kBlurs, selected = '2', onChange = function(event) self:setBlur(tonumber(event.value)) end}},
-            ui.formField{label = 'Sun', ui.stepper{id = 'sun', items = kSuns, selected = 'off', wrap = true, onChange = function(event) self:setSun(event.value) end}},
+            ui.formField{label = 'Source', ui.stepper{id = 'source', items = ShadowFilters.sources, selected = '0.3', wrap = true, onChange = function(event) self:setSource(tonumber(event.value)) end}},
+            ui.formField{label = 'Blur', ui.stepper{id = 'blur', items = ShadowFilters.blurs, selected = '4', wrap = true, onChange = function(event) self:setBlur(tonumber(event.value)) end}},
+            ui.toggle{id = 'sun', text = 'Sun with the filter of its pane', checked = false, onChange = function(event) self:setSun(event.checked) end},
         },
-        focus = 'source',
     })
 end
 
--- The radius of the source of the spots, and the angle of the sun, which grows with it.
+-- The radius of the source of the spots, and the angle of the suns, which grows with it.
 function ShadowFilters:setSource(radius)
-    for _, spot in ipairs(self.spots) do
+    for index, spot in ipairs(self.spots) do
         spot.sourceRadius = radius
+        self.suns[index].sourceAngle = radius * 0.5
     end
-    self.sun.sourceAngle = radius * 0.5
 end
 
 function ShadowFilters:setBlur(texels)
-    for _, spot in ipairs(self.spots) do
+    for index, spot in ipairs(self.spots) do
         spot.shadowBlur = texels
+        self.suns[index].shadowBlur = texels
     end
-    self.sun.shadowBlur = texels
 end
 
-function ShadowFilters:setSun(value)
-    self.sun.visible = value ~= 'off'
-    if value ~= 'off' then
-        self.sun.shadowFilter = value
+function ShadowFilters:setSun(shown)
+    for _, sun in ipairs(self.suns) do
+        sun.visible = shown
     end
 end
 
@@ -85,19 +107,6 @@ function ShadowFilters:update(dt)
     ShadowFilters.super.update(self, dt)
     local rendering = debugging.stats().rendering
     self:status(string.format('Filters PCF, PCSS, VSM, EVSM, shadow tiles drawn %d, kept %d', rendering.shadowTiles3D or 0, rendering.shadowTilesCached3D or 0))
-end
-
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function ShadowFilters:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
-    end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
 end
 
 return ShadowFilters

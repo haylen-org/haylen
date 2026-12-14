@@ -1,18 +1,28 @@
--- Primitives and mesh tools: a shelf of the solids that the generators make, from a box to a teapot, a turned vase and an extruded star, as they come, simplified to a quarter of their triangles or smoothed by subdivision, with the triangles of the shelf.
-local graphics2d = require('haylen.graphics2d')
+-- Primitives and mesh tools: a shelf of the solids that the generators make on the plinth of the stage, from a box to a teapot, a turned vase and an extruded star, each resting on the plinth and turning, as they come, simplified to a quarter of their triangles or smoothed by subdivision, with the triangles of the shelf.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
-local Test = require('harness.test')
+local Stage3D = require('harness.stage3d')
 
-local Primitives = haylen.class('Primitives', Test)
+local Primitives = haylen.class('Primitives', Stage3D)
 
-local kModes = {{id = 'original', text = 'As generated'}, {id = 'simplified', text = 'Simplified to a quarter'}, {id = 'smoothed', text = 'Subdivided'}}
+Primitives.modes = {{id = 'original', text = 'As generated'}, {id = 'simplified', text = 'Simplified to a quarter'}, {id = 'smoothed', text = 'Subdivided'}}
 
-local kCode = [[
+-- The colors of the palette that the solids take in turn, the room between two solids of a row and between the rows, in meters, and how many solids a row holds.
+Primitives.colors = {'body', 'accent', 'good', 'bad', 'soft', 'wood'}
+Primitives.spacing = 0.68
+Primitives.rowSpacing = 0.75
+Primitives.perRow = 4
+
+-- The box of the shelf that the camera frames.
+Primitives.bounds = m.box({-1.25, 0, -1.15}, {1.25, 0.72, 1.15})
+
+Primitives.yaw = math.rad(-18)
+Primitives.pitch = math.rad(26)
+
+Primitives.code = [[
 local primitives = graphics3d.primitives
 local vase = primitives.lathe(outline, {segments = 48})
 local star = primitives.extrude({points}, {depth = 0.2, bevelSize = 0.03, bevelThickness = 0.03})
@@ -57,29 +67,28 @@ function Primitives:enter()
         primitives.lathe(Primitives.vaseOutline(), {segments = 48, capped = true}),
         primitives.extrude({Primitives.starOutline()}, {depth = 0.12, bevelSize = 0.03, bevelThickness = 0.03}),
     }
+    self:look({bounds = Primitives.bounds})
+    self:ground()
+    local world = self:renderWorld()
     self.versions = {}
-    self.world = graphics3d.newRenderWorld()
-    local ground = graphics3d.newMaterial({baseColor = {r = 0.32, g = 0.3, b = 0.28, a = 1}, roughness = 0.9})
-    self.world:add({mesh = graphics3d.newMesh(primitives.plane({size = m.vec2(8, 8)})), materials = {ground}})
-    local colors = {{0.85, 0.45, 0.3}, {0.35, 0.6, 0.85}, {0.9, 0.75, 0.35}, {0.45, 0.75, 0.45}}
     self.items = {}
-    for index = 1, #self.sources do
-        local color = colors[(index - 1) % #colors + 1]
-        local clay = graphics3d.newMaterial({baseColor = {r = color[1], g = color[2], b = color[3], a = 1}, roughness = 0.55})
-        self.items[index] = self.world:add({mesh = graphics3d.newMesh(self.sources[index]), materials = {clay}})
+    for index, source in ipairs(self.sources) do
+        local color = Primitives.colors[(index - 1) % #Primitives.colors + 1]
+        local column = (index - 1) % Primitives.perRow
+        local row = (index - 1) // Primitives.perRow
+        local box = source.box
+        -- Each solid turns around the middle of its footprint and rests on the plinth with its lowest point.
+        local middle = (box.min + box.max) * 0.5
+        local spot = m.vec3((column - (Primitives.perRow - 1) / 2) * Primitives.spacing, -box.min.y, (row - 1) * Primitives.rowSpacing)
+        local instance = world:add({mesh = graphics3d.newMesh(source), materials = {self:material(color)}})
+        self.items[index] = {instance = instance, spot = spot, middle = m.vec3(middle.x, 0, middle.z)}
     end
-    self.world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.6, b = 0.7, a = 1}, groundColor = {r = 0.2, g = 0.18, b = 0.15, a = 1}, intensity = 1})
-    self.world:addLight({type = 'directional', direction = m.vec3(-0.4, -1, -0.5), intensity = 3, castsShadows = true})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 1.6, 3.1), clearColor = {r = 0.6, g = 0.7, b = 0.8, a = 1}})
-    self.eye:lookAt(m.vec3(0, 0.25, 0))
     self.mode = 'original'
+    self:choose('original')
     self:frame({
         hint = 'Each solid comes from one call of the generators. Simplified, the round solids turn faceted with a quarter of their triangles while their outline stays, and subdivided, the low solids, such as the dodecahedron and the box, round off into smooth shapes with four times the triangles at each step.',
-        code = kCode,
-        controls = {ui.formField{label = 'Meshes', ui.stepper{id = 'mode', items = kModes, selected = 'original', onChange = function(event) self:choose(event.value) end}}},
-        focus = 'mode',
+        controls = {ui.formField{label = 'Meshes', ui.stepper{id = 'mode', items = Primitives.modes, selected = 'original', wrap = true, onChange = function(event) self:choose(event.value) end}}},
     })
-    self:choose('original')
 end
 
 -- Makes the meshes of the mode once and keeps them, so going back to a mode changes only which mesh each instance draws.
@@ -100,9 +109,9 @@ function Primitives:choose(mode)
         self.versions[mode] = meshes
     end
     local triangles = 0
-    for index, instance in ipairs(self.items) do
-        instance.mesh = self.versions[mode][index]
-        triangles = triangles + instance.mesh.indexCount // 3
+    for index, item in ipairs(self.items) do
+        item.instance.mesh = self.versions[mode][index]
+        triangles = triangles + item.instance.mesh.indexCount // 3
     end
     self.triangles = triangles
 end
@@ -110,26 +119,11 @@ end
 function Primitives:update(dt)
     Primitives.super.update(self, dt)
     self.time = self.time + dt
-    local turn = m.fromAxisAngle(m.vec3(0, 1, 0), self.time * 0.5)
-    for index, instance in ipairs(self.items) do
-        local column = (index - 1) % 6
-        local row = (index - 1) // 6
-        instance.transform = m.compose({-1.5 + column * 0.6, 0.3, -0.35 + row * 0.75}, turn)
+    local turn = m.fromAxisAngle(m.up(), self.time * 0.5)
+    for _, item in ipairs(self.items) do
+        item.instance.transform = m.compose(item.spot) * m.compose(m.vec3(0, 0, 0), turn) * m.compose(-item.middle)
     end
     self:status(string.format('Triangles %d', self.triangles))
-end
-
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function Primitives:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
-    end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
 end
 
 return Primitives

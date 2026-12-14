@@ -1,4 +1,4 @@
--- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with a grid under a studio backdrop, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger drag a handle they press on, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press` and `hint` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
+-- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with a grid under a studio backdrop, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger drag a handle they press on, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -25,6 +25,7 @@ Stage3D.pitch = math.rad(28)
 Stage3D.palette = {
     ground = {color = '#FFC9C2B6', roughness = 0.85},
     scenery = {color = '#FF7A8296', roughness = 0.8},
+    stone = {color = '#FFD9D0BF', roughness = 0.8},
     body = {color = '#FF4D8FE8', roughness = 0.55},
     resting = {color = '#FF8FA3C4', roughness = 0.6},
     accent = {color = '#FFFFC93C', roughness = 0.45},
@@ -52,8 +53,8 @@ Stage3D.maxLabels = 4
 Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
--- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press` and `hint`.
-Stage3D.owned = {'checkOwned', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'screenBox', 'placeLabels', 'legend', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
+-- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews`.
+Stage3D.owned = {'checkOwned', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'screenBox', 'placeLabels', 'labelSide', 'legend', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
@@ -77,7 +78,7 @@ function Stage3D:checkOwned(owner)
     end
 end
 
--- Names the subject of the test, which the camera frames whole: the table `options` takes the `bounds`, the box of what the test is about without the plinth and the scenery around it, the `yaw` and the `pitch` the camera starts at, and the fixed `distance` of a test whose checks measure what the camera sees at a known distance.
+-- Names the subject of the test, which the camera frames whole: the table `options` takes the `bounds`, the box of what the test is about without the plinth and the scenery around it, the `yaw` and the `pitch` the camera starts at, and the fixed `distance` of a test whose checks measure what the camera sees at a known distance. A later call frames a new subject from the turn of the camera as it stands, or from its own `yaw` and `pitch` when it names them, such as a test that shows one of several scenes at a time.
 function Stage3D:look(options)
     local orbit = self.orbit
     orbit.yaw = options.yaw or orbit.yaw
@@ -87,7 +88,7 @@ function Stage3D:look(options)
     for _, pane in ipairs(orbit.panes) do
         pane.sun.direction = OrbitView.sunDirection(orbit.yaw)
     end
-    orbit:frame(options.bounds)
+    orbit:frame(options.bounds, options.yaw ~= nil or options.pitch ~= nil)
 end
 
 -- Puts the plinth under the subject in a pane, or in every pane: a slab with rounded edges whose top lies at the ground, as large as the footprint of the subject with room around it, or as the `size` of the options, a `Vec2` of meters along `x` and `z`, around the `center` of the options. Its top shows a grid of 1 meter and 5 meters that tells scale and motion. The plinth takes the shadows of the subject and casts none, since nothing lies under it and a caster with a surface shader would draw the shadow tiles of the spot and point lights again in every frame. Returns the instance of the first pane.
@@ -197,33 +198,57 @@ function Stage3D:screenBox(box, pane)
     return m.rect(left, top, right - left, bottom - top)
 end
 
--- Sets every label beside its subject as the camera sees it now: on the right of the subject when the free part of the view has the room there, else on its left, else above it, at the depth of its point, so the leader stays short and the label never lies over the subject.
+-- Sets every label beside its subject as the camera sees it now: at the height of the point it names, on the right of the subject when the free part of the view has the room there, else on its left, above it or below it, and on the next of those sides when an earlier label already lies there, above the subject when no side has the room, at the depth of its point, so the leader stays short and a label never lies over the subject or over another label.
 function Stage3D:placeLabels()
+    local placed = {}
     for _, label in ipairs(self.stageLabels) do
         local pane = self.orbit.panes[label.pane]
         local covered = pane.free and self:screenBox(label.around, label.pane)
         if covered then
-            local free = pane.free
-            local shown = label.gui:bounds(label.id)
-            local width = shown and shown.width + 20 or Stage3D.labelWidth
-            local gap = Stage3D.labelGap
-            local middle = covered.y + covered.height / 2
-            local x, y, pivot
-            if free.x + free.width - (covered.x + covered.width) >= width + gap then
-                x, y, pivot = covered.x + covered.width + gap, middle, m.vec2(0, 0.5)
-            elseif covered.x - free.x >= width + gap then
-                x, y, pivot = covered.x - gap, middle, m.vec2(1, 0.5)
-            else
-                x, y, pivot = covered.x + covered.width / 2, covered.y - gap, m.vec2(0.5, 1)
-            end
+            local side = self:labelSide(label, covered, pane.free, placed)
+            placed[#placed + 1] = side.rect
             local eye = self:eye(label.pane)
             local depth = (label.at - eye.position):dot(eye.forward)
-            local ray = eye:ray(x, y)
+            local ray = eye:ray(side.x, side.y)
             local point = ray:at(depth / math.max(ray.direction:dot(eye.forward), 1.0e-3))
             label.anchor.offset = point - label.at
-            label.anchor.pivot = pivot
+            label.anchor.pivot = side.pivot
         end
     end
+end
+
+-- The place of a label beside the rectangle `covered` of its subject on the screen, inside the `free` part of the view and off the rectangles of the labels `placed` before it: the first side with room that no earlier label takes, or the first side with room, with the point `x` and `y` of the screen, the `pivot` of the label there and the `rect` it covers.
+function Stage3D:labelSide(label, covered, free, placed)
+    local shown = label.gui:bounds(label.id)
+    local width = shown and shown.width + 20 or Stage3D.labelWidth
+    local height = shown and shown.height + 12 or 32
+    local gap = Stage3D.labelGap
+    local _, pointY = self:eye(label.pane):project(label.at)
+    local y = math.min(math.max(pointY, covered.y), covered.y + covered.height)
+    local sides = {
+        {x = covered.x + covered.width + gap, y = y, pivot = m.vec2(0, 0.5), room = free.x + free.width - (covered.x + covered.width) >= width + gap},
+        {x = covered.x - gap, y = y, pivot = m.vec2(1, 0.5), room = covered.x - free.x >= width + gap},
+        {x = covered.x + covered.width / 2, y = covered.y - gap, pivot = m.vec2(0.5, 1), room = covered.y - free.y >= height + gap},
+        {x = covered.x + covered.width / 2, y = covered.y + covered.height + gap, pivot = m.vec2(0.5, 0), room = free.y + free.height - (covered.y + covered.height) >= height + gap},
+        {x = covered.x + covered.width / 2, y = covered.y - gap, pivot = m.vec2(0.5, 1), room = true},
+    }
+    local chosen
+    for _, side in ipairs(sides) do
+        side.rect = m.rect(side.x - side.pivot.x * width, side.y - side.pivot.y * height, width, height)
+        local clear = true
+        for _, rect in ipairs(placed) do
+            if side.rect:intersects(rect) then
+                clear = false
+            end
+        end
+        if side.room and clear then
+            return side
+        end
+        if side.room and not chosen then
+            chosen = side
+        end
+    end
+    return chosen
 end
 
 -- Shows the legend of the scene in the band over the first pane: a list of pairs of a name of the palette and a word, such as `{{'accent', 'Picked'}, {'resting', 'Asleep'}}`, each a chip with the swatch of its color, so nothing that the legend says lies over the subject.
@@ -382,7 +407,7 @@ end
 
 -- Draws the worlds through the cameras, then the bands over the panes, the handles, the aim cursor and what the test draws over them in the coordinates of the screen, clipped to the play area, so a handle near its edge never draws over the frame around it.
 function Stage3D:render()
-    self.orbit:render(self.stage)
+    self:drawViews()
     if not self.area then
         return
     end
@@ -391,6 +416,11 @@ function Stage3D:render()
     self:drawBands()
     self.input:draw()
     self:draw(self.area)
+end
+
+-- Draws the world of each pane over its backdrop through the camera of the pane. A test whose idea is a camera of its own, such as one that follows a car or a control that the test drives, overrides it, paints the backdrop with `self.orbit:drawBackdrop(self.stage)` and draws its cameras over it, made with `OrbitView.newEye` so they keep the conventions of the stage.
+function Stage3D:drawViews()
+    self.orbit:render(self.stage)
 end
 
 -- Draws the title of each pane and the legend in the band over the panes.

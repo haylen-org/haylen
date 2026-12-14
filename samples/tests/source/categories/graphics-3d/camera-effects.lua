@@ -1,16 +1,14 @@
--- Camera effects: a colonnade with spinning lanterns that a camera glides along, seen through a depth of field that keeps the middle sharp and blurs the rest into round or six-bladed bokeh, a tilt-shift band that makes the scene a miniature, the motion blur of the spinning lanterns, a zoom or spin blur around the middle, or a lens with chromatic aberration, barrel distortion, a vignette and film grain.
-local graphics2d = require('haylen.graphics2d')
+-- Camera effects: a colonnade on the plinth of the stage at dusk with spinning lanterns between its columns, seen by the camera of the stage through a depth of field that keeps the middle of the colonnade sharp and blurs the rest into round or six-bladed bokeh, a tilt-shift band that makes the scene a miniature, the motion blur of the spinning lanterns, a zoom or spin blur around the middle, or a lens with chromatic aberration, barrel distortion, a vignette and film grain.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
-local viewport = require('haylen.viewport')
 
-local Test = require('harness.test')
+local Stage3D = require('harness.stage3d')
 
-local CameraEffects = haylen.class('CameraEffects', Test)
+local CameraEffects = haylen.class('CameraEffects', Stage3D)
 
-local kEffects = {
+CameraEffects.choices = {
     {id = 'focus', text = 'Depth of field'},
     {id = 'blades', text = 'Six-bladed bokeh'},
     {id = 'miniature', text = 'Tilt-shift miniature'},
@@ -21,32 +19,42 @@ local kEffects = {
     {id = 'none', text = 'No effect'},
 }
 
-local kCode = [[
-local focus = graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1, blades = 6})
+-- The rows of columns, the room between two rows and between the two sides, the height of a column, in meters, and the strength of the glow of a lantern in candela per square meter.
+CameraEffects.rows = 6
+CameraEffects.rowSpacing = 1.8
+CameraEffects.halfWidth = 1.5
+CameraEffects.columnHeight = 2.6
+CameraEffects.glow = 25
+
+-- The dusk that lets the lanterns glow: a weak sun and a dim sky.
+CameraEffects.sunIntensity = 1.6
+CameraEffects.skyIntensity = 0.6
+
+CameraEffects.bounds = m.box({-1.9, 0, -2.2}, {1.9, 2.9, 2.2})
+CameraEffects.yaw = math.rad(-14)
+CameraEffects.pitch = math.rad(16)
+
+CameraEffects.code = [[
+local focus = graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1.5, blades = 6})
 graphics3d.addPostEffect('portrait', focus, {owner = self})
-local film = graphics3d.newLens({chromaticAberration = 0.01, distortion = 0.15, vignette = 0.5, grain = 0.2})
+local film = graphics3d.newLens({chromaticAberration = 0.012, distortion = 0.15, vignette = 0.55, grain = 0.25})
 graphics3d.addPostEffect('film', film, {owner = self})
-camera.postEffects = {'portrait', 'film'}]]
+camera.postEffects = {'portrait', 'bloom'}
+focus.focusDistance = (camera.position - middle):length()]]
 
 function CameraEffects:enter()
     self.time = 0
-    self.world = graphics3d.newRenderWorld()
-    local primitives = graphics3d.primitives
-    local marble = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.82, b = 0.78, a = 1}, roughness = 0.4})
-    local floor = graphics3d.newMaterial({baseColor = {r = 0.25, g = 0.22, b = 0.2, a = 1}, roughness = 0.3})
-    local lamp = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.7, b = 0.35, a = 1}, emissiveStrength = 20})
-    self.world:add({mesh = graphics3d.newMesh(primitives.plane({size = m.vec2(12, 40)})), materials = {floor}})
-    local column = graphics3d.newMesh(primitives.cylinder({topRadius = 0.22, bottomRadius = 0.25, height = 3}))
-    local lantern = graphics3d.newMesh(primitives.torusKnot({radius = 0.18, tube = 0.05}))
-    self.lanterns = {}
-    for row = 0, 9 do
-        for side = -1, 1, 2 do
-            self.world:add({mesh = column, materials = {marble}, transform = m.compose({side * 2, 1.5, -row * 2.5})})
-            self.lanterns[#self.lanterns + 1] = {instance = self.world:add({mesh = lantern, materials = {lamp}}), place = m.vec3(side * 1.4, 1.6, -row * 2.5 - 1.25)}
-        end
-    end
-    self.world:addLight({type = 'hemisphere', color = {r = 0.25, g = 0.28, b = 0.4, a = 1}, groundColor = {r = 0.08, g = 0.07, b = 0.06, a = 1}, intensity = 1})
-    self.world:addLight({type = 'directional', direction = m.vec3(-0.3, -1, -0.4), intensity = 1.5})
+    -- The camera frames the middle of the colonnade, whose near and far rows reach out of the view, so the depth of field has something to blur in front and behind.
+    self:look({bounds = CameraEffects.bounds, yaw = CameraEffects.yaw, pitch = CameraEffects.pitch})
+    local length = (CameraEffects.rows - 1) * CameraEffects.rowSpacing
+    self:ground({size = m.vec2(CameraEffects.halfWidth * 2 + Stage3D.plinthRoom * 2, length + Stage3D.plinthRoom * 2)})
+    local world = self:renderWorld()
+    local rig = self:rig()
+    rig.sun.intensity = CameraEffects.sunIntensity
+    rig.sky.intensity = CameraEffects.skyIntensity
+    rig.sun.shadowCascades = 2
+    rig.sun.shadowDistance = 40
+    self:build(world)
     self.effects = {
         focus = graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1.5, maxBlur = 0.015}),
         blades = graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1.5, maxBlur = 0.02, blades = 6}),
@@ -59,30 +67,59 @@ function CameraEffects:enter()
     for name, effect in pairs(self.effects) do
         graphics3d.addPostEffect('cameraEffects' .. name, effect, {owner = self})
     end
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 1.7, 3), clearColor = {r = 0.04, g = 0.04, b = 0.07, a = 1}, antialiasing = 'temporal', postEffects = {'bloom'}})
+    self:eye().antialiasing = 'temporal'
     self:frame({
-        hint = 'The depth of field keeps the lanterns about 6 meters away sharp and blurs the near and far ones into discs, or hexagons with six blades. The tilt-shift band keeps one strip sharp, so the colonnade looks like a model. The motion blur smears the spinning lanterns along their motion, and the zoom and spin blurs streak around the middle. With reduced motion on, the motion, zoom and spin blurs draw nothing and the grain holds still.',
-        code = kCode,
-        controls = {ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = kEffects, selected = 'focus', onChange = function(event) self:choose(event.value) end}}},
-        focus = 'effect',
+        hint = 'The depth of field keeps the lanterns in the middle of the colonnade sharp and blurs the near and far ones into discs, or hexagons with six blades. The tilt-shift band keeps one strip sharp, so the colonnade looks like a model. The motion blur smears the spinning lanterns along their motion, and the zoom and spin blurs streak around the middle. With reduced motion on, the motion, zoom and spin blurs draw nothing and the grain holds still.',
+        controls = {ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = CameraEffects.choices, selected = 'focus', wrap = true, onChange = function(event) self:choose(event.value) end}}},
     })
     self:choose('focus')
 end
 
+-- Builds the two rows of columns on their bases with their capitals, the beams that join their tops, and a lantern between every two columns of a side.
+function CameraEffects:build(world)
+    local primitives = graphics3d.primitives
+    local height = CameraEffects.columnHeight
+    local shaft = graphics3d.newMesh(primitives.cylinder({topRadius = 0.17, bottomRadius = 0.2, height = height - 0.3, radialSegments = 32}))
+    local block = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.52, 0.15, 0.52), radius = 0.03, segments = 3}))
+    local length = (CameraEffects.rows - 1) * CameraEffects.rowSpacing + 0.6
+    local beam = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.5, 0.24, length), radius = 0.04, segments = 3}))
+    local lantern = graphics3d.newMesh(primitives.torusKnot({radius = 0.16, tube = 0.045}))
+    local marble = self:material('stone')
+    local glow = self:material('accent', {emissive = CameraEffects.glow})
+    local first = (CameraEffects.rows - 1) * CameraEffects.rowSpacing / 2
+    self.lanterns = {}
+    for side = -1, 1, 2 do
+        local x = side * CameraEffects.halfWidth
+        world:add({mesh = beam, materials = {marble}, transform = m.compose({x, height + 0.12, 0})})
+        for row = 0, CameraEffects.rows - 1 do
+            local z = first - row * CameraEffects.rowSpacing
+            world:add({mesh = block, materials = {marble}, transform = m.compose({x, 0.075, z})})
+            world:add({mesh = shaft, materials = {marble}, transform = m.compose({x, height / 2, z})})
+            world:add({mesh = block, materials = {marble}, transform = m.compose({x, height - 0.075, z})})
+            if row < CameraEffects.rows - 1 then
+                local place = m.vec3(x * 0.7, 1.5, z - CameraEffects.rowSpacing / 2)
+                self.lanterns[#self.lanterns + 1] = {instance = world:add({mesh = lantern, materials = {glow}}), place = place}
+            end
+        end
+    end
+end
+
 -- The status names the effect that draws, in the words of its stepper, before the bloom that every choice keeps.
 function CameraEffects:choose(name)
+    local eye = self:eye()
     if self.effects[name] then
-        self.eye.postEffects = {'cameraEffects' .. name, 'bloom'}
+        eye.postEffects = {'cameraEffects' .. name, 'bloom'}
     else
-        self.eye.postEffects = {'bloom'}
+        eye.postEffects = {'bloom'}
     end
-    for _, item in ipairs(kEffects) do
+    for _, item in ipairs(CameraEffects.choices) do
         if item.id == name then
             self:status(self.effects[name] and string.format('%s, then bloom', item.text) or 'Bloom alone')
         end
     end
 end
 
+-- Spins the lanterns, and keeps the depth of field focused on the middle of the colonnade wherever the camera turns.
 function CameraEffects:update(dt)
     CameraEffects.super.update(self, dt)
     self.time = self.time + dt
@@ -90,22 +127,10 @@ function CameraEffects:update(dt)
     for _, lantern in ipairs(self.lanterns) do
         lantern.instance.transform = m.compose(lantern.place, spin)
     end
-    local glide = math.sin(self.time * 0.3) * 0.6
-    self.eye.position = m.vec3(glide, 1.7, 3)
-    self.eye:lookAt(m.vec3(glide * 0.5, 1.4, -8))
-end
-
--- The view covers the play area, whose place on the screen the camera takes as a share of the visible area.
-function CameraEffects:render()
-    graphics2d.beginScreen({order = -1})
-    local visible = viewport.visibleRect()
-    graphics2d.drawRect(visible, ui.themeColor('background'))
-    local stage = self.stage
-    if not stage then
-        return
-    end
-    self.eye.viewport = {x = (stage.x - visible.x) / visible.width, y = (stage.y - visible.y) / visible.height, width = stage.width / visible.width, height = stage.height / visible.height}
-    graphics3d.render(self.world, self.eye)
+    local middle = (CameraEffects.bounds.min + CameraEffects.bounds.max) * 0.5
+    local distance = (self:eye().position - middle):length()
+    self.effects.focus.focusDistance = distance
+    self.effects.blades.focusDistance = distance
 end
 
 return CameraEffects
