@@ -11,6 +11,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/JsonValidator.hpp"
 #include "haylen/debug/Counters.hpp"
 #include "haylen/debug/Inspector.hpp"
 #include "haylen/debug/Profiler.hpp"
@@ -567,8 +569,17 @@ void WebPage::setTimeZone(const char* zone) {
     NativeHost::getSystemState().setTimeZone(zone);
 }
 
+// The page reports the languages of the browser as a JSON list of language tags, and a list that the engine cannot read fails the call with a sentence that says why.
 void WebPage::setLanguages(const char* json) {
-    NativeHost::getSystemState().setLanguages(core::Json::parse(json).get<std::vector<std::string>>());
+    const std::string_view text(json);
+    std::vector<std::string> languages;
+    try {
+        languages = core::Json::parse(text).get<std::vector<std::string>>();
+    } catch (const core::Json::exception& failure) {
+        throw std::invalid_argument(core::JsonValidator::describe(failure, text, "The list of languages that the page reported"));
+    }
+
+    NativeHost::getSystemState().setLanguages(languages);
 }
 
 // A full battery on mains power does not charge, as on the other platforms.
