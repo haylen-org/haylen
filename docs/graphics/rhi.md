@@ -214,10 +214,10 @@ The CPU records a frame while the GPU still draws the frames before it. Each dev
 | Direct3D 11 | 2 |
 | Vulkan | 2 |
 | OpenGL and OpenGL ES | 3 |
-| WebGL2 | The browser orders the frames of the page. |
+| WebGL2 | 3, read from the fence of each frame without waiting. |
 | WebGPU | 2, counted through the callbacks of the work that its queue finished. |
 
-A page may never wait for the GPU, so the WebGPU device cannot wait for its frames in flight as it opens a frame. Instead `canTakeFrame()` answers `false` while the GPU still runs as many frames as the device keeps in flight, and the platform layers of the web, the main callbacks of SDL and the worker, play no frame at that refresh, so the next frame that plays takes the time of the refreshes it skipped. Every other device waits for its frames itself and answers `true`. Without the bound, a page whose frames take the GPU longer than the processor takes to record them, such as a page of heavy offscreen passes on SwiftShader, would queue frames without end, and the GPU would still run them seconds after the page stopped asking. The engine tests play their frames the same way, through `test::EngineFixture`.
+A page may never wait for the GPU, so the WebGPU and WebGL2 devices cannot wait for their frames in flight as they open a frame. Instead `canTakeFrame()` answers `false` while the GPU still runs as many frames as the device keeps in flight, which WebGPU counts through the work that its queue finished and WebGL2 reads from the fence of its oldest frame without waiting, and the platform layers of the web, the main callbacks of SDL and the worker, play no frame at that refresh, so the next frame that plays takes the time of the refreshes it skipped. Every other device waits for its frames itself and answers `true`. Without the bound, a page whose frames take the GPU longer than the processor takes to record them, such as a page of heavy offscreen passes on SwiftShader, would queue frames without end, and the GPU would still run them seconds after the page stopped asking. The engine tests play their frames the same way, through `test::EngineFixture`.
 
 Two frames in flight keep the GPU drawing one frame while the CPU records the next, and a third would only let the input of a frame wait behind one more frame. Direct3D 11 waits for the frames in flight on a fence of Direct3D 11.4, which blocks the thread without spinning.
 

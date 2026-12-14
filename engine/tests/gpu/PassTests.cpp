@@ -530,7 +530,7 @@ TEST_P(GpuPassTest, WaitsForTheDisplayOutsidePassesAfterReadbacksAndUploads) {
     EXPECT_FALSE(device().isLost());
 }
 
-// A device whose thread may never wait, such as WebGPU, takes no frame while the GPU runs as many frames as it keeps in flight, so the platform holds its frames back until the GPU catches up instead of queuing frames without end, while every other device waits for its frames in flight itself.
+// A device whose thread may never wait, WebGPU and WebGL2 in a page, takes no frame while the GPU runs as many frames as it keeps in flight, so the platform holds its frames back until the GPU catches up instead of queuing frames without end, while every other device waits for its frames in flight itself.
 TEST_P(GpuPassTest, TakesAFrameOnlyOnceTheGpuRunsFewerThanItsFramesInFlight) {
     const Device::Image target = makeTarget(kSize, kSize);
     const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
@@ -540,8 +540,8 @@ TEST_P(GpuPassTest, TakesAFrameOnlyOnceTheGpuRunsFewerThanItsFramesInFlight) {
         device().commit();
     }
 
-    // The page settles the work of the queue only in a turn of its event loop, which the frames above never gave it.
-    const bool waitsItself = GetParam() != Device::Api::WebGpu;
+    // The page settles the work of the queue and the fences of WebGL2 only in a turn of its event loop, which the frames above never gave it.
+    const bool waitsItself = GetParam() != Device::Api::WebGpu && GetParam() != Device::Api::WebGl2;
     EXPECT_EQ(device().canTakeFrame(), waitsItself);
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);

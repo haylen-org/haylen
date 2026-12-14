@@ -233,6 +233,7 @@ class Device final : public gpu::Device {
     void resolveAttachments();
     void discardAttachments();
     void checkLost();
+    [[nodiscard]] bool queryContextLoss() const noexcept;
 
     std::shared_ptr<Context> context;
     Gl& gl;

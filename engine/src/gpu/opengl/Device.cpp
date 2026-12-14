@@ -1462,7 +1462,7 @@ std::size_t Device::getSpareBytes() const noexcept {
     return (ring ? ring->getSpareBytes() : 0) + uniformRing.getSpareBytes();
 }
 
-// The depth and stencil of the window are never kept past the frame, so they are invalidated before the swap, and the fence of the frame tells a later frame when its regions of the upload ring and of the uniform ring are free.
+// The depth and stencil of the window are never kept past the frame, so they are invalidated before the swap, and the fence of the frame tells a later frame when its regions of the upload ring and of the uniform ring are free, and on WebGL2 when the GPU can take another frame.
 void Device::commit() {
     if (pass.open) {
         throw ContractError(ContractError::Rule::PassOrder);
@@ -1486,9 +1486,13 @@ void Device::commit() {
         makeDrawableCurrent(0, *surfaceContext);
     }
 
-    if (ring) {
-        frameFences[frameIndex % kFramesInFlight] = gl.fenceSync(Gl::kSyncGpuCommandsComplete, 0);
+    // The other flavours waited for the fence of the slot as the frame opened. A frame of WebGL2 that the platform played while the frame of the slot was still on the GPU replaces its fence, which the fence of this frame follows, since the GPU finishes the frames in order.
+    Gl::Sync& fence = frameFences[frameIndex % kFramesInFlight];
+    if (fence != nullptr) {
+        gl.deleteSync(fence);
     }
+
+    fence = gl.fenceSync(Gl::kSyncGpuCommandsComplete, 0);
 
     debug.checkErrors("the frame");
     checkLost();
@@ -1501,7 +1505,7 @@ bool Device::paceWindow(int, std::function<void()>) {
     return false;
 }
 
-// OpenGL tells nothing of when a display shows a frame, so the platform reads the input of the next frame once the GPU finished the frame before the last one, which keeps one frame on the GPU while the next one records. A page may not wait for the GPU, and the browser paces its frames, so the device of WebGL2 keeps no fences and waits for nothing.
+// OpenGL tells nothing of when a display shows a frame, so the platform reads the input of the next frame once the GPU finished the frame before the last one, which keeps one frame on the GPU while the next one records. A page may not wait for the GPU, so the device of WebGL2 waits for nothing, and `canTakeFrame` holds its frames back instead.
 void Device::waitForDisplay() {
     if (pass.open) {
         throw ContractError(ContractError::Rule::PassOrder);
@@ -1514,23 +1518,39 @@ void Device::waitForDisplay() {
     waitForFrame((frameIndex - 2) % kFramesInFlight);
 }
 
-// The device waits for its frames in flight on their fences in `waitForDisplay`, and on WebGL2 the browser orders the frames of the page.
+// OpenGL and OpenGL ES wait for their frames in flight on their fences as a frame opens and in `waitForDisplay`. A page may never wait for the GPU, so on WebGL2 the device takes no frame while the GPU still runs as many frames as it keeps in flight, which the status of the fence of the oldest of them tells without waiting. A lost context signals no fence, so it takes the frame whose commit finds it lost.
 bool Device::canTakeFrame() const noexcept {
-    return true;
+    if (!gl.isWeb() || context->lost || queryContextLoss()) {
+        return true;
+    }
+
+    const Gl::Sync oldest = frameFences[frameIndex % kFramesInFlight];
+    if (oldest == nullptr) {
+        return true;
+    }
+
+    Gl::Int status = 0;
+    gl.getSynciv(oldest, Gl::kSyncStatus, 1, nullptr, &status);
+    return static_cast<Gl::Enum>(status) == Gl::kSignaled;
 }
 
 void Device::checkLost() {
     if (context->lost) {
         return;
     }
-#if defined(__EMSCRIPTEN__)
-    context->lost = emscripten_is_webgl_context_lost(emscripten_webgl_get_current_context()) != 0;
-#else
-    context->lost = gl.getFeatures().robustness && gl.getGraphicsResetStatus() != Gl::kNoError;
-#endif
+
+    context->lost = queryContextLoss();
     if (context->lost) {
         core::Log::error("The OpenGL context of the GPU device was lost, so the device stops drawing.");
     }
+}
+
+bool Device::queryContextLoss() const noexcept {
+#if defined(__EMSCRIPTEN__)
+    return emscripten_is_webgl_context_lost(emscripten_webgl_get_current_context()) != 0;
+#else
+    return gl.getFeatures().robustness && gl.getGraphicsResetStatus() != Gl::kNoError;
+#endif
 }
 
 // A size that changes during a frame applies from the next one, so the passes of a frame draw into one framebuffer.
