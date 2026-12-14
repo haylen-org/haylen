@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (445 tasks) | DOING (23 tasks) | BLOCKED (2 tasks) | REVIEW (1 task) | TESTING (21 tasks) | DONE (149 tasks, 30 days) |
+| TODO (446 tasks) | DOING (23 tasks) | BLOCKED (2 tasks) | REVIEW (1 task) | TESTING (21 tasks) | DONE (149 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-618 · Separar os testes 2D e 3D no menu do projeto de testes](#kb-618)**<br>🟠 high · `improvement` · 5/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-612 · No A3D-002 o clipe aditivo voa acima do chão como os outros](#kb-612)**<br>🟠 high · `bug` · 3/10 |
@@ -438,6 +438,7 @@
 | **[KB-643 · O teste do tap de áudio falha às vezes com a máquina carregada](#kb-643)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-644 · Plugin de rollback no repositório de plugins, usado pelos exemplos multijogador](#kb-644)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-646 · Os pipelines do WebGPU compilam em paralelo na primeira vez, sem segurar o quadro](#kb-646)**<br>🟡 medium · `improvement` · 6/10 | — | — | — | — | — |
+| **[KB-647 · Abrir a página do editor web sem a tela de erro da pasta do pacote](#kb-647)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | — |
 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | — |
 | **[KB-005 · Os problemas mais comuns de quem faz jogos e apps 2D, cada um com uma solução da engine e um teste](#kb-005)**<br>🟢 low · `feature` · 8/10 | — | — | — | — | — |
@@ -17799,6 +17800,28 @@ No WebGPU, o primeiro uso de cada pipeline compila na hora, e o quadro espera: n
 
 - None
 
+### KB-647
+
+- **Title:** Abrir a página do editor web sem a tela de erro da pasta do pacote
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 3
+
+#### Description
+
+Uma página do editor web que ainda não rodou nenhum projeto, sem release, `packageData` nem `packageUrl`, faz o player web abrir o pacote embutido em `/app`, que essa página nunca tem. O primeiro app mostra a tela de erro com a mensagem "The package folder \"/app\" was not found." até o editor rodar um projeto, e a verificação do editor tolera isso limpando os erros. A mensagem cita um caminho interno, o que o padrão de escrita proíbe, e uma página de editor não deveria começar numa tela de erro. O certo é a página do editor começar sem app até o primeiro projeto, ou com uma mensagem clara para quem desenvolve.
+
+#### Acceptance criteria
+
+- [ ] Uma página do editor sem projeto não mostra tela de erro nem cita `/app`.
+- [ ] A verificação do editor web deixa de limpar esse erro e passa.
+- [ ] A documentação do contrato do editor diz o que a página mostra antes do primeiro projeto.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -17823,7 +17846,7 @@ No WebGPU, o primeiro uso de cada pipeline compila na hora, e o quadro espera: n
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-647. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-648. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
