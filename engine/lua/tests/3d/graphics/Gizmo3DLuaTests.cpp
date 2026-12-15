@@ -84,6 +84,60 @@ TEST_F(Gizmo3DLuaTest, AddsPointHandlesThatScriptsDrag) {
     EXPECT_EQ(lua("return tostring(gizmo:removeHandle(range)) .. ' ' .. tostring(gizmo:removeHandle(range))"), "true false");
 }
 
+// A scripted handle that drags the range of a lamp along `x` is reached through its `distance`, drags through the travel of its context, hears the end of the drag, and draws the pieces it returns, while the cycle from its handler back to its gizmo stays collectable.
+TEST_F(Gizmo3DLuaTest, AddsScriptedHandlesThatMeasureDragAndDraw) {
+    // clang-format off
+    getFixture().runLua(R"(
+        gizmo = graphics3d.newGizmo({world = world, modes = {'move', 'rotate'}})
+        lamp = {range = 1.5, heard = {}}
+        function lamp.tip() return m.vec3(lamp.range, 0, 0) end
+        handler = gizmo:addHandle({
+            name = 'lampRange',
+            modes = {'move'},
+            distance = function(context, ray) return context:pointDistance(ray, lamp.tip()) end,
+            grabPoint = function(context) return context:project(lamp.tip()) end,
+            begin = function(context, ray, steered) lamp.start, lamp.from = lamp.range, ray lamp.heard[#lamp.heard + 1] = 'begin' end,
+            drag = function(context, ray)
+                local travel = context:axisTravel(m.vec3(0, 0, 0), m.right(), lamp.from, ray)
+                if not travel then return false end
+                lamp.range = math.max(0.25, lamp.start + travel)
+                return true
+            end,
+            finish = function() lamp.heard[#lamp.heard + 1] = 'finish' end,
+            draw = function(context, state, opacity)
+                lamp.drawn = state
+                local radius = 6 * context:unitLength(lamp.tip())
+                return {{shape = 'sphere', transform = m.compose(lamp.tip(), m.quat(), m.vec3(radius, radius, radius)), color = m.color(1, 0.84, 0.2, opacity)}}
+            end,
+        })
+    )");
+    // clang-format on
+    EXPECT_EQ(lua("return tostring(handler.name) .. ' ' .. tostring(gizmo:hit(camera, camera:project(lamp.tip())))"), "lampRange lampRange");
+    EXPECT_EQ(lua("local x, y = camera:project(lamp.tip()) return tostring(gizmo:press(camera, x, y)) .. ' ' .. gizmo.held"), "true lampRange");
+    EXPECT_EQ(lua("local x, y = camera:project(m.vec3(2.5, 0, 0)) return tostring(gizmo:drag(camera, x, y))"), "true");
+    EXPECT_EQ(lua("gizmo:release() return string.format('%.2f %s', lamp.range, table.concat(lamp.heard, ' '))"), "2.50 begin finish");
+
+    EXPECT_EQ(lua("gizmo:draw(camera) return tostring(lamp.drawn == 'idle' or lamp.drawn == 'hovered')"), "true");
+    EXPECT_EQ(lua("gizmo.mode = 'rotate' return tostring(gizmo:hit(camera, camera:project(lamp.tip())))"), "nil");
+
+    getFixture().runLua("gizmo.mode = 'move' kept = nil handler.distance = function(context) kept = context return 0 end gizmo:hit(camera, 10, 10)");
+    EXPECT_NE(lua("return kept.size").find("A gizmo context works only while the call of its handler runs."), std::string::npos);
+    EXPECT_EQ(lua("return tostring(gizmo:removeHandle(handler)) .. ' ' .. tostring(gizmo:removeHandle(handler)) .. ' ' .. tostring(gizmo:hit(camera, 10, 10))"), "true false nil");
+
+    EXPECT_EQ(lua("do local held = gizmo held:addHandle({name = 'again', distance = function() return held and 0 end, drag = function() end, draw = function() end}) end watch = setmetatable({gizmo = gizmo}, {__mode = 'v'}) gizmo = nil collectgarbage() collectgarbage() return tostring(watch.gizmo)"), "nil");
+}
+
+// A handler without the functions that reach and show it, a handle whose name another takes, and pieces or answers of the wrong kind raise sentences that name them.
+TEST_F(Gizmo3DLuaTest, RefusesScriptedHandlesThatCannotWork) {
+    getFixture().runLua("gizmo = graphics3d.newGizmo({world = world}) far = function() return 0 end");
+    EXPECT_NE(lua("gizmo:addHandle({distance = far, drag = far, draw = far})").find("A gizmo handler needs a \"name\" that no other handle of the gizmo takes."), std::string::npos);
+    EXPECT_NE(lua("gizmo:addHandle({name = 'cone', distance = far})").find("The gizmo handler \"cone\" needs the functions \"distance\", \"drag\" and \"draw\"."), std::string::npos);
+    EXPECT_NE(lua("gizmo:addHandle({name = 'moveX', distance = far, drag = far, draw = far})").find("Another handle of the gizmo takes the name \"moveX\"."), std::string::npos);
+    EXPECT_NE(lua("gizmo:addHandle({name = 'cone', distance = function() return -1 end, drag = far, draw = far}) gizmo:hit(camera, 10, 10)").find("The \"distance\" of the gizmo handle \"cone\" must return a number of 0 or more, or nil."), std::string::npos);
+    EXPECT_NE(lua("local g = graphics3d.newGizmo({world = world}) g:addHandle({name = 'spot', distance = far, drag = far, draw = function() return {{shape = 'star'}} end}) g:draw(camera)").find("star"), std::string::npos);
+    EXPECT_NE(lua("local g = graphics3d.newGizmo({world = world}) g:addHandle({name = 'spot', distance = far, drag = far, draw = function() return {{shape = 'cube', size = 2}} end}) g:draw(camera)").find("Unknown option \"size\"."), std::string::npos);
+}
+
 // The view gizmo lists its balls in its corner, names the axis under a tap, and an orbit control turns to look from that axis.
 TEST_F(Gizmo3DLuaTest, ShowsTheAxesAndTurnsAnOrbitToTheOneUnderATap) {
     getFixture().runLua("axes = graphics3d.newViewGizmo({corner = 'bottomLeft', size = 120})");

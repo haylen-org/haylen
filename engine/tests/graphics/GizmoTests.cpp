@@ -215,6 +215,37 @@ TEST_F(GizmoTest, SnapsMovesAndTurnsAndTheHeldKeyTurnsSnappingOn) {
     EXPECT_NEAR(plain.getTransform().position.x, 0.5F, 1.0e-5F);
 }
 
+// Scales snap to the step of the scale on the axes that the handle scales, the cube snaps every axis, the held key turns the snapping off on a gizmo that snaps, and a scale never snaps down to nothing.
+TEST_F(GizmoTest, SnapsScalesAndTheHeldKeyTurnsSnappingOff) {
+    Gizmo gizmo({.mode = GizmoMode::Scale, .snap = {.move = 0.0F, .rotate = 0.0F, .scale = 0.25F}, .snapping = true});
+    const GizmoView seen = view({3.0F, 2.0F, 6.0F});
+    const float length = size(gizmo, seen);
+    const math::Vec2 grab = at(seen, kX * (0.85F * length));
+    const math::Vec2 reach = at(seen, kX * (1.55F * length));
+    EXPECT_EQ(slide(gizmo, seen, grab, reach), "scaleX");
+    EXPECT_NEAR(gizmo.getTransform().scale.x, 1.75F, 1.0e-5F);
+    EXPECT_EQ(gizmo.getTransform().scale.y, 1.0F);
+
+    gizmo.setTransform({});
+    gizmo.update(seen, {.pointer = grab, .down = true, .snap = true}, 0.0F);
+    gizmo.update(seen, {.pointer = reach, .down = true, .snap = true}, 0.0F);
+    gizmo.update(seen, {.pointer = reach, .down = false, .snap = true}, 0.0F);
+    EXPECT_NEAR(gizmo.getTransform().scale.x, 1.0F + 0.7F / 0.85F, 1.0e-3F);
+
+    gizmo.setTransform({});
+    const math::Vec2 center = at(seen, {});
+    EXPECT_EQ(slide(gizmo, seen, center, center + math::Vec2{30.0F, -30.0F}), "scaleUniform");
+    const math::Vec3 scale = gizmo.getTransform().scale;
+    EXPECT_NEAR(scale.x, 1.5F, 1.0e-5F);
+    EXPECT_EQ(scale.x, scale.y);
+    EXPECT_EQ(scale.y, scale.z);
+
+    gizmo.setTransform({.scale = {0.1F, 0.1F, 0.1F}});
+    EXPECT_EQ(slide(gizmo, seen, center, center + math::Vec2{-60.0F, 60.0F}), "scaleUniform");
+    EXPECT_GT(gizmo.getTransform().scale.x, 0.0F);
+    EXPECT_LT(gizmo.getTransform().scale.x, 0.01F);
+}
+
 // In local space the axes turn with the target, so the arrow of `x` of a target turned a quarter around `y` moves it along `-z` of the world.
 TEST_F(GizmoTest, MovesAlongTheAxesOfTheTargetInLocalSpace) {
     Gizmo gizmo({.space = Gizmo::Space::Local});

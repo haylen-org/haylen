@@ -4,11 +4,14 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "3d/graphics/Camera3DBinding.hpp"
 #include "3d/graphics/RenderWorld3DBinding.hpp"
+#include "graphics/GizmoContextBinding.hpp"
 #include "graphics/GizmoPointHandleBinding.hpp"
+#include "graphics/ScriptedGizmoHandle.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
@@ -25,6 +28,7 @@ using haylen::graphics::GizmoMode;
 using haylen::graphics::GizmoPointHandle;
 using haylen::graphics3d::Camera3D;
 using haylen::graphics3d::Gizmo3D;
+using haylen::lua::graphics::ScriptedGizmoHandle;
 
 Gizmo3D& Gizmo3DBinding::check(lua_State* L) {
     return lua::Userdata::check<Gizmo3D>(L, 1);
@@ -573,14 +577,85 @@ int Gizmo3DBinding::addPointHandle(lua_State* L) {
     return 1;
 }
 
+// A handler needs `distance`, `drag` and `draw`, without which nothing reaches or shows it, and its other functions are optional. The handler and its context live in the user value of the gizmo object, so the handle holds them weakly.
+int Gizmo3DBinding::addHandle(lua_State* L) {
+    Gizmo& gizmo = check(L).getGizmo();
+    luaL_checktype(L, 2, LUA_TTABLE);
+    std::string name;
+    lua::Table::readField(L, 2, "name", name);
+    if (name.empty()) {
+        throw std::invalid_argument("A gizmo handler needs a \"name\" that no other handle of the gizmo takes.");
+    }
+
+    for (const char* field : {"distance", "drag", "draw"}) {
+        lua_getfield(L, 2, field);
+        const bool function = lua_isfunction(L, -1);
+        lua_pop(L, 1);
+        if (!function) {
+            throw std::invalid_argument("The gizmo handler \"" + name + "\" needs the functions \"distance\", \"drag\" and \"draw\".");
+        }
+    }
+
+    Gizmo::Modes modes{};
+    lua_getfield(L, 2, "modes");
+    if (!lua_isnil(L, -1)) {
+        modes = readModes(L, lua_gettop(L));
+    }
+    lua_pop(L, 1);
+
+    const std::shared_ptr<ScriptedGizmoHandle::CallContext> call = lua::graphics::GizmoContextBinding::create(L);
+    const int context = lua_gettop(L);
+    gizmo.addHandle(std::make_shared<ScriptedGizmoHandle>(L, 2, context, name, modes, call));
+
+    pushHandlers(L);
+    lua_pushvalue(L, 2);
+    lua_pushvalue(L, context);
+    lua_rawset(L, -3);
+    lua_pushvalue(L, 2);
+    return 1;
+}
+
+void Gizmo3DBinding::pushHandlers(lua_State* L) {
+    if (lua_getiuservalue(L, 1, 1) == LUA_TTABLE) {
+        return;
+    }
+
+    lua_pop(L, 1);
+    lua_newtable(L);
+    lua_pushvalue(L, -1);
+    lua_setiuservalue(L, 1, 1);
+}
+
+// Takes a point handle or the handler table of a scripted handle.
 int Gizmo3DBinding::removeHandle(lua_State* L) {
     Gizmo& gizmo = check(L).getGizmo();
-    lua::Stack::push(L, gizmo.removeHandle(lua::Userdata::check<GizmoPointHandle>(L, 2)));
+    if (!lua_istable(L, 2)) {
+        lua::Stack::push(L, gizmo.removeHandle(lua::Userdata::check<GizmoPointHandle>(L, 2)));
+        return 1;
+    }
+
+    const haylen::graphics::GizmoHandle* found = nullptr;
+    for (const std::shared_ptr<haylen::graphics::GizmoHandle>& handle : gizmo.getHandles()) {
+        const auto* scripted = dynamic_cast<const ScriptedGizmoHandle*>(handle.get());
+        if (scripted != nullptr && scripted->isHandler(L, 2)) {
+            found = scripted;
+            break;
+        }
+    }
+
+    const bool removed = found != nullptr && gizmo.removeHandle(*found);
+    pushHandlers(L);
+    lua_pushvalue(L, 2);
+    lua_pushnil(L);
+    lua_rawset(L, -3);
+    lua_pop(L, 1);
+    lua::Stack::push(L, removed);
     return 1;
 }
 
 void Gizmo3DBinding::install(lua_State* L) {
     lua::graphics::GizmoPointHandleBinding::install(L);
+    lua::graphics::GizmoContextBinding::install(L);
     // clang-format off
     lua::ClassBuilder<Gizmo3D>(L)
         .property("world", &lua::Binding::native<&getWorld>, &lua::Binding::native<&setWorld>)
@@ -621,6 +696,7 @@ void Gizmo3DBinding::install(lua_State* L) {
         .function("steer", &lua::Binding::native<&steer>)
         .function("nextMode", &lua::Binding::native<&nextMode>)
         .function("addPointHandle", &lua::Binding::native<&addPointHandle>)
+        .function("addHandle", &lua::Binding::native<&addHandle>)
         .function("removeHandle", &lua::Binding::native<&removeHandle>)
         .meta("__eq", &lua::Userdata::equal<Gizmo3D>)
         .install();

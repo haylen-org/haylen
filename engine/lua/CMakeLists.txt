@@ -182,9 +182,11 @@ set(HAYLEN_LUA_SOURCES
   src/development/ModuleSnapshot.cpp
   src/development/ValueRemap.cpp
   src/graphics/FontBinding.cpp
+  src/graphics/GizmoContextBinding.cpp
   src/graphics/GizmoPointHandleBinding.cpp
   src/graphics/GraphicsBinding.cpp
   src/graphics/ImageBinding.cpp
+  src/graphics/ScriptedGizmoHandle.cpp
   src/graphics/VideoBinding.cpp
   src/input/ActionMapBinding.cpp
   src/input/CommandBufferBinding.cpp

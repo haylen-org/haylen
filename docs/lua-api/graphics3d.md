@@ -2069,9 +2069,39 @@ Adds a [`GizmoPointHandle`](#gizmopointhandle) that drags a point of the world n
 local range = gizmo:addPointHandle({name = 'lightRange', point = m.vec3(0, 0, 4), anchor = m.vec3(0, 0, 0), constraint = 'axis', direction = m.vec3(0, 0, 1)})
 ```
 
+### gizmo:addHandle(handler)
+
+Adds a handle that the functions of the table `handler` answer, for a handle of any shape that a script draws and drags, and returns `handler`. The gizmo lays it out, reaches it and draws it like its own handles, as the [guide](../3d/gizmos.md#handles-of-plugins-and-apps) shows. Every function takes a [`GizmoContext`](#gizmocontext) first and runs inside the call of the gizmo that reached the handle, so an error in it raises from that call. The gizmo keeps `handler` with itself, so a handler that refers back to its gizmo keeps nothing alive. The table holds:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | The name of the handle, which no other handle of the gizmo takes. A missing or empty name raises `A gizmo handler needs a "name" that no other handle of the gizmo takes.`, and a name that another handle takes raises `Another handle of the gizmo takes the name "<name>". Give each handle a name of its own.` |
+| `modes` | list of strings | The modes of the gizmo that the handle shows in, every mode by default. |
+| `distance(context, ray)` | function | Returns the distance in units of the destination from the `Ray3D` to what the handle shows, `0` where the ray goes through it, or `nil` where the view does not show it. The gizmo gives a press to the nearest handle within reach. A negative or infinite answer raises `The "distance" of the gizmo handle "<name>" must return a number of 0 or more, or nil.` |
+| `drag(context, ray)` | function | Follows the drag to the `Ray3D` and returns `true` when what the handle changes changed. |
+| `draw(context, state, opacity)` | function | Returns the list of pieces that the handle shows in its state, `'idle'`, `'hovered'`, `'held'` or `'dimmed'`, at the opacity from 0 to 1, or `nil`. A piece is a table with `shape`, `'line'`, `'cone'`, `'cube'`, `'sphere'`, `'ring'` or `'quad'`, the `Mat4` `transform` that places the unit shape in the world, the `Color` `color` and the `tube` of a ring, the radius of its tube as a share of its radius. The unit shapes are those that the guide lists. Another key of a piece raises `Unknown option "<key>".` |
+| `opacity(context)` | function or `nil` | Returns how much the handle shows, from 0 to 1, where 0 hides it and takes it out of reach. Without it the handle shows fully in its modes. Another answer raises `The "opacity" of the gizmo handle "<name>" must return a number from 0 to 1.` |
+| `grabPoint(context)` | function or `nil` | Returns the `Vec2` of the destination where the keys and the sticks grab the handle, or `nil`. Without it they skip the handle. |
+| `begin(context, ray, steered)` | function or `nil` | Starts a drag with the `Ray3D`, `steered` being `true` when the keys and the sticks drive it. |
+| `finish(context)` | function or `nil` | Ends the drag. Its context holds no view. |
+
+A handler without `distance`, `drag` or `draw` raises `The gizmo handler "<name>" needs the functions "distance", "drag" and "draw".`.
+
+```lua
+gizmo:addHandle({
+    name = 'lampRange',
+    distance = function(context, ray) return context:pointDistance(ray, lamp.tip) end,
+    drag = function(context, ray) lamp.tip = context:cast(ray, m.up(), lamp.tip) or lamp.tip return true end,
+    draw = function(context, state, opacity)
+        local radius = 7 * context:unitLength(lamp.tip)
+        return {{shape = 'sphere', transform = m.compose(lamp.tip, m.quat(), m.vec3(radius, radius, radius)), color = m.color(1, 0.84, 0.3, opacity)}}
+    end,
+})
+```
+
 ### gizmo:removeHandle(handle)
 
-Removes a handle that [`gizmo:addPointHandle`](#gizmoaddpointhandleoptions) added, ending its drag, and returns whether the gizmo had it.
+Removes a handle that [`gizmo:addPointHandle`](#gizmoaddpointhandleoptions) or [`gizmo:addHandle`](#gizmoaddhandlehandler) added, given as the point handle or the handler table, ending its drag, and returns whether the gizmo had it.
 
 ```lua
 gizmo:removeHandle(range)
@@ -2086,6 +2116,39 @@ A handle that drags a point of the world, made by [`gizmo:addPointHandle`](#gizm
 | `name` | string | The name of the handle. |
 | `point` | `Vec3` | The point, which a drag changes. A point that is not finite raises `The point of a point handle of a gizmo must be finite numbers.` |
 | `anchor` | `Vec3` or `nil` | The point that its line runs from, or `nil` for no line. An anchor that is not finite raises `The anchor of a point handle of a gizmo must be finite numbers.` |
+
+## GizmoContext
+
+What a gizmo hands the functions of a handler that [`gizmo:addHandle`](#gizmoaddhandlehandler) added. It works only while the call of its handler runs, and any member read later raises `A gizmo context works only while the call of its handler runs. Read what the handler needs during that call.`. Its properties read:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `mode` | string | The mode of the gizmo, `'move'`, `'rotate'` or `'scale'`. |
+| `origin` | `Vec3` | The position of the gizmo. |
+| `axes` | `Quat` | The turn of the axes of the handles, the rotation of the target in local space and no turn in world space. |
+| `rotation` | `Quat` | The rotation of the target. |
+| `size` | number | The length in meters of the size of the gizmo at its position. |
+| `unit` | number | The length in meters of one unit of the destination at the position of the gizmo. |
+| `moveStep`, `rotateStep`, `scaleStep` | number | The steps of the snapping in this call, `0` for each kind that does not snap now. |
+
+Its methods measure with the view of the call, as the handles of the gizmo do. A method that needs the view, called from `finish`, raises `The gizmo handed this call of the handler no view.`.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `project(point)` | `Vec2` or `nil` | Where the `Vec3` lands in the destination, or `nil` behind the eye. |
+| `ray(x, y)` | `Ray3D` | The ray that the view sees through a point of the destination. |
+| `direction(point)` | `Vec3` | The direction from the eye toward the point. |
+| `unitLength(point)` | number | The length in meters of one unit of the destination at the depth of the point, which keeps a piece the same size on the screen. |
+| `pointDistance(ray, point)` | number or `nil` | The distance in units of the destination from the ray to the point. |
+| `segmentDistance(ray, from, to)` | number or `nil` | The distance in units of the destination from the ray to the segment. |
+| `ringDistance(ray, center, axis, radius)` | number or `nil` | The distance in units of the destination from the ray to the circle of the radius in meters around the axis. |
+| `ringGrabPoint(center, axis, radius)` | `Vec2` or `nil` | The point of the circle that lies lowest on the screen, where the keys grab a ring. |
+| `axisTravel(origin, axis, from, to)` | number or `nil` | The meters along the axis through the origin that a drag travels from the ray `from` to the ray `to`. |
+| `planeTravel(origin, normal, from, to)` | `Vec3` or `nil` | The move on the plane of the normal through the origin that a drag travels between the rays. |
+| `cast(ray, normal, through)` | `Vec3` or `nil` | Where the ray meets the plane of the normal through the point. |
+| `axisOpacity(origin, axis, length)` | number | How much an axis of the length shows, from 0 to 1, fading as it points at the eye. |
+| `planeOpacity(origin, first, second, length)` | number | How much the plane of two axes shows, from 0 to 1, fading as the view sees it from its edge. |
+| `snap(value, step)` | number | The value rounded to the nearest multiple of the step, or the value itself for a step of 0. |
 
 ## ViewGizmo3D
 

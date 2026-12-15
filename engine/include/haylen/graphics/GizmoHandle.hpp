@@ -1,11 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/graphics/GizmoMode.hpp"
 #include "haylen/graphics/GizmoPiece.hpp"
 #include "haylen/math/Color.hpp"
@@ -93,3 +96,21 @@ class GizmoHandle {
 };
 
 } // namespace haylen::graphics
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics::GizmoHandle::State> {
+    using Value = haylen::graphics::GizmoHandle::State;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"idle", Value::Idle}, {"hovered", Value::Hovered}, {"held", Value::Held}, {"dimmed", Value::Dimmed}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

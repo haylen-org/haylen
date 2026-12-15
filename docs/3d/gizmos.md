@@ -157,6 +157,44 @@ scene.push({
 })
 ```
 
+A script makes a handle of any other shape with `gizmo:addHandle`, from a table of functions that answer what the gizmo asks a handle: how far a ray passes from it, where the keys grab it, how a drag starts, goes on and ends, and the pieces it draws. Each function gets a `GizmoContext`, which tells the mode, the place, the axes and the size of the gizmo and measures with the same geometry that the built-in handles use, so a scripted handle keeps its size on the screen and gives a finger the same reach. The handle below drags the range of a lamp along its `x` axis, with a dot at the end of the range:
+
+```lua
+local lamp = {position = m.vec3(0, 2, 0), range = 3}
+
+local function tip()
+    return lamp.position + m.right() * lamp.range
+end
+
+gizmo:addHandle({
+    name = 'lampRange',
+    modes = {'move'},
+    distance = function(context, ray)
+        return context:pointDistance(ray, tip())
+    end,
+    grabPoint = function(context)
+        return context:project(tip())
+    end,
+    begin = function(context, ray)
+        lamp.start, lamp.from = lamp.range, ray
+    end,
+    drag = function(context, ray)
+        local travel = context:axisTravel(lamp.position, m.right(), lamp.from, ray)
+        if travel then
+            lamp.range = math.max(0.5, lamp.start + travel)
+        end
+        return travel ~= nil
+    end,
+    draw = function(context, state, opacity)
+        local radius = 7 * context:unitLength(tip())
+        local color = state == 'idle' and m.color(1, 0.84, 0.3, opacity) or m.color(1, 1, 1, opacity)
+        return {{shape = 'sphere', transform = m.compose(tip(), m.quat(), m.vec3(radius, radius, radius)), color = color}}
+    end,
+})
+```
+
+The gizmo keeps the table of functions and its context with itself, so a table that refers back to the gizmo keeps nothing alive. The functions run inside the call of the gizmo that reached the handle, such as `gizmo:update` or `gizmo:press`, so an error in one of them raises from that call.
+
 In C++, a handle is a class derived from `graphics::GizmoHandle` that `Gizmo::addHandle` takes. It measures how far a ray passes from what it shows, starts and follows a drag from a ray and adds the pieces it draws, lines, cones, cubes, spheres, rings and quads, which every drawer of a gizmo shows. The functions of `graphics::GizmoDrag` hold the math of the built-in handles, the travel along an axis or on a plane, the angle around a ring and the distance from a ray to a segment, a point or a ring, so a handle of a plugin works as the built-in ones do.
 
 ## From C++

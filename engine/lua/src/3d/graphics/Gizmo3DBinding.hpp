@@ -25,7 +25,7 @@ template <> struct Type<haylen::graphics3d::Gizmo3D> {
 
 namespace haylen::lua::graphics3d {
 
-// Installs the `Gizmo3D` class of `haylen.graphics3d`, the transform gizmo of an editor in a 3D world, which moves, rotates and scales a transform through handles that a camera shows, with the devices of the engine or the input that the app hands it, and carries the point handles that scripts add for what they edit besides the transform.
+// Installs the `Gizmo3D` class of `haylen.graphics3d`, the transform gizmo of an editor in a 3D world, which moves, rotates and scales a transform through handles that a camera shows, with the devices of the engine or the input that the app hands it, and carries the point handles and the scripted handles that scripts add for what they edit besides the transform.
 class Gizmo3DBinding final {
   public:
     static void install(lua_State* L);
@@ -122,6 +122,9 @@ class Gizmo3DBinding final {
     static int steer(lua_State* L);
     static int nextMode(lua_State* L);
     static int addPointHandle(lua_State* L);
+    static int addHandle(lua_State* L);
+    // Pushes the table of the user value of the gizmo at index 1 that keeps the handlers of its scripted handles and their contexts, made the first time.
+    static void pushHandlers(lua_State* L);
     static int removeHandle(lua_State* L);
 };
 
