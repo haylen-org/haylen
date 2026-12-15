@@ -9,6 +9,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/DriverIssuesTests.cpp"
   "${haylen_tests_dir}/gpu/LifetimeTests.cpp"
   "${haylen_tests_dir}/gpu/MemoryTrimTests.cpp"
+  "${haylen_tests_dir}/gpu/NativeSurfaceTests.cpp"
   "${haylen_tests_dir}/gpu/PassTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer2DImageTests.cpp"
   "${haylen_tests_dir}/gpu/Renderer3DImageTests.cpp"
@@ -46,6 +47,16 @@ if(APPLE)
   target_link_libraries(haylen-gpu-tests PRIVATE "-framework QuartzCore")
 else()
   target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/SecondSurface.cpp")
+endif()
+# The surfaces whose presented images the tests read back are the window of an image reader on Android and a `CAMetalLayer` that keeps its drawables on Apple platforms.
+if(APPLE)
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/apple/ReadableSurface.mm")
+  set_source_files_properties("${haylen_tests_dir}/gpu/support/apple/ReadableSurface.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+elseif(ANDROID)
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/android/ReadableSurface.cpp")
+  target_link_libraries(haylen-gpu-tests PRIVATE mediandk nativewindow)
+else()
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/ReadableSurface.cpp")
 endif()
 # The Metal device loads the programs of the renderer from the libraries that the build precompiled and compiles the other sources in the compiler service of Metal.
 if("metal" IN_LIST HAYLEN_GRAPHICS_APIS)

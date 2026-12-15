@@ -203,4 +203,8 @@ std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeDrawable(int pixelsWide,
     return std::make_unique<Drawable>(static_cast<HGLRC>(context), pixelsWide, pixelsHigh);
 }
 
+std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeWindowDrawable(void*) {
+    throw std::runtime_error("The tests read back no native window of Windows, so its context makes no drawable over one.");
+}
+
 } // namespace haylen::test

@@ -28,6 +28,9 @@ class OffscreenGlContext final : public gpu::GlContext {
     // Another drawable that the context draws into, a pixel buffer of the same configuration of EGL or another hidden window of the same pixel format on Windows, which a test hands to the device as a surface beyond the window. Throws `std::runtime_error` where the context has no other drawable, as on the web.
     [[nodiscard]] std::unique_ptr<gpu::GlContext> makeDrawable(int pixelsWide, int pixelsHigh);
 
+    // Another drawable over a native window of the system, such as the window of an image reader of Android, which only an Android context of EGL makes. Throws `std::runtime_error` where EGL makes no surface over it.
+    [[nodiscard]] std::unique_ptr<gpu::GlContext> makeWindowDrawable(void* window);
+
   private:
     class Native;
     class Drawable;

@@ -70,4 +70,8 @@ std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeDrawable(int, int) {
     throw std::runtime_error("A WebGL2 context draws only into its own canvas.");
 }
 
+std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeWindowDrawable(void*) {
+    throw std::runtime_error("A WebGL2 context draws only into its own canvas.");
+}
+
 } // namespace haylen::test

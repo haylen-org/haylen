@@ -27,6 +27,9 @@ class OffscreenSurface final {
     // Another drawable of the context of the APIs that draw through a `gpu::GlContext`. Throws `std::runtime_error` with the reason for the other APIs and where the context has no other drawable.
     [[nodiscard]] std::unique_ptr<gpu::GlContext> makeDrawable(int width, int height);
 
+    // Another drawable of the context over a native window of the system, such as the window of an image reader of Android. Throws `std::runtime_error` with the reason for the other APIs and where EGL makes no surface over it.
+    [[nodiscard]] std::unique_ptr<gpu::GlContext> makeWindowDrawable(void* window);
+
   private:
     std::unique_ptr<gpu::GlContext> context;
     std::optional<gpu::Surface> surface;

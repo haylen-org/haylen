@@ -9,11 +9,14 @@
 #include <stdexcept>
 #include <vector>
 
+#include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/LoggedErrors.hpp"
 #include "gpu/support/OffscreenSurface.hpp"
+#include "gpu/support/ReadableSurface.hpp"
 #include "gpu/support/SecondSurface.hpp"
 #include "gpu/vulkan/Device.hpp"
 #include "gpu/vulkan/Swapchain.hpp"
+#include "haylen/math/Color.hpp"
 #include "support/ContractRule.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -183,6 +186,44 @@ TEST_F(VulkanDeviceTest, DrawsNothingIntoTheSwapchainOfADeviceWithoutASurface) {
     device->endPass();
     device->commit();
     EXPECT_FALSE(device->isLost());
+}
+
+// An app without a window shows itself only on the surfaces of plugins, such as the image reader of a car display on Android, which may offer only a format that the window would not take, so the first surface sets the format that the swapchains draw with.
+TEST_F(VulkanDeviceTest, ClearsANativeSurfaceOfAPluginWithoutAWindow) {
+    test::OffscreenSurface offscreen(gpu::Device::Api::Vulkan);
+    std::unique_ptr<test::ReadableSurface> readable;
+    try {
+        readable = std::make_unique<test::ReadableSurface>(*device, offscreen, kSize, kSize);
+    } catch (const std::runtime_error& error) {
+        GTEST_SKIP() << error.what();
+    }
+
+    const int number = device->addSurface(readable->getSurface());
+    const math::Color green{0.0F, 1.0F, 0.0F, 1.0F};
+    device->beginPass({.clear = green, .label = "haylen-test-windowless", .surface = number});
+    device->endPass();
+    device->commit();
+
+    const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
+    std::optional<math::Color> middle = readable->readMiddle();
+    while ((!middle.has_value() || !test::GpuFixture::isNear(*middle, green)) && std::chrono::steady_clock::now() < deadline) {
+        middle = readable->readMiddle();
+    }
+
+    ASSERT_TRUE(middle.has_value()) << "The surface received no image of the device.";
+    EXPECT_TRUE(test::GpuFixture::isNear(*middle, green));
+    device->removeSurface(number);
+    device->commit();
+}
+
+// A swapchain takes the color format that the other swapchains of the device take where its surface offers it, so every surface draws through the same pipelines, and eight bits a channel otherwise.
+TEST(VulkanSwapchainTest, TakesTheColorFormatThatTheDeviceDrawsWith) {
+    const std::array<VkSurfaceFormatKHR, 2> both{{{VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}, {VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}}};
+    const std::array<VkSurfaceFormatKHR, 1> rgba{{{VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR}}};
+
+    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_UNDEFINED).format, VK_FORMAT_B8G8R8A8_UNORM);
+    EXPECT_EQ(Swapchain::chooseFormat(both, VK_FORMAT_R8G8B8A8_UNORM).format, VK_FORMAT_R8G8B8A8_UNORM);
+    EXPECT_EQ(Swapchain::chooseFormat(rgba, VK_FORMAT_B8G8R8A8_UNORM).format, VK_FORMAT_R8G8B8A8_UNORM);
 }
 
 // FIFO is the one mode that every surface offers, so a surface without the others presents the frames at the pace of the display, which the swapchain reports.

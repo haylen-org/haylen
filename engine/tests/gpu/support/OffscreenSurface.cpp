@@ -34,4 +34,13 @@ std::unique_ptr<gpu::GlContext> OffscreenSurface::makeDrawable([[maybe_unused]] 
     throw std::runtime_error("Only the APIs that draw through an OpenGL context draw into other drawables of it.");
 }
 
+std::unique_ptr<gpu::GlContext> OffscreenSurface::makeWindowDrawable([[maybe_unused]] void* window) {
+#if defined(HAYLEN_GPU_OPENGL) || defined(HAYLEN_GPU_OPENGLES) || defined(HAYLEN_GPU_WEBGL2)
+    if (context != nullptr) {
+        return static_cast<OffscreenGlContext&>(*context).makeWindowDrawable(window);
+    }
+#endif
+    throw std::runtime_error("Only the APIs that draw through an OpenGL context draw into other drawables of it.");
+}
+
 } // namespace haylen::test

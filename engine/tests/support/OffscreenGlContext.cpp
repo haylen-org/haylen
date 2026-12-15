@@ -11,7 +11,7 @@
 
 namespace haylen::test {
 
-// A pixel buffer of the configuration of the context, which the context draws into once it is current on it.
+// A pixel buffer or a native window of the configuration of the context, which the context draws into once it is current on it.
 class OffscreenGlContext::Drawable final : public gpu::GlContext {
   public:
     Drawable(EGLDisplay owner, EGLConfig bufferConfig, EGLContext shared, int pixelsWide, int pixelsHigh) : display(owner), context(shared) {
@@ -19,6 +19,13 @@ class OffscreenGlContext::Drawable final : public gpu::GlContext {
         surface = eglCreatePbufferSurface(display, bufferConfig, attributes.data());
         if (surface == EGL_NO_SURFACE) {
             throw std::runtime_error("EGL could not make another pixel buffer of the context.");
+        }
+    }
+
+    Drawable(EGLDisplay owner, EGLConfig windowConfig, EGLContext shared, EGLNativeWindowType window) : display(owner), context(shared) {
+        surface = eglCreateWindowSurface(display, windowConfig, window, nullptr);
+        if (surface == EGL_NO_SURFACE) {
+            throw std::runtime_error(std::format("EGL could not make a surface of the context over the native window, with the error 0x{:X}.", eglGetError()));
         }
     }
 
@@ -66,7 +73,13 @@ OffscreenGlContext::OffscreenGlContext(gpu::Device::Api api, int pixelsWide, int
         throw std::runtime_error(std::format("EGL does not run {} on this machine.", desktop ? "OpenGL" : "OpenGL ES"));
     }
 
-    const std::array<EGLint, 17> configAttributes{EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, desktop ? EGL_OPENGL_BIT : EGL_OPENGL_ES3_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_NONE};
+    // Android draws into native windows too, such as the window of an image reader that a test reads back.
+#if defined(__ANDROID__)
+    const EGLint surfaceTypes = EGL_PBUFFER_BIT | EGL_WINDOW_BIT;
+#else
+    const EGLint surfaceTypes = EGL_PBUFFER_BIT;
+#endif
+    const std::array<EGLint, 17> configAttributes{EGL_SURFACE_TYPE, surfaceTypes, EGL_RENDERABLE_TYPE, desktop ? EGL_OPENGL_BIT : EGL_OPENGL_ES3_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24, EGL_STENCIL_SIZE, 8, EGL_NONE};
     EGLConfig chosen = nullptr;
     EGLint configs = 0;
     if (eglChooseConfig(made, configAttributes.data(), &chosen, 1, &configs) == EGL_FALSE || configs == 0) {
@@ -135,6 +148,10 @@ gpu::Surface OffscreenGlContext::getSurface() {
 
 std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeDrawable(int pixelsWide, int pixelsHigh) {
     return std::make_unique<Drawable>(display, config, context, pixelsWide, pixelsHigh);
+}
+
+std::unique_ptr<gpu::GlContext> OffscreenGlContext::makeWindowDrawable(void* window) {
+    return std::make_unique<Drawable>(display, config, context, reinterpret_cast<EGLNativeWindowType>(window));
 }
 
 } // namespace haylen::test
