@@ -24,6 +24,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
+from haylen.engine.simulator_car_play import SimulatorCarPlay
 from haylen.engine.ui_test_results import UiTestResults
 from haylen.engine.ui_test_run import UiTestRun
 from haylen.engine.unified_log import UnifiedLog
@@ -222,7 +223,7 @@ class UiTests:
         if phone:
             self.set_keyboard_minimization(udid, False)
 
-        answer = functools.partial(self.answer_on_simulator, results, udid, info["CFBundleIdentifier"])
+        answer = functools.partial(self.answer_on_simulator, results, udid, simulator["name"], info["CFBundleIdentifier"])
         try:
             with UnifiedLog(self.context.terminal, info["CFBundleExecutable"], ["xcrun", "simctl", "spawn", udid]) as errors:
                 UiTestRun(self.context.terminal, answer=answer).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
@@ -234,11 +235,12 @@ class UiTests:
         if errors:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
-    def answer_on_simulator(self, results: UiTestResults, udid: str, identifier: str, line: str) -> None:
-        """Keeps the test that a line of the run ends as failed, and samples the app when a line reports a failure as it happens."""
+    def answer_on_simulator(self, results: UiTestResults, udid: str, name: str, identifier: str, line: str) -> None:
+        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, and connects the CarPlay display again when a test asks for it."""
         results.record(line)
         if UiTestResults.FAILURE.search(line):
             self.sample_app(udid, identifier, results.folder)
+        SimulatorCarPlay.answer(line, name)
 
     @staticmethod
     def answer_on_mac(results: UiTestResults, keyboard: MacKeyboard, line: str) -> None:
