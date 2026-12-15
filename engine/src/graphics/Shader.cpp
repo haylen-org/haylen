@@ -87,6 +87,10 @@ const std::vector<Shader::TextureSlot>& Shader::getTextures() const {
     return getChecked().textures;
 }
 
+const std::vector<std::string>& Shader::getStorageBuffers() const {
+    return getChecked().storageBuffers;
+}
+
 const Shader::Uniform* Shader::findUniform(std::string_view name) const {
     const std::vector<Uniform>& uniforms = getChecked().uniforms;
     const auto found = std::find_if(uniforms.begin(), uniforms.end(), [name](const Uniform& uniform) { return uniform.name == name; });

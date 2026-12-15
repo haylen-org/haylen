@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 #include "haylen/3d/graphics/Material3D.hpp"
@@ -9,7 +10,9 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/ShaderPackages.hpp"
 
 namespace haylen::graphics3d {
 
@@ -46,6 +49,22 @@ TEST_F(Material3DTest, RefusesSharesOutsideTheirRangeAndAColorThatIsNotFinite) {
     EXPECT_THROW(material.setOptions({.alphaCutoff = -0.5F}), std::invalid_argument);
     EXPECT_FLOAT_EQ(material.getOptions().alphaCutoff, 0.5F);
     EXPECT_EQ(material.getVersion(), 1U);
+}
+
+// A surface shader whose programs read a storage buffer of their own draws through no material, since no material binds one.
+TEST_F(Material3DTest, RefusesSurfaceShadersThatReadStorageBuffersOfTheirOwn) {
+    test::EngineFixture fixture;
+    graphics::ShaderPackage::Layout layout;
+    layout.storageBuffers = {{.name = "records", .stage = 0, .slot = 3, .stride = 16}};
+    layout.outputs = 1;
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::material("surface3d", layout)));
+
+    try {
+        static_cast<void>(Material3D::create({.shader = shader}));
+        FAIL() << "A material of 3D took a surface shader that reads a storage buffer of its own.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("The surface shader \"surface3d\" reads the storage buffer \"records\", which no material binds."), std::string::npos) << error.what();
+    }
 }
 
 // The transmission of a material is a share, its index of refraction 1 or more, its thickness 0 or more and its attenuation distance above 0, and only a lit surface whose alpha mode lets light through all of it transmits.

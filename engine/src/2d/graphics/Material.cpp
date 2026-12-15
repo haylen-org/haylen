@@ -38,6 +38,10 @@ Material::Material(graphics::Shader shader) {
         }
     }
 
+    if (!shader.getStorageBuffers().empty()) {
+        throw std::invalid_argument(std::format("The shader \"{}\" reads the storage buffer \"{}\", which no material binds. A material reads only the storage buffers of the shader library, while a renderer of a plugin draws a shader with storage buffers of its own and binds them through the graphics device.", shader.getName(), shader.getStorageBuffers().front()));
+    }
+
     resource = std::make_shared<MaterialResource>();
     resource->shader = std::move(shader);
 }

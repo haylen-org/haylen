@@ -89,6 +89,9 @@ class Shader final {
     [[nodiscard]] const std::vector<Block>& getBlocks() const;
     [[nodiscard]] const std::vector<Uniform>& getUniforms() const;
     [[nodiscard]] const std::vector<TextureSlot>& getTextures() const;
+
+    // The storage buffers that the programs read besides those of the shader library, by their names, which the renderer that draws the shader binds and no material does.
+    [[nodiscard]] const std::vector<std::string>& getStorageBuffers() const;
     [[nodiscard]] const Uniform* findUniform(std::string_view name) const;
     [[nodiscard]] const TextureSlot* findTexture(std::string_view name) const;
     [[nodiscard]] bool hasProgram(std::string_view name) const;

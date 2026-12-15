@@ -1523,6 +1523,7 @@ A `Shader` is a custom shader that `haylen app shaders` compiled from the Haylen
 | `name` | string | read | The name of the program in the source. |
 | `uniforms` | table | read | The uniforms of the own blocks of the shader that materials set, in order, each as `{name = 'time', type = 'float', count = 1}`. The type is a GLSL type, and the count is the number of elements of an array and 1 otherwise. |
 | `textures` | table | read | The names of the own textures of the shader that materials set. |
+| `storageBuffers` | table | read | The names of the own [storage buffers](../graphics/rhi.md#storage-buffers) that the programs of the shader read, which a renderer of a plugin binds through the graphics device. A material takes no shader that reads one and raises `The shader "<name>" reads the storage buffer "<buffer>", which no material binds.`, followed by how a renderer of a plugin draws it. |
 
 ```lua
 local assets = require('haylen.assets')

@@ -110,7 +110,7 @@ vec4 light_record(int index) {
 #endif
 ```
 
-A stage never asks for the length of a storage buffer, since Metal hands a stage no length, so the count of the records travels in a uniform block. The shader library of the engine and the renderers of plugins bind storage buffers, as the [render hardware interface](rhi.md#storage-buffers) describes, and a material reads only those of the shader library, whose names start with `haylen_`. A material that declares a storage buffer of its own fails to load with a sentence that names the buffer.
+A stage never asks for the length of a storage buffer, since Metal hands a stage no length, so the count of the records travels in a uniform block. The shader library of the engine and the renderers of plugins bind storage buffers, as the [render hardware interface](rhi.md#storage-buffers) describes, and a material reads only those of the shader library, whose names start with `haylen_`. A shader whose programs read a storage buffer of their own loads and names it in `Shader::getStorageBuffers`, the property `storageBuffers` in Lua, for the renderer that draws it, while a material of it fails with a sentence that names the buffer.
 
 ## Compiling
 

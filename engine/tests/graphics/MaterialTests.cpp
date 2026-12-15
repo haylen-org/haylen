@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "2d/graphics/MaterialResource.hpp"
+#include "graphics/ShaderPackage.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -276,6 +277,24 @@ TEST_F(MaterialTest, RefusesShadersThatReadTheSamplesOfMultisampledTextures) {
         FAIL() << "A material took a shader that reads the samples of a multisampled texture.";
     } catch (const std::invalid_argument& error) {
         EXPECT_NE(std::string(error.what()).find("declares the multisampled texture \"view_samples\", which no material binds. Declare it as a \"texture2D\" to sample a texture of the material."), std::string::npos) << error.what();
+    }
+}
+
+// A shader whose programs read a storage buffer of their own loads and names it for the renderer that draws it, while a material of it fails, since no material binds one.
+TEST_F(MaterialTest, RefusesShadersThatReadStorageBuffersOfTheirOwn) {
+    test::EngineFixture fixture;
+    graphics::ShaderPackage::Layout layout;
+    layout.blocks = {{.name = "haylen_vs_params", .stage = 0, .slot = 0, .size = 64, .members = {{.name = "view_projection", .type = "mat4", .count = 1, .offset = 0}}}};
+    layout.storageBuffers = {{.name = "records", .stage = 1, .slot = 0, .stride = 16}, {.name = "haylen_lights", .stage = 1, .slot = 1, .size = 16}};
+    layout.outputs = 1;
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::material("stored", layout)));
+    EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"records"});
+
+    try {
+        const Material material(shader);
+        FAIL() << "A material took a shader that reads a storage buffer of its own.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_NE(std::string(error.what()).find("The shader \"stored\" reads the storage buffer \"records\", which no material binds."), std::string::npos) << error.what();
     }
 }
 

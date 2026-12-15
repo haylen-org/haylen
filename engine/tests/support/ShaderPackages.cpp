@@ -54,6 +54,10 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_vie
         contents.interfaces[0].blockNames.emplace_back(block.slot, block.name);
     }
 
+    for (const graphics::ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
+        contents.interfaces[0].storageBuffers.push_back({.slot = buffer.slot, .set = 0, .binding = buffer.slot});
+    }
+
     for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
         graphics::ShaderPackage::Program made{.name = std::string(name), .program = std::string(name)};
         made.codes.push_back({.target = kGlsl430, .vertex = 0, .fragment = 0, .interface = 0});

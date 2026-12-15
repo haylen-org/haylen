@@ -344,6 +344,10 @@ void Material3D::checkShader(const graphics::Shader& shader) {
             throw std::invalid_argument(std::format("The surface shader \"{}\" declares the multisampled texture \"{}\", which no material binds. Declare it as a \"texture2D\" to sample a texture of the material.", shader.getName(), texture.name));
         }
     }
+
+    if (!shader.getStorageBuffers().empty()) {
+        throw std::invalid_argument(std::format("The surface shader \"{}\" reads the storage buffer \"{}\", which no material binds. A material reads only the storage buffers of the shader library, while a renderer of a plugin draws a shader with storage buffers of its own and binds them through the graphics device.", shader.getName(), shader.getStorageBuffers().front()));
+    }
 }
 
 // The metallic share, the roughness, the normal and the occlusion are values that a surface reads as they are, so a texture of colors would bend them by the curve of sRGB.

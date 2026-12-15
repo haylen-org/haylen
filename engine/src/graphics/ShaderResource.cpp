@@ -295,11 +295,11 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Layout& layout) {
     }
 }
 
-// Materials fill the blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own, while only the renderers of the engine and of plugins bind storage buffers.
+// Materials fill the blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own, while the storage buffers that the shader library does not own are for the renderer that draws the shader to bind.
 void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
     for (const StorageInfo& buffer : layout.storageBuffers) {
-        if (!isEngineBlock(buffer.name)) {
-            throw std::invalid_argument(std::format("The shader \"{}\" reads the storage buffer \"{}\", which a material does not bind. A material reads only the storage buffers of the shader library, whose names start with \"haylen_\", while the renderers of plugins bind their own through the graphics device.", name, buffer.name));
+        if (!isEngineBlock(buffer.name) && std::ranges::find(storageBuffers, buffer.name) == storageBuffers.end()) {
+            storageBuffers.push_back(buffer.name);
         }
     }
 

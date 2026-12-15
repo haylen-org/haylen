@@ -104,6 +104,7 @@ class GraphicsBinding final {
     static int shaderName(lua_State* L);
     static int shaderUniforms(lua_State* L);
     static int shaderTextures(lua_State* L);
+    static int shaderStorageBuffers(lua_State* L);
 
     static int newVectorImage(lua_State* L);
     static int vectorWidth(lua_State* L);
