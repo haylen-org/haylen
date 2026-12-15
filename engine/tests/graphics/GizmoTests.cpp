@@ -227,12 +227,6 @@ TEST_F(GizmoTest, SnapsScalesAndTheHeldKeyTurnsSnappingOff) {
     EXPECT_EQ(gizmo.getTransform().scale.y, 1.0F);
 
     gizmo.setTransform({});
-    gizmo.update(seen, {.pointer = grab, .down = true, .snap = true}, 0.0F);
-    gizmo.update(seen, {.pointer = reach, .down = true, .snap = true}, 0.0F);
-    gizmo.update(seen, {.pointer = reach, .down = false, .snap = true}, 0.0F);
-    EXPECT_NEAR(gizmo.getTransform().scale.x, 1.0F + 0.7F / 0.85F, 1.0e-3F);
-
-    gizmo.setTransform({});
     const math::Vec2 center = at(seen, {});
     EXPECT_EQ(slide(gizmo, seen, center, center + math::Vec2{30.0F, -30.0F}), "scaleUniform");
     const math::Vec3 scale = gizmo.getTransform().scale;
@@ -244,6 +238,12 @@ TEST_F(GizmoTest, SnapsScalesAndTheHeldKeyTurnsSnappingOff) {
     EXPECT_EQ(slide(gizmo, seen, center, center + math::Vec2{-60.0F, 60.0F}), "scaleUniform");
     EXPECT_GT(gizmo.getTransform().scale.x, 0.0F);
     EXPECT_LT(gizmo.getTransform().scale.x, 0.01F);
+
+    gizmo.setTransform({});
+    gizmo.update(seen, {.pointer = grab, .down = true, .snap = true}, 0.0F);
+    gizmo.update(seen, {.pointer = reach, .down = true, .snap = true}, 0.0F);
+    gizmo.update(seen, {.pointer = reach, .down = false, .snap = true}, 0.0F);
+    EXPECT_NEAR(gizmo.getTransform().scale.x, 1.0F + 0.7F / 0.85F, 1.0e-3F);
 }
 
 // In local space the axes turn with the target, so the arrow of `x` of a target turned a quarter around `y` moves it along `-z` of the world.
