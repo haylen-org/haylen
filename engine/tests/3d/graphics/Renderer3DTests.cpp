@@ -273,6 +273,21 @@ class Renderer3DTest : public ::testing::Test {
         return directories;
     }
 
+    // The places of the records of a run in the buffer of the world, which the last frame wrote into the stream of a view as indices of 4 bytes.
+    [[nodiscard]] std::vector<std::uint32_t> getRunPlaces(std::size_t count) {
+        std::vector<std::uint32_t> places;
+        for (const gpu::NullDevice::WrittenBuffer& write : getGpu().getLastBufferWrites()) {
+            if (write.offset != 0 || write.bytes.size() != count * sizeof(std::uint32_t)) {
+                continue;
+            }
+
+            places.resize(count);
+            std::memcpy(places.data(), write.bytes.data(), write.bytes.size());
+        }
+
+        return places;
+    }
+
     // The texels of the deformation image of the world that the last frame wrote from its first row, four floats each.
     [[nodiscard]] std::vector<std::array<float, 4>> getDeformTexels() {
         std::vector<std::array<float, 4>> texels;
@@ -760,8 +775,9 @@ TEST_F(Renderer3DTest, DrawsTheDepthOfOpaqueSurfacesFirstAndKeepsOverlaysOutOfTh
     EXPECT_EQ(frame.passes[2].draws, 4);
 }
 
-// The data of every instance and the lights of the view reach the GPU in the first frame, and later frames send only the instances that changed. The ten instances share their mesh and material, so each record also reaches the stream of the view that draws them in one draw.
+// The data of every instance and the lights of the view reach the GPU in the first frame, and later frames send only the instances that changed. The ten instances share their mesh and material, so the view draws them in one draw, whose stream on the modern tier holds the index of each record in the storage buffer of the world, 4 bytes each, and takes nothing more while the draws keep their instances.
 TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
+    ASSERT_EQ(getRenderer().getTier(), Tier3D::Modern);
     const Material3D material = Material3D::create();
     std::vector<MeshInstance3D> instances;
     for (int index = 0; index < 10; ++index) {
@@ -770,7 +786,7 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
 
     renderWorldEachFrame();
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 20 * Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 10 * Renderer3D::kInstanceRecordSize + 10 * sizeof(std::uint32_t) + Renderer3D::kLightsBlockSize);
 
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
@@ -778,12 +794,12 @@ TEST_F(Renderer3DTest, SendsOnlyTheInstancesThatChanged) {
     world->setTransform(instances[2], placedAt({0.0F, 1.0F, 0.0F}));
     world->setTint(instances[5], math::Color::black());
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 4 * Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
     EXPECT_TRUE(world->getChanged().empty());
 
     // The instance that moved takes its own matrix as that of the frame before in the next frame, so it shows no motion while it holds still.
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize);
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
 }
@@ -807,10 +823,10 @@ TEST_F(Renderer3DTest, SendsNothingForTheTransformsThatTheInstancesHold) {
     transforms[4] = placedAt({0.0F, 1.0F, 0.0F});
     world->setTransforms(instances, transforms);
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize);
 }
 
-// Instances that change apart from each other reach the GPU in a bounded number of writes, which take the records between them along, since every write costs the GPU a copy of its own.
+// Instances that change apart from each other reach the GPU in a bounded number of writes, which take the records between them along, since every write costs the GPU a copy of its own, so the records from the first to the last that changed reach it.
 TEST_F(Renderer3DTest, SendsScatteredChangesInFewWrites) {
     const Material3D material = Material3D::create();
     std::vector<MeshInstance3D> instances;
@@ -826,7 +842,7 @@ TEST_F(Renderer3DTest, SendsScatteredChangesInFewWrites) {
 
     fixture.frames(1);
     EXPECT_LE(getGpu().getLastFrame().bufferWrites, 40);
-    EXPECT_GE(getRenderer().getStats().uploadedBytes, 1000 * Renderer3D::kInstanceRecordSize);
+    EXPECT_GE(getRenderer().getStats().uploadedBytes, 999 * Renderer3D::kInstanceRecordSize);
 }
 
 // The record of an instance holds its world matrix of the frame before, which a move leaves behind for one frame, and an instance new to a place, such as the last one that a removal moves into it, starts without motion.
@@ -875,7 +891,8 @@ TEST_F(Renderer3DTest, KeepsTheMatrixOfTheFrameBeforeOfEachInstance) {
 TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Directional}));
-    for (int index = 0; index < 140; ++index) {
+    const int points = static_cast<int>(Renderer3D::kMaxViewLights) + 12;
+    for (int index = 0; index < points; ++index) {
         const float angle = static_cast<float>(index) * 0.1F;
         static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .intensity = static_cast<float>(index + 1), .position = {std::cos(angle) * 1.5F, std::sin(angle) * 1.5F, 0.0F}, .range = 2.0F}));
     }
@@ -887,12 +904,12 @@ TEST_F(Renderer3DTest, TakesTheLightsThatReachTheViewUpToItsLimit) {
 
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.lights, Renderer3D::kMaxViewLights);
-    EXPECT_EQ(stats.lightsCut, 141U - Renderer3D::kMaxViewLights);
+    EXPECT_EQ(stats.lightsCut, 13U);
 
     debug::Counters counters;
     fixture.engine().getFrameComposer().reportStats(counters);
     EXPECT_EQ(counters.get("lights3D"), Renderer3D::kMaxViewLights);
-    EXPECT_EQ(counters.get("lightsCut3D"), 141U - Renderer3D::kMaxViewLights);
+    EXPECT_EQ(counters.get("lightsCut3D"), 13U);
 }
 
 // Lit and unlit surfaces draw with programs of their own, and a lit mesh with normals with another one than a lit mesh without them.
@@ -1424,6 +1441,50 @@ TEST_F(Renderer3DTest, DrawsTheLightOfAViewIntoTheColorFormatOfItsCamera) {
     fixture.frames(1);
     ASSERT_EQ(errors.size(), 1U);
     EXPECT_EQ(errors[0], "A camera draws its light into \"rgba16Float\", \"rg11B10Float\" or \"rgba8Srgb\", not into \"r8\".");
+}
+
+// On the portable tier the stream of a draw of many instances holds their records, which the vertex stage reads as attributes, so a record that changes reaches both the buffer of the world and the stream, while the lights of the view reach a data image of their own.
+TEST(Renderer3DDeviceTest, SendsTheRecordsOfTheRunsOnThePortableTier) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.maxVertexStorageBuffers = 0;
+        capabilities.maxFragmentStorageBuffers = 0;
+        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    Renderer3D& renderer = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+    ASSERT_EQ(renderer.getTier(), Tier3D::Portable);
+
+    MeshData3D data;
+    data.positions = {{-0.1F, -0.1F, 0.0F}, {0.1F, -0.1F, 0.0F}, {0.0F, 0.1F, 0.0F}};
+    data.normals.assign(3, math::Vec3{0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    const Mesh3D mesh = Mesh3D::create(fixture.engine().getGraphics(), data);
+    const Material3D material = Material3D::create();
+    const auto world = std::make_shared<RenderWorld3D>();
+    std::vector<MeshInstance3D> instances;
+    for (int index = 0; index < 10; ++index) {
+        const math::Vec3 place{static_cast<float>(index) * 0.2F - 1.0F, 0.0F, 0.0F};
+        instances.push_back(world->add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose(place, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 1.0F}, .range = 4.0F}));
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(renderer.getStats().uploadedBytes, 20 * Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize + Renderer3D::kLightRecordSize);
+
+    world->setTint(instances[5], math::Color::black());
+    fixture.frames(1);
+    EXPECT_EQ(renderer.getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
 }
 
 // A device whose buffers serve no storage, as WebGL2 and OpenGL ES 3.0 do, puts the renderer on the portable tier, where the ambient occlusion measures by the points of the hemisphere without a denoiser and the global illumination of the screen falls back to the light of the sky, which the log says once.
@@ -2397,10 +2458,10 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
 
-    // The record of the toy reaches the stream of the world and the stream of the view for its draw, while the tile of the spot light keeps its shadow, since a color without a change of alpha casts the same, so the view draws in the first pass of the frame.
+    // The record of the toy reaches the storage buffer of the world, which the draw of the view reads it from, while the tile of the spot light keeps its shadow, since a color without a change of alpha casts the same, so the view draws in the first pass of the frame.
     world->setTint(toys[0], math::Color::black());
     fixture.frames(1);
-    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 6);
 }
@@ -2500,7 +2561,7 @@ TEST_F(Renderer3DTest, AFrameWithAnchorsThatHoldStillAllocatesNothing) {
     EXPECT_EQ(drawn, empty);
 }
 
-// A skinned and morphed mesh draws through programs of its own, whose vertex stage reads the directory that the record of its instance names in the deformation image of the world, which holds where its palette and its weights lie in this frame and in the frame before. Two figures of one mesh draw as one run whose records name a directory each, so each shows its own pose, and a new palette changes the image alone, never the records.
+// A skinned and morphed mesh draws through programs of its own, whose vertex stage reads the directory that the record of its instance names in the deformation image of the world, which holds where its palette and its weights lie in this frame and in the frame before. Two figures of one mesh draw as one run, whose stream names their records in the storage buffer of the world, which name a directory each, so each shows its own pose, and a new palette changes the image alone, never the records.
 TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEachInstance) {
     const Mesh3D deformed = makeDeformed();
     const Material3D material = Material3D::create();
@@ -2513,8 +2574,13 @@ TEST_F(Renderer3DTest, DrawsSkinnedAndMorphedMeshesWithThePaletteAndWeightsOfEac
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
 
     // Each figure takes a directory texel and two blocks of seven texels, the three rows of each of its two joints and one texel of weights.
-    EXPECT_EQ(getDirectories(3), (std::vector<float>{0.0F, 0.0F, 15.0F}));
-    std::vector<float> run = getDirectories(2);
+    const std::vector<float> directories = getDirectories(3);
+    EXPECT_EQ(directories, (std::vector<float>{0.0F, 0.0F, 15.0F}));
+    std::vector<float> run;
+    for (const std::uint32_t place : getRunPlaces(2)) {
+        run.push_back(directories.at(place));
+    }
+
     std::ranges::sort(run);
     EXPECT_EQ(run, (std::vector<float>{0.0F, 15.0F}));
     std::vector<std::array<float, 4>> texels = getDeformTexels();

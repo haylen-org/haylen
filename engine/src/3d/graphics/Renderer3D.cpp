@@ -12,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -185,7 +186,7 @@ struct Renderer3D::State {
         Stream shadowStream{};
     };
 
-    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion, and four values of each light, whose extras hold the channel of the occlusion image of its contact shadows in their fourth number. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
+    // The lights block of the mesh program, laid out under the std140 rules: the position of the camera with the exposure of the view, the count of the lights without a position, which come first, and of those with one, the row of the view matrix that gives the depth of a point along the camera, the settings of logarithmic depth, the numbers that give the distance of a fragment from its position with logarithmic depth, the settings of the clusters of the lights, and 1 in the first number of the row of the screen when the effects of the view write the ambient occlusion. The third number of the counts is 1 for a view of 8 bits, which keeps its light compressed, and the fourth is 1 for a view whose format holds no light below 0, whose surfaces bring their light into the gamut of sRGB before they write it.
     struct LightsBlock {
         std::array<float, 4> eye{};
         std::array<float, 4> counts{};
@@ -195,12 +196,18 @@ struct Renderer3D::State {
         std::array<float, 4> clusterTiles{};
         std::array<float, 4> clusterSlices{};
         std::array<float, 4> screen{};
-        std::array<std::array<float, 4>, kMaxViewLights> positions{};
-        std::array<std::array<float, 4>, kMaxViewLights> directions{};
-        std::array<std::array<float, 4>, kMaxViewLights> colors{};
-        std::array<std::array<float, 4>, kMaxViewLights> extras{};
 
         [[nodiscard]] bool operator==(const LightsBlock&) const noexcept = default;
+    };
+
+    // The four vectors of a light that the mesh program reads, whose extra holds the first tile of its shadows plus 1 in its third number and the channel of the occlusion image of its contact shadows in its fourth.
+    struct LightRecord {
+        std::array<float, 4> position{};
+        std::array<float, 4> direction{};
+        std::array<float, 4> color{};
+        std::array<float, 4> extra{};
+
+        [[nodiscard]] bool operator==(const LightRecord&) const noexcept = default;
     };
 
     // The lines of the area that the image of a view covers: all of them, or the columns or the rows of one parity, counted from the left or the top of the display, as an eye of a stereo view takes them.
@@ -404,9 +411,18 @@ struct Renderer3D::State {
         LightClusters3D clusters;
         graphics::Buffer lightsBuffer;
         std::optional<LightsBlock> writtenLights;
-        graphics::GpuObject<gpu::Device::Image> clusterTable;
-        graphics::GpuObject<gpu::Device::Image> clusterList;
-        int clusterListRows = 0;
+
+        // The records of the lights the view took in whole rows of the data image, and those that its storage buffer or its data image holds.
+        std::vector<LightRecord> lightRecords;
+        std::vector<LightRecord> writtenRecords;
+        bool recordsChanged = false;
+
+        // The records and the words of the clusters, in storage buffers on the modern tier and in data images on the portable tier, which grow to twice their rows while the lists outgrow them.
+        graphics::Buffer lightRecordsBuffer;
+        graphics::Buffer clusterBuffer;
+        graphics::GpuObject<gpu::Device::Image> lightRecordsImage;
+        graphics::GpuObject<gpu::Device::Image> clusterImage;
+        int clusterRows = 0;
         ShadowPlanner3D::Plan shadows;
         graphics::Buffer shadowsBuffer;
         std::optional<ShadowPlanner3D::Block> writtenShadows;
@@ -615,6 +631,7 @@ struct Renderer3D::State {
 
     static_assert(sizeof(InstanceRecord) == kInstanceRecordSize);
     static_assert(sizeof(LightsBlock) == kLightsBlockSize);
+    static_assert(sizeof(LightRecord) == kLightRecordSize);
 
     // The share of its screen size that a level of detail keeps around it before the level of an instance changes.
     static constexpr float kLodHysteresis = 0.1F;
@@ -629,8 +646,20 @@ struct Renderer3D::State {
     static constexpr std::size_t kCopySamplerSlot = 11;
     static constexpr std::size_t kCopySlot = 13;
     static constexpr std::size_t kShadowSlot = 5;
-    static constexpr std::size_t kClusterTableSlot = 6;
-    static constexpr std::size_t kClusterListSlot = 7;
+    static constexpr std::size_t kLightRecordsSlot = 6;
+    static constexpr std::size_t kClusterWordsSlot = 7;
+    static constexpr std::size_t kLightSamplerSlot = 6;
+
+    // The storage slots of the records of the lights and of the words of their clusters on the modern tier, and the records of a row of the data image of the lights on the portable tier, four texels each.
+    static constexpr std::size_t kLightRecordsStorage = 0;
+    static constexpr std::size_t kClusterWordsStorage = 1;
+    static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
+
+    // The rows of the words of the clusters of a view whose lights each reach every cluster, which the storage buffer or the data image of the clusters never outgrows.
+    static constexpr std::size_t kMaxClusterWords = static_cast<std::size_t>(LightClusters3D::kTableWords) + (static_cast<std::size_t>(LightClusters3D::kCellCount) * kMaxViewLights + 1) / 2;
+    static constexpr int kMaxClusterRows = static_cast<int>((kMaxClusterWords + LightClusters3D::kWidth - 1) / LightClusters3D::kWidth);
+    static_assert(kMaxClusterRows <= 2048);
+
     static constexpr std::size_t kOcclusionSlot = 8;
     static constexpr std::size_t kLtcSlot = 9;
     static constexpr std::size_t kReflectionsSlot = 11;
@@ -760,6 +789,11 @@ struct Renderer3D::State {
     static constexpr std::array<std::string_view, 7> kInstanceInputs{"haylen_instance_row0", "haylen_instance_row1", "haylen_instance_row2", "haylen_instance_tint", "haylen_previous_row0", "haylen_previous_row1", "haylen_previous_row2"};
     static constexpr std::string_view kDeformInput = "haylen_instance_deform";
 
+    // On the modern tier the records of the instances lie in a storage buffer, and the vertex stream of the instances holds the index of the record of each, in 32 bits.
+    static constexpr std::string_view kInstanceIndexInput = "haylen_instance_index";
+    static constexpr std::size_t kInstanceRecordsStorage = 2;
+    static constexpr std::size_t kInstanceIndexSize = sizeof(std::uint32_t);
+
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
     static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 17> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}}};
     static constexpr std::size_t kViewDepthSlot = 14;
@@ -806,6 +840,7 @@ struct Renderer3D::State {
 
     // Binds the vertex and index buffers of the mesh, the records that the draw draws, those of its run of instances in the stream of the view, of its instance in the stream of its world or of the copies of its batch, and the deformation images of a skinned or morphed mesh, and returns how many copies the draw draws.
     [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
+    [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
     // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass) const;
@@ -900,12 +935,14 @@ struct Renderer3D::State {
     static void joinRuns(std::vector<Draw>& draws, Stream& stream, const RenderWorld3D::Instances& instances, bool casters);
     [[nodiscard]] static bool sharesDraw(const Draw& draw, const Draw& run, const RenderWorld3D::Instances& instances) noexcept;
     void writeStream(Stream& stream, const WorldBuffer& buffer);
+    void writeStreamIndices(Stream& stream);
     void chooseLights(View& view) const;
     void writeLights(View& view, std::size_t taken) const;
     void planShadows(View& view, std::size_t taken) const;
     void placeDepth(View& view) const;
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
     void prepareClusters(View& view);
+    void writeLightRecords(View& view);
     void cacheShadows();
     void prepareShadows();
     void prepareMoments();
@@ -914,6 +951,8 @@ struct Renderer3D::State {
     void writeDirectories(WorldBuffer& buffer, const RenderWorld3D& world);
     void writeRecords(const graphics::Buffer& buffer, std::span<const InstanceRecord> records);
     [[nodiscard]] bool writeBatch(WorldBuffer& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place);
+    [[nodiscard]] graphics::Buffer::Options getRecordOptions(std::string_view label) const noexcept;
+    void reserveIndices(std::size_t count);
     void drawShadows(View& view);
     void drawLocalShadows();
     void drawCasters(const ShadowPlanner3D::Tile& tile, std::span<const Draw> casters, const View& view, const Stream& stream, bool moments);
@@ -955,7 +994,7 @@ struct Renderer3D::State {
     void assignContactShadows(View& view, std::size_t taken) const;
     [[nodiscard]] ViewEffect3D::Reconstruction makeReconstruction(const View& view) const noexcept;
     void drawView(const View& view);
-    [[nodiscard]] static VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh);
+    [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint32_t bits, const Mesh3D& mesh, const View& view);
     [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass);
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format);
@@ -985,6 +1024,10 @@ struct Renderer3D::State {
     gpu::Device::PixelFormat colorFormat = gpu::Device::PixelFormat::Rgba8Srgb;
     gpu::Device::PixelFormat depthFormat = gpu::Device::PixelFormat::Depth32Float;
     Tier3D tier = Tier3D::Portable;
+
+    // The indices from 0 up that the draws of single instances and of batches read on the modern tier.
+    graphics::Buffer instanceIndices;
+    std::size_t indexCapacity = 0;
     int defaultSamples = 1;
 
     // The planner and the cache of the shadow atlas, whose tiles of spot and point lights draw once in a frame, before the first view, with the draws of the casters of each entry of the cache that draws in the frame and the view whose stream holds their runs, the atlas of the moments of the variance filters at half its size, with the images of each side of a tile that their blur passes through, and whether the log told that the device draws no moments.
@@ -1267,6 +1310,10 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     }
 
     const std::size_t records = vertexBuffers.size();
+    if (tier == Tier3D::Modern) {
+        return bindInstanceIndices(bindings, records, buffer, stream, draw, instances);
+    }
+
     if (draw.copies > 1) {
         bindings.vertexBuffers[records] = stream.buffer.getGpuBuffer();
         bindings.vertexOffsets[records] = static_cast<int>(draw.first * kInstanceRecordSize);
@@ -1282,6 +1329,28 @@ int Renderer3D::State::bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& m
     const BatchBuffer& batch = buffer.batches[draw.place];
     bindings.vertexBuffers[records] = batch.buffer.getGpuBuffer();
     bindings.vertexOffsets[records] = 0;
+    return static_cast<int>(batch.transforms.size());
+}
+
+// On the modern tier a draw reads the records of its world, or of its batch, from their storage buffer, by the indices of the stream of its runs, or by the indices from 0 up at the place of a single instance or at the start of a batch.
+int Renderer3D::State::bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const {
+    if (draw.copies > 1) {
+        bindings.storageBuffers[kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
+        bindings.vertexBuffers[slot] = stream.buffer.getGpuBuffer();
+        bindings.vertexOffsets[slot] = static_cast<int>(draw.first * kInstanceIndexSize);
+        return static_cast<int>(draw.copies);
+    }
+
+    bindings.vertexBuffers[slot] = instanceIndices.getGpuBuffer();
+    if (!instances.batches[draw.place].batched) {
+        bindings.storageBuffers[kInstanceRecordsStorage] = buffer.buffer.getGpuBuffer();
+        bindings.vertexOffsets[slot] = static_cast<int>(draw.place * kInstanceIndexSize);
+        return 1;
+    }
+
+    const BatchBuffer& batch = buffer.batches[draw.place];
+    bindings.storageBuffers[kInstanceRecordsStorage] = batch.buffer.getGpuBuffer();
+    bindings.vertexOffsets[slot] = 0;
     return static_cast<int>(batch.transforms.size());
 }
 
@@ -2355,7 +2424,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     const std::size_t taken = leader.lightCandidates.size() - leader.lightsCut;
     writeLights(view, taken);
     for (std::size_t index = 0; index < taken; ++index) {
-        view.lights.extras[index][2] = leader.lights.extras[index][2];
+        view.lightRecords[index].extra[2] = leader.lightRecords[index].extra[2];
     }
 
     assignContactShadows(view, taken);
@@ -2526,13 +2595,16 @@ void Renderer3D::State::writeLights(View& view, std::size_t taken) const {
     LightsBlock& block = view.lights;
     block.eye = {eye.x, eye.y, eye.z, view.exposure};
     block.counts = {static_cast<float>(globals), static_cast<float>(taken - globals), view.compresses ? 1.0F : 0.0F, view.unsignedLight ? 1.0F : 0.0F};
+
+    view.lightRecords.assign(taken, {});
     for (std::size_t index = 0; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
         const math::Color color = light.color.getLinear();
-        block.positions[index] = {light.position.x, light.position.y, light.position.z, light.range};
-        block.directions[index] = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
-        block.colors[index] = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, 0.0F};
-        block.extras[index] = getLightExtra(light);
+        LightRecord& record = view.lightRecords[index];
+        record.position = {light.position.x, light.position.y, light.position.z, light.range};
+        record.direction = {light.direction.x, light.direction.y, light.direction.z, static_cast<float>(light.type)};
+        record.color = {color.r * light.intensity, color.g * light.intensity, color.b * light.intensity, 0.0F};
+        record.extra = getLightExtra(light);
     }
 
     const bool occludes = (static_cast<std::uint8_t>(view.outputs.occlusion) & static_cast<std::uint8_t>(gpu::Device::ColorMask::Red)) != 0;
@@ -2563,7 +2635,7 @@ void Renderer3D::State::assignContactShadows(View& view, std::size_t taken) cons
         }
 
         const int channel = static_cast<int>(view.contactCount) + 1;
-        view.lights.extras[index][3] = static_cast<float>(channel);
+        view.lightRecords[index].extra[3] = static_cast<float>(channel);
         view.contactLights[view.contactCount] = {
             .direction = turnIntoView(view.viewMatrix, light.direction, 0.0F),
             .position = turnIntoView(view.viewMatrix, light.position, 1.0F),
@@ -2625,7 +2697,7 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     view.clusterLights.clear();
     for (std::size_t index = globals; index < taken; ++index) {
         const RenderWorld3D::LightOptions& light = lights[view.lightCandidates[index].place];
-        view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint8_t>(index)});
+        view.clusterLights.push_back({.position = light.position, .range = light.range, .index = static_cast<std::uint16_t>(index)});
     }
 
     view.clusters.build({.view = view.viewMatrix, .projection = view.projection, .nearPlane = view.camera.nearPlane, .width = view.width, .height = view.height}, view.clusterLights);
@@ -2638,23 +2710,40 @@ void Renderer3D::State::buildClusters(View& view, std::size_t globals, std::size
     block.clusterSlices = view.clusters.getSlices();
 }
 
-// The images of the clusters of a view keep their size while the lists fit them, the list growing to twice its rows when they do not, and a frame whose clusters changed writes both with the dynamic images, while the lights block and the shadows block lie in uniform buffers of the view that the upload writes when they changed.
+// The records of the lights of a view lie in a storage buffer or a data image as large as `kMaxViewLights`, and the words of its clusters in one that keeps its rows while the lists fit them and grows to twice its rows when they do not, up to the rows of a view whose lights each reach every cluster. A frame whose records or clusters changed writes them, before the images of the frame upload, while the lights block and the shadows block go with the upload when they changed.
 void Renderer3D::State::prepareClusters(View& view) {
     gpu::Device& gpu = device.getGpu();
+    const bool storage = tier == Tier3D::Modern;
+    const int lightRows = static_cast<int>(kMaxViewLights / kLightRecordsPerRow);
     bool made = false;
-    if (!view.clusterTable.isValid()) {
-        view.clusterTable = device.own(gpu.makeImage({.width = LightClusters3D::kTableWidth, .height = LightClusters3D::kTableHeight, .format = gpu::Device::PixelFormat::Rgba8, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-clusters3d-table"}));
+    if (!view.lightsBuffer.isValid()) {
         view.lightsBuffer = device.createBuffer(sizeof(LightsBlock), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d"});
         view.writtenLights.reset();
+        view.writtenRecords.clear();
         view.shadowsBuffer = device.createBuffer(sizeof(ShadowPlanner3D::Block), {.usage = {.uniform = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-shadows3d"});
         view.writtenShadows.reset();
-        made = true;
+        if (storage) {
+            view.lightRecordsBuffer = device.createBuffer(kMaxViewLights * sizeof(LightRecord), {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-lights3d-records"});
+        } else {
+            view.lightRecordsImage = device.own(gpu.makeImage({.width = LightClusters3D::kWidth, .height = lightRows, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-lights3d-records"}));
+        }
     }
 
-    const int rows = view.clusters.getListRows();
-    if (rows > view.clusterListRows) {
-        view.clusterListRows = std::max(rows, view.clusterListRows * 2);
-        view.clusterList = device.own(gpu.makeImage({.width = LightClusters3D::kListWidth, .height = view.clusterListRows, .format = gpu::Device::PixelFormat::R8, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-clusters3d-list"}));
+    view.recordsChanged = view.writtenRecords != view.lightRecords;
+    if (view.recordsChanged) {
+        writeLightRecords(view);
+    }
+
+    const int rows = view.clusters.getRows();
+    if (rows > view.clusterRows) {
+        view.clusterRows = std::min(std::max(rows, view.clusterRows * 2), kMaxClusterRows);
+        const std::size_t bytes = static_cast<std::size_t>(view.clusterRows) * LightClusters3D::kWidth * 4;
+        if (storage) {
+            view.clusterBuffer = device.createBuffer(bytes, {.usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-clusters3d"});
+        } else {
+            view.clusterImage = device.own(gpu.makeImage({.width = LightClusters3D::kWidth, .height = view.clusterRows, .format = gpu::Device::PixelFormat::Rgba8, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-clusters3d"}));
+        }
+
         made = true;
     }
 
@@ -2662,8 +2751,37 @@ void Renderer3D::State::prepareClusters(View& view) {
         return;
     }
 
-    composer.addImageWrite({.image = view.clusterTable.get(), .region = {0, 0, LightClusters3D::kTableWidth, LightClusters3D::kTableHeight}, .pixels = view.clusters.getTable()});
-    composer.addImageWrite({.image = view.clusterList.get(), .region = {0, 0, LightClusters3D::kListWidth, rows}, .pixels = view.clusters.getList()});
+    if (storage) {
+        device.writeBuffer(view.clusterBuffer, 0, view.clusters.getWords());
+    } else {
+        composer.addImageWrite({.image = view.clusterImage.get(), .region = {0, 0, LightClusters3D::kWidth, rows}, .pixels = view.clusters.getWords()});
+    }
+}
+
+// The records of the lights of a view reach the start of its storage buffer, or of its data image as its whole rows and the start of the row after them.
+void Renderer3D::State::writeLightRecords(View& view) {
+    view.writtenRecords = view.lightRecords;
+    const std::span<const std::byte> bytes = std::as_bytes(std::span(view.writtenRecords));
+    stats.uploadedBytes += bytes.size();
+    if (bytes.empty()) {
+        return;
+    }
+
+    if (tier == Tier3D::Modern) {
+        device.writeBuffer(view.lightRecordsBuffer, 0, bytes);
+        return;
+    }
+
+    const std::size_t rowBytes = kLightRecordsPerRow * sizeof(LightRecord);
+    const std::size_t rows = view.writtenRecords.size() / kLightRecordsPerRow;
+    const std::size_t rest = view.writtenRecords.size() % kLightRecordsPerRow;
+    if (rows > 0) {
+        composer.addImageWrite({.image = view.lightRecordsImage.get(), .region = {0, 0, LightClusters3D::kWidth, static_cast<int>(rows)}, .pixels = bytes.first(rows * rowBytes)});
+    }
+
+    if (rest > 0) {
+        composer.addImageWrite({.image = view.lightRecordsImage.get(), .region = {0, static_cast<int>(rows), static_cast<int>(rest * 4), 1}, .pixels = bytes.subspan(rows * rowBytes)});
+    }
 }
 
 // The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
@@ -2684,7 +2802,7 @@ void Renderer3D::State::planShadows(View& view, std::size_t taken) const {
             continue;
         }
 
-        float& first = view.lights.extras[index][2];
+        float& first = view.lightRecords[index].extra[2];
         const auto place = static_cast<std::uint32_t>(view.lightCandidates[index].place);
         const auto height = static_cast<float>(view.tile.height);
         switch (light.type) {
@@ -2745,7 +2863,7 @@ void Renderer3D::State::cacheShadows() {
 
             for (std::size_t other = 0; other < viewCount; ++other) {
                 if (views[other].leader == index) {
-                    views[other].lights.extras[request.index][2] = 0.0F;
+                    views[other].lightRecords[request.index].extra[2] = 0.0F;
                 }
             }
         }
@@ -2865,7 +2983,8 @@ void Renderer3D::State::writeInstances(WorldBuffer& buffer, RenderWorld3D& world
     buffer.batches.resize(world.size());
     if (!buffer.buffer.isValid() || buffer.capacity < world.size()) {
         buffer.capacity = std::max({kInitialCapacity, world.size(), buffer.capacity * 2});
-        buffer.buffer = device.createBuffer(buffer.capacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-instances3d"});
+        buffer.buffer = device.createBuffer(buffer.capacity * kInstanceRecordSize, getRecordOptions("haylen-instances3d"));
+        reserveIndices(buffer.capacity);
         writeAllInstances(buffer, world);
         world.clearChanged();
         buffer.changed = true;
@@ -2983,9 +3102,32 @@ void Renderer3D::State::writeAllInstances(WorldBuffer& buffer, const RenderWorld
     }
 }
 
-// A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record.
+// The records of the instances lie in a storage buffer on the modern tier, which the draws read by the indices of their vertex streams, and in a vertex buffer that steps once for each instance on the portable tier.
+graphics::Buffer::Options Renderer3D::State::getRecordOptions(std::string_view label) const noexcept {
+    const bool storage = tier == Tier3D::Modern;
+    return {.usage = {.vertex = !storage, .storage = storage}, .update = gpu::Device::BufferUpdate::Dynamic, .label = label};
+}
+
+// The vertex buffer of the indices 0, 1, 2 and on, which a draw of one instance reads at the offset of its place and a draw of a batch from its start, holds as many as the largest world or batch of the modern tier.
+void Renderer3D::State::reserveIndices(std::size_t count) {
+    if (tier != Tier3D::Modern || indexCapacity >= count) {
+        return;
+    }
+
+    indexCapacity = std::max({kInitialCapacity, count, indexCapacity * 2});
+    std::vector<std::uint32_t> indices(indexCapacity);
+    std::iota(indices.begin(), indices.end(), 0U);
+    instanceIndices = device.createBuffer(std::as_bytes(std::span(indices)), {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Immutable, .label = "haylen-instance-indices3d"});
+}
+
+// A stream holds the records of the runs of its draws one after another, gathered from the copy of the records of its world. A stream with the places of the frame before takes again only the records that changed, and one with other places takes every record. On the modern tier it holds the places of the runs alone, the indices of their records in the storage buffer of the world, which it takes again only when the places change.
 void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
     if (stream.runPlaces.empty()) {
+        return;
+    }
+
+    if (tier == Tier3D::Modern) {
+        writeStreamIndices(stream);
         return;
     }
 
@@ -3014,6 +3156,23 @@ void Renderer3D::State::writeStream(Stream& stream, const WorldBuffer& buffer) {
     }
 
     writeRecords(stream.buffer, stream.records);
+    stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
+}
+
+void Renderer3D::State::writeStreamIndices(Stream& stream) {
+    if (stream.buffer.isValid() && stream.places == stream.runPlaces) {
+        return;
+    }
+
+    const std::size_t count = stream.runPlaces.size();
+    if (!stream.buffer.isValid() || stream.capacity < count) {
+        stream.capacity = std::max({kInitialCapacity, count, stream.capacity * 2});
+        stream.buffer = device.createBuffer(stream.capacity * kInstanceIndexSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-runs3d"});
+    }
+
+    const std::span<const std::byte> written = std::as_bytes(std::span(stream.runPlaces));
+    device.writeBuffer(stream.buffer, 0, written);
+    stats.uploadedBytes += written.size_bytes();
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
 }
 
@@ -3058,7 +3217,8 @@ bool Renderer3D::State::writeBatch(WorldBuffer& buffer, const RenderWorld3D::Ins
 
     if (!kept.buffer.isValid() || kept.capacity < count) {
         kept.capacity = std::max({std::size_t{16}, count, kept.capacity * 2});
-        kept.buffer = device.createBuffer(kept.capacity * kInstanceRecordSize, {.usage = {.vertex = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "haylen-batch3d"});
+        kept.buffer = device.createBuffer(kept.capacity * kInstanceRecordSize, getRecordOptions("haylen-batch3d"));
+        reserveIndices(kept.capacity);
     }
 
     const bool fresh = kept.transforms.empty();
@@ -4152,11 +4312,16 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     const int copies = bindMesh(bindings, mesh, buffers[view.buffer], getStream(view), draw, instances);
     bindings.uniformBuffers[kLightsBlock] = {.buffer = view.lightsBuffer.getGpuBuffer()};
     const gpu::Device::Sampler clusterSampler = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    if ((bits & kLitBit) != 0 && tier == Tier3D::Modern) {
+        bindings.storageBuffers[kLightRecordsStorage] = view.lightRecordsBuffer.getGpuBuffer();
+        bindings.storageBuffers[kClusterWordsStorage] = view.clusterBuffer.getGpuBuffer();
+    } else if ((bits & kLitBit) != 0) {
+        bindings.textures[kLightRecordsSlot] = view.lightRecordsImage.get();
+        bindings.textures[kClusterWordsSlot] = view.clusterImage.get();
+        bindings.samplers[kLightSamplerSlot] = clusterSampler;
+    }
+
     if ((bits & kLitBit) != 0) {
-        bindings.textures[kClusterTableSlot] = view.clusterTable.get();
-        bindings.textures[kClusterListSlot] = view.clusterList.get();
-        bindings.samplers[kClusterTableSlot] = clusterSampler;
-        bindings.samplers[kClusterListSlot] = clusterSampler;
         bindings.textures[kLtcSlot] = ltcTable.get();
         bindings.samplers[kLinearSamplerSlot] = ltcSampler;
     }
@@ -4225,7 +4390,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
 }
 
 // The vertex buffers of a mesh and the attributes of a program that read them, and after them the stream of the records of the instances, which steps once for each instance, as the pipeline of a draw of the mesh takes them.
-Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) {
+Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const {
     VertexInputs inputs;
     const std::span<const int> strides = mesh.getStrides();
     for (std::size_t buffer = 0; buffer < strides.size(); ++buffer) {
@@ -4244,8 +4409,17 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
     }
 
     const auto records = static_cast<int>(strides.size());
-    inputs.layouts[strides.size()] = {.stride = static_cast<int>(kInstanceRecordSize), .perInstance = true};
     inputs.bufferCount = strides.size() + 1;
+    if (tier == Tier3D::Modern) {
+        inputs.layouts[strides.size()] = {.stride = static_cast<int>(kInstanceIndexSize), .perInstance = true};
+        if (const std::optional<int> location = shader.findAttribute(device, program, kInstanceIndexInput)) {
+            inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = 0, .format = gpu::Device::VertexFormat::UInt};
+        }
+
+        return inputs;
+    }
+
+    inputs.layouts[strides.size()] = {.stride = static_cast<int>(kInstanceRecordSize), .perInstance = true};
     for (std::size_t row = 0; row < kInstanceInputs.size(); ++row) {
         if (const std::optional<int> location = shader.findAttribute(device, program, kInstanceInputs[row])) {
             inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = static_cast<int>(row * 16), .format = gpu::Device::VertexFormat::Float4};
@@ -5480,12 +5654,12 @@ void Renderer3D::upload(graphics::FrameComposer&) {
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
         view.block.eye[3] = static_cast<float>(buffer.time);
         view.block.right[3] = static_cast<float>(buffer.previousTime);
-        const bool lightsKept = view.writtenLights == view.lights;
+        const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged;
         const bool timeKept = !view.shaded || buffer.time == buffer.previousTime;
         const bool drawsKept = view.digest == view.previousDigest && !view.readsTargets;
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;
-        if (!lightsKept) {
+        if (view.writtenLights != view.lights) {
             current.device.writeBuffer(view.lightsBuffer, 0, std::as_bytes(std::span(&view.lights, 1)));
             view.writtenLights = view.lights;
             current.stats.uploadedBytes += sizeof(State::LightsBlock);

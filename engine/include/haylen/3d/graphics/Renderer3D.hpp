@@ -75,11 +75,14 @@ class Renderer3D final : public graphics::FrameSource {
     // The most occluders of its world that one view tests its instances against, those that cover the most of its sight.
     static constexpr std::size_t kMaxViewOccluders = 8;
 
-    // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in.
-    static constexpr std::size_t kMaxViewLights = 128;
+    // The most lights that light the surfaces of one view, of which a surface reads every light without a position and only the lights with one whose spheres reach the cluster of the view it lies in. The clusters list each light in 16 bits, and a view whose lights each reach every cluster still lists them in the 2048 rows of a data image that every device holds.
+    static constexpr std::size_t kMaxViewLights = 1024;
 
-    // The data of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters and the shares of the light of the screen in eight rows of four numbers, and four rows for each light.
-    static constexpr std::size_t kLightsBlockSize = (8 + 4 * kMaxViewLights) * 16;
+    // The header of the lights of one view that its programs read, which the GPU takes again only in a frame that changes it: the camera, the counts, the depth, the distance of a fragment of logarithmic depth, the settings of the clusters and the shares of the light of the screen in eight rows of four numbers.
+    static constexpr std::size_t kLightsBlockSize = 8 * 16;
+
+    // The record of each light that the view takes, four rows of four numbers, which the GPU takes again with the header.
+    static constexpr std::size_t kLightRecordSize = 4 * 16;
 
     Renderer3D(graphics::Device& device, core::JobSystem& jobs, graphics::FrameComposer& composer, const Shaders3D& shaders);
     ~Renderer3D() override;

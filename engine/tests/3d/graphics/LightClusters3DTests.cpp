@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <random>
+#include <span>
 #include <vector>
 
 #include "3d/graphics/LightClusters3D.hpp"
@@ -32,7 +34,7 @@ class LightClusters3DTest : public ::testing::Test {
         std::uniform_real_distribution<float> reach(0.2F, 4.0F);
         std::vector<LightClusters3D::Light> lights;
         for (int index = 0; index < count; ++index) {
-            lights.push_back({.position = {across(random), across(random) * 0.5F, along(random)}, .range = reach(random), .index = static_cast<std::uint8_t>(index)});
+            lights.push_back({.position = {across(random), across(random) * 0.5F, along(random)}, .range = reach(random), .index = static_cast<std::uint16_t>(index)});
         }
 
         return lights;
@@ -87,23 +89,42 @@ TEST_F(LightClusters3DTest, KeepsALightOutOfTheClustersItCannotReach) {
     EXPECT_EQ(clusters.getCell(x, y, 1000.0F), -1);
 }
 
-// The table holds the first light and the count of each cluster in the bytes of its texel, and the list grows by whole rows of its image.
-TEST_F(LightClusters3DTest, WritesTheTableAndTheListAsThePixelsOfTheirImages) {
+// The table holds the first light and the count of each cluster in two words, the list holds the lights in halves of words after it, and the words fill whole rows.
+TEST_F(LightClusters3DTest, WritesTheTableAndTheListAsWordsInWholeRows) {
     std::mt19937 random(11);
     const std::vector<LightClusters3D::Light> lights = scatter(random, 64);
     clusters.build(frame, lights);
 
-    EXPECT_EQ(clusters.getTable().size(), static_cast<std::size_t>(LightClusters3D::kTableWidth * LightClusters3D::kTableHeight * 4));
-    EXPECT_EQ(clusters.getList().size(), static_cast<std::size_t>(clusters.getListRows() * LightClusters3D::kListWidth));
+    const std::span<const std::byte> bytes = clusters.getWords();
+    ASSERT_EQ(bytes.size(), static_cast<std::size_t>(clusters.getRows()) * LightClusters3D::kWidth * 4);
+    std::vector<std::uint32_t> words(bytes.size() / 4);
+    std::memcpy(words.data(), bytes.data(), bytes.size());
     for (int cell = 0; cell < LightClusters3D::kCellCount; ++cell) {
-        const auto texel = clusters.getTable().subspan(static_cast<std::size_t>(cell) * 4, 4);
-        const auto first = static_cast<std::uint32_t>(texel[0]) | (static_cast<std::uint32_t>(texel[1]) << 8U) | (static_cast<std::uint32_t>(texel[2]) << 16U);
-        const auto count = static_cast<std::size_t>(texel[3]);
+        const std::uint32_t first = words[static_cast<std::size_t>(cell) * 2];
+        const std::uint32_t count = words[static_cast<std::size_t>(cell) * 2 + 1];
         const auto listed = clusters.getLights(cell);
         ASSERT_EQ(count, listed.size());
-        for (std::size_t index = 0; index < count; ++index) {
-            EXPECT_EQ(static_cast<std::uint8_t>(clusters.getList()[first + index]), listed[index]);
+        for (std::uint32_t index = 0; index < count; ++index) {
+            const std::uint32_t place = first + index;
+            const std::uint32_t word = words[LightClusters3D::kTableWords + place / 2];
+            EXPECT_EQ((place % 2 == 0 ? word : word >> 16U) & 0xFFFFU, listed[index]);
         }
+    }
+}
+
+// A view of a thousand lights, each reaching every cluster, lists them all in 16 bits within the rows that a data image of every device holds.
+TEST_F(LightClusters3DTest, ListsAThousandLightsInEveryCluster) {
+    std::vector<LightClusters3D::Light> lights;
+    for (std::uint16_t index = 0; index < 1024; ++index) {
+        lights.push_back({.position = {0.0F, 0.0F, -5.0F}, .range = 1000.0F, .index = index});
+    }
+
+    clusters.build(frame, lights);
+    EXPECT_LE(clusters.getRows(), 2048);
+    for (int cell = 0; cell < LightClusters3D::kCellCount; ++cell) {
+        const auto listed = clusters.getLights(cell);
+        ASSERT_EQ(listed.size(), lights.size());
+        EXPECT_EQ(listed.back(), 1023);
     }
 }
 

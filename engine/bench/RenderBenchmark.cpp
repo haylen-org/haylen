@@ -237,7 +237,7 @@ class RenderBenchmark final {
         }
     }
 
-    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, then with an outline around every surface, which adds the G-buffer, the mask, the search and the edge over the whole screen, and then with 1000 lamps over the boxes, of which the view takes the strongest that its clusters hand to each surface.
+    // A 3D view of the whole screen: a floor and 768 lit boxes under a sun with four cascades of shadows and a hemisphere light, with one sample in each pixel and with the default count of the device, so the difference is what the samples of the view cost, then with the ambient occlusion of the view, which adds the G-buffer and its two passes, then with an outline around every surface, which adds the G-buffer, the mask, the search and the edge over the whole screen, and then in the row `lights-1000` with 1000 lamps over the boxes, all of which the view takes and its clusters hand to the surfaces they reach.
     static void measureViews3D(core::Engine& engine, BenchmarkGpu& gpu) {
         graphics3d::MeshData3D data;
         const std::array<math::Vec3, 6> normals{{{1.0F, 0.0F, 0.0F}, {-1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}, {0.0F, -1.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, -1.0F}}};
@@ -319,7 +319,7 @@ class RenderBenchmark final {
 
         camera.samples = samples;
         // clang-format off
-        measure(engine, gpu, std::format("3D view, 768 lit boxes and 1000 lamps, {} samples", samples), [world, camera](core::Engine& current) {
+        measure(engine, gpu, std::format("lights-1000, 768 lit boxes, {} samples", samples), [world, camera](core::Engine& current) {
             current.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
         });
         // clang-format on

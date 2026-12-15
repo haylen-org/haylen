@@ -1,6 +1,6 @@
 // The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @block haylen_lighting3d
-// The lights of the view, at most 128, which match `kMaxViewLights` of the renderer: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, and their near distance, the scale of their slices and their far distance, 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image, and for each light its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity.
+// The header of the lights of the view: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, and their near distance, the scale of their slices and their far distance, and 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image.
 #ifndef HAYLEN_CASTER
 layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_eye;
@@ -11,10 +11,6 @@ layout(binding=3) uniform haylen_surface_lights {
     vec4 haylen_cluster_tiles;
     vec4 haylen_cluster_slices;
     vec4 haylen_screen_light;
-    vec4 haylen_light_positions[128];
-    vec4 haylen_light_directions[128];
-    vec4 haylen_light_colors[128];
-    vec4 haylen_light_extras[128];
 };
 #endif
 #ifdef HAYLEN_MOMENTS
@@ -43,11 +39,55 @@ layout(binding=11) uniform sampler haylen_view_depth_sampler;
 #endif
 
 #ifdef HAYLEN_LIT
-// The clusters of the lights with a position: a texel of four bytes for each cluster, the first of its lights in the list in the first three and their count in the fourth, and the list of their places in the lights block, one byte each.
-layout(binding=6) uniform texture2D haylen_cluster_table;
-layout(binding=6) uniform sampler haylen_cluster_table_sampler;
-layout(binding=7) uniform texture2D haylen_cluster_lights;
-layout(binding=7) uniform sampler haylen_cluster_lights_sampler;
+// The lights of the view, at most 1024, which match `kMaxViewLights` of the renderer, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from data images of the same contents, the vectors and the words one to a texel and 1024 to a row.
+#ifdef HAYLEN_STORAGE_BUFFERS
+layout(binding=0) readonly buffer haylen_light_records {
+    vec4 haylen_lights[];
+};
+layout(binding=1) readonly buffer haylen_cluster_words {
+    uint haylen_clusters[];
+};
+
+vec4 haylen_light(int index, int part) {
+    return haylen_lights[index * 4 + part];
+}
+
+uint haylen_cluster_word(int word) {
+    return haylen_clusters[word];
+}
+#else
+@sample_type haylen_light_records unfilterable_float
+layout(binding=6) uniform texture2D haylen_light_records;
+layout(binding=7) uniform texture2D haylen_cluster_words;
+@sampler_type haylen_light_sampler nonfiltering
+layout(binding=6) uniform sampler haylen_light_sampler;
+
+vec4 haylen_light(int index, int part) {
+    int texel = index * 4 + part;
+    return texelFetch(sampler2D(haylen_light_records, haylen_light_sampler), ivec2(texel % 1024, texel / 1024), 0);
+}
+
+uint haylen_cluster_word(int word) {
+    uvec4 bytes = uvec4(texelFetch(sampler2D(haylen_cluster_words, haylen_light_sampler), ivec2(word % 1024, word / 1024), 0) * 255.0 + 0.5);
+    return bytes.r | (bytes.g << 8u) | (bytes.b << 16u) | (bytes.a << 24u);
+}
+#endif
+
+vec4 haylen_light_position(int index) {
+    return haylen_light(index, 0);
+}
+
+vec4 haylen_light_direction(int index) {
+    return haylen_light(index, 1);
+}
+
+vec4 haylen_light_color(int index) {
+    return haylen_light(index, 2);
+}
+
+vec4 haylen_light_extra(int index) {
+    return haylen_light(index, 3);
+}
 
 // The linearly transformed cosines of the reflection of GGX that rectangle lights read, across the roughness and down the square root of 1 minus the cosine of the view: the inverse matrix by its entries at the corners in its first layer, and the share of light that the reflection keeps, the share that Fresnel adds at a grazing view and the middle entry of the matrix in its second layer. Both layers read through the sampler that blends the four nearest texels of one level, which the moments of the shadows read through too, since the vertex stage of a skinned or morphed mesh takes the slot of another sampler.
 layout(binding=9) uniform texture2DArray haylen_ltc_table;
@@ -475,9 +515,9 @@ float haylen_integrate_rectangle(mat3 to_local, vec3 p, vec3 corners[4]) {
 
 // The light of a rectangle light, whose luminance reaches the point from every point of its lit side: the reflection of GGX through the linearly transformed cosine of the roughness and the angle of the view, scaled by the share it keeps with the Fresnel reflection, and the diffuse light of a plain cosine.
 vec3 haylen_light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_color, vec3 f0, float alpha) {
-    vec4 place = haylen_light_positions[index];
-    vec3 facing = haylen_light_directions[index].xyz;
-    vec4 extra = haylen_light_extras[index];
+    vec4 place = haylen_light_position(index);
+    vec3 facing = haylen_light_direction(index).xyz;
+    vec4 extra = haylen_light_extra(index);
     vec3 across = extra.xyz;
     vec3 up = normalize(cross(facing, across)) * extra.w;
     vec3 center = place.xyz;
@@ -501,7 +541,7 @@ vec3 haylen_light_rectangle(int index, vec3 n, vec3 v, vec3 p, vec3 diffuse_colo
     float ratio = distance / place.w;
     float ratio2 = ratio * ratio;
     float window = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
-    return (reflected * specular + diffuse_color * diffuse) * (haylen_light_colors[index].rgb * window * window);
+    return (reflected * specular + diffuse_color * diffuse) * (haylen_light_color(index).rgb * window * window);
 }
 
 #ifdef HAYLEN_OCCLUSION
@@ -510,22 +550,22 @@ vec4 haylen_screen_shares = vec4(1.0);
 
 // The share of the direct light of a directional, point or spot light that its contact shadows leave, from the channel of the occlusion image that its fourth extra names, or all of it for a light without them.
 float haylen_contact_share(int index) {
-    int channel = int(haylen_light_extras[index].w + 0.5);
+    int channel = int(haylen_light_extra(index).w + 0.5);
     return channel == 1 ? haylen_screen_shares.g : (channel == 2 ? haylen_screen_shares.b : (channel == 3 ? haylen_screen_shares.a : 1.0));
 }
 #endif
 
 // The direct light of a point or spot light, which fades with its distance and, for a spot, toward the edge of its cone, and which the shadows of a light that casts them and its contact shadows hold back.
 vec3 haylen_light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 diffuse_color, vec3 f0, float alpha) {
-    vec4 place = haylen_light_positions[index];
+    vec4 place = haylen_light_position(index);
     vec3 to_light = place.xyz - p;
     float distance = length(to_light);
     vec3 l = to_light / max(distance, 0.0001);
     float fade = haylen_fade_with_distance(distance, place.w);
-    vec4 extra = haylen_light_extras[index];
-    int type = int(haylen_light_directions[index].w + 0.5);
+    vec4 extra = haylen_light_extra(index);
+    int type = int(haylen_light_direction(index).w + 0.5);
     if (type == 2) {
-        float along = clamp((dot(-l, haylen_light_directions[index].xyz) - extra.x) * extra.y, 0.0, 1.0);
+        float along = clamp((dot(-l, haylen_light_direction(index).xyz) - extra.x) * extra.y, 0.0, 1.0);
         fade *= along * along;
     }
 #ifdef HAYLEN_OCCLUSION
@@ -543,7 +583,7 @@ vec3 haylen_light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, 
         fade *= haylen_sample_shadow(shadow, p, surface_normal, l, distance);
     }
 #endif
-    return haylen_reflect_light(n, v, l, diffuse_color, f0, alpha) * (haylen_light_colors[index].rgb * fade);
+    return haylen_reflect_light(n, v, l, diffuse_color, f0, alpha) * (haylen_light_color(index).rgb * fade);
 }
 
 // The cluster of the pixel at the depth, by its tile across the image, counted from the top, and its slice of depth, or -1 past the far distance of the clusters, where no light with a position reaches.
@@ -561,12 +601,12 @@ int haylen_find_cluster(float depth) {
 
 // The color of an ambient or hemisphere light, which acts as a sky around the surface, seen when looking along a direction: the color of an ambient light from every side, and the color of the side of the sky of a hemisphere light that the direction points to, blended across the horizon.
 vec3 haylen_sky_color(int index, vec3 facing) {
-    vec4 direction = haylen_light_directions[index];
-    vec3 color = haylen_light_colors[index].rgb;
+    vec4 direction = haylen_light_direction(index);
+    vec3 color = haylen_light_color(index).rgb;
     if (int(direction.w + 0.5) == 3) {
         return color;
     }
-    return mix(haylen_light_extras[index].rgb, color, 0.5 - 0.5 * dot(facing, direction.xyz));
+    return mix(haylen_light_extra(index).rgb, color, 0.5 - 0.5 * dot(facing, direction.xyz));
 }
 
 // The light of the surface: the direct light of each light without a position and of each light of the cluster of the pixel, which the shadows of a light that casts them hold back, and the light of the ambient and hemisphere lights, which act as a sky of their colors around the surface, whose diffuse light the occlusion darkens, since it comes from every side, and whose reflection it darkens by the narrower share that a surface reflects the sky from. A hemisphere light reflects the color of the side of its sky that the reflection of the view points to, turned toward the normal as the roughness spreads the reflection.
@@ -586,18 +626,18 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     haylen_screen_shares = texelFetch(sampler2D(haylen_view_occlusion, haylen_nearest_sampler), ivec2(gl_FragCoord.xy), 0);
 #endif
 
-    for (int index = 0; index < 128; ++index) {
+    for (int index = 0; index < 1024; ++index) {
         if (index >= count) {
             break;
         }
 
-        vec4 direction = haylen_light_directions[index];
-        vec3 color = haylen_light_colors[index].rgb;
+        vec4 direction = haylen_light_direction(index);
+        vec3 color = haylen_light_color(index).rgb;
         int type = int(direction.w + 0.5);
         if (type == 0) {
             float lit = 1.0;
 #ifdef HAYLEN_SHADOWS
-            int shadow = int(haylen_light_extras[index].z + 0.5) - 1;
+            int shadow = int(haylen_light_extra(index).z + 0.5) - 1;
             if (shadow >= 0) {
                 lit = haylen_sample_sun_shadow(shadow, p, surface_normal, -direction.xyz);
             }
@@ -614,18 +654,18 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
 
     int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
     if (cluster >= 0) {
-        uint cell = uint(cluster);
-        vec4 entry = texelFetch(sampler2D(haylen_cluster_table, haylen_cluster_table_sampler), ivec2(int(cell % 64u), int(cell / 64u)), 0) * 255.0 + 0.5;
-        int first = int(entry.r) + int(entry.g) * 256 + int(entry.b) * 65536;
-        int lights = int(entry.a);
-        for (int index = 0; index < 128; ++index) {
+        int first = int(haylen_cluster_word(cluster * 2));
+        int lights = int(haylen_cluster_word(cluster * 2 + 1));
+        for (int index = 0; index < 1024; ++index) {
             if (index >= lights) {
                 break;
             }
 
-            uint place = uint(first + index);
-            int light = int(texelFetch(sampler2D(haylen_cluster_lights, haylen_cluster_lights_sampler), ivec2(int(place % 256u), int(place / 256u)), 0).r * 255.0 + 0.5);
-            if (int(haylen_light_directions[light].w + 0.5) == 5) {
+            // The list follows the 6912 words of the table, which match `kTableWords` of the clusters, with the place of each light in a half of a word, the lower half first.
+            int place = first + index;
+            uint word = haylen_cluster_word(6912 + place / 2);
+            int light = int(((place % 2) == 0 ? word : word >> 16u) & 65535u);
+            if (int(haylen_light_direction(light).w + 0.5) == 5) {
                 direct += haylen_light_rectangle(light, n, v, p, diffuse_color, f0, alpha);
             } else {
                 direct += haylen_light_point(light, n, v, p, surface_normal, diffuse_color, f0, alpha);
@@ -662,12 +702,12 @@ const float kHaylenTransmissionEdge = 0.1;
 vec3 haylen_sky_light(vec3 direction) {
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
-    for (int index = 0; index < 128; ++index) {
+    for (int index = 0; index < 1024; ++index) {
         if (index >= count) {
             break;
         }
 
-        if (int(haylen_light_directions[index].w + 0.5) != 0) {
+        if (int(haylen_light_direction(index).w + 0.5) != 0) {
             sky += haylen_sky_color(index, direction);
         }
     }

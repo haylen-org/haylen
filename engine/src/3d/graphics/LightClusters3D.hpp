@@ -11,7 +11,7 @@
 
 namespace haylen::graphics3d {
 
-// The clusters of the lights of a view: a grid of tiles across the image of the view by slices of depth that grow with the distance from the camera, each holding the positional lights whose spheres of light reach it, so a surface lights itself only with the lights of its cluster. The grid lies in two small images that the mesh program reads: the table of the clusters, one texel of four bytes each, the first light of the cluster in the list in the first three and its count in the fourth, and the list of the lights, one byte for each light, which grows by whole rows while the lists outgrow it. Every method reads only the clusters it builds, so the views build theirs on the job system side by side.
+// The clusters of the lights of a view: a grid of tiles across the image of the view by slices of depth that grow with the distance from the camera, each holding the positional lights whose spheres of light reach it, so a surface lights itself only with the lights of its cluster. The grid lies in words of 32 bits, which the mesh program reads from a storage buffer or from the texels of four bytes of a data image: the table of the clusters first, two words for each, the first of its lights in the list and their count, and then the list of the lights, each the place of a light in the lights of the view in 16 bits, two to a word. The words fill whole rows of `kWidth`, which grow while the lists outgrow them. Every method reads only the clusters it builds, so the views build theirs on the job system side by side.
 class LightClusters3D final {
   public:
     static constexpr int kColumns = 16;
@@ -19,10 +19,9 @@ class LightClusters3D final {
     static constexpr int kSlices = 24;
     static constexpr int kCellCount = kColumns * kRows * kSlices;
 
-    // The widths of the images of the table and of the list, in texels.
-    static constexpr int kTableWidth = 64;
-    static constexpr int kTableHeight = (kCellCount + kTableWidth - 1) / kTableWidth;
-    static constexpr int kListWidth = 256;
+    // The words of a row, the texels of a row of the data image, and the words of the table, which the list follows.
+    static constexpr int kWidth = 1024;
+    static constexpr int kTableWords = kCellCount * 2;
 
     // What the view looks through: the matrices of the camera, its near plane and the size of its image in pixels.
     struct Frame {
@@ -39,7 +38,7 @@ class LightClusters3D final {
     struct Light {
         math::Vec3 position;
         float range = 0.0F;
-        std::uint8_t index = 0;
+        std::uint16_t index = 0;
 
         [[nodiscard]] bool operator==(const Light&) const noexcept = default;
     };
@@ -57,13 +56,12 @@ class LightClusters3D final {
     // The cluster that a point of the image at a depth falls in, with the column counted from the left and the row from the top, or none beyond the far distance.
     [[nodiscard]] int getCell(float x, float y, float depth) const noexcept;
 
-    // The lights of a cluster, by their places in the lights block.
-    [[nodiscard]] std::span<const std::uint8_t> getLights(int cell) const noexcept;
+    // The lights of a cluster, by their places in the lights of the view.
+    [[nodiscard]] std::span<const std::uint16_t> getLights(int cell) const noexcept;
 
-    // The pixels of the table and of the list for their images, the list in whole rows.
-    [[nodiscard]] std::span<const std::byte> getTable() const noexcept;
-    [[nodiscard]] std::span<const std::byte> getList() const noexcept;
-    [[nodiscard]] int getListRows() const noexcept;
+    // The words of the table and the list in whole rows, and the count of the rows.
+    [[nodiscard]] std::span<const std::byte> getWords() const noexcept;
+    [[nodiscard]] int getRows() const noexcept;
 
   private:
     struct Span {
@@ -80,7 +78,7 @@ class LightClusters3D final {
 
     [[nodiscard]] Reach reach(const Light& light) const noexcept;
     [[nodiscard]] int getSlice(float depth) const noexcept;
-    void addToCells(const Reach& range, std::uint8_t index, bool filling) noexcept;
+    void addToCells(const Reach& range, std::uint16_t index, bool filling) noexcept;
 
     Frame current;
     std::vector<Light> built;
@@ -92,10 +90,11 @@ class LightClusters3D final {
     float sliceScale = 0.0F;
     std::vector<Reach> reaches;
     std::array<std::uint32_t, kCellCount> offsets{};
-    std::array<std::uint8_t, kCellCount> counts{};
-    std::vector<std::uint8_t> lists;
-    int listRows = 1;
-    std::array<std::byte, static_cast<std::size_t>(kTableWidth) * kTableHeight * 4> table{};
+    std::array<std::uint32_t, kCellCount> counts{};
+
+    // The words as halves of 16 bits, the lower half of each word first, as the graphics APIs read the words in memory.
+    std::vector<std::uint16_t> halves;
+    int rows = 1;
 };
 
 } // namespace haylen::graphics3d

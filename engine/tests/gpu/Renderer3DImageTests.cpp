@@ -1242,6 +1242,86 @@ TEST_P(GpuRenderer3DTest, LightsEveryPixelWithEveryLampOfItsCluster) {
     }
 }
 
+// A floor seen from above takes the light of 256 lamps on the points of a grid of 10 by 10 by 10 above it, each reaching 80 centimeters, so the clusters of the view hold many lamps each across the image and the slices of its depth. Every pixel of the floor takes the light that the sum of every lamp that reaches it gives through the metallic and roughness model of glTF, as if the view lit it with each lamp, so no cluster misses a lamp that reaches its pixels.
+TEST_P(GpuRenderer3DTest, LightsEveryPixelWithTheLampsOfAGridThroughItsClusters) {
+    constexpr int kSide = 256;
+    constexpr int kLamps = 256;
+    constexpr float kRange = 0.8F;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::MeshData3D floor;
+    floor.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floor.normals.assign(4, math::Vec3::up());
+    floor.indices = {0, 1, 2, 0, 2, 3};
+    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floor), math::Mat4::identity());
+    camera.position = {0.0F, 4.5F, 4.5F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    camera.samples = 1;
+
+    // The lamps take the points of the grid in a stride that visits 256 of its 1000 points once each, with intensities between 0.01 and 0.03 candela.
+    std::vector<graphics3d::RenderWorld3D::LightOptions> lamps;
+    for (int lamp = 0; lamp < kLamps; ++lamp) {
+        const int point = (lamp * 389) % 1000;
+        const math::Vec3 position{-2.25F + 0.5F * static_cast<float>(point % 10), 0.15F + 0.1F * static_cast<float>(point / 10 % 10), -2.25F + 0.5F * static_cast<float>(point / 100)};
+        const float intensity = 0.01F + 0.02F * static_cast<float>(lamp * 37 % 100) / 100.0F;
+        lamps.push_back({.type = graphics3d::RenderWorld3D::LightType::Point, .intensity = intensity, .position = position, .range = kRange});
+        static_cast<void>(world->addLight(lamps.back()));
+    }
+
+    const graphics3d::Renderer3D::Stats stats = readStats();
+    EXPECT_EQ(stats.lights, static_cast<std::size_t>(kLamps));
+    EXPECT_EQ(stats.lightsCut, 0U);
+
+    // Each pixel finds its point of the floor along the ray through its center and sums the light of every lamp, with the roughness of 1 and the dielectric reflectance of 0.04 of the lit material.
+    const graphics::Image image = readScene();
+    const float base = kGray.getLinear().g;
+    const float spread = std::tan(camera.fieldOfView * 0.5F);
+    int crowded = 0;
+    int wrong = 0;
+    std::string first;
+    for (int y = 0; y < kSide; ++y) {
+        for (int x = 0; x < kSide; ++x) {
+            const float across = ((static_cast<float>(x) + 0.5F) / static_cast<float>(kSide) * 2.0F - 1.0F) * spread;
+            const float down = (1.0F - (static_cast<float>(y) + 0.5F) / static_cast<float>(kSide) * 2.0F) * spread;
+            const math::Vec3 ray = camera.getForward() + camera.getRight() * across + camera.getUp() * down;
+            const math::Vec3 point = camera.position + ray * (-camera.position.y / ray.y);
+            const math::Vec3 toEye = (camera.position - point).getNormalized();
+            float expected = 0.0F;
+            int reaching = 0;
+            for (const graphics3d::RenderWorld3D::LightOptions& lamp : lamps) {
+                const float distance = math::Vec3::distance(lamp.position, point);
+                if (distance >= kRange) {
+                    continue;
+                }
+
+                const math::Vec3 toLamp = (lamp.position - point) / distance;
+                const math::Vec3 half = (toLamp + toEye).getNormalized();
+                const float facing = toLamp.y;
+                const float seen = std::max(toEye.y, 0.0001F);
+                const float grazing = 1.0F - std::max(math::Vec3::dot(toEye, half), 0.0F);
+                const float fresnel = 0.04F + 0.96F * grazing * grazing * grazing * grazing * grazing;
+                const float ratio = distance / kRange;
+                const float window = 1.0F - ratio * ratio * ratio * ratio;
+                const float fade = window * window / (distance * distance);
+                const float reflected = (1.0F - fresnel) * base / math::Math::kPi + fresnel / math::Math::kPi * 0.5F / (facing + seen);
+                expected += reflected * facing * lamp.intensity * fade;
+                ++reaching;
+            }
+
+            crowded += reaching >= 3 ? 1 : 0;
+            const float light = readLight(image, x, y);
+            if (std::abs(light - expected) > kLightTolerance) {
+                ++wrong;
+                if (first.empty()) {
+                    first = std::format("The pixel at {}, {} took {} where {} lamps give {}.", x, y, light, reaching, expected);
+                }
+            }
+        }
+    }
+
+    EXPECT_GT(crowded, kSide * kSide / 8) << "Too few pixels lie in the reach of three lamps or more.";
+    EXPECT_EQ(wrong, 0) << first;
+}
+
 // A tool held half a meter in front of the camera, in a layer that a second camera draws with a field of view of its own after the world, clearing only the depth, covers a wall that stands nearer than the tool, while a tool that the camera of the world draws sinks behind that wall.
 TEST_P(GpuRenderer3DTest, DrawsAHeldToolOverTheWorldThroughACameraOfItsOwn) {
     const graphics3d::Mesh3D wall = makeWall(false);
