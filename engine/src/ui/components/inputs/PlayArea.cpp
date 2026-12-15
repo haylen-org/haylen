@@ -26,7 +26,7 @@ void PlayArea::render(Context& context, const math::Rect&) {
     const math::Rect& bounds = getBounds();
     const ImGuiID itemId = ImGui::GetID("##play");
     ImGui::ItemAdd(ImGuiConverter::toImRect(bounds), itemId);
-    context.takePointer(bounds);
+    context.takePlayPointer(bounds);
     context.getFocus().addPlayArea(itemId, bounds);
 
     const ImGuiContext& state = *GImGui;

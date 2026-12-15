@@ -636,6 +636,38 @@ TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
     frames();
 }
 
+// A finger on a play area stays the app's while the thumb holds a touch stick, even though the play area takes the presses so it can take the focus, and a finger on a button is the UI's.
+TEST_F(GameComponentTest, AFingerOnAPlayAreaStaysTheApps) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "padding": 40, "gap": 100, "children": [
+        {"kind": "touchStick", "id": "stick", "action": "move", "radius": 100},
+        {"kind": "playArea", "id": "play", "width": 600, "height": 400},
+        {"kind": "button", "id": "ok", "text": "OK", "width": 200, "height": 100}
+    ]})");
+    // clang-format on
+    frames(2);
+    const math::Vec2 stick = getBounds(*gui, "stick").getCenter();
+    const math::Vec2 play = getBounds(*gui, "play").getCenter();
+    const math::Vec2 button = getBounds(*gui, "ok").getCenter();
+
+    touch(platform::Event::Type::TouchBegan, 1, stick);
+    frames();
+    touch(platform::Event::Type::TouchBegan, 2, play);
+    frames();
+    touch(platform::Event::Type::TouchBegan, 3, button);
+    frames();
+    EXPECT_TRUE(getUi().isUsingPointer(1));
+    EXPECT_FALSE(getUi().isUsingPointer(2));
+    EXPECT_TRUE(getUi().isUsingPointer(3));
+
+    touch(platform::Event::Type::TouchEnded, 3, button);
+    touch(platform::Event::Type::TouchEnded, 2, play);
+    touch(platform::Event::Type::TouchEnded, 1, stick);
+    frames();
+    EXPECT_FALSE(getUi().isUsingPointer(2));
+    EXPECT_TRUE(getUi().isUsingPointer(3));
+}
+
 // A touch button draws its label inside its ring with a margin, smaller than its font when the label is wider than the room, and a short label at its full size.
 TEST_F(GameComponentTest, FitsTheLabelOfATouchButtonInsideItsRing) {
     // clang-format off

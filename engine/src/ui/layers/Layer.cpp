@@ -22,12 +22,16 @@ bool Layer::handleAction(const ActionEvent&) {
     return false;
 }
 
-bool Layer::isUsingPointer(PointerEvent::Device, std::uint64_t, bool held) const {
+bool Layer::isUsingPointer(bool held) const {
     return held;
 }
 
 bool Layer::isUsingKeyboard(bool held) const {
     return held;
+}
+
+bool Layer::isUsingPress(const PointerEvent&) const {
+    return true;
 }
 
 void Layer::draw(const DrawContext&) {}

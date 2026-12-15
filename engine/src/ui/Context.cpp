@@ -543,6 +543,12 @@ void Context::takePointer(const math::Rect& area) {
     }
 }
 
+void Context::takePlayPointer(const math::Rect& area) {
+    if (ignoringPointer == 0) {
+        backend.takePlayPointer(area);
+    }
+}
+
 void Context::beginPointerLayer(const void* layer) {
     backend.beginPointerLayer(layer);
 }

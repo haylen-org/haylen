@@ -83,6 +83,9 @@ class Backend final {
     // Whether what ImGui drew in the last frame takes the pointer at a point in UI units: a window above the window of app GUIs, a child window, or over the window of app GUIs an item or an area that a component took or blocked, or a touch control that holds the mouse.
     [[nodiscard]] bool coversPoint(math::Vec2 point) const;
 
+    // Whether a finger that lands at a point in UI units lands on the UI: where ImGui takes the pointer, unless the last area drawn under the point over the window of app GUIs is a play area, which takes presses only to give the game the focus.
+    [[nodiscard]] bool isInterfaceAt(math::Vec2 point) const;
+
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
     void setFocused(bool value);
 
@@ -178,6 +181,9 @@ class Backend final {
 
     // Takes the pointer over an area in UI coordinates of the GUI being drawn, such as an item, from the GUIs drawn under it.
     void takePointer(const math::Rect& area);
+
+    // Takes the pointer over the area of a play area like `takePointer`, so ImGui hears its presses, while a finger that lands there stays the app's.
+    void takePlayPointer(const math::Rect& area);
 
     // Each GUI of the window of app GUIs draws between these calls. The pointer belongs to the GUI that drew last over it in the last frame, or to the GUI that holds a press, so the items and the scroll areas of a GUI never take it from a GUI drawn above them.
     void beginGuiPointer(const void* gui);
@@ -437,8 +443,10 @@ class Backend final {
         math::Rect area{};
         const void* gui = nullptr;
         ImGuiID window = 0;
+        bool play = false;
     };
-    void addPointerArea(const math::Rect& area, ImGuiID owner);
+    void addPointerArea(const math::Rect& area, ImGuiID owner, bool play);
+    [[nodiscard]] const ImGuiWindow* findWindowAt(math::Vec2 point) const;
     void findPointerOwner();
     std::vector<PointerArea> pointerAreas;
     std::vector<PointerArea> pointerAreasPrevious;

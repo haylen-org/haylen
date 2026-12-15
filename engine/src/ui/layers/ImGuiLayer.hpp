@@ -54,8 +54,9 @@ class ImGuiLayer final : public Layer {
     bool handleText(const TextEvent& event) override;
     bool handleAction(const ActionEvent& event) override;
 
-    // ImGui keeps the mouse and the keyboard by its own rules, such as a drag that left its item or a field that edits, and a finger while it holds the press of that finger.
-    [[nodiscard]] bool isUsingPointer(PointerEvent::Device device, std::uint64_t id, bool held) const override;
+    // ImGui keeps the mouse and the keyboard by its own rules, such as a drag that left its item or a field that edits, and a finger that lands on what it drew besides a play area.
+    [[nodiscard]] bool isUsingPointer(bool held) const override;
+    [[nodiscard]] bool isUsingPress(const PointerEvent& down) const override;
     [[nodiscard]] bool isUsingKeyboard(bool held) const override;
     void draw(const DrawContext& context) override;
     [[nodiscard]] bool isAnimating() const override;

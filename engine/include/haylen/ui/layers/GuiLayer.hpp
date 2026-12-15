@@ -60,7 +60,8 @@ class GuiLayer final : public Layer {
     void reset() noexcept;
 
     bool handlePointer(const PointerEvent& event) override;
-    [[nodiscard]] bool isUsingPointer(PointerEvent::Device device, std::uint64_t id, bool held) const override;
+    [[nodiscard]] bool isUsingPointer(bool held) const override;
+    [[nodiscard]] bool isUsingPress(const PointerEvent& down) const override;
     [[nodiscard]] bool isAnimating() const override;
 
   private:

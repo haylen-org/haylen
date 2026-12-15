@@ -58,7 +58,7 @@ class InputRouter final {
     // Whether a layer uses the mouse: it holds its press or covers its last place, or keeps it by rules of its own.
     [[nodiscard]] bool isUsingPointer() const;
 
-    // Whether a layer uses a finger: it took the press of the finger, which counts until the next frame of input once the finger lifted, so the app that reads the finger as ended gets the same answer, or it keeps the finger by rules of its own. Every other finger is the game's.
+    // Whether a layer uses a finger: the layer that took the press of the finger answered that it landed on the UI, which counts until the next frame of input once the finger lifted, so the app that reads the finger as ended gets the same answer. Every other finger, such as one on a play area, is the game's.
     [[nodiscard]] bool isUsingPointer(std::uint64_t touchId) const;
 
     // Whether a layer uses the keyboard: it holds a key or keeps the keyboard by rules of its own.
@@ -69,10 +69,12 @@ class InputRouter final {
 
   private:
     // A pointer, key or action that went down, with the serial of the layer that took it, or 0 while the game holds it.
+    // A finger keeps the answer of the layer that took it, whether it landed on the UI, until it lifts.
     struct PointerPress {
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
         std::uint64_t holder = 0;
+        bool used = false;
     };
 
     struct KeyPress {

@@ -70,8 +70,12 @@ bool ImGuiLayer::handleAction(const ActionEvent& event) {
     return event.down && actionAnswer && actionAnswer(event.action);
 }
 
-bool ImGuiLayer::isUsingPointer(PointerEvent::Device device, std::uint64_t, bool held) const {
-    return device == PointerEvent::Device::Touch ? held : backend.isUsingPointer();
+bool ImGuiLayer::isUsingPointer(bool) const {
+    return backend.isUsingPointer();
+}
+
+bool ImGuiLayer::isUsingPress(const PointerEvent& down) const {
+    return backend.isInterfaceAt(down.position);
 }
 
 bool ImGuiLayer::isUsingKeyboard(bool) const {

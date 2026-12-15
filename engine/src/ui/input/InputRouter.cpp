@@ -152,7 +152,9 @@ bool InputRouter::handle(const PointerEvent& event) {
         PointerEvent cancel = event;
         cancel.kind = Kind::Cancel;
         const std::uint64_t holder = routePress(event, cancel);
-        pointers.push_back({.device = event.device, .id = event.id, .holder = holder});
+        const Layer* taker = holder != 0 ? layers.find(holder) : nullptr;
+        const bool used = event.device == PointerEvent::Device::Touch && taker != nullptr && taker->isUsingPress(event);
+        pointers.push_back({.device = event.device, .id = event.id, .holder = holder, .used = used});
         return holder != 0;
     }
 
@@ -361,7 +363,7 @@ bool InputRouter::isUsingPointer() const {
 
         const bool pressed = std::ranges::any_of(pointers, [&entry](const PointerPress& press) { return press.device == Device::Mouse && press.holder == entry.serial; });
         const bool covered = mousePosition && entry.layer->hitTest(*mousePosition);
-        if (entry.layer->isUsingPointer(Device::Mouse, 0, pressed || covered)) {
+        if (entry.layer->isUsingPointer(pressed || covered)) {
             return true;
         }
     }
@@ -370,21 +372,15 @@ bool InputRouter::isUsingPointer() const {
 
 // A finger that is still down answers before a finger of the same id that lifted in the frame, as a platform may give a new finger the id of one that lifted.
 bool InputRouter::isUsingPointer(std::uint64_t touchId) const {
-    using Device = PointerEvent::Device;
-    const auto matches = [touchId](const PointerPress& press) { return press.device == Device::Touch && press.id == touchId; };
-    std::uint64_t holder = 0;
+    const auto matches = [touchId](const PointerPress& press) { return press.device == PointerEvent::Device::Touch && press.id == touchId; };
+    const PointerPress* press = nullptr;
     if (const auto down = std::ranges::find_if(pointers, matches); down != pointers.end()) {
-        holder = down->holder;
+        press = &*down;
     } else if (const auto lifted = std::ranges::find_if(liftedTouches, matches); lifted != liftedTouches.end()) {
-        holder = lifted->holder;
+        press = &*lifted;
     }
 
-    for (const LayerStack::Entry& entry : layers.getLayers()) {
-        if (!entry.lifetime.isEnded() && entry.layer->isUsingPointer(Device::Touch, touchId, holder != 0 && entry.serial == holder)) {
-            return true;
-        }
-    }
-    return false;
+    return press != nullptr && press->used && layers.find(press->holder) != nullptr;
 }
 
 bool InputRouter::isUsingKeyboard() const {

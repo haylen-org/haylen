@@ -1018,11 +1018,15 @@ void Backend::endPointerLayer() {
 }
 
 void Backend::takePointer(const math::Rect& area) {
-    addPointerArea(area, ImGui::GetCurrentWindow()->ID);
+    addPointerArea(area, ImGui::GetCurrentWindow()->ID, false);
+}
+
+void Backend::takePlayPointer(const math::Rect& area) {
+    addPointerArea(area, ImGui::GetCurrentWindow()->ID, true);
 }
 
 // Only the GUIs of the window of app GUIs share their window, and an area counts where its window shows it.
-void Backend::addPointerArea(const math::Rect& area, ImGuiID owner) {
+void Backend::addPointerArea(const math::Rect& area, ImGuiID owner, bool play) {
     const ImGuiWindow& current = *ImGui::GetCurrentWindow();
     if (drawingGui == nullptr || current.RootWindow->ID != transparentWindow) {
         return;
@@ -1034,7 +1038,7 @@ void Backend::addPointerArea(const math::Rect& area, ImGuiID owner) {
         return;
     }
 
-    pointerAreas.push_back({.area = shown, .gui = drawingGui, .window = owner});
+    pointerAreas.push_back({.area = shown, .gui = drawingGui, .window = owner, .play = play});
 }
 
 math::Rect Backend::getDisplayRect() const noexcept {
@@ -1151,19 +1155,9 @@ bool Backend::isUsingPointer() const {
     return state.HoveredIdPreviousFrame != 0 || activeItem || std::ranges::any_of(blockedPrevious, covers);
 }
 
-// The router asks between frames of ImGui, where the windows that are active and the areas that the components took are those of the last frame, which is what the person saw. The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through.
+// The router asks between frames of ImGui, where the windows that are active and the areas that the components took are those of the last frame, which is what the person saw.
 bool Backend::coversPoint(math::Vec2 point) const {
-    const ImVec2 place{point.x, point.y};
-    const ImGuiWindow* hovered = nullptr;
-    for (int index = imguiContext->Windows.Size - 1; index >= 0; --index) {
-        const ImGuiWindow* candidate = imguiContext->Windows[index];
-        const bool shown = candidate->Active && !candidate->Hidden && (candidate->Flags & ImGuiWindowFlags_NoMouseInputs) == 0;
-        if (shown && candidate->OuterRectClipped.Contains(place)) {
-            hovered = candidate;
-            break;
-        }
-    }
-
+    const ImGuiWindow* hovered = findWindowAt(point);
     if (hovered == nullptr) {
         return imguiContext->OpenPopupStack.Size > 0;
     }
@@ -1174,6 +1168,36 @@ bool Backend::coversPoint(math::Vec2 point) const {
 
     const auto covers = [point](const math::Rect& area) { return area.contains(point); };
     return std::ranges::any_of(pointerAreas, covers, &PointerArea::area) || std::ranges::any_of(blocked, covers);
+}
+
+// The areas over the window of app GUIs lie in the order they were drawn, so the last one under the point is what the person saw there.
+bool Backend::isInterfaceAt(math::Vec2 point) const {
+    const ImGuiWindow* hovered = findWindowAt(point);
+    if (hovered == nullptr || hovered->ID != transparentWindow) {
+        return coversPoint(point);
+    }
+
+    const auto reversed = pointerAreas | std::views::reverse;
+    const auto last = std::ranges::find_if(reversed, [point](const PointerArea& area) { return area.area.contains(point); });
+    if (last != reversed.end()) {
+        return !last->play;
+    }
+
+    return std::ranges::any_of(blocked, [point](const math::Rect& area) { return area.contains(point); });
+}
+
+// The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through.
+const ImGuiWindow* Backend::findWindowAt(math::Vec2 point) const {
+    const ImVec2 place{point.x, point.y};
+    for (int index = imguiContext->Windows.Size - 1; index >= 0; --index) {
+        const ImGuiWindow* candidate = imguiContext->Windows[index];
+        const bool shown = candidate->Active && !candidate->Hidden && (candidate->Flags & ImGuiWindowFlags_NoMouseInputs) == 0;
+        if (shown && candidate->OuterRectClipped.Contains(place)) {
+            return candidate;
+        }
+    }
+
+    return nullptr;
 }
 
 bool Backend::isUsingKeyboard() const {
@@ -1195,7 +1219,7 @@ bool Backend::beginChild(const char* id, math::Vec2 size, ImGuiChildFlags childF
     const bool visible = ImGui::BeginChild(id, {size.x, size.y}, childFlags, windowFlags | inputs);
     const ImGuiWindow& child = *ImGui::GetCurrentWindow();
     if (inertDepth == 0) {
-        addPointerArea(math::Rect::fromMinMax({child.Pos.x, child.Pos.y}, {child.Pos.x + child.Size.x, child.Pos.y + child.Size.y}), child.ID);
+        addPointerArea(math::Rect::fromMinMax({child.Pos.x, child.Pos.y}, {child.Pos.x + child.Size.x, child.Pos.y + child.Size.y}), child.ID, false);
     }
     ChildCall call{.owner = this, .window = &child};
     child.ParentWindow->DrawList->AddCallback(&runChildCall, &call, sizeof(call));

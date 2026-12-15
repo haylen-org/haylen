@@ -440,6 +440,9 @@ class Context final {
     void blockPointer(const math::Rect& area);
     void takePointer(const math::Rect& area);
 
+    // A play area takes the pointer over its box so ImGui hears its presses for the focus, while a finger that lands there stays the app's.
+    void takePlayPointer(const math::Rect& area);
+
     // A node whose `pointer` is `none` draws itself and the nodes inside it between these calls, so the areas they block or take keep no pointer.
     void beginIgnoringPointer() noexcept {
         ++ignoringPointer;
