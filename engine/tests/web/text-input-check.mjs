@@ -1,4 +1,4 @@
-// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. Each field must take the keys typed after its press, also the second field while the first one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
+// Opens the page of the text input check in a headless browser over its debugging protocol, taps or clicks each field of the sheet of the app with a press and a release that arrive at once and types right after, then prints what happened as JSON. The app takes landscape and focuses its first field on its own as its sheet opens. A phone held in portrait shows the turn screen, under which no text field of the page takes the focus, and once it turns, the field that the app focused waits for a tap before its text field takes the focus, so no keyboard of a phone opens without the person, while a desktop window gives that text field the focus at once. Each field must take the keys typed after its press, also the second field while the first one edits, and the text field of the page that edits it must hold its text and select it, which the style of the page that takes the gestures of the browser away leaves to fields. The page address may name the Worker mode with `hosting=worker`. With "touch" the browser emulates a phone with a touch screen, and with "mouse" a desktop window whose mouse rests on the surface of the sheet before each click.
 // Run it with Node: `node text-input-check.mjs <debugging port> <page address> <touch|mouse>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
@@ -8,6 +8,9 @@ class TextInputCheck {
 
     // The text field of the page that edits a field: whether it holds the text typed into the field, lets the person select text and selects all of it.
     static kSelection = '(() => { const field = document.activeElement; if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) { return false; } const style = getComputedStyle(field); field.setSelectionRange(0, field.value.length); return field.value.includes("pw") && style.userSelect !== "none" && style.webkitUserSelect !== "none" && field.selectionEnd - field.selectionStart === field.value.length; })()';
+
+    // Whether a text field of the page has the focus, whether the engine edits a field through the page and whether the turn screen shows.
+    static kFocus = '(() => { const field = document.activeElement; const turn = document.getElementById("turn"); return { field: field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement, editing: (Module.haylenPage?.textFields?.field ?? null) !== null, turn: turn !== null && !turn.hidden }; })()';
 
     constructor(session, touch) {
         this.session = session;
@@ -58,6 +61,25 @@ class TextInputCheck {
         }
     }
 
+    // The phone in portrait or in landscape, with a touch screen without hover, which the page takes for a device that turns.
+    static hold(session, orientation) {
+        const portrait = orientation === "portrait";
+        const metrics = { width: portrait ? 390 : 844, height: portrait ? 844 : 390, deviceScaleFactor: 3, mobile: true, screenOrientation: { type: portrait ? "portraitPrimary" : "landscapePrimary", angle: portrait ? 0 : 90 } };
+        return session.send("Emulation.setDeviceMetricsOverride", metrics);
+    }
+
+    // Records whether a text field of the page has the focus as `field` says, once the engine edits the field that the app focused through the page and the turn screen shows as `turn` says.
+    async focusState(name, field, turn) {
+        const deadline = Date.now() + 10000;
+        let state = (await this.session.evaluate(TextInputCheck.kFocus)) ?? {};
+        while (Date.now() < deadline && !(state.editing && state.turn === turn)) {
+            await DevtoolsSession.pause(200);
+            state = (await this.session.evaluate(TextInputCheck.kFocus)) ?? {};
+        }
+
+        this.session.step(name, state.editing === true && state.turn === turn && state.field === field);
+    }
+
     async typeInto(name, field, rest, text, held) {
         const since = this.session.log.length;
         await this.press(field, rest);
@@ -72,15 +94,24 @@ class TextInputCheck {
         const touch = mode === "touch";
         if (touch) {
             await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-            await session.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true, screenOrientation: { type: "portraitPrimary", angle: 0 } });
+            await TextInputCheck.hold(session, "portrait");
         } else {
             await session.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
         }
 
         await session.navigate(url);
 
-        if (await session.stepOnLine("ready", "The text input check is ready", { seconds: 60, since: 0 })) {
+        const ready = await session.stepOnLine("ready", "The text input check is ready", { seconds: 60, since: 0 });
+        if (ready && (await session.stepOnLine("the app focused a field", "The app focused the first field", { seconds: 30, since: 0 }))) {
             const check = new TextInputCheck(session, touch);
+            if (touch) {
+                await check.focusState("no field takes the focus under the turn screen", false, true);
+                await TextInputCheck.hold(session, "landscape");
+                await check.focusState("the field that the app focused waits for a tap", false, false);
+            } else {
+                await check.focusState("the field that the app focused takes the keys at once", true, false);
+            }
+
             const fields = await check.readFields();
             if (fields.length === 2) {
                 const rest = { x: fields[0].x, y: (fields[0].bottom + fields[1].top) / 2 };

@@ -433,12 +433,14 @@ The canvas of a page fills the page at every density and follows it, which only 
 
 ## The text input check of the web
 
-A tap or a click on a field of the UI focuses the hidden element of the page for that field at once, inside the gesture, while the engine starts to edit the field a few frames later. A test tool, a pen or a remote desktop presses and releases at once, and the person types right after. So `haylen test --target web` then runs this check in a browser:
+A tap or a click on a field of the UI focuses the hidden element of the page for that field at once, inside the gesture, while the engine starts to edit the field a few frames later. A test tool, a pen or a remote desktop presses and releases at once, and the person types right after. A field that the app focuses on its own edits outside a gesture, and a phone opens its keyboard for the element that takes the focus, so the page gives its element the focus there only for an input of the person and never under the turn screen. So `haylen test --target web` then runs this check in a browser:
 
-1. It builds the release site of the app `engine/tests/data/web-text-input`, which presents a sheet with a text field and a secret field far apart, whose surface takes the presses between them, and logs what both fields hold whenever one changes, and serves it.
-2. The driver `engine/tests/web/text-input-check.mjs` opens the page in a headless Chrome that emulates a phone with a touch screen. It taps the first field with a touch that starts and ends at once and types `ana` right after, then taps the second field the same way while the first one edits and types `pw`.
-3. The app must log that the fields hold `ana` and `pw`, so each tap started the editing of its field and the keys typed before the engine edited the field reached it.
-4. Then a desktop window opens the page and does the same with the mouse, which rests on the surface of the sheet between the fields before each click that moves and presses at once.
+1. It builds the release site of the app `engine/tests/data/web-text-input`, an app of landscape, which presents a sheet with a text field and a secret field far apart, whose surface takes the presses between them, focuses the text field on its own as the sheet opens, and logs what both fields hold whenever one changes, and serves it.
+2. The driver `engine/tests/web/text-input-check.mjs` opens the page in a headless Chrome that emulates a phone with a touch screen held in portrait. Once the engine edits the field that the app focused, the turn screen must show and no element of the page for a field may have the focus.
+3. The phone turns to landscape. Once the turn screen went away, the element still may not have the focus, since nobody tapped the field.
+4. The driver taps the first field with a touch that starts and ends at once and types `ana` right after, then taps the second field the same way while the first one edits and types `pw`.
+5. The app must log that the fields hold `ana` and `pw`, so each tap started the editing of its field and the keys typed before the engine edited the field reached it.
+6. Then a desktop window opens the page, where the element of the field that the app focused must have the focus at once, and does the same with the mouse, which rests on the surface of the sheet between the fields before each click that moves and presses at once.
 
 ## The gamepads check of the web
 
