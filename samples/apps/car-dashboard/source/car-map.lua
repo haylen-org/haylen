@@ -89,7 +89,7 @@ CarMap.palettes = {
 
 local carShape = {{0, -0.62}, {0.46, 0.48}, {0, 0.24}, {-0.46, 0.48}}
 
--- Makes the map of the drive `drive`, whose zoom follows the map of the cockpit `map` and whose route shows while `guidance` guides a trip.
+-- Makes the map of the drive `drive`, whose zoom follows `map`, the map of the cockpit or the zoom of an instrument cluster, and whose route shows while `guidance` guides a trip.
 function CarMap.new(drive, map, guidance)
     local self = setmetatable({}, CarMap)
     self.drive, self.map, self.guidance = drive, map, guidance
