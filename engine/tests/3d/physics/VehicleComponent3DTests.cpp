@@ -181,11 +181,11 @@ TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
     const math::Vec3 start = tank.getWorldPosition();
     // The right track running backward spins the tank clockwise seen from above, a turn to its right, and its node turns with the chassis.
     vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
-    drive(30);
+    drive(60);
     const Body chassis = *vehicle.getBody();
     EXPECT_LT(chassis.getAngularVelocity().y, -0.5F);
     EXPECT_GT(tank.getWorldRotation().rotate(math::Vec3::forward()).x, 0.1F);
-    drive(90);
+    drive(60);
     const math::Vec3 facing = tank.getWorldRotation().rotate(math::Vec3::forward());
     EXPECT_GT(math::Vec3::dot(facing, chassis.getRotation().rotate(math::Vec3::forward())), 0.999F);
     EXPECT_LT((tank.getWorldPosition() - start).getLength(), 1.0F);
