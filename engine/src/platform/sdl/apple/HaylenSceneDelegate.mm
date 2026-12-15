@@ -1,7 +1,9 @@
 #import "platform/sdl/apple/HaylenSceneDelegate.h"
 
 #if !TARGET_OS_OSX
+#include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeWindow.hpp"
@@ -17,6 +19,7 @@
 #import "platform/apple/HaylenOverlayLayer.h"
 #import "platform/apple/HaylenScreenSceneDelegate.h"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/apple/AppleApplication.hpp"
 
 using haylen::platform::AppleBackgroundAudio;
 using haylen::platform::AppleDisplayFrames;
@@ -27,8 +30,10 @@ using haylen::platform::ApplePlugins;
 using haylen::platform::AppleScenes;
 using haylen::platform::AppleScreens;
 using haylen::platform::BoundaryGuard;
+using haylen::platform::Event;
 using haylen::platform::NativeWindow;
 using haylen::platform::Player;
+using haylen::platform::sdl::AppleApplication;
 
 @implementation HaylenSceneDelegate {
     // Whether the scene of this delegate holds the window of the app. UIKit creates a delegate for every scene besides the one of the application.
@@ -111,7 +116,7 @@ using haylen::platform::Player;
     return configuration;
 }
 
-// Only the scenes of the role of the window of the app connect with this delegate, so a scene of another role, such as the car display of CarPlay that connects before the window, never becomes the window of the app. SDL starts the app while the first of them connects, so the window of the app with the cover of the launch screen is in the first frame of the scene, and the plugins hear the connection once the window is in the scene. The app draws in one window, so a scene that connects while the window of the app has a scene, such as a second window that the person opens on an iPad, goes away at once. The window outlives a scene of the app that disconnected, such as the Mac Catalyst window that the person closed while the process goes on, so the next scene of the app takes the window over with the app as it was.
+// Only the scenes of the role of the window of the app connect with this delegate, so a scene of another role, such as the car display of CarPlay that connects before the window, never becomes the window of the app. SDL starts the app while the first of them connects, unless a hold of the engine started it before, so the window of the app with the cover of the launch screen is in the first frame of the scene, and the plugins hear the connection once the window is in the scene. The app draws in one window, so a scene that connects while the window of the app has a scene, such as a second window that the person opens on an iPad, goes away at once. The window outlives a scene of the app that disconnected, such as the Mac Catalyst window that the person closed while the process goes on, and the window of an app that a hold started lies in no scene, so the next scene of the app takes the window over with the app as it was.
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)options {
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     if (window.windowScene != nil) {
@@ -124,16 +129,60 @@ using haylen::platform::Player;
     connectedSession = session;
     connectionOptions = options;
 
-    if (window == nil) {
+    if (AppleApplication::takeStart()) {
         [super scene:scene willConnectToSession:session options:options];
         return;
     }
 
-    window.windowScene = static_cast<UIWindowScene*>(scene);
+    // The app that a hold started opens its window in a moment, which then takes this scene.
+    if (window == nil) {
+        [HaylenSceneDelegate.waiting addObject:self];
+        return;
+    }
+
+    [self takeWindow:window];
+}
+
++ (void)placeWindow:(UIWindow*)window {
+    if (window.windowScene != nil) {
+        [static_cast<HaylenSceneDelegate*>(window.windowScene.delegate) connectPlugins];
+        return;
+    }
+
+    HaylenSceneDelegate* waiting = HaylenSceneDelegate.waiting.anyObject;
+    [HaylenSceneDelegate.waiting removeAllObjects];
+    if (waiting != nil) {
+        [waiting takeWindow:window];
+        return;
+    }
+
+    BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowDetached}); });
+    [self runInBackground];
+
+    // Without a window nothing may pace the frames yet, so the app starts in a frame of its own once the runtime started, and runs `source/main.lua` there.
+    // clang-format off
+    dispatch_async(dispatch_get_main_queue(), ^{
+      if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
+          BoundaryGuard::run("the first frame of an app without a window", [&] { runtime->playBackgroundFrame(); });
+      }
+    });
+    // clang-format on
+}
+
+// The scene of the window that connected while the app that a hold started had not opened its window yet, which takes the window once it opens.
++ (NSHashTable<HaylenSceneDelegate*>*)waiting {
+    static NSHashTable<HaylenSceneDelegate*>* delegates = [NSHashTable weakObjectsHashTable];
+    return delegates;
+}
+
+// The window joins the app that runs, which hears that it has a window again.
+- (void)takeWindow:(UIWindow*)window {
+    window.windowScene = static_cast<UIWindowScene*>(connectedScene);
     [window makeKeyAndVisible];
     [HaylenAccessibilityView.shared attachToView:window.rootViewController.view];
     [HaylenOverlayLayer.shared attachToView:window.rootViewController.view];
     [self connectPlugins];
+    BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowAttached}); });
 }
 
 // UIKit hands the links, the user activities and the shortcut item that open the app only to the connection options, so the plugins then receive them as they would while the app runs.
@@ -162,7 +211,7 @@ using haylen::platform::Player;
 #endif
 }
 
-// On a Mac the scene of the window disconnects as the person closes the window, and UIKit keeps the process running without it, so the app quits there as a Mac app of one window does, hearing `appQuitRequested` first as the close button of macOS tells it.
+// The app goes on without a window once the scene of its window disconnects. On a Mac the scene disconnects as the person closes the window, and UIKit keeps the process running without it, so the app quits there as a Mac app of one window does, hearing `appQuitRequested` first as the close button of macOS tells it, unless a hold of the engine keeps it.
 - (void)sceneDidDisconnect:(UIScene*)scene {
     if (!holdsApp) {
         return;
@@ -171,10 +220,15 @@ using haylen::platform::Player;
     [HaylenOverlayLayer.shared detach];
     ApplePlugins::closeCovers();
 #if TARGET_OS_MACCATALYST
-    if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
-        BoundaryGuard::run(__func__, [&] { runtime->requestQuit(); });
+    if (!Player::getKernel().getEngineHolds().isHeld()) {
+        if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
+            BoundaryGuard::run(__func__, [&] { runtime->requestQuit(); });
+        }
+
+        return;
     }
 #endif
+    BoundaryGuard::run(__func__, [] { Player::handleEvent({.type = Event::Type::WindowDetached}); });
 }
 
 // SDL turns the links that open the app into dropped files, which the engine does not read, so the scene delegate reports each link as `linkOpened`, and the plugins receive them in their delegate.
@@ -248,13 +302,22 @@ using haylen::platform::Player;
     }
 }
 
-// The frames of an app that plays audio in the background go on there from a timer, after the app heard that it went there, and the frames of an app that a display of a plugin still shows, such as a car display, go on at the refreshes of that display.
+// The frames of an app go on in the background after the app heard that it went there, as `runInBackground` tells.
 - (void)sceneDidEnterBackground:(UIScene*)scene {
     if (!holdsApp) {
         return;
     }
 
     [super sceneDidEnterBackground:scene];
+    [HaylenSceneDelegate runInBackground];
+
+    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
+        [plugin sceneDidEnterBackground:scene];
+    }
+}
+
+// The frames of an app in the background, also one without a window, go on at the refreshes of a display of a plugin that shows it, or from a timer for an app that plays audio there.
++ (void)runInBackground {
     // clang-format off
     AppleDisplayFrames::setWindowHidden(true, ^{
       if (haylen::platform::sdl::Runtime* runtime = haylen::platform::sdl::Runtime::find()) {
@@ -271,10 +334,6 @@ using haylen::platform::Player;
         });
     });
     // clang-format on
-
-    for (id<HaylenPlugin> plugin in ApplePlugins::getPlugins(_cmd)) {
-        [plugin sceneDidEnterBackground:scene];
-    }
 }
 
 - (void)application:(UIApplication*)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData*)deviceToken {

@@ -27,11 +27,21 @@ class AppleApplication final {
 #if !TARGET_OS_OSX
     // Checks that the view of the window covers the window and that its drawable has the pixels of the bounds of the view, which debug builds do every frame.
     static void checkSurface(SurfaceCheck& check);
+
+    // Marks the start of the app and tells whether this caller starts it, which the scene of the window that connects first asks before SDL starts the app there.
+    [[nodiscard]] static bool takeStart() noexcept;
 #endif
 
 #if TARGET_OS_OSX
     // Whether the native field that edits a text field of the UI holds the keyboard, whose keys then belong to that field alone.
     [[nodiscard]] static bool isTextFieldFocused() noexcept;
+#else
+  private:
+    // Starts the app without a window for a hold of the engine that comes before any scene of the window, on the main thread.
+    static void wake();
+    static void startForHold();
+
+    static inline bool started = false;
 #endif
 };
 

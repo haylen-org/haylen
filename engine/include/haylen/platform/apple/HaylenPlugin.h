@@ -13,6 +13,7 @@
 #import "haylen/platform/apple/HaylenAudioStream.h"
 #import "haylen/platform/apple/HaylenBridge.h"
 #import "haylen/platform/apple/HaylenDisplay.h"
+#import "haylen/platform/apple/HaylenEngineHold.h"
 #import "haylen/platform/apple/HaylenRequirements.h"
 #import "haylen/platform/apple/HaylenScreen.h"
 #import "haylen/platform/apple/HaylenVideoStream.h"
@@ -113,6 +114,9 @@ NS_SWIFT_SENDABLE
 - (nullable HaylenAudioStream*)openAudioStream:(NSString*)name sampleRate:(NSInteger)sampleRate channels:(NSInteger)channels format:(HaylenAudioStreamFormat)format capacity:(NSInteger)capacity NS_SWIFT_NAME(openAudioStream(_:sampleRate:channels:format:capacity:));
 
 #if !TARGET_OS_OSX
+// Keeps the engine of the process running for the reason, such as `car`, until the hold ends, also while no scene shows the window of the app, and starts the app without a window when no scene of its window started it yet, such as for the car display of CarPlay. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process, which the system ends whenever its rules say. Returns `nil` and logs why for an empty reason.
+- (nullable HaylenEngineHold*)holdEngine:(NSString*)reason NS_SWIFT_NAME(holdEngine(_:));
+
 // Adds the display `<id>.<name>` of the plugin with the title that people read, which shows the app over the whole view, such as the window of the car display of CarPlay, under the other subviews of the view. The engine lists it among its displays until the plugin removes it, also while the app starts again. Returns `nil` and logs why for an empty name or a name that a display of the plugin has.
 - (nullable HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view NS_SWIFT_NAME(addDisplay(_:title:view:)) NS_SWIFT_UI_ACTOR;
 #endif

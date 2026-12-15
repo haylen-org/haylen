@@ -34,6 +34,7 @@
 #include "platform/web/PageModifiers.hpp"
 
 #if defined(__APPLE__)
+#include <SDL3/SDL_system.h>
 #include <TargetConditionals.h>
 
 #include "haylen/platform/apple/HaylenMain.h"
@@ -63,6 +64,10 @@ int Runtime::run(int argc, char* argv[], port::Services services) {
     if (!Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
+#if defined(__APPLE__) && !TARGET_OS_OSX
+    launchCount = argc;
+    launchArguments = argv;
+#endif
 #if defined(__APPLE__)
     AppleApplication::prepare();
 #endif
@@ -135,6 +140,16 @@ bool Runtime::pumpHaltedEvents() {
     SDL_PumpEvents();
     return closing || SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED) || SDL_HasEvent(SDL_EVENT_TERMINATING);
 }
+
+#if defined(__APPLE__) && !TARGET_OS_OSX
+// SDL marks the main function ready and pumps the events of UIKit while the app initializes, as it does when the scene of the window connects. The main callbacks then run from the run loop of UIKit.
+void Runtime::enterForHold() {
+    SDL_SetMainReady();
+    SDL_SetiOSEventPump(true);
+    static_cast<void>(enter(launchCount, launchArguments));
+    SDL_SetiOSEventPump(false);
+}
+#endif
 
 int Runtime::enter(int argc, char* argv[]) {
     return BoundaryGuard::run(__func__, EXIT_FAILURE, [&]() -> int { return SDL_EnterAppMainCallbacks(argc, argv, &Runtime::onInitialize, &Runtime::onIterate, &Runtime::onEvent, &Runtime::onQuit); });

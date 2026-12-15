@@ -220,7 +220,7 @@ scene.push({
 
 | Platform | Displays from plugins |
 | --- | --- |
-| iOS and iPadOS | A view of a plugin, such as the window of the scene of CarPlay, which exists on iOS alone, through `addDisplay` of the Apple context. Works with Metal. Its frames run at the refreshes of the screen of its window while the window of the app is in the background, and the display tells the rate of that screen. |
+| iOS and iPadOS | A view of a plugin, such as the window of the scene of CarPlay, which exists on iOS alone, through `addDisplay` of the Apple context. Works with Metal. Its frames run at the refreshes of the screen of its window while the window of the app is in the background or the app has none, and the display tells the rate of that screen. |
 | Mac Catalyst, tvOS | A view of a plugin through `addDisplay` of the Apple context, as on iOS. Works with Metal. |
 | visionOS | A view of a plugin through `addDisplay` of the Apple context. Works with Metal. visionOS shows windows without screens, so the frames run at the refreshes that the system paces for the scenes of the app, and the display tells no refresh rate. |
 | Android | A `Surface` of a plugin, such as the surface that the Car App Library hands a navigation app on Android Auto and Android Automotive OS, through `addDisplay` of the Android context, or its `ANativeWindow` through the service of the contract. Works with Vulkan and OpenGL ES. Its frames run at the refreshes of the screen of the device while it shows, also without an activity. |

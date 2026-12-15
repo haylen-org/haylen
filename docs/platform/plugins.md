@@ -1055,6 +1055,7 @@ The same plugin in Objective-C:
 | `coverApp`, `uncoverApp` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end when the window of the app goes away. An `uncoverApp` without a cover of the plugin is logged as an error. |
 | `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
 | `window` | The window of the app on macOS, `nil` until the app finished launching. |
+| `holdEngine:` | Holds the engine of the process for the reason, such as `@"car"`, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and starts the app without a window when no scene of its window started it yet, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold` whose `end` lets the engine go, which it also does once the plugin lets the hold go, or `nil` with the reason in the log for an empty reason. |
 | `addDisplay:title:view:` | Adds the display `<id>.<name>` of the plugin over a view of the plugin, such as the window of the scene of CarPlay, on iOS, tvOS, visionOS and Mac Catalyst. It returns a `HaylenDisplay` whose `workArea`, `appearance` and `foreground` the plugin sets, whose `postScroll:phase:` and `postKey:pressed:` hand its input to the engine and whose `remove` takes it away, as [displays from plugins](displays.md#displays-from-plugins) describes. It returns `nil` and logs why for an empty name. |
 
 Events that native code sends while no app runs, such as while the app launches or restarts, wait in the runtime, up to 32 of each name with the oldest dropped first, and reach the next app in order once it starts. So a link that opens the app, which the plugin sends retained, reaches the first Lua listener of its name however late it comes.
@@ -1101,7 +1102,31 @@ UIKit runs an app in scenes, and each scene has a role. The engine runs the scen
 - **The connection.** When the system connects a scene, the runtime answers UIKit by its role. The roles of the engine keep the delegates of the engine. The role of an `appleScene` of a plugin of the bundled package, which the runtime reads from its `plugin.json` while the app launches, as it reads `appleClass`, takes the delegate class and the scene class of that plugin. A role that neither the engine nor a plugin runs connects a scene without a delegate, and the log says which role it was and how a plugin runs it. A delegate class that the app lacks, or a scene class that the app does not link, is logged as an error, and the scenes of that role do not run.
 - **The delegate.** UIKit creates the delegate of each scene, so the delegate reaches the plugin through a reference that the plugin class keeps once it loads, which happens before any scene connects. The scenes of plugins never become the window of the app, so they receive none of the [events of the app](#events-of-the-app), which belong to the scene of the window, and their delegate hears its own scene.
 - **The display of a scene.** A plugin that draws the app in its scene, such as the map of a navigation app under the templates of CarPlay, adds the view of the scene as a display of the engine with `addDisplay:title:view:` of its context, and the app opens an output there, as [displays from plugins](displays.md#displays-from-plugins) describes. The safe area of the view of a CarPlay map follows the panels and buttons of CarPlay, which makes the work area of the display.
-- **A scene before the window.** The engine starts the app when the scene of the window of the app connects. A scene of a plugin that connects first, such as the car display when the person opens the app from the car, runs its delegate at once, while the app and its Lua start only once the person opens the app on the phone. Until then the plugin shows what its native part knows alone, and the events it sends wait for the app, as [the Apple context](#the-apple-context) describes.
+- **A scene before the window.** A scene of a plugin that connects before the scene of the window, such as the car display when the person opens the app from the car, runs its delegate at once. Its plugin holds the engine there with `holdEngine:` of its context, which starts the app and its Lua without a window, and then adds the view of the scene as a display, so the app draws its output on the car display. The scene of the window that connects later, once the person opens the app on the phone, takes the window over with the app as it runs. A plugin that does not hold the engine shows what its native part knows alone until the scene of the window starts the app, and the events it sends wait for the app, as [the Apple context](#the-apple-context) describes.
+
+```swift
+// plugins/car-map/apple/CarMapSceneDelegate.swift
+import CarPlay
+
+final class CarMapSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
+    private var hold: HaylenEngineHold?
+    private var display: HaylenDisplay?
+
+    func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect controller: CPInterfaceController, to window: CPWindow) {
+        guard let context = CarMapPlugin.shared?.context else {
+            return
+        }
+
+        hold = context.holdEngine("car")
+        display = context.addDisplay("map", title: "Car map", view: window)
+    }
+
+    func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnect controller: CPInterfaceController, from window: CPWindow) {
+        display?.remove()
+        hold?.end()
+    }
+}
+```
 - **Testing.** The Simulator app of Xcode 26 attaches the CarPlay display of an iOS simulator through I/O > External Displays > CarPlay, while the device tools of Xcode 27 attach one only to a physical iPhone, and no command attaches it without a window. Once the display shows, the UI tests of `haylen test --ui` reach it through the CarPlay apps of the system, `com.apple.CarPlayApp` and `com.apple.CarPlayTemplateUIHost`, and `xcrun simctl io <device> screenshot --display=external` captures it. The CarPlay host of the iOS 26.5 simulator ends as soon as any map template loads, since it sends `vehicleSupportsDestinationSharing` to an object of its own that lacks it, so a navigation app runs its car display on a simulator of another iOS version, such as iOS 18.6. The scene manifest, the routing of roles and the data that a plugin hands its scenes are checked by the tests of the tooling, the engine and the app.
 
 ### Notifications

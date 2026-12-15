@@ -21,6 +21,7 @@
 #if !TARGET_OS_OSX
 #import "platform/apple/ApplePresenter.hpp"
 #import "platform/apple/HaylenDisplay+Runtime.h"
+#import "platform/apple/HaylenEngineHold+Runtime.h"
 #endif
 
 using haylen::core::Log;
@@ -98,6 +99,10 @@ using haylen::platform::VideoStream;
 }
 
 #if !TARGET_OS_OSX
+- (HaylenEngineHold*)holdEngine:(NSString*)reason {
+    return [[HaylenEngineHold alloc] initWithReason:reason];
+}
+
 - (HaylenDisplay*)addDisplay:(NSString*)name title:(NSString*)title view:(UIView*)view {
     // clang-format off
     return BoundaryGuard::run(__func__, nil, [&]() -> HaylenDisplay* {

@@ -161,6 +161,10 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     private var device: NativeDemoDevice?
     private var gamepad: NativeDemoGamepad?
     private let store = NativeDemoStore()
+    #if !os(macOS)
+    // The hold of the engine that the launch argument "--hold-engine" asks for, which starts the app without a window before the scene of its window connects, as the scene of a car display does.
+    private var engineHold: HaylenEngineHold?
+    #endif
 
     func load(with context: HaylenPluginContext) {
         self.context = context
@@ -200,6 +204,11 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
                     continuation.resume(returning: Computed(primes: primes, thread: Thread.isMainThread ? "main" : "background", detail: "the dispatch queue \"" + queue + "\"", language: Self.language))
                 }
             }
+        }
+
+        // The app that the plugin starts without a window reports what it does, which the UI tests of iOS read in the window once it joins the app.
+        context.registerHandler("engineReport") { _, reply in
+            reply(true, [String: Any]())
         }
 
         context.register("fail") { (_: Empty) async throws -> Empty in
@@ -560,6 +569,14 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             }
         }
         completionHandler()
+    }
+    #endif
+
+    #if !os(macOS)
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) {
+        if ProcessInfo.processInfo.arguments.contains("--hold-engine") {
+            engineHold = context.holdEngine("demoLaunch")
+        }
     }
     #endif
 

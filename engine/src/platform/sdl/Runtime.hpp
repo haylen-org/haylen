@@ -116,6 +116,9 @@ class Runtime final {
 #if defined(__APPLE__) && !TARGET_OS_OSX
     // Runs one frame from a timer of the platform while the display link of UIKit stops in the background, for an app that plays audio there.
     void playBackgroundFrame();
+
+    // Runs the app as SDL does once the scene of its window connects, for a hold of the engine that comes before any such scene, such as the car display of CarPlay, with the command line of the process.
+    static void enterForHold();
 #endif
 
   private:
@@ -146,6 +149,11 @@ class Runtime final {
 #endif
 
     static inline Runtime* running = nullptr;
+#if defined(__APPLE__) && !TARGET_OS_OSX
+    // The command line that the process ran with, which a hold of the engine that starts the app hands on as SDL does.
+    static inline int launchCount = 0;
+    static inline char** launchArguments = nullptr;
+#endif
 
     static int enter(int argc, char* argv[]);
     static SDL_AppResult onInitialize(void** state, int argc, char* argv[]);
