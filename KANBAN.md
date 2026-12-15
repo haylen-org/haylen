@@ -11712,7 +11712,7 @@ O AGENTS.md pede que toda conclusão de uma operação da engine receba um dono 
 - **Type:** improvement
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** As 97 capturas 3D no iPhone 17 com iOS 27.2 mostram rótulos sobrepostos na tela pequena (G3D-016, G3D-024, N3D-002 a N3D-004, MDL-005, MDL-006, NAV-011), o rótulo Spot do G3D-004 cortado no topo, as vistas divididas do P3D-004, 005, 007, 008, 009 e 012 pequenas e escuras e o NAV-001 sem rótulos para o pássaro e o peixe, e as capturas do Apple TV e do desktop ainda rodam no Mac da nuvem.
+- **Progress:** No ramo apple-round-fixes (ed09538f4) os rótulos 3D seguem um só layout, ao lado do que nomeiam com linha guia e sem se cobrirem, nas capturas da web de G3D-013, 016, 019, 020 e 024, N3D-001, 003 e 005, NAV-011, MDL-006, P3D-002 e S3D-002, e um GUI escondido antes de desenhar não segura mais a tela de abertura, com teste GuiAnchorTest; faltam a haste do alto-falante do S3D-002 que cruza o chip de 10 m, as capturas no iPhone 17 e a bateria completa de CI.
 
 #### Description
 
@@ -17102,7 +17102,7 @@ Em 2026-12-09 o dono testou no demo do site dois testes da física 3D. No P3D-01
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** A água do P3D-017 agora usa o shader de água com ondas e exclusões, o casco seco fica em 0,00 m e os barcos inclinam no máximo 10,7 graus, com teste de arrastar sem tremor na engine e enquadramento de cima, mas os barcos ainda são compostos de caixas e faltam capturas no Metal. As correções estão no branch verify-3d em 0688cad0f, que entra na main depois da matriz completa.
+- **Progress:** Nas capturas do ramo apple-round-fixes, baseado no verify-3d, o P3D-017 ainda mostra formas cinzas sem forma definida antes e depois, então a correção do verify-3d não fecha o cartão.
 
 #### Description
 
@@ -17927,6 +17927,7 @@ O vidro do G3D-021 refrata e projeta uma sombra suave, mas a sombra não leva a 
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
+- **Progress:** O ramo apple-round-fixes (c97845a1e) recua o texto do banner e o runner observa drawnScreen; o PLG-007 falhou nas 3 execuções antes e passou nas 3 depois em 1280x720, 1024x600 e 960x540 na web; falta o simulador do visionOS no Mac alugado.
 
 #### Description
 
@@ -17949,6 +17950,7 @@ No simulador do Apple Vision Pro com visionOS 27.2, o PLG-007 falha nas duas rod
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** O ramo apple-round-fixes (790adc776 e 2535d52a0) só foca um campo depois de a pessoa ativar a página, nunca sob a tela de giro, e só abre o teclado do telefone para o campo tocado; a checagem da entrada de texto da web ganhou o toque em outro campo durante a edição e passa no Chrome; falta o Safari do simulador do iOS 27.2.
 
 #### Description
 
