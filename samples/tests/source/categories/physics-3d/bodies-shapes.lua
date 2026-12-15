@@ -52,8 +52,8 @@ function BodiesShapes:enter()
 
     local world = physics3d.newWorld({owner = self})
     self.world = world
+    self.floor = world:addBody({type = 'static', shape = physics3d.newBox({20, 0.2, 10}), position = {0, -0.1, 0}})
     self.statics = {
-        world:addBody({type = 'static', shape = physics3d.newBox({20, 0.2, 10}), position = {0, -0.1, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({5, 0.2, 4}), position = {-4, 2, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(-20))}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.2, 2, 10}), position = {-9.9, 1, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.2, 2, 10}), position = {9.9, 1, 0}}),
@@ -61,6 +61,7 @@ function BodiesShapes:enter()
         world:addBody({type = 'static', shape = physics3d.newBox({20, 0.6, 0.2}), position = {0, 0.3, 4.9}}),
     }
     self.paddle = world:addBody({type = 'kinematic', shape = physics3d.newBox({3, 0.2, 1}), position = {4, 2, 0}, angularVelocity = {0, 0, self.paddleSpeed}})
+    self:show(self.floor, {color = 'ground'})
     self:showAll(self.statics)
     self:show(self.paddle, {color = 'accent'})
     self:reach(world)

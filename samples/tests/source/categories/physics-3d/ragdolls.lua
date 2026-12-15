@@ -81,7 +81,7 @@ function Ragdolls:build()
             ragdoll:driveToPose(self.pose)
             ragdoll.motorStrength = self.strength
         end
-        self:show(floor, {pane = index})
+        self:show(floor, {pane = index, color = 'ground'})
         for part = 1, ragdoll.partCount do
             self:show(ragdoll:body(part), {pane = index})
         end

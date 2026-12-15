@@ -83,7 +83,7 @@ function InternalEdges:buildFloor()
             half.ground:destroy()
         end
         half.ground = half.world:addBody({type = 'static', shape = self.floor})
-        self:show(half.ground, {shape = self.floor, pane = half.pane})
+        self:show(half.ground, {shape = self.floor, pane = half.pane, color = 'ground'})
     end
 end
 

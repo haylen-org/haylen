@@ -41,7 +41,8 @@ function Vehicles:enter()
     self.halves = {}
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
-        local half = {world = world, statics = Vehicles.course(world), heading = 1, pane = index}
+        local floor, statics = Vehicles.course(world)
+        local half = {world = world, floor = floor, statics = statics, heading = 1, pane = index}
         self:addVehicle(half, Vehicles.starts[index], Vehicles.facing)
         self:reach(world, {pane = index})
         self.halves[index] = half
@@ -75,11 +76,11 @@ function Vehicles:exit()
     input.clearVirtual()
 end
 
--- The field of a world: a floor between four walls with two bumps and a ramp up to a deck by the far wall.
+-- The field of a world: a floor between four walls with two bumps and a ramp up to a deck by the far wall. Returns the floor and the other bodies that never move.
 function Vehicles.course(world)
     local size = Vehicles.field
+    local floor = world:addBody({type = 'static', shape = physics3d.newBox({size * 2, 0.2, size * 2}), position = {0, -0.1, 0}, friction = 1})
     local statics = {
-        world:addBody({type = 'static', shape = physics3d.newBox({size * 2, 0.2, size * 2}), position = {0, -0.1, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.4, 1.5, size * 2}), position = {-size, 0.75, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.4, 1.5, size * 2}), position = {size, 0.75, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({size * 2, 1.5, 0.4}), position = {0, 0.75, -size}}),
@@ -93,7 +94,7 @@ function Vehicles.course(world)
     for _, body in ipairs(statics) do
         body.friction = 1
     end
-    return statics
+    return floor, statics
 end
 
 -- Adds the vehicle of a half where it stands, the car in the first world and the tank in the second, with the torque of the engines on screen.
@@ -137,6 +138,7 @@ end
 -- Shows the field, the chassis and the wheels of both worlds. Each wheel follows the vehicle that its world holds now, so a vehicle made anew only shows its chassis again.
 function Vehicles:showHalves()
     for _, half in ipairs(self.halves) do
+        self:show(half.floor, {pane = half.pane, color = 'ground'})
         self:showAll(half.statics, {pane = half.pane})
         self:show(half.vehicle.body, {pane = half.pane, color = 'accent'})
         local mesh = self:wheelMesh(half.wheelWidth)
@@ -195,6 +197,7 @@ end
 function Vehicles:setGrip(value)
     self.grip = value
     for _, half in ipairs(self.halves) do
+        half.floor.friction = value
         for _, body in ipairs(half.statics) do
             body.friction = value
         end

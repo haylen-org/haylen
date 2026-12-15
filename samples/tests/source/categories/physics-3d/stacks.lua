@@ -41,7 +41,7 @@ function Stacks:build()
     self.halves = {}
     for index, settings in ipairs({{passes = self.passes, ratio = self.ratio}, Stacks.solution}) do
         local world = physics3d.newWorld({owner = self, velocitySteps = settings.passes, sleepEnabled = self.sleep})
-        self:show(world:addBody({type = 'static', shape = physics3d.newBox({6, 0.2, 4}), position = {0, -0.1, 0}}), {pane = index})
+        self:show(world:addBody({type = 'static', shape = physics3d.newBox({6, 0.2, 4}), position = {0, -0.1, 0}}), {pane = index, color = 'ground'})
         local crates = {}
         for level = 0, Stacks.levels do
             crates[#crates + 1] = world:addBody({shape = self.crate, position = {0, 0.25 + level * 0.5, 0}})

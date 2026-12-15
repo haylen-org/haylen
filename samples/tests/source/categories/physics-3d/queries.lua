@@ -42,7 +42,7 @@ function Queries:enter()
     for index, body in ipairs(self.bodies) do
         body.data = index
     end
-    self:showAll(self.statics)
+    self:showAll(self.statics, {color = 'ground'})
     self:show(self.zone, {color = function(body) return self.inside[body.data] and 'accent' or 'water' end, castsShadows = false})
     self:showAll(self.bodies, {color = function(body) return self:paint(body) end})
     self:reach(world)

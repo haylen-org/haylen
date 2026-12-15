@@ -54,7 +54,7 @@ function Units:build()
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({8 * unit, 0.2 * unit, 4 * unit}), position = {0, -0.1 * unit, 0}})
         local crate = world:addBody({shape = physics3d.newBox({unit, unit, unit}), position = {0, self.height * unit, 0}})
         -- Each half draws its world at a scale that shows its crate at the same size.
-        self:show(floor, {pane = index, scale = 1 / unit})
+        self:show(floor, {pane = index, scale = 1 / unit, color = 'ground'})
         self:show(crate, {pane = index, scale = 1 / unit, color = 'accent'})
         local factor = self.scaled and unit or 1
         world.gravity = {0, -m.standardGravity * factor, 0}
