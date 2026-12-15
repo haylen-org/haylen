@@ -32,12 +32,6 @@ class NativeWindow {
         return window != nullptr ? window->queryDisplay() : nullptr;
     }
 
-    // The `GameActivity` that holds the window on Android, and null elsewhere or while no window is open.
-    [[nodiscard]] static void* getActivity() noexcept {
-        const NativeWindow* window = current.load();
-        return window != nullptr ? window->queryActivity() : nullptr;
-    }
-
     // The size of the framebuffer in pixels and the framebuffer pixels per unit of the coordinates the system gives the window, points on Apple platforms and the web, and pixels of the window on Android, which an installed window reports from the moment the system creates it.
     [[nodiscard]] static math::Vec2 getFramebufferSize() noexcept {
         return current.load()->queryFramebufferSize();
@@ -55,7 +49,6 @@ class NativeWindow {
     [[nodiscard]] virtual bool queryOpen() const noexcept = 0;
     [[nodiscard]] virtual void* queryHandle() const noexcept = 0;
     [[nodiscard]] virtual void* queryDisplay() const noexcept = 0;
-    [[nodiscard]] virtual void* queryActivity() const noexcept = 0;
     [[nodiscard]] virtual math::Vec2 queryFramebufferSize() const noexcept = 0;
     [[nodiscard]] virtual float queryScale() const noexcept = 0;
 

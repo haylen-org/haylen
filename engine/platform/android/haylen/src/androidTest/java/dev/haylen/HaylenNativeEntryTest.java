@@ -24,11 +24,11 @@ public class HaylenNativeEntryTest {
     // A native method whose C++ fails, here on languages that are not JSON, returns to Java and leaves an engine error that names it, instead of ending the process.
     @Test
     public void turnsAFailedNativeMethodIntoAnEngineError() throws Exception {
-        Method languages = HaylenActivity.class.getDeclaredMethod("nativeLanguages", byte[].class);
+        Method languages = HaylenSystemState.class.getDeclaredMethod("nativeLanguages", byte[].class);
         languages.setAccessible(true);
         languages.invoke(null, (Object) "not json".getBytes(StandardCharsets.UTF_8));
 
-        assertTrue("The log of the process names the native method that failed.", waitForError("Java_dev_haylen_HaylenActivity_nativeLanguages"));
+        assertTrue("The log of the process names the native method that failed.", waitForError("Java_dev_haylen_HaylenSystemState_nativeLanguages"));
     }
 
     // The log of the engine reaches logcat with the tag of the engine, where the process reads its own lines.

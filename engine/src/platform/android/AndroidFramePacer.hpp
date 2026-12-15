@@ -4,7 +4,7 @@
 
 namespace haylen::platform {
 
-// Decides when the frame thread of an Android activity plays the app. A resumed activity with a window draws a frame for each refresh of the display, also while a dialog or the notification shade has the focus of its window. A paused activity draws nothing, but ticks a started app ten times a second, so its event loop, timers and callbacks go on under another activity and in the background. Times are seconds of the monotonic clock. It compiles on every platform, so the tests of every host check it.
+// Decides when the frame thread of Android plays the app. A resumed activity with a window draws a frame for each refresh of the display, also while a dialog or the notification shade has the focus of its window, and so does a display of a plugin while it shows the app, such as a car display, with or without an activity. Otherwise the app draws nothing, but a started app ticks ten times a second, so its event loop, timers and callbacks go on under another activity, in the background and without an activity. Times are seconds of the monotonic clock. It compiles on every platform, so the tests of every host check it.
 class AndroidFramePacer final {
   public:
     static constexpr double kTickSeconds = 0.1;
@@ -17,13 +17,18 @@ class AndroidFramePacer final {
         window = value;
     }
 
-    // Whether the app plays, from the first frame of the activity until the app ends.
+    // Whether a display that a plugin provides shows the app now.
+    void setDisplayShown(bool value) noexcept {
+        displayShown = value;
+    }
+
+    // Whether the app plays, from its first frame until it ends.
     void setStarted(bool value) noexcept {
         started = value;
     }
 
     [[nodiscard]] bool isDrawing() const noexcept {
-        return resumed && window;
+        return (resumed && window) || displayShown;
     }
 
     // Whether the tick of a paused app is due at the time, which then schedules the next one.
@@ -37,13 +42,14 @@ class AndroidFramePacer final {
 
   private:
     [[nodiscard]] bool isTicking() const noexcept {
-        return started && !resumed;
+        return started && !resumed && !displayShown;
     }
 
     std::optional<double> last;
     double nextTick = 0.0;
     bool resumed = false;
     bool window = false;
+    bool displayShown = false;
     bool started = false;
 };
 

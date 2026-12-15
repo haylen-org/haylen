@@ -38,6 +38,7 @@ class WindowBinding final {
     static void pushCutoutsChanged(lua_State* L, const haylen::core::Engine::WindowCutoutsChanged& event);
     [[nodiscard]] static std::function<void(haylen::platform::SystemAnswer)> awaitAnswer(lua_State* L);
 
+    static int attached(lua_State* L);
     static int framebufferSize(lua_State* L);
     static int dpiScale(lua_State* L);
     static int fullscreen(lua_State* L);

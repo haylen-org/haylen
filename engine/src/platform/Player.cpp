@@ -17,6 +17,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -552,6 +553,9 @@ void Player::launch() {
     if (DevelopmentSession* session = host->getDevelopmentSession()) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(app.package));
     }
+
+    // An engine that starts without a window starts for the oldest hold that keeps it.
+    host->setLaunchReason(reported.isWindowAttached() ? std::string(Host::kWindowLaunchReason) : getKernel().getEngineHolds().getReason());
 
     try {
         if (!launchProcess(core::Kernel::Phase::Ready)) {

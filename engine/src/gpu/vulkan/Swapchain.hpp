@@ -35,8 +35,8 @@ class Swapchain final {
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;
 
-    // Joins the device that draws into the surface, whose queue must present to it, with a semaphore of acquired images for each of its frames in flight. Throws `std::runtime_error` when the queue cannot present to the surface.
-    void attach(const Context& owner, std::size_t frames);
+    // Joins the device that draws into the surface, whose queue must present to it, with a semaphore of acquired images for each of its frames in flight, in the color format that the other swapchains of the device take where the surface offers it, or `VK_FORMAT_UNDEFINED` for the first swapchain. Throws `std::runtime_error` when the queue cannot present to the surface.
+    void attach(const Context& owner, std::size_t frames, VkFormat drawn);
 
     [[nodiscard]] VkSurfaceKHR getSurface() const noexcept {
         return surface;
@@ -66,6 +66,9 @@ class Swapchain final {
     [[nodiscard]] VkSemaphore getAcquired(std::size_t frame) const noexcept {
         return acquired[frame];
     }
+
+    // The color format of the images, the one that the other swapchains of the device take where the surface offers it, and otherwise eight bits a channel without the conversion of sRGB formats, since the engine blends in the values it stores.
+    [[nodiscard]] static VkSurfaceFormatKHR chooseFormat(std::span<const VkSurfaceFormatKHR> formats, VkFormat drawn) noexcept;
 
     // The present mode of the frames, which is FIFO with vertical sync and where the surface offers no other.
     [[nodiscard]] static VkPresentModeKHR choosePresentMode(std::span<const VkPresentModeKHR> modes, bool vsync) noexcept;
@@ -160,7 +163,6 @@ class Swapchain final {
         VkImageView view = VK_NULL_HANDLE;
     };
 
-    [[nodiscard]] static VkSurfaceFormatKHR chooseFormat(std::span<const VkSurfaceFormatKHR> formats) noexcept;
     [[nodiscard]] std::vector<VkPresentModeKHR> readPresentModes() const;
     [[nodiscard]] static VkCompositeAlphaFlagBitsKHR chooseCompositeAlpha(VkCompositeAlphaFlagsKHR supported, bool transparent) noexcept;
     [[nodiscard]] static VkSurfaceTransformFlagBitsKHR chooseTransform(const VkSurfaceCapabilitiesKHR& capabilities) noexcept;

@@ -95,6 +95,22 @@ void AndroidOutputs::endFrame() noexcept {
     released.notify_all();
 }
 
+std::uint64_t AndroidOutputs::retireWindow(ANativeWindow* window) {
+    const std::scoped_lock lock(mutex);
+    if (!Player::isPlaying()) {
+        ANativeWindow_release(window);
+        return 0;
+    }
+
+    retiring.push_back({.sequence = ++retiredSequence, .window = window, .drawable = nullptr});
+    return retiredSequence;
+}
+
+bool AndroidOutputs::waitReleased(std::uint64_t sequence) {
+    std::unique_lock lock(mutex);
+    return released.wait_for(lock, kReleaseTimeout, [sequence] { return releasedSequence >= sequence; });
+}
+
 // The window holds a reference of its own, which the entry keeps or lets go of.
 void AndroidOutputs::receiveSurface(JNIEnv& env, std::uint32_t number, jobject surface, int width, int height, float scale) {
     ANativeWindow* window = surface != nullptr ? ANativeWindow_fromSurface(&env, surface) : nullptr;

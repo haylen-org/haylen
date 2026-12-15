@@ -1,7 +1,5 @@
 #pragma once
 
-#include <game-activity/GameActivity.h>
-
 #include <atomic>
 #include <cstdint>
 #include <mutex>
@@ -16,11 +14,9 @@
 
 namespace haylen::platform {
 
-// The `GameActivity` of the app and what its Java side reports: the safe area, the status bar, the orientation and the fold of the screen, set on the UI thread, whether the device is a TV, and whether the app has drawn, which the splash screen reads.
+// What the Java side of the activity of the app reports: the safe area, the status bar, the orientation and the fold of the screen, set on the UI thread, whether the device is a TV, and whether the app has drawn, which the splash screen reads.
 class AndroidActivity final {
   public:
-    [[nodiscard]] static const GameActivity& getNative();
-
     // Keeps the insets of the safe area and the height in window pixels of the status bar while it shows, which the activity reports together.
     static void setSafeArea(const math::Insets& insets, float statusBar);
     [[nodiscard]] static math::Insets getSafeAreaInsets();

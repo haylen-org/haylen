@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 5 of the contract.
+The engine follows version 6 of the contract.
 
 ## The context core
 
@@ -135,6 +135,7 @@ A singleton service. The process that plays the apps, which outlives every engin
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `exit(status: i32, reason: string)` | Nothing | `any` | `invalid`, `unsupported` | Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns. |
+| `holdEngine(reason: string, owner: owner)` | Nothing | `any` | `invalid`, `stale` | Keeps an engine running until the owner ends, and starts one when none runs, such as for the car display of CarPlay, a media service that a car connects to or a message from a watch. The engine runs while a hold or a window lasts, also without a window, and the app reads the reason of the oldest hold that lasts as the reason it started. A hold never keeps a process that the system ends. |
 
 ### `haylen.core.Lifetimes`
 

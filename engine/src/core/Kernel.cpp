@@ -15,6 +15,7 @@
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/LogClient.hpp"
@@ -30,7 +31,7 @@ struct Kernel::State {
     // clang-format off
     explicit State(Kernel& kernel) : log(lifetimes, [&kernel](std::exception_ptr failure) {
         kernel.post([failure](EventBus&) { std::rethrow_exception(failure); });
-    }), process(kernel) {}
+    }), process(kernel, lifetimes) {}
     // clang-format on
 
     ServiceRegistry services;
@@ -39,6 +40,7 @@ struct Kernel::State {
     MemoryService memory;
     PluginsService plugins;
     ProcessService process;
+    EngineHolds engineHolds;
     std::unique_ptr<PluginScope> scope;
     std::array<bool, 3> launched{};
     bool launching = false;
@@ -130,6 +132,10 @@ void Kernel::exit(int status, std::string_view reason) {
 
 const std::optional<Kernel::Exit>& Kernel::getExit() const noexcept {
     return state->exit;
+}
+
+EngineHolds& Kernel::getEngineHolds() noexcept {
+    return state->engineHolds;
 }
 
 // A plugin that fails to stop still lets the plugins before it stop, and its failure reaches the log, since the process ends.

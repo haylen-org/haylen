@@ -18,6 +18,7 @@
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidAssetPackage.hpp"
 #include "platform/android/AndroidAssetReader.hpp"
+#include "platform/android/AndroidContext.hpp"
 #include "platform/android/AndroidDeviceInfo.hpp"
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidFonts.hpp"
@@ -66,7 +67,7 @@ std::vector<std::string> AndroidServices::getNativePlugins() {
 
 // A protected release is a flat folder of manifests and shards, while a development build ships the package with its index.
 std::shared_ptr<io::Package> AndroidServices::openBundledPackage() {
-    AAssetManager* manager = AndroidActivity::getNative().assetManager;
+    AAssetManager* manager = &AndroidContext::getAssets();
     const AndroidAssetReader::Handle manifest(AAssetManager_open(manager, ("app/" + std::string(content::ReleasePackage::kAppManifestFile)).c_str(), AASSET_MODE_UNKNOWN), &AAsset_close);
     if (manifest != nullptr) {
         return content::ReleasePackage::openBundled(AndroidAssetPackage::openFlat(manager, "app"), content::Bootstrap::find(), [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
@@ -76,12 +77,12 @@ std::shared_ptr<io::Package> AndroidServices::openBundledPackage() {
 }
 
 std::filesystem::path AndroidServices::getUserDataDirectory(std::string_view identifier) {
-    return std::filesystem::path(AndroidActivity::getNative().internalDataPath) / std::string(identifier);
+    return AndroidContext::getFilesFolder() / std::string(identifier);
 }
 
 // Downloaded content comes back with a download, so it lives in the folder of the app that Android leaves out of its backups, next to the files folder.
 std::filesystem::path AndroidServices::getContentStoreDirectory(std::string_view identifier) {
-    return std::filesystem::path(AndroidActivity::getNative().internalDataPath).parent_path() / "no_backup" / (std::string(identifier) + "-content");
+    return AndroidContext::getFilesFolder().parent_path() / "no_backup" / (std::string(identifier) + "-content");
 }
 
 void AndroidServices::persistUserData() {}

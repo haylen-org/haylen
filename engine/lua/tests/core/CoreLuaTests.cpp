@@ -109,6 +109,14 @@ TEST(CoreLuaTest, ReturnsTheLaunchArgumentsOfTheApp) {
     EXPECT_EQ(fixture.lua("local arguments = require('haylen').launchArguments() arguments[3] = 'changed' return table.concat(require('haylen').launchArguments(), ' ')"), "--test PLG-011");
 }
 
+// The app reads why its engine started: for its window, or for the hold that started it without one.
+TEST(CoreLuaTest, ReturnsWhyTheEngineStarted) {
+    test::LuaFixture fixture;
+    EXPECT_EQ(fixture.lua("return require('haylen').launchReason()"), "window");
+    fixture.host().setLaunchReason("car");
+    EXPECT_EQ(fixture.lua("return require('haylen').launchReason()"), "car");
+}
+
 // A covered app draws the one frame that stays on screen under the cover, and draws again once the cover ends.
 TEST(CoreLuaTest, TellsWhetherTheFrameDraws) {
     test::LuaFixture fixture;

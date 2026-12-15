@@ -4,6 +4,7 @@ import android.app.Application;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.Surface;
 import androidx.activity.result.contract.ActivityResultContract;
 import java.util.ArrayList;
 import java.util.List;
@@ -129,6 +130,21 @@ public final class HaylenPluginContext {
 
         --covers;
         nativeUncoverApp();
+    }
+
+    // Keeps the engine of the process running for the reason, such as `car`, until the hold is released, also while no activity shows the app, and starts the app without an activity when none runs, such as for a service that a car binds to. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process: the plugin keeps it the way Android offers, such as a bound or foreground service.
+    public HaylenEngineHold holdEngine(String reason) {
+        return HaylenEngine.hold(application, reason);
+    }
+
+    // Shows the app on the surface of the plugin as the display `<id>.<name>`, such as the surface of the `SurfaceCallback` of the Car App Library, with its size in pixels and the pixels in a point of the screen it lies on. The app lists it with `display.list()` and opens an output on it.
+    public HaylenDisplay addDisplay(String name, String title, Surface surface, int width, int height, float density) {
+        if (name == null || name.isEmpty()) {
+            throw new IllegalArgumentException("A display of the plugin \"" + id + "\" needs a name.");
+        }
+
+        HaylenEngine.load(application);
+        return new HaylenDisplay(id + "." + name, id, title, surface, width, height, density);
     }
 
     // Runs the task at once on the main thread, and posts it there from any other thread.

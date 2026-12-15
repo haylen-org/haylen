@@ -34,6 +34,18 @@ TEST(WindowLuaTest, ChangesTheDesktopOptions) {
     EXPECT_NE(fixture.lua("window.setDecorated(1)").find("error: "), std::string::npos);
 }
 
+// The app hears the window that goes and comes back while a hold of the engine keeps it running, and reads whether it has one.
+TEST(WindowLuaTest, TellsWhetherTheAppHasAWindow) {
+    test::LuaFixture fixture;
+    fixture.runLua("window = require('haylen.window') heard = {} require('haylen.events').on('windowDetached', function() heard[#heard + 1] = 'detached ' .. tostring(window.attached()) end) require('haylen.events').on('windowAttached', function() heard[#heard + 1] = 'attached ' .. tostring(window.attached()) end)");
+    EXPECT_EQ(fixture.lua("return tostring(window.attached())"), "true");
+
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::WindowAttached});
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ', ')"), "detached false, attached true");
+}
+
 TEST(WindowLuaTest, ShowsTheStatusBarWithItsContentAndColor) {
     test::LuaFixture fixture;
     fixture.runLua("window = require('haylen.window')");

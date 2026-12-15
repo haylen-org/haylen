@@ -20,8 +20,8 @@ from tests.platforms.desktop.desktop_fixture import DesktopFixture
 class ConfigurationDeclarationsTest:
     """A Debug and a Release build of an app declare and integrate the same: the permissions, the keys of the property lists, the entitlements, the privacy entries, the entries of the Android manifest, the desktop entries and the page of the web. The two differ only in what development is, so these tests prepare one app with a plugin in both configurations and compare what each project declares."""
 
-    # The activity of an Android release loads the library that compiles the bootstrap of its protected release, while a Debug build loads the player of the SDK, so that one value names the library of each configuration.
-    ANDROID_LIBRARY = re.compile(r'(android:name="android\.app\.lib_name"\s+android:value=")[^"]*(")')
+    # An Android release loads the library that compiles the bootstrap of its protected release, while a Debug build loads the player of the SDK, so the values that name the library, of the activity and of the application, name the library of each configuration.
+    ANDROID_LIBRARY = re.compile(r'(android:name="(?:android\.app\.lib_name|dev\.haylen\.library)"\s+android:value=")[^"]*(")')
 
     @staticmethod
     def prepare_both(prepare) -> tuple[dict[str, bytes], dict[str, bytes]]:

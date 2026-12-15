@@ -13,6 +13,7 @@
 
 namespace haylen::core {
 
+class EngineHolds;
 class LifetimesService;
 class PluginScope;
 class PluginSet;
@@ -55,6 +56,9 @@ class Kernel final {
     // Ends the process once the launch hook or the start of the plugin of the process that asks returns, with the status and the reason that the log keeps. Throws `ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the system forbids it and with `HAYLEN_RESULT_INVALID` once the process launched.
     void exit(int status, std::string_view reason);
     [[nodiscard]] const std::optional<Exit>& getExit() const noexcept;
+
+    // The holds that keep the engine of the process running, also without a window, which `haylen.core.Process.holdEngine` makes.
+    [[nodiscard]] EngineHolds& getEngineHolds() noexcept;
 
     // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
     void shutdown() noexcept;

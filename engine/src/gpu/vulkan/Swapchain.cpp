@@ -12,7 +12,7 @@
 
 namespace haylen::gpu::vulkan {
 
-void Swapchain::attach(const Context& owner, std::size_t frames) {
+void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn) {
     if (!owner.hasSwapchain() || !owner.canPresent(surface)) {
         throw std::runtime_error("The queue of the Vulkan device cannot present to the surface.");
     }
@@ -34,7 +34,7 @@ void Swapchain::attach(const Context& owner, std::size_t frames) {
         throw std::runtime_error("The surface of the window offers the Vulkan device no color format.");
     }
 
-    const VkSurfaceFormatKHR chosen = chooseFormat(std::span(formats.data(), count));
+    const VkSurfaceFormatKHR chosen = chooseFormat(std::span(formats.data(), count), drawn);
     format = chosen.format;
     colorSpace = chosen.colorSpace;
 }
@@ -53,9 +53,12 @@ Swapchain::~Swapchain() {
     vkDestroySurfaceKHR(instance, surface, nullptr);
 }
 
-// The engine blends in the values it stores, so the swapchain takes eight bits a channel without the conversion of sRGB formats.
-VkSurfaceFormatKHR Swapchain::chooseFormat(std::span<const VkSurfaceFormatKHR> formats) noexcept {
-    for (const VkFormat preferred : {VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}) {
+VkSurfaceFormatKHR Swapchain::chooseFormat(std::span<const VkSurfaceFormatKHR> formats, VkFormat drawn) noexcept {
+    for (const VkFormat preferred : {drawn, VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}) {
+        if (preferred == VK_FORMAT_UNDEFINED) {
+            continue;
+        }
+
         for (const VkSurfaceFormatKHR& offered : formats) {
             if (offered.format == preferred && offered.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
                 return offered;

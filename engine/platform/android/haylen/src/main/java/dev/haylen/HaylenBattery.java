@@ -7,7 +7,7 @@ import android.content.IntentFilter;
 import android.os.BatteryManager;
 import androidx.core.content.ContextCompat;
 
-// Tells the engine the battery of the device from the sticky `ACTION_BATTERY_CHANGED` broadcast, when the activity starts and whenever the battery changes, while the activity lives.
+// Tells the engine the battery of the device from the sticky `ACTION_BATTERY_CHANGED` broadcast, once the native library loads and whenever the battery changes, for the whole process.
 final class HaylenBattery extends BroadcastReceiver {
     private final Context context;
 
@@ -21,10 +21,6 @@ final class HaylenBattery extends BroadcastReceiver {
         if (current != null) {
             onReceive(context, current);
         }
-    }
-
-    void unregister() {
-        context.unregisterReceiver(this);
     }
 
     // A device without a battery, such as a TV, leaves the battery out of the broadcast.

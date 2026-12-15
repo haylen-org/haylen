@@ -18,7 +18,6 @@ import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CombinedVibration;
-import android.os.LocaleList;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -46,7 +45,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 // Hosts a Haylen app. The class `GameActivity`, an `AppCompatActivity`, loads the native library that the `android.app.lib_name` meta-data names and draws the app in a `SurfaceView` of an ordinary view hierarchy, so plugins place views over the app, register Activity Result launchers and use fragments, dialogs and Compose.
@@ -76,10 +74,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static volatile String[] launchArguments = new String[0];
 
     private final HaylenSplash splash = new HaylenSplash(this);
-    private final HaylenBattery battery = new HaylenBattery(this);
-    private final HaylenPowerSaving powerSaving = new HaylenPowerSaving(this);
-    private final HaylenThermalState thermalState = new HaylenThermalState(this);
-    private final HaylenTimeZone timeZone = new HaylenTimeZone(this);
     private final HaylenAccessibility accessibility = new HaylenAccessibility(this);
     private HaylenAccessibilityTree accessibilityTree;
     private HaylenRequirements requirements;
@@ -88,7 +82,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private HaylenTextInput textInput;
     private HaylenNetwork network;
     private HaylenFold fold;
-    private HaylenDisplays displays;
     HaylenOutputs outputs;
     private OnBackPressedCallback backCallback;
     private final HaylenTouchpadSwipe touchpadSwipe = new HaylenTouchpadSwipe();
@@ -105,7 +98,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         HaylenBridge.attach(this);
         String[] arguments = getIntent().getStringArrayExtra(ARGUMENTS_EXTRA);
         launchArguments = arguments == null ? new String[0] : arguments;
-        // The class `GameActivity` loads the native library here, whose runtime starts the frame thread of the app.
+        // The engine of the process loads the native library first, which may run the app already for a hold of a plugin, and the class `GameActivity` attaches the activity to that app here.
+        HaylenEngine.load(this);
         super.onCreate(savedInstanceState);
         // A new activity starts with the link as its intent, while a restored one hands it to the plugins as a new intent once they heard of the activity.
         Intent link = pendingLink;
@@ -119,19 +113,12 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         nativeTelevision(isTelevision(this));
         nativeDensity(getResources().getDisplayMetrics().density);
         nativeOrientation(getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
-        nativeTheme(isDark(getResources().getConfiguration()));
-        nativeLanguages(readLanguages(getResources().getConfiguration()));
-        battery.register();
-        powerSaving.register();
-        thermalState.register();
-        timeZone.register();
         accessibility.register();
         accessibilityTree.reportWanted();
         fold = new HaylenFold(this);
         fold.register();
-        displays = new HaylenDisplays(this);
         outputs = new HaylenOutputs(this);
-        displays.register();
+        HaylenEngine.reportDisplays();
 
         // The views over the app share the layout of its surface, above it.
         FrameLayout content = findViewById(contentViewId);
@@ -217,7 +204,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         }
 
         controller.show(WindowInsetsCompat.Type.statusBars());
-        controller.setAppearanceLightStatusBars(statusBar == STATUS_BAR_DARK || (statusBar == STATUS_BAR_AUTO && !isDark(getResources().getConfiguration())));
+        controller.setAppearanceLightStatusBars(statusBar == STATUS_BAR_DARK || (statusBar == STATUS_BAR_AUTO && !HaylenSystemState.isDark(getResources().getConfiguration())));
     }
 
     // The navigation bar shows while the system takes its gestures at once, and otherwise hides like the status bar, so the first swipe from the bottom or a side only shows the bars for a while and a second swipe acts. The deferred gestures also keep the back gesture off the lower part of the side edges, where the thumbs hold the controls of a game.
@@ -280,11 +267,9 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         super.onConfigurationChanged(configuration);
         nativeDensity(configuration.densityDpi / (float) DisplayMetrics.DENSITY_DEFAULT);
         nativeOrientation(configuration.orientation == Configuration.ORIENTATION_PORTRAIT);
-        nativeTheme(isDark(configuration));
-        nativeLanguages(readLanguages(configuration));
         applyStatusBar();
         accessibility.report();
-        displays.report();
+        HaylenEngine.reportDisplays();
         overlays.refresh();
         turnScreen.report(configuration);
         turnScreen.refresh();
@@ -332,21 +317,16 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         return super.dispatchGenericMotionEvent(event);
     }
 
-    // The app stops inside `GameActivity`, which runs its cleanup and lets the activity finish, while the bridge, the text input and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
+    // The activity leaves the engine inside `GameActivity`, which ends the app unless a plugin holds the engine, while the bridge, the text input and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
     @Override
     protected void onDestroy() {
         super.onDestroy();
         HaylenPlugins.activityDestroyed(this);
         overlays.removeAll();
         splash.dismiss();
-        battery.unregister();
-        powerSaving.unregister();
-        thermalState.unregister();
-        timeZone.unregister();
         accessibility.unregister();
         accessibilityTree.detach();
         fold.unregister();
-        displays.unregister();
         outputs.dismissAll();
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
 
@@ -356,6 +336,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         HaylenTextInput.detach(textInput);
         HaylenBridge.detach(this);
+        HaylenEngine.reportDisplays();
     }
 
     // Hiding the interface is the only trim level that says nothing about memory pressure. The levels at which the system ends processes soon are critical, a running app whose device is about to end background processes and a cached app that comes first in the list of those that end. Android 14 and later send only the levels of the hidden interface and of the background, and earlier versions send every level.
@@ -445,13 +426,9 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine when the first app of the process starts, with what Android tells about the device as the JSON that `AndroidDeviceInfo` reads. A tablet is a device whose smallest screen side has the 600 dp that the tablet layouts of Android start at, the processor has a name from Android 12 on, and a value that the device reports as `Build.UNKNOWN` stays unknown.
     static byte[] systemInfo() {
-        HaylenActivity activity = HaylenBridge.activity();
-        if (activity == null) {
-            return "{}".getBytes(StandardCharsets.UTF_8);
-        }
-
+        Context context = HaylenEngine.context();
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-        activity.getSystemService(ActivityManager.class).getMemoryInfo(memory);
+        context.getSystemService(ActivityManager.class).getMemoryInfo(memory);
         Map<String, Object> info = new HashMap<>();
         info.put("osVersion", Build.VERSION.RELEASE);
         info.put("deviceModel", Build.MODEL);
@@ -466,8 +443,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
         info.put("cpuCores", Runtime.getRuntime().availableProcessors());
         info.put("memoryBytes", memory.totalMem);
-        info.put("television", isTelevision(activity));
-        info.put("tablet", activity.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+        info.put("television", isTelevision(context));
+        info.put("tablet", context.getResources().getConfiguration().smallestScreenWidthDp >= 600);
         return new JSONObject(info).toString().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -564,8 +541,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine when an app starts, with the sentence that the network errors of the engine end with while the app lacks the permission `INTERNET`, or nothing.
     static byte[] networkRequirement() {
-        HaylenActivity activity = HaylenBridge.activity();
-        if (activity == null || activity.requirements.isGranted(Manifest.permission.INTERNET)) {
+        if (new HaylenRequirements(HaylenEngine.context(), "The engine").isGranted(Manifest.permission.INTERNET)) {
             return new byte[0];
         }
 
@@ -690,21 +666,6 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         return televisionMode || context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
     }
 
-    // The locales of the configuration are the languages the person prefers, or the language that the settings of Android 13 and later give the app alone, as a JSON array of tags.
-    private static byte[] readLanguages(Configuration configuration) {
-        LocaleList locales = configuration.getLocales();
-        JSONArray languages = new JSONArray();
-        for (int index = 0; index < locales.size(); ++index) {
-            languages.put(locales.get(index).toLanguageTag());
-        }
-
-        return languages.toString().getBytes(StandardCharsets.UTF_8);
-    }
-
-    private static boolean isDark(Configuration configuration) {
-        return (configuration.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-    }
-
     // The surface the app draws on. The class `GameActivity` focuses it whenever its window gains the focus, which would take the focus and the keyboard from a text field over the app, such as the hidden field that edits a field of the UI or a form of a plugin, so it declines the focus while such a field has it.
     // Android marks the focused view with a highlight over it once keys drive the window, as on a TV, which would veil the whole app, while the app shows its own focus.
     private final class AppSurface extends InputEnabledSurfaceView {
@@ -754,8 +715,4 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static native void nativeOrientation(boolean portrait);
 
     private static native void nativeBack();
-
-    private static native void nativeTheme(boolean dark);
-
-    private static native void nativeLanguages(byte[] languages);
 }

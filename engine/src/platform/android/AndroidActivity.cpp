@@ -19,10 +19,6 @@ std::atomic<float> AndroidActivity::density = 1.0F;
 std::atomic<float> AndroidActivity::statusBarHeight = 0.0F;
 std::atomic<Orientation> AndroidActivity::orientation = Orientation::Landscape;
 
-const GameActivity& AndroidActivity::getNative() {
-    return *static_cast<const GameActivity*>(NativeWindow::getActivity());
-}
-
 void AndroidActivity::setSafeArea(const math::Insets& insets, float statusBar) {
     const std::scoped_lock lock(mutex);
     safeAreaInsets = insets;

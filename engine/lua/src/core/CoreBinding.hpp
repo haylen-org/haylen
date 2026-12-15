@@ -51,6 +51,7 @@ class CoreBinding final {
     static int rootLaunch(lua_State* L);
     static int rootLaunched(lua_State* L);
     static int rootLaunchArguments(lua_State* L);
+    static int rootLaunchReason(lua_State* L);
     static int rootPackageInfo(lua_State* L);
     static int rootCanQuit(lua_State* L);
     static int rootRequestRestart(lua_State* L);

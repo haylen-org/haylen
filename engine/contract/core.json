@@ -330,6 +330,27 @@
               "documentation": "The sentence that tells why the process ends."
             }
           ]
+        },
+        {
+          "name": "holdEngine",
+          "documentation": "Keeps an engine running until the owner ends, and starts one when none runs, such as for the car display of CarPlay, a media service that a car connects to or a message from a watch. The engine runs while a hold or a window lasts, also without a window, and the app reads the reason of the oldest hold that lasts as the reason it started. A hold never keeps a process that the system ends.",
+          "thread": "any",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "reason",
+              "type": "string",
+              "documentation": "Why the engine runs, a word in camel case that the app reads, such as `car`, `mediaBrowser` or `companion`."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end ends the hold."
+            }
+          ]
         }
       ]
     },

@@ -370,6 +370,9 @@ class Device final : public gpu::Device {
     [[nodiscard]] SurfaceChain& requireAddedChain(int surface) const;
     void forgetViews(const Swapchain& chain);
     void reconfigureSwapchain(SurfaceChain& chain);
+    [[nodiscard]] const Swapchain* findTargetSwapchain() const noexcept;
+    // The color format of the swapchains that exist, or `VK_FORMAT_UNDEFINED` while none does.
+    [[nodiscard]] VkFormat getDrawnFormat() const noexcept;
     void updateSwapchainTarget();
     [[nodiscard]] bool acquireSwapchainImage(SurfaceChain& chain);
 

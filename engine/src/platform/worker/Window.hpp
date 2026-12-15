@@ -65,7 +65,6 @@ class Window final : public platform::NativeWindow {
     [[nodiscard]] bool queryOpen() const noexcept override;
     [[nodiscard]] void* queryHandle() const noexcept override;
     [[nodiscard]] void* queryDisplay() const noexcept override;
-    [[nodiscard]] void* queryActivity() const noexcept override;
     [[nodiscard]] math::Vec2 queryFramebufferSize() const noexcept override;
     [[nodiscard]] float queryScale() const noexcept override;
 

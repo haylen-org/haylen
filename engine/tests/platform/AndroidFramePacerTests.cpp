@@ -16,6 +16,18 @@ TEST(AndroidFramePacerTest, DrawsOnlyWhileResumedWithAWindow) {
     EXPECT_FALSE(pacer.isDrawing());
 }
 
+TEST(AndroidFramePacerTest, DrawsWhileADisplayOfAPluginShowsTheApp) {
+    AndroidFramePacer pacer;
+    pacer.setStarted(true);
+    pacer.setDisplayShown(true);
+    EXPECT_TRUE(pacer.isDrawing());
+    EXPECT_FALSE(pacer.takeTick(1.0));
+
+    pacer.setDisplayShown(false);
+    EXPECT_FALSE(pacer.isDrawing());
+    EXPECT_TRUE(pacer.takeTick(1.0));
+}
+
 TEST(AndroidFramePacerTest, TicksAStartedAppWhilePaused) {
     AndroidFramePacer pacer;
     EXPECT_FALSE(pacer.takeTick(1.0));

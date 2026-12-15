@@ -264,6 +264,32 @@ events.on('appActive', function()
 end)
 ```
 
+## The engine without a window
+
+An app usually runs because its window shows. Some plugins need the app while no window of it exists, such as the car display of CarPlay, a media service that a car connects to or a message from a watch. Such a plugin holds the engine. A hold keeps the engine of the process running, and starts it when nothing started it yet, until the owner of the hold ends.
+
+- **The start.** An engine that a hold starts runs `source/main.lua`, its autoloads, its frames, its timers and its sound as any app does. The function [`haylen.launchReason()`](../lua-api/haylen.md#haylenlaunchreason) returns the reason that the plugin gave, such as `'car'`, and `'window'` for an engine that its window started. A window that comes later leaves the reason as it was.
+- **The window that comes and goes.** A window that opens while the engine runs attaches to that engine, so the app keeps its state and its sound, and publishes `windowAttached`. A window that closes while a hold lasts leaves the engine running and publishes `windowDetached`. The function [`window.attached()`](../lua-api/window.md#windowattached) tells which holds now. Once the window is gone and no hold lasts, the app stops as it does when its window closes.
+- **Drawing.** Without a window the engine draws nothing to the screen of the app. It still draws the [outputs](../platform/displays.md#content-on-another-display) of other displays, such as the [display of a plugin](../platform/displays.md#displays-from-plugins) of the car, and lays its GUIs out at the size of its design, so they are ready when a window attaches. A frame that draws what the frame before it drew allocates nothing there either.
+- **The app state.** An app without a window is in the `'background'`, and `'inactive'` while a display of a plugin shows it, so its lifecycle options and its [sound in the background](../audio/audio.md#playing-in-the-background) apply as for a hidden window.
+- **The system.** A hold keeps the engine, never the process. The system still ends a process whenever its rules say, so the plugin keeps the process alive the way its platform offers, such as a service that a car binds to.
+
+A plugin holds the engine through the function `holdEngine` of the service `haylen.core.Process` of the [plugin contract](../reference/contract.md), with the reason and an owner of `haylen.core.Lifetimes`, whose end lets the hold go. A plugin of C++ calls `hold` of the `core::EngineHolds` that `core::Kernel::getEngineHolds` returns, with the reason and a `core::Lifetime`.
+
+On Android, the engine belongs to the process, not to an activity. The native part of a plugin calls `holdEngine(reason)` of its `HaylenPluginContext`, as [the Android context](../platform/plugins.md#the-android-context) describes, such as from a service that a car binds to. The hold loads the native library of the app when no activity did and starts the app without an activity. A `HaylenActivity` that opens joins the engine that runs, and one that Android destroys while a hold lasts leaves it running with its sound. Without an activity the frames run at the pace of an app in the background, and at the refreshes of the screen while a display of a plugin shows the app. The engine follows the displays, the theme, the languages, the battery, the power saving, the thermal status and the time zone from the moment the process loads the library, so an app without an activity reads them as an app with one does.
+
+```lua
+local events = require('haylen.events')
+local haylen = require('haylen')
+local window = require('haylen.window')
+
+print('The app started for "' .. haylen.launchReason() .. '", with a window: ' .. tostring(window.attached()) .. '.')
+
+events.on('windowDetached', function()
+    print('The window closed, and the car still shows the app.')
+end)
+```
+
 ## Events by platform
 
 Every event of the engine reaches the app on every platform where its source exists. The tables below say where each event of the platform comes from, where it never fires, and why. Native UI of plugins makes the app `'inactive'` on every platform while it [covers the app](#covered-by-native-ui). The test `PLT-006` of the test project lists these events for the platform it runs on and marks each one as it fires.
@@ -465,10 +491,11 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appActive`, `appInactive` | The window of the activity gaining and losing the focus, such as under a dialog, a message, the notification shade or a permission prompt, and the audio focus taken by another app. |
 | `appBackground` | The activity paused, in the background and under every activity over the app, such as a document picker or a screen of a plugin. |
 | `appLowMemory` | The trim memory callbacks of the activity, at every level but the one that only says the interface is hidden. The levels at which Android ends processes soon, a running app on a device that is about to end background processes and a cached app that is next to end, arrive as `'critical'`, and the others as `'warning'`. Android 14 and later send only the level of the background. |
-| `appQuitRequested` | Never from the system, because back on the root screen and the recent apps close the activity, which stops the app through the [lifecycle](#start-frames-and-stop). |
+| `appQuitRequested` | Never from the system, because back on the root screen and the recent apps close the activity, which stops the app through the [lifecycle](#start-frames-and-stop) unless a plugin holds the engine. |
 | `linkOpened` | The links that `HaylenLinkActivity` receives through the intent filters that plugins declare on it, the App Links among them. |
 | `windowResized` | The surface of the activity, such as a rotation, the split screen or a foldable that folds. |
 | `windowFocusGained`, `windowFocusLost` | The window of the activity gaining and losing the focus. |
+| `windowAttached`, `windowDetached` | A `HaylenActivity` that joins the engine that a hold of a plugin keeps, and one that Android destroys while a hold lasts, as [the engine without a window](#the-engine-without-a-window) describes. |
 | `windowFullscreenChanged` | Never, because the app always fills its window. |
 | `windowOrientationChanged` | The configuration of the activity. |
 | `windowFoldChanged` | Jetpack WindowManager, on foldable and dual-screen devices, as [folds and dual screens](../lua-api/window.md#folds-and-dual-screens) describes. |
@@ -482,8 +509,8 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `interruptionBegan`, `interruptionEnded` | The audio focus, which another app takes and gives back, as the activity reports it. |
 | `audioRouteChanged` | The AAudio stream that the system moves to another output. |
 | `systemThemeChanged`, `batteryChanged` | The night mode of the configuration and the battery broadcast, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
-| `powerSavingChanged`, `timeZoneChanged` | The battery saver of the power manager and the broadcast of a new time zone, heard while the activity lives. |
-| `thermalStateChanged` | The thermal status of the power manager, from Android 10 on, heard while the activity lives. Older versions report none, so `system.thermalState()` stays `'unknown'` there. |
+| `powerSavingChanged`, `timeZoneChanged` | The battery saver of the power manager and the broadcast of a new time zone, heard for the whole process. |
+| `thermalStateChanged` | The thermal status of the power manager, from Android 10 on, heard for the whole process. Older versions report none, so `system.thermalState()` stays `'unknown'` there. |
 | `accessibilitySettingsChanged` | The text sizes of the font scale of the configuration, the animator duration scale, the contrast of the UI mode and touch exploration, as [`haylen.accessibility`](../lua-api/accessibility.md#platforms) describes. |
 | `gamepadConnected`, `gamepadDisconnected` | The input devices that Android adds and removes, with the name of each controller, and a controller whose first event comes before Android tells of it. The remote of an Android TV reports the directional pad as keys, so it is no gamepad. |
 

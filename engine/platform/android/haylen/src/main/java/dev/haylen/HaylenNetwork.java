@@ -35,14 +35,14 @@ final class HaylenNetwork extends ConnectivityManager.NetworkCallback {
         nativeNetwork(false);
     }
 
-    // Called from any thread of the engine, such as a thread of the HTTP client whose request failed, and answers at once whether Android lets the app reach the local network, which an app that targets Android 17 reaches only with the permission `ACCESS_LOCAL_NETWORK`. Without an activity the engine runs nothing that reaches it.
+    // Called from any thread of the engine, such as a thread of the HTTP client whose request failed, and answers at once whether Android lets the app reach the local network, which an app that targets Android 17 reaches only with the permission `ACCESS_LOCAL_NETWORK`.
     static boolean isLocalNetworkAllowed() {
-        HaylenActivity activity = HaylenBridge.activity();
-        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || activity.getApplicationInfo().targetSdkVersion < Build.VERSION_CODES.CINNAMON_BUN) {
+        Context context = HaylenEngine.context();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || context.getApplicationInfo().targetSdkVersion < Build.VERSION_CODES.CINNAMON_BUN) {
             return true;
         }
 
-        return activity.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
+        return context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
     }
 
     private static native void nativeNetwork(boolean online);

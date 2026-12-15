@@ -17,7 +17,7 @@ import org.json.JSONObject;
 
 // Native side of the platform bridge on Android. Handlers run on the main thread or on the shared background thread and may reply later from any thread. A handler that throws fails its call instead of crashing the app. Parameters, results and events carry bytes as `byte[]` and `ByteBuffer` values, which cross as byte buffers instead of text.
 public final class HaylenBridge {
-    // The thread a handler runs on. The `MAIN` handlers may touch the activity and views. The `BACKGROUND` handlers share one background thread, so work that does not touch the UI, such as disk or database access, never holds up the main thread.
+    // The thread a handler runs on. The `MAIN` handlers run on the main thread also while no activity runs, such as for an app that a plugin holds without a window, and a handler that needs the activity reads `activity()`. The `BACKGROUND` handlers share one background thread, so work that does not touch the UI, such as disk or database access, never holds up the main thread.
     public enum Threading {
         MAIN,
         BACKGROUND
@@ -206,11 +206,6 @@ public final class HaylenBridge {
     private static void handle(String method, Registration registration, byte[] paramsBytes, byte[][] buffers, PendingReply reply) {
         if (reply.isCancelled()) {
             reply.closeViews();
-            return;
-        }
-
-        if (registration.threading == Threading.MAIN && activity == null) {
-            reply.failure("The activity was destroyed before \"" + method + "\" ran.");
             return;
         }
 

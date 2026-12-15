@@ -729,7 +729,7 @@ void Engine::render() {
 
     try {
         const debug::ProfileScope scope(profiler, "submit");
-        composer.setWindowShown(!current.windowSuspended);
+        composer.setWindowShown(current.windowAttached && !current.windowSuspended);
         composer.endFrame(current.host.isFrameTransparent());
     } catch (const std::exception& exception) {
         reportError(exception);
@@ -865,11 +865,15 @@ void Engine::dispatchEvent(const platform::Event& event) {
             break;
         case platform::Event::Type::Suspended:
             current.windowSuspended = true;
-            setAppState(getSuspendedState());
+            setAppState(getWindowState());
             break;
         case platform::Event::Type::Resumed:
             current.windowSuspended = false;
-            setAppState(getForegroundState());
+            setAppState(getWindowState());
+            break;
+        case platform::Event::Type::WindowAttached:
+        case platform::Event::Type::WindowDetached:
+            applyWindowAttachment(event.type == platform::Event::Type::WindowAttached);
             break;
         case platform::Event::Type::InterruptionBegan:
             // An interruption of the system, such as a phone call or another app taking the audio focus, makes a foreground app inactive until it ends.
@@ -905,7 +909,7 @@ void Engine::dispatchEvent(const platform::Event& event) {
         case platform::Event::Type::DisplaysChanged:
             current.displays->refresh();
             current.outputs->followDisplays();
-            if (current.windowSuspended) {
+            if (current.windowSuspended || !current.windowAttached) {
                 setAppState(getSuspendedState());
             }
 
@@ -1032,6 +1036,29 @@ void Engine::refreshForegroundState() {
     }
 
     setAppState(getForegroundState());
+}
+
+// An engine that started without a window hears that it has none again when the player replays the state of the platform, which tells the app nothing but sets its state.
+void Engine::applyWindowAttachment(bool attached) {
+    EngineState& current = *state;
+    if (current.windowAttached != attached) {
+        current.windowAttached = attached;
+        remapViewport();
+        requestRedraw();
+        if (attached) {
+            current.events.emit(WindowAttached{});
+        } else {
+            current.events.emit(WindowDetached{});
+        }
+    }
+
+    setAppState(getWindowState());
+}
+
+// An app without a window, or whose window is in the background, is in the background as `getSuspendedState` tells, and in the foreground otherwise.
+Engine::AppState Engine::getWindowState() const noexcept {
+    const EngineState& current = *state;
+    return current.windowAttached && !current.windowSuspended ? getForegroundState() : getSuspendedState();
 }
 
 // A window in the background leaves the app in the background, unless a display that a plugin provides shows the app, such as a car display while the phone is locked, which keeps the app in the foreground without the input of its window.
@@ -1217,7 +1244,7 @@ void Engine::remapViewport() {
 
     const graphics::Viewport previous = current.viewport;
     current.reservedInsets = current.host.getReservedInsets();
-    const math::Vec2 framebuffer = current.host.getFramebufferSize();
+    const math::Vec2 framebuffer = getFramebufferSize();
 
     // A window of the other shape than the orientation of the app shows the whole design, which neither stretches nor leaves the window, and asks the person to turn the device while it fills the screen.
     const bool otherShape = isWindowOfOtherShape(framebuffer);
@@ -1243,10 +1270,24 @@ void Engine::flushUserData() {
     }
 }
 
-// A window without area, such as a canvas that its page hides, has a framebuffer of no pixels.
+// A window without area, such as a canvas that its page hides, has a framebuffer of no pixels, while an app without a window lays out at the size of its design.
 bool Engine::hasWindowArea() const noexcept {
-    const math::Vec2 framebuffer = state->host.getFramebufferSize();
+    const math::Vec2 framebuffer = getFramebufferSize();
     return framebuffer.x >= 1.0F && framebuffer.y >= 1.0F;
+}
+
+// An app without a window lays its GUIs out at the size of its design, one pixel for each design unit, so they keep their layout for the window that comes.
+math::Vec2 Engine::getFramebufferSize() const noexcept {
+    const EngineState& current = *state;
+    return current.windowAttached ? current.host.getFramebufferSize() : current.config.designSize;
+}
+
+bool Engine::isWindowAttached() const noexcept {
+    return state->windowAttached;
+}
+
+std::string_view Engine::getLaunchReason() const noexcept {
+    return state->host.getLaunchReason();
 }
 
 // An app that turns with the device lays its design out along the screen, so a design taller than wide turns wide on a screen wider than tall, and the app keeps the size of its design units and lays out again as a native app does.
@@ -1318,9 +1359,13 @@ const std::optional<platform::FoldSimulation>& Engine::getFoldSimulation() const
     return state->foldSimulation;
 }
 
-// The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge.
+// The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge. An app without a window lays out at the size of its design, which nothing of the screen covers.
 math::Insets Engine::getSafeAreaInsets() const {
     const EngineState& current = *state;
+    if (!current.windowAttached) {
+        return {};
+    }
+
     const math::Insets device = current.safeAreaSimulation ? current.safeAreaSimulation->getInsets(current.host.getFramebufferSize(), current.host.getDpiScale()) : current.host.getSafeAreaInsets();
     const math::Insets& reserved = current.reservedInsets;
     return {.left = std::max(device.left, reserved.left), .top = std::max(device.top, reserved.top), .right = std::max(device.right, reserved.right), .bottom = std::max(device.bottom, reserved.bottom)};
@@ -1780,6 +1825,8 @@ void Engine::registerEvents(TypeRegistry& types) {
     types.add<PluginStarted>();
     types.add<PluginStopped>();
     types.add<WindowResized>();
+    types.add<WindowAttached>();
+    types.add<WindowDetached>();
     types.add<WindowFocusGained>();
     types.add<WindowFocusLost>();
     types.add<WindowFullscreenChanged>();

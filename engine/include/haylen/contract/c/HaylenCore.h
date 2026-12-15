@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1d35ac2e60500cc0bfe7d0bdbe1ef9b17c610af77ea80a3f8663cbbfb76af349`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a3dd7ea8a13ae74754db6fccdb939294af8e12a00c3be0a961a1081856e7a3e4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -336,6 +336,8 @@ static const char HAYLEN_CORE_PROCESS_SERVICE[] = "haylen.core.Process";
 typedef struct HaylenCoreProcessTable {
     // Ends the process before its first engine starts, with the exit status and the reason that the log keeps, such as a store client that starts the app again through itself. Only the start of a plugin of the process and the hooks of the launch phases end the process, which ends once the hook that asked returns.
     HaylenResult (*exit)(void* self, int32_t status, HaylenString reason, HaylenError* error);
+    // Keeps an engine running until the owner ends, and starts one when none runs, such as for the car display of CarPlay, a media service that a car connects to or a message from a watch. The engine runs while a hold or a window lasts, also without a window, and the app reads the reason of the oldest hold that lasts as the reason it started. A hold never keeps a process that the system ends.
+    HaylenResult (*holdEngine)(void* self, HaylenString reason, HaylenOwner owner, HaylenError* error);
 } HaylenCoreProcessTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreLifetimesTable`.

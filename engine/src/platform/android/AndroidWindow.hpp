@@ -1,7 +1,6 @@
 #pragma once
 
 #include <android/native_window.h>
-#include <game-activity/GameActivity.h>
 
 #include <atomic>
 
@@ -10,11 +9,9 @@
 
 namespace haylen::platform {
 
-// The window of an Android activity: its `GameActivity` and the `ANativeWindow` of its surface while one exists, with the size of the framebuffer. An app that caps its pixel density on a denser screen draws into buffers of fewer pixels than the window, which the system stretches over it. The frame thread changes it, and services on other threads read it.
+// The window of the app on Android: the `ANativeWindow` of the surface of the activity that shows the app while one exists, with the size of the framebuffer. An app that caps its pixel density on a denser screen draws into buffers of fewer pixels than the window, which the system stretches over it. The frame thread changes it, and services on other threads read it.
 class AndroidWindow final : public NativeWindow {
   public:
-    explicit AndroidWindow(GameActivity& activity) noexcept : native(activity) {}
-
     // Caps the framebuffer pixels in each point of the window, or takes every pixel of the window for 0, from the next `open` or `refresh`.
     void setMaxPixelDensity(float value) noexcept {
         maxPixelDensity = value;
@@ -64,16 +61,12 @@ class AndroidWindow final : public NativeWindow {
     [[nodiscard]] void* queryDisplay() const noexcept override {
         return nullptr;
     }
-    [[nodiscard]] void* queryActivity() const noexcept override {
-        return &native;
-    }
     [[nodiscard]] math::Vec2 queryFramebufferSize() const noexcept override;
     [[nodiscard]] float queryScale() const noexcept override {
         return scale.load();
     }
 
   private:
-    GameActivity& native;
     float maxPixelDensity = 0.0F;
     int windowWidth = 0;
     int windowHeight = 0;

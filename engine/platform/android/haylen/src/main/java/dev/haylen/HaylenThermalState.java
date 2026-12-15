@@ -4,7 +4,7 @@ import android.content.Context;
 import android.os.Build;
 import android.os.PowerManager;
 
-// Tells the engine the thermal status of the device that the power manager reports from Android 10 on, when the activity starts and whenever it changes, while the activity lives. Older versions of Android report none, so the engine keeps the state unknown there.
+// Tells the engine the thermal status of the device that the power manager reports from Android 10 on, once the native library loads and whenever it changes, for the whole process. Older versions of Android report none, so the engine keeps the state unknown there.
 final class HaylenThermalState implements PowerManager.OnThermalStatusChangedListener {
     private final Context context;
 
@@ -20,14 +20,6 @@ final class HaylenThermalState implements PowerManager.OnThermalStatusChangedLis
         PowerManager power = context.getSystemService(PowerManager.class);
         power.addThermalStatusListener(context.getMainExecutor(), this);
         nativeThermalState(power.getCurrentThermalStatus());
-    }
-
-    void unregister() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return;
-        }
-
-        context.getSystemService(PowerManager.class).removeThermalStatusListener(this);
     }
 
     @Override

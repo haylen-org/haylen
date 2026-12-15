@@ -267,6 +267,10 @@ class HeadlessHost final : public Host {
     [[nodiscard]] OutputReport getOutputReport(std::uint32_t number) const override {
         return outputReports.at(number);
     }
+    [[nodiscard]] gpu::Surface prepareProvidedSurface(std::uint32_t, const gpu::Surface& native) override {
+        return native;
+    }
+    void releaseProvidedSurface(std::uint32_t) noexcept override {}
     void setExternalDisplays(bool value) override {
         externalDisplays = value;
     }
@@ -486,6 +490,12 @@ class HeadlessHost final : public Host {
     }
     void setLaunchArguments(std::vector<std::string> value) noexcept {
         launchArguments = std::move(value);
+    }
+    [[nodiscard]] std::string_view getLaunchReason() const noexcept override {
+        return launchReason;
+    }
+    void setLaunchReason(std::string value) noexcept {
+        launchReason = std::move(value);
     }
     [[nodiscard]] bool hasNativeAccess() const noexcept override {
         return nativeAccess;
@@ -849,6 +859,7 @@ class HeadlessHost final : public Host {
     bool finishingHalts = false;
     int haltedPumps = 0;
     bool launched = false;
+    std::string launchReason = std::string(kWindowLaunchReason);
     std::vector<std::string> launchArguments;
     bool nativeAccess = true;
     std::shared_ptr<port::AudioOutput> audioOutput;

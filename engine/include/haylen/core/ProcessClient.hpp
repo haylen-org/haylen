@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `02c6a9ea94240f669feef992bc97eb4141b880598da210a974da09ad0c6c9bf1`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `250265458f643d56d6c91747ee77c56c1aa8d6f32e17edc4c9d4240b60840b1d`.
 #pragma once
 
 #include <cstdint>
@@ -30,6 +30,12 @@ class ProcessClient final {
         core::ContractGuard::Collector failure;
         const HaylenResult code = table->exit(self, status, core::ContractValues::toC(reason), failure.getError());
         failure.check(code, kName, "exit");
+    }
+
+    void holdEngine(std::string_view reason, HaylenOwner owner) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->holdEngine(self, core::ContractValues::toC(reason), owner, failure.getError());
+        failure.check(code, kName, "holdEngine");
     }
 
   private:

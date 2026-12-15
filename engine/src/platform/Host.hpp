@@ -60,6 +60,9 @@ class Host : public Window {
         bool placed = true;
     };
 
+    // The reason of an engine that started for the window of the app.
+    static constexpr std::string_view kWindowLaunchReason = "window";
+
     [[nodiscard]] virtual std::string_view getPlatformName() const noexcept = 0;
     // Creates the GPU device, which draws into the window of the host. One exists while an app runs.
     [[nodiscard]] virtual std::unique_ptr<gpu::Device> createGpuDevice() = 0;
@@ -202,6 +205,10 @@ class Host : public Window {
     virtual void closeOutput(std::uint32_t number) = 0;
     [[nodiscard]] virtual OutputReport getOutputReport(std::uint32_t number) const = 0;
 
+    // Turns the native surface of a display that a plugin provides into the surface that the GPU device of the app draws the output into, such as another drawable of the context of OpenGL ES for a window of Android, which the platform keeps for the output until `releaseProvidedSurface`, once the device let go of it.
+    [[nodiscard]] virtual gpu::Surface prepareProvidedSurface(std::uint32_t number, const gpu::Surface& native) = 0;
+    virtual void releaseProvidedSurface(std::uint32_t number) noexcept = 0;
+
     // Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise.
     virtual void setExternalDisplays(bool value) = 0;
 
@@ -218,6 +225,9 @@ class Host : public Window {
 
     // The arguments that the launch of the process gave the app, every argument after `--` of its command line, which an app that another app launched never has.
     [[nodiscard]] virtual std::span<const std::string> getLaunchArguments() const noexcept = 0;
+
+    // Why the engine of the app started: `kWindowLaunchReason` for the window of the app, or the reason of the oldest hold of the engine that lasted when it started without a window, such as `car`.
+    [[nodiscard]] virtual std::string_view getLaunchReason() const noexcept = 0;
 
     // Whether the app that plays may reach native code and other programs through the `ffi`, `process` and `haylen.native` modules and the functions `io.popen` and `os.execute`, which an app launched without native access, and every app it launches, may not.
     [[nodiscard]] virtual bool hasNativeAccess() const noexcept = 0;

@@ -13,6 +13,12 @@ bool ReportedState::record(const Event& event) noexcept {
         background = event.type == Event::Type::Suspended;
         return isSuspended() != wasSuspended;
     }
+    case Event::Type::WindowAttached:
+    case Event::Type::WindowDetached: {
+        const bool wasAttached = attached;
+        attached = event.type == Event::Type::WindowAttached;
+        return attached != wasAttached;
+    }
     case Event::Type::FocusLost:
     case Event::Type::FocusGained:
         focused = event.type == Event::Type::FocusGained;
@@ -41,6 +47,10 @@ std::vector<Event> ReportedState::getReplay() const {
     std::vector<Event> events;
     if (online) {
         events.push_back({.type = Event::Type::NetworkChanged, .online = *online});
+    }
+
+    if (!attached) {
+        events.push_back({.type = Event::Type::WindowDetached});
     }
 
     if (!focused) {

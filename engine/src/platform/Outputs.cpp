@@ -140,14 +140,18 @@ void Outputs::showProvided(Output& output) {
     show(output, provided->surface, provided->display.scale, true);
 }
 
-// A GPU device that draws into no surface beyond the window ends the output, since nothing can show it.
+// A GPU device that draws into no surface beyond the window ends the output, since nothing can show it. The platform prepares the surface of a display that a plugin provides for the device first.
 void Outputs::show(Output& output, const gpu::Surface& surface, float scale, bool placed) {
     gpu::Device& gpu = graphics.getGpu();
     const math::Vec2 size{static_cast<float>(surface.size.width), static_cast<float>(surface.size.height)};
     if (output.surface == 0) {
         try {
-            output.surface = gpu.addSurface(surface);
+            output.surface = gpu.addSurface(output.provided ? host.prepareProvidedSurface(output.id, surface) : surface);
         } catch (const std::runtime_error& error) {
+            if (output.provided) {
+                host.releaseProvidedSurface(output.id);
+            }
+
             end(output, Output::Ending::Unsupported, error.what());
             return;
         }
@@ -185,10 +189,15 @@ void Outputs::hide(Output& output) {
 }
 
 void Outputs::releaseSurface(Output& output) {
-    if (output.surface != 0) {
-        graphics.getGpu().removeSurface(output.surface);
-        output.surface = 0;
-        output.surfaceSize = {};
+    if (output.surface == 0) {
+        return;
+    }
+
+    graphics.getGpu().removeSurface(output.surface);
+    output.surface = 0;
+    output.surfaceSize = {};
+    if (output.provided) {
+        host.releaseProvidedSurface(output.id);
     }
 }
 

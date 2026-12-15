@@ -35,7 +35,7 @@ void AndroidDisplays::receive(std::string_view json, int windowDisplay) {
     {
         const std::scoped_lock lock(mutex);
         displays = std::move(received);
-        windowDisplayId = std::to_string(windowDisplay);
+        windowDisplayId = windowDisplay == kNoWindow ? std::string() : std::to_string(windowDisplay);
     }
 
     Player::postEvent({.type = Event::Type::DisplaysChanged});

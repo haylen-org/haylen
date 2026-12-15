@@ -40,6 +40,10 @@ class AndroidOutputs final {
     static void beginFrame() noexcept;
     static void endFrame() noexcept;
 
+    // Takes a window of a display of a plugin that went, on the frame thread, which the frame after it lets go of once the output on it let go of its surface, and returns the sequence that `waitReleased` waits for on another thread. A window that goes while no app plays is let go of at once, with 0.
+    [[nodiscard]] static std::uint64_t retireWindow(ANativeWindow* window);
+    [[nodiscard]] static bool waitReleased(std::uint64_t sequence);
+
     // Takes the window of the surface of an output, or its end when `surface` is null, from the UI thread.
     static void receiveSurface(JNIEnv& env, std::uint32_t number, jobject surface, int width, int height, float scale);
     static void receiveEnding(std::uint32_t number, Output::Ending ending, std::string reason);

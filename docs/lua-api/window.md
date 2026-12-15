@@ -10,6 +10,19 @@ A function that takes a boolean needs a real `true` or `false`. Any other value 
 
 ## Size and title
 
+### window.attached()
+
+Returns `true` while the app has a window, and `false` while the engine runs without one because a plugin holds it, such as for a car display or a media service that a car connects to. Without a window the app runs `source/main.lua`, its frames, its sound and the [outputs](display.md) of other displays, and lays its GUIs out at the size of its design. The events `windowAttached` and `windowDetached` tell each change, and the [lifecycle guide](../core/lifecycle.md#the-engine-without-a-window) explains when it happens.
+
+```lua
+local events = require('haylen.events')
+local window = require('haylen.window')
+
+events.on('windowAttached', function()
+    print('The window came back, attached: ' .. tostring(window.attached()) .. '.')
+end)
+```
+
 ### window.framebufferSize()
 
 Returns the width and the height of the framebuffer in pixels, as two numbers. On screens of high density these are physical pixels, not window points, and fewer under the [pixel density cap](#windowsetmaxpixeldensitycap) of the app. A window without area, such as a canvas that its page hides with `display: none`, returns `0, 0`, and the app runs on without drawing a frame or laying out its UI until the window has an area again.
@@ -933,6 +946,7 @@ The window publishes these events on [`haylen.events`](events.md#engine-events),
 
 | Event | When |
 | --- | --- |
+| `windowAttached`, `windowDetached` | The app got a window, or lost it while a plugin holds the engine, as [`window.attached()`](#windowattached) reads it. |
 | `windowResized` | The framebuffer changed size. A window without area, such as a canvas that its page hides, publishes nothing until it has an area again. |
 | `windowFullscreenChanged` | The window entered or left fullscreen. |
 | `windowFocusGained`, `windowFocusLost` | The window gained or lost the keyboard focus. |

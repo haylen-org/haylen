@@ -25,6 +25,7 @@
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "platform/headless/HeadlessHost.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TestApplication.hpp"
 
@@ -218,6 +219,59 @@ TEST_F(DisplaysTest, KeepsTheAppInTheForegroundWhileADisplayOfAPluginShowsIt) {
     provider->client().setPresence("test.car.dash", DisplaysClient::Presence::Foreground);
     fixture.engine().handleEvent({.type = Event::Type::Resumed});
     EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Active);
+}
+
+// An engine that a hold keeps without a window, such as the one of an Android app whose activity ended while a car shows its map, draws the outputs of the displays of plugins and nothing of a window, lays out at the size of its design, and allocates nothing in a frame that repeats.
+TEST_F(DisplaysTest, DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingInARepeatedFrame) {
+    Provider* provider = nullptr;
+    Fixture fixture(provider);
+    fixture.frames(1);
+    ASSERT_NE(provider, nullptr);
+    std::vector<std::string> heard;
+    core::LifetimeSource owner;
+    fixture.engine().getEvents().on<core::Engine::WindowDetached>([&heard](const core::Engine::WindowDetached&, core::EventBus::Event&) { heard.emplace_back("detached"); }, {.owner = owner.getLifetime()});
+    fixture.engine().getEvents().on<core::Engine::WindowAttached>([&heard](const core::Engine::WindowAttached&, core::EventBus::Event&) { heard.emplace_back("attached"); }, {.owner = owner.getLifetime()});
+
+    // Without a window and without a display that shows the app, the app is in the background.
+    fixture.engine().handleEvent({.type = Event::Type::WindowDetached});
+    EXPECT_FALSE(fixture.engine().isWindowAttached());
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Background);
+    EXPECT_EQ(fixture.engine().getViewport().getFramebufferSize(), fixture.engine().getConfig().designSize);
+
+    // A display of a plugin that shows the app keeps it in the foreground, and the frames draw its output alone.
+    provider->client().add(describe());
+    fixture.frames(1);
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Inactive);
+    const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
+    fixture.frames(2);
+    ASSERT_EQ(output->getState(), Output::State::Shown);
+    // clang-format off
+    const auto drawsOutputAlone = [&fixture, &output] {
+        const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+        const bool drewOutput = std::ranges::any_of(passes, [&output](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == output->getSurface(); });
+        const bool drewWindow = std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; });
+        return drewOutput && !drewWindow;
+    };
+    // clang-format on
+    EXPECT_TRUE(drawsOutputAlone());
+
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 30; ++frame) {
+        fixture.engine().requestRedraw();
+        fixture.engine().frame(1.0 / 60.0);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_TRUE(drawsOutputAlone());
+
+    // The window that comes back draws again and brings the app to the foreground.
+    fixture.engine().handleEvent({.type = Event::Type::WindowAttached});
+    EXPECT_TRUE(fixture.engine().isWindowAttached());
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Active);
+    fixture.frames(1);
+    const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.host().getGpu().getLastFrame().passes;
+    EXPECT_TRUE(std::ranges::any_of(passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.swapchain && pass.surface == 0; }));
+    EXPECT_EQ(heard, (std::vector<std::string>{"detached", "attached"}));
 }
 
 } // namespace haylen::platform

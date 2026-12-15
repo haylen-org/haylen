@@ -168,6 +168,8 @@ struct EngineState {
     bool focused = true;
     // Whether the platform put the window of the app in the background, while a display that a plugin provides may still show the app, such as a car display while the phone is locked.
     bool windowSuspended = false;
+    // Whether the app has a window, which an engine that a hold started without one lacks.
+    bool windowAttached = host.getLaunchReason() == platform::Host::kWindowLaunchReason;
     bool interrupted = false;
     bool covered = false;
 

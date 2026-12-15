@@ -8,7 +8,7 @@ import androidx.core.content.ContextCompat;
 import java.nio.charset.StandardCharsets;
 import java.util.TimeZone;
 
-// Tells the engine the time zone of the device, when the activity starts and whenever it changes, while the activity lives.
+// Tells the engine the time zone of the device, once the native library loads and whenever it changes, for the whole process.
 final class HaylenTimeZone extends BroadcastReceiver {
     private final Context context;
 
@@ -19,10 +19,6 @@ final class HaylenTimeZone extends BroadcastReceiver {
     void register() {
         ContextCompat.registerReceiver(context, this, new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
         report(TimeZone.getDefault().getID());
-    }
-
-    void unregister() {
-        context.unregisterReceiver(this);
     }
 
     // The broadcast names the new zone, since the default zone of the process may change only after the receivers ran.

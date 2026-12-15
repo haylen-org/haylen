@@ -17,8 +17,12 @@
 
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/EngineHolds.hpp"
+#include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/Display.hpp"
+#include "haylen/platform/Displays.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
@@ -33,21 +37,21 @@
 
 namespace haylen::platform {
 
-AndroidRuntime::AndroidRuntime(GameActivity& gameActivity) : activity(gameActivity), window(gameActivity), graphics(window) {}
+AndroidRuntime& AndroidRuntime::instance = *new AndroidRuntime();
 
-// The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start.
+// The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start. From then on every hold of the engine starts the app when no app runs.
 jint AndroidRuntime::load(JavaVM& vm) {
     CrashGuard::install();
     Services::install(AndroidServices::create());
     const jint version = JavaBridge::load(&vm);
     Player::launchProcess(core::Kernel::Phase::Early);
+    Player::getKernel().getEngineHolds().setWake(&AndroidRuntime::wake);
     return version;
 }
 
 // The platform phase of the process runs once the first activity exists. The callbacks that the runtime leaves out belong to the Java side of `HaylenActivity`, which reports the insets, the density, the orientation, the theme and the warnings of low memory itself, and keeps the state that outlives the process.
-void AndroidRuntime::create(GameActivity& gameActivity) {
+void AndroidRuntime::attach(GameActivity& gameActivity) {
     Player::launchProcess(core::Kernel::Phase::Platform);
-    auto runtime = std::make_unique<AndroidRuntime>(gameActivity);
     GameActivityCallbacks& callbacks = *gameActivity.callbacks;
     callbacks.onResume = &onResume;
     callbacks.onPause = &onPause;
@@ -59,10 +63,66 @@ void AndroidRuntime::create(GameActivity& gameActivity) {
     callbacks.onTouchEvent = &onTouchEvent;
     callbacks.onKeyDown = &onKey;
     callbacks.onKeyUp = &onKey;
+    gameActivity.instance = &instance;
+    instance.start(&gameActivity);
+}
 
-    AndroidRuntime& started = *runtime;
-    gameActivity.instance = runtime.release();
-    started.thread = std::thread(&AndroidRuntime::run, &started);
+// The plugin that holds the engine before any activity started the process, such as a service that a car binds to, starts the platform phase of the process itself.
+jlong AndroidRuntime::hold(std::string reason) {
+    Player::launchProcess(core::Kernel::Phase::Platform);
+    auto owner = std::make_unique<core::LifetimeSource>();
+    Player::getKernel().getEngineHolds().hold(std::move(reason), owner->getLifetime());
+    return reinterpret_cast<jlong>(owner.release());
+}
+
+// The frame thread notices the end of the hold in its next frame or tick, which the message brings forward.
+void AndroidRuntime::release(jlong handle) noexcept {
+    std::unique_ptr<core::LifetimeSource>(reinterpret_cast<core::LifetimeSource*>(handle)).reset();
+    instance.messages.push(AndroidMessageQueue::Signal::Held);
+}
+
+void AndroidRuntime::wake() {
+    instance.start(nullptr);
+}
+
+std::uint64_t AndroidRuntime::runOnFrameThread(std::function<void()> task) {
+    const std::scoped_lock lock(threadMutex);
+    if (running) {
+        return messages.push(AndroidMessageQueue::Task{.run = std::move(task)});
+    }
+
+    task();
+    return 0;
+}
+
+// A frame thread that runs takes the new activity or the news of the hold, and one that stopped is joined and started again, which waits for the end of the app that it was stopping.
+void AndroidRuntime::start(GameActivity* first) {
+    const std::scoped_lock lock(threadMutex);
+    if (running) {
+        if (first != nullptr) {
+            attaching = true;
+            messages.push(AndroidMessageQueue::Attached{.activity = first});
+        } else {
+            messages.push(AndroidMessageQueue::Signal::Held);
+        }
+
+        return;
+    }
+
+    if (thread.joinable()) {
+        thread.join();
+    }
+
+    starting = first;
+    stopping = false;
+    ended = false;
+    started = false;
+    quitRequested = false;
+    quitOrdered = false;
+    frameRequested = false;
+    deviceRecovery = {};
+    running = true;
+    thread = std::thread(&AndroidRuntime::run, this);
 }
 
 void AndroidRuntime::onResume(GameActivity* gameActivity) {
@@ -73,14 +133,17 @@ void AndroidRuntime::onPause(GameActivity* gameActivity) {
     BoundaryGuard::run(__func__, [&] { from(gameActivity).messages.push(AndroidMessageQueue::Signal::Paused); });
 }
 
-// GameActivity frees itself once this returns, so the frame thread ends the app and itself first.
+// GameActivity frees itself once this returns, so the frame thread lets go of the activity first, and ends the app and itself when no hold keeps the engine.
 void AndroidRuntime::onDestroy(GameActivity* gameActivity) {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
-        const std::unique_ptr<AndroidRuntime> runtime(&from(gameActivity));
+        AndroidRuntime& runtime = from(gameActivity);
         gameActivity->instance = nullptr;
-        runtime->messages.push(AndroidMessageQueue::Signal::Destroyed);
-        runtime->thread.join();
+        runtime.messages.waitHandled(runtime.messages.push(AndroidMessageQueue::Detached{.activity = gameActivity}));
+        const std::scoped_lock lock(runtime.threadMutex);
+        if (!runtime.running && runtime.thread.joinable()) {
+            runtime.thread.join();
+        }
     });
     // clang-format on
 }
@@ -174,7 +237,7 @@ void AndroidRuntime::onFrameCallback(std::int64_t frameNanoseconds, void* data) 
     // clang-format on
 }
 
-// The player reads the bundled package through the activity, so the window is installed first. Devices before Android 10 lack `AChoreographer_postFrameCallback64` and draw a frame per turn of the loop instead, which the swap of each frame paces.
+// The window is installed before the player opens the app, and an app that a hold starts hears that it has no window before it starts. Devices before Android 10 lack `AChoreographer_postFrameCallback64` and draw a frame per turn of the loop instead, which the swap of each frame paces.
 void AndroidRuntime::run() {
     pthread_setname_np(pthread_self(), "haylen-frame");
     looper = ALooper_prepare(0);
@@ -211,17 +274,29 @@ void AndroidRuntime::run() {
     window.setMaxPixelDensity(config.maxPixelDensity);
     graphics.configure(Player::getGraphicsApis(), {.sampleCount = config.sampleCount, .vsync = config.vsync});
 
+    if (starting != nullptr) {
+        activity = starting;
+    } else {
+        Player::handleEvent({.type = Event::Type::WindowDetached});
+        startApp();
+    }
+
     loop();
 
+    // The messages that came before the thread stopped still run, so no thread that waits for one of them waits for ever.
     end();
+    activity = nullptr;
+    handleMessages();
     graphics.release();
     window.setRunning(false);
     NativeWindow::install(nullptr);
     ALooper_removeFd(looper, messages.getDescriptor());
 }
 
+// A display of a plugin that shows the app draws its frames at the refresh of the display, also without an activity.
 void AndroidRuntime::loop() {
-    while (!stopping) {
+    while (!isDone()) {
+        pacer.setDisplayShown(Displays::hasForegroundProvided());
         if (choreographer != nullptr) {
             requestFrame();
             ALooper_pollOnce(tick(), nullptr, nullptr, nullptr);
@@ -239,6 +314,22 @@ void AndroidRuntime::loop() {
     }
 }
 
+// The frame thread stops once the app ended or no activity and no hold keep it, which the lock decides together with a new hold, so a hold that comes as the thread stops starts it again.
+bool AndroidRuntime::isDone() {
+    if (stopping || activity != nullptr) {
+        return stopping;
+    }
+
+    const std::scoped_lock lock(threadMutex);
+    if (attaching || (!ended && Player::getKernel().getEngineHolds().isHeld())) {
+        return false;
+    }
+
+    running = false;
+    stopping = true;
+    return true;
+}
+
 void AndroidRuntime::handleMessages() {
     messages.quiet();
     AndroidMessageQueue::Message message;
@@ -250,6 +341,12 @@ void AndroidRuntime::handleMessages() {
             handle(*signal);
         } else if (const auto* change = std::get_if<AndroidMessageQueue::Window>(&message.payload)) {
             openWindow(*change);
+        } else if (const auto* attached = std::get_if<AndroidMessageQueue::Attached>(&message.payload)) {
+            attachActivity(*attached->activity);
+        } else if (const auto* detached = std::get_if<AndroidMessageQueue::Detached>(&message.payload)) {
+            detachActivity(*detached->activity);
+        } else if (const auto* task = std::get_if<AndroidMessageQueue::Task>(&message.payload)) {
+            task->run();
         } else if (const auto* motion = std::get_if<GameActivityMotionEvent>(&message.payload)) {
             AndroidInputEvents::dispatchMotion(*motion);
         } else if (const auto* key = std::get_if<GameActivityKeyEvent>(&message.payload)) {
@@ -282,10 +379,41 @@ void AndroidRuntime::handle(AndroidMessageQueue::Signal signal) {
     case AndroidMessageQueue::Signal::WindowDestroyed:
         closeWindow();
         break;
-    case AndroidMessageQueue::Signal::Destroyed:
-        stopping = true;
+    case AndroidMessageQueue::Signal::Held:
         break;
     }
+}
+
+// An activity that comes while the app runs without one gives it its window again.
+void AndroidRuntime::attachActivity(GameActivity& attached) {
+    {
+        const std::scoped_lock lock(threadMutex);
+        attaching = false;
+    }
+
+    activity = &attached;
+    Player::handleEvent({.type = Event::Type::WindowAttached});
+}
+
+// An activity that goes while a hold lasts or a new activity comes leaves the app running without a window. Otherwise the app ends here, while the Java side of the activity that it may still call is there, and the frame thread stops. An older activity that goes after a newer one attached changes nothing.
+void AndroidRuntime::detachActivity(GameActivity& detached) {
+    if (activity != &detached) {
+        return;
+    }
+
+    activity = nullptr;
+    {
+        const std::scoped_lock lock(threadMutex);
+        if (attaching || (!ended && Player::getKernel().getEngineHolds().isHeld())) {
+            Player::handleEvent({.type = Event::Type::WindowDetached});
+            return;
+        }
+
+        running = false;
+        stopping = true;
+    }
+
+    end();
 }
 
 // A window that the app cannot draw into ends the app, which explains why in the log.
@@ -376,16 +504,20 @@ float AndroidRuntime::getHighestRefreshRate() {
     return rate;
 }
 
-// The app starts with the first frame, when the activity first shows its window.
+void AndroidRuntime::startApp() {
+    started = true;
+    pacer.setStarted(true);
+    Player::initialize();
+}
+
+// The app of an activity starts with the first frame, when the activity first shows its window.
 void AndroidRuntime::drawFrame(double now) {
     if (ended) {
         return;
     }
 
     if (!started) {
-        started = true;
-        pacer.setStarted(true);
-        Player::initialize();
+        startApp();
     }
 
     replaceLostDevice();
@@ -425,7 +557,7 @@ void AndroidRuntime::replaceLostDevice() {
     Player::restart();
 }
 
-// A quit ends the app and finishes the activity, whose destruction then ends the frame thread. The process lives on, since an exit would run the destructors of static objects while the threads of Android still use them.
+// A quit ends the app and finishes the activity, whose destruction then ends the frame thread, which stops at once without an activity. The process lives on, since an exit would run the destructors of static objects while the threads of Android still use them.
 void AndroidRuntime::finishFrame() {
     if (quitRequested) {
         quitRequested = false;
@@ -438,7 +570,9 @@ void AndroidRuntime::finishFrame() {
     }
 
     end();
-    GameActivity_finish(&activity);
+    if (activity != nullptr) {
+        GameActivity_finish(activity);
+    }
 }
 
 void AndroidRuntime::end() {
@@ -463,6 +597,6 @@ extern "C" {
 
 // GameActivity starts the native side of each activity here, and the Java side keeps the state that outlives the process, so the native side ignores the saved state.
 JNIEXPORT void GameActivity_onCreate(GameActivity* activity, void*, size_t) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidRuntime::create(*activity); });
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::AndroidRuntime::attach(*activity); });
 }
 }

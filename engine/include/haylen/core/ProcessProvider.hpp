@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `129351f6fa3028f26028df3eee9b25313a0965bce7def11d3183ef7e9ebf4df4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `b0c3efcaf9c3ece3a531778e7231bbb4571f13a2d789e8781f89a08a8e78885f`.
 #pragma once
 
 #include <cstdint>
@@ -30,6 +30,7 @@ class ProcessProvider {
     }
 
     virtual void exit(std::int32_t status, std::string_view reason) = 0;
+    virtual void holdEngine(std::string_view reason, HaylenOwner owner) = 0;
 
   protected:
     ProcessProvider() = default;
@@ -39,8 +40,12 @@ class ProcessProvider {
         return core::ContractGuard::run(error, [&] { static_cast<ProcessProvider*>(self)->exit(status, core::ContractValues::fromC(reason)); });
     }
 
+    static HaylenResult holdEngineEntry(void* self, HaylenString reason, HaylenOwner owner, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, [&] { static_cast<ProcessProvider*>(self)->holdEngine(core::ContractValues::fromC(reason), owner); });
+    }
+
     [[nodiscard]] static const HaylenCoreProcessTable& getTable() noexcept {
-        static constexpr HaylenCoreProcessTable table{.exit = &ProcessProvider::exitEntry};
+        static constexpr HaylenCoreProcessTable table{.exit = &ProcessProvider::exitEntry, .holdEngine = &ProcessProvider::holdEngineEntry};
         return table;
     }
 };

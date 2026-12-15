@@ -56,7 +56,7 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
 
         if (surface) {
             SurfaceChain& window = *chains.front();
-            window.swapchain->attach(*context, frames.size());
+            window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED);
             window.settings = {.size = surface->size, .sampleCount = surface->sampleCount, .vsync = surface->vsync, .transparent = surface->transparent};
             window.swapchain->configure(window.settings);
             updateSwapchainTarget();
@@ -721,25 +721,26 @@ void Device::detachSurface() {
 void Device::attachSurface(const Surface& surface) {
     detachSurface();
     auto made = std::make_unique<Swapchain>(instance->getHandle(), instance->createSurface(surface));
-    made->attach(*context, frames.size());
+    made->attach(*context, frames.size(), getDrawnFormat());
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
     window.settings = {.size = surface.size, .sampleCount = surface.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent};
     window.dirty = true;
 }
 
-// A surface beyond the window draws through the pipelines of the swapchain, so its swapchain takes the sample count of the window and must take its color format. It may come between the passes of a frame, whose later swapchain passes draw into it.
+// A surface beyond the window draws through the pipelines of the swapchains, so its swapchain takes the sample count of the window and must take the color format of the other swapchains. While no other swapchain exists, such as for an app without a window, its format is the one that the swapchains draw with. It may come between the passes of a frame, whose later swapchain passes draw into it.
 int Device::addSurface(const Surface& surface) {
     if (pass.open) {
         throw ContractError(ContractError::Rule::Surface);
     }
 
+    const VkFormat drawn = getDrawnFormat();
     auto chain = std::make_unique<SurfaceChain>();
     chain->swapchain = std::make_unique<Swapchain>(instance->getHandle(), instance->createSurface(surface));
-    chain->swapchain->attach(*context, frames.size());
+    chain->swapchain->attach(*context, frames.size(), drawn);
 
-    if (chain->swapchain->getFormat() != swapchainTarget.color) {
-        throw std::runtime_error("The surface takes another color format than the swapchain of the window, whose pipelines the Vulkan device draws every surface with.");
+    if (drawn != VK_FORMAT_UNDEFINED && chain->swapchain->getFormat() != drawn) {
+        throw std::runtime_error("The surface takes another color format than the other surfaces of the app, whose pipelines the Vulkan device draws every surface with.");
     }
 
     chain->settings = {.size = surface.size, .sampleCount = chains.front()->settings.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent};
@@ -821,18 +822,32 @@ void Device::reconfigureSwapchain(SurfaceChain& chain) {
     releases.collect(completedSerial);
     chain.swapchain->configure(chain.settings);
     chain.dirty = false;
-    if (&chain == chains.front().get()) {
-        updateSwapchainTarget();
+    updateSwapchainTarget();
+}
+
+// The swapchain whose formats the pipelines of swapchain passes take: the one of the window, or while the window has none, such as for an app without a window, the first surface beyond it.
+const Swapchain* Device::findTargetSwapchain() const noexcept {
+    for (const std::unique_ptr<SurfaceChain>& chain : chains) {
+        if (chain && chain->swapchain) {
+            return chain->swapchain.get();
+        }
     }
+
+    return nullptr;
+}
+
+VkFormat Device::getDrawnFormat() const noexcept {
+    const Swapchain* target = findTargetSwapchain();
+    return target != nullptr ? target->getFormat() : VK_FORMAT_UNDEFINED;
 }
 
 void Device::updateSwapchainTarget() {
-    const Swapchain& window = *chains.front()->swapchain;
-    if (!window.hasImages()) {
+    const Swapchain* target = findTargetSwapchain();
+    if (target == nullptr || !target->hasImages()) {
         return;
     }
 
-    const SwapchainTarget next{.color = window.getFormat(), .depth = window.getDepthFormat(), .samples = window.getSamples(), .generation = swapchainTarget.generation};
+    const SwapchainTarget next{.color = target->getFormat(), .depth = target->getDepthFormat(), .samples = target->getSamples(), .generation = swapchainTarget.generation};
     if (next.color != swapchainTarget.color || next.depth != swapchainTarget.depth || next.samples != swapchainTarget.samples) {
         swapchainTarget = next;
         ++swapchainTarget.generation;

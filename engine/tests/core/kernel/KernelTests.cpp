@@ -8,9 +8,12 @@
 #include <utility>
 #include <vector>
 
+#include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -161,6 +164,61 @@ TEST_F(KernelTest, ConfiguresThePluginsOfTheProcessOnce) {
     kernel.configure(std::move(set));
 
     EXPECT_THROW(kernel.configure(PluginSet(kernel)), std::logic_error);
+}
+
+// A plugin holds the engine through the service `haylen.core.Process` with a reason and an owner, the hold wakes the platform runtime on the thread of the call, the oldest hold that lasts names why the engine runs, and a hold ends with its owner.
+TEST_F(KernelTest, HoldsTheEngineUntilTheOwnerOfTheHoldEnds) {
+    const ProcessClient process(*kernel.getServices().find(ProcessClient::kName));
+    const LifetimesClient lifetimes(*kernel.getServices().find(LifetimesClient::kName));
+    EngineHolds& holds = kernel.getEngineHolds();
+    int wakes = 0;
+    holds.setWake([&wakes] { ++wakes; });
+    EXPECT_FALSE(holds.isHeld());
+
+    const HaylenOwner car = lifetimes.create({});
+    const HaylenOwner companion = lifetimes.create({});
+    process.holdEngine("car", car);
+    process.holdEngine("companion", companion);
+    EXPECT_EQ(wakes, 2);
+    EXPECT_TRUE(holds.isHeld());
+    EXPECT_EQ(holds.getReason(), "car");
+
+    lifetimes.end(car);
+    EXPECT_EQ(holds.getReason(), "companion");
+    lifetimes.end(companion);
+    EXPECT_FALSE(holds.isHeld());
+    EXPECT_EQ(holds.getReason(), "");
+}
+
+TEST_F(KernelTest, RefusesAHoldOfTheEngineThatNothingWouldEnd) {
+    const ProcessClient process(*kernel.getServices().find(ProcessClient::kName));
+    const LifetimesClient lifetimes(*kernel.getServices().find(LifetimesClient::kName));
+    try {
+        process.holdEngine("car", 0);
+        FAIL() << "A hold without an owner was taken.";
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "A hold of the engine needs an owner, whose end lets the engine stop. Make one with \"Lifetimes.create\".");
+    }
+
+    const HaylenOwner owner = lifetimes.create({});
+    try {
+        process.holdEngine("", owner);
+        FAIL() << "A hold without a reason was taken.";
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+        EXPECT_STREQ(error.what(), "A hold of the engine needs a reason, the word that tells the app why it runs, such as \"car\".");
+    }
+
+    lifetimes.end(owner);
+    try {
+        process.holdEngine("car", owner);
+        FAIL() << "A hold of an owner that ended was taken.";
+    } catch (const ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_STALE);
+    }
+
+    EXPECT_FALSE(kernel.getEngineHolds().isHeld());
 }
 
 } // namespace haylen::core

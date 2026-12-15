@@ -122,10 +122,6 @@ void* Window::queryDisplay() const noexcept {
     return nullptr;
 }
 
-void* Window::queryActivity() const noexcept {
-    return nullptr;
-}
-
 math::Vec2 Window::queryFramebufferSize() const noexcept {
     return getPixelSize();
 }

@@ -260,6 +260,17 @@ class Engine final {
             type.name("WindowResized").category(TypeDescriptor::Category::Event).field<&WindowResized::width>("width").field<&WindowResized::height>("height");
         }
     };
+    // The platform gave the app a window, or took its window away while a hold of the engine keeps it running, such as when the activity of an Android app ends while a car shows the app.
+    struct WindowAttached {
+        static void describe(TypeBuilder<WindowAttached>& type) {
+            type.name("WindowAttached").category(TypeDescriptor::Category::Event);
+        }
+    };
+    struct WindowDetached {
+        static void describe(TypeBuilder<WindowDetached>& type) {
+            type.name("WindowDetached").category(TypeDescriptor::Category::Event);
+        }
+    };
     struct WindowFocusGained {
         static void describe(TypeBuilder<WindowFocusGained>& type) {
             type.name("WindowFocusGained").category(TypeDescriptor::Category::Event);
@@ -581,6 +592,12 @@ class Engine final {
     [[nodiscard]] AppState getAppState() const noexcept;
     [[nodiscard]] NetworkState getNetworkState() const noexcept;
 
+    // Whether the app has a window. An engine that a hold of the process keeps without one runs `source/main.lua`, its frames, its sound and the outputs of other displays, lays its GUIs out at the size of its design and draws nothing of a window, and its app is in the background unless a display of a plugin shows it.
+    [[nodiscard]] bool isWindowAttached() const noexcept;
+
+    // Why the engine started: `window` for the window of the app, or the reason of the hold that started it without one, such as `car`.
+    [[nodiscard]] std::string_view getLaunchReason() const noexcept;
+
     // Whether native UI of plugins covers the app, such as a full screen ad, a sign-in form or the screen of a plugin. A covered app is inactive, halted and muted whatever the lifecycle options say, and it comes back as it was once the last cover ends. The engine takes the cover of the platform at the start of every frame. A covered app draws one frame once the cover began, which stays on screen, and draws it again only when the window changes size or the app comes back from the background, while it draws nothing at all under an opaque screen.
     [[nodiscard]] bool isAppCovered() const noexcept;
 
@@ -707,7 +724,9 @@ class Engine final {
     void setAppState(AppState value);
     void releaseHeldInput();
     void refreshForegroundState();
+    void applyWindowAttachment(bool attached);
     [[nodiscard]] AppState getForegroundState() const noexcept;
+    [[nodiscard]] AppState getWindowState() const noexcept;
     [[nodiscard]] AppState getSuspendedState() const noexcept;
     void applyCover();
     void applyStateMute();
@@ -715,6 +734,7 @@ class Engine final {
     void publishLinks();
     void remapViewport();
     [[nodiscard]] bool hasWindowArea() const noexcept;
+    [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept;
     void flushUserData();
     [[nodiscard]] math::Vec2 getOrientedDesignSize(math::Vec2 framebuffer) const noexcept;
     [[nodiscard]] bool isWindowOfOtherShape(math::Vec2 framebuffer) const;

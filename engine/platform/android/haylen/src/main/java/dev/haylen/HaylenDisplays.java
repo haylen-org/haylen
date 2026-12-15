@@ -15,24 +15,22 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-// Tells the engine the displays of the device through the display manager, which reports when a display connects, disconnects or changes, such as an external display, a cast screen or a secondary screen, and which display shows the activity. Each display has its own points from its top left corner, in density-independent pixels.
+// Tells the engine the displays of the device through the display manager, which reports when a display connects, disconnects or changes, such as an external display, a cast screen or a secondary screen, and which display shows the activity, or none while no activity runs. Each display has its own points from its top left corner, in density-independent pixels. It follows the displays for the whole process.
 final class HaylenDisplays implements DisplayManager.DisplayListener {
-    private final Activity activity;
+    // The display of the window while no activity shows the app.
+    private static final int NO_WINDOW = -1;
+
+    private final Context context;
     private final DisplayManager manager;
 
-    HaylenDisplays(Activity activity) {
-        this.activity = activity;
-        manager = activity.getSystemService(DisplayManager.class);
+    HaylenDisplays(Context context) {
+        this.context = context;
+        manager = context.getSystemService(DisplayManager.class);
     }
 
-    // The engine reads the displays once the window of the activity exists, which follows this first report.
     void register() {
         manager.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
         report();
-    }
-
-    void unregister() {
-        manager.unregisterDisplayListener(this);
     }
 
     @Override
@@ -51,27 +49,33 @@ final class HaylenDisplays implements DisplayManager.DisplayListener {
     }
 
     @SuppressWarnings("deprecation")
-    private Display getActivityDisplay() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? activity.getDisplay() : activity.getWindowManager().getDefaultDisplay();
+    private static int getWindowDisplay(Activity activity) {
+        if (activity == null) {
+            return NO_WINDOW;
+        }
+
+        Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? activity.getDisplay() : activity.getWindowManager().getDefaultDisplay();
+        return display.getDisplayId();
     }
 
     void report() {
+        HaylenActivity activity = HaylenBridge.activity();
+        int windowDisplay = getWindowDisplay(activity);
         try {
             JSONArray list = new JSONArray();
             for (Display display : manager.getDisplays()) {
-                list.put(describe(display));
+                list.put(describe(display, activity, windowDisplay));
             }
 
-            nativeDisplays(list.toString().getBytes(StandardCharsets.UTF_8), getActivityDisplay().getDisplayId());
+            nativeDisplays(list.toString().getBytes(StandardCharsets.UTF_8), windowDisplay);
         } catch (JSONException exception) {
             throw new IllegalStateException("The displays could not be described.", exception);
         }
     }
 
     // The modes of a display give its pixels in its natural orientation, which a quarter turn swaps. The work area of the display of the activity leaves out the bars of the system where Android reports them.
-    private JSONObject describe(Display display) throws JSONException {
-        Context context = activity.createDisplayContext(display);
-        float density = context.getResources().getDisplayMetrics().density;
+    private JSONObject describe(Display display, Activity activity, int windowDisplay) throws JSONException {
+        float density = context.createDisplayContext(display).getResources().getDisplayMetrics().density;
         Display.Mode current = display.getMode();
         boolean turned = display.getRotation() == Surface.ROTATION_90 || display.getRotation() == Surface.ROTATION_270;
         float width = (turned ? current.getPhysicalHeight() : current.getPhysicalWidth()) / density;
@@ -80,7 +84,7 @@ final class HaylenDisplays implements DisplayManager.DisplayListener {
         float top = 0;
         float right = 0;
         float bottom = 0;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && display.getDisplayId() == getActivityDisplay().getDisplayId()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && display.getDisplayId() == windowDisplay) {
             Insets bars = activity.getWindowManager().getMaximumWindowMetrics().getWindowInsets().getInsets(WindowInsets.Type.systemBars());
             left = bars.left / density;
             top = bars.top / density;

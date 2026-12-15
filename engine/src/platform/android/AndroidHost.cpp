@@ -1,6 +1,7 @@
 #include "platform/android/AndroidHost.hpp"
 
 #include <format>
+#include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "platform/NativeWindow.hpp"
@@ -38,6 +39,21 @@ void AndroidHost::readClipboard(std::function<void(SystemAnswer answer, std::str
 // The devices of Vulkan and OpenGL ES start during the call that creates them.
 bool AndroidHost::prepareGpuDevice() {
     return true;
+}
+
+// A device of OpenGL ES draws into the window of a display of a plugin through another drawable of its context, and a device of Vulkan into the window itself.
+gpu::Surface AndroidHost::prepareProvidedSurface(std::uint32_t number, const gpu::Surface& native) {
+    std::unique_ptr<gpu::GlContext> drawable;
+    const gpu::Surface surface = runtime.getGraphics().describeOutput(*static_cast<ANativeWindow*>(native.window), native.size.width, native.size.height, drawable);
+    if (drawable != nullptr) {
+        providedDrawables[number] = std::move(drawable);
+    }
+
+    return surface;
+}
+
+void AndroidHost::releaseProvidedSurface(std::uint32_t number) noexcept {
+    providedDrawables.erase(number);
 }
 
 std::unique_ptr<gpu::Device> AndroidHost::createGpuDevice() {

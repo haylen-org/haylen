@@ -53,6 +53,8 @@ struct Event {
         DisplaysChanged,
         OutputChanged,
         AudioServicesReset,
+        WindowAttached,
+        WindowDetached,
     };
 
     // The phase of the gesture a scroll belongs to, for precise devices that report one, such as the trackpads of macOS and the two-finger swipes of touchpads on Android 14 and later: the fingers touch the device, move and leave it, and the momentum that the system adds once they left arrives in its own phase. Wheels and the other precise devices report none.
@@ -70,8 +72,8 @@ struct Event {
         Critical,
     };
 
-    static constexpr std::array<std::pair<std::string_view, Type>, 30> kTypeNames{{
-        {"keyDown", Type::KeyDown}, {"keyUp", Type::KeyUp}, {"character", Type::Character}, {"mouseDown", Type::MouseDown}, {"mouseUp", Type::MouseUp}, {"mouseMove", Type::MouseMove}, {"mouseScroll", Type::MouseScroll}, {"mouseEnter", Type::MouseEnter}, {"mouseLeave", Type::MouseLeave}, {"touchBegan", Type::TouchBegan}, {"touchMoved", Type::TouchMoved}, {"touchEnded", Type::TouchEnded}, {"touchCancelled", Type::TouchCancelled}, {"resized", Type::Resized}, {"suspended", Type::Suspended}, {"resumed", Type::Resumed}, {"focusGained", Type::FocusGained}, {"focusLost", Type::FocusLost}, {"quitRequested", Type::QuitRequested}, {"lowMemory", Type::LowMemory}, {"textEdited", Type::TextEdited}, {"textAction", Type::TextAction}, {"keyboardChanged", Type::KeyboardChanged}, {"networkChanged", Type::NetworkChanged}, {"interruptionBegan", Type::InterruptionBegan}, {"interruptionEnded", Type::InterruptionEnded}, {"windowMoved", Type::WindowMoved}, {"displaysChanged", Type::DisplaysChanged}, {"outputChanged", Type::OutputChanged}, {"audioServicesReset", Type::AudioServicesReset},
+    static constexpr std::array<std::pair<std::string_view, Type>, 32> kTypeNames{{
+        {"keyDown", Type::KeyDown}, {"keyUp", Type::KeyUp}, {"character", Type::Character}, {"mouseDown", Type::MouseDown}, {"mouseUp", Type::MouseUp}, {"mouseMove", Type::MouseMove}, {"mouseScroll", Type::MouseScroll}, {"mouseEnter", Type::MouseEnter}, {"mouseLeave", Type::MouseLeave}, {"touchBegan", Type::TouchBegan}, {"touchMoved", Type::TouchMoved}, {"touchEnded", Type::TouchEnded}, {"touchCancelled", Type::TouchCancelled}, {"resized", Type::Resized}, {"suspended", Type::Suspended}, {"resumed", Type::Resumed}, {"focusGained", Type::FocusGained}, {"focusLost", Type::FocusLost}, {"quitRequested", Type::QuitRequested}, {"lowMemory", Type::LowMemory}, {"textEdited", Type::TextEdited}, {"textAction", Type::TextAction}, {"keyboardChanged", Type::KeyboardChanged}, {"networkChanged", Type::NetworkChanged}, {"interruptionBegan", Type::InterruptionBegan}, {"interruptionEnded", Type::InterruptionEnded}, {"windowMoved", Type::WindowMoved}, {"displaysChanged", Type::DisplaysChanged}, {"outputChanged", Type::OutputChanged}, {"audioServicesReset", Type::AudioServicesReset}, {"windowAttached", Type::WindowAttached}, {"windowDetached", Type::WindowDetached},
     }};
 
     static constexpr std::array<std::pair<std::string_view, MemoryLevel>, 2> kMemoryLevelNames{{{"warning", MemoryLevel::Warning}, {"critical", MemoryLevel::Critical}}};

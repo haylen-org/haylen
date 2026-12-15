@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 
 #include "platform/NativeHost.hpp"
 #include "platform/android/AndroidTextInput.hpp"
@@ -61,6 +62,8 @@ class AndroidHost final : public NativeHost {
     void openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) override;
     void closeOutput(std::uint32_t number) override;
     [[nodiscard]] OutputReport getOutputReport(std::uint32_t number) const override;
+    [[nodiscard]] gpu::Surface prepareProvidedSurface(std::uint32_t number, const gpu::Surface& native) override;
+    void releaseProvidedSurface(std::uint32_t number) noexcept override;
 
   private:
     void reportBack(bool captured);
@@ -68,6 +71,9 @@ class AndroidHost final : public NativeHost {
     // Whether the activity last heard that the app takes the back button. Each activity creates its own host and starts with its back callback enabled, and every app that starts holds back until its first frame.
     bool backReported = true;
     AndroidRuntime& runtime;
+
+    // The drawables of the context of OpenGL ES that the outputs on the displays of plugins draw through, by the number of the output.
+    std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>> providedDrawables;
 };
 
 } // namespace haylen::platform

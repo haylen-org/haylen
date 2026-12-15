@@ -639,6 +639,20 @@ for index = 1, #arguments - 1 do
 end
 ```
 
+### haylen.launchReason()
+
+Returns why the engine of the app started, as a string: `'window'` for the window of the app, or the reason of the hold that started it without a window, such as `'car'` for the car display of CarPlay, `'mediaBrowser'` for a media service that a car connects to or `'companion'` for a message from a watch. The plugin that holds the engine names the reason, as the [lifecycle guide](../core/lifecycle.md#the-engine-without-a-window) describes. A window that comes later leaves the reason as it was.
+
+```lua
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+-- A car started the app, so it opens straight on the map.
+if haylen.launchReason() == 'car' then
+    scene.push(require('scenes.map')())
+end
+```
+
 ### haylen.packageInfo(path)
 
 Reads what an app package says about itself, such as the name and the logo that a list of downloaded apps shows, without running it. The string `path` names a folder or a zip file of the file system that holds a `haylen.json`. It returns a Varn promise that resolves on a later frame with a table, since it opens the package on the I/O pool.

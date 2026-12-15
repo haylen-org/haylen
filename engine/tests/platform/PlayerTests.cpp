@@ -17,12 +17,16 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EngineHolds.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
@@ -48,7 +52,19 @@ class PlayerTest : public ::testing::Test {
     // The engines of the apps that the player of a test started, the latest last, which the test application records as each app starts.
     static inline std::vector<core::Engine*> startedEngines;
 
+    // Records the engine of an app as it starts, with whether the app had a window when it started and the times it heard that it has none.
+    static void recordStart(core::Engine& engine) {
+        startedEngines.push_back(&engine);
+        startedWithWindow.push_back(engine.isWindowAttached());
+        engine.getEvents().on<core::Engine::WindowDetached>([](const core::Engine::WindowDetached&, core::EventBus::Event&) { ++heardDetaches; }, {.owner = listeners.getLifetime()});
+    }
+
   protected:
+    static inline std::vector<bool> startedWithWindow;
+    static inline int heardDetaches = 0;
+    // The owner of what the test application listens to, which lasts for the process of a test.
+    static inline core::LifetimeSource& listeners = *new core::LifetimeSource();
+
     // The ways a run of the player in its own process ends, which the process returns as its status.
     enum class Outcome : int {
         Clean = 0,
@@ -60,6 +76,7 @@ class PlayerTest : public ::testing::Test {
         Launched = 6,
         BackLeftLaunchedApp = 7,
         BackMisrouted = 8,
+        WindowlessStartMissed = 9,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -352,6 +369,38 @@ class PlayerTest : public ::testing::Test {
 
     inline static bool endsEarly = false;
 
+    // Starts an app for a hold of the engine while the platform reports no window, as a car display or a media service that a car connects to does, and tells whether the app started without a window for the reason of the hold, and kept that reason once a window came.
+    [[nodiscard]] static Outcome startWithoutWindow(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(false, userData);
+        Services::install({.platform = platform, .displays = platform, .links = platform});
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Car Map"})");
+        bool windowGone = false;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        core::LifetimeSource car;
+        Player::getKernel().getEngineHolds().hold("car", car.getLifetime());
+        Player::handleEvent({.type = Event::Type::WindowDetached});
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (startedEngines.size() != 1) {
+            Player::cleanup();
+            return Outcome::WindowlessStartMissed;
+        }
+
+        // The app starts without a window and never hears that it lost one.
+        core::Engine& engine = *startedEngines.back();
+        const bool windowless = !startedWithWindow.back() && heardDetaches == 0 && !engine.isWindowAttached() && engine.getLaunchReason() == "car" && engine.getAppState() == core::Engine::AppState::Background;
+        Player::handleEvent({.type = Event::Type::WindowAttached});
+        Player::frame(1.0 / 60.0);
+        const bool attached = engine.isWindowAttached() && engine.getLaunchReason() == "car" && engine.getAppState() == core::Engine::AppState::Active;
+        Player::cleanup();
+        return windowless && attached ? Outcome::Clean : Outcome::WindowlessStartMissed;
+    }
+
     // Plays an app that launches another, and tells whether back went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(false, userData);
@@ -423,11 +472,17 @@ TEST_F(PlayerTest, EndsTheProcessThatAPluginOfTheProcessEndsWhileItLaunches) {
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(endEarly))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
+// A hold of the process starts an app without a window, which reads the reason of the hold as the reason it started and keeps running once a window comes.
+TEST_F(PlayerTest, StartsAnAppWithoutAWindowForAHoldOfTheEngine) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(startWithoutWindow))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
 } // namespace haylen::platform
 
 // The player of these tests makes the app of a test application, as an app makes its own, which records the engine of each app it starts.
 std::unique_ptr<haylen::core::Application> haylen::core::Application::create() {
-    return std::make_unique<haylen::test::TestApplication>([](Engine& engine) { haylen::platform::PlayerTest::startedEngines.push_back(&engine); });
+    return std::make_unique<haylen::test::TestApplication>([](Engine& engine) { haylen::platform::PlayerTest::recordStart(engine); });
 }
 
 void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {

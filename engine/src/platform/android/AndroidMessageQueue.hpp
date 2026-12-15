@@ -6,13 +6,14 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <variant>
 #include <vector>
 
 namespace haylen::platform {
 
-// Carries what the UI thread of an Android activity hears, its lifecycle, its window and its input, to the frame thread in the order it happened. The frame thread polls the descriptor of the queue, which wakes it when the queue fills, and the UI thread waits for the messages that the frame thread must handle before the callback of the activity returns, such as the end of the window. The queue grows when a slow frame lets it fill up, so no release of a key or a touch is ever dropped.
+// Carries what the UI thread of an Android activity hears, the activity that attaches, its lifecycle, its window and its input, and the holds of the engine and the work that begin on any thread, to the frame thread in the order it happened. The frame thread polls the descriptor of the queue, which wakes it when the queue fills, and the UI thread waits for the messages that the frame thread must handle before the callback of the activity returns, such as the end of the window. The queue grows when a slow frame lets it fill up, so no release of a key or a touch is ever dropped.
 class AndroidMessageQueue final {
   public:
     enum class Signal : std::uint8_t {
@@ -21,7 +22,8 @@ class AndroidMessageQueue final {
         FocusGained,
         FocusLost,
         WindowDestroyed,
-        Destroyed,
+        // A hold of the engine began or ended.
+        Held,
     };
 
     // The window of the activity, a new one or the one that changed its size, in pixels of the window.
@@ -31,7 +33,21 @@ class AndroidMessageQueue final {
         int height = 0;
     };
 
-    using Payload = std::variant<Signal, Window, GameActivityMotionEvent, GameActivityKeyEvent>;
+    // A new activity that shows the app that runs, and an activity that is destroyed.
+    struct Attached {
+        GameActivity* activity = nullptr;
+    };
+
+    struct Detached {
+        GameActivity* activity = nullptr;
+    };
+
+    // Work that another thread hands the frame thread, such as a change of a display of a plugin.
+    struct Task {
+        std::function<void()> run;
+    };
+
+    using Payload = std::variant<Signal, Window, Attached, Detached, Task, GameActivityMotionEvent, GameActivityKeyEvent>;
 
     struct Message {
         std::uint64_t sequence = 0;
@@ -48,7 +64,7 @@ class AndroidMessageQueue final {
         return descriptor;
     }
 
-    // Queues a message from the UI thread and returns its sequence, which `waitHandled` waits for.
+    // Queues a message from any thread and returns its sequence, which `waitHandled` waits for.
     std::uint64_t push(const Payload& payload);
 
     // Quiets the descriptor that woke the frame thread, which then takes every waiting message.

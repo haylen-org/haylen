@@ -7,6 +7,9 @@
 #include <jni.h>
 
 #include <cstdint>
+#include <functional>
+#include <mutex>
+#include <string>
 #include <thread>
 
 #include "platform/DeviceRecovery.hpp"
@@ -19,19 +22,25 @@
 
 namespace haylen::platform {
 
-// Plays apps in a `GameActivity`. Each activity runs a frame thread of its own, which creates the player as it starts, starts the app when the activity first shows its window, draws a frame for each refresh of the display while the activity is resumed and has a window, ticks the app while the activity is paused, and ends the app when it quits or the activity is destroyed. The callbacks of the activity run on the UI thread and reach the frame thread through a queue, in order with the input, and a callback that ends the window or the activity returns only once the frame thread let go of it. A quit finishes the activity like the back button does, and the process lives on, so a new activity starts the runtime anew.
+// Plays the app of the process. Its frame thread runs while a `GameActivity` shows the app or a hold of the engine lasts: it creates the player as it starts, starts the app when the first activity first shows its window or at once for a hold, draws a frame for each refresh of the display while the activity is resumed and has a window or a display of a plugin shows the app, ticks the app otherwise, and ends the app when it quits, or once no activity is attached and no hold lasts. An activity that is destroyed while a hold lasts detaches from the app, which runs on without a window, and the next activity attaches to the same app. The callbacks of the activity run on the UI thread and reach the frame thread through a queue, in order with the input, and a callback that ends the window or the activity returns only once the frame thread let go of it. A quit finishes the activity like the back button does, and the process lives on, so a new activity or hold starts the frame thread anew.
 class AndroidRuntime final {
   public:
-    explicit AndroidRuntime(GameActivity& gameActivity);
     AndroidRuntime(const AndroidRuntime&) = delete;
     AndroidRuntime& operator=(const AndroidRuntime&) = delete;
-    ~AndroidRuntime() = default;
 
-    // Sets the process up as the library loads: the crash guard, the services of Android and the Java side, which `JNI_OnLoad` reaches while the class loader of the app is in reach. Returns the JNI version, or `JNI_ERR` when the APK lacks a class.
+    // Sets the process up as the library loads: the crash guard, the services of Android, the Java side, which `JNI_OnLoad` reaches while the class loader of the app is in reach, and the start of the app for the holds of the engine. Returns the JNI version, or `JNI_ERR` when the APK lacks a class.
     [[nodiscard]] static jint load(JavaVM& vm);
 
-    // Starts the runtime of a new activity, which lasts until the activity is destroyed.
-    static void create(GameActivity& gameActivity);
+    // Attaches a new activity to the app, which starts the frame thread when it does not run.
+    static void attach(GameActivity& gameActivity);
+
+    // Holds the engine for the reason until `release`, which `HaylenEngineHold` of the Java side calls, and returns the handle of the hold.
+    [[nodiscard]] static jlong hold(std::string reason);
+    static void release(jlong handle) noexcept;
+
+    [[nodiscard]] static AndroidRuntime& get() noexcept {
+        return instance;
+    }
 
     [[nodiscard]] AndroidGraphics& getGraphics() noexcept {
         return graphics;
@@ -52,6 +61,13 @@ class AndroidRuntime final {
     // Caps the framebuffer pixels in each point of the window, or takes every pixel for 0, and resizes the drawable of the GPU device after it.
     void setMaxPixelDensity(float cap);
 
+    // Runs the task on the frame thread in order with the messages of the activity, or at once on this thread while the frame thread does not run, from any thread, and returns the sequence of its message for `waitHandled`, or 0 when it ran at once.
+    std::uint64_t runOnFrameThread(std::function<void()> task);
+
+    void waitHandled(std::uint64_t sequence) {
+        messages.waitHandled(sequence);
+    }
+
     // Whether the UI thread waits for the frame thread to let go of the window or the activity, from any thread.
     [[nodiscard]] bool isEnding() {
         return messages.isEnding();
@@ -61,10 +77,14 @@ class AndroidRuntime final {
     using PostFrameCallback = void (*)(AChoreographer* choreographer, AChoreographer_frameCallback64 callback, void* data);
     using SetWindowFrameRate = std::int32_t (*)(ANativeWindow* nativeWindow, float frameRate, std::int8_t compatibility);
 
+    AndroidRuntime() : graphics(window) {}
+    ~AndroidRuntime() = default;
+
     [[nodiscard]] static AndroidRuntime& from(GameActivity* gameActivity) noexcept {
         return *static_cast<AndroidRuntime*>(gameActivity->instance);
     }
 
+    static void wake();
     static void onResume(GameActivity* gameActivity);
     static void onPause(GameActivity* gameActivity);
     static void onDestroy(GameActivity* gameActivity);
@@ -78,15 +98,20 @@ class AndroidRuntime final {
     static int onMessages(int descriptor, int events, void* data);
     static void onFrameCallback(std::int64_t frameNanoseconds, void* data);
 
+    void start(GameActivity* first);
     void run();
     void loop();
+    [[nodiscard]] bool isDone();
     void handleMessages();
     void handle(AndroidMessageQueue::Signal signal);
+    void attachActivity(GameActivity& attached);
+    void detachActivity(GameActivity& detached);
     void openWindow(const AndroidMessageQueue::Window& message);
     void closeWindow();
     void requestFrame();
     void voteFrameRate();
     [[nodiscard]] static float getHighestRefreshRate();
+    void startApp();
     void drawFrame(double now);
     void replaceLostDevice();
     [[nodiscard]] int tick();
@@ -94,21 +119,31 @@ class AndroidRuntime final {
     void end();
     [[nodiscard]] static double getTime() noexcept;
 
-    GameActivity& activity;
+    static AndroidRuntime& instance;
+
     AndroidWindow window;
     AndroidGraphics graphics;
     AndroidMessageQueue messages;
+
+    // The frame thread, whether it runs, which a new activity and a new hold read to start it again once it stopped, and whether an activity that it has not taken yet waits for it, which keeps it running.
+    std::mutex threadMutex;
+    std::thread thread;
+    bool running = false;
+    bool attaching = false;
+
+    // The activity that the frame thread starts with, which only the thread that starts it writes before the frame thread runs.
+    GameActivity* starting = nullptr;
+
+    // The keys that the app took from the views, which only the UI thread reaches.
+    AndroidKeyClaims keys;
+
+    // What only the frame thread reaches: the activity attached to the app, its looper, the Choreographer that paces its frames from Android 10 on, and the state of the app.
+    GameActivity* activity = nullptr;
     AndroidFramePacer pacer;
     FrameRateGate frameRate;
 
     // Paces the frames that present nothing at the refresh of the display, on devices whose loop the swap of each frame paces instead of the Choreographer.
     FrameRateGate refreshRate;
-
-    // The keys that the app took from the views, which only the UI thread reaches.
-    AndroidKeyClaims keys;
-
-    // What only the frame thread reaches: its looper, the Choreographer that paces its frames from Android 10 on, and the state of the app.
-    std::thread thread;
     ALooper* looper = nullptr;
     AChoreographer* choreographer = nullptr;
     PostFrameCallback postFrameCallback = nullptr;
