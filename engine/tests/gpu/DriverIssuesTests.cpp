@@ -142,6 +142,16 @@ TEST(DriverIssuesTest, FiltersWithoutAnisotropyOnlyOnTheLlvmpipeThatIgnoresTheSl
     EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGl, .renderer = "AMD Radeon Pro V620 MxGPU (radeonsi, navi21, LLVM 20.1.2, DRM 3.57, 6.8.0-1071-azure)", .version = "4.6 (Core Profile) Mesa 25.2.8"}, Issue::NoAnisotropy).has_value());
 }
 
+// Only the gfxstream Vulkan driver of the Android emulator up to Mesa 24.2, which crashes on the names of images, names no objects, while a newer gfxstream and other drivers name them.
+TEST(DriverIssuesTest, NamesNoObjectsOnlyOnTheGfxstreamDriverThatCrashesOnTheNamesOfImages) {
+    const std::string_view renderer = "Goldfish GFXStream (SwiftShader Device (Subzero))";
+    const std::uint64_t seen = 100671488;
+    EXPECT_TRUE(DriverIssues::find({.api = Device::Api::Vulkan, .renderer = renderer, .versionNumber = seen}, Issue::NoObjectNames).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::Vulkan, .renderer = renderer, .versionNumber = DriverIssues::readMesaVersion("Mesa 24.3.0")}, Issue::NoObjectNames).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::Vulkan, .renderer = "SwiftShader Device (Subzero)", .versionNumber = seen}, Issue::NoObjectNames).has_value());
+    EXPECT_FALSE(DriverIssues::find({.api = Device::Api::OpenGlEs, .renderer = renderer, .versionNumber = seen}, Issue::NoObjectNames).has_value());
+}
+
 // The version of Mesa reads from the version text of its OpenGL and OpenGL ES as Mesa numbers its Vulkan drivers, and the text of another driver reads as 0.
 TEST(DriverIssuesTest, ReadsTheVersionOfMesaFromTheVersionText) {
     EXPECT_EQ(DriverIssues::readMesaVersion("4.5 (Core Profile) Mesa 26.0.8-1ubuntu0.3"), (26U << 22U) | 8U);

@@ -110,7 +110,7 @@ class Context final {
 
     // Names an object in the captures of GPU debuggers and in the messages of the validation layers.
     template <typename Handle> void setName(VkObjectType type, Handle handle, std::string_view name) const {
-        if (!debugUtils || name.empty()) {
+        if (!namesObjects || name.empty()) {
             return;
         }
 
@@ -164,7 +164,7 @@ class Context final {
     bool presentWait = false;
     bool displayTiming = false;
     bool memoryBudget = false;
-    bool debugUtils = false;
+    bool namesObjects = false;
     // The text of the last name given to an object, kept so naming never allocates once it holds the longest name.
     mutable std::string nameText;
 };

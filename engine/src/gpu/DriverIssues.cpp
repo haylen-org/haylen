@@ -6,7 +6,7 @@
 
 namespace haylen::gpu {
 
-const std::array<DriverIssues::Entry, 15> DriverIssues::kEntries{{
+const std::array<DriverIssues::Entry, 16> DriverIssues::kEntries{{
     {
         .api = Device::Api::Vulkan,
         .issue = Issue::AvoidApi,
@@ -109,6 +109,13 @@ const std::array<DriverIssues::Entry, 15> DriverIssues::kEntries{{
         .renderer = "llvmpipe",
         .lastVersionNumber = makeMesaVersion(26, 0, 4095),
         .reason = "The llvmpipe of Mesa up to 26.0 takes the samples and the level of detail of anisotropic filtering from the slopes of the coordinate between neighboring pixels and ignores the slopes that \"textureGrad\" gives it, which Mesa 26.0.8 on Linux showed, where a lookup at points that jump from one pixel to the next read the smallest level.",
+    },
+    {
+        .api = Device::Api::Vulkan,
+        .issue = Issue::NoObjectNames,
+        .renderer = "GFXStream",
+        .lastVersionNumber = makeMesaVersion(24, 2, 4095),
+        .reason = "The gfxstream Vulkan driver of Mesa 24.2 in the Android emulator reads the handle of an image that \"vkSetDebugUtilsObjectNameEXT\" names as an object of the Vulkan runtime of Mesa, which its images are not, and crashes on a null pointer, which the x86_64 image of Android Automotive 16 showed on a Linux host, so objects take no names there.",
     },
 }};
 

@@ -12,10 +12,11 @@
 #include "gpu/DriverIssues.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/Instance.hpp"
+#include "haylen/core/Log.hpp"
 
 namespace haylen::gpu::vulkan {
 
-Context::Context(const Instance& owner, VkSurfaceKHR surface, Preference preference) : instance(owner.getHandle()), debugUtils(owner.hasDebugUtils()) {
+Context::Context(const Instance& owner, VkSurfaceKHR surface, Preference preference) : instance(owner.getHandle()) {
     std::uint32_t count = 0;
     vkEnumeratePhysicalDevices(instance, &count, nullptr);
     std::vector<VkPhysicalDevice> devices(count);
@@ -44,6 +45,14 @@ Context::Context(const Instance& owner, VkSurfaceKHR surface, Preference prefere
     queueFamily = best.queueFamily;
     vkGetPhysicalDeviceProperties(physicalDevice, &properties);
     apiVersion = std::min(properties.apiVersion, owner.getApiVersion());
+
+    const DriverIssues::Driver driver{.api = gpu::Device::Api::Vulkan, .renderer = properties.deviceName, .versionNumber = properties.driverVersion};
+    const std::optional<std::string_view> unnamed = DriverIssues::find(driver, DriverIssues::Issue::NoObjectNames);
+    if (owner.hasDebugUtils() && unnamed) {
+        core::Log::info("The Vulkan device works around its driver. {}", *unnamed);
+    }
+
+    namesObjects = owner.hasDebugUtils() && !unnamed;
 
     createDevice();
     createAllocator();
