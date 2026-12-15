@@ -83,8 +83,26 @@ class WebChecks:
         "worker": "runs the app in the Worker mode",
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
-    # The text input check: a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also the second field while the first one edits.
-    TEXT_INPUT_STEPS: ClassVar[list[str]] = ["ready", "the first field took the keys", "the second field took the keys", "the field of the page selects its text"]
+    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen or without a tap, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also the second field while the first one edits.
+    TEXT_INPUT_STEPS: ClassVar[dict[str, list[str]]] = {
+        "touch": [
+            "ready",
+            "the app focused a field",
+            "no field takes the focus under the turn screen",
+            "the field that the app focused waits for a tap",
+            "the first field took the keys",
+            "the second field took the keys",
+            "the field of the page selects its text",
+        ],
+        "mouse": [
+            "ready",
+            "the app focused a field",
+            "the field that the app focused takes the keys at once",
+            "the first field took the keys",
+            "the second field took the keys",
+            "the field of the page selects its text",
+        ],
+    }
     TEXT_INPUT_BROWSERS: ClassVar[dict[str, str]] = {"touch": "emulates a phone with a touch screen", "mouse": "clicks with the mouse of a desktop"}
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
@@ -383,9 +401,9 @@ class WebChecks:
                     place = " in the Worker mode" if hosting == "worker" else ""
                     self.context.terminal.step(f"Running the text input check of the web{place} in a headless browser that {browser}")
                     report = self.drive("text-input-check.mjs", (), "the text input check of the web", served.page(query), mode)
-                    WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS, f"The page of the text input check{place} in a browser that {browser}")
+                    WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS[mode], f"The page of the text input check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
+            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen or before a tap, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:
