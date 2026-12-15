@@ -4318,7 +4318,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 5
-- **Progress:** O gizmo de transformação e o gizmo de eixos existem com testes na engine, mas falta um teste do projeto de testes que use o gizmo, o gizmo no inspetor, alças além das de ponto em Lua, o caminho de XR e testes de `readInput` e do snap de escala.
+- **Progress:** No ramo 3d-gameplay-gizmo-2 (e76502ca4) os testes do motor cobrem a leitura da entrada com teclas, mouse, dedo, gamepad e a UI segurando o ponteiro e o encaixe de escala com a tecla segurada, gizmo:addHandle aceita alças em Lua com testes e documentação, e o teste G3D-040 mostra o pequeno editor com o gizmo de transformação, o gizmo de vista e a alça do alcance da luminária, passa no player headless e foi capturado em WebGPU e WebGL2; a bateria completa de CI roda agora.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
