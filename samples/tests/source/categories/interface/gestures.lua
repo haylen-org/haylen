@@ -61,11 +61,11 @@ function Gestures:columns()
                     ui.touchButton{id = 'boost', action = 'boost', size = 110, accessibilityLabel = 'Boost'},
                 },
             }),
+        },
+        ui.column{grow = 1, gap = 24,
             layout.section('The node under the pointer', {
                 ui.label{id = 'hit', text = '', wrap = false, minScale = 0.6},
             }),
-        },
-        ui.column{grow = 1, gap = 24,
             layout.section('The last decisions of the arena', {grow = 1,
                 ui.column{id = 'decisions', gap = 8, width = 380, overflow = 'clip',
                     ui.label{id = 'decision-1', text = 'No pointer went down yet.', wrap = false, minScale = 0.6},
@@ -87,7 +87,7 @@ function Gestures:listContent()
         local tiles = {}
         for index = 1, 10 do
             local text = name .. ' ' .. index
-            tiles[index] = ui.button{id = 'tile-' .. shelf .. '-' .. index, text = text, width = 140, height = 80, onClick = function()
+            tiles[index] = ui.button{id = 'tile-' .. shelf .. '-' .. index, text = text, width = 180, height = 80, onClick = function()
                 self:status(text .. ' took a tap.')
             end}
         end
