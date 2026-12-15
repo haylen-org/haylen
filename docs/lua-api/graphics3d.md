@@ -2135,20 +2135,20 @@ Its methods measure with the view of the call, as the handles of the gizmo do. A
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
-| `project(point)` | `Vec2` or `nil` | Where the `Vec3` lands in the destination, or `nil` behind the eye. |
-| `ray(x, y)` | `Ray3D` | The ray that the view sees through a point of the destination. |
-| `direction(point)` | `Vec3` | The direction from the eye toward the point. |
-| `unitLength(point)` | number | The length in meters of one unit of the destination at the depth of the point, which keeps a piece the same size on the screen. |
-| `pointDistance(ray, point)` | number or `nil` | The distance in units of the destination from the ray to the point. |
-| `segmentDistance(ray, from, to)` | number or `nil` | The distance in units of the destination from the ray to the segment. |
-| `ringDistance(ray, center, axis, radius)` | number or `nil` | The distance in units of the destination from the ray to the circle of the radius in meters around the axis. |
-| `ringGrabPoint(center, axis, radius)` | `Vec2` or `nil` | The point of the circle that lies lowest on the screen, where the keys grab a ring. |
-| `axisTravel(origin, axis, from, to)` | number or `nil` | The meters along the axis through the origin that a drag travels from the ray `from` to the ray `to`. |
-| `planeTravel(origin, normal, from, to)` | `Vec3` or `nil` | The move on the plane of the normal through the origin that a drag travels between the rays. |
-| `cast(ray, normal, through)` | `Vec3` or `nil` | Where the ray meets the plane of the normal through the point. |
-| `axisOpacity(origin, axis, length)` | number | How much an axis of the length shows, from 0 to 1, fading as it points at the eye. |
-| `planeOpacity(origin, first, second, length)` | number | How much the plane of two axes shows, from 0 to 1, fading as the view sees it from its edge. |
-| `snap(value, step)` | number | The value rounded to the nearest multiple of the step, or the value itself for a step of 0. |
+| `context:project(point)` | `Vec2` or `nil` | Where the `Vec3` lands in the destination, or `nil` behind the eye. |
+| `context:ray(x, y)` | `Ray3D` | The ray that the view sees through a point of the destination. |
+| `context:direction(point)` | `Vec3` | The direction from the eye toward the point. |
+| `context:unitLength(point)` | number | The length in meters of one unit of the destination at the depth of the point, which keeps a piece the same size on the screen. |
+| `context:pointDistance(ray, point)` | number or `nil` | The distance in units of the destination from the ray to the point. |
+| `context:segmentDistance(ray, from, to)` | number or `nil` | The distance in units of the destination from the ray to the segment. |
+| `context:ringDistance(ray, center, axis, radius)` | number or `nil` | The distance in units of the destination from the ray to the circle of the radius in meters around the axis. |
+| `context:ringGrabPoint(center, axis, radius)` | `Vec2` or `nil` | The point of the circle that lies lowest on the screen, where the keys grab a ring. |
+| `context:axisTravel(origin, axis, from, to)` | number or `nil` | The meters along the axis through the origin that a drag travels from the ray `from` to the ray `to`. |
+| `context:planeTravel(origin, normal, from, to)` | `Vec3` or `nil` | The move on the plane of the normal through the origin that a drag travels between the rays. |
+| `context:cast(ray, normal, through)` | `Vec3` or `nil` | Where the ray meets the plane of the normal through the point. |
+| `context:axisOpacity(origin, axis, length)` | number | How much an axis of the length shows, from 0 to 1, fading as it points at the eye. |
+| `context:planeOpacity(origin, first, second, length)` | number | How much the plane of two axes shows, from 0 to 1, fading as the view sees it from its edge. |
+| `context:snap(value, step)` | number | The value rounded to the nearest multiple of the step, or the value itself for a step of 0. |
 
 ## ViewGizmo3D
 
