@@ -65,10 +65,15 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     private static let junctionSize = CGSize(width: 140, height: 100)
     private static let knobStep: CGFloat = 80
     private static let styles: [String: UIUserInterfaceStyle] = ["light": .light, "dark": .dark]
+    // CarPlay shows at most two shortcuts in the Dashboard.
+    private static let shortcutCount = 2
+    private static let shortcutImage = UIImage(systemName: "arrow.triangle.turn.up.right.diamond.fill")!
 
     var context: HaylenPluginContext?
 
     private var interfaceController: CPInterfaceController?
+    private var dashboard: CPDashboardController?
+    private var pendingPreview: Int?
     private var maps: [DashboardCarMapController.Surface: DashboardCarMapController] = [:]
     private var panning = false
     private var panned = CGPoint.zero
@@ -104,6 +109,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
             begin(guidance)
         }
         updateButtons()
+        showPendingPreview()
     }
 
     func disconnect() {
@@ -117,6 +123,18 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         maneuvers = []
         laneGuidances = []
         currentManeuver = -1
+    }
+
+    // The Dashboard shows the map of the app with the shortcuts to its trips.
+    func connectDashboard(_ controller: CPDashboardController, window: UIWindow) {
+        showMap(on: .dashboard, in: window, style: nil)
+        dashboard = controller
+        updateShortcuts()
+    }
+
+    func disconnectDashboard() {
+        removeMap(of: .dashboard)
+        dashboard = nil
     }
 
     // Shows the map of the app in the window of a scene of CarPlay, with the content style of the scene, or nil for a scene that tells none.
@@ -175,6 +193,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
             previews = []
         }
         updateButtons()
+        updateShortcuts()
     }
 
     func start(_ value: Guidance) throws {
@@ -348,7 +367,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         } else if !previews.isEmpty {
             leading = barButton("close") { [weak self] in self?.hidePreviews() }
         } else if !trips.isEmpty {
-            leading = barButton("routes") { [weak self] in self?.showPreviews() }
+            leading = barButton("routes") { [weak self] in self?.showPreviews(selecting: nil) }
         }
         mapTemplate.leadingNavigationBarButtons = leading
         mapTemplate.trailingNavigationBarButtons = trailing
@@ -375,20 +394,50 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         return [button]
     }
 
-    private func showPreviews() {
+    // CarPlay shows the map of the app in its Dashboard only while the app guides a trip or offers shortcuts there, and the icon of the app otherwise, so the Dashboard offers the first trips while no guidance drives, each of which opens the app on the car display with the route of the trip previewed. The process of CarPlay that draws the templates ends on an empty list of shortcuts, so the Dashboard keeps its last shortcuts while the app hands over no trips.
+    private func updateShortcuts() {
+        guard let dashboard, !trips.isEmpty else {
+            return
+        }
+
+        dashboard.shortcutButtons = trips.prefix(Self.shortcutCount).map { trip in
+            CPDashboardButton(titleVariants: [trip.name], subtitleVariants: [trip.summary], image: Self.shortcutImage) { [weak self] _ in self?.preview(trip.id) }
+        }
+    }
+
+    // CarPlay opens the app on the car display for a shortcut of the Dashboard, so the preview waits for the map template when the car display connects only after the tap.
+    private func preview(_ trip: Int) {
+        pendingPreview = trip
+        showPendingPreview()
+    }
+
+    private func showPendingPreview() {
+        guard let trip = pendingPreview, mapTemplate != nil else {
+            return
+        }
+
+        pendingPreview = nil
+        if session == nil && trips.contains(where: { $0.id == trip }) {
+            showPreviews(selecting: trip)
+        }
+    }
+
+    // Previews every trip on the car display, with the trip of the id selected, or the first one.
+    private func showPreviews(selecting id: Int?) {
         guard let mapTemplate else {
             return
         }
 
         previews = trips.map(makeTrip)
+        let selected = previews.first { $0.userInfo as? Int == id } ?? previews.first
         let configuration = CPTripPreviewTextConfiguration(startButtonTitle: "Go", additionalRoutesButtonTitle: nil, overviewButtonTitle: nil)
-        mapTemplate.showTripPreviews(previews, textConfiguration: configuration)
+        mapTemplate.showTripPreviews(previews, selectedTrip: selected, textConfiguration: configuration)
         for (trip, preview) in zip(trips, previews) {
             mapTemplate.updateEstimates(estimates(trip.distance, trip.seconds), for: preview)
         }
         updateButtons()
-        if let first = trips.first {
-            context?.emit("preview", payload: ["trip": first.id])
+        if let trip = selected?.userInfo as? Int {
+            context?.emit("preview", payload: ["trip": trip])
         }
     }
 
