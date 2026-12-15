@@ -11,7 +11,7 @@
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-15, after the launch of round
+Last updated: 2026-12-15, after the trial of NoMac
 
 ## 🏃 Running Now
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-15 05:16 | nomac-trial | 🍏 NoMac | 🍎 Apple | A cloud Mac of NoMac by the minute: a virtual Apple M5 Pro with 6 cores, 10 GB of memory, 68 GB free on its disk, macOS 26.6.2, Xcode 27.2 and only the iOS 27.2 simulator | 14 min | US$0.28 | ✅ the Apple SDK slice of the iOS simulator built from a fresh clone of main without the compiler cache in 605 seconds, the trial that the owner asked for with US$20 of prepaid credit | No cache | ✅ stopped, its list of sessions shows nothing running and nothing reserved |
 | 🟢 | 2026-12-14 22:40 | fix | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge spot with a disk of 300 GB in us-east-1d | 39 min | US$0.40 (estimate) | ✅ the joined 3D and stage lines passed the 4499 engine tests and the whole test project in three shards, after their fixes of the overlays of the 3D node tests and of the stale compiled ground shader of the 3D stage | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-14 10:40 | dev | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot with a disk of 300 GB in us-east-1b | 176 min | US$1.80 (estimate) | ✅ the lines of the 3D landing and the stage built and tested their fixes, ❌ AWS took the spot machine back at 13:36 UTC while the proof of the WebGL2 frames fix and the Linux SDK of the editor check fix still built, so the full matrix of CI gates both fixes | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-11 05:45 | streams2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.8xlarge spot with a disk of 300 GB | 241 min | US$2.60 (estimate) | ✅ 73 steps of the nine rebased stream branches passed and none failed: every commit alone, GCC, both sanitizers, Vulkan, OpenGL, WebGPU, WebGL2, the test project and the Android GPU tests, while the Android GPU tests and GCC of the head of the glass line had not run yet when the owner stopped the night's work | 82.8 % | ✅ terminated, no volume, group or key left |
