@@ -189,6 +189,9 @@ class ShadowPlanner3D final {
     static void setSlot(Block& block, std::size_t index, const Slot& slot) noexcept;
 
   private:
+    // Whether the instance at the place casts a shadow: a visible instance that casts shadows, and for a batched instance one with copies.
+    [[nodiscard]] static bool isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
+
     // The share of the cascades that follows the growth of the view by distance, against an even split, which keeps near shadows sharp.
     static constexpr float kSplitLambda = 0.75F;
 

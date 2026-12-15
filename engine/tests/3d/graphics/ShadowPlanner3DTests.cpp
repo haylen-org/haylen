@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 
 #include "3d/graphics/ShadowPlanner3D.hpp"
@@ -12,6 +14,7 @@
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/math/Mat4.hpp"
 #include "haylen/math/Quat.hpp"
 
 namespace haylen::graphics3d {
@@ -78,6 +81,26 @@ TEST_F(ShadowPlanner3DTest, CastsTransmissiveSurfacesIntoTheAtlasWithoutTheMap) 
     EXPECT_EQ(tile.casters.size(), 2U);
     EXPECT_TRUE(tile.transparent.empty());
     EXPECT_EQ(slot.filter[0], ShadowPlanner3D::kPcfMode);
+}
+
+// A batched instance casts the shadows of its copies, so one whose batch holds no copy yet, such as an emitter of particles before its first particle, casts nothing, opaque or transparent.
+TEST_F(ShadowPlanner3DTest, CastsNothingForABatchWithoutCopies) {
+    const MeshInstance3D solid = addAt(opaque, -1.0F);
+    const MeshInstance3D sparks = addAt(blended, 1.0F);
+    world.setBatch(solid, std::span<const math::Mat4>());
+    world.setBatch(sparks, std::span<const math::Mat4>());
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    static_cast<void>(prepare(planner, tile, slot));
+    EXPECT_TRUE(tile.casters.empty());
+    EXPECT_TRUE(tile.transparent.empty());
+
+    const std::array copies{math::Mat4::identity()};
+    world.setBatch(solid, copies);
+    world.setBatch(sparks, copies);
+    static_cast<void>(prepare(planner, tile, slot));
+    EXPECT_EQ(tile.casters.size(), 1U);
+    EXPECT_EQ(tile.transparent.size(), 1U);
 }
 
 // The color of the tint of a transparent caster changes the light it lets through, so it changes the digest of its tile, while that of an opaque caster does not.
