@@ -75,6 +75,7 @@ function TransformGizmo:enter()
     self.reach = TransformGizmo.reach
     self.light = world:addLight({type = 'point', color = {r = 1, g = 0.82, b = 0.55, a = 1}, intensity = 8})
     self.ring = world:add({mesh = graphics3d.newMesh(primitives.torus({radius = 1, tube = 0.012, radialSegments = 8, tubularSegments = 96})), materials = {self:material('accent', {emissive = 2})}, castsShadows = false, layers = 2})
+    self:place(self.items.lamp)
 
     self.gizmo = graphics3d.newGizmo({world = world, size = 90, snap = {move = 0.25, rotate = math.rad(15), scale = 0.25}})
     self.axes = graphics3d.newViewGizmo({corner = 'bottomRight', size = 96})
