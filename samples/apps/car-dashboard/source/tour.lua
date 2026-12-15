@@ -217,21 +217,47 @@ function Tour.checkCarButtons(cockpit)
     end
 end
 
--- The map of the car display draws its city, the guided route, a previewed trip, the car and the names into an output of the car display at its scale, by day and by night.
+-- The maps of the car display, the Dashboard and the instrument cluster of CarPlay draw their city, the guided route, the car and the names into outputs of their displays, each laid out for its own display, by day and by night, and the car display shows a trip that the driver previews while the Dashboard keeps following the car.
 function Tour.checkCarMapDraws(cockpit)
-    local guidance, carMap = cockpit.guidance, cockpit.carMap
-    local output = {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(1600, 960), workArea = {x = 300, y = 0, width = 500, height = 480}}
+    local guidance, views = cockpit.guidance, cockpit.carViews
+    local outputs = {
+        {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(1600, 960), workArea = {x = 300, y = 0, width = 500, height = 480}},
+        {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(560, 480), workArea = {x = 0, y = 0, width = 280, height = 240}},
+        {id = 0, shown = true, scale = 3, appearance = 'dark', target = graphics.newRenderTarget(900, 600), workArea = {x = 0, y = 40, width = 300, height = 160}},
+    }
+    assert(#views == #outputs, 'The car display, the Dashboard and the instrument cluster must each have a map.')
     local guided = guidance.guidedTrip
     guidance.guidedTrip = cockpit.drive.routeIndex
-    cockpit.carOutput = output
+    for index, view in ipairs(views) do
+        view.output = outputs[index]
+    end
     local start = haylen.elapsed()
-    Tour.waitFor(function() return carMap.night == 1 and haylen.elapsed() > start + 0.3 end, 'The map of the car display did not draw by night.')
-    assert(carMap.labelCount >= 1, 'The map of the car display must name the streets of the guided route.')
+    Tour.waitFor(function()
+        for _, view in ipairs(views) do
+            if view.map.night ~= 1 then
+                return false
+            end
+        end
+        return haylen.elapsed() > start + 0.3
+    end, 'The maps of CarPlay did not draw by night.')
+    for _, view in ipairs(views) do
+        local target = view.output.target
+        assert(view.map.width == target.width and view.map.height == target.height, 'The map of "' .. view.display .. '" must lay out for its own display.')
+        assert(view.map.labelCount >= 1, 'The map of "' .. view.display .. '" must name the streets of the guided route.')
+    end
+
+    local carMap, dashboardMap = views[1].map, views[2].map
     carMap:preview(3)
-    output.appearance = 'light'
-    Tour.waitFor(function() return carMap.overview == 1 and carMap.night == 0 end, 'The map of the car display did not show the preview by day.')
+    for _, output in ipairs(outputs) do
+        output.appearance = 'light'
+    end
+    Tour.waitFor(function() return carMap.overview == 1 and carMap.night == 0 and dashboardMap.night == 0 end, 'The map of the car display did not show the preview by day.')
+    assert(dashboardMap.overview == 0, 'The Dashboard must keep following the car while the car display previews a trip.')
     carMap:preview(nil)
-    cockpit.carOutput, guidance.guidedTrip = nil, guided
+    for _, view in ipairs(views) do
+        view.output = nil
+    end
+    guidance.guidedTrip = guided
 end
 
 function Tour.waitFor(check, message)

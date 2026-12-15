@@ -3,7 +3,7 @@
     "id": "dashboard-car",
     "name": "Dashboard Car",
     "version": "1.0.0",
-    "description": "Shows the routes of the dashboard on the car display of CarPlay, with the previews of the trips and the guidance of the trip that drives, whose maneuvers come from the Lua route.",
+    "description": "Shows the map and the routes of the dashboard on the car display, the Dashboard and the instrument cluster of CarPlay, with the previews of the trips and the guidance of the trip that drives, whose maneuvers come from the Lua route.",
     "implementations": {"ios": "native", "catalyst": "lua", "tvos": "lua", "visionos": "lua", "macos": "lua", "android": "lua", "web": "lua", "windows": "lua", "linux": "lua"},
     "contributions": [
         {"type": "appleClass", "platforms": ["ios"], "name": "DashboardCarPlugin"},
@@ -17,6 +17,21 @@
             "delegateClass": "DashboardCarSceneDelegate",
             "sceneClass": "CPTemplateApplicationScene"
         },
+        {
+            "type": "appleScene",
+            "platforms": ["ios"],
+            "role": "CPTemplateApplicationDashboardSceneSessionRoleApplication",
+            "delegateClass": "DashboardCarDashboardDelegate",
+            "sceneClass": "CPTemplateApplicationDashboardScene"
+        },
+        {
+            "type": "appleScene",
+            "platforms": ["ios"],
+            "role": "CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication",
+            "delegateClass": "DashboardCarClusterDelegate",
+            "sceneClass": "CPTemplateApplicationInstrumentClusterScene"
+        },
+        {"type": "infoPlist", "platforms": ["ios"], "values": {"UIApplicationSceneManifest": {"CPSupportsDashboardNavigationScene": true, "CPSupportsInstrumentClusterNavigationScene": true}}},
         {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}}
     ]
 }

@@ -10,7 +10,7 @@ final class DashboardCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
 
     // The car tells its day and night through the content style of the scene, which the map follows.
     func contentStyleDidChange(_ contentStyle: UIUserInterfaceStyle) {
-        DashboardCarNavigator.shared.setContentStyle(contentStyle)
+        DashboardCarNavigator.shared.setContentStyle(contentStyle, of: .carplay)
     }
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene, didDisconnect interfaceController: CPInterfaceController, from window: CPWindow) {
@@ -18,10 +18,10 @@ final class DashboardCarSceneDelegate: UIResponder, CPTemplateApplicationSceneDe
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
-        DashboardCarNavigator.shared.setShowing(true)
+        DashboardCarNavigator.shared.setShowing(true, of: .carplay)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
-        DashboardCarNavigator.shared.setShowing(false)
+        DashboardCarNavigator.shared.setShowing(false, of: .carplay)
     }
 }

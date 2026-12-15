@@ -1,22 +1,45 @@
 import UIKit
 
-// The base view of the car display, which the plugin hands the engine as the display `dashboard-car.carplay`, so the app draws its own map over the whole car display under the panels of CarPlay. The safe area of the view follows the panels and the buttons that CarPlay draws over the map, so the part that nothing covers becomes the work area of the display, and the content style of the scene of CarPlay, the day and night of the car, becomes the appearance of the display.
+// The map view of one scene of CarPlay, the base view of the car display, the Dashboard or the instrument cluster, which the plugin hands the engine as a display of its own, such as `dashboard-car.dashboard`, so the app draws its own map over the whole view. The safe area of the view follows what CarPlay draws over the map, such as the panels and buttons of the car display, so the part that nothing covers becomes the work area of the display, and the day and night of the car become its appearance. From the moment its scene connects until the plugin removes it, it holds the engine, so the app runs and draws there also when CarPlay starts it without the phone.
 @MainActor
 final class DashboardCarMapController: UIViewController {
+    // The scenes of CarPlay that show the map, each named as the display that it adds, with the title that people read.
+    enum Surface: String {
+        case carplay
+        case dashboard
+        case cluster
+
+        var title: String {
+            switch self {
+            case .carplay:
+                "CarPlay"
+            case .dashboard:
+                "CarPlay Dashboard"
+            case .cluster:
+                "Instrument cluster"
+            }
+        }
+    }
+
     private static let waitingColor = UIColor(red: 0.055, green: 0.078, blue: 0.188, alpha: 1)
 
+    private let surface: Surface
     private let context: HaylenPluginContext?
+    private let hold: HaylenEngineHold?
     private var display: HaylenDisplay?
 
-    var style: UIUserInterfaceStyle {
+    // The content style that the scene tells, the day and night of the car, or nil for the Dashboard, whose scene tells none, so its map takes the style of its window, which it reads at every layout and from iOS 17 at every change.
+    var style: UIUserInterfaceStyle? {
         didSet {
             follow()
         }
     }
 
-    init(context: HaylenPluginContext?, style: UIUserInterfaceStyle) {
+    init(context: HaylenPluginContext?, surface: Surface, style: UIUserInterfaceStyle?) {
         self.context = context
+        self.surface = surface
         self.style = style
+        hold = context?.holdEngine("car")
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -25,11 +48,16 @@ final class DashboardCarMapController: UIViewController {
         nil
     }
 
-    // The color shows only until the first frame of the app reaches the display, or while no app runs, such as when the person opens the app from the car before the phone.
+    // The color shows only until the first frame of the app reaches the display.
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Self.waitingColor
-        display = context?.addDisplay("carplay", title: "CarPlay", view: view)
+        display = context?.addDisplay(surface.rawValue, title: surface.title, view: view)
+        if #available(iOS 17.0, *) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: DashboardCarMapController, _: UITraitCollection) in
+                controller.follow()
+            }
+        }
         follow()
     }
 
@@ -59,6 +87,7 @@ final class DashboardCarMapController: UIViewController {
     func remove() {
         display?.remove()
         display = nil
+        hold?.end()
     }
 
     private func follow() {
@@ -67,6 +96,6 @@ final class DashboardCarMapController: UIViewController {
         }
 
         display.workArea = view.bounds.inset(by: view.safeAreaInsets)
-        display.appearance = style
+        display.appearance = style ?? traitCollection.userInterfaceStyle
     }
 }
