@@ -188,9 +188,9 @@ function TransformGizmo:follow()
     self:place(item)
 end
 
--- The options of a press of the gizmo: the view of the pane, and the wider reach of a finger.
+-- The options of a press of the gizmo and the view gizmo, which measure in the visible design area of the screen, the destination of the camera of the pane: the wider reach of a finger.
 function TransformGizmo:pressOptions()
-    return {destination = self.orbit.panes[1].view, touch = input.lastDevice() == 'touch'}
+    return {touch = input.lastDevice() == 'touch'}
 end
 
 -- A tap picks the object under it, and a tap on empty ground keeps the pick.
@@ -206,7 +206,7 @@ end
 function TransformGizmo:press(ray, pane, phase, x, y)
     local eye = self:eye()
     if phase == 'began' then
-        local side = self.axes:pick(eye, x, y, {touch = input.lastDevice() == 'touch', destination = self.orbit.panes[1].view})
+        local side = self.axes:pick(eye, x, y, self:pressOptions())
         if side then
             self.orbit.control:lookFrom(side)
             return true
@@ -247,38 +247,36 @@ end
 function TransformGizmo:update(dt)
     TransformGizmo.super.update(self, dt)
     self.time = self.time + dt
-    local view = self.orbit.panes[1].view
-    if not view then
+    if not self.orbit.panes[1].view then
         return
     end
-    self.gizmo:draw(self:eye(), view)
+    self.gizmo:draw(self:eye())
     local item = self.picked
     local spot = item.position
     self:status(string.format('%s at %.2f, %.2f, %.2f, turned %.0f degrees, scale %.2f, reach of the lamp %.2f m', item.id:sub(1, 1):upper() .. item.id:sub(2), spot.x, spot.y, spot.z, math.deg(2 * math.acos(math.min(1, math.abs(item.rotation.w)))), item.scale.x, self.reach))
     if not self.checked and self.time > 1 then
         self.checked = true
-        self:checkHandles(view)
+        self:checkHandles()
     end
 end
 
 -- Checks once that the dot at the middle of the gizmo, the reach handle and the ball of the axis `y` of the view gizmo answer where the view shows them, so a run of every test fails on a gizmo whose handles leave reach.
-function TransformGizmo:checkHandles(view)
+function TransformGizmo:checkHandles()
     local eye = self:eye()
-    local options = {destination = view}
-    local centerX, centerY = eye:project(self.gizmo.position, view)
-    local tipX, tipY = eye:project(self:reachTip(), view)
-    local center = self.gizmo:hit(eye, centerX, centerY, options)
-    local tip = self.gizmo:hit(eye, tipX, tipY, options)
+    local centerX, centerY = eye:project(self.gizmo.position)
+    local tipX, tipY = eye:project(self:reachTip())
+    local center = self.gizmo:hit(eye, centerX, centerY)
+    local tip = self.gizmo:hit(eye, tipX, tipY)
     self.results = self.results or Results(self.entry.code)
     local passed = center == 'moveView' and tip == 'lampReach'
     self.results:set('handles', passed and 'pass' or 'fail', 'The gizmo and the reach handle answer where they show', string.format('The middle of the gizmo answers %s and the dot of the reach answers %s.', tostring(center), tostring(tip)))
     local up
-    for _, axis in ipairs(self.axes:axes(eye, view)) do
+    for _, axis in ipairs(self.axes:axes(eye)) do
         if axis.label == 'y' then
             up = axis
         end
     end
-    local side = up and self.axes:pick(eye, up.x, up.y, options)
+    local side = up and self.axes:pick(eye, up.x, up.y)
     local picked = side ~= nil and (side - m.up()):length() < 1.0e-4
     self.results:set('viewGizmo', picked and 'pass' or 'fail', 'The ball of the axis y of the view gizmo answers where it shows', string.format('The ball shows at %.0f, %.0f and answers %s.', up and up.x or -1, up and up.y or -1, tostring(side)))
 end
@@ -286,9 +284,8 @@ end
 -- Draws the view gizmo over the corner of the view, after the world.
 function TransformGizmo:drawViews()
     TransformGizmo.super.drawViews(self)
-    local view = self.orbit.panes[1].view
-    if view then
-        self.axes:render(self:eye(), view)
+    if self.orbit.panes[1].view then
+        self.axes:render(self:eye())
     end
 end
 
