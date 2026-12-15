@@ -112,13 +112,13 @@ TEST_F(Gizmo3DLuaTest, AddsScriptedHandlesThatMeasureDragAndDraw) {
         })
     )");
     // clang-format on
-    EXPECT_EQ(lua("return tostring(handler.name) .. ' ' .. tostring(gizmo:hit(camera, camera:project(lamp.tip())))"), "lampRange lampRange");
+    EXPECT_EQ(lua("local x, y = camera:project(lamp.tip()) return tostring(handler.name) .. ' ' .. tostring(gizmo:hit(camera, x, y))"), "lampRange lampRange");
     EXPECT_EQ(lua("local x, y = camera:project(lamp.tip()) return tostring(gizmo:press(camera, x, y)) .. ' ' .. gizmo.held"), "true lampRange");
     EXPECT_EQ(lua("local x, y = camera:project(m.vec3(2.5, 0, 0)) return tostring(gizmo:drag(camera, x, y))"), "true");
     EXPECT_EQ(lua("gizmo:release() return string.format('%.2f %s', lamp.range, table.concat(lamp.heard, ' '))"), "2.50 begin finish");
 
     EXPECT_EQ(lua("gizmo:draw(camera) return tostring(lamp.drawn == 'idle' or lamp.drawn == 'hovered')"), "true");
-    EXPECT_EQ(lua("gizmo.mode = 'rotate' return tostring(gizmo:hit(camera, camera:project(lamp.tip())))"), "nil");
+    EXPECT_EQ(lua("gizmo.mode = 'rotate' local x, y = camera:project(lamp.tip()) return tostring(gizmo:hit(camera, x, y))"), "nil");
 
     getFixture().runLua("gizmo.mode = 'move' kept = nil handler.distance = function(context) kept = context return 0 end gizmo:hit(camera, 10, 10)");
     EXPECT_NE(lua("return kept.size").find("A gizmo context works only while the call of its handler runs."), std::string::npos);
