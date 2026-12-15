@@ -48,6 +48,8 @@ abstract class HaylenUiTestCase {
         // The status of the report of the instrumentation that asks "haylen test --ui" to turn the emulator, with the key of the rotation of the display it asks for. The code differs from the codes of the test runner, which report the start and the end of each test.
         const val TURN_STATUS = 2
         const val TURN_KEY = "haylenTurn"
+        // The API levels of Android 16 and 17, whose window manager can leave the keyboard of the system off the screen after the display turns, as "docs/ui/text-input.md" describes.
+        val KEYBOARD_TURN_DEFECTS = setOf(36, 37)
         // The state of the keyboard of the system in the report of the input method service, "dumpsys input_method", which every version of Android from Android 8.1 prints in this form, once for each user from Android 16.
         val KEYBOARD_STATE = Regex("mInputShown=(true|false)")
         // The sections of the report of the window of the app, "dumpsys activity <package>", that tell how the app sees the keyboard: its view root with its frames, the choreographer of its main thread, its insets with the state of the keyboard, the view that has the focus and the messages that wait on its main thread.
@@ -355,6 +357,11 @@ abstract class HaylenUiTestCase {
         assumeTrue("Turning the device needs the Android emulator, whose accelerometer the run sets from the computer, since nothing turns a physical device but a person.", isEmulator())
         instrumentation.sendStatus(TURN_STATUS, Bundle().apply { putString(TURN_KEY, rotation.toString()) })
         waitUntil("The display does not take the rotation $rotation after the run turned the emulator.") { device.displayRotation == rotation }
+    }
+
+    // Skips the rest of a test that needs the keyboard of the system on the screen after the display turned while it showed, on the versions of Android whose window manager can leave it off the screen then, in a plain native app as in a Haylen app.
+    fun assumeKeyboardShowsAfterTurns() {
+        assumeTrue("Android ${Build.VERSION.RELEASE} can leave the keyboard of the system off the screen after the display turns, in any app: the input method service and the window manager hold it shown while SurfaceFlinger composes its window at an alpha of 0, so a test cannot type after a turn on this version.", Build.VERSION.SDK_INT !in KEYBOARD_TURN_DEFECTS)
     }
 
     // Leaves the app for the home screen, which sends it to the background.

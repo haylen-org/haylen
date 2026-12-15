@@ -96,6 +96,7 @@ class TextInputTests : HaylenUiTestCase() {
         turnDevice((device.displayRotation + 2) % 4)
         watchTheKeyboard("The keyboard closes when the device turns.")
         expectText("mar")
+        assumeKeyboardShowsAfterTurns()
         type("e")
         expectText("mare")
         saveScreenshot("text-turned")
