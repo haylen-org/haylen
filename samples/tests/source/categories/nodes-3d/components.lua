@@ -5,7 +5,6 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
-local NodeLabels = require('categories.nodes-3d.node-labels')
 local NodeMeshes = require('categories.animation-3d.node-meshes')
 local Models = require('categories.nodes-3d.models')
 local Results = require('harness.results')
@@ -23,6 +22,9 @@ Components.pitch = math.rad(14)
 
 -- How far each windmill stands from the middle, in meters, so the sails of the two never cross in the view.
 Components.spacing = 2.4
+
+-- The box around the foot of a windmill that its tower and its sails fill, which its label stays off.
+Components.millBox = m.box({-1.7, 0, -0.9}, {1.7, 4.1, 1.2})
 
 Components.loops = {{id = 'loop', text = 'Loop'}, {id = 'pingPong', text = 'Ping-pong'}, {id = 'once', text = 'Once'}}
 Components.modes = {{id = 'inherit', text = 'Inherit'}, {id = 'pausable', text = 'Pausable'}, {id = 'whenPaused', text = 'When paused'}, {id = 'always', text = 'Always'}, {id = 'disabled', text = 'Disabled'}}
@@ -59,10 +61,9 @@ function Components:enter()
     self.types = Components.describeTypes()
     self:checkTypes()
 
-    self.labels = NodeLabels(self, self:eye())
-    -- Each label hangs under the front of the footing of its windmill, clear of the sails.
-    self.millLabel = self.labels:add(self.mill, {text = '', offset = m.vec3(0, 0, 1.1), pivot = m.vec2(0.5, 0)})
-    self.copyLabel = self.labels:add(self.copy, {text = '', offset = m.vec3(0, 0, 1.1), pivot = m.vec2(0.5, 0)})
+    -- Each label stands under its windmill, clear of the tower and the sails.
+    self.millLabel = self:label({node = self.mill, text = '', box = Components.millBox, side = 'below'})
+    self.copyLabel = self:label({node = self.copy, text = '', box = Components.millBox, side = 'below'})
     self.orbit:frame(m.box({-Components.spacing - 1.7, -1.2, -0.9}, {Components.spacing + 1.7, 4.1, 1.2}))
 
     self:frame({
@@ -310,8 +311,8 @@ function Components:update(dt)
     self.labelTime = self.labelTime - haylen.unscaledDelta()
     if self.labelTime <= 0 and self.gui then
         self.labelTime = 0.15
-        NodeLabels.write(self.millLabel, self:labelText(self.mill, self.millTree))
-        NodeLabels.write(self.copyLabel, self:labelText(self.copy, self.copyTree))
+        Stage3D.setLabel(self.millLabel, self:labelText(self.mill, self.millTree))
+        Stage3D.setLabel(self.copyLabel, self:labelText(self.copy, self.copyTree))
         self:set('banner', {text = self:bannerText()})
     end
     self:status(self:saveLine())

@@ -19,6 +19,9 @@ Bloom.strengths = {2, 6, 15, 40}
 Bloom.orbHeight = 0.5
 Bloom.orbBox = m.box({-3.5, Bloom.orbHeight, -1}, {3.5, Bloom.orbHeight, 2.5})
 
+-- The box of a glowing panel around its middle, which its label stays off.
+Bloom.panelBox = m.box({-0.35, -0.35, -0.03}, {0.35, 0.35, 0.03})
+
 -- The color of the orb, which its light shares.
 Bloom.orbColor = {r = 0.55, g = 1, b = 0.7, a = 1}
 
@@ -42,6 +45,7 @@ function Bloom:enter()
         local glow = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.85, b = 0.6, a = 1}, emissiveStrength = strength})
         self.panels[index] = m.vec3(-2.6 + index * 1.05, 1.6, -1.2)
         world:add({mesh = panel, materials = {glow}, transform = m.compose(self.panels[index], nil, {0.7, 0.7, 0.05})})
+        self:label({text = string.format('Strength %d', strength), at = self.panels[index], box = Bloom.panelBox, side = 'below'})
     end
     local pink = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.2, b = 0.6, a = 1}, emissiveStrength = 12})
     local cyan = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 0.2, g = 0.85, b = 1, a = 1}, emissiveStrength = 12})
@@ -124,16 +128,6 @@ function Bloom:update(dt)
     self:showCode()
     local rendering = debugging.stats().rendering
     self:status(string.format('Effects %d, passes %d, orb at %d times white', rendering.effects3D or 0, rendering.passes or 0, math.floor(self.orbMaterial.emissiveStrength + 0.5)))
-end
-
--- Each panel names the emissive strength it glows with under it.
-function Bloom:draw(area)
-    for index, strength in ipairs(Bloom.strengths) do
-        local x, y, depth = self:eye():project(self.panels[index] - m.vec3(0, 0.5, 0))
-        if depth > 0 then
-            Test.caption(string.format('Strength %d', strength), x, y, {size = 16, color = Test.ink, anchor = {0.5, 0}, wrap = false, layer = 40})
-        end
-    end
 end
 
 return Bloom

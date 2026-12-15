@@ -36,7 +36,8 @@ function Animations:enter()
         local node = self.model:node(source.channels[1].node)
         local animator = animation3d.animator(node:addComponent('animator', {clip = clip.name}))
         animator:addClip(clip)
-        self.clips[index] = {clip = clip, animator = animator, node = node, interpolation = source.samplers[1].interpolation, index = index}
+        local interpolation = source.samplers[1].interpolation
+        self.clips[index] = {clip = clip, animator = animator, node = node, interpolation = interpolation, index = index, label = self:label({node = node, text = ''})}
         items[index] = {id = clip.name, text = clip.name}
     end
     self.picked = self.clips[1]
@@ -92,9 +93,13 @@ function Animations:showCode()
     end
 end
 
+-- Each animated node names its animation and the kind of its keys in a label, the picked one in the warm color.
 function Animations:update(dt)
     Animations.super.update(self, dt)
     self:showCode()
+    for _, entry in ipairs(self.clips) do
+        Stage3D.setLabel(entry.label, string.format('[color=%s]%s, %s[/color]', entry == self.picked and Test.warm or Test.ink, entry.clip.name, entry.interpolation))
+    end
     local animator = self.picked.animator
     self:status(string.format('%s: %.2f of %.2f seconds, speed %.2f, %s', self.picked.clip.name, animator.time, self.picked.clip.duration, animator.speed, animator.playing and (animator.paused and 'paused' or 'playing') or 'stopped'))
 
@@ -110,17 +115,6 @@ end
 function Animations:render()
     self.model:sync()
     Animations.super.render(self)
-end
-
--- Each animated node shows the name of its animation and the kind of its keys, the picked one in the warm color.
-function Animations:draw(area)
-    for _, entry in ipairs(self.clips) do
-        local x, y, depth = self:eye():project(entry.node.worldPosition)
-        if depth > 0 then
-            local picked = entry == self.picked
-            Test.caption(string.format('%s, %s', entry.clip.name, entry.interpolation), x, y - 18, {size = 17, color = picked and Test.warm or Test.ink, anchor = {0.5, 1}, wrap = false, layer = 40})
-        end
-    end
 end
 
 return Animations

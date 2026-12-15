@@ -6,6 +6,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
+local Labels3D = require('harness.labels3d')
 local OrbitView = require('harness.orbit-view')
 local Results = require('harness.results')
 local StageInput = require('harness.stage-input')
@@ -44,17 +45,12 @@ Stage3D.plinthHeight = 0.25
 Stage3D.plinthRadius = 0.06
 Stage3D.plinthRoom = 1.5
 
--- The room in points between a label and the subject it names, the widest a label grows before its text wraps, and the most labels a scene keeps.
-Stage3D.labelGap = 20
-Stage3D.labelWidth = 240
-Stage3D.maxLabels = 4
-
 -- The share of the larger side of the free part of a pane that a framed subject fills at the least and at the most.
 Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
 -- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews`.
-Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'screenBox', 'placeLabels', 'labelSide', 'legend', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
+Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
@@ -62,7 +58,7 @@ function Stage3D:init(entry)
     self.orbit = OrbitView({panes = self.panes, caption = self.panes > 1 and self.caption or 0, yaw = self.yaw, pitch = self.pitch})
     self.input = StageInput(self)
     self.stageMaterials = {}
-    self.stageLabels = {}
+    self.stageLabels = Labels3D(self)
     self.stageLegend = nil
     self.stageTitles = {}
     self.stageOverlays = {}
@@ -154,30 +150,30 @@ function Stage3D:material(name, options)
     return material
 end
 
--- Names a point of the world with a label beside what it names. The table `options` takes the `text`, the point `at` in meters, the `around`, the box of the subject that the label stays off, a small box around the point by default, and the `pane`. The stage places the label beside the subject on the side with the most room in the free part of the view, joined to the point by a leader line, so a label never covers what it names. Returns the label, whose text `setLabel` changes.
+-- Names a point of the world with a label beside what it names, a part of the subject or a node that the test shows with its data. The table `options` takes the `text`, rich text that may wrap, either the point `at` or the `node` whose origin it names and with which it hides, the `around`, the box of what it names in the world, which the label stays off, the `box` around the point that it stays off, which moves with a node, or else the `size`, the radius in meters around the point that it stays off, a small one by default, the `side` it tries first, `'right'` by default, the `pane`, and `scaleDistance`, the distance in meters at which it keeps its size. Every label of the stage, the names of the handles among them, goes through one layout, which sets each label beside what it names, joined to it by a leader line, inside the free part of the view and off every other label and every point that another label names, so a label never covers what it names or another label, on a wide window and on the short view of a phone alike. Returns the label, whose text `setLabel` changes.
 function Stage3D:label(options)
-    if #self.stageLabels >= Stage3D.maxLabels then
-        error(string.format('The test %s shows more than %d labels, which crowd the scene. Name fewer parts, or move what they say into the legend.', self.entry.code, Stage3D.maxLabels), 2)
-    end
     local pane = options.pane or 1
-    local at = options.at
-    local reach = 0.15
-    local around = options.around or m.box(at - m.vec3(reach, reach, reach), at + m.vec3(reach, reach, reach))
-    local anchor = graphics3d.newAnchor(self:eye(pane), at, {leader = true, pivot = m.vec2(0, 0.5)})
-    local id = 'label-' .. (#self.stageLabels + 1)
-    local gui = ui.mount(ui.panel{padding = {6, 10}, maxWidth = Stage3D.labelWidth, ui.label{id = id, text = options.text, font = 'caption', wrap = true}}, {owner = self})
-    gui:anchorTo(anchor)
-    local label = {anchor = anchor, gui = gui, id = id, at = at, around = around, pane = pane, text = options.text}
-    self.stageLabels[#self.stageLabels + 1] = label
-    return label
+    return self.stageLabels:add({text = options.text, at = options.at, node = options.node, around = options.around, box = options.box, size = options.size, side = options.side, pane = pane, eye = self:eye(pane), scaleDistance = options.scaleDistance})
 end
 
 -- Changes the text of a label.
 function Stage3D.setLabel(label, text)
-    if label.text ~= text then
-        label.text = text
-        label.gui:set(label.id, {text = text})
-    end
+    Labels3D.write(label, text)
+end
+
+-- Shows or hides a label.
+function Stage3D.showLabel(label, visible)
+    Labels3D.show(label, visible)
+end
+
+-- Moves the point that a label of a point names, such as a part that the test moves.
+function Stage3D.moveLabel(label, at)
+    Labels3D.move(label, at)
+end
+
+-- Takes a label off the scene for good, such as the label of a node that the test destroys.
+function Stage3D:removeLabel(label)
+    self.stageLabels:remove(label)
 end
 
 -- The rectangle of the screen that the eight corners of a box cover in a pane, or `nil` when a corner lies behind the camera.
@@ -198,60 +194,17 @@ function Stage3D:screenBox(box, pane)
     return m.rect(left, top, right - left, bottom - top)
 end
 
--- Sets every label beside its subject as the camera sees it now: at the height of the point it names, on the right of the subject when the free part of the view has the room there, else on its left, above it or below it, and on the next of those sides when an earlier label already lies there, above the subject when no side has the room, at the depth of its point, so the leader stays short and a label never lies over the subject or over another label.
+-- Sets every label of each pane beside what it names as the camera sees it now, inside the free part of the pane, with the names of the handles where the handles stand now.
 function Stage3D:placeLabels()
-    local placed = {}
-    for _, label in ipairs(self.stageLabels) do
-        local pane = self.orbit.panes[label.pane]
-        local covered = pane.free and self:screenBox(label.around, label.pane)
-        if covered then
-            local side = self:labelSide(label, covered, pane.free, placed)
-            placed[#placed + 1] = side.rect
-            local eye = self:eye(label.pane)
-            local depth = (label.at - eye.position):dot(eye.forward)
-            local ray = eye:ray(side.x, side.y)
-            local point = ray:at(depth / math.max(ray.direction:dot(eye.forward), 1.0e-3))
-            label.anchor.offset = point - label.at
-            label.anchor.pivot = side.pivot
+    self.input:followLabels()
+    for index, pane in ipairs(self.orbit.panes) do
+        if pane.free then
+            self.stageLabels:place(index, pane.free)
         end
     end
 end
 
--- The place of a label beside the rectangle `covered` of its subject on the screen, inside the `free` part of the view and off the rectangles of the labels `placed` before it: the first side with room that no earlier label takes, or the first side with room, with the point `x` and `y` of the screen, the `pivot` of the label there and the `rect` it covers.
-function Stage3D:labelSide(label, covered, free, placed)
-    local shown = label.gui:bounds(label.id)
-    local width = shown and shown.width + 20 or Stage3D.labelWidth
-    local height = shown and shown.height + 12 or 32
-    local gap = Stage3D.labelGap
-    local _, pointY = self:eye(label.pane):project(label.at)
-    local y = math.min(math.max(pointY, covered.y), covered.y + covered.height)
-    local sides = {
-        {x = covered.x + covered.width + gap, y = y, pivot = m.vec2(0, 0.5), room = free.x + free.width - (covered.x + covered.width) >= width + gap},
-        {x = covered.x - gap, y = y, pivot = m.vec2(1, 0.5), room = covered.x - free.x >= width + gap},
-        {x = covered.x + covered.width / 2, y = covered.y - gap, pivot = m.vec2(0.5, 1), room = covered.y - free.y >= height + gap},
-        {x = covered.x + covered.width / 2, y = covered.y + covered.height + gap, pivot = m.vec2(0.5, 0), room = free.y + free.height - (covered.y + covered.height) >= height + gap},
-        {x = covered.x + covered.width / 2, y = covered.y - gap, pivot = m.vec2(0.5, 1), room = true},
-    }
-    local chosen
-    for _, side in ipairs(sides) do
-        side.rect = m.rect(side.x - side.pivot.x * width, side.y - side.pivot.y * height, width, height)
-        local clear = true
-        for _, rect in ipairs(placed) do
-            if side.rect:intersects(rect) then
-                clear = false
-            end
-        end
-        if side.room and clear then
-            return side
-        end
-        if side.room and not chosen then
-            chosen = side
-        end
-    end
-    return chosen
-end
-
--- Shows the legend of the scene in the band over the first pane: a list of pairs of a name of the palette and a word, such as `{{'accent', 'Picked'}, {'resting', 'Asleep'}}`, each a chip with the swatch of its color, so nothing that the legend says lies over the subject.
+-- Shows the legend of the scene in the band over the first pane: a list of pairs of a name of the palette, or a color of the test written as `'#AARRGGBB'`, and a word, such as `{{'accent', 'Picked'}, {'#FF59E6FF', 'Beam'}}`, each a chip with the swatch of its color, so nothing that the legend says lies over the subject.
 function Stage3D:legend(items)
     self.stageLegend = items
     self:needBand()
@@ -395,14 +348,24 @@ function Stage3D:update(dt)
     self:checkFraming()
 end
 
--- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, and whether a label lies over the subject, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay or a label.
+-- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, and whether every label found a place clear of the others, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, or whose labels crowd it.
 function Stage3D:checkFraming()
     local orbit = self.orbit
     if not self.subjectBounds or orbit.framings == self.stageFramings then
         return
     end
+    for index = 1, #orbit.panes do
+        if not self.stageLabels:isMeasured(index) then
+            return
+        end
+    end
     self.stageFramings = orbit.framings
     self.results = self.results or Results(self.entry.code)
+    local crowded = false
+    for index = 1, #orbit.panes do
+        crowded = crowded or self.stageLabels:isCrowded(index)
+    end
+    self.results:set('stageLabels', crowded and 'fail' or 'pass', 'The labels stand clear of each other', crowded and 'A label found no place beside what it names that no other label takes.' or 'Every label stands beside what it names, clear of the others.')
     local free = orbit.panes[1].free
     local covered = self:screenBox(self.subjectBounds, 1)
     local name = 'The camera frames the subject'
@@ -452,6 +415,14 @@ function Stage3D:drawBands()
     end
 end
 
+-- The color of a chip of the legend: a color of the test as it is, or the color of a name of the palette.
+function Stage3D.legendColor(key)
+    if key:sub(1, 1) == '#' then
+        return key
+    end
+    return Stage3D.palette[key].color
+end
+
 -- The chips of the legend run from the right edge of the band of the first pane, each a swatch of its color and its word.
 function Stage3D:drawLegend(rect, middle)
     local x = rect.x + rect.width - 10
@@ -461,7 +432,7 @@ function Stage3D:drawLegend(rect, middle)
         local width = graphics2d.measureText(nil, word, {size = 15})
         Test.caption(word, x, middle, {size = 15, color = Test.ink, anchor = {1, 0.5}, wrap = false, layer = 41})
         x = x - width - 8
-        graphics2d.drawCircle(x - 6, middle, 6, Stage3D.palette[item[1]].color, {layer = 41})
+        graphics2d.drawCircle(x - 6, middle, 6, Stage3D.legendColor(item[1]), {layer = 41})
         x = x - 24
     end
 end

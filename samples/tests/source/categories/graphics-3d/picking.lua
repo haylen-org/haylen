@@ -1,6 +1,5 @@
--- Picking and levels of detail: a field of rocks whose three levels of detail each draw in their own color, a beam that sweeps the field from a post that the person drags and lights the rock it hits with a marker where it meets the surface, and a draw distance past which the far rocks stop drawing, with the bias of the levels and the distance to choose. A legend names the colors and the beam, and a caption names the level and the distance of the rock the beam hits.
+-- Picking and levels of detail: a field of rocks whose three levels of detail each draw in their own color, a beam that sweeps the field from a post that the person drags and lights the rock it hits with a marker where it meets the surface, and a draw distance past which the far rocks stop drawing, with the bias of the levels and the distance to choose. The legend of the stage names the colors and the beam, and a label names the level and the distance of the rock the beam hits.
 local debugging = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
@@ -8,7 +7,6 @@ local ui = require('haylen.ui')
 
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
-local Test = require('harness.test')
 local shapes = require('categories.graphics-3d.shapes')
 
 local Picking = haylen.class('Picking', Stage3D)
@@ -32,9 +30,6 @@ Picking.beamHex = '#FF59E6FF'
 Picking.sweepSide = 3
 Picking.sweepNear = -1
 Picking.sweepFar = -30
-
--- The height of the caption of the hit in the units of the screen, which goes below the marker where the room above it is shorter.
-Picking.captionHeight = 22
 
 -- The size of the field: its columns and rows of rocks and the room between them, in meters.
 Picking.columns = 9
@@ -93,6 +88,13 @@ function Picking:enter()
     self.pole = world:add({mesh = shapes.box(1), materials = {graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.55, b = 0.6, a = 1}, metallic = 1, roughness = 0.4})}, layers = 2})
 
     self.orbit:frame(m.box({-1, 0, -5}, {1, 1.4, 2.5}))
+    local legend = {}
+    for _, level in ipairs(Picking.levels) do
+        legend[#legend + 1] = {level.hex, level.name}
+    end
+    legend[#legend + 1] = {Picking.beamHex, 'Beam'}
+    self:legend(legend)
+    self.hitLabel = self:label({at = self.post, text = ''})
     self:addHandle({id = 'beam', text = 'Beam', box = m.box({-6, 1.2, -38}, {6, 1.2, 3}), color = Picking.beamHex, get = function() return self.post end, set = function(point) self.post = m.vec3(point.x, 1.2, point.z) end})
     self:frame({
         hint = 'Green rocks draw the mesh itself, yellow ones its middle level and red ones its coarsest level, so the colors show which level each rock draws. A bias below 1 turns the rocks coarse sooner and a bias above 1 keeps them fine longer, and a level changes only past a margin, so a rock at the edge never flickers. The beam lights the rock it hits with a marker on its surface, and the draw distance leaves out the far rocks. Move closer and the far rocks turn green.',
@@ -137,7 +139,11 @@ function Picking:update(dt)
         self.picked = self.hit.instance
         self.picked.materials = self.lit
         self.marker.transform = m.compose(self.hit.point)
+        local level = Picking.levels[self.hit.instance.lodLevel + 1]
+        Stage3D.moveLabel(self.hitLabel, self.hit.point)
+        Stage3D.setLabel(self.hitLabel, string.format('%s, %.1f m', level.name, self.hit.distance))
     end
+    Stage3D.showLabel(self.hitLabel, self.hit ~= nil)
     local middle = self.post + direction * (length / 2)
     self.beam.transform = m.compose(middle, m.lookRotation(direction, m.vec3(0, 1, 0)), m.vec3(0.04, 0.04, length))
     self.lamp.transform = m.compose(self.post)
@@ -166,31 +172,6 @@ function Picking:checkLevels()
     self.results = self.results or Results(self.entry.code)
     local passed = counts[1] > 0 and counts[2] > 0 and counts[3] > 0
     self.results:set('levels', passed and 'pass' or 'fail', 'The rocks draw at each level of detail', string.format('Of the rocks in sight, %d draw at full detail, %d at the middle level and %d at the coarsest.', counts[1], counts[2], counts[3]))
-end
-
--- The legend names the color of each level and the beam, and a caption next to the marker names the level of the rock that the beam hits and how far along the beam it lies, above the marker or below it where the top of the view would cut it.
-function Picking:draw()
-    local stage = self.stage
-    local x, y = stage.x + 16, stage.y + 18
-    local style = {size = 18, color = '#FFFFFFFF', anchor = {0, 0.5}, wrap = false, layer = 52}
-    for _, level in ipairs(Picking.levels) do
-        graphics2d.drawCircle(x + 8, y, 8, level.hex, {layer = 52})
-        Test.caption(level.name, x + 24, y, style)
-        y = y + 26
-    end
-    graphics2d.drawLine(x, y, x + 16, y, 4, Picking.beamHex, {layer = 52})
-    Test.caption('Beam and the point it hits', x + 24, y, style)
-
-    if not self.hit then
-        return
-    end
-    local hx, hy, depth = self:eye():project(self.hit.point)
-    if depth > 0 then
-        local level = Picking.levels[self.hit.instance.lodLevel + 1]
-        local above = hy - 14 - Picking.captionHeight >= stage.y
-        local captionY = above and hy - 14 or hy + 14
-        Test.caption(string.format('%s, %.1f m', level.name, self.hit.distance), hx + 14, captionY, {size = 18, color = '#FFFFFFFF', anchor = {0, above and 1 or 0}, wrap = false, layer = 52})
-    end
 end
 
 return Picking

@@ -1,4 +1,4 @@
--- Node hierarchy: a crane of one glTF file whose parts hang from each other, the turret on the base, the boom on the turret, the arm on the boom and the hook on the arm. The person picks a part and turns it, and every part under it follows, drags the whole crane across the ground by its base, and lets the hook keep the turn of the arm or hang straight down whatever the arm does. Lines over the crane draw the tree of its nodes from each parent to its children.
+-- Node hierarchy: a crane of one glTF file whose parts hang from each other, the turret on the base, the boom on the turret, the arm on the boom and the hook on the arm. The person picks a part and turns it, and every part under it follows, drags the whole crane across the ground by its base, and lets the hook keep the turn of the arm or hang straight down whatever the arm does. Lines over the crane draw the tree of its nodes from each parent to its children, and a label names each part.
 local gltf = require('haylen.gltf')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -35,7 +35,7 @@ function NodeHierarchy:enter()
     for _, part in ipairs(NodeHierarchy.parts) do
         items[#items + 1] = {id = part.id, text = part.text}
         local node = self.model.tree:find(part.path)
-        self.joints[part.id] = {node = node, rest = node.rotation, angle = 0, axis = part.axis, path = part.path}
+        self.joints[part.id] = {node = node, rest = node.rotation, angle = 0, axis = part.axis, path = part.path, label = self:label({node = node, text = part.text})}
     end
     self.picked = 'Boom'
     self.hook = self.joints.Hook.node
@@ -86,6 +86,11 @@ end
 function NodeHierarchy:update(dt)
     NodeHierarchy.super.update(self, dt)
     self:showCode()
+    local under = false
+    for _, part in ipairs(NodeHierarchy.parts) do
+        under = under or part.id == self.picked
+        Stage3D.setLabel(self.joints[part.id].label, string.format('[color=%s]%s[/color]', under and Test.warm or Test.accent, part.text))
+    end
     local hook = self.hook.worldPosition
     self:status(string.format('%s turned %.0f degrees, hook at (%.2f, %.2f, %.2f), %d nodes', self.picked, self.joints[self.picked].angle, hook.x, hook.y, hook.z, #self.model.document.nodes))
 end
@@ -95,7 +100,7 @@ function NodeHierarchy:render()
     NodeHierarchy.super.render(self)
 end
 
--- Draws a line from each node to its parent and the name of each node, the picked part and the parts under it in the warm color.
+-- Draws a line from each node to its parent, the picked part and the parts under it in the warm color, as their labels name them.
 function NodeHierarchy:draw(area)
     local eye = self:eye()
     local under = false
@@ -108,7 +113,6 @@ function NodeHierarchy:draw(area)
         if depth > 0 and parentDepth > 0 then
             graphics2d.drawLine(px, py, x, y, 3, color, {layer = 40})
             graphics2d.drawCircle(x, y, 6, color, {layer = 41})
-            Test.caption(part.text, x + 10, y - 4, {size = 17, color = color, anchor = {0, 1}, wrap = false, layer = 41})
         end
     end
 end

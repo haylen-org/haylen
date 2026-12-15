@@ -6,7 +6,6 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
-local NodeLabels = require('categories.nodes-3d.node-labels')
 local NodeMeshes = require('categories.animation-3d.node-meshes')
 local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
@@ -30,6 +29,10 @@ Clones.maxCopies = 16
 Clones.floorHalf = 3.4
 Clones.pedestal = m.vec3(-3.7, 0, -1.4)
 Clones.streetHome = m.vec3(0.4, 0, -0.2)
+
+-- The boxes around the middle of the street and around the foot of a lantern post with its arm, which their labels stay off.
+Clones.streetBox = m.box({-2.7, 0, -0.65}, {2.7, 0.1, 0.65})
+Clones.postBox = m.box({-0.5, 0, -0.5}, {0.5, 1.9, 0.5})
 
 -- How far and how fast the street slides by itself until the person drags it or takes a control.
 Clones.slideReach = 0.8
@@ -55,7 +58,6 @@ function Clones:enter()
     local world = self:renderWorld()
     self.world = world
     self.meshes = NodeMeshes(world)
-    self.labels = NodeLabels(self, self:eye())
     world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
     self.street = self.tree:add({name = 'Street', position = Clones.streetHome})
     self.meshes:add(self.street, Props.roundedBox(m.vec3(5.4, 0.06, 1.3), 0.03), parts.material('ink', {roughness = 0.9}), m.compose({0, 0.03, 0}))
@@ -64,11 +66,11 @@ function Clones:enter()
         self.meshes:add(self.street, Props.roundedBox(m.vec3(0.28, 0.02, 0.06), 0.01), parts.material('cream'), m.compose({index * 0.48, 0.07, 0.25}))
     end
     self.street:on('childAdded', function() self.joined = self.joined + 1 end, {owner = self})
-    self.streetLabel = self.labels:add(self.street, {text = '', offset = m.vec3(0, 0.1, 0.7), pivot = m.vec2(0.5, 0)})
+    self.streetLabel = self:label({node = self.street, text = '', box = Clones.streetBox, side = 'below'})
 
     self.prefab = self:makePrefab()
     world:add({mesh = Props.cylinder(0.5, 0.55, 20), materials = {parts.material('stone')}, transform = m.compose(Clones.pedestal + m.vec3(0, 0.1, 0), nil, {0.9, 0.2, 0.9})})
-    self.prefabLabel = self.labels:add(Clones.pedestal + m.vec3(0, 2.15, 0), {text = self:prefabText()})
+    self.prefabLabel = self:label({at = Clones.pedestal, text = self:prefabText(), box = Clones.postBox, side = 'above'})
 
     for index = 1, 3 do
         self.parent = 'street'
@@ -154,9 +156,7 @@ function Clones:cloneAt(point)
     self.meshes:copy(source, node)
     local swing = animation3d.animator(node:component('animator')).time
     local copy = {node = node, from = fromLast and string.format('#%d at %.2f s', last.node.data.number, swing) or 'the prefab'}
-    -- The labels of copies made one after the other stand at two heights, so neighbors on the street never cover each other.
-    local rise = node.data.number % 2 == 0 and 2.75 or 2.0
-    copy.label = self.labels:add(node, {text = '', offset = m.vec3(0, rise, 0), scaleDistance = 7})
+    copy.label = self:label({node = node, text = '', box = Clones.postBox, side = 'above', scaleDistance = 7})
     self.copies[#self.copies + 1] = copy
     self:setCode(self:source())
 end
@@ -193,7 +193,7 @@ end
 
 function Clones:clear()
     for _, copy in ipairs(self.copies) do
-        self.labels:remove(copy.label)
+        self:removeLabel(copy.label)
         copy.node:destroy()
     end
     self.copies = {}
@@ -265,9 +265,9 @@ function Clones:update(dt)
     if self.labelTime <= 0 and self.gui then
         self.labelTime = 0.15
         for _, copy in ipairs(self.copies) do
-            NodeLabels.write(copy.label, self:copyText(copy))
+            Stage3D.setLabel(copy.label, self:copyText(copy))
         end
-        NodeLabels.write(self.streetLabel, string.format('[color=%s][b]Street[/b][/color]  %d children ride on it', Clones.streetColor, self.street.childCount))
+        Stage3D.setLabel(self.streetLabel, string.format('[color=%s][b]Street[/b][/color]  %d children ride on it', Clones.streetColor, self.street.childCount))
         self:set('counts', {text = self:countsText()})
     end
     self:status(string.format('Copies %d, %d under the street. Nodes %d, components %d.', #self.copies, self.street.childCount, self.tree.size, self.tree.componentCount))

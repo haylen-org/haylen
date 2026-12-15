@@ -240,7 +240,14 @@ function OrbitView:framingIn(rect)
     return graphics3d.framing(eye, self.bounds, view.width / view.height, {area = area, padding = (1 - OrbitView.fill) / 2})
 end
 
--- Splits the play area among the panes when its size, the visible area, the covers or the framed box change: several panes take the layout that frames the subject closer, so worlds that are wide stack in a wide play area, worlds that are tall stand side by side in a tall one and four worlds take two rows of two where that shows them larger. Each camera takes the viewport of its pane at once, so the rays of the first frame already go through the pane, and the subject is framed again.
+-- The units of the screen that one meter of the subject spans at its framed distance in a pane of the rectangle. The field of view runs along the shorter side of the view, so a smaller view frames the subject from about the same distance and shows it smaller, and the distance alone never tells which layout shows the subject larger.
+function OrbitView:framedScale(rect)
+    local view = self:viewOf(rect)
+    local focal = math.min(view.width, view.height) / 2 / math.tan(OrbitView.fieldOfView / 2)
+    return focal / self:framingIn(rect).distance
+end
+
+-- Splits the play area among the panes when its size, the visible area, the covers or the framed box change: several panes take the layout that shows the subject larger on the screen, so worlds that are wide stack in a wide play area, worlds that are tall stand side by side in a tall one and four worlds take two rows of two where that shows them larger. Each camera takes the viewport of its pane at once, so the rays of the first frame already go through the pane, and the subject is framed again.
 function OrbitView:arrange(stage)
     local visible = viewport.visibleRect()
     local parts = {stage.x, stage.y, stage.width, stage.height, visible.x, visible.y, visible.width, visible.height}
@@ -261,11 +268,11 @@ function OrbitView:arrange(stage)
         self:turnToStart()
     end
     if #self.panes > 1 and self.bounds then
-        local nearest = math.huge
+        local largest = 0
         for _, layout in ipairs(self:layouts()) do
-            local distance = self:framingIn(self:split(stage, layout)[1]).distance
-            if distance < nearest then
-                nearest = distance
+            local scale = self:framedScale(self:split(stage, layout)[1])
+            if scale > largest then
+                largest = scale
                 self.layout = layout
             end
         end

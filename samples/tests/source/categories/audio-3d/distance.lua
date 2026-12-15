@@ -25,6 +25,9 @@ Distance.trackLength = 40
 Distance.postGap = 5
 Distance.chartRange = 45
 
+-- The box of a post around its top, which the label of its distance stays off.
+Distance.postBox = m.box({-0.06, -0.6, -0.06}, {0.06, 0, 0.06})
+
 -- The points of the curve of the chart, and the largest gap between the gain of the mix and the gain that a check expects that still passes.
 Distance.curveSteps = 90
 Distance.gainTolerance = 0.001
@@ -47,11 +50,10 @@ function Distance:enter()
     local world = self:renderWorld()
     local block = shapes.box(1)
     local post = parts.material('stone')
-    self.posts = {}
     for distance = Distance.postGap, Distance.trackLength, Distance.postGap do
         local at = m.vec3(1.4, 0.3, -distance)
         world:add({mesh = block, materials = {post}, transform = m.compose(at, nil, {0.12, 0.6, 0.12})})
-        self.posts[#self.posts + 1] = {distance = distance, top = at + m.vec3(0, 0.4, 0)}
+        self:label({text = string.format('%d m', distance), at = at + m.vec3(0, 0.3, 0), box = Distance.postBox, side = 'above'})
     end
     world:add({mesh = block, materials = {parts.material('stone', {roughness = 0.95})}, transform = m.compose({0, 0.01, -Distance.trackLength / 2}, nil, {1.6, 0.02, Distance.trackLength})})
     self.stand = world:add({mesh = parts.cylinder(), materials = {parts.material('ink')}})
@@ -224,19 +226,8 @@ function Distance:drawChart()
     graphics2d.drawCircle(dotX, dotY, 8, Test.warm, {layer = 43})
 end
 
--- Each post of the track shows its distance from the listener next to it.
-function Distance:drawPosts()
-    for _, post in ipairs(self.posts) do
-        local x, y, depth = self:eye():project(post.top)
-        if depth > 0 then
-            Test.caption(string.format('%d m', post.distance), x, y, {size = 16, color = Test.ink, anchor = {0.5, 1}, wrap = false, layer = 39})
-        end
-    end
-end
-
 function Distance:draw()
     Distance.super.draw(self)
-    self:drawPosts()
     self:drawChart()
 end
 

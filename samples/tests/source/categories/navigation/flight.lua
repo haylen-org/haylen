@@ -1,4 +1,4 @@
--- A bird and a fish in a navigation volume shown in 3D: the bird flies over the ridge and around the floating rock and never dives into the pond, and the fish swims only in the water, with the cells of the volume on request. The volume is thin across the view, so a tap or the right trigger picks a goal on its middle plane.
+-- A bird and a fish in a navigation volume shown in 3D: the bird flies over the ridge and around the floating rock and never dives into the pond, and the fish swims only in the water, with the cells of the volume on request. Labels name the bird, the fish and the goal beside them. The volume is thin across the view, so a tap or the right trigger picks a goal on its middle plane.
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -8,6 +8,7 @@ local profiler = require('haylen.debug')
 local ui = require('haylen.ui')
 
 local AlgorithmTest = require('categories.algorithms.algorithm-test')
+local Labels3D = require('harness.labels3d')
 local OrbitView = require('harness.orbit-view')
 local shapes = require('categories.graphics-3d.shapes')
 
@@ -31,6 +32,9 @@ Flight.boxes = {
 }
 Flight.pond = {-34, -8, 10}
 Flight.bounds = {{-38, 0, -1.5}, {38, 36, 1.5}}
+
+-- The goal that the bird and the fish head for as the test opens, over the right side of the ridge.
+Flight.firstGoal = m.vec3(30, 6, 0)
 
 -- The colors of the rocks, the water, the cells of the volume and the agents in sRGB.
 Flight.colors = {
@@ -85,7 +89,7 @@ function Flight:enter()
     self.bird = {position = m.vec3(-26, 24, 0), path = nil, corner = 1, speed = 9, color = Flight.colors.bird}
     self.fish = {position = m.vec3(-24, 4, 0), path = nil, corner = 1, speed = 5, color = Flight.colors.fish}
     self:showWorld()
-    self:plan(m.vec3(30, 6, 0))
+    self:plan(Flight.firstGoal)
 end
 
 -- The material of a color of `Flight.colors`, blended when the color is see-through.
@@ -115,6 +119,10 @@ function Flight:showWorld()
         agent.material = material
     end
     self.goalMarker = world:add({mesh = ball, materials = {Flight.material(Flight.colors.goal)}})
+    self.labels = Labels3D(self, pane.eye)
+    self.bird.label = self.labels:add({at = self.bird.position, text = 'Bird, keeps out of the pond', size = Flight.agentRadius})
+    self.fish.label = self.labels:add({at = self.fish.position, text = 'Fish, keeps in the water', size = Flight.agentRadius})
+    self.goalLabel = self.labels:add({at = Flight.firstGoal, text = 'Goal', size = Flight.agentRadius})
 end
 
 -- Shows the cells of the volume as faint boxes in one mesh, made the first time they show.
@@ -209,6 +217,10 @@ function Flight:update(dt)
     self:move(self.bird, dt)
     self:move(self.fish, dt)
     self:place()
+    local free = self.orbit.panes[1].free
+    if free then
+        self.labels:place(1, free)
+    end
 
     local bird, fish = self.bird.path, self.fish.path
     local birdText = bird and string.format('The bird flies %.1f m over %d corners', bird.length, #bird.points) or 'The goal is out of reach of the bird'
@@ -233,6 +245,7 @@ function Flight:place()
     local world = self.orbit.panes[1].world
     for _, agent in ipairs({self.bird, self.fish}) do
         agent.instance.transform = m.compose(agent.position)
+        Labels3D.move(agent.label, agent.position)
         local points = {agent.position}
         if agent.path then
             for corner = agent.corner, #agent.path.points do
@@ -253,6 +266,7 @@ function Flight:place()
         end
     end
     self.goalMarker.transform = m.compose(self.goal, nil, {0.7, 0.7, 0.7})
+    Labels3D.move(self.goalLabel, self.goal)
 end
 
 -- Turns and stretches a box along a leg of a path.

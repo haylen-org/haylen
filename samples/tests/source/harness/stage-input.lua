@@ -4,6 +4,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 
+local Labels3D = require('harness.labels3d')
 local Results = require('harness.results')
 local Test = require('harness.test')
 local runner = require('harness.runner')
@@ -60,7 +61,10 @@ end
 
 -- Adds a handle, with the options of `Stage3D:addHandle`.
 function StageInput:addHandle(options)
-    local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = options.pane or 1, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0}
+    local test = self.test
+    local pane = options.pane or 1
+    local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = pane, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0}
+    handle.label = test.stageLabels:add({text = options.text, at = options.get(), size = handle.size, ring = StageInput.handleRadius, pane = pane, eye = test:eye(pane)})
     self.handles[#self.handles + 1] = handle
     return handle
 end
@@ -429,7 +433,14 @@ function StageInput.isFinite(point)
     return math.abs(point.x) + math.abs(point.y) + math.abs(point.z) < math.huge
 end
 
--- Each handle shows as a ring, brighter while it moves, with a line down to the level of the ground under it, and its name beside what it marks, clear of the size of the thing, so the name never covers it. The aim cursor shows as a ring while a key, a stick or a remote moves it, and hides while the person points with the mouse or a finger.
+-- Moves the label of every handle to where the handle stands now, so the labels of the stage place its name beside it, clear of the size of the thing and of every other label.
+function StageInput:followLabels()
+    for _, handle in ipairs(self.handles) do
+        Labels3D.move(handle.label, handle.get())
+    end
+end
+
+-- Each handle shows as a ring, brighter while it moves, with a line down to the level of the ground under it, while its name is a label of the stage. The aim cursor shows as a ring while a key, a stick or a remote moves it, and hides while the person points with the mouse or a finger.
 function StageInput:draw()
     local test = self.test
     for _, handle in ipairs(self.handles) do
@@ -445,14 +456,8 @@ function StageInput:draw()
                     graphics2d.drawCircle(gx, gy, 4, '#80FFFFFF', {layer = 50})
                 end
             end
-            local edgeX = eye:project(at + eye.right * handle.size)
-            local clear = math.max(StageInput.handleRadius, math.abs(edgeX - x))
             graphics2d.drawCircle(x, y, StageInput.handleRadius, active and '#B0101420' or '#80101420', {layer = 51})
             graphics2d.drawRing(x, y, StageInput.handleRadius, active and 5 or 3, handle.color, {layer = 52})
-            local width = graphics2d.measureText(nil, handle.text, {size = 18}) + 16
-            local left = x + clear + 10
-            graphics2d.drawShape({left - 8, y - 14, width, 28}, {kind = 'rectangle', radius = 8, color = '#D0101420', layer = 52})
-            Test.caption(handle.text, left, y, {size = 18, color = '#FFFFFFFF', anchor = {0, 0.5}, wrap = false, layer = 53})
         end
     end
     local device = input.lastDevice()
