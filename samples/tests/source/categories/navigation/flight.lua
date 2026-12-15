@@ -1,4 +1,5 @@
--- A bird and a fish in a navigation volume shown in 3D: the bird flies over the ridge and around the floating rock and never dives into the pond, and the fish swims only in the water, with the cells of the volume on request. Labels name the bird, the fish and the goal beside them. The volume is thin across the view, so a tap or the right trigger picks a goal on its middle plane.
+-- A bird and a fish in a navigation volume shown in 3D: the bird flies over the ridge and around the floating rock and never dives into the pond, and the fish swims only in the water, with the cells of the volume on request. The world is many times wider than the agents, so a marker of a fixed size on the screen shows the bird, the fish and the goal at a glance, and labels name them beside their markers. The volume is thin across the view, so a tap or the right trigger picks a goal on its middle plane.
+local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -36,9 +37,10 @@ Flight.bounds = {{-38, 0, -1.5}, {38, 36, 1.5}}
 -- The goal that the bird and the fish head for as the test opens, over the right side of the ridge.
 Flight.firstGoal = m.vec3(30, 6, 0)
 
--- The colors of the rocks, the water, the cells of the volume and the agents in sRGB.
+-- The colors of the ground, the rocks, the water, the cells of the volume and the agents in sRGB, the ground and the rocks in the sand and stone of the 3D stage.
 Flight.colors = {
-    rock = {r = 0.49, g = 0.53, b = 0.64, a = 1},
+    ground = {r = 0.79, g = 0.76, b = 0.71, a = 1},
+    rock = {r = 0.85, g = 0.82, b = 0.75, a = 1},
     water = {r = 0.18, g = 0.7, b = 0.77, a = 0.55},
     cell = {r = 0.95, g = 0.97, b = 1, a = 0.12},
     waterCell = {r = 0.18, g = 0.53, b = 0.96, a = 0.3},
@@ -47,9 +49,11 @@ Flight.colors = {
     goal = {r = 0.12, g = 0.11, b = 0.2, a = 1},
 }
 
--- The radius of the line of a path and of an agent.
+-- The radius of the line of a path and of an agent, in meters, and the radius of the marker of an agent and of the goal on the screen with the width of its rim, in points.
 Flight.pathRadius = 0.18
 Flight.agentRadius = 0.6
+Flight.markerRadius = 9
+Flight.markerRim = 2.5
 
 function Flight:enter()
     self:frame{
@@ -105,9 +109,9 @@ function Flight:showWorld()
     pane.sun.shadowDistance = 120
     local world = pane.world
     self.box = shapes.box(1)
-    local rock = Flight.material(Flight.colors.rock)
-    for _, box in ipairs(Flight.boxes) do
-        world:add({mesh = self.box, materials = {rock}, transform = m.compose(box.center, nil, {box.half[1] * 2, box.half[2] * 2, box.half[3] * 2})})
+    local ground, rock = Flight.material(Flight.colors.ground), Flight.material(Flight.colors.rock)
+    for index, box in ipairs(Flight.boxes) do
+        world:add({mesh = self.box, materials = {index == 1 and ground or rock}, transform = m.compose(box.center, nil, {box.half[1] * 2, box.half[2] * 2, box.half[3] * 2})})
     end
     local pond = Flight.pond
     world:add({mesh = self.box, materials = {Flight.material(Flight.colors.water)}, transform = m.compose({(pond[1] + pond[2]) / 2, pond[3] / 2, 0}, nil, {pond[2] - pond[1], pond[3], 6}), castsShadows = false})
@@ -120,9 +124,10 @@ function Flight:showWorld()
     end
     self.goalMarker = world:add({mesh = ball, materials = {Flight.material(Flight.colors.goal)}})
     self.labels = Labels3D(self, pane.eye)
-    self.bird.label = self.labels:add({at = self.bird.position, text = 'Bird, keeps out of the pond', size = Flight.agentRadius})
-    self.fish.label = self.labels:add({at = self.fish.position, text = 'Fish, keeps in the water', size = Flight.agentRadius})
-    self.goalLabel = self.labels:add({at = Flight.firstGoal, text = 'Goal', size = Flight.agentRadius})
+    local ring = Flight.markerRadius + Flight.markerRim
+    self.bird.label = self.labels:add({at = self.bird.position, text = 'Bird, keeps out of the pond', size = Flight.agentRadius, ring = ring})
+    self.fish.label = self.labels:add({at = self.fish.position, text = 'Fish, keeps in the water', size = Flight.agentRadius, ring = ring})
+    self.goalLabel = self.labels:add({at = Flight.firstGoal, text = 'Goal', size = Flight.agentRadius, ring = ring})
 end
 
 -- Shows the cells of the volume as faint boxes in one mesh, made the first time they show.
@@ -284,9 +289,29 @@ function Flight.stretch(link, from, to)
     link.transform = m.compose((from + to) * 0.5, m.lookRotation(direction, up), {width, width, length})
 end
 
--- The volume draws through the camera over the play area, and the pointer of the gamepad over it.
+-- The volume draws through the camera over the play area, then a marker over the bird, the fish and the goal, clipped to the play area.
 function Flight:render()
     self.orbit:render(self.stage)
+    if not self.stage then
+        return
+    end
+    graphics2d.beginScreen({order = 1})
+    graphics2d.pushClip(self.stage)
+    local eye = self.orbit.panes[1].eye
+    Flight.drawMarker(eye, self.goal, Flight.colors.goal)
+    Flight.drawMarker(eye, self.fish.position, self.fish.color)
+    Flight.drawMarker(eye, self.bird.position, self.bird.color)
+    graphics2d.popClip()
+end
+
+-- A disc of the color of what it marks inside a white rim, of one size on the screen at any distance, over a point of the world in front of the camera.
+function Flight.drawMarker(eye, point, color)
+    local x, y, depth = eye:project(point)
+    if depth <= 0 then
+        return
+    end
+    graphics2d.drawCircle(x, y, Flight.markerRadius, color, {layer = 10})
+    graphics2d.drawRing(x, y, Flight.markerRadius, Flight.markerRim, '#FFFFFFFF', {layer = 11})
 end
 
 return Flight
