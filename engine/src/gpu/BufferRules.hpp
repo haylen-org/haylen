@@ -1,12 +1,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu {
 
-// The checks of buffers against the contract and the capabilities of a device, which every device runs: a buffer has a size and at least one usage, storage and indirect arguments only on a device that has them, a uniform buffer serves no other draw, an index buffer holds no vertices, an immutable buffer comes with its data and takes no copy, a stream buffer takes no copies, and writes, copies, readbacks and uniform ranges reach whole words inside buffers whose update and usages allow them.
+// The checks of buffers against the contract and the capabilities of a device, which every device runs: a buffer has a size and at least one usage, storage and indirect arguments only on a device that has them, storage that is no stream and fits the largest storage buffer, a uniform buffer serves no other draw, an index buffer holds no vertices, an immutable buffer comes with its data and takes no copy, a stream buffer takes no copies, and writes, copies, readbacks and uniform ranges reach whole words inside buffers whose update and usages allow them.
 class BufferRules final {
   public:
     // What a device keeps of the description of a buffer to check how the buffer is used.
@@ -34,6 +35,9 @@ class BufferRules final {
     static void checkVertex(const Description& buffer);
     static void checkIndex(const Description& buffer);
     static void checkUniform(const Description& buffer, std::size_t offset, std::size_t blockSize);
+
+    // Throws `ContractError` of the rule `Bindings` for a storage buffer without that usage or smaller than the members of the storage buffer of the program before its array without a size.
+    static void checkStorage(const Description& buffer, std::uint32_t size);
 
   private:
     [[nodiscard]] static bool holds(const Description& buffer, std::size_t offset, std::size_t size) noexcept;

@@ -45,8 +45,8 @@ namespace haylen::gpu::metal {
 struct Device::Native {
     static constexpr std::string_view kMissingCaptureTool = "Metal writes GPU traces only for an app that starts with the environment variable \"MTL_CAPTURE_ENABLED\" set to 1 or the key \"MetalCaptureEnabled\" set to true in its \"Info.plist\". The Debug runs of \"haylen app run\" start the app with the variable, so run the app with it, or set one of them.";
 
-    // Uniform blocks take the buffer indices from 0 of each stage, so vertex buffers take the ones after them.
-    static constexpr NSUInteger kFirstVertexBuffer = kMaxBlocks;
+    // Uniform blocks take the buffer indices from 0 of each stage and storage buffers the ones after the blocks of their stage, so vertex buffers take the ones after the most of both.
+    static constexpr NSUInteger kFirstVertexBuffer = kMaxBlocks + kMaxStorageBuffers;
 
     // Every region of a stream buffer starts at a multiple of this many bytes, which every Metal GPU accepts as the offset of a vertex buffer and `kUniformBufferAlignment` asks of a uniform buffer.
     static constexpr std::size_t kRegionAlignment = 256;
@@ -90,12 +90,20 @@ struct Device::Native {
         NSUInteger binding = 0;
     };
 
+    struct StorageSlot {
+        std::size_t slot = 0;
+        Stage stage = Stage::Vertex;
+        std::uint32_t size = 0;
+        NSUInteger binding = 0;
+    };
+
     struct ProgramEntry {
         id<MTLLibrary> vertexLibrary = nil;
         id<MTLLibrary> fragmentLibrary = nil;
         id<MTLFunction> vertex = nil;
         id<MTLFunction> fragment = nil;
         std::array<BlockSlot, kMaxBlocks> blocks{};
+        std::vector<StorageSlot> storageBuffers;
         std::vector<ResourceSlot> textures;
         std::vector<ResourceSlot> samplers;
     };
@@ -306,7 +314,9 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     made.gpuTiming = true;
     made.maxAnisotropy = 16;
     made.borderColors = [metal supportsFamily:MTLGPUFamilyApple7] || !apple;
-    made.storageBuffers = true;
+    made.maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    made.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    made.maxStorageBufferSize = static_cast<std::size_t>(metal.maxBufferLength);
     made.indirectBuffers = [metal supportsFamily:MTLGPUFamilyApple3] || !apple;
     made.maxUniformBlockSize = static_cast<std::size_t>(metal.maxBufferLength);
 
@@ -911,6 +921,14 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         entry.blocks[static_cast<std::size_t>(block.slot)] = {.used = true, .stage = block.stage, .size = block.size, .binding = static_cast<NSUInteger>(block.binding)};
     }
 
+    for (const StorageBinding& storage : desc.storageBuffers) {
+        if (storage.binding >= static_cast<int>(Native::kFirstVertexBuffer)) {
+            throw ContractError(ContractError::Rule::Program);
+        }
+
+        entry.storageBuffers.push_back({.slot = static_cast<std::size_t>(storage.slot), .stage = storage.stage, .size = storage.size, .binding = static_cast<NSUInteger>(storage.binding)});
+    }
+
     for (const TextureBinding& texture : desc.textures) {
         if (texture.binding >= static_cast<int>(EncoderState::kTextureSlots)) {
             throw ContractError(ContractError::Rule::Program);
@@ -1429,6 +1447,16 @@ void Device::applyBindings(const Bindings& bindings) {
 
     const Native::ProgramEntry& program = native->requireProgram(native->applied.program);
     native->bufferBlocks = native->bindUniformBuffers(program, bindings);
+    for (const Native::StorageSlot& storage : program.storageBuffers) {
+        const Native::BufferEntry* buffer = native->buffers.find(bindings.storageBuffers[storage.slot].id);
+        if (buffer == nullptr) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        BufferRules::checkStorage(buffer->description, storage.size);
+        native->encoder.setBuffer(storage.stage, buffer->buffer, native->getRegionOffset(*buffer), storage.binding);
+    }
+
     for (const Native::ResourceSlot& texture : program.textures) {
         const Native::ImageEntry& image = native->requireImage(bindings.textures[texture.slot]);
         ImageRules::checkSampled(image.description);

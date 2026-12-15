@@ -91,6 +91,12 @@ void StateCache::reset() {
         gl.bindBufferBase(Gl::kUniformBuffer, static_cast<Gl::Uint>(point), 0);
     }
 
+    storageBuffers.fill(0);
+    buffers.storage = 0;
+    for (std::size_t point = 0; storage && point < kStoragePoints; ++point) {
+        gl.bindBufferBase(Gl::kShaderStorageBuffer, static_cast<Gl::Uint>(point), 0);
+    }
+
     gl.bindFramebuffer(Gl::kFramebuffer, 0);
 
     units.fill({});
@@ -376,6 +382,8 @@ Gl::Uint& StateCache::getBufferBinding(Gl::Enum target) noexcept {
         return buffers.pixelUnpack;
     case Gl::kUniformBuffer:
         return buffers.uniform;
+    case Gl::kShaderStorageBuffer:
+        return buffers.storage;
     default:
         return buffers.array;
     }
@@ -401,6 +409,21 @@ void StateCache::bindUniformRange(std::size_t point, const UniformRange& range) 
     current = range;
     buffers.uniform = range.buffer;
     gl.bindBufferRange(Gl::kUniformBuffer, static_cast<Gl::Uint>(point), range.buffer, range.offset, range.size);
+}
+
+void StateCache::bindStorageBuffer(std::size_t point, Gl::Uint buffer) {
+    Gl::Uint& current = storageBuffers[point];
+    if (current == buffer) {
+        return;
+    }
+
+    current = buffer;
+    buffers.storage = buffer;
+    gl.bindBufferBase(Gl::kShaderStorageBuffer, static_cast<Gl::Uint>(point), buffer);
+}
+
+void StateCache::setStorageBuffers(bool value) {
+    storage = value;
 }
 
 void StateCache::bindDrawFramebuffer(Gl::Uint framebuffer) {
@@ -447,9 +470,9 @@ void StateCache::bindSampler(std::size_t unit, Gl::Uint sampler) {
     gl.bindSampler(static_cast<Gl::Uint>(unit), sampler);
 }
 
-// OpenGL unbinds a deleted buffer from every binding point of the context, the binding points of uniform blocks among them.
+// OpenGL unbinds a deleted buffer from every binding point of the context, the binding points of uniform and storage blocks among them.
 void StateCache::forgetBuffer(Gl::Uint buffer) noexcept {
-    for (Gl::Uint* binding : {&buffers.array, &buffers.copyRead, &buffers.copyWrite, &buffers.pixelPack, &buffers.pixelUnpack, &buffers.uniform}) {
+    for (Gl::Uint* binding : {&buffers.array, &buffers.copyRead, &buffers.copyWrite, &buffers.pixelPack, &buffers.pixelUnpack, &buffers.uniform, &buffers.storage}) {
         if (*binding == buffer) {
             *binding = 0;
         }
@@ -458,6 +481,12 @@ void StateCache::forgetBuffer(Gl::Uint buffer) noexcept {
     for (UniformRange& range : uniformRanges) {
         if (range.buffer == buffer) {
             range = {};
+        }
+    }
+
+    for (Gl::Uint& bound : storageBuffers) {
+        if (bound == buffer) {
+            bound = 0;
         }
     }
 }

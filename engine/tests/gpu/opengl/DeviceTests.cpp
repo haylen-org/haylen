@@ -354,9 +354,23 @@ TEST_P(OpenGlDeviceTest, RefusesAContextOfTheOtherFlavour) {
     EXPECT_THROW(static_cast<void>(Device::create(other, context->getSurface(), {})), std::runtime_error);
 }
 
+// An OpenGL context always reads storage buffers, and an OpenGL ES context runs the language of OpenGL ES 3.1 exactly when its stages read enough storage buffers, and that of OpenGL ES 3.0 with none otherwise.
 TEST_P(OpenGlDeviceTest, ReportsItsFlavourAndItsLanguage) {
+    const Device::Capabilities& capabilities = device->getCapabilities();
     EXPECT_EQ(device->getApi(), GetParam());
-    EXPECT_EQ(device->getLanguage(), GetParam() == Device::Api::OpenGl ? Device::Language::Glsl430 : Device::Language::Glsl300es);
+    if (GetParam() == Device::Api::OpenGl) {
+        EXPECT_EQ(device->getLanguage(), Device::Language::Glsl430);
+        EXPECT_TRUE(capabilities.hasStorageBuffers());
+    } else {
+        EXPECT_EQ(device->getLanguage(), capabilities.hasStorageBuffers() ? Device::Language::Glsl310es : Device::Language::Glsl300es);
+    }
+
+    EXPECT_EQ(Device::readsStorageBuffers(device->getLanguage()), capabilities.hasStorageBuffers());
+    if (capabilities.hasStorageBuffers()) {
+        EXPECT_GE(capabilities.maxVertexStorageBuffers, Device::kMinStorageBuffers);
+        EXPECT_GE(capabilities.maxFragmentStorageBuffers, Device::kMinStorageBuffers);
+        EXPECT_GT(capabilities.maxStorageBufferSize, 0U);
+    }
 }
 
 // Render targets keep the top of clip space in their first rows, as the images that the device uploads do, through clip control or, on a context without it, through vertex stages that turn clip space upside down with the winding of the front faces. So a viewport at the top of a render target holds a triangle that winds counter-clockwise past the culling of back faces, whose fragments see a front face, and the rows of that viewport come back first.

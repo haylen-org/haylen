@@ -231,6 +231,7 @@ class Device final : public gpu::Device {
         std::uint32_t resourceSet = kNoSet;
         std::vector<DescriptorCache::UniformBlock> uniformBlocks;
         std::array<int, kMaxBlocks> blockIndices{};
+        std::vector<StorageBinding> storageBuffers;
         std::vector<SlotBinding> textures;
         std::vector<SlotBinding> samplers;
         int pipelines = 0;
@@ -466,6 +467,7 @@ class Device final : public gpu::Device {
     std::vector<ImageCopy> imageCopies;
     std::vector<VkWriteDescriptorSet> descriptorWrites;
     std::vector<VkDescriptorImageInfo> descriptorImages;
+    std::vector<VkDescriptorBufferInfo> descriptorBuffers;
 
     // The semaphores and stages of the submission of a frame, which waits for the image of every swapchain it draws into and signals each for its presentation.
     std::vector<VkSemaphore> waitSemaphores;

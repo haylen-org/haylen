@@ -28,7 +28,7 @@ namespace haylen::gpu {
 // The graphics device of the RHI of Haylen: the buffers, images, samplers, programs and pipelines that the renderers of the engine create, and the passes and draws they record, with no type of the graphics API behind it. Each graphics API has its device, which draws into the surface of the window the platform opened, and the renderers of every dimension share it. Every method runs on the frame thread. Methods that create an object throw `std::runtime_error` with a clear sentence when the device has no room for it or rejects it.
 class Device {
   public:
-    // The shader language that the device runs, which picks the code of a program in a shader package. The device of the headless host runs none, and `Port` is the language of the device of a port, whose shader tool writes its code into the packages.
+    // The shader language that the device runs, which picks the code of a program in a shader package. The device of the headless host runs none, and `Port` is the language of the device of a port, whose shader tool writes its code into the packages. Every language but `Glsl300es` reads storage buffers, so its programs compile with `HAYLEN_STORAGE_BUFFERS`.
     enum class Language : std::uint8_t {
         None,
         MetalMacos,
@@ -37,10 +37,16 @@ class Device {
         Hlsl5,
         Glsl430,
         Glsl300es,
+        Glsl310es,
         Wgsl,
         Spirv,
         Port,
     };
+
+    // Whether the programs of the language read storage buffers, which every language but `Glsl300es` and `None` does.
+    [[nodiscard]] static constexpr bool readsStorageBuffers(Language language) noexcept {
+        return language != Language::Glsl300es && language != Language::None;
+    }
 
     // The graphics API that the device draws through, which every device names the same way. The device of the headless host draws through none, and `Port` is the API of the device that a port of the engine to another platform adds, since a build holds at most one port.
     enum class Api : std::uint8_t {
@@ -350,7 +356,7 @@ class Device {
         {"stream", BufferUpdate::Stream},
     }};
 
-    // What a buffer serves as: the vertices and the indices of draws, the bytes of uniform blocks, storage that shaders read and write, the arguments of indirect draws, and the source and the destination of copies, where reading it back is a copy too. A uniform buffer is no vertex, index, storage or indirect buffer too, since Direct3D 11 binds a constant buffer as nothing else, and an index buffer is no vertex buffer, since WebGL2 binds a buffer of indices only to copies. Storage needs `Capabilities::storageBuffers` and indirect arguments `Capabilities::indirectBuffers`.
+    // What a buffer serves as: the vertices and the indices of draws, the bytes of uniform blocks, the storage buffers that stages read, the arguments of indirect draws, and the source and the destination of copies, where reading it back is a copy too. A uniform buffer is no vertex, index, storage or indirect buffer too, since Direct3D 11 binds a constant buffer as nothing else, and an index buffer is no vertex buffer, since WebGL2 binds a buffer of indices only to copies. Storage needs a device whose stages read storage buffers, `Capabilities::hasStorageBuffers`, holds whole words of 4 bytes and is immutable or dynamic, never a stream, and indirect arguments need `Capabilities::indirectBuffers`.
     struct BufferUsage {
         bool vertex = false;
         bool index = false;
@@ -440,6 +446,10 @@ class Device {
     static constexpr std::size_t kMaxVertexBuffers = 4;
     static constexpr std::size_t kMaxColorTargets = 4;
     static constexpr std::size_t kMaxBlocks = 8;
+    static constexpr std::size_t kMaxStorageBuffers = 8;
+
+    // The fewest storage buffers that each stage of a device whose language reads storage buffers reads, which every device of a desktop and every Vulkan, Metal, Direct3D and WebGPU device meets, so an OpenGL ES device that reads fewer runs the language without them.
+    static constexpr int kMinStorageBuffers = 4;
     static constexpr std::size_t kMaxTextures = 32;
     static constexpr std::size_t kMaxSamplers = 12;
     static constexpr std::size_t kMaxAttributes = 16;
@@ -510,8 +520,12 @@ class Device {
         // Whether samplers read a border color outside the image, through `Wrap::ClampToBorder`.
         bool borderColors = false;
 
-        // Whether buffers serve as storage that shaders read and write, and as the arguments of indirect draws, which OpenGL ES 3.0 and WebGL2 lack.
-        bool storageBuffers = false;
+        // The most storage buffers that the vertex stage and the fragment stage of a program read, which is 0 in both on a device whose language compiles without storage buffers, such as WebGL2, OpenGL ES 3.0 and an OpenGL ES device that reads fewer than `kMinStorageBuffers` in a stage, and the largest storage buffer that a stage reads, in bytes.
+        int maxVertexStorageBuffers = 0;
+        int maxFragmentStorageBuffers = 0;
+        std::size_t maxStorageBufferSize = 0;
+
+        // Whether buffers serve as the arguments of indirect draws, which OpenGL ES 3.0 and WebGL2 lack.
         bool indirectBuffers = false;
 
         // The most bytes of one uniform block of a program, which a uniform buffer feeds or `applyUniforms` takes.
@@ -522,6 +536,9 @@ class Device {
 
         [[nodiscard]] constexpr const FormatSupport& getFormat(PixelFormat format) const noexcept {
             return formats[static_cast<std::size_t>(format)];
+        }
+        [[nodiscard]] constexpr bool hasStorageBuffers() const noexcept {
+            return maxVertexStorageBuffers > 0 && maxFragmentStorageBuffers > 0;
         }
         [[nodiscard]] constexpr bool hasDepthResolve(DepthResolve mode) const noexcept {
             return (depthResolves & (1U << static_cast<unsigned>(mode))) != 0;
@@ -601,6 +618,16 @@ class Device {
         std::string_view glslName{};
     };
 
+    // A read-only storage buffer of a program at its bind slot, with the bytes of its members before the array without a size that may end it, the bytes of each element of that array, or 0 without one, and the binding number and the descriptor set or bind group that the language of the device gives it. It needs a device whose language reads storage buffers.
+    struct StorageBinding {
+        int slot = 0;
+        Stage stage = Stage::Vertex;
+        std::uint32_t size = 0;
+        std::uint32_t stride = 0;
+        int binding = 0;
+        int set = 0;
+    };
+
     // A texture slot of a program. A multisampled slot reads a flat multisampled image sample by sample, never through a filter, so its sample type is `UnfilterableFloat` or an integer one, and it needs `Capabilities::multisampledTextures`.
     struct TextureBinding {
         int slot = 0;
@@ -639,6 +666,7 @@ class Device {
         StageCode fragment{};
         std::span<const Attribute> attributes{};
         std::span<const BlockBinding> blocks{};
+        std::span<const StorageBinding> storageBuffers{};
         std::span<const TextureBinding> textures{};
         std::span<const SamplerBinding> samplers{};
         std::span<const TexturePair> pairs{};
@@ -763,13 +791,14 @@ class Device {
         friend bool operator==(const BufferRange&, const BufferRange&) = default;
     };
 
-    // The buffers, images and samplers that the draws after `applyBindings` read. Each uniform block of the program reads the uniform buffer at its slot when the bindings name one there, and otherwise the bytes that `applyUniforms` gives its slot.
+    // The buffers, images and samplers that the draws after `applyBindings` read. Each uniform block of the program reads the uniform buffer at its slot when the bindings name one there, and otherwise the bytes that `applyUniforms` gives its slot. Each storage buffer of the program reads the whole storage buffer at its slot, which holds at least the bytes of its members before its array without a size.
     struct Bindings {
         std::array<Buffer, kMaxVertexBuffers> vertexBuffers{};
         std::array<int, kMaxVertexBuffers> vertexOffsets{};
         Buffer indexBuffer{};
         int indexOffset = 0;
         std::array<BufferRange, kMaxBlocks> uniformBuffers{};
+        std::array<Buffer, kMaxStorageBuffers> storageBuffers{};
         std::array<Image, kMaxTextures> textures{};
         std::array<Sampler, kMaxSamplers> samplers{};
 

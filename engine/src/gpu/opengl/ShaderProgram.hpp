@@ -12,7 +12,7 @@
 
 namespace haylen::gpu::opengl {
 
-// A linked OpenGL program made from the GLSL of a shader package. Each uniform block of the package is a uniform block of GLSL in the layout std140, which reads the range of a buffer bound to the binding point of its slot. Each texture and sampler pair of the package is a sampler of GLSL that reads the texture unit of the index of the pair.
+// A linked OpenGL program made from the GLSL of a shader package. Each uniform block of the package is a uniform block of GLSL in the layout std140, which reads the range of a buffer bound to the binding point of its slot, and each storage buffer is a read-only storage block in the layout std430 at the binding point that its code names. Each texture and sampler pair of the package is a sampler of GLSL that reads the texture unit of the index of the pair.
 class ShaderProgram final {
   public:
     // A uniform block of the program at its slot, with its size in bytes. A block that the linker removed reads nothing, so nothing is bound for it.
@@ -40,6 +40,10 @@ class ShaderProgram final {
 
     [[nodiscard]] std::span<const Block> getBlocks() const noexcept {
         return blocks;
+    }
+
+    [[nodiscard]] std::span<const Device::StorageBinding> getStorageBuffers() const noexcept {
+        return storageBuffers;
     }
 
     [[nodiscard]] Gl::Uint getName() const noexcept {
@@ -71,6 +75,7 @@ class ShaderProgram final {
     StateCache& state;
     Gl::Uint name = 0;
     std::vector<Block> blocks;
+    std::vector<Device::StorageBinding> storageBuffers;
     std::vector<Unit> units;
     bool flipsRows = false;
     bool flipped = false;

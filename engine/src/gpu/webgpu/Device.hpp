@@ -181,6 +181,7 @@ class Device final : public gpu::Device {
         WGPUPipelineLayout layout = nullptr;
         std::array<int, kMaxBlocks> blockSlots{};
         std::uint32_t blockCount = 0;
+        std::vector<StorageBinding> storageBuffers;
         std::vector<TextureBinding> textures;
         std::vector<SamplerBinding> samplers;
     };
@@ -254,7 +255,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] WGPUShaderModule acquireModule(std::string_view source, std::string_view label, const std::string*& key);
     void releaseModule(const std::string* key) noexcept;
     [[nodiscard]] BlockLayout& getBlockLayout(std::span<const BlockBinding> blocks);
-    [[nodiscard]] WGPUBindGroupLayout getImageLayout(std::span<const TextureBinding> textures, std::span<const SamplerBinding> samplers);
+    [[nodiscard]] WGPUBindGroupLayout getImageLayout(std::span<const StorageBinding> storageBuffers, std::span<const TextureBinding> textures, std::span<const SamplerBinding> samplers);
     [[nodiscard]] WGPUPipelineLayout getPipelineLayout(WGPUBindGroupLayout blocks, WGPUBindGroupLayout images);
     [[nodiscard]] WGPUBindGroup getBlockGroup(BlockLayout& layout, const BlockGroupKey& key);
     template <typename Matches> void releaseBlockGroups(Matches&& matches) noexcept;

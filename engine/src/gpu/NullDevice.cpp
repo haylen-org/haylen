@@ -24,7 +24,7 @@ std::optional<std::vector<std::uint8_t>> NullDevice::NullReadback::poll() {
 }
 
 Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
-    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .storageBuffers = true, .indirectBuffers = true, .maxUniformBlockSize = kMaxUniformBlockSize};
+    Capabilities capabilities{.maxImageSize = kMaxImageSize, .maxArrayLayers = kMaxArrayLayers, .maxVolumeSize = kMaxVolumeSize, .maxCubeSize = kMaxImageSize, .independentBlend = false, .gpuTiming = false, .maxAnisotropy = kMaxAnisotropy, .maxLodBias = kMaxLodBias, .borderColors = true, .maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers), .maxStorageBufferSize = kMaxStorageBufferSize, .indirectBuffers = true, .maxUniformBlockSize = kMaxUniformBlockSize};
     capabilities.cubeArrays = true;
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;
@@ -135,7 +135,7 @@ Device::Program NullDevice::makeProgram(const ProgramDesc& desc) {
         throw ContractError(ContractError::Rule::Program);
     }
 
-    ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size()};
+    ProgramRecord program{.blocks = {desc.blocks.begin(), desc.blocks.end()}, .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}, .vertexBytes = desc.vertex.bytecode.size(), .fragmentBytes = desc.fragment.bytecode.size()};
 
     // SPIR-V comes as the words of a module, the language of a port as the bytes its shader tool wrote, and every other language as text.
     if (language == Language::Spirv && (desc.vertex.bytecode.empty() || desc.fragment.bytecode.empty() || desc.vertex.bytecode.size() % 4 != 0 || desc.fragment.bytecode.size() % 4 != 0)) {
@@ -663,6 +663,17 @@ void NullDevice::applyBindings(const Bindings& bindings) {
 
     const ProgramRecord& program = programs.at(pipeline.program.id);
     bufferBlocks = bindUniformBuffers(program, bindings);
+    for (const StorageBinding& storage : program.storageBuffers) {
+        const Buffer bound = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
+        if (!bound.isValid()) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        BufferState& buffer = getBuffer(bound);
+        BufferRules::checkStorage(buffer.description, storage.size);
+        buffer.boundFrame = frame;
+    }
+
     for (const TextureBinding& texture : program.textures) {
         checkTexture(texture, bindings.textures[static_cast<std::size_t>(texture.slot)]);
     }
@@ -773,7 +784,7 @@ void NullDevice::draw(int first, int count, int instances) {
     }
 
     const ProgramRecord& program = programs.at(pipeline.program.id);
-    const bool needsBindings = !pipeline.buffers.empty() || pipeline.indexType != IndexType::None || !program.textures.empty() || !program.samplers.empty();
+    const bool needsBindings = !pipeline.buffers.empty() || pipeline.indexType != IndexType::None || !program.storageBuffers.empty() || !program.textures.empty() || !program.samplers.empty();
     if (needsBindings && !bindingsApplied) {
         throw ContractError(ContractError::Rule::PipelineState);
     }

@@ -18,15 +18,16 @@ namespace haylen::gpu::vulkan {
 class Context;
 class ReleaseQueue;
 
-// The descriptor sets of a device, which outlive the frames that use them. A set of textures and samplers is made once for each layout and each choice of images and samplers, so a frame that binds what the frame before it bound writes no descriptor, and it goes when one of its images or samplers is destroyed or, past a bound, when no frame used it for a while. A set of uniform blocks points each block at its buffer, a buffer of the uniform ring or a uniform buffer of the bindings, with the size of the block, since programs of one layout may hold blocks of other sizes, and each draw passes the offsets of its blocks as dynamic offsets. It goes once one of its buffers goes.
+// The descriptor sets of a device, which outlive the frames that use them. A set of storage buffers, textures and samplers is made once for each layout and each choice of buffers, images and samplers, so a frame that binds what the frame before it bound writes no descriptor, and it goes when one of its buffers, images or samplers is destroyed or, past a bound, when no frame used it for a while. A set of uniform blocks points each block at its buffer, a buffer of the uniform ring or a uniform buffer of the bindings, with the size of the block, since programs of one layout may hold blocks of other sizes, and each draw passes the offsets of its blocks as dynamic offsets. It goes once one of its buffers goes.
 class DescriptorCache final {
   public:
     // How many sets of textures and samplers stay once frames no longer use them.
     static constexpr std::size_t kMaxResourceSets = 4096;
 
-    // The ids of the images and samplers in the slots that a layout reads, with 0 in the others.
+    // The ids of the storage buffers, images and samplers in the slots that a layout reads, with 0 in the others.
     struct ResourceKey {
         VkDescriptorSetLayout layout = VK_NULL_HANDLE;
+        std::array<std::uint64_t, Device::kMaxStorageBuffers> buffers{};
         std::array<std::uint64_t, Device::kMaxTextures> images{};
         std::array<std::uint64_t, Device::kMaxSamplers> samplers{};
 
@@ -54,7 +55,8 @@ class DescriptorCache final {
     // The set that points each block at the buffer of the same index.
     [[nodiscard]] VkDescriptorSet getUniformSet(VkDescriptorSetLayout layout, std::span<const UniformBlock> blocks, std::span<const VkBuffer> buffers);
 
-    // Lets go of the sets that hold a destroyed image or sampler once the frames that may use them finished.
+    // Lets go of the sets that hold a destroyed storage buffer, image or sampler once the frames that may use them finished.
+    void forgetStorageBuffer(std::uint64_t id, std::uint64_t serial);
     void forgetImage(std::uint64_t id, std::uint64_t serial);
     void forgetSampler(std::uint64_t id, std::uint64_t serial);
 

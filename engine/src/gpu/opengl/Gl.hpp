@@ -126,6 +126,10 @@ class Gl final {
     static constexpr Enum kUniformBuffer = 0x8A11;
     static constexpr Enum kUniformBufferOffsetAlignment = 0x8A34;
     static constexpr Enum kMaxUniformBlockSize = 0x8A30;
+    static constexpr Enum kShaderStorageBuffer = 0x90D2;
+    static constexpr Enum kMaxVertexShaderStorageBlocks = 0x90D6;
+    static constexpr Enum kMaxFragmentShaderStorageBlocks = 0x90DA;
+    static constexpr Enum kMaxShaderStorageBlockSize = 0x90DE;
     static constexpr Uint kInvalidIndex = 0xFFFFFFFF;
     static constexpr Enum kStreamDraw = 0x88E0;
     static constexpr Enum kStreamRead = 0x88E1;

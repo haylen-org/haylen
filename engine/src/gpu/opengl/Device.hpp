@@ -181,7 +181,6 @@ class Device final : public gpu::Device {
     };
 
     [[nodiscard]] static std::shared_ptr<Context> makeContext(Api flavour, const Surface& surface);
-    [[nodiscard]] static Language toLanguage(Api flavour) noexcept;
     [[nodiscard]] static std::uintptr_t toAddress(const void* pointer) noexcept;
     [[nodiscard]] static std::size_t readUniformAlignment(const Gl& functions);
     static void copyPixels(std::byte* destination, std::span<const std::byte> source, bool swapsRedBlue) noexcept;
@@ -190,6 +189,7 @@ class Device final : public gpu::Device {
     void applyDriverIssues();
     void readCapabilities();
     [[nodiscard]] bool hasComputeVersion() const noexcept;
+    void readStorageBuffers();
     [[nodiscard]] bool isRenderable(const Conversions::Pixel& pixel) const noexcept;
     [[nodiscard]] bool isSampled(PixelFormat format) const noexcept;
     [[nodiscard]] bool isStorage(PixelFormat format) const noexcept;
@@ -216,6 +216,7 @@ class Device final : public gpu::Device {
     void requirePass() const;
     void bindApplied();
     void bindUniformBuffers(const Bindings& bindings);
+    void bindStorageBuffers(const Bindings& bindings);
     [[nodiscard]] Drawable& requireDrawable(int number);
     void makeDrawableCurrent(int number, GlContext& drawable);
     void scaleDrawable(std::unique_ptr<ScaledDrawable>& scaled, const Surface::Size& size);
@@ -239,6 +240,8 @@ class Device final : public gpu::Device {
     Gl& gl;
     StateCache& state;
     Api api = Api::OpenGl;
+    // The shader language of the programs, which reads storage buffers on a context whose stages read enough of them.
+    Language language = Language::Glsl300es;
     GlContext* surfaceContext = nullptr;
     Surface::Size surfaceSize;
     std::optional<Surface::Size> nextSurfaceSize;

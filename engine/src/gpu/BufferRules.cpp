@@ -12,7 +12,12 @@ BufferRules::Description BufferRules::check(const Device::BufferDesc& desc, cons
         throw ContractError(ContractError::Rule::Buffer);
     }
 
-    if ((usage.storage && !capabilities.storageBuffers) || (usage.indirect && !capabilities.indirectBuffers)) {
+    if ((usage.storage && !capabilities.hasStorageBuffers()) || (usage.indirect && !capabilities.indirectBuffers)) {
+        throw ContractError(ContractError::Rule::Buffer);
+    }
+
+    // A stage reads a storage buffer as a whole, in words of 4 bytes and within the largest storage buffer of the device, and the bytes of a stream buffer move every frame, which the descriptors of storage buffers never follow.
+    if (usage.storage && (size % 4 != 0 || size > capabilities.maxStorageBufferSize || desc.update == Device::BufferUpdate::Stream)) {
         throw ContractError(ContractError::Rule::Buffer);
     }
 
@@ -79,6 +84,12 @@ void BufferRules::checkIndex(const Description& buffer) {
 
 void BufferRules::checkUniform(const Description& buffer, std::size_t offset, std::size_t blockSize) {
     if (!buffer.usage.uniform || offset % Device::kUniformBufferAlignment != 0 || !holds(buffer, offset, blockSize)) {
+        throw ContractError(ContractError::Rule::Bindings);
+    }
+}
+
+void BufferRules::checkStorage(const Description& buffer, std::uint32_t size) {
+    if (!buffer.usage.storage || buffer.size < size) {
         throw ContractError(ContractError::Rule::Bindings);
     }
 }

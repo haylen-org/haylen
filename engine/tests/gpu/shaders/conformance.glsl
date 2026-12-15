@@ -30,6 +30,47 @@ void main() {
 }
 @end
 
+// Small triangles placed by the storage buffer of the vertex stage, one record of offsets for each instance after a scale for all of them, and colored by the storage buffer of the fragment stage, one color for each instance. A device without storage buffers runs the code that reads none.
+@vs stored_vs
+#ifdef HAYLEN_STORAGE_BUFFERS
+layout(binding=0) readonly buffer stored_offsets {
+    vec4 stored_scale;
+    vec4 offsets[];
+};
+#endif
+
+in vec3 position;
+flat out int drawn_instance;
+
+void main() {
+    drawn_instance = gl_InstanceIndex;
+#ifdef HAYLEN_STORAGE_BUFFERS
+    gl_Position = vec4(position.xy * stored_scale.xy + offsets[gl_InstanceIndex].xy, position.z, 1.0);
+#else
+    gl_Position = vec4(position, 1.0);
+#endif
+}
+@end
+
+@fs stored_fs
+#ifdef HAYLEN_STORAGE_BUFFERS
+layout(binding=1) readonly buffer stored_colors {
+    vec4 colors[];
+};
+#endif
+
+flat in int drawn_instance;
+out vec4 frag_color;
+
+void main() {
+#ifdef HAYLEN_STORAGE_BUFFERS
+    frag_color = colors[drawn_instance];
+#else
+    frag_color = vec4(0.0);
+#endif
+}
+@end
+
 @fs color_fs
 in vec4 color;
 out vec4 frag_color;
@@ -284,6 +325,7 @@ void main() {
 
 @program color color_vs color_fs
 @program instanced instanced_vs color_fs
+@program stored stored_vs stored_fs
 @program tinted moved_vs tinted_fs
 @program plane plane_vs plane_fs
 @program depth plane_vs depth_fs

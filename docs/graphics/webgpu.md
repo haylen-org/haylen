@@ -41,6 +41,7 @@ Shader packages carry WGSL, the `wgsl` language, with uniform blocks in bind gro
 | Largest image | `maxTextureDimension2D` of the adapter. |
 | Array layers | `maxTextureArrayLayers` of the adapter. |
 | Largest volume and cube | `maxTextureDimension3D` of the adapter, and cubes as large as flat images. |
+| Storage buffers | `maxStorageBuffersPerShaderStage` of the adapter in each stage, at most 8, each of at most `maxStorageBufferBindingSize`, as entries of the type `read-only-storage` in the bind group of the resources. |
 | Samples | 1 and 4, the counts that WebGPU allows, and 1 alone for the 32-bit floats, which WebGPU resolves into no image. |
 | Sample and draw into a format | Every format of the contract, and `Depth32FloatStencil8` only with the feature `depth32float-stencil8`. |
 | Blend into a format | Every color format, and the 32-bit floats only with the feature `float32-blendable`. |

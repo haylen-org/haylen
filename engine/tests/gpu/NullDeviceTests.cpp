@@ -486,10 +486,14 @@ TEST_F(NullDeviceTest, ChecksTheUsagesAndTheUpdateOfBuffers) {
     EXPECT_TRUE(refuses({.size = 64, .usage = {.vertex = true}, .label = "empty immutable"}));
     EXPECT_TRUE(refuses({.data = pixels, .usage = {.copyDestination = true}, .label = "copied immutable"}));
     EXPECT_TRUE(refuses({.size = 64, .usage = {.vertex = true, .copySource = true}, .update = Device::BufferUpdate::Stream, .label = "copied stream"}));
+    EXPECT_TRUE(refuses({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Stream, .label = "storage stream"}));
+    EXPECT_TRUE(refuses({.size = 62, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage of half words"}));
+    EXPECT_TRUE(refuses({.size = NullDevice::getDefaultCapabilities().maxStorageBufferSize + 4, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage past the largest"}));
     EXPECT_NO_THROW((void)device.makeBuffer({.size = 64, .usage = {.storage = true, .indirect = true, .copySource = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"}));
 
     Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
-    capabilities.storageBuffers = false;
+    capabilities.maxVertexStorageBuffers = 0;
+    capabilities.maxFragmentStorageBuffers = 0;
     capabilities.indirectBuffers = false;
     NullDevice limited(Device::Language::None, capabilities);
     EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "storage"}); }), gpu::ContractError::Rule::Buffer);
@@ -565,6 +569,51 @@ TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
 
     const std::array<Device::BlockBinding, 1> large{{{.slot = 0, .size = static_cast<std::uint32_t>(NullDevice::kMaxUniformBlockSize + 16)}}};
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = large, .label = "large"}); }), gpu::ContractError::Rule::Program);
+}
+
+// A storage buffer of a program reads a whole buffer of storage that holds the bytes before its array without a size, every stage reads at most the storage buffers of the device, and a program takes storage buffers at slots of the contract, each slot once, with whole words in the elements of their arrays.
+TEST_F(NullDeviceTest, BindsWholeStorageBuffersWithinTheLimitsOfEachStage) {
+    NullDevice device;
+    const std::array<Device::StorageBinding, 2> storage{{{.slot = 0, .stage = Device::Stage::Vertex, .size = 16, .stride = 16}, {.slot = 3, .stage = Device::Stage::Fragment, .stride = 4, .binding = 3}}};
+    const Device::Program program = device.makeProgram({.storageBuffers = storage, .label = "stored"});
+    const std::array<Device::ColorTarget, 1> targets{};
+    const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "stored"});
+    const Device::Buffer records = device.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "records"});
+    const Device::Buffer small = device.makeBuffer({.size = 8, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "small"});
+    const Device::Buffer vertices = device.makeBuffer({.data = pixels, .usage = {.vertex = true}, .label = "vertices"});
+
+    device.beginPass({});
+    device.applyPipeline(pipeline);
+    // clang-format off
+    const auto binds = [&](Device::Buffer first, Device::Buffer second) {
+        Device::Bindings bindings;
+        bindings.storageBuffers[0] = first;
+        bindings.storageBuffers[3] = second;
+        return test::ContractRule::of([&] { device.applyBindings(bindings); });
+    };
+    // clang-format on
+    EXPECT_EQ(binds({}, records), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(binds(small, records), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(binds(vertices, records), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(binds(records, small), std::nullopt);
+    EXPECT_NO_THROW(device.draw(0, 3, 1));
+    device.endPass();
+    device.commit();
+
+    const std::array<Device::StorageBinding, 1> outside{{{.slot = static_cast<int>(Device::kMaxStorageBuffers), .size = 16}}};
+    const std::array<Device::StorageBinding, 1> halfWords{{{.slot = 0, .stride = 2}}};
+    const std::array<Device::StorageBinding, 1> empty{{{.slot = 0}}};
+    const std::array<Device::StorageBinding, 2> shared{{{.slot = 1, .size = 16}, {.slot = 1, .stage = Device::Stage::Fragment, .size = 16, .binding = 1}}};
+    for (const std::span<const Device::StorageBinding> refused : {std::span<const Device::StorageBinding>(outside), std::span<const Device::StorageBinding>(halfWords), std::span<const Device::StorageBinding>(empty), std::span<const Device::StorageBinding>(shared)}) {
+        EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.storageBuffers = refused, .label = "refused"}); }), gpu::ContractError::Rule::Program);
+    }
+
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    capabilities.maxVertexStorageBuffers = 1;
+    NullDevice limited(Device::Language::None, capabilities);
+    const std::array<Device::StorageBinding, 2> twoInVertex{{{.slot = 0, .size = 16}, {.slot = 1, .size = 16, .binding = 1}}};
+    EXPECT_EQ(test::ContractRule::of([&] { (void)limited.makeProgram({.storageBuffers = twoInVertex, .label = "two"}); }), gpu::ContractError::Rule::Program);
+    EXPECT_NO_THROW((void)limited.makeProgram({.storageBuffers = std::span(twoInVertex).first(1), .label = "one"}));
 }
 
 // A debug group pushed inside a pass closes in that pass, one pushed between passes closes between them, and a frame commits with none open.

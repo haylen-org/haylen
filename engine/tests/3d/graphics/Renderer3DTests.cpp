@@ -1432,7 +1432,8 @@ TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoSto
     // clang-format off
     const auto makeDevice = [&device] {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
-        capabilities.storageBuffers = false;
+        capabilities.maxVertexStorageBuffers = 0;
+        capabilities.maxFragmentStorageBuffers = 0;
         auto made = std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
         device = made.get();
         return made;

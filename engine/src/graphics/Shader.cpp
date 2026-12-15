@@ -154,9 +154,9 @@ const Shader::Program& Shader::getProgram(Device& device, std::string_view progr
     return shader.getProgram(device.getGpu(), device.getPreparations(), program);
 }
 
-std::optional<int> Shader::findAttribute(std::string_view program, std::string_view input) const {
+std::optional<int> Shader::findAttribute(Device& device, std::string_view program, std::string_view input) const {
     const ShaderResource& shader = getChecked();
-    const ShaderResource::Attribute* attribute = shader.layouts[shader.getInfo(program).layout].findAttribute(input);
+    const ShaderResource::Attribute* attribute = shader.getLayout(program, device.getGpu()).findAttribute(input);
     return attribute != nullptr ? std::optional(attribute->location) : std::nullopt;
 }
 

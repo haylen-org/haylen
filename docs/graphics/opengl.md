@@ -9,7 +9,7 @@ The OpenGL device is one device class that serves three graphics APIs. It knows 
 | Flavour | Graphics API | Platforms | Shader language |
 | --- | --- | --- | --- |
 | `openGl` | OpenGL 4.3 core profile | Windows and Linux | `glsl430` |
-| `openGlEs` | OpenGL ES 3.0 or later | Android | `glsl300es` |
+| `openGlEs` | OpenGL ES 3.0 or later | Android | `glsl310es` with storage buffers, `glsl300es` without them |
 | `webGl2` | WebGL2 | The web | `glsl300es` |
 
 macOS has only OpenGL 4.1 and ships Metal, so OpenGL is not a graphics API of Haylen on macOS.
@@ -46,6 +46,10 @@ OpenGL can only compile and link programs in its own context, which belongs to t
 ## Uniform blocks
 
 A uniform block reads either the range of a uniform buffer of the bindings, which `glBindBufferRange` binds at its offset, or the bytes that `applyUniforms` writes into the uniform ring of the frame. The ring holds chunks for each frame in flight at offsets of `GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT`. A frame that needs more room takes another chunk, so the ranges that the frame bound earlier keep their buffer, and bytes that come again for a slot in the frame reuse their range. The state cache skips the binds of a range that a binding point already holds, and a trim lets go of the chunks that the last frames left empty.
+
+## Storage buffers
+
+A storage buffer of a program binds at the binding point `GL_SHADER_STORAGE_BUFFER` of its slot through `glBindBufferBase`, which the state cache skips when the point already holds the buffer. The device reads how many storage blocks each stage takes, `GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS` and `GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS`, and the largest block, `GL_MAX_SHADER_STORAGE_BLOCK_SIZE`. OpenGL ES 3.1 requires storage blocks in the compute stage alone, so a driver of OpenGL ES may report none in the vertex or fragment stage. The `openGlEs` flavour therefore runs the `glsl310es` code of the packages, with storage buffers, only on OpenGL ES 3.1 or later where both stages take at least 4, and the `glsl300es` code without them everywhere else, which `getLanguage()` reports. The `openGl` flavour requires 4 in both stages, which every driver of OpenGL 4.3 gives, and stops with a sentence that names the stage otherwise. WebGL2 has no storage buffers.
 
 ## Buffers and dynamic data
 
@@ -93,6 +97,7 @@ Every call that changes OpenGL state goes through a state cache. The cache knows
 | Multisampling | Render targets and depth stencil images of the counts of 2, 4 and 8 that `glGetInternalformativ` lists in `GL_SAMPLES` for the renderbuffers of each format. Programs read the samples of multisampled color textures on OpenGL and from OpenGL ES 3.1 on, at the counts that `GL_SAMPLES` lists for `GL_TEXTURE_2D_MULTISAMPLE`, and WebGL2 and OpenGL ES 3.0 only resolve them. |
 | Origin | Render targets keep their top row first, as the textures that the device uploads do and as on every other graphics API, so `gl_FragCoord` counts its rows from the top and the derivatives along `y` point down in every pass into a render target. The device puts the top of clip space on the first row of a render target with `glClipControl` and `GL_UPPER_LEFT`, of OpenGL 4.5, `GL_ARB_clip_control` or `GL_EXT_clip_control`, which keeps the front faces. A driver without clip control, such as WebGL2, compiles each vertex stage with a last step that turns the `y` of `gl_Position` over by the sign of a uniform of the device, which the device sets for each pass, as the driver layers that bring other graphics APIs to OpenGL do. The turn reverses the winding of every triangle, so the device culls the other face and trades the stencil states of the two faces while the front faces keep the winding of the pipeline, and each fragment stage reads `gl_FrontFacing` through the sign of the turn, which the vertex stage hands it in a flat varying, so the fragment stage gains no uniform. So the face that a fragment sees never depends on how a driver ties `gl_FrontFacing` to the winding of its front faces. The swapchain keeps the bottom row of the window first, as the window system shows it, so the device draws its passes without a turn. Viewports and scissors take rectangles from the top left in every pass. |
 | Range of depth | The vertex stages write depth from 0 to 1 in clip space, as on every graphics API, and the device takes that range with `glClipControl`, of OpenGL 4.5, `GL_ARB_clip_control` or `GL_EXT_clip_control`, so reversed depth keeps its precision. A driver without clip control maps depth from -1 to 1, which `depthRange` reports as `NegativeOneToOne`, and the projections built for that range correct it. |
+| Storage buffers | On OpenGL, and on OpenGL ES 3.1 or later where the vertex and fragment stages both read at least 4, as the [storage buffers](#storage-buffers) describe. WebGL2 has none. |
 | Validation | With validation on, `KHR_debug` sends the messages of the driver to the log, errors as errors, and names objects and debug groups for GPU debuggers. Contexts without it, such as WebGL2, report errors through `glGetError` at the end of each pass and frame. |
 | Cube arrays | OpenGL 4.3 and OpenGL ES 3.2, whose GLSL ES 3.20 the shader compiler writes for a program that samples a cube array, as the [RHI guide](rhi.md#cube-arrays-and-multisampled-textures-on-opengl-es) explains. WebGL2 has none. |
 | Views of images | `glTextureView` of OpenGL 4.3 over the immutable storage that every image of one sample has, and on OpenGL ES with `GL_EXT_texture_view` or `GL_OES_texture_view`. WebGL2 has none. |

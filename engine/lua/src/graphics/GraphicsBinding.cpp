@@ -447,7 +447,10 @@ int GraphicsBinding::capabilities(lua_State* L) {
     lua::Stack::push(L, device.maxLodBias);
     lua_setfield(L, -2, "maxLodBias");
     setField(L, "borderColors", device.borderColors);
-    setField(L, "storageBuffers", device.storageBuffers);
+    setField(L, "maxVertexStorageBuffers", device.maxVertexStorageBuffers);
+    setField(L, "maxFragmentStorageBuffers", device.maxFragmentStorageBuffers);
+    lua::Stack::push(L, static_cast<lua_Integer>(device.maxStorageBufferSize));
+    lua_setfield(L, -2, "maxStorageBufferSize");
     setField(L, "indirectBuffers", device.indirectBuffers);
     lua::Stack::push(L, static_cast<lua_Integer>(device.maxUniformBlockSize));
     lua_setfield(L, -2, "maxUniformBlockSize");

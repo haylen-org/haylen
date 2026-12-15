@@ -19,11 +19,11 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 7;
+    static constexpr std::uint32_t kVersion = 8;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The targets in the order the format numbers them, the last one written by the shader tool of a port.
-    static constexpr std::array<std::string_view, 9> kTargetNames{"msl-macos", "msl-ios", "msl-ios-simulator", "hlsl5", "glsl430", "glsl300es", "wgsl", "spirv", "port"};
+    static constexpr std::array<std::string_view, 10> kTargetNames{"msl-macos", "msl-ios", "msl-ios-simulator", "hlsl5", "glsl430", "glsl300es", "glsl310es", "wgsl", "spirv", "port"};
     static constexpr std::size_t kMaxFeatures = 64;
 
     // The largest index and chunk a package declares, past which the reader refuses it before it allocates their bytes.
@@ -46,6 +46,7 @@ class ShaderPackage final {
         std::string type{};
         std::uint32_t count = 1;
         std::uint32_t offset = 0;
+        std::uint32_t stride = 0;
     };
 
     struct Block {
@@ -53,6 +54,15 @@ class ShaderPackage final {
         std::uint8_t stage = 0;
         int slot = 0;
         std::uint32_t size = 0;
+        std::vector<Member> members{};
+    };
+
+    struct StorageBuffer {
+        std::string name{};
+        std::uint8_t stage = 0;
+        int slot = 0;
+        std::uint32_t size = 0;
+        std::uint32_t stride = 0;
         std::vector<Member> members{};
     };
 
@@ -84,10 +94,11 @@ class ShaderPackage final {
         int binding = 0;
     };
 
-    // The reflection of a program, which the variants of a program share: its vertex inputs, uniform blocks, textures, samplers, pairs and color outputs.
+    // The reflection of a program for a target, which the variants of a program and the targets share: its vertex inputs, uniform blocks, storage buffers, textures, samplers, pairs and color outputs.
     struct Layout {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
+        std::vector<StorageBuffer> storageBuffers{};
         std::vector<Texture> textures{};
         std::vector<Sampler> samplers{};
         std::vector<Pair> pairs{};
@@ -104,16 +115,18 @@ class ShaderPackage final {
         Stage vertex{};
         Stage fragment{};
         std::vector<Binding> blocks{};
+        std::vector<Binding> storageBuffers{};
         std::vector<Binding> textures{};
         std::vector<Binding> samplers{};
         std::vector<std::pair<int, std::string>> blockNames{};
     };
 
-    // The code of a program for one target: the sources of its stages and its interface.
+    // The code of a program for one target: the sources of its stages, its reflection and its interface.
     struct Code {
         std::uint8_t target = 0;
         std::size_t vertex = 0;
         std::size_t fragment = 0;
+        std::size_t layout = 0;
         std::size_t interface = 0;
     };
 
@@ -121,7 +134,6 @@ class ShaderPackage final {
         std::string name{};
         std::string program{};
         std::uint64_t key = 0;
-        std::size_t layout = 0;
         std::vector<Code> codes{};
     };
 
@@ -211,6 +223,7 @@ class ShaderPackage final {
 
     [[nodiscard]] static std::vector<std::byte> decompress(std::span<const std::uint8_t> packed, std::size_t length, std::size_t limit);
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
+    [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static Layout readLayout(Cursor& index);
     [[nodiscard]] static Interface readInterface(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;

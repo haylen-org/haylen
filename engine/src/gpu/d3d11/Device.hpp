@@ -25,6 +25,7 @@
 #include "gpu/d3d11/DynamicRing.hpp"
 #include "gpu/d3d11/FrameTimer.hpp"
 #include "gpu/direct3d/DebugMessages.hpp"
+#include "gpu/direct3d/ShaderRegisters.hpp"
 #include "gpu/direct3d/WideText.hpp"
 #include "gpu/renderdoc/Capturer.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -132,6 +133,7 @@ class Device final : public gpu::Device {
     // A stream buffer that the CPU maps remembers the frame that wrote it last, since the first write of a frame hands the GPU a fresh copy of it.
     struct BufferRecord {
         Microsoft::WRL::ComPtr<ID3D11Buffer> buffer{};
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> storageView{};
         BufferRules::Description description{};
         bool mapped = false;
         std::uint64_t writtenFrame = 0;
@@ -154,7 +156,7 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
     };
 
-    // Where a uniform block, a texture or a sampler of a program binds: its stage and its register.
+    // Where a uniform block, a storage buffer, a texture or a sampler of a program binds: its stage, its register and, for a block or a storage buffer, the bytes it reads.
     struct Register {
         int slot = 0;
         std::size_t stage = 0;
@@ -167,6 +169,7 @@ class Device final : public gpu::Device {
         Microsoft::WRL::ComPtr<ID3D11PixelShader> fragment{};
         Microsoft::WRL::ComPtr<ID3DBlob> vertexCode{};
         std::array<std::optional<Register>, kMaxBlocks> blocks{};
+        std::vector<Register> storageBuffers{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
     };
@@ -184,6 +187,7 @@ class Device final : public gpu::Device {
         UINT bufferCount = 0;
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         std::array<std::optional<Register>, kMaxBlocks> blocks{};
+        std::vector<Register> storageBuffers{};
         std::vector<Register> textures{};
         std::vector<Register> samplers{};
     };
@@ -205,7 +209,7 @@ class Device final : public gpu::Device {
         UINT indexOffset = 0;
         DXGI_FORMAT indexFormat = DXGI_FORMAT_UNKNOWN;
         bool indexed = false;
-        std::array<std::array<ID3D11ShaderResourceView*, kMaxTextures>, 2> textures{};
+        std::array<std::array<ID3D11ShaderResourceView*, direct3d::ShaderRegisters::kShaderResources>, 2> textures{};
         std::array<UINT, 2> textureEnds{};
         std::array<std::array<ID3D11SamplerState*, kMaxSamplers>, 2> samplers{};
     };
@@ -260,6 +264,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] static UINT getSubresource(const ImageRules::Description& description, int mipLevel, int layer) noexcept;
     [[nodiscard]] static std::vector<D3D11_SUBRESOURCE_DATA> describeLevels(const ImageDesc& desc);
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const TextureBinding> textures);
+    [[nodiscard]] static std::vector<Register> readRegisters(std::span<const StorageBinding> storageBuffers);
     [[nodiscard]] static std::vector<Register> readRegisters(std::span<const SamplerBinding> samplersOfProgram);
     [[nodiscard]] static UINT getByteWidth(const BufferRules::Description& description) noexcept;
     void writeMapped(BufferRecord& record, std::size_t offset, std::span<const std::byte> data);
@@ -268,6 +273,8 @@ class Device final : public gpu::Device {
     void bindBlock(const Register& block, ID3D11Buffer* buffer, UINT offset);
     void rewriteBlocks(const PipelineRecord& pipeline, std::size_t written);
     void applyTextures(const PipelineRecord& pipeline, const Bindings& bindings);
+    void applyStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
+    void bindShaderResource(const Register& resource, ID3D11ShaderResourceView* view);
     void applySamplers(const PipelineRecord& pipeline, const Bindings& bindings);
     void drainMessages();
     static void setName(ID3D11DeviceChild& object, std::string_view label) noexcept;

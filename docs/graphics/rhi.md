@@ -95,9 +95,10 @@ const gpu::Device::Image target = device.makeImage({.width = 256, .height = 256,
 
 ## Buffers
 
-A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. Storage that shaders read and write needs `Capabilities::storageBuffers`, and the arguments of indirect draws need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:
+A `BufferDesc` names the size of a buffer, or its first data, the usages it serves and how its contents change. The usages of `BufferUsage` are `vertex`, `index`, `uniform`, `storage`, `indirect`, `copySource` and `copyDestination`, and a buffer has at least one. A [storage buffer](#storage-buffers), which shaders read as an array of records, needs `hasStorageBuffers()` of the capabilities, and the arguments of indirect draws need `Capabilities::indirectBuffers`. The contract keeps to what the strictest graphics API allows, so every device refuses the same buffers and a renderer that runs on one runs on all of them:
 
 - A uniform buffer is no vertex, index, storage or indirect buffer, since Direct3D 11 binds a constant buffer as nothing else.
+- A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is immutable or dynamic, never a stream buffer, since a program reads the whole buffer that each pass binds.
 - An index buffer is no vertex buffer, since WebGL2 binds a buffer of indices to no other target than the copies.
 - A stream buffer is no copy source or destination, since each frame holds its own copy of it on Metal, Vulkan and Direct3D 11, which no copy between frames could name.
 - An immutable buffer is no copy destination, since Direct3D 11 makes an immutable buffer that nothing writes after it was made.
@@ -310,9 +311,43 @@ A device is lost when the GPU resets or is removed, when its driver fails or upd
 
 A page gets its WebGL2 context back from the browser instead of making another one, since a browser keeps one context for each canvas and answers that context, still lost, to every later request. The engine side of the web runtime, `HaylenContextLoss` in `haylen-runtime.js`, calls `preventDefault` on the event `webglcontextlost` of the canvas, on the page and on the `OffscreenCanvas` of the Worker mode alike, which lets the browser restore the context, and the browser then fires `webglcontextrestored`. The platform layer of SDL and the worker layer log that the app waits for the browser, and the device that replaces the lost one waits frame after frame through `prepareGpuDevice`, as a WebGPU device waits for its adapter. Once the browser restored the context, the class `platform::WebGlContextLoss` enables the extensions of the context again, which a restored context forgets, and the new device starts on it. The runtime also counts the losses that reach each canvas, which `gpu::GlContext::getLossCount` hands the OpenGL device. A device whose context counted a loss since it made its objects is lost, so a loss that the browser restored before a frame of the app ran, as in a page whose frames stopped in the background, gives the app a new device too, and the layers look for a loss at every refresh before the device answers whether it takes a frame, since the frames that the old device left in flight on that context never end. The restored context keeps none of the objects of the old device, and it refuses a delete of one of them with an error that the new device would read as its own, so a lost OpenGL device leaves its objects to the context and calls no function of OpenGL to delete them, as it ends or as the renderer destroys them. A browser that never restores the context leaves the app waiting, since only the browser decides when a context comes back. A lost WebGPU device gives way to a new device of the adapter, which needs no event of the page.
 
+## Storage buffers
+
+A storage buffer is a buffer that a program reads as an array of records, as large as the device allows, where a uniform block holds a few kilobytes. The renderers keep in storage buffers what grows with the scene, such as the lights of a view and the records of the instances of a draw. Programs read storage buffers and never write them, so every graphics API reads them the same way and no draw waits for another.
+
+A program declares a storage buffer in the shader language as a `readonly buffer` of the std430 layout, whose binding is its slot and whose last member may be an array without a size, as the [shader guide](shaders.md#storage-buffers) shows. The reflection of the program gives each storage buffer its slot, its stage, the bytes before its array and the stride of a record of the array, which the `ProgramDesc` hands the device as a `StorageBinding` with the binding of its language. The slots of the storage buffers of a program run from 0 to `kMaxStorageBuffers`, 8, and no two buffers of a program share a slot, while a slot of a storage buffer and a slot of a uniform block are separate.
+
+The field `storageBuffers` of the `Bindings` names at each slot the whole buffer that the program reads, a buffer made with the usage `storage`:
+
+```cpp
+const gpu::Device::Buffer lights = device.makeBuffer({.size = lightCount * 64, .usage = {.storage = true}, .update = gpu::Device::BufferUpdate::Dynamic, .label = "lights"});
+device.writeBuffer(lights, 0, std::as_bytes(std::span(records)));
+gpu::Device::Bindings bindings;
+bindings.vertexBuffers[0] = quad;
+bindings.storageBuffers[0] = lights;
+device.applyBindings(bindings);
+```
+
+A program reads past the end of its buffer as a fault of the program, never as data, so the renderer hands each draw the count of the records it reads in a uniform block. A program never asks for the length of a storage buffer, which the shader compiler refuses, since Metal hands a stage no length of a buffer.
+
+Each graphics API binds a storage buffer in its own way, which the binding of the `StorageBinding` names:
+
+| Graphics API | Binding |
+| --- | --- |
+| Metal | A buffer argument of its stage, after the uniform blocks and before the vertex buffers. |
+| Direct3D 12 | A root shader resource view of the register `t32` and after, which reads the buffer as a `ByteAddressBuffer`. |
+| Direct3D 11 | A raw shader resource view of the register `t32` and after. |
+| Vulkan | A descriptor of the type `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` in the set of the resources, at binding 32 and after. |
+| OpenGL and OpenGL ES | The binding point `GL_SHADER_STORAGE_BUFFER` of its slot. |
+| WebGPU | An entry of the type `read-only-storage` in the bind group of the resources, at binding 32 and after. |
+
+OpenGL ES 3.0 and WebGL2 have no storage buffers. OpenGL ES 3.1 has them in the compute stage alone unless the driver reports them in the vertex and fragment stages, which many phones do not. So the capabilities report the storage buffers that each stage reads, `maxVertexStorageBuffers` and `maxFragmentStorageBuffers`, and `hasStorageBuffers()` is true only when both stages read at least `kMinStorageBuffers`, 4. A device with fewer reports none, the shaders of its programs compile without them, and a renderer that reads storage buffers keeps the same data in data textures there, as the [tiers of 3D](../3d/rendering.md#tiers) describe.
+
+The shader compiler compiles each stage that reads storage buffers twice: once with the macro `HAYLEN_STORAGE_BUFFERS` for the languages that read them and once without it for GLSL ES 3.00, the language of OpenGL ES 3.0 and WebGL2. A package keeps the reflection of every code, so the two codes of a program describe different storage buffers. The OpenGL ES device runs the `glsl310es` code, GLSL ES 3.10, on a context of OpenGL ES 3.1 or later whose stages both read `kMinStorageBuffers`, and the `glsl300es` code everywhere else, which `Device::getLanguage()` reports. The device of OpenGL 4.3, whose stages always read storage buffers, refuses to start on a driver that reports fewer than `kMinStorageBuffers` in a stage.
+
 ## Capabilities
 
-`getCapabilities()` returns what the device and its GPU can do, read from the API when the device starts. The renderer reads these values and never uses a capability that a device lacks.
+`getCapabilities()` returns what the device and its GPU can do, read from the API when the device starts. The renderer reads these values and never uses a capability that a device lacks. The method `hasStorageBuffers()` tells whether both stages read at least `kMinStorageBuffers` [storage buffers](#storage-buffers), and buffers take the usage `storage` only then.
 
 | Field | Meaning |
 | --- | --- |
@@ -334,7 +369,9 @@ A page gets its WebGL2 context back from the browser instead of making another o
 | `maxAnisotropy` | The most samples of anisotropic filtering that a sampler takes, 1 without anisotropic filtering. |
 | `maxLodBias` | The largest bias of the level of detail that a sampler adds in either direction, 0 where samplers take no bias. |
 | `borderColors` | Whether samplers read a border color through `Wrap::ClampToBorder`. |
-| `storageBuffers` | Whether buffers take the usage `storage`, which shaders read and write. |
+| `maxVertexStorageBuffers` | The most storage buffers that a vertex stage reads, at most `kMaxStorageBuffers`. |
+| `maxFragmentStorageBuffers` | The most storage buffers that a fragment stage reads, at most `kMaxStorageBuffers`. |
+| `maxStorageBufferSize` | The most bytes of one storage buffer. |
 | `indirectBuffers` | Whether buffers take the usage `indirect`, the arguments of indirect draws. |
 | `maxUniformBlockSize` | The most bytes of one uniform block of a program, whether a uniform buffer feeds it or `applyUniforms` takes it. |
 | `formats` | What the device does with each pixel format, a `FormatSupport` for each value of `PixelFormat`, which `getFormat(format)` returns. |
@@ -440,7 +477,7 @@ A frame capture records every command of the device during some frames into a fi
 - A sampler follows the [rules of samplers](#samplers): anisotropy within the device and with linear filters, levels of detail in order, a bias within the device and border colors only where the device has them.
 - Passes open and close in turn, with attachments of one size and sample count, and a pipeline draws only in a pass whose attachments match it.
 - A draw comes inside a pass, after a pipeline, its bindings and every uniform block of its program, and reads only indices its buffer holds and records of instances that each buffer of its instances holds past its offset.
-- A buffer follows the [rules of buffers](#buffers): usages that the device has and that serve together, data for an immutable buffer, no copy of a stream buffer, writes, copies and readbacks of whole words inside the buffer, vertex, index and uniform buffers with those usages, and uniform buffers at aligned offsets with room for their block, which no `applyUniforms` of the same slot meets.
+- A buffer follows the [rules of buffers](#buffers): usages that the device has and that serve together, data for an immutable buffer, no copy of a stream buffer, writes, copies and readbacks of whole words inside the buffer, vertex, index and uniform buffers with those usages, uniform buffers at aligned offsets with room for their block, which no `applyUniforms` of the same slot meets, and a storage buffer of the usage `storage` at every storage slot of the program, holding at least the bytes before its array.
 - A texture slot takes an image or a view of its type, one that filters never takes a format the device cannot filter, a multisampled slot takes a multisampled color image at a count that its format reads and a slot of one sample takes none, and a pass never samples a mip level and a layer that it draws or resolves into, while it samples a view of the others.
 - Depth stencil attachments and resolves name a mip level and a layer that their image holds, of the size of the pass, a depth attachment takes a layer after the first only with `depthLayers`, a resolve image is no volume, and a depth resolve takes a mode the device has and a format without stencil, as the shared [rules of attachments](#attachments) say.
 - A transient image is a flat attachment of one mip level that each pass clears or leaves undefined and discards, and which nothing samples, views, resolves into or reads back.
@@ -465,7 +502,7 @@ The [testing guide](../tools/testing.md#the-headless-host) lists every check and
 | [Direct3D 11](direct3d.md) | `engine/src/gpu/d3d11/` | Direct3D 11.4, with a driver of WDDM 2.0 or later | HLSL for shader model 5.0 | Windows |
 | [Vulkan](vulkan.md) | `engine/src/gpu/vulkan/` | Vulkan 1.1 | SPIR-V | Windows, Linux and Android |
 | [OpenGL](opengl.md) | `engine/src/gpu/opengl/` | OpenGL 4.3 core | GLSL 4.30 | Windows and Linux |
-| [OpenGL ES](opengl.md) | `engine/src/gpu/opengl/` | OpenGL ES 3.0 or later | GLSL 3.00 ES | Android |
+| [OpenGL ES](opengl.md) | `engine/src/gpu/opengl/` | OpenGL ES 3.0 or later | GLSL 3.00 ES, or GLSL 3.10 ES with storage buffers | Android |
 | [WebGL2](opengl.md) | `engine/src/gpu/opengl/` | WebGL2 | GLSL 3.00 ES | The web |
 | [WebGPU](webgpu.md) | `engine/src/gpu/webgpu/` | WebGPU | WGSL | The web |
 
@@ -502,7 +539,8 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Anisotropic filtering | 16 | 16 | From the GPU, with the feature `samplerAnisotropy` | From the GPU, with its extension | From the GPU, with its extension | From the GPU, with its extension | 16 |
 | Bias of the level of detail | No | From -15.99 to 15.99 | From the GPU, as `maxSamplerLodBias` | From the GPU, as `GL_MAX_TEXTURE_LOD_BIAS` | No | No | No |
 | Border colors | From the A14 and M1 on, and on every Mac | Yes | Yes | Yes | On OpenGL ES 3.2 or with `GL_EXT_texture_border_clamp` | No | No |
-| Storage buffers | Yes | Yes | Yes | Yes | From OpenGL ES 3.1 | No | Yes |
+| Storage buffers in each stage | 8 | 8 | From the GPU, as `maxPerStageDescriptorStorageBuffers`, at most 8 | From the GPU, as `GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS` and `GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS`, at most 8 | As on OpenGL from OpenGL ES 3.1, and 0 when a stage reads fewer than 4 | 0 | From the adapter, as `maxStorageBuffersPerShaderStage`, at most 8 |
+| Largest storage buffer | The largest buffer of the GPU | 128 MiB on Direct3D 11, and the same on Direct3D 12 | From the GPU, as `maxStorageBufferRange` | From the GPU, as `GL_MAX_SHADER_STORAGE_BLOCK_SIZE` | From the GPU, as `GL_MAX_SHADER_STORAGE_BLOCK_SIZE` | 0 | From the adapter, as `maxStorageBufferBindingSize` |
 | Indirect buffers | Every Mac and the A9 and later | Yes | Yes | Yes | From OpenGL ES 3.1 | No | Yes |
 | Largest uniform block | The largest buffer of the GPU | 65536 bytes | From the GPU, as `maxUniformBufferRange` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the GPU, as `GL_MAX_UNIFORM_BLOCK_SIZE` | From the adapter, at most 65536 bytes |
 | GPU timing | Yes | Yes | Where the queue writes timestamps | Yes | With `GL_EXT_disjoint_timer_query` | With `EXT_disjoint_timer_query_webgl2` | With the feature `timestamp-query` |

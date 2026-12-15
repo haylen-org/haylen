@@ -15,6 +15,7 @@ class StateCache final {
     static constexpr std::size_t kMaxUnits = Device::kMaxTextures;
     static constexpr std::size_t kTargets = Device::kMaxColorTargets;
     static constexpr std::size_t kUniformPoints = Device::kMaxBlocks;
+    static constexpr std::size_t kStoragePoints = Device::kMaxStorageBuffers;
 
     struct Blend {
         bool enabled = false;
@@ -103,6 +104,12 @@ class StateCache final {
 
     // Binds the range to the binding point of uniform blocks, which binds its buffer to the target of uniform buffers too, as OpenGL does.
     void bindUniformRange(std::size_t point, const UniformRange& range);
+
+    // Binds the whole buffer to the binding point of storage blocks, which binds it to the target of storage buffers too, as OpenGL does.
+    void bindStorageBuffer(std::size_t point, Gl::Uint buffer);
+
+    // Makes the cache track the binding points of storage blocks, which only a context whose programs read storage buffers has, so `reset` clears them.
+    void setStorageBuffers(bool value);
     void bindDrawFramebuffer(Gl::Uint framebuffer);
     void bindReadFramebuffer(Gl::Uint framebuffer);
     void bindTexture(std::size_t unit, Gl::Enum target, Gl::Uint texture);
@@ -134,6 +141,7 @@ class StateCache final {
         Gl::Uint pixelPack = 0;
         Gl::Uint pixelUnpack = 0;
         Gl::Uint uniform = 0;
+        Gl::Uint storage = 0;
     };
 
     static void toggle(Gl& functions, Gl::Enum capability, bool value);
@@ -177,6 +185,8 @@ class StateCache final {
     Gl::Uint vertexArray = 0;
     BufferBindings buffers;
     std::array<UniformRange, kUniformPoints> uniformRanges{};
+    std::array<Gl::Uint, kStoragePoints> storageBuffers{};
+    bool storage = false;
     Gl::Uint drawFramebuffer = 0;
     Gl::Uint readFramebuffer = 0;
     std::size_t activeUnit = 0;

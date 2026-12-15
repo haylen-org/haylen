@@ -63,6 +63,7 @@ class Shader final {
         GpuObject<gpu::Device::Program> program;
         std::array<std::uint32_t, gpu::Device::kMaxBlocks> blockSizes{};
         std::vector<int> blocks;
+        std::vector<int> storageBuffers;
         std::vector<int> textures;
         std::vector<std::pair<int, int>> samplers;
     };
@@ -110,8 +111,8 @@ class Shader final {
     // Returns the program of the name made on the GPU device of the graphics device, making it the first time a draw needs it, after the decode of its code that `request` starts, which it waits for when it has not finished. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device, `ShaderPackageError` when its code does not decode, and `std::runtime_error` when the device rejects it.
     [[nodiscard]] const Program& getProgram(Device& device, std::string_view program) const;
 
-    // Returns the location of the vertex input of the name in the program, or nothing when the program reads no such input.
-    [[nodiscard]] std::optional<int> findAttribute(std::string_view program, std::string_view input) const;
+    // Returns the location of the vertex input of the name in the program as the device reads it, or nothing when the program reads no such input there. Throws `std::invalid_argument` when the shader has no such program or no code of it for the language of the device.
+    [[nodiscard]] std::optional<int> findAttribute(Device& device, std::string_view program, std::string_view input) const;
 
     // Starts decoding the code of a program for the language of the device on its queue of preparations, once, and hands the program to the device to prepare once it decoded, where the device compiles stages when a program is made, so its first draw waits less. It runs on the frame thread, which owns the preparations of the device. Throws `std::invalid_argument` when the shader has no such program.
     void request(Device& device, std::string_view program) const;

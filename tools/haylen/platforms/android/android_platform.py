@@ -16,7 +16,7 @@ class AndroidPlatform:
     RUNTIME = "c++_static"
     MINIMUM_API = AndroidNdk.MINIMUM_API
     GRAPHICS_APIS = ("vulkan", "openGlEs")
-    SHADER_LANGUAGES = ("spirv", "glsl300es")
+    SHADER_LANGUAGES = ("spirv", "glsl300es", "glsl310es")
     CAPABILITIES = frozenset({"dynamicLibraries", "executableMemory", "processes"})
     RELEASE_PROFILE = "android"
     # The Gradle project of the Android libraries of the engine, and the libraries that it publishes as `dev.haylen:<module>`.

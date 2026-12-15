@@ -1068,7 +1068,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
         depthFormat = gpu::Device::PixelFormat::Depth24Stencil8;
     }
 
-    tier = capabilities.storageBuffers ? Tier3D::Modern : Tier3D::Portable;
+    tier = capabilities.hasStorageBuffers() ? Tier3D::Modern : Tier3D::Portable;
     if (drawsLight(gpu::Device::PixelFormat::Rgba16Float)) {
         colorFormat = gpu::Device::PixelFormat::Rgba16Float;
     }

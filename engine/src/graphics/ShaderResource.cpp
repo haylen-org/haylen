@@ -111,6 +111,22 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
         info.blocks.push_back(std::move(read));
     }
 
+    // A storage buffer holds bytes before its array without a size or an array of whole words, as the compiler lays it out by the std430 rules.
+    std::vector<int> storageSlots;
+    for (const ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
+        StorageInfo read{.name = buffer.name, .stage = readStage(buffer.stage), .slot = readSlot(buffer.slot, gpu::Device::kMaxStorageBuffers), .size = buffer.size, .stride = buffer.stride};
+        if ((read.size == 0 && read.stride == 0) || read.size % 4 != 0 || read.stride % 4 != 0) {
+            throw ShaderPackageError(ShaderPackageError::Problem::BlockSize);
+        }
+
+        if (std::ranges::find(storageSlots, read.slot) != storageSlots.end()) {
+            throw ShaderPackageError(ShaderPackageError::Problem::SharedSlot);
+        }
+
+        storageSlots.push_back(read.slot);
+        info.storageBuffers.push_back(std::move(read));
+    }
+
     std::vector<int> textureSlots;
     for (const ShaderPackage::Texture& texture : layout.textures) {
         TextureInfo read{.name = texture.name, .stage = readStage(texture.stage), .slot = readSlot(texture.slot, gpu::Device::kMaxTextures), .type = readTextureType(texture.type), .sampleType = readSampleType(texture.sampleType), .multisampled = texture.type == 5};
@@ -151,10 +167,20 @@ ShaderResource::LayoutInfo ShaderResource::readLayout(const ShaderPackage::Layou
     return info;
 }
 
-// Every slot of the reflection needs a binding in every language, and the GLSL targets name every uniform block.
+// Every slot of the reflection needs a binding in every language, and the GLSL targets name every uniform block. A language without storage buffers has a reflection without them.
 ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Device::Language language) {
     InterfaceInfo read{.vertexEntry = interface.vertex.entry, .vertexProfile = interface.vertex.profile, .fragmentEntry = interface.fragment.entry, .fragmentProfile = interface.fragment.profile};
-    const bool glsl = language == gpu::Device::Language::Glsl430 || language == gpu::Device::Language::Glsl300es;
+    if (!layout.storageBuffers.empty() && !gpu::Device::readsStorageBuffers(language)) {
+        throw ShaderPackageError(ShaderPackageError::Problem::MissingBinding);
+    }
+
+    std::vector<int> storageSlots;
+    for (const StorageInfo& buffer : layout.storageBuffers) {
+        storageSlots.push_back(buffer.slot);
+    }
+
+    read.storageBindings = readBindings(interface.storageBuffers, storageSlots, language);
+    const bool glsl = language == gpu::Device::Language::Glsl430 || language == gpu::Device::Language::Glsl300es || language == gpu::Device::Language::Glsl310es;
     if (glsl) {
         if (interface.blockNames.size() != layout.blocks.size()) {
             throw ShaderPackageError(ShaderPackageError::Problem::OpenGlBlock);
@@ -193,20 +219,46 @@ ShaderResource::InterfaceInfo ShaderResource::readInterface(const ShaderPackage:
     return read;
 }
 
-// A program takes the shared reflection of its layout and, for each language, the interface that its layout and its interface give, which the programs that share both share.
+// A program takes, for each language, the shared reflection of its code and the interface that the reflection and its interface give, which the programs that share both share.
 ShaderResource::ProgramInfo ShaderResource::readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places) {
-    ProgramInfo info{.program = program.program, .key = program.key, .layout = program.layout};
+    ProgramInfo info{.program = program.program, .key = program.key};
     for (const ShaderPackage::Code& code : program.codes) {
         const gpu::Device::Language language = getLanguage(code.target);
-        const auto [found, added] = places.try_emplace(std::make_tuple(program.layout, code.interface, code.target), interfaces.size());
+        const auto [found, added] = places.try_emplace(std::make_tuple(code.layout, code.interface, code.target), interfaces.size());
         if (added) {
-            interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layouts[program.layout], language));
+            interfaces.push_back(readInterface(read.getInterfaces()[code.interface], layouts[code.layout], language));
         }
 
-        info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .interface = found->second};
+        info.targets[static_cast<std::size_t>(language)] = Target{.vertex = code.vertex, .fragment = code.fragment, .layout = code.layout, .interface = found->second};
     }
 
     return info;
+}
+
+std::optional<ShaderResource::Target> ShaderResource::findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept {
+    const gpu::Device::Language language = device.getLanguage();
+    if (language != gpu::Device::Language::None) {
+        return program.targets[static_cast<std::size_t>(language)];
+    }
+
+    // The device of the headless host draws no code, and its programs take the reflection that a device with its capabilities would read.
+    const bool storage = device.getCapabilities().hasStorageBuffers();
+    for (std::size_t index = 0; index < program.targets.size(); ++index) {
+        if (program.targets[index] && gpu::Device::readsStorageBuffers(static_cast<gpu::Device::Language>(index)) == storage) {
+            return program.targets[index];
+        }
+    }
+
+    return std::nullopt;
+}
+
+const ShaderResource::LayoutInfo& ShaderResource::getLayout(std::string_view program, const gpu::Device& device) const {
+    const std::optional<Target> target = findTarget(getInfo(program), device);
+    if (!target) {
+        throw std::invalid_argument(std::format("The shader program \"{}/{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", name, program));
+    }
+
+    return layouts[target->layout];
 }
 
 bool ShaderResource::isEngineBlock(std::string_view block) noexcept {
@@ -243,8 +295,14 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Layout& layout) {
     }
 }
 
-// Materials fill the blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own.
+// Materials fill the blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own, while only the renderers of the engine and of plugins bind storage buffers.
 void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
+    for (const StorageInfo& buffer : layout.storageBuffers) {
+        if (!isEngineBlock(buffer.name)) {
+            throw std::invalid_argument(std::format("The shader \"{}\" reads the storage buffer \"{}\", which a material does not bind. A material reads only the storage buffers of the shader library, whose names start with \"haylen_\", while the renderers of plugins bind their own through the graphics device.", name, buffer.name));
+        }
+    }
+
     for (const Block& block : layout.blocks) {
         if (isEngineBlock(block.name)) {
             continue;
@@ -325,39 +383,41 @@ gpu::Device::StageCode ShaderResource::describeStage(const ShaderPackage& packag
     return {.source = text, .bytecode = bytes.library, .entry = entry, .profile = profile};
 }
 
-void ShaderResource::describe(const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described) const {
-    const std::optional<Target>& target = program.targets[static_cast<std::size_t>(language)];
-    if (language != gpu::Device::Language::None && !target) {
+void ShaderResource::describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const {
+    const gpu::Device::Language language = device.getLanguage();
+    const std::optional<Target> target = findTarget(program, device);
+    if (!target) {
         throw std::invalid_argument(std::format("The shader program \"{}\" has no code for the graphics API that this device draws with. Compile it again with \"haylen app shaders\".", label));
     }
 
-    const LayoutInfo& layout = layouts[program.layout];
-    const InterfaceInfo* interface = target ? &interfaces[target->interface] : nullptr;
+    const LayoutInfo& layout = layouts[target->layout];
+    const InterfaceInfo& interface = interfaces[target->interface];
     for (const Attribute& attribute : layout.attributes) {
         described.attributes.push_back({.location = attribute.location, .name = attribute.name});
     }
 
     for (const Block& block : layout.blocks) {
-        gpu::Device::BlockBinding binding{.slot = block.slot, .stage = block.stage, .size = block.size};
-        if (target) {
-            const Binding found = findBinding(interface->blockBindings, block.slot);
-            binding.binding = found.binding;
-            binding.set = found.set;
-            if (const auto glsl = std::ranges::find(interface->glslBlocks, block.slot, &GlslBlock::slot); glsl != interface->glslBlocks.end()) {
-                binding.glslName = glsl->name;
-            }
+        const Binding found = findBinding(interface.blockBindings, block.slot);
+        gpu::Device::BlockBinding binding{.slot = block.slot, .stage = block.stage, .size = block.size, .binding = found.binding, .set = found.set};
+        if (const auto glsl = std::ranges::find(interface.glslBlocks, block.slot, &GlslBlock::slot); glsl != interface.glslBlocks.end()) {
+            binding.glslName = glsl->name;
         }
 
         described.blocks.push_back(binding);
     }
 
+    for (const StorageInfo& buffer : layout.storageBuffers) {
+        const Binding found = findBinding(interface.storageBindings, buffer.slot);
+        described.storageBuffers.push_back({.slot = buffer.slot, .stage = buffer.stage, .size = buffer.size, .stride = buffer.stride, .binding = found.binding, .set = found.set});
+    }
+
     for (const TextureInfo& texture : layout.textures) {
-        const Binding found = target ? findBinding(interface->textureBindings, texture.slot) : Binding{};
+        const Binding found = findBinding(interface.textureBindings, texture.slot);
         described.textures.push_back({.slot = texture.slot, .stage = texture.stage, .type = texture.type, .sampleType = texture.sampleType, .multisampled = texture.multisampled, .binding = found.binding, .set = found.set});
     }
 
     for (const SamplerInfo& sampler : layout.samplers) {
-        const Binding found = target ? findBinding(interface->samplerBindings, sampler.slot) : Binding{};
+        const Binding found = findBinding(interface.samplerBindings, sampler.slot);
         described.samplers.push_back({.slot = sampler.slot, .stage = sampler.stage, .type = sampler.type, .binding = found.binding, .set = found.set});
     }
 
@@ -367,13 +427,14 @@ void ShaderResource::describe(const ProgramInfo& program, gpu::Device::Language 
 
     described.desc.attributes = described.attributes;
     described.desc.blocks = described.blocks;
+    described.desc.storageBuffers = described.storageBuffers;
     described.desc.textures = described.textures;
     described.desc.samplers = described.samplers;
     described.desc.pairs = described.pairs;
     described.desc.label = label;
-    if (target) {
-        described.desc.vertex = describeStage(*package, target->vertex, interface->vertexEntry, interface->vertexProfile, language);
-        described.desc.fragment = describeStage(*package, target->fragment, interface->fragmentEntry, interface->fragmentProfile, language);
+    if (language != gpu::Device::Language::None) {
+        described.desc.vertex = describeStage(*package, target->vertex, interface.vertexEntry, interface.vertexProfile, language);
+        described.desc.fragment = describeStage(*package, target->fragment, interface.fragmentEntry, interface.fragmentProfile, language);
     }
 }
 
@@ -427,7 +488,7 @@ void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparation
     }
 
     Described described;
-    describe(info, device.getLanguage(), program, described);
+    describe(info, device, program, described);
     device.prepareProgram(described.desc, preparations);
 }
 
@@ -446,7 +507,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     const ProgramInfo& info = getInfo(program);
     const gpu::Device::Capabilities& capabilities = device.getCapabilities();
     const std::string_view api = std::ranges::find(gpu::Device::kApiNames, device.getApi(), &std::pair<std::string_view, gpu::Device::Api>::second)->first;
-    const LayoutInfo& layout = layouts[info.layout];
+    const LayoutInfo& layout = getLayout(program, device);
     const bool samplesCubeArrays = std::ranges::find(layout.textures, gpu::Device::TextureType::CubeArray, &TextureInfo::type) != layout.textures.end();
     if (samplesCubeArrays && !capabilities.cubeArrays) {
         throw std::runtime_error(std::format("The shader \"{}\" samples a texture of the kind \"cubeArray\", which the graphics API \"{}\" of this device lacks. Check \"cubeArrays\" of \"graphics.capabilities()\" before drawing with it.", name, api));
@@ -459,13 +520,17 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
 
     const std::string label = std::format("{}/{}", name, program);
     Described described;
-    describe(info, device.getLanguage(), label, described);
+    describe(info, device, label, described);
 
     Shader::Program made;
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));
     for (const Block& block : layout.blocks) {
         made.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
         made.blocks.push_back(block.slot);
+    }
+
+    for (const StorageInfo& buffer : layout.storageBuffers) {
+        made.storageBuffers.push_back(buffer.slot);
     }
 
     for (const TextureInfo& texture : layout.textures) {

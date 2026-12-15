@@ -374,6 +374,86 @@ TEST_P(GpuDrawTest, ReadsTheContentsOfDynamicBuffersOfEachFrame) {
     device().destroy(pipeline);
 }
 
+// The stages read their storage buffers whole: the vertex stage places each instance by the record of its index after the scale that every instance shares, the fragment stage colors it by its own record, and a dynamic storage buffer reads what its last write left.
+TEST_P(GpuDrawTest, ReadsStorageBuffersInBothStages) {
+    if (!capabilities().hasStorageBuffers()) {
+        GTEST_SKIP() << "The device reads no storage buffers, as OpenGL ES 3.0 and WebGL2 do.";
+    }
+
+    EXPECT_GE(capabilities().maxVertexStorageBuffers, Device::kMinStorageBuffers);
+    EXPECT_GE(capabilities().maxFragmentStorageBuffers, Device::kMinStorageBuffers);
+    const std::vector<Device::VertexBufferLayout> buffers{{.stride = sizeof(Vertex)}};
+    const std::vector<Device::VertexAttribute> attributes{{.location = attribute("stored", "position"), .format = Device::VertexFormat::Float3}};
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Pipeline pipeline = device().makePipeline({.program = program("stored"), .buffers = buffers, .attributes = attributes, .colors = colors, .label = "haylen-test-stored"});
+    const Device::Buffer vertices = makeVertices(kSquare);
+
+    // The square shrinks to a quarter of the target, and the two instances move it into the bottom-left and the top-right corners.
+    const std::array<std::array<float, 4>, 3> offsets{{{0.25F, 0.25F, 0.0F, 0.0F}, {-0.75F, -0.75F, 0.0F, 0.0F}, {0.75F, 0.75F, 0.0F, 0.0F}}};
+    const std::array<math::Color, 2> first{{{1.0F, 0.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F, 1.0F}}};
+    const std::array<math::Color, 2> second{{{0.0F, 1.0F, 0.0F, 1.0F}, {1.0F, 1.0F, 0.0F, 1.0F}}};
+    const Device::Buffer placed = device().makeBuffer({.data = std::as_bytes(std::span(offsets)), .usage = {.storage = true}, .label = "haylen-test-offsets"});
+    const Device::Buffer colored = device().makeBuffer({.size = sizeof(first), .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-colors"});
+    for (const std::span<const math::Color> instances : {std::span(first), std::span(second)}) {
+        device().writeBuffer(colored, 0, std::as_bytes(instances));
+        beginPass();
+        device().applyPipeline(pipeline);
+        Device::Bindings bindings;
+        bindings.vertexBuffers[0] = vertices;
+        bindings.storageBuffers[0] = placed;
+        bindings.storageBuffers[1] = colored;
+        device().applyBindings(bindings);
+        device().draw(0, 6, 2);
+        const Pixels pixels = finish();
+
+        EXPECT_TRUE(isNear(pixels.at(0, 7), instances[0]));
+        EXPECT_TRUE(isNear(pixels.at(7, 0), instances[1]));
+        EXPECT_TRUE(isNear(pixels.at(7, 7), math::Color::black()));
+        EXPECT_TRUE(isNear(pixels.at(0, 0), math::Color::black()));
+    }
+
+    device().destroy(placed);
+    device().destroy(colored);
+    device().destroy(vertices);
+    device().destroy(pipeline);
+}
+
+// A program draws only once every storage buffer it reads is bound, with the usage of storage and at least the bytes before its array without a size, and a buffer of storage is never a stream.
+TEST_P(GpuDrawTest, RefusesStorageBuffersOutsideTheContract) {
+    if (!capabilities().hasStorageBuffers()) {
+        EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-storage"}); }), ContractError::Rule::Buffer);
+        GTEST_SKIP() << "The device reads no storage buffers, as OpenGL ES 3.0 and WebGL2 do.";
+    }
+
+    EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Stream, .label = "haylen-test-storage"}); }), ContractError::Rule::Buffer);
+    const std::vector<Device::VertexBufferLayout> buffers{{.stride = sizeof(Vertex)}};
+    const std::vector<Device::VertexAttribute> attributes{{.location = attribute("stored", "position"), .format = Device::VertexFormat::Float3}};
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Pipeline pipeline = device().makePipeline({.program = program("stored"), .buffers = buffers, .attributes = attributes, .colors = colors, .label = "haylen-test-stored"});
+    const Device::Buffer vertices = makeVertices(kSquare);
+    const Device::Buffer small = device().makeBuffer({.size = 8, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-small"});
+    const Device::Buffer colored = device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-colors"});
+
+    beginPass();
+    device().applyPipeline(pipeline);
+    Device::Bindings missing;
+    missing.vertexBuffers[0] = vertices;
+    missing.storageBuffers[1] = colored;
+    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(missing); }), ContractError::Rule::Bindings);
+    Device::Bindings tooSmall = missing;
+    tooSmall.storageBuffers[0] = small;
+    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(tooSmall); }), ContractError::Rule::Bindings);
+    Device::Bindings notStorage = missing;
+    notStorage.storageBuffers[0] = vertices;
+    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(notStorage); }), ContractError::Rule::Bindings);
+    (void)finish();
+
+    device().destroy(small);
+    device().destroy(colored);
+    device().destroy(vertices);
+    device().destroy(pipeline);
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuDrawTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuDrawTest);
 

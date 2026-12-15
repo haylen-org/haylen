@@ -167,8 +167,10 @@ void Device::readCapabilities() {
     capabilities.imageViews = true;
     capabilities.multisampledTextures = true;
 
-    // Feature level 11_0 brings storage buffers and the arguments of indirect draws, and a constant buffer view reads at most 4096 constants of 16 bytes.
-    capabilities.storageBuffers = true;
+    // Feature level 11_0 brings raw buffers, which each stage reads through root shader resource views, as many as the device has storage slots, within the size of a resource that every GPU of that level takes, and the arguments of indirect draws, and a constant buffer view reads at most 4096 constants of 16 bytes.
+    capabilities.maxVertexStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    capabilities.maxFragmentStorageBuffers = static_cast<int>(kMaxStorageBuffers);
+    capabilities.maxStorageBufferSize = std::size_t{D3D12_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_A_TERM} * 1024 * 1024;
     capabilities.indirectBuffers = true;
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT) * 16;
 
@@ -467,6 +469,10 @@ D3D12_RESOURCE_STATES Device::getReadState(const BufferUsage& usage) noexcept {
         state |= D3D12_RESOURCE_STATE_COPY_SOURCE;
     }
 
+    if (usage.storage) {
+        state |= kShaderResource;
+    }
+
     return state;
 }
 
@@ -480,7 +486,7 @@ void Device::setListState(BufferRecord& record, D3D12_RESOURCE_STATES state) con
     record.stateFrame = frameNumber;
 }
 
-// A buffer that copies or the list of the passes write, a copy source, which the readbacks of the transfer list read, and storage, whose resource takes unordered access, take resources of their own, whose states no other buffer shares.
+// A buffer that copies or the list of the passes write, a copy source, which the readbacks of the transfer list read, and storage, which stages read as shader resources, take resources of their own, whose states no other buffer shares.
 gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     const BufferRules::Description description = BufferRules::check(desc, capabilities);
     const BufferUsage& usage = description.usage;
@@ -489,7 +495,7 @@ gpu::Device::Buffer Device::makeBuffer(const BufferDesc& desc) {
     reserveGarbage();
     BufferRecord record{.description = description, .readState = getReadState(usage)};
     if (own) {
-        record.resource = makeBufferResource(D3D12_HEAP_TYPE_DEFAULT, description.size, D3D12_RESOURCE_STATE_COMMON, usage.storage ? D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS : D3D12_RESOURCE_FLAG_NONE, desc.label);
+        record.resource = makeBufferResource(D3D12_HEAP_TYPE_DEFAULT, description.size, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_FLAG_NONE, desc.label);
     } else {
         BufferArena::Allocation allocation = bufferArena->allocate(description.size);
         record.resource = std::move(allocation.resource);
@@ -1413,6 +1419,7 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     bindUniformBuffers(pipeline, bindings);
+    bindStorageBuffers(pipeline, bindings);
 
     // A heap that runs out of room is replaced, which drops every table that the list set in its heaps, so the tables go into the new heaps again, and a new heap always has room for the tables of one draw.
     for (DescriptorRing* full = applyTables(pipeline, bindings); full != nullptr; full = applyTables(pipeline, bindings)) {
@@ -1440,6 +1447,26 @@ void Device::bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& 
         commands->SetGraphicsRootConstantBufferView(static_cast<UINT>(parameter), buffer.address + range.offset);
         notePromotion(buffer, range.buffer.id, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
         blocksFromBuffers[slot] = true;
+    }
+}
+
+// A storage buffer reads its raw buffer whole through a root shader resource view at its address.
+void Device::bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings) {
+    for (std::size_t slot = 0; slot < kMaxStorageBuffers; ++slot) {
+        const int parameter = pipeline.layout.storageParameters[slot];
+        if (parameter < 0) {
+            continue;
+        }
+
+        const Buffer buffer = bindings.storageBuffers[slot];
+        if (!buffer.isValid()) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        const BufferRecord& record = buffers.get(buffer.id);
+        BufferRules::checkStorage(record.description, pipeline.layout.storageSizes[slot]);
+        commands->SetGraphicsRootShaderResourceView(static_cast<UINT>(parameter), record.address);
+        notePromotion(record, buffer.id, kShaderResource);
     }
 }
 

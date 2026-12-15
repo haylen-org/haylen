@@ -37,6 +37,9 @@ class NullDevice final : public Device {
     // The most bytes of a uniform block, the limit of Direct3D 11 that is the strictest of the graphics APIs.
     static constexpr std::size_t kMaxUniformBlockSize = 64 * 1024;
 
+    // The largest storage buffer, the 128 MiB that Vulkan, WebGPU and OpenGL guarantee, which the strictest of the graphics APIs gives.
+    static constexpr std::size_t kMaxStorageBufferSize = std::size_t{128} << 20;
+
     // How many objects of each kind exist at once, past which the device has no room.
     static constexpr int kImagePoolSize = 4096;
     static constexpr int kBufferPoolSize = 4096;
@@ -59,6 +62,7 @@ class NullDevice final : public Device {
     // The bindings a program was made with and the bytes of its SPIR-V modules.
     struct ProgramRecord {
         std::vector<BlockBinding> blocks;
+        std::vector<StorageBinding> storageBuffers;
         std::vector<TextureBinding> textures;
         std::vector<SamplerBinding> samplers;
         std::size_t vertexBytes = 0;

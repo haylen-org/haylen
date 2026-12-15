@@ -151,8 +151,11 @@ void Device::fillCapabilities() {
     const std::span<const VkMemoryType> memoryTypes = std::span(memory->memoryTypes).first(memory->memoryTypeCount);
     capabilities.memorylessAttachments = std::ranges::any_of(memoryTypes, [](const VkMemoryType& type) { return (type.propertyFlags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) != 0; });
 
-    // Every Vulkan device binds storage buffers and reads the arguments of indirect draws, and a uniform block reads at most the range of one uniform buffer descriptor.
-    capabilities.storageBuffers = true;
+    // Every Vulkan device reads at least 4 storage buffers in each stage and the arguments of indirect draws, a storage buffer reads at most the range of one storage buffer descriptor, and a uniform block at most that of one uniform buffer descriptor.
+    const int storageBuffers = static_cast<int>(std::min(limits.maxPerStageDescriptorStorageBuffers, static_cast<std::uint32_t>(kMaxStorageBuffers)));
+    capabilities.maxVertexStorageBuffers = storageBuffers;
+    capabilities.maxFragmentStorageBuffers = storageBuffers;
+    capabilities.maxStorageBufferSize = limits.maxStorageBufferRange;
     capabilities.indirectBuffers = true;
     capabilities.maxUniformBlockSize = limits.maxUniformBufferRange;
     for (std::size_t index = 0; index < capabilities.formats.size(); ++index) {
@@ -1215,7 +1218,7 @@ gpu::Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
     }
 }
 
-// The blocks of a program take one set of dynamic uniform buffers, and its textures and samplers another, at the sets and bindings of the SPIR-V of its package. The layouts that a program skips are empty.
+// The blocks of a program take one set of dynamic uniform buffers, and its storage buffers, textures and samplers another, at the sets and bindings of the SPIR-V of its package. The layouts that a program skips are empty.
 gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     if (lost) {
         throw std::runtime_error("The Vulkan device stopped working, so it makes no program.");
@@ -1274,6 +1277,11 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         resourceBindings.push_back({.binding = static_cast<std::uint32_t>(binding), .type = type, .stages = Conversions::toStage(stage)});
     };
     // clang-format on
+    for (const StorageBinding& storage : desc.storageBuffers) {
+        addResource(storage.set, storage.binding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, storage.stage);
+        record.storageBuffers.push_back(storage);
+    }
+
     for (const TextureBinding& texture : desc.textures) {
         addResource(texture.set, texture.binding, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, texture.stage);
         record.textures.push_back({.slot = texture.slot, .binding = static_cast<std::uint32_t>(texture.binding)});
@@ -1520,6 +1528,10 @@ void Device::destroy(Buffer buffer) noexcept {
 
     if (record->description.usage.uniform) {
         descriptors.forgetUniformBuffer(record->buffer, nextSerial);
+    }
+
+    if (record->description.usage.storage) {
+        descriptors.forgetStorageBuffer(buffer.id, nextSerial);
     }
 
     releases.push(ReleaseQueue::Buffer{.buffer = record->buffer, .allocation = record->allocation}, nextSerial);
@@ -2191,7 +2203,7 @@ void Device::applyBindings(const Bindings& bindings) {
         bound.indexDirty = true;
     }
 
-    if (current.textures != bindings.textures || current.samplers != bindings.samplers) {
+    if (current.storageBuffers != bindings.storageBuffers || current.textures != bindings.textures || current.samplers != bindings.samplers) {
         bound.resourcesDirty = true;
     }
 
@@ -2206,6 +2218,15 @@ void Device::checkBindings(const Bindings& bindings) {
 
     if (pipeline.indexType != IndexType::None) {
         BufferRules::checkIndex(buffers.get(bindings.indexBuffer.id).description);
+    }
+
+    for (const StorageBinding& storage : bound.program->storageBuffers) {
+        const BufferRecord* buffer = buffers.find(bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
+        if (buffer == nullptr) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        BufferRules::checkStorage(buffer->description, storage.size);
     }
 }
 
@@ -2387,7 +2408,7 @@ void Device::bindIndexBuffer() {
     bound.indexDirty = false;
 }
 
-// A set of textures and samplers is written once for its choice of them, and later draws find it in the cache.
+// A set of storage buffers, textures and samplers is written once for its choice of them, and later draws find it in the cache. A storage buffer is never a stream, so it holds one copy, which the set reads whole.
 void Device::bindResources() {
     const ProgramRecord& program = *bound.program;
     bound.resourcesDirty = false;
@@ -2397,6 +2418,10 @@ void Device::bindResources() {
     }
 
     DescriptorCache::ResourceKey key{.layout = program.resourceLayout};
+    for (const StorageBinding& storage : program.storageBuffers) {
+        key.buffers[static_cast<std::size_t>(storage.slot)] = bound.bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id;
+    }
+
     for (const SlotBinding& texture : program.textures) {
         key.images[static_cast<std::size_t>(texture.slot)] = bound.bindings.textures[static_cast<std::size_t>(texture.slot)].id;
     }
@@ -2408,7 +2433,19 @@ void Device::bindResources() {
     VkDescriptorSet set = descriptors.findResourceSet(key, nextSerial);
     if (set == VK_NULL_HANDLE) {
         descriptorImages.resize(program.textures.size() + program.samplers.size());
+        descriptorBuffers.resize(program.storageBuffers.size());
         descriptorWrites.clear();
+        for (std::size_t index = 0; index < program.storageBuffers.size(); ++index) {
+            const StorageBinding& storage = program.storageBuffers[index];
+            const BufferRecord* buffer = buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]);
+            if (buffer == nullptr) {
+                throw ContractError(ContractError::Rule::Bindings);
+            }
+
+            descriptorBuffers[index] = {.buffer = buffer->buffer, .offset = 0, .range = VK_WHOLE_SIZE};
+            descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = static_cast<std::uint32_t>(storage.binding), .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pImageInfo = nullptr, .pBufferInfo = &descriptorBuffers[index], .pTexelBufferView = nullptr});
+        }
+
         std::size_t next = 0;
         for (const SlotBinding& texture : program.textures) {
             const ImageRecord* image = images.find(key.images[static_cast<std::size_t>(texture.slot)]);

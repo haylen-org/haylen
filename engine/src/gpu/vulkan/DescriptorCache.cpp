@@ -21,6 +21,10 @@ std::size_t DescriptorCache::KeyHash::operator()(const ResourceKey& key) const n
         hash = (hash ^ value) * 1099511628211ULL;
     };
     // clang-format on
+    for (std::uint64_t buffer : key.buffers) {
+        mix(buffer);
+    }
+
     for (std::uint64_t image : key.images) {
         mix(image);
     }
@@ -103,6 +107,10 @@ template <typename Predicate> void DescriptorCache::forget(Predicate&& holds, st
     }
 }
 
+void DescriptorCache::forgetStorageBuffer(std::uint64_t id, std::uint64_t serial) {
+    forget([id](const ResourceKey& key) { return std::ranges::find(key.buffers, id) != key.buffers.end(); }, serial);
+}
+
 void DescriptorCache::forgetImage(std::uint64_t id, std::uint64_t serial) {
     forget([id](const ResourceKey& key) { return std::ranges::find(key.images, id) != key.images.end(); }, serial);
 }
@@ -164,8 +172,9 @@ std::pair<VkDescriptorPool, VkDescriptorSet> DescriptorCache::allocate(VkDescrip
 }
 
 VkDescriptorPool DescriptorCache::makePool() const {
-    const std::array<VkDescriptorPoolSize, 3> sizes{{
+    const std::array<VkDescriptorPoolSize, 4> sizes{{
         {.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, .descriptorCount = kSetsPerPool * 2},
+        {.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = kSetsPerPool * 2},
         {.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .descriptorCount = kSetsPerPool * 4},
         {.type = VK_DESCRIPTOR_TYPE_SAMPLER, .descriptorCount = kSetsPerPool * 4},
     }};

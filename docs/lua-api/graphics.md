@@ -82,7 +82,9 @@ Returns a table of what the GPU device of this app can do, as the [RHI guide](..
 | `maxAnisotropy` | integer | The most samples of anisotropic filtering that the option `anisotropy` of a texture takes, 1 on a device without anisotropic filtering. |
 | `maxLodBias` | number | The largest bias of the level of detail that the option `lodBias` takes in either direction, 0 on a device whose samplers take no bias, such as Metal, OpenGL ES, WebGL2 and WebGPU. |
 | `borderColors` | boolean | Whether textures read a border color through the wrap `'border'`. WebGL2 and WebGPU have none. |
-| `storageBuffers` | boolean | Whether buffers take the usage `'storage'`. OpenGL ES 3.0 and WebGL2 have none. |
+| `maxVertexStorageBuffers` | integer | The most [storage buffers](../graphics/rhi.md#storage-buffers) that a vertex shader reads, at most 8. OpenGL ES 3.0, WebGL2 and the drivers of OpenGL ES 3.1 that read fewer than 4 in a stage have none. |
+| `maxFragmentStorageBuffers` | integer | The most storage buffers that a fragment shader reads, at most 8, with none on the same devices. |
+| `maxStorageBufferSize` | integer | The most bytes of one storage buffer, 0 on a device without storage buffers. |
 | `indirectBuffers` | boolean | Whether buffers take the usage `'indirect'`. OpenGL ES 3.0 and WebGL2 have none. |
 | `maxUniformBlockSize` | integer | The most bytes of one uniform block of a shader. |
 | `uniformBufferAlignment` | integer | The multiple of bytes, 256, at which the uniform blocks of shaders read a uniform buffer. |
@@ -383,11 +385,11 @@ Makes a `Buffer` of `size` bytes, which starts with zeros, or, when the first ar
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `usage` | table | required | A list of what the buffer serves as: `'vertex'`, `'index'`, `'uniform'`, `'storage'`, `'indirect'`, `'copySource'` and `'copyDestination'`. `'storage'` needs `storageBuffers` and `'indirect'` needs `indirectBuffers` of [`graphics.capabilities()`](#graphicscapabilities). |
+| `usage` | table | required | A list of what the buffer serves as: `'vertex'`, `'index'`, `'uniform'`, `'storage'`, `'indirect'`, `'copySource'` and `'copyDestination'`. `'storage'` needs `maxVertexStorageBuffers` and `maxFragmentStorageBuffers` of at least 4 and `'indirect'` needs `indirectBuffers` of [`graphics.capabilities()`](#graphicscapabilities). A storage buffer holds whole words of 4 bytes, at most `maxStorageBufferSize`, and is `'immutable'` or `'dynamic'`. |
 | `update` | string | `'immutable'` | How its contents change: `'immutable'` keeps the bytes it is made with, `'dynamic'` keeps what the last write or copy left, and `'stream'` holds in a frame only what that frame wrote. |
 | `label` | string | `''` | The name of the buffer in GPU debuggers and captures. |
 
-A size of 0 or less raises `The size of "graphics.newBuffer" must be a positive number of bytes.`, a buffer without a usage raises `A buffer needs at least one usage: ...`, and an unknown usage raises `The buffer usage "<name>" does not exist. ...`. A uniform buffer serves no other draw and raises `A uniform buffer serves no other draw. ...` with another one, an index buffer that holds vertices raises `An index buffer holds no vertices. ...`, an immutable buffer made with a size alone or with `'copyDestination'` raises `An immutable buffer keeps the data it is made with, so it needs data and takes no "copyDestination" usage.`, and a stream buffer with a copy usage raises `A stream buffer holds new contents every frame, so it takes no "copySource" or "copyDestination" usage.`.
+A size of 0 or less raises `The size of "graphics.newBuffer" must be a positive number of bytes.`, a buffer without a usage raises `A buffer needs at least one usage: ...`, and an unknown usage raises `The buffer usage "<name>" does not exist. ...`. A uniform buffer serves no other draw and raises `A uniform buffer serves no other draw. ...` with another one, an index buffer that holds vertices raises `An index buffer holds no vertices. ...`, an immutable buffer made with a size alone or with `'copyDestination'` raises `An immutable buffer keeps the data it is made with, so it needs data and takes no "copyDestination" usage.`, a stream buffer with a copy usage raises `A stream buffer holds new contents every frame, so it takes no "copySource" or "copyDestination" usage.`, a storage buffer on a device without them raises `The graphics API "<api>" has no storage buffers.`, one whose size is no whole number of words or too large raises `A storage buffer holds whole words of 4 bytes, ...`, and a stream storage buffer raises `A storage buffer keeps its contents across frames, so it is "immutable" or "dynamic", never "stream".`.
 
 ```lua
 local graphics = require('haylen.graphics')

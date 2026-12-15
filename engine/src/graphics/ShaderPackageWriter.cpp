@@ -122,21 +122,21 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
 
     index.writeCount(contents.programs.size(), 4);
     for (const ShaderPackage::Program& program : contents.programs) {
-        if (program.layout >= contents.layouts.size() || program.codes.size() != contents.targets.size()) {
-            throw std::invalid_argument(std::format("The program \"{}\" names a layout or a number of targets that the package does not hold.", program.name));
+        if (program.codes.size() != contents.targets.size()) {
+            throw std::invalid_argument(std::format("The program \"{}\" names a number of targets that the package does not hold.", program.name));
         }
 
         index.writeString(program.name);
         index.writeString(program.program);
         index.writeLong(program.key);
-        index.writeCount(program.layout, 4);
         for (const ShaderPackage::Code& code : program.codes) {
-            if (code.vertex >= contents.sources.size() || code.fragment >= contents.sources.size() || code.interface >= contents.interfaces.size()) {
-                throw std::invalid_argument(std::format("The program \"{}\" names a source or an interface that the package does not hold.", program.name));
+            if (code.vertex >= contents.sources.size() || code.fragment >= contents.sources.size() || code.layout >= contents.layouts.size() || code.interface >= contents.interfaces.size()) {
+                throw std::invalid_argument(std::format("The program \"{}\" names a source, a layout or an interface that the package does not hold.", program.name));
             }
 
             index.writeCount(code.vertex, 4);
             index.writeCount(code.fragment, 4);
+            index.writeCount(code.layout, 4);
             index.writeCount(code.interface, 4);
         }
     }
@@ -172,13 +172,17 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
         index.writeByte(block.stage);
         index.writeCount(static_cast<std::size_t>(block.slot), 1);
         index.writeCount(block.size, 4);
-        index.writeCount(block.members.size(), 2);
-        for (const ShaderPackage::Member& member : block.members) {
-            index.writeString(member.name);
-            index.writeString(member.type);
-            index.writeCount(member.count, 4);
-            index.writeCount(member.offset, 4);
-        }
+        writeMembers(index, block.members);
+    }
+
+    index.writeCount(layout.storageBuffers.size(), 1);
+    for (const ShaderPackage::StorageBuffer& buffer : layout.storageBuffers) {
+        index.writeString(buffer.name);
+        index.writeByte(buffer.stage);
+        index.writeCount(static_cast<std::size_t>(buffer.slot), 1);
+        index.writeCount(buffer.size, 4);
+        index.writeCount(buffer.stride, 4);
+        writeMembers(index, buffer.members);
     }
 
     index.writeCount(layout.textures.size(), 1);
@@ -209,6 +213,17 @@ void ShaderPackageWriter::writeLayout(Bytes& index, const ShaderPackage::Layout&
     index.writeCount(static_cast<std::size_t>(layout.outputs), 1);
 }
 
+void ShaderPackageWriter::writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members) {
+    index.writeCount(members.size(), 2);
+    for (const ShaderPackage::Member& member : members) {
+        index.writeString(member.name);
+        index.writeString(member.type);
+        index.writeCount(member.count, 4);
+        index.writeCount(member.offset, 4);
+        index.writeCount(member.stride, 4);
+    }
+}
+
 void ShaderPackageWriter::writeInterface(Bytes& index, const ShaderPackage::Interface& interface) {
     for (const ShaderPackage::Stage* stage : {&interface.vertex, &interface.fragment}) {
         index.writeString(stage->entry);
@@ -216,6 +231,7 @@ void ShaderPackageWriter::writeInterface(Bytes& index, const ShaderPackage::Inte
     }
 
     writeBindings(index, interface.blocks);
+    writeBindings(index, interface.storageBuffers);
     writeBindings(index, interface.textures);
     writeBindings(index, interface.samplers);
     index.writeCount(interface.blockNames.size(), 1);
@@ -271,8 +287,8 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
     std::vector<bool> usedLayouts(package.getLayouts().size());
     std::vector<bool> usedInterfaces(package.getInterfaces().size());
     for (const ShaderPackage::Program& program : kept.programs) {
-        usedLayouts[program.layout] = true;
         for (const ShaderPackage::Code& code : program.codes) {
+            usedLayouts[code.layout] = true;
             usedSources[code.vertex] = true;
             usedSources[code.fragment] = true;
             usedInterfaces[code.interface] = true;
@@ -283,8 +299,8 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
     const std::vector<std::size_t> layoutPlaces = renumber(usedLayouts);
     const std::vector<std::size_t> interfacePlaces = renumber(usedInterfaces);
     for (ShaderPackage::Program& program : kept.programs) {
-        program.layout = layoutPlaces[program.layout];
         for (ShaderPackage::Code& code : program.codes) {
+            code.layout = layoutPlaces[code.layout];
             code.vertex = sourcePlaces[code.vertex];
             code.fragment = sourcePlaces[code.fragment];
             code.interface = interfacePlaces[code.interface];

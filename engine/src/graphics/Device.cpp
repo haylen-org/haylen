@@ -55,8 +55,16 @@ void Device::validateBuffer(std::size_t size, bool data, const Buffer::Options& 
     }
 
     const gpu::Device::Capabilities& capabilities = state->gpu->getCapabilities();
-    if ((usage.storage && !capabilities.storageBuffers) || (usage.indirect && !capabilities.indirectBuffers)) {
-        throw std::invalid_argument(std::format("The graphics API \"{}\" has no {} buffers.", getApiName(), usage.storage && !capabilities.storageBuffers ? "storage" : "indirect"));
+    if ((usage.storage && !capabilities.hasStorageBuffers()) || (usage.indirect && !capabilities.indirectBuffers)) {
+        throw std::invalid_argument(std::format("The graphics API \"{}\" has no {} buffers.", getApiName(), usage.storage && !capabilities.hasStorageBuffers() ? "storage" : "indirect"));
+    }
+
+    if (usage.storage && (size % 4 != 0 || size > capabilities.maxStorageBufferSize)) {
+        throw std::invalid_argument(std::format("A storage buffer holds whole words of 4 bytes, at most the {} bytes that the graphics API \"{}\" reads, not {} bytes.", capabilities.maxStorageBufferSize, getApiName(), size));
+    }
+
+    if (usage.storage && options.update == Buffer::Update::Stream) {
+        throw std::invalid_argument("A storage buffer keeps its contents across frames, so it is \"immutable\" or \"dynamic\", never \"stream\".");
     }
 
     if (usage.uniform && (usage.vertex || usage.index || usage.storage || usage.indirect)) {

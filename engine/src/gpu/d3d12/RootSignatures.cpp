@@ -18,6 +18,7 @@ D3D12_SHADER_VISIBILITY RootSignatures::toVisibility(std::size_t stage) noexcept
 RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
     Layout layout;
     layout.blockParameters.fill(-1);
+    layout.storageParameters.fill(-1);
     std::vector<D3D12_ROOT_PARAMETER1> parameters;
 
     // A uniform buffer that a view points at takes new bytes between passes while the view stays set, so the data of the views is volatile.
@@ -28,6 +29,17 @@ RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
         parameter.ShaderVisibility = toVisibility(block.stage == Device::Stage::Vertex ? 0 : 1);
         layout.blockParameters[static_cast<std::size_t>(block.slot)] = static_cast<int>(parameters.size());
         layout.blockSizes[static_cast<std::size_t>(block.slot)] = block.size;
+        parameters.push_back(parameter);
+    }
+
+    // A dynamic storage buffer takes new bytes between passes while its view stays set, so the data of the views is volatile, as that of the uniform blocks is.
+    for (const Device::StorageBinding& storage : desc.storageBuffers) {
+        D3D12_ROOT_PARAMETER1 parameter{};
+        parameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+        parameter.Descriptor = {.ShaderRegister = static_cast<UINT>(storage.binding), .RegisterSpace = 0, .Flags = D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE};
+        parameter.ShaderVisibility = toVisibility(storage.stage == Device::Stage::Vertex ? 0 : 1);
+        layout.storageParameters[static_cast<std::size_t>(storage.slot)] = static_cast<int>(parameters.size());
+        layout.storageSizes[static_cast<std::size_t>(storage.slot)] = storage.size;
         parameters.push_back(parameter);
     }
 

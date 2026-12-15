@@ -46,7 +46,7 @@ The folder holds a `port.cmake`, which describes the port with one call of `hayl
 
 ```cmake
 haylen_port(
-  CONTRACT 25
+  CONTRACT 26
   PLATFORM console
   SYSTEM_API posix
   THREADS ON
@@ -268,7 +268,7 @@ std::unique_ptr<gpu::Device> PortDevice::create(const std::optional<gpu::Surface
 } // namespace haylen::port
 ```
 
-The device implements the whole contract of `gpu::Device`, waits for its frames in flight or answers `canTakeFrame` with `false` while the GPU runs as many as it keeps, and reports `Api::Port` from `getApi` and `Language::Port` from `getLanguage`. Its runtime hands it the window in a surface of the kind `Surface::Kind::Port`, whose `window` and `display` hold whatever native handles the device reads. The factory prefers the API `port` to every other API of the build, and the [RHI guide](../graphics/rhi.md) lists what each part of the contract asks of a device. A device can start as the checking device of `port::GpuDevices::createChecking`, which reports the API it is given, so the runtime of a port runs apps before its device draws, as the test port does.
+The device implements the whole contract of `gpu::Device`, waits for its frames in flight or answers `canTakeFrame` with `false` while the GPU runs as many as it keeps, and reports `Api::Port` from `getApi` and `Language::Port` from `getLanguage`. The language `port` reads storage buffers, so the programs of its target compile with `HAYLEN_STORAGE_BUFFERS`, and the device binds the read-only storage buffers of the bindings at the set and the binding of each `StorageBinding` and reports in `Capabilities` how many each stage reads, at least `gpu::Device::kMinStorageBuffers`, and the largest one, as the [RHI guide](../graphics/rhi.md#storage-buffers) describes. Its runtime hands it the window in a surface of the kind `Surface::Kind::Port`, whose `window` and `display` hold whatever native handles the device reads. The factory prefers the API `port` to every other API of the build, and the [RHI guide](../graphics/rhi.md) lists what each part of the contract asks of a device. A device can start as the checking device of `port::GpuDevices::createChecking`, which reports the API it is given, so the runtime of a port runs apps before its device draws, as the test port does.
 
 ### Why the API and the language are reserved values
 

@@ -50,6 +50,7 @@ class ShaderPackageWriter final {
 
     [[nodiscard]] static std::vector<std::uint8_t> compress(std::span<const std::uint8_t> bytes);
     static void writeLayout(Bytes& index, const ShaderPackage::Layout& layout);
+    static void writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members);
     static void writeInterface(Bytes& index, const ShaderPackage::Interface& interface);
     static void writeBindings(Bytes& index, const std::vector<ShaderPackage::Binding>& bindings);
     [[nodiscard]] static std::vector<std::size_t> renumber(const std::vector<bool>& used);

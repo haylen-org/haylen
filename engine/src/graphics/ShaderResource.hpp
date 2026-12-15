@@ -53,15 +53,17 @@ struct ShaderResource {
         std::string fragmentEntry{};
         std::string fragmentProfile{};
         std::vector<Binding> blockBindings{};
+        std::vector<Binding> storageBindings{};
         std::vector<Binding> textureBindings{};
         std::vector<Binding> samplerBindings{};
         std::vector<GlslBlock> glslBlocks{};
     };
 
-    // The code of a program in one shader language: the sources of its stages and its interface in `interfaces`.
+    // The code of a program in one shader language: the sources of its stages, its reflection in `layouts` and its interface in `interfaces`.
     struct Target {
         std::size_t vertex = 0;
         std::size_t fragment = 0;
+        std::size_t layout = 0;
         std::size_t interface = 0;
     };
 
@@ -70,6 +72,14 @@ struct ShaderResource {
         gpu::Device::Stage stage = gpu::Device::Stage::Vertex;
         int slot = 0;
         std::uint32_t size = 0;
+    };
+
+    struct StorageInfo {
+        std::string name{};
+        gpu::Device::Stage stage = gpu::Device::Stage::Vertex;
+        int slot = 0;
+        std::uint32_t size = 0;
+        std::uint32_t stride = 0;
     };
 
     struct TextureInfo {
@@ -100,10 +110,11 @@ struct ShaderResource {
         std::string name{};
     };
 
-    // The reflection of the programs that share it: their vertex inputs, uniform blocks, textures, samplers, pairs and color outputs.
+    // The reflection of the programs that share it: their vertex inputs, uniform blocks, storage buffers, textures, samplers, pairs and color outputs.
     struct LayoutInfo {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
+        std::vector<StorageInfo> storageBuffers{};
         std::vector<TextureInfo> textures{};
         std::vector<SamplerInfo> samplers{};
         std::vector<Pair> pairs{};
@@ -112,12 +123,11 @@ struct ShaderResource {
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
 
-    // One program of the package: the program of the source it is a variant of, the features of its key, its reflection in `layouts` and its code for each shader language it was compiled for.
+    // One program of the package: the program of the source it is a variant of, the features of its key and its code for each shader language it was compiled for.
     struct ProgramInfo {
         std::string program{};
         std::uint64_t key = 0;
-        std::size_t layout = 0;
-        std::array<std::optional<Target>, 10> targets{};
+        std::array<std::optional<Target>, 11> targets{};
     };
 
     [[nodiscard]] static bool isEngineBlock(std::string_view block) noexcept;
@@ -177,6 +187,9 @@ struct ShaderResource {
     [[nodiscard]] const Shader::Program& getProgram(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
     [[nodiscard]] const ProgramInfo& getInfo(std::string_view program) const;
 
+    // The reflection of a program on a device: the one of the code of its language, or for the device of the headless host, which runs no language, the one of a code whose language reads storage buffers exactly when the device does. Throws `std::invalid_argument` when the package has no such code.
+    [[nodiscard]] const LayoutInfo& getLayout(std::string_view program, const gpu::Device& device) const;
+
     // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
     const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 
@@ -195,6 +208,7 @@ struct ShaderResource {
         gpu::Device::ProgramDesc desc;
         std::vector<gpu::Device::Attribute> attributes;
         std::vector<gpu::Device::BlockBinding> blocks;
+        std::vector<gpu::Device::StorageBinding> storageBuffers;
         std::vector<gpu::Device::TextureBinding> textures;
         std::vector<gpu::Device::SamplerBinding> samplers;
         std::vector<gpu::Device::TexturePair> pairs;
@@ -213,6 +227,7 @@ struct ShaderResource {
     [[nodiscard]] static LayoutInfo readLayout(const ShaderPackage::Layout& layout);
     [[nodiscard]] static InterfaceInfo readInterface(const ShaderPackage::Interface& interface, const LayoutInfo& layout, gpu::Device::Language language);
     [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
+    [[nodiscard]] std::optional<Target> findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept;
     void readMaterialBlocks(const ShaderPackage::Layout& layout);
     void readMaterialBindings(const LayoutInfo& layout);
 
@@ -221,8 +236,8 @@ struct ShaderResource {
     static void wait(const Decode& decode);
     [[nodiscard]] static gpu::Device::StageCode describeStage(const ShaderPackage& package, std::size_t source, std::string_view entry, std::string_view profile, gpu::Device::Language language);
 
-    // Describes a program for a device, or for the language of none, which gives no code.
-    void describe(const ProgramInfo& program, gpu::Device::Language language, std::string_view label, Described& described) const;
+    // Describes a program for a device, or for the device of the headless host, which gives no code.
+    void describe(const ProgramInfo& program, const gpu::Device& device, std::string_view label, Described& described) const;
 };
 
 } // namespace haylen::graphics

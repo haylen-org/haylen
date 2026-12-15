@@ -11,15 +11,16 @@
 
 namespace haylen::gpu::webgpu {
 
-// The bind groups of the textures and samplers of draws, kept by the layout they follow and the images and samplers they hold, so a frame that binds what an earlier frame bound creates nothing. Groups that no frame used for a while go away, and so do the groups of an image or a sampler that is destroyed.
+// The bind groups of the storage buffers, textures and samplers of draws, kept by the layout they follow and the buffers, images and samplers they hold, so a frame that binds what an earlier frame bound creates nothing. Groups that no frame used for a while go away, and so do the groups of a buffer, an image or a sampler that is destroyed.
 class BindGroupCache final {
   public:
     // The frames a group stays unused before it goes away.
     static constexpr std::uint64_t kIdleFrames = 240;
 
-    // A layout with the ids of the images at their texture slots and of the samplers at their sampler slots, zero where the program binds none.
+    // A layout with the ids of the storage buffers at their slots, of the images at their texture slots and of the samplers at their sampler slots, zero where the program binds none.
     struct Key {
         WGPUBindGroupLayout layout = nullptr;
+        std::array<std::uint64_t, Device::kMaxStorageBuffers> buffers{};
         std::array<std::uint64_t, Device::kMaxTextures> images{};
         std::array<std::uint64_t, Device::kMaxSamplers> samplers{};
 
@@ -35,6 +36,7 @@ class BindGroupCache final {
     [[nodiscard]] WGPUBindGroup find(const Key& key, std::uint64_t frame) noexcept;
     void add(const Key& key, WGPUBindGroup group, std::uint64_t frame);
 
+    void forgetBuffer(std::uint64_t id) noexcept;
     void forgetImage(std::uint64_t id) noexcept;
     void forgetSampler(std::uint64_t id) noexcept;
 

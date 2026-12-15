@@ -700,7 +700,7 @@ The denoiser `Denoiser3D`, which the effects of the engine and of plugins share,
 
 ### Tiers
 
-The 3D renderer runs on the modern tier on devices whose buffers serve as storage that shaders read and write, as Metal, Direct3D, Vulkan, OpenGL 4.3, OpenGL ES 3.1 and WebGPU do, and on the portable tier on WebGL2 and OpenGL ES 3.0. `graphics3d.tier()` tells which. An effect may run another way on the portable tier or on a device that lacks a format it needs, which it reports with `support()` as `fallback` with a reason, or not run at all, as `unsupported`. The log says once for each effect when it does not run as itself, and a view leaves an effect that cannot run out without an error, so a camera names the same effects on every device.
+The 3D renderer runs on the modern tier on devices whose vertex and fragment stages read [storage buffers](../graphics/rhi.md#storage-buffers), as Metal, Direct3D, Vulkan, OpenGL 4.3, WebGPU and OpenGL ES 3.1 on a driver that gives both stages at least 4 do, and on the portable tier on WebGL2, OpenGL ES 3.0 and the other drivers of OpenGL ES 3.1. `graphics3d.tier()` tells which. An effect may run another way on the portable tier or on a device that lacks a format it needs, which it reports with `support()` as `fallback` with a reason, or not run at all, as `unsupported`. The log says once for each effect when it does not run as itself, and a view leaves an effect that cannot run out without an error, so a camera names the same effects on every device.
 
 | Effect | Modern tier | Portable tier |
 | --- | --- | --- |

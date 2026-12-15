@@ -307,6 +307,7 @@ class Device final : public gpu::Device {
     void notePromotion(const BufferRecord& record, std::uint64_t id, D3D12_RESOURCE_STATES state) noexcept;
     void promoteBound() noexcept;
     void copyIntoBuffer(BufferRecord& record, std::size_t offset, ID3D12Resource& source, UINT64 sourceOffset, std::size_t size);
+    void bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     void bindUniformBuffers(const PipelineRecord& pipeline, const Bindings& bindings);
     [[nodiscard]] DescriptorRing* applyTables(const PipelineRecord& pipeline, const Bindings& bindings);
     [[nodiscard]] bool applyTable(std::size_t table, int parameter, std::span<const D3D12_CPU_DESCRIPTOR_HANDLE> handles);

@@ -101,6 +101,21 @@ class ShaderTest : public ::testing::Test {
         return contents.layouts.front();
     }
 
+    // Gives the small shader a storage buffer of the vertex stage, which each of its two languages binds.
+    static void addStorage(Contents& contents) {
+        layout(contents).storageBuffers.push_back({.name = "haylen_records", .stage = 0, .slot = 2, .size = 16, .stride = 16});
+        contents.interfaces[0].storageBuffers.push_back({.slot = 2, .set = 0, .binding = 0});
+        contents.interfaces[1].storageBuffers.push_back({.slot = 2, .set = 0, .binding = 2});
+    }
+
+    // Writes the small shader with a storage buffer and a change and returns the rule that the package breaks, or nothing when it reads.
+    template <typename Change> [[nodiscard]] static std::optional<Problem> storageError(Change change) {
+        Contents contents = test::ShaderPackages::small();
+        addStorage(contents);
+        change(contents);
+        return readError(test::ShaderPackages::write(contents));
+    }
+
     // What OpenGL ES 3.0 and WebGL2 guarantee every device: uniform blocks per stage and their size in bytes, texture units per stage and in all, and vertex attributes.
     static constexpr std::size_t kGuaranteedBlocks = 12;
     static constexpr std::uint32_t kGuaranteedBlockSize = 16384;
@@ -234,7 +249,7 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     // Every chunk lies inside the file and decodes to the size it declares, and every program names a reflection of the file.
     EXPECT_EQ(readError(std::span(valid).first(valid.size() - 1)), Problem::Code);
     Contents unnamed = test::ShaderPackages::small();
-    sprite(unnamed).layout = 1;
+    sprite(unnamed).codes[0].layout = 1;
     EXPECT_THROW(static_cast<void>(test::ShaderPackages::write(unnamed)), std::invalid_argument);
 
     const graphics::Shader empty;
@@ -261,7 +276,7 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).textures[0].sampleType = 5; }), Problem::SampleType);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).samplers[0].type = 3; }), Problem::SamplerType);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].type = "mat3"; }), Problem::UniformType);
-    EXPECT_EQ(changeError([](Contents& contents) { contents.targets[1] = 9; }), Problem::UnknownLanguage);
+    EXPECT_EQ(changeError([](Contents& contents) { contents.targets[1] = 10; }), Problem::UnknownLanguage);
     EXPECT_EQ(changeError([](Contents& contents) { sprite(contents).key = 1; }), Problem::Structure);
     EXPECT_EQ(changeError([](Contents& contents) { contents.programs.push_back(contents.programs.front()); }), Problem::Structure);
 
@@ -271,6 +286,22 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[1].blockNames.emplace_back(2, "extra"); }), Problem::OpenGlBlock);
     EXPECT_EQ(changeError([](Contents& contents) { contents.interfaces[0].textures.clear(); }), Problem::MissingBinding);
 
+    // A storage buffer holds whole words at a slot of the contract that no other takes, and every language of the package binds it.
+    EXPECT_FALSE(storageError([](Contents&) {}).has_value());
+    EXPECT_EQ(storageError([](Contents& contents) { layout(contents).storageBuffers[0].slot = 8; }), Problem::SlotRange);
+    EXPECT_EQ(storageError([](Contents& contents) { layout(contents).storageBuffers[0].stride = 6; }), Problem::BlockSize);
+    EXPECT_EQ(storageError([](Contents& contents) { layout(contents).storageBuffers[0] = {.name = "haylen_records", .stage = 0, .slot = 2}; }), Problem::BlockSize);
+    EXPECT_EQ(storageError([](Contents& contents) { layout(contents).storageBuffers.push_back(layout(contents).storageBuffers[0]); }), Problem::SharedSlot);
+    EXPECT_EQ(storageError([](Contents& contents) { contents.interfaces[0].storageBuffers.clear(); }), Problem::MissingBinding);
+    // clang-format off
+    const auto withoutStorage = [](Contents& contents) {
+        contents.targets[1] = test::ShaderPackages::kGlsl300es;
+        contents.sources[1].target = test::ShaderPackages::kGlsl300es;
+        sprite(contents).codes[1].target = test::ShaderPackages::kGlsl300es;
+    };
+    // clang-format on
+    EXPECT_EQ(storageError(withoutStorage), Problem::MissingBinding);
+
     // Materials write every uniform inside its block.
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].offset = 4; }), Problem::UniformLayout);
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].members[0].count = 2; }), Problem::UniformLayout);
@@ -279,7 +310,7 @@ TEST_F(ShaderTest, RejectsProgramsAndReflectionThatBreakTheGpuLimits) {
     EXPECT_EQ(changeError([](Contents& contents) { layout(contents).blocks[0].size = 4294967280; }), std::nullopt);
 }
 
-// Every program of the engine, of 2D and of 3D, fits what OpenGL ES 3.0 and WebGL2 guarantee every device, so each links on the smallest device of those APIs. The shader language keeps every uniform in a block, so the blocks and the textures of the reflection hold what a program reads.
+// Every program of the engine, of 2D and of 3D, fits what OpenGL ES 3.0 and WebGL2 guarantee every device in the code of the targets without storage buffers, so each links on the smallest device of those APIs. The shader language keeps every uniform in a block, so the blocks and the textures of the reflection hold what a program reads.
 TEST_F(ShaderTest, EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee) {
     std::vector<std::vector<std::uint8_t>> packages;
     for (const std::span<const std::uint8_t> embedded : {core::EmbeddedFiles::getSpriteShader(), core::EmbeddedFiles::getTextShader(), core::EmbeddedFiles::getMeshShader(), core::EmbeddedFiles::getBlendShader(), core::EmbeddedFiles::getCompositeShader(), core::EmbeddedFiles::getFilterShader(), core::EmbeddedFiles::getLightShader(), core::EmbeddedFiles::getMetaballShader(), core::EmbeddedFiles::getRecolorShader(), core::EmbeddedFiles::getEffectShader(), core::EmbeddedFiles::getShapeShader(), core::EmbeddedFiles::getBoxShader(), core::EmbeddedFiles::getBackdropShader(), core::EmbeddedFiles::getGlassShader()}) {
@@ -298,8 +329,15 @@ TEST_F(ShaderTest, EveryProgramOfTheEngineFitsWhatOpenGlEsAndWebGl2Guarantee) {
     for (std::vector<std::uint8_t>& bytes : packages) {
         const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(std::move(bytes));
         for (const graphics::ShaderPackage::Program& program : package->getPrograms()) {
-            const std::string passed = findPassedGuarantee(package->getLayouts().at(program.layout));
-            EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than OpenGL ES 3.0 and WebGL2 guarantee: " << passed << ".";
+            for (const graphics::ShaderPackage::Code& code : program.codes) {
+                const graphics::ShaderPackage::Layout& layout = package->getLayouts().at(code.layout);
+                if (!layout.storageBuffers.empty()) {
+                    continue;
+                }
+
+                const std::string passed = findPassedGuarantee(layout);
+                EXPECT_TRUE(passed.empty()) << "The program \"" << package->getName() << "/" << program.name << "\" needs more than OpenGL ES 3.0 and WebGL2 guarantee: " << passed << ".";
+            }
             ++programs;
         }
     }
@@ -336,10 +374,10 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     EXPECT_EQ(package->getDecodedChunkCount(), 0U);
     EXPECT_EQ(resource->layouts.size(), 1U);
     EXPECT_EQ(resource->interfaces.size(), 2U);
-    EXPECT_EQ(resource->getInfo("sprite_39").layout, resource->getInfo("sprite").layout);
+    gpu::NullDevice device(gpu::Device::Language::MetalMacos);
+    EXPECT_EQ(&resource->getLayout("sprite_39", device), &resource->getLayout("sprite", device));
 
     test::EngineFixture fixture;
-    gpu::NullDevice device(gpu::Device::Language::MetalMacos);
     (void)resource->getProgram(device, fixture.engine().getGraphics().getPreparations(), "sprite_39");
     EXPECT_EQ(package->getDecodedChunkCount(), 1U);
 }

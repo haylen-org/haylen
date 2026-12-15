@@ -85,7 +85,7 @@ Device::~Device() {
     }
 }
 
-// WebGPU renders and samples every uncompressed color format of the RHI, while 32-bit floats filter and blend only with their features, `Rg11B10Float` renders only with its own, and the depth format with a 32-bit float and stencil exists only with its own. Each family of compressed formats samples with its feature, and WebGPU has no HDR profile of ASTC. Shaders write the storage formats of its core as storage images. Its attachments take one or four samples, except the 32-bit floats, which WebGPU resolves into no image, so they take one. A cube takes faces as large as a flat image, and the core of WebGPU has cube arrays and views of ranges of mip levels and layers. The formats that render and filter generate their mip levels through the draws of `MipmapGenerator`. The core of WebGPU binds storage buffers and draws with indirect arguments, and a uniform block holds what one binding of the adapter reads, at most what the uniform ring takes for a block. WebGPU resolves no depth, and a transient image is an attachment of its own memory.
+// WebGPU renders and samples every uncompressed color format of the RHI, while 32-bit floats filter and blend only with their features, `Rg11B10Float` renders only with its own, and the depth format with a 32-bit float and stencil exists only with its own. Each family of compressed formats samples with its feature, and WebGPU has no HDR profile of ASTC. Shaders write the storage formats of its core as storage images. Its attachments take one or four samples, except the 32-bit floats, which WebGPU resolves into no image, so they take one. A cube takes faces as large as a flat image, and the core of WebGPU has cube arrays and views of ranges of mip levels and layers. The formats that render and filter generate their mip levels through the draws of `MipmapGenerator`. The core of WebGPU, which the device asks for, reads at least 8 storage buffers in each stage and draws with indirect arguments, and a uniform block holds what one binding of the adapter reads, at most what the uniform ring takes for a block. WebGPU resolves no depth, and a transient image is an attachment of its own memory.
 gpu::Device::Capabilities Device::describeCapabilities(const Connection& connection) {
     const WGPULimits& limits = connection.getLimits();
     Capabilities result;
@@ -102,7 +102,9 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.memorylessAttachments = false;
     result.gpuTiming = connection.hasFeature(WGPUFeatureName_TimestampQuery);
     result.maxAnisotropy = 16;
-    result.storageBuffers = true;
+    result.maxVertexStorageBuffers = static_cast<int>(std::min(limits.maxStorageBuffersPerShaderStage, static_cast<std::uint32_t>(kMaxStorageBuffers)));
+    result.maxFragmentStorageBuffers = result.maxVertexStorageBuffers;
+    result.maxStorageBufferSize = static_cast<std::size_t>(limits.maxStorageBufferBindingSize);
     result.indirectBuffers = true;
     result.maxUniformBlockSize = static_cast<std::size_t>(std::min<std::uint64_t>(limits.maxUniformBufferBindingSize, UploadRing::kMaxBlockSize));
 
@@ -381,8 +383,12 @@ Device::BlockLayout& Device::getBlockLayout(std::span<const BlockBinding> blocks
     return *blockLayouts.emplace(std::move(key), std::move(layout)).first->second;
 }
 
-WGPUBindGroupLayout Device::getImageLayout(std::span<const TextureBinding> textures, std::span<const SamplerBinding> textureSamplers) {
+WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> storageBuffers, std::span<const TextureBinding> textures, std::span<const SamplerBinding> textureSamplers) {
     std::vector<std::uint64_t> key;
+    for (const StorageBinding& storage : storageBuffers) {
+        key.push_back((std::uint64_t{1} << 62U) | (static_cast<std::uint64_t>(storage.binding) << 40U) | (static_cast<std::uint64_t>(storage.stage) << 32U) | storage.size);
+    }
+
     for (const TextureBinding& texture : textures) {
         key.push_back((static_cast<std::uint64_t>(texture.binding) << 32U) | (static_cast<std::uint64_t>(texture.stage) << 24U) | (static_cast<std::uint64_t>(texture.type) << 16U) | (static_cast<std::uint64_t>(texture.sampleType) << 8U) | (texture.multisampled ? 1U : 0U));
     }
@@ -397,6 +403,15 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const TextureBinding> textu
     }
 
     std::vector<WGPUBindGroupLayoutEntry> entries;
+    for (const StorageBinding& storage : storageBuffers) {
+        WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+        entry.binding = static_cast<std::uint32_t>(storage.binding);
+        entry.visibility = Conversion::toStage(storage.stage);
+        entry.buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+        entry.buffer.minBindingSize = storage.size;
+        entries.push_back(entry);
+    }
+
     for (const TextureBinding& texture : textures) {
         WGPUBindGroupLayoutEntry entry = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
         entry.binding = static_cast<std::uint32_t>(texture.binding);
@@ -452,7 +467,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
         throw ContractError(ContractError::Rule::Program);
     }
 
-    ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}};
+    ProgramRecord record{.vertexEntry = std::string(desc.vertex.entry), .fragmentEntry = std::string(desc.fragment.entry), .storageBuffers = {desc.storageBuffers.begin(), desc.storageBuffers.end()}, .textures = {desc.textures.begin(), desc.textures.end()}, .samplers = {desc.samplers.begin(), desc.samplers.end()}};
     record.vertex = acquireModule(desc.vertex.source, desc.label, record.vertexSource);
     record.fragment = acquireModule(desc.fragment.source, desc.label, record.fragmentSource);
     ++modules.find(*record.vertexSource)->second.programs;
@@ -462,7 +477,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
     wgpuShaderModuleAddRef(record.fragment);
 
     record.blocks = &getBlockLayout(desc.blocks);
-    record.images = getImageLayout(desc.textures, desc.samplers);
+    record.images = getImageLayout(desc.storageBuffers, desc.textures, desc.samplers);
     record.layout = getPipelineLayout(record.blocks->layout, record.images);
 
     std::vector<BlockBinding> sorted(desc.blocks.begin(), desc.blocks.end());
@@ -652,9 +667,11 @@ void Device::releaseImage(ImageRecord& image) noexcept {
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<BufferRecord> record = buffers.remove(buffer.id)) {
         releaseBlockGroups([id = buffer.id](const BlockGroupKey& key) { return std::ranges::find(key.buffers, id) != key.buffers.end(); });
+        imageGroups.forgetBuffer(buffer.id);
         retire(Retired::Kind::Buffer, record->buffer);
         bound = {};
         blocksDirty = true;
+        imagesDirty = true;
     }
 }
 
@@ -1008,7 +1025,17 @@ void Device::applyBindings(const Bindings& value) {
         BufferRules::checkIndex(buffers.get(value.indexBuffer.id).description);
     }
 
-    const std::uint32_t fed = bindUniformBuffers(programs.get(pipeline.program), value);
+    const ProgramRecord& program = programs.get(pipeline.program);
+    for (const StorageBinding& storage : program.storageBuffers) {
+        const BufferRecord* record = buffers.find(value.storageBuffers[static_cast<std::size_t>(storage.slot)].id);
+        if (record == nullptr) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        BufferRules::checkStorage(record->description, storage.size);
+    }
+
+    const std::uint32_t fed = bindUniformBuffers(program, value);
     for (std::size_t index = 0; index < kMaxVertexBuffers; ++index) {
         if (!value.vertexBuffers[index].isValid()) {
             continue;
@@ -1027,7 +1054,7 @@ void Device::applyBindings(const Bindings& value) {
     }
 
     blocksDirty = blocksDirty || fed != bufferBlocks || value.uniformBuffers != bindings.uniformBuffers;
-    imagesDirty = imagesDirty || value.textures != bindings.textures || value.samplers != bindings.samplers;
+    imagesDirty = imagesDirty || value.storageBuffers != bindings.storageBuffers || value.textures != bindings.textures || value.samplers != bindings.samplers;
     bufferBlocks = fed;
     bindings = value;
 }
@@ -1150,8 +1177,23 @@ template <typename Matches> void Device::releaseBlockGroups(Matches&& matches) n
     }
 }
 
+// A storage buffer is never a stream, so the group reads its one buffer whole.
 WGPUBindGroup Device::makeImageGroup(const ProgramRecord& program, const BindGroupCache::Key& key) {
     std::vector<WGPUBindGroupEntry> entries;
+    for (const StorageBinding& storage : program.storageBuffers) {
+        const BufferRecord* record = buffers.find(key.buffers[static_cast<std::size_t>(storage.slot)]);
+        if (record == nullptr) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        WGPUBindGroupEntry entry = WGPU_BIND_GROUP_ENTRY_INIT;
+        entry.binding = static_cast<std::uint32_t>(storage.binding);
+        entry.buffer = record->buffer;
+        entry.offset = 0;
+        entry.size = WGPU_WHOLE_SIZE;
+        entries.push_back(entry);
+    }
+
     for (const TextureBinding& texture : program.textures) {
         const ImageRecord* image = images.find(key.images[static_cast<std::size_t>(texture.slot)]);
         if (image == nullptr) {
@@ -1230,6 +1272,10 @@ void Device::bindImages(const ProgramRecord& program) {
     imagesDirty = false;
 
     BindGroupCache::Key key{.layout = program.images};
+    for (const StorageBinding& storage : program.storageBuffers) {
+        key.buffers[static_cast<std::size_t>(storage.slot)] = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id;
+    }
+
     for (const TextureBinding& texture : program.textures) {
         key.images[static_cast<std::size_t>(texture.slot)] = bindings.textures[static_cast<std::size_t>(texture.slot)].id;
     }

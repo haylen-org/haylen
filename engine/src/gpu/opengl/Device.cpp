@@ -87,10 +87,6 @@ Device::~Device() {
     gl.deleteVertexArrays(1, &uploadVertexArray);
 }
 
-Device::Language Device::toLanguage(Api flavour) noexcept {
-    return flavour == Api::OpenGl ? Language::Glsl430 : Language::Glsl300es;
-}
-
 std::uintptr_t Device::toAddress(const void* pointer) noexcept {
     return reinterpret_cast<std::uintptr_t>(pointer);
 }
@@ -225,10 +221,38 @@ void Device::readCapabilities() {
     capabilities.borderColors = features.borderClamp;
 
     // OpenGL 4.3 and OpenGL ES 3.1 bring the storage buffers and the indirect draws that OpenGL ES 3.0 and WebGL2 lack, and the context names the largest uniform block that it reads.
-    capabilities.storageBuffers = hasComputeVersion();
+    readStorageBuffers();
     capabilities.indirectBuffers = hasComputeVersion();
     gl.getIntegerv(Gl::kMaxUniformBlockSize, &value);
     capabilities.maxUniformBlockSize = static_cast<std::size_t>(value);
+}
+
+// OpenGL 4.3 and OpenGL ES 3.1 guarantee no storage buffer in the vertex stage, and OpenGL ES 3.1 none in the fragment stage either, so the context names how many each stage reads. An OpenGL ES context that reads fewer than `kMinStorageBuffers` in a stage runs the programs without storage buffers, the language of OpenGL ES 3.0, while the device stops on an OpenGL context that reads fewer, since its programs read them.
+void Device::readStorageBuffers() {
+    language = gl.isDesktop() ? Language::Glsl430 : Language::Glsl300es;
+    if (!hasComputeVersion()) {
+        return;
+    }
+
+    Gl::Int vertex = 0;
+    Gl::Int fragment = 0;
+    Gl::Int size = 0;
+    gl.getIntegerv(Gl::kMaxVertexShaderStorageBlocks, &vertex);
+    gl.getIntegerv(Gl::kMaxFragmentShaderStorageBlocks, &fragment);
+    gl.getIntegerv(Gl::kMaxShaderStorageBlockSize, &size);
+    if (std::min(vertex, fragment) < kMinStorageBuffers) {
+        if (gl.isDesktop()) {
+            throw std::runtime_error(std::format("The OpenGL context reads {} storage buffers in the vertex stage and {} in the fragment stage, and the OpenGL device needs {} in each.", vertex, fragment, kMinStorageBuffers));
+        }
+        return;
+    }
+
+    const int most = static_cast<int>(kMaxStorageBuffers);
+    capabilities.maxVertexStorageBuffers = std::min(vertex, most);
+    capabilities.maxFragmentStorageBuffers = std::min(fragment, most);
+    capabilities.maxStorageBufferSize = static_cast<std::size_t>(size);
+    language = gl.isDesktop() ? Language::Glsl430 : Language::Glsl310es;
+    state.setStorageBuffers(true);
 }
 
 // Whether the context runs OpenGL 4.3 or OpenGL ES 3.1 or later, the versions that bring compute shaders with storage buffers, image units and indirect draws.
@@ -337,7 +361,7 @@ bool Device::isStorage(PixelFormat format) const noexcept {
 }
 
 Device::Language Device::getLanguage() const noexcept {
-    return toLanguage(api);
+    return language;
 }
 
 Device::Api Device::getApi() const noexcept {
@@ -606,6 +630,11 @@ Device::Sampler Device::makeSampler(const SamplerDesc& desc) {
 Device::Program Device::makeProgram(const ProgramDesc& desc) {
     ProgramSlots::check(desc, capabilities);
     if (std::ranges::any_of(desc.blocks, [this](const BlockBinding& block) { return block.size > capabilities.maxUniformBlockSize; })) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
+    // The code of a storage buffer names the binding point of its slot, of which the context has one for each slot.
+    if (std::ranges::any_of(desc.storageBuffers, [](const StorageBinding& storage) { return storage.binding >= static_cast<int>(kMaxStorageBuffers); })) {
         throw ContractError(ContractError::Rule::Program);
     }
 
@@ -1245,6 +1274,7 @@ void Device::applyBindings(const Bindings& bindings) {
     }
 
     bindUniformBuffers(bindings);
+    bindStorageBuffers(bindings);
     applied->vertexArray->bind(vertexBuffers, bindings.vertexOffsets, indexBuffer);
 
     const std::span<const ShaderProgram::Unit> units = applied->shader->getUnits();
@@ -1297,6 +1327,20 @@ void Device::bindUniformBuffers(const Bindings& bindings) {
     }
 
     bufferBlocks = fed;
+}
+
+// Each storage buffer of the program reads the whole buffer at its slot through the binding point that its code names.
+void Device::bindStorageBuffers(const Bindings& bindings) {
+    for (const StorageBinding& storage : applied->shader->getStorageBuffers()) {
+        const Buffer buffer = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
+        if (!buffer.isValid()) {
+            throw ContractError(ContractError::Rule::Bindings);
+        }
+
+        const BufferRecord& record = buffers.get(buffer.id);
+        BufferRules::checkStorage(record.description, storage.size);
+        state.bindStorageBuffer(static_cast<std::size_t>(storage.binding), record.name);
+    }
 }
 
 void Device::applyUniforms(int slot, std::span<const std::byte> data) {
