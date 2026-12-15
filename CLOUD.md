@@ -19,7 +19,8 @@ Last updated: 2026-12-15, after the Device Farm round of KB-425
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round5 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge with a disk of 300 GB | On demand, since AWS took back three spot machines of the round today | us-east-1 | 2026-12-15 17:00 | After 9 hours, by its shutdown timer | The lines storage-buffers, kb425-final, android-car and apple-round-fixes | About US$0.85 (estimate) | Just started |
+| 🟢 | round5 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge with a disk of 300 GB | On demand, since AWS took back three spot machines of the round today | us-east-1 | 2026-12-15 17:00 | 2026-12-16 08:20, by its shutdown timer, extended at 22:22 for the 3D lines | The 3D renderer and 3D gameplay lines, after the lines storage-buffers, kb425-final, android-car, apple-round-fixes and web-check-bounds | About US$0.85 (estimate) | About US$4.50 (estimate) |
+| 🟢 | round6 | 🐧 Linux, 🌐 Web | c8i.4xlarge with a disk of 300 GB | On demand, since round5 runs at a load of 28 on its 16 vCPUs | us-east-1 | 2026-12-15 22:20 | 2026-12-16 08:20, by its shutdown timer | The GUI blocks line | About US$0.85 (estimate) | Just started |
 
 ### 🟣 Scaleway
 
