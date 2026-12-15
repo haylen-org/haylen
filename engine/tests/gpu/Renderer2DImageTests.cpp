@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -25,6 +26,7 @@
 #include "gpu/support/OffscreenSurface.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Camera.hpp"
+#include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/Glass.hpp"
 #include "haylen/2d/graphics/Material.hpp"
 #include "haylen/2d/graphics/PostProcess.hpp"
@@ -156,6 +158,10 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Device::Api> {
     // The center of the cell of a sprite in a grid of four columns and two rows that fills the target.
     [[nodiscard]] static math::Vec2 cellCenter(std::size_t index) {
         return {static_cast<float>(index % 4) * 32.0F + 16.0F, static_cast<float>(index / 4) * 64.0F + 32.0F};
+    }
+
+    [[nodiscard]] static graphics2d::Filter2D makeFilter(std::initializer_list<graphics2d::Filter2D::Function> functions) {
+        return graphics2d::Filter2D::fold(std::span<const graphics2d::Filter2D::Function>(functions.begin(), functions.size()));
     }
 
     // A camera that shows the target with the world origin at its top-left corner.
@@ -961,6 +967,124 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithOuterAndInnerShadows) {
         }
         cut.shadows = {{.offset = {0.0F, 4.0F}, .blur = 10.0F, .spread = -1.0F, .color = math::Color::fromHex(0x00000070U)}};
         renderer.drawBox({72.0F, 70.0F, 40.0F, 40.0F}, cut);
+    });
+    // clang-format on
+}
+
+// Eight groups of the same bands of color, each graded by one color function of a filter as it composites: grayscale, sepia, saturate, hue rotate, invert, brightness, contrast and a color matrix that swaps red and blue.
+TEST_P(GpuRenderer2DTest, GradesGroupsByEveryColorFunction) {
+    graphics2d::Filter2D::Function swap{.kind = graphics2d::Filter2D::Kind::ColorMatrix};
+    swap.matrix.values = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F};
+    const std::array<graphics2d::Filter2D::Function, 8> functions{{
+        {.kind = graphics2d::Filter2D::Kind::Grayscale, .amount = 1.0F},
+        {.kind = graphics2d::Filter2D::Kind::Sepia, .amount = 1.0F},
+        {.kind = graphics2d::Filter2D::Kind::Saturate, .amount = 0.3F},
+        {.kind = graphics2d::Filter2D::Kind::HueRotate, .amount = std::numbers::pi_v<float> / 2.0F},
+        {.kind = graphics2d::Filter2D::Kind::Invert, .amount = 1.0F},
+        {.kind = graphics2d::Filter2D::Kind::Brightness, .amount = 0.5F},
+        {.kind = graphics2d::Filter2D::Kind::Contrast, .amount = 2.0F},
+        swap,
+    }};
+    // clang-format off
+    expectScene("group-filters", [&functions](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
+        const std::array<std::uint32_t, 4> bands{0xE63946FFU, 0x2A9D8FFFU, 0x457B9DFFU, 0xF4E3B2FFU};
+        for (std::size_t index = 0; index < functions.size(); ++index) {
+            const math::Vec2 corner{static_cast<float>(index % 4) * 32.0F, static_cast<float>(index / 4) * 64.0F};
+            renderer.beginGroup({.filter = makeFilter({functions[index]})});
+            for (std::size_t band = 0; band < bands.size(); ++band) {
+                renderer.drawRect({corner.x + 2.0F, corner.y + 2.0F + static_cast<float>(band) * 15.0F, 28.0F, 15.0F}, math::Color::fromHex(bands[band]));
+            }
+            renderer.endGroup();
+        }
+    });
+    // clang-format on
+}
+
+// A group blurred over a radius beside a sharp copy, and a group whose drop shadow falls blurred and moved under it, so the blur spreads past the edges of its draws and the shadow keeps their shape.
+TEST_P(GpuRenderer2DTest, BlursGroupsAndCastsTheirDropShadows) {
+    // clang-format off
+    expectScene("group-blur", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xF1FAEEFFU)});
+        renderer.drawCircle({32.0F, 32.0F}, 18.0F, math::Color::fromHex(0x1D3557FFU));
+        renderer.beginGroup({.filter = makeFilter({{.kind = graphics2d::Filter2D::Kind::Blur, .amount = 6.0F}})});
+        renderer.drawCircle({96.0F, 32.0F}, 18.0F, math::Color::fromHex(0x1D3557FFU));
+        renderer.drawRect({88.0F, 24.0F, 16.0F, 16.0F}, math::Color::fromHex(0xE63946FFU));
+        renderer.endGroup();
+
+        graphics2d::Filter2D::Function sharp{.kind = graphics2d::Filter2D::Kind::DropShadow};
+        sharp.shadow = {.offset = {5.0F, 5.0F}, .blur = 0.0F, .color = math::Color::fromHex(0x000000A0U)};
+        renderer.beginGroup({.filter = makeFilter({sharp})});
+        renderer.drawRect({14.0F, 78.0F, 30.0F, 30.0F}, math::Color::fromHex(0xFFB703FFU));
+        renderer.endGroup();
+
+        graphics2d::Filter2D::Function soft{.kind = graphics2d::Filter2D::Kind::DropShadow};
+        soft.shadow = {.offset = {0.0F, 6.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x000000C0U)};
+        renderer.beginGroup({.filter = makeFilter({soft})});
+        renderer.drawCircle({96.0F, 90.0F}, 18.0F, math::Color::fromHex(0x457B9DFFU));
+        renderer.endGroup();
+    });
+    // clang-format on
+}
+
+// A group cut by a gradient that fades it from left to right, and a group cut by the alpha of a picture of a disk, shown inside and outside, over stripes that show through where the masks leave nothing.
+TEST_P(GpuRenderer2DTest, MasksGroupsByGradientsAndPictures) {
+    constexpr int kDisk = 32;
+    constexpr float kRadius = static_cast<float>(kDisk) / 2.0F;
+    graphics::Image disk(kDisk, kDisk);
+    for (int y = 0; y < kDisk; ++y) {
+        for (int x = 0; x < kDisk; ++x) {
+            const float distance = std::hypot(static_cast<float>(x) + 0.5F - kRadius, static_cast<float>(y) + 0.5F - kRadius);
+            const float alpha = std::clamp(kRadius - 2.0F - distance, 0.0F, 1.0F);
+            disk.setPixel(x, y, math::Color(1.0F, 1.0F, 1.0F, alpha));
+        }
+    }
+    const graphics::Texture picture = fixture->engine().getGraphics().createTexture(disk, {.filter = graphics::Texture::Filter::Linear});
+    const graphics::Gradient fade({{.offset = 0.0F, .color = math::Color::white()}, {.offset = 1.0F, .color = math::Color::transparent()}});
+    // clang-format off
+    expectScene("group-masks", [&picture, &fade](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
+        for (int stripe = 0; stripe < 8; ++stripe) {
+            renderer.drawRect({static_cast<float>(stripe) * 16.0F, 0.0F, 8.0F, static_cast<float>(kSize)}, math::Color::fromHex(0x3A506BFFU));
+        }
+
+        renderer.beginGroup({.mask = graphics2d::Renderer2D::GroupMask{.area = {8.0F, 8.0F, 112.0F, 48.0F}, .gradient = fade}});
+        renderer.drawRect({8.0F, 8.0F, 112.0F, 48.0F}, math::Color::fromHex(0xFFB703FFU));
+        renderer.drawCircle({64.0F, 32.0F}, 16.0F, math::Color::fromHex(0xE63946FFU));
+        renderer.endGroup();
+
+        renderer.beginGroup({.mask = graphics2d::Renderer2D::GroupMask{.area = {8.0F, 68.0F, 52.0F, 52.0F}, .image = picture}});
+        renderer.drawRect({8.0F, 68.0F, 52.0F, 52.0F}, math::Color::fromHex(0x2A9D8FFFU));
+        renderer.endGroup();
+
+        renderer.beginGroup({.mask = graphics2d::Renderer2D::GroupMask{.area = {68.0F, 68.0F, 52.0F, 52.0F}, .image = picture, .mode = graphics2d::Renderer2D::MaskMode::Outside}});
+        renderer.drawRect({68.0F, 68.0F, 52.0F, 52.0F}, math::Color::fromHex(0xE9C46AFFU));
+        renderer.endGroup();
+    });
+    // clang-format on
+}
+
+// Clips with rounded corners, nested inside each other and around a group, cut stripes and a circle along curves whose edges fade over one pixel.
+TEST_P(GpuRenderer2DTest, ClipsByRoundedShapes) {
+    // clang-format off
+    expectScene("rounded-clips", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xF1FAEEFFU)});
+        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0x2A9D8FFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.pushClip({8.0F, 8.0F, 112.0F, 52.0F}, 20.0F);
+        for (std::size_t index = 0; index < 8; ++index) {
+            renderer.drawRect({static_cast<float>(index) * 16.0F, 0.0F, 16.0F, static_cast<float>(kSize)}, math::Color::fromHex(stripes[index % stripes.size()]));
+        }
+        renderer.pushClip({40.0F, 20.0F, 48.0F, 28.0F}, 10.0F);
+        renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0x1D3557FFU));
+        renderer.popClip();
+        renderer.popClip();
+
+        renderer.pushClip({16.0F, 72.0F, 96.0F, 48.0F}, 24.0F);
+        renderer.beginGroup({.opacity = 0.8F});
+        renderer.drawRect({0.0F, 64.0F, static_cast<float>(kSize), 64.0F}, math::Color::fromHex(0x457B9DFFU));
+        renderer.drawCircle({64.0F, 96.0F}, 30.0F, math::Color::fromHex(0xE9C46AFFU));
+        renderer.endGroup();
+        renderer.popClip();
     });
     // clang-format on
 }
