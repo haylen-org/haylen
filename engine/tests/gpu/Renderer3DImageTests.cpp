@@ -303,7 +303,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         // clang-format off
         fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
             if (orbit) {
-                orbit->update(camera, {}, kFrameTimes[orbitFrames++ % kFrameTimes.size()]);
+                orbit->update(camera, {}, getFrameTime(orbitFrames++));
             }
 
             engine.getFrameComposer().beginCapture(target);
@@ -542,8 +542,11 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return count;
     }
 
-    // The times of frames that a display shows, which vary a little from frame to frame as they do on every device, and that the orbit control of a test moves the camera by.
-    static constexpr std::array<float, 5> kFrameTimes = {1.0F / 60.0F, 1.0F / 57.0F, 1.0F / 63.0F, 1.0F / 59.0F, 1.0F / 61.0F};
+    // The time of a frame that a display shows, which the orbit control of a test moves the camera by and which varies a little from frame to frame as it does on every device, through steps of the golden ratio that never repeat.
+    [[nodiscard]] static float getFrameTime(int frame) {
+        const double spread = std::fmod(static_cast<double>(frame) * 0.6180339887498949, 1.0);
+        return static_cast<float>((0.9 + 0.2 * spread) / 60.0);
+    }
 
     // The frames after which a still view keeps its image: its effects gather every pattern of their noise, and then its antialiasing gathers the frames of its jitter, as the tiles of a capture wait for at most.
     static constexpr int kKeepFrames = graphics3d::Renderer3D::kMaxTileFrames + 2;
@@ -605,7 +608,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
 
     // The orbit control that moves the camera in every frame that draws the scene, as an app moves its camera, when a test makes one, and the frames it moved the camera in.
     std::optional<graphics3d::OrbitControl3D> orbit;
-    std::size_t orbitFrames = 0;
+    int orbitFrames = 0;
 };
 
 // The near triangle hides the far one whatever order they were added in, with the depth that each graphics API clears and compares.

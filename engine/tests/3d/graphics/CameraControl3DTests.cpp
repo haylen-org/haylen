@@ -1,9 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstddef>
 #include <format>
 #include <optional>
 #include <stdexcept>
@@ -35,23 +33,26 @@ class CameraControl3DTest : public ::testing::Test {
         return camera;
     }
 
-    // The times of frames that a display shows, which vary a little from frame to frame as they do on every device.
-    static constexpr std::array<float, 5> kFrameTimes = {1.0F / 60.0F, 1.0F / 57.0F, 1.0F / 63.0F, 1.0F / 59.0F, 1.0F / 61.0F};
+    // The time of a frame that a display shows, which varies a little from frame to frame as it does on every device, through steps of the golden ratio that never repeat.
+    [[nodiscard]] static float getFrameTime(int frame) {
+        const double spread = std::fmod(static_cast<double>(frame) * 0.6180339887498949, 1.0);
+        return static_cast<float>((0.9 + 0.2 * spread) / 60.0);
+    }
 
     // Moves the camera through the control with the input for a second, then updates it without input until it rests, and expects every later frame to keep the camera bit for bit, as the effects that gather the frames of a still view need.
     static void expectHoldsStill(CameraControl3D& control, Camera3D& camera, const CameraControl3D::Input& input, const std::string& what) {
         for (int frame = 0; frame < 60; ++frame) {
-            control.update(camera, input, kFrameTimes[static_cast<std::size_t>(frame) % kFrameTimes.size()]);
+            control.update(camera, input, getFrameTime(frame));
         }
 
         for (int frame = 0; frame < 2000; ++frame) {
-            control.update(camera, {}, kFrameTimes[static_cast<std::size_t>(frame) % kFrameTimes.size()]);
+            control.update(camera, {}, getFrameTime(frame));
         }
 
         const Camera3D rested = camera;
         int moved = 0;
         for (int frame = 0; frame < 120; ++frame) {
-            control.update(camera, {}, kFrameTimes[static_cast<std::size_t>(frame) % kFrameTimes.size()]);
+            control.update(camera, {}, getFrameTime(frame));
             moved += camera == rested ? 0 : 1;
         }
 
