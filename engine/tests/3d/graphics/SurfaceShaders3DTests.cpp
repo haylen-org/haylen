@@ -4,7 +4,10 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -22,6 +25,7 @@
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
@@ -32,6 +36,8 @@
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::graphics3d {
 
@@ -97,6 +103,67 @@ class SurfaceShaders3DTest : public ::testing::Test {
         }));
         // clang-format on
     }
+
+    // A surface shader of an app as a person writes it and then edits it while the app runs, where the edit puts a new uniform before the color, so its block lays the color out at another place.
+    // clang-format off
+    static constexpr const char* kGlowSource = R"(@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+layout(binding=6) uniform glow3d_material {
+    vec4 glow_color;
+};
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = glow_color.rgb;
+}
+@end
+
+@variants surface3d [uv] [color]
+)";
+    static constexpr const char* kEditedGlowSource = R"(@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+layout(binding=6) uniform glow3d_material {
+    vec4 glow_strength;
+    vec4 glow_color;
+};
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = glow_color.rgb;
+    s.emission = glow_color.rgb * glow_strength.x;
+}
+@end
+
+@variants surface3d [uv] [color]
+)";
+    // clang-format on
+
+    // The floats of the material block that the last draw of the last frame fed its program.
+    [[nodiscard]] std::vector<float> getLastMaterialBlock() {
+        std::vector<float> values;
+        for (const gpu::NullDevice::DrawRecord& draw : getGpu().getLastDraws()) {
+            for (const auto& [slot, bytes] : draw.uniforms) {
+                if (slot == kMaterialBlock) {
+                    values.resize(bytes.size() / sizeof(float));
+                    std::memcpy(values.data(), bytes.data(), values.size() * sizeof(float));
+                }
+            }
+        }
+
+        return values;
+    }
+
+    static constexpr int kMaterialBlock = 6;
 
     test::EngineFixture fixture;
     Camera3D camera;
@@ -283,6 +350,36 @@ TEST_F(SurfaceShaders3DTest, TheQuadOfAnImpostorStandsOnItsRoot) {
     EXPECT_FLOAT_EQ(box.max.y, 1.0F);
     EXPECT_FLOAT_EQ(box.min.x, -0.5F);
     EXPECT_FLOAT_EQ(box.max.x, 0.5F);
+}
+
+// A surface shader that a person edits while the app runs reloads in place: its materials keep the values that still fit its uniforms, lay them out as its new blocks do and draw with its new programs from the next frame, and a reload that fails keeps the last good shader drawing.
+TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
+    const std::vector<std::uint8_t> written = test::MaterialShaders::compile("glow", kGlowSource);
+    const std::vector<std::uint8_t> edited = test::MaterialShaders::compile("glow", kEditedGlowSource);
+    fixture.package().setFile("content/shaders/glow.shader", written);
+    assets::Manager& assets = fixture.engine().getAssets();
+    const graphics::Shader shader = assets.shader("shaders/glow.shader");
+    Material3D material = Material3D::create({.model = Material3D::Model::Unlit, .shader = shader});
+    const std::array<float, 4> color{0.25F, 0.5F, 0.75F, 1.0F};
+    material.set("glow_color", std::span<const float>(color));
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {material}}));
+    renderWorldEachFrame();
+    getGpu().setRecordingDraws(true);
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.25F, 0.5F, 0.75F, 1.0F}));
+
+    fixture.package().setFile("content/shaders/glow.shader", edited);
+    EXPECT_EQ(assets.reload("shaders/glow.shader"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(shader.getVersion(), 2U);
+    EXPECT_EQ(material.get("glow_color"), (std::vector<float>{0.25F, 0.5F, 0.75F, 1.0F}));
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));
+
+    fixture.package().setFile("content/shaders/glow.shader", test::TestFiles::bytes("{}"));
+    EXPECT_THROW((void)assets.reload("shaders/glow.shader"), std::invalid_argument);
+    EXPECT_EQ(shader.getVersion(), 2U);
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));
 }
 
 } // namespace haylen::graphics3d
