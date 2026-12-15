@@ -32,6 +32,13 @@ class StyleTest : public ::testing::Test, public test::LuaUiFixture {
         return getUi().getTheme().getColor(role);
     }
 
+    // The opacity the last frame drew a text with, or -1 when it drew no such text.
+    [[nodiscard]] float getTextAlpha(std::string_view content) {
+        const haylen::ui::DrawListPlayer::Drawn drawn = inspect(getUi());
+        const auto text = std::ranges::find(drawn.texts, content, &haylen::ui::DrawListPlayer::DrawnText::content);
+        return text != drawn.texts.end() ? text->style.color.a : -1.0F;
+    }
+
     // Tells whether a shape, a text or an image the GUIs drew in the last frame has the color.
     [[nodiscard]] bool drawsColor(haylen::math::Color color) {
         const std::uint32_t packed = color.toRgba8();
@@ -288,6 +295,37 @@ TEST_F(StyleTest, MovesStylesThroughTransitionsFromLua) {
     EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = {spring = 'motion.snappy', duration = 0.2}})"), R"(error: test:1: The property "style.transition" of a "button" takes a "duration" and an "easing", or a "spring", which has no duration of its own.)");
     EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transform = {scale = 2, scaleX = 1}})"), R"(error: test:1: The property "style.transform" of a "button" takes either "scale" or "scaleX" and "scaleY".)");
     EXPECT_EQ(getFixture().lua("gui:set('list', {animateLayout = 'fast'})"), R"(error: test:1: The property "animateLayout" of a "column" must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".)");
+}
+
+// A node takes its look to appear from and to disappear to from Lua: a new node fades in, and a node that its GUI replaces stays drawn while it fades out.
+TEST_F(StyleTest, AppearsAndDisappearsFromLua) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        linear = {duration = 0.2, easing = {0, 0, 1, 1}}
+        gui = ui.mount(ui.column{id = 'list', padding = 100,
+            ui.label{id = 'new', text = 'Arriving', style = {transition = linear, appear = {opacity = 0}}},
+            ui.label{id = 'old', text = 'Leaving', style = {transition = linear, disappear = {opacity = 0, transform = {translateX = 40}}}}
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(3);
+    const float arriving = getTextAlpha("Arriving");
+    EXPECT_GT(arriving, 0.0F);
+    EXPECT_LT(arriving, 0.5F);
+    frames(30);
+    EXPECT_FLOAT_EQ(getTextAlpha("Arriving"), 1.0F);
+
+    getFixture().runLua("gui:replaceChildren('list', {ui.label{id = 'new', text = 'Arriving'}})");
+    frames(3);
+    const float leaving = getTextAlpha("Leaving");
+    EXPECT_GT(leaving, 0.5F);
+    EXPECT_LT(leaving, 1.0F);
+    frames(30);
+    EXPECT_LT(getTextAlpha("Leaving"), 0.0F);
+
+    EXPECT_EQ(getFixture().lua("gui:setStyle('new', {appear = 0})"), R"(error: test:1: The property "style.appear" of a "label" must be a table of the style values the node moves from as it appears or to as it disappears.)");
+    EXPECT_EQ(getFixture().lua("gui:setStyle('new', {disappear = {opacity = 0, transition = linear}})"), R"(error: test:1: The property "style.disappear.transition" of a "label" is not a style value that a node appears from or disappears to.)");
 }
 
 TEST_F(StyleTest, ShowsTheCursorOfTheNodeUnderThePointer) {

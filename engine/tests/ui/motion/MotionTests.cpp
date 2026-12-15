@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Rect.hpp"
@@ -12,11 +13,15 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/RecordingScreen.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -170,6 +175,101 @@ TEST_F(MotionTest, SlidesTheSiblingsOfARemovedItemWithoutASecondLayout) {
     frames(kSettleFrames);
     EXPECT_NEAR(findDrawnText(getUi(), "Third").origin.y, before - 40.0F, 1.0F);
     EXPECT_EQ(gui->getMotionCount(), 0U);
+}
+
+// A filter that keeps some items of a list slides the items it keeps back to their new places from where they drew, with one layout, while the items it drops play their look to disappear to.
+TEST_F(MotionTest, SlidesTheItemsThatAFilterKeepsWhileTheOthersLeave) {
+    const std::string leaving = R"(, "style": {)" + std::string(kLinear) + R"(, "disappear": {"opacity": 0}}})";
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "id": "list", "padding": 200, "gap": 0, "animateLayout": true, "children": [
+        {"kind": "label", "id": "apple", "text": "Apple", "height": 40},
+        {"kind": "label", "id": "banana", "text": "Banana", "height": 40)" + leaving + R"(,
+        {"kind": "label", "id": "cherry", "text": "Cherry", "height": 40)" + leaving + R"(,
+        {"kind": "label", "id": "date", "text": "Date", "height": 40}
+    ]})");
+    // clang-format on
+    frames(2);
+    const float before = findDrawnText(getUi(), "Date").origin.y;
+    // clang-format off
+    gui->replaceChildren("list", core::Json::parse(R"([
+        {"kind": "label", "id": "apple", "text": "Apple", "height": 40},
+        {"kind": "label", "id": "date", "text": "Date", "height": 40}
+    ])"));
+    // clang-format on
+    frames(1);
+    EXPECT_NEAR(getComponent(*gui, "date").getLayoutBounds().y, getComponent(*gui, "apple").getLayoutBounds().getBottom(), 0.5F);
+    EXPECT_NEAR(findDrawnText(getUi(), "Date").origin.y, before, 1.0F);
+    EXPECT_TRUE(hasText("Banana"));
+    EXPECT_TRUE(hasText("Cherry"));
+
+    frames(3);
+    EXPECT_EQ(getStats().arranges, 0U);
+    const float moving = findDrawnText(getUi(), "Date").origin.y;
+    EXPECT_LT(moving, before - 1.0F);
+    EXPECT_GT(moving, before - 79.0F);
+
+    frames(kSettleFrames);
+    EXPECT_NEAR(findDrawnText(getUi(), "Date").origin.y, before - 80.0F, 1.0F);
+    EXPECT_FALSE(hasText("Banana"));
+    EXPECT_FALSE(hasText("Cherry"));
+    EXPECT_EQ(gui->getMotionCount(), 0U);
+}
+
+// A node that leaves gives up the focus at once and takes no press while it plays its look to disappear to, so a press on the place it leaves reaches nothing of it.
+TEST_F(MotionTest, KeepsANodeThatLeavesInertAndWithoutFocus) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "id": "list", "padding": 200, "children": [
+        {"kind": "button", "id": "stay", "text": "Stay"},
+        {"kind": "button", "id": "leave", "text": "Leave", "style": {)" + std::string(kLinear) + R"(, "disappear": {"opacity": 0}}}
+    ]})");
+    // clang-format on
+    frames(2);
+    gui->command(getUi().getContext(), "leave", "focus", core::Json::object());
+    frames(2);
+    ASSERT_TRUE(isFocused(*gui, "leave"));
+    const math::Vec2 place = getBounds(*gui, "leave").getCenter();
+
+    gui->replaceChildren("list", core::Json::parse(R"([{"kind": "button", "id": "stay", "text": "Stay"}])"));
+    frames(2);
+    ASSERT_TRUE(hasText("Leave"));
+    EXPECT_NE(getUi().getFocus().getFocusedName(), "leave");
+
+    clearEvents();
+    click(place);
+    frames(1);
+    ASSERT_TRUE(hasText("Leave"));
+    const std::vector<std::string> names = getEventNames();
+    EXPECT_TRUE(std::ranges::none_of(names, [](const std::string& name) { return name == "click" || name == "press"; }));
+
+    frames(kSettleFrames);
+    EXPECT_FALSE(hasText("Leave"));
+}
+
+// A push between two screens whose nodes share a transition id flies the node of the screen that comes from the place of the node of the screen that leaves, which hides for the flight.
+TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
+    auto window = mount(R"({"kind": "column", "id": "area", "width": 800, "height": 600, "align": "stretch"})");
+    std::vector<std::string> log;
+    const auto grid = std::make_shared<test::RecordingScreen>(getUi(), "grid", log, R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "id": "thumb", "text": "Thumb", "transitionId": "hero"}]})");
+    const auto detail = std::make_shared<test::RecordingScreen>(getUi(), "detail", log, R"({"kind": "column", "padding": 300, "children": [{"kind": "label", "id": "photo", "text": "Photo", "transitionId": "hero"}]})");
+    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = window, .node = "area"}, grid);
+    frames(3);
+    const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
+
+    stack->push(detail);
+    bool flying = false;
+    for (int step = 0; step < 10 && !flying; ++step) {
+        frames(1);
+        flying = stack->isTransitioning() && !hasText("Thumb") && hasText("Photo");
+    }
+
+    ASSERT_TRUE(flying);
+    const math::Vec2 early = findDrawnText(getUi(), "Photo").origin;
+    frames(kSettleFrames);
+    ASSERT_FALSE(stack->isTransitioning());
+    const math::Vec2 own = findDrawnText(getUi(), "Photo").origin;
+    EXPECT_LT(math::Vec2::distance(early, thumb), math::Vec2::distance(own, thumb) * 0.4F);
+    EXPECT_GT(math::Vec2::distance(own, thumb), 200.0F);
+    EXPECT_EQ(detail->getGui()->getMotionCount(), 0U);
 }
 
 // Reduced motion ends a decorative transition at once, and blends an essential one briefly while its geometry changes at once.

@@ -12,6 +12,7 @@
 #include "haylen/debug/ProfileSample.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "platform/headless/HeadlessHost.hpp"
@@ -87,6 +88,19 @@ TEST_F(UiRedrawTest, ToggleDrawsWhileItsKnobSlides) {
     click(*gui, "sound");
     EXPECT_GT(drawn(getTransitionFrames()), 0U);
     frames(getTransitionFrames());
+    EXPECT_EQ(drawn(30), 0U);
+}
+
+// A transition of a style asks for every frame until it settles, so an app that redraws on change draws the whole motion and then rests.
+TEST_F(UiRedrawTest, StyleTransitionDrawsUntilItSettles) {
+    auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "button", "id": "play", "text": "Play", "style": {"transition": {"duration": 0.5, "easing": [0, 0, 1, 1]}, "hovered": {"background": "#2E7D32"}}}]})");
+    frames(10);
+    ASSERT_EQ(drawn(10), 0U);
+
+    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "play").getCenter());
+    EXPECT_EQ(drawn(25), 25U);
+    frames(30);
+    EXPECT_EQ(gui->getMotionCount(), 0U);
     EXPECT_EQ(drawn(30), 0U);
 }
 
