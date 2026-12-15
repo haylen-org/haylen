@@ -91,12 +91,7 @@ TrackedVehicle3D::Input TrackedVehicle3D::getInput() const {
 // A ratio of zero would stop its track from taking any share of the engine, which leaves its speed undefined, so a stopped track is a brake instead.
 void TrackedVehicle3D::setInput(const Input& value) {
     requireLive();
-    const auto within = [](float each, float low) { return std::isfinite(each) && each >= low && each <= 1.0F; };
-    const bool ratios = within(value.leftRatio, -1.0F) && within(value.rightRatio, -1.0F) && value.leftRatio != 0.0F && value.rightRatio != 0.0F;
-    if (!within(value.forward, -1.0F) || !ratios || !within(value.brake, 0.0F)) {
-        throw std::invalid_argument("The \"forward\" input of a 3D tracked vehicle goes from -1 to 1, its \"leftRatio\" and \"rightRatio\" from -1 to 1 without 0, and its \"brake\" from 0 to 1.");
-    }
-
+    VehicleHelper3D::checkInput(value);
     input = value;
     motion->setInput(input);
 }

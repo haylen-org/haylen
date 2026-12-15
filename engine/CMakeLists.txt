@@ -344,6 +344,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/CharacterGround3D.cpp
   src/3d/physics/CollisionCategories.cpp
   src/3d/physics/CollisionShape3D.cpp
+  src/3d/physics/ComponentValues3D.cpp
   src/3d/physics/ContactListener3D.cpp
   src/3d/physics/Explosion3D.cpp
   src/3d/physics/ForceField3D.cpp
@@ -368,8 +369,12 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/physics/SoftBody3D.cpp
   src/3d/physics/SoftBodyShape3D.cpp
   src/3d/physics/TrackedVehicle3D.cpp
+  src/3d/physics/TreeWorlds3D.cpp
+  src/3d/physics/Vehicle3D.cpp
+  src/3d/physics/VehicleComponent3D.cpp
   src/3d/physics/VehicleGearbox3D.cpp
   src/3d/physics/VehicleHelper3D.cpp
+  src/3d/physics/VehicleWheelComponent3D.cpp
   src/3d/physics/WheeledVehicle3D.cpp
   src/3d/physics/World.cpp
   src/3d/physics/WorldSettings.cpp

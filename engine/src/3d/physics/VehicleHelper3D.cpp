@@ -29,6 +29,23 @@ void VehicleHelper3D::checkWheel(std::span<const math::Vec3, 4> directions, std:
     }
 }
 
+void VehicleHelper3D::checkInput(const WheeledVehicle3D::Input& input) {
+    if (!isWithin(input.forward, -1.0F) || !isWithin(input.right, -1.0F) || !isWithin(input.brake, 0.0F) || !isWithin(input.handBrake, 0.0F)) {
+        throw std::invalid_argument("The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
+    }
+}
+
+void VehicleHelper3D::checkInput(const TrackedVehicle3D::Input& input) {
+    const bool ratios = isWithin(input.leftRatio, -1.0F) && isWithin(input.rightRatio, -1.0F) && input.leftRatio != 0.0F && input.rightRatio != 0.0F;
+    if (!isWithin(input.forward, -1.0F) || !ratios || !isWithin(input.brake, 0.0F)) {
+        throw std::invalid_argument("The \"forward\" input of a 3D tracked vehicle goes from -1 to 1, its \"leftRatio\" and \"rightRatio\" from -1 to 1 without 0, and its \"brake\" from 0 to 1.");
+    }
+}
+
+bool VehicleHelper3D::isWithin(float value, float low) noexcept {
+    return std::isfinite(value) && value >= low && value <= 1.0F;
+}
+
 // Every gearbox that passes keeps the rules of the controllers of the backend, so a shift never waits for revolutions that the engine never reaches.
 void VehicleHelper3D::checkDrive(const VehicleEngine3D& engine, const VehicleGearbox3D& gearbox) {
     const std::array<float, 3> engineValues{engine.maxTorque, engine.inertia, engine.angularDamping};

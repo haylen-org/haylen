@@ -48,6 +48,9 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics3d.newSoftSphere(options)`](#physics3dnewsoftsphereoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBodyShape(options)`](#physics3dnewsoftbodyshapeoptions) | A `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
 | [`physics3d.newSoftBodyShapeAsync(options)`](#physics3dnewsoftbodyshapeasyncoptions) | A promise of a `SoftBodyShape3D` | [SoftBodyShape3D](#softbodyshape3d) |
+| [`physics3d.attachTree(tree, world)`](#physics3dattachtreetree-world) | Nothing | [Vehicle3D](#vehicle3d) |
+| [`physics3d.detachTree(tree)`](#physics3ddetachtreetree) | Nothing | [Vehicle3D](#vehicle3d) |
+| [`physics3d.vehicle(component)`](#physics3dvehiclecomponent) | A [`Vehicle3D`](#vehicle3d) | [Vehicle3D](#vehicle3d) |
 
 ## PhysicsWorld3D
 
@@ -1216,6 +1219,91 @@ Takes the vehicle and its chassis out of the world at once. Destroying a destroy
 | `wheelCount` | integer | read | The number of wheels of both tracks. |
 | `body` | Body3D | read | The chassis, which belongs to the vehicle as the chassis of a [`WheeledVehicle3D`](#wheeledvehicle3d) does. |
 | `valid` | boolean | read | Whether the vehicle and its world live. |
+
+## Vehicle3D
+
+A `Vehicle3D`, named `haylen.Vehicle3D` in messages, is the handle of the `vehicle` component of a [3D node](nodes3d.md#component3d), a vehicle whose node is its chassis and whose child nodes with a `vehicleWheel` component are its wheels. The component builds a [`WheeledVehicle3D`](#wheeledvehicle3d) or a [`TrackedVehicle3D`](#trackedvehicle3d) in the world that its tree is attached to, and after every update of the scene it moves its node to the chassis and poses the children of its wheel nodes, as the [guide](../3d/physics.md#vehicles-made-of-nodes) explains. Two handles compare equal with `==` when they name the same component.
+
+```lua
+local tree = nodes3d.newTree()
+physics3d.attachTree(tree, world)
+local bike = tree:add({name = 'bike', position = m.vec3(0, 1, 0)})
+local frame = bike:addComponent('vehicle', {size = m.vec3(0.3, 0.5, 1.6), mass = 220, lean = true})
+bike:add({name = 'front', position = m.vec3(0, -0.3, -0.7)}):addComponent('vehicleWheel', {radius = 0.33, maxSteerAngle = 0.4})
+bike:add({name = 'rear', position = m.vec3(0, -0.3, 0.7)}):addComponent('vehicleWheel', {radius = 0.33, driven = true})
+local ride = physics3d.vehicle(frame)
+ride.forward = 0.5
+```
+
+### physics3d.attachTree(tree, world)
+
+Attaches the [`NodeTree3D`](nodes3d.md#nodetree3d) `tree` to the [`PhysicsWorld3D`](#physicsworld3d) `world`, in place of the world it had, so the vehicles of the tree build in that world. The attachment ends with the tree, with the world or with `physics3d.detachTree`.
+
+### physics3d.detachTree(tree)
+
+Ends the attachment of `tree`, whose vehicles let their chassis go at the next update and wait for another world.
+
+### physics3d.vehicle(component)
+
+Returns the `Vehicle3D` of a [`Component3D`](nodes3d.md#component3d) of the type `vehicle`. A component of another type raises `A vehicle handle needs a component of the type "vehicle".`.
+
+### The vehicle component
+
+The properties of the `vehicle` component, which `node:addComponent('vehicle', options)` takes and `component:set` changes. A change builds the vehicle again in the next update.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `drive` | string | `'wheels'` | `'wheels'` for a car or a motorcycle, `'tracks'` for a vehicle on two tracks. |
+| `size` | Vec3 | `(1.8, 0.6, 4)` | The size of the box of the chassis in meters. |
+| `mass` | number | `1500` | The mass of the chassis in kilograms. |
+| `centerOfMass` | Vec3 | `(0, -0.3, 0)` | Where the center of mass sits from the middle of the chassis, in meters. |
+| `maxTorque` | number | `500` | The most torque of the engine in newton meters. |
+| `gearbox` | string | `'automatic'` | The mode of the gearbox, `'automatic'` or `'manual'`. |
+| `lean` | boolean | `false` | Whether the vehicle leans into its turns as a motorcycle. |
+| `antiRollStiffness` | number | `20000` | The stiffness of the anti-roll bar of each axle in newton meters per radian, or `0` for none. |
+| `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |
+| `maxPitchRollAngle` | number | `math.pi` | How far the chassis pitches or rolls before the vehicle holds it, in radians. |
+
+A value of another kind raises a sentence that names the property and what it takes, such as `The vehicle property "drive" takes one of "wheels" or "tracks".`, and another key raises `A vehicle has no property "<key>".`. A vehicle that does not build, such as one on tracks whose wheels name no track, raises `The vehicle of the node "<path>" does not build.` with the reason in the update that builds it.
+
+### The vehicleWheel component
+
+The properties of the `vehicleWheel` component of a child of a vehicle node. The wheel hangs from the place of its node, and its suspension reaches down from there.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
+| `suspensionMinLength`, `suspensionMaxLength` | number | `0.3`, `0.5` | How short and how long the suspension gets, in meters. |
+| `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The stiffness of the spring in hertz and its damping ratio. |
+| `maxSteerAngle` | number | `0` | How far the wheel steers in radians, `0` for a wheel that does not steer. |
+| `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The torque of the brake and of the hand brake in newton meters. |
+| `longitudinalFriction`, `lateralFriction` | number | `4`, `2` | The grip of the tire along and across its direction. |
+| `driven` | boolean | `false` | Whether the engine turns the wheel. A vehicle on tracks needs one driven wheel on each track. |
+| `track` | string | `'none'` | The track of the wheel of a vehicle on tracks, `'left'` or `'right'`. |
+
+Another key raises `A vehicle wheel has no property "<key>".`.
+
+### Vehicle3D properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `forward`, `right` | number | read and write | The throttle and the steering, from -1 to 1, with the meanings of a [`WheeledVehicle3D`](#wheeledvehicle3d-properties). |
+| `brake`, `handBrake` | number | read and write | The brake and the hand brake, from 0 to 1. |
+| `leftRatio`, `rightRatio` | number | read and write | The shares of the tracks of a vehicle on tracks, with the meanings of a [`TrackedVehicle3D`](#trackedvehicle3d-properties), `1` by default. |
+| `built` | boolean | read | Whether the vehicle is built in a world. |
+| `rpm` | number | read | The revolutions per minute of the engine, `0` before it builds. |
+| `gear` | integer | read and write | The gear, `0` before it builds. Writing it before it builds raises `The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with "physics3d.attachTree" first.`. |
+| `wheelCount` | integer | read | The number of wheels it built with, `0` before it builds. |
+| `body` | Body3D | read | The chassis, or `nil` before it builds, which belongs to the vehicle as the chassis of a `WheeledVehicle3D` does. |
+| `valid` | boolean | read | Whether the component still lives. |
+
+The inputs belong to the component, so they stay over a rebuild, and an input out of its range raises the sentence of the vehicle of its kind. Reading `body` or a wheel of a vehicle whose tree has no world raises `The vehicle has no world. Attach its tree to a world with "physics3d.attachTree" first.`.
+
+### Vehicle3D methods
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `wheel(index)` | table | The state of the wheel at the place `index`, in the order of the children of the node, with the fields of [`vehicle:wheel`](#vehiclewheelindex). |
 
 ## Boat3D
 

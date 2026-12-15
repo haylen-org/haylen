@@ -119,11 +119,7 @@ WheeledVehicle3D::Input WheeledVehicle3D::getInput() const {
 
 void WheeledVehicle3D::setInput(const Input& value) {
     requireLive();
-    const auto within = [](float each, float low) { return std::isfinite(each) && each >= low && each <= 1.0F; };
-    if (!within(value.forward, -1.0F) || !within(value.right, -1.0F) || !within(value.brake, 0.0F) || !within(value.handBrake, 0.0F)) {
-        throw std::invalid_argument("The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
-    }
-
+    VehicleHelper3D::checkInput(value);
     input = value;
     motion->setInput({.forward = input.forward, .right = applied, .brake = input.brake, .handBrake = input.handBrake});
 }

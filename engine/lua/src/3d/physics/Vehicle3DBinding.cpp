@@ -1,0 +1,186 @@
+#include "3d/physics/Vehicle3DBinding.hpp"
+
+#include <lua.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+
+#include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/VehicleParts3DBinding.hpp"
+#include "haylen/3d/nodes/NodeTree3D.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/lua/Binding.hpp"
+#include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Runtime.hpp"
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/plugins/Physics3DPlugin.hpp"
+
+namespace haylen::lua::physics3d {
+
+using haylen::physics3d::Vehicle3D;
+
+void Vehicle3DBinding::install(lua_State* L) {
+    using Input = Vehicle3D::Input;
+    lua_newtable(L);
+    lua_createtable(L, 0, 1);
+    lua_pushliteral(L, "v");
+    lua_setfield(L, -2, "__mode");
+    lua_setmetatable(L, -2);
+    lua_setfield(L, LUA_REGISTRYINDEX, kWorlds);
+    lua::ClassBuilder<Vehicle3D>(L).property("valid", &lua::Binding::native<&valid>).property("built", &lua::Binding::native<&built>).property("forward", &lua::Binding::native<&getInput<&Input::forward>>, &lua::Binding::native<&setInput<&Input::forward>>).property("right", &lua::Binding::native<&getInput<&Input::right>>, &lua::Binding::native<&setInput<&Input::right>>).property("brake", &lua::Binding::native<&getInput<&Input::brake>>, &lua::Binding::native<&setInput<&Input::brake>>).property("handBrake", &lua::Binding::native<&getInput<&Input::handBrake>>, &lua::Binding::native<&setInput<&Input::handBrake>>).property("leftRatio", &lua::Binding::native<&getInput<&Input::leftRatio>>, &lua::Binding::native<&setInput<&Input::leftRatio>>).property("rightRatio", &lua::Binding::native<&getInput<&Input::rightRatio>>, &lua::Binding::native<&setInput<&Input::rightRatio>>).property("rpm", &lua::Binding::native<&rpm>).property("gear", &lua::Binding::native<&getGear>, &lua::Binding::native<&setGear>).property("wheelCount", &lua::Binding::native<&wheelCount>).property("body", &lua::Binding::native<&body>).function("wheel", &lua::Binding::native<&wheel>).meta("__eq", &lua::Userdata::equal<Vehicle3D>).install();
+}
+
+void Vehicle3DBinding::addFunctions(lua_State* L) {
+    lua_pushcfunction(L, &lua::Binding::native<&attachTree>);
+    lua_setfield(L, -2, "attachTree");
+    lua_pushcfunction(L, &lua::Binding::native<&detachTree>);
+    lua_setfield(L, -2, "detachTree");
+    lua_pushcfunction(L, &lua::Binding::native<&create>);
+    lua_setfield(L, -2, "vehicle");
+}
+
+// Attaches a tree to a world with `attachTree(tree, world)`, and keeps the world object for the vehicles of the tree.
+int Vehicle3DBinding::attachTree(lua_State* L) {
+    haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
+    const std::shared_ptr<haylen::physics3d::World>& world = lua::Userdata::checkShared<haylen::physics3d::World>(L, 2);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().attachTree(tree.shared_from_this(), world);
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    lua_pushvalue(L, 2);
+    lua_rawsetp(L, -2, world.get());
+    lua_pop(L, 1);
+    return 0;
+}
+
+int Vehicle3DBinding::detachTree(lua_State* L) {
+    const haylen::nodes3d::NodeTree3D& tree = lua::Userdata::check<haylen::nodes3d::NodeTree3D>(L, 1);
+    lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().detachTree(tree);
+    return 0;
+}
+
+// Returns the handle of a vehicle component with `vehicle(component)`.
+int Vehicle3DBinding::create(lua_State* L) {
+    const haylen::nodes3d::Component3D& component = lua::Userdata::check<haylen::nodes3d::Component3D>(L, 1);
+    lua::Userdata::emplace<Vehicle3D>(L, Vehicle3D(component));
+    return 1;
+}
+
+Vehicle3D& Vehicle3DBinding::check(lua_State* L) {
+    return lua::Userdata::check<Vehicle3D>(L, 1);
+}
+
+void Vehicle3DBinding::pushWorld(lua_State* L, const Vehicle3D& vehicle) {
+    const std::shared_ptr<haylen::physics3d::World> world = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>().findTreeWorld(vehicle.getComponent().getNode().getTree());
+    lua_getfield(L, LUA_REGISTRYINDEX, kWorlds);
+    lua_rawgetp(L, -1, world.get());
+    lua_remove(L, -2);
+    if (world == nullptr || lua_isnil(L, -1)) {
+        throw std::logic_error("The vehicle has no world. Attach its tree to a world with \"physics3d.attachTree\" first.");
+    }
+}
+
+template <float Vehicle3D::Input::* Member> int Vehicle3DBinding::getInput(lua_State* L) {
+    lua::Stack::push(L, check(L).getInput().*Member);
+    return 1;
+}
+
+template <float Vehicle3D::Input::* Member> int Vehicle3DBinding::setInput(lua_State* L) {
+    Vehicle3D& vehicle = check(L);
+    Vehicle3D::Input input = vehicle.getInput();
+    input.*Member = lua::Stack::read<float>(L, 3);
+    vehicle.setInput(input);
+    return 0;
+}
+
+int Vehicle3DBinding::valid(lua_State* L) {
+    lua::Stack::push(L, check(L).isValid());
+    return 1;
+}
+
+int Vehicle3DBinding::built(lua_State* L) {
+    lua::Stack::push(L, check(L).getBody().has_value());
+    return 1;
+}
+
+int Vehicle3DBinding::rpm(lua_State* L) {
+    const Vehicle3D& vehicle = check(L);
+    if (const haylen::physics3d::WheeledVehicle3D* wheeled = vehicle.getWheeled()) {
+        lua::Stack::push(L, wheeled->getEngineRPM());
+        return 1;
+    }
+    if (const haylen::physics3d::TrackedVehicle3D* tracked = vehicle.getTracked()) {
+        lua::Stack::push(L, tracked->getEngineRPM());
+        return 1;
+    }
+
+    lua::Stack::push(L, 0.0F);
+    return 1;
+}
+
+int Vehicle3DBinding::getGear(lua_State* L) {
+    const Vehicle3D& vehicle = check(L);
+    const haylen::physics3d::WheeledVehicle3D* wheeled = vehicle.getWheeled();
+    const haylen::physics3d::TrackedVehicle3D* tracked = vehicle.getTracked();
+    lua_pushinteger(L, wheeled != nullptr ? wheeled->getGear() : tracked != nullptr ? tracked->getGear() : 0);
+    return 1;
+}
+
+int Vehicle3DBinding::setGear(lua_State* L) {
+    const Vehicle3D& vehicle = check(L);
+    const auto gear = static_cast<int>(luaL_checkinteger(L, 3));
+    if (haylen::physics3d::WheeledVehicle3D* wheeled = vehicle.getWheeled()) {
+        wheeled->setGear(gear);
+        return 0;
+    }
+    if (haylen::physics3d::TrackedVehicle3D* tracked = vehicle.getTracked()) {
+        tracked->setGear(gear);
+        return 0;
+    }
+
+    throw std::logic_error("The vehicle has not built yet, so it has no gearbox. Attach its tree to a world with \"physics3d.attachTree\" first.");
+}
+
+int Vehicle3DBinding::wheelCount(lua_State* L) {
+    const Vehicle3D& vehicle = check(L);
+    const haylen::physics3d::WheeledVehicle3D* wheeled = vehicle.getWheeled();
+    const haylen::physics3d::TrackedVehicle3D* tracked = vehicle.getTracked();
+    const std::size_t count = wheeled != nullptr ? wheeled->getWheelCount() : tracked != nullptr ? tracked->getWheelCount() : 0;
+    lua_pushinteger(L, static_cast<lua_Integer>(count));
+    return 1;
+}
+
+// Returns the state of a wheel with `vehicle:wheel(index)`, as the vehicles of the world hand it out.
+int Vehicle3DBinding::wheel(lua_State* L) {
+    const Vehicle3D& vehicle = check(L);
+    const haylen::physics3d::WheeledVehicle3D* wheeled = vehicle.getWheeled();
+    const haylen::physics3d::TrackedVehicle3D* tracked = vehicle.getTracked();
+    const std::size_t count = wheeled != nullptr ? wheeled->getWheelCount() : tracked != nullptr ? tracked->getWheelCount() : 0;
+    const lua_Integer place = luaL_checkinteger(L, 2);
+    luaL_argcheck(L, place >= 1 && static_cast<std::size_t>(place) <= count, 2, "the wheel index is outside the vehicle");
+    const auto index = static_cast<std::size_t>(place - 1);
+    const haylen::physics3d::VehicleWheelState3D state = wheeled != nullptr ? wheeled->getWheel(index) : tracked->getWheel(index);
+    pushWorld(L, vehicle);
+    VehicleParts3DBinding::pushWheel(L, -1, state);
+    lua_remove(L, -2);
+    return 1;
+}
+
+int Vehicle3DBinding::body(lua_State* L) {
+    const Vehicle3D& vehicle = check(L);
+    const std::optional<haylen::physics3d::Body> chassis = vehicle.getBody();
+    if (!chassis) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    pushWorld(L, vehicle);
+    Physics3DBinding::pushBody(L, -1, *chassis);
+    lua_remove(L, -2);
+    return 1;
+}
+
+} // namespace haylen::lua::physics3d

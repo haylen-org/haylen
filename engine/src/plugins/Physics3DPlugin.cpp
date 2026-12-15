@@ -4,14 +4,23 @@
 #include <memory>
 #include <utility>
 
+#include "3d/physics/TreeWorlds3D.hpp"
+#include "3d/physics/VehicleComponent3D.hpp"
+#include "3d/physics/VehicleWheelComponent3D.hpp"
 #include "3d/physics/jolt/Backend.hpp"
+#include "haylen/3d/nodes/ComponentRegistry3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/plugins/Nodes3DPlugin.hpp"
 
 namespace haylen::plugins {
+
+Physics3DPlugin::Physics3DPlugin() : treeWorlds(std::make_shared<physics3d::TreeWorlds3D>()), vehicleWheel(std::make_shared<physics3d::VehicleWheelComponent3D>()), vehicle(std::make_shared<physics3d::VehicleComponent3D>(treeWorlds, vehicleWheel)) {}
+
+Physics3DPlugin::~Physics3DPlugin() = default;
 
 void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.physics3d");
@@ -27,6 +36,10 @@ void Physics3DPlugin::start(core::Engine& engine) {
     defaults.readSection(engine.getConfig().physics3d);
     categories.readSection(engine.getConfig().physics3d);
     backends.add(std::make_unique<physics3d::jolt::Backend>());
+    vehicle->setClock(&engine.getClock());
+    nodes3d::ComponentRegistry3D& types = engine.getService<Nodes3DPlugin>().getComponentTypes();
+    types.add(vehicle);
+    types.add(vehicleWheel);
 }
 
 void Physics3DPlugin::stop(core::Engine&) {
@@ -57,6 +70,26 @@ std::shared_ptr<const physics3d::SoftBodyShape3D> Physics3DPlugin::createSoftBod
 void Physics3DPlugin::createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const {
     const physics3d::Backend& backend = backends.getSelected();
     running->getJobs().run([&backend, settings = std::move(settings)] { return backend.createSoftBodyShape(settings); }, std::move(completion));
+}
+
+void Physics3DPlugin::attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<physics3d::World>& world) {
+    treeWorlds->attach(tree, world);
+}
+
+void Physics3DPlugin::detachTree(const nodes3d::NodeTree3D& tree) {
+    treeWorlds->detach(tree);
+}
+
+std::shared_ptr<physics3d::World> Physics3DPlugin::findTreeWorld(const nodes3d::NodeTree3D& tree) const {
+    return treeWorlds->find(tree);
+}
+
+std::shared_ptr<const nodes3d::ComponentType3D> Physics3DPlugin::getVehicleType() const noexcept {
+    return vehicle;
+}
+
+std::shared_ptr<const nodes3d::ComponentType3D> Physics3DPlugin::getVehicleWheelType() const noexcept {
+    return vehicleWheel;
 }
 
 void Physics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {

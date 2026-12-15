@@ -71,6 +71,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   3d/physics/RigidCharacterTests.cpp
   3d/physics/SensesTests.cpp
   3d/physics/SoftBodyTests.cpp
+  3d/physics/VehicleComponentTests.cpp
   3d/physics/VehicleTests.cpp
   3d/physics/WaterTests.cpp
   3d/spatial/Spatial3DLuaTests.cpp

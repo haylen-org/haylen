@@ -407,6 +407,38 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+### Vehicles made of nodes
+
+A car of a scene is often a tree of 3D nodes: a node for the body with the model of the chassis, and a node at each wheel with the model of the tire. The `vehicle` component turns such a tree into a vehicle without code that copies poses. Its node is the chassis, and each child node with a `vehicleWheel` component is a wheel, placed where the suspension holds it. The component builds the vehicle in the world that the tree is attached to with `physics3d.attachTree(tree, world)`, and after every update of the scene it moves its node to the chassis and turns the children of each wheel node, the models, as the wheel spins, steers and rides its suspension. So the wheel nodes keep their places, and a tree that is saved and loaded again builds the same vehicle.
+
+The component reads its wheels from its children. Two wheels at the same distance along the length of the chassis are an axle, the left one at the lower `x`. A driven axle gets a differential, a lone driven wheel, such as the rear wheel of a motorcycle, gets one of its own, and the engine splits its torque evenly among them. Each axle gets an anti-roll bar of `antiRollStiffness`. A vehicle whose `drive` is `'tracks'` runs on two tracks instead: each wheel names its `track`, `'left'` or `'right'`, and the driven wheel of each track. A change of a property, a wheel added or removed, or another world builds the vehicle again, and a rebuild in the same world keeps the chassis where it is and moving as fast as it was.
+
+```lua
+local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
+local physics3d = require('haylen.physics3d')
+
+local world = physics3d.newWorld({interpolate = true})
+local tree = nodes3d.newTree()
+physics3d.attachTree(tree, world)
+
+local car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
+local chassis = car:addComponent('vehicle', {size = m.vec3(1.8, 0.6, 4), mass = 1300})
+for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, false}, {0.9, 1.4, false}}) do
+    local wheel = car:add({name = 'wheel' .. index, position = m.vec3(place[1], -0.3, place[2])})
+    wheel:addComponent('vehicleWheel', {radius = 0.4, driven = place[3], maxSteerAngle = place[3] and 0.5 or 0})
+end
+local vehicle = physics3d.vehicle(chassis)
+
+function scene:fixedUpdate(seconds)
+    vehicle.forward = input.value('throttle')
+    vehicle.right = input.value('steer')
+    world:step(seconds)
+end
+```
+
+The handle `physics3d.vehicle(component)` drives the vehicle with the inputs of both kinds, `forward`, `right`, `brake` and `handBrake` for wheels and `leftRatio` and `rightRatio` for tracks, and reads its engine, its gear, its wheels and its chassis once it built. The inputs stay with the component, so they carry over a rebuild. In C++, `Physics3DPlugin::attachTree` attaches a tree, and `physics3d::Vehicle3D` is the same handle, made from the `Component3D` of the component.
+
 ## Soft bodies
 
 A soft body is a cloth, a rope or a soft volume whose vertices move on their own, held together by constraints, such as a flag that waves, a rope that swings, a curtain that a character pushes aside or a jelly that wobbles. The world moves its vertices in every step on the threads of the step, and they collide with the rigid bodies of the world and push them, so a ball sinks into a trampoline and a crate rests on a hammock.

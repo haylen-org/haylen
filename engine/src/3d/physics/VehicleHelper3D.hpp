@@ -8,9 +8,11 @@
 #include "3d/physics/QueryValidator3D.hpp"
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
+#include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/VehicleEngine3D.hpp"
 #include "haylen/3d/physics/VehicleGearbox3D.hpp"
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
+#include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -47,6 +49,10 @@ class VehicleHelper3D final {
 
     static void checkDrive(const VehicleEngine3D& engine, const VehicleGearbox3D& gearbox);
 
+    // Throw `std::invalid_argument` for an input of a vehicle on wheels or on tracks out of its ranges.
+    static void checkInput(const WheeledVehicle3D::Input& input);
+    static void checkInput(const TrackedVehicle3D::Input& input);
+
     // Throws `std::invalid_argument` for a gear that the gearbox does not have.
     static void checkGear(const VehicleGearbox3D& gearbox, int gear);
 
@@ -60,6 +66,8 @@ class VehicleHelper3D final {
     [[nodiscard]] static bool isUnit(math::Vec3 direction);
 
   private:
+    [[nodiscard]] static bool isWithin(float value, float low) noexcept;
+
     static void checkChassis(const std::shared_ptr<const CollisionShape3D>& shape, math::Vec3 up, math::Vec3 forward);
 
     // The position and the directions of the suspension, the up and the forward of a wheel, then its suspension lengths, spring, radius and width.

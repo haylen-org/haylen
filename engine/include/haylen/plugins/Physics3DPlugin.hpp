@@ -16,9 +16,20 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/plugins/LiveObjects.hpp"
 
+namespace haylen::nodes3d {
+class ComponentType3D;
+class NodeTree3D;
+} // namespace haylen::nodes3d
+
+namespace haylen::physics3d {
+class TreeWorlds3D;
+class VehicleComponent3D;
+class VehicleWheelComponent3D;
+} // namespace haylen::physics3d
+
 namespace haylen::plugins {
 
-// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there.
+// Holds the backends of 3D physics, with the built-in `jolt` registered as the selected one, and the settings that the `physics3d` section of `haylen.json` gives every world. A plugin adds its own backend through `getBackends` in its `start`, which runs after this one, and selects it there. It registers the `vehicle` and `vehicleWheel` component types of 3D nodes, which build in the world that their tree is attached to with `attachTree`.
 class Physics3DPlugin final : public core::Plugin {
   public:
     // The world of an owner, which ends with its owner, such as the scene that made it. Blocking it changes nothing, since the app decides when a world steps.
@@ -40,6 +51,11 @@ class Physics3DPlugin final : public core::Plugin {
     static constexpr int kDefaultThreads = 4;
 
     static constexpr std::string_view kService = "haylen.physics3d.Physics3DPlugin";
+
+    Physics3DPlugin();
+    ~Physics3DPlugin() override;
+    Physics3DPlugin(const Physics3DPlugin&) = delete;
+    Physics3DPlugin& operator=(const Physics3DPlugin&) = delete;
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
@@ -77,6 +93,17 @@ class Physics3DPlugin final : public core::Plugin {
     using SoftBodyShapeCompletion = std::function<void(core::JobSystem::Result<std::shared_ptr<const physics3d::SoftBodyShape3D>>)>;
     void createSoftBodyShapeAsync(physics3d::SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion) const;
 
+    // Attaches a tree of 3D nodes to a world, in place of the world it had, so the physics components of the tree, such as its vehicles, build in that world. The attachment ends with the tree, with the world or with `detachTree`.
+    void attachTree(const std::shared_ptr<nodes3d::NodeTree3D>& tree, const std::shared_ptr<physics3d::World>& world);
+    void detachTree(const nodes3d::NodeTree3D& tree);
+
+    // The world that the tree is attached to while it lives, or null.
+    [[nodiscard]] std::shared_ptr<physics3d::World> findTreeWorld(const nodes3d::NodeTree3D& tree) const;
+
+    // The `vehicle` component type, whose handle is `physics3d::Vehicle3D`, and the `vehicleWheel` type of its wheels.
+    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getVehicleType() const noexcept;
+    [[nodiscard]] std::shared_ptr<const nodes3d::ComponentType3D> getVehicleWheelType() const noexcept;
+
   private:
     // Whether a world has awake bodies, which move at its next step.
     [[nodiscard]] bool isMoving() const;
@@ -86,6 +113,9 @@ class Physics3DPlugin final : public core::Plugin {
     physics3d::WorldSettings defaults;
     physics3d::CollisionCategories categories;
     LiveObjects<physics3d::World> worlds;
+    std::shared_ptr<physics3d::TreeWorlds3D> treeWorlds;
+    std::shared_ptr<physics3d::VehicleWheelComponent3D> vehicleWheel;
+    std::shared_ptr<physics3d::VehicleComponent3D> vehicle;
 };
 
 } // namespace haylen::plugins
