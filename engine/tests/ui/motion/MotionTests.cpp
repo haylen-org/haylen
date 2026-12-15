@@ -17,6 +17,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationStack.hpp"
+#include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/AllocationTracker.hpp"
@@ -245,7 +246,7 @@ TEST_F(MotionTest, KeepsANodeThatLeavesInertAndWithoutFocus) {
     EXPECT_FALSE(hasText("Leave"));
 }
 
-// A push between two screens whose nodes share a transition id flies the node of the screen that comes from the place of the node of the screen that leaves, which hides for the flight.
+// A push between two screens whose nodes share a transition id flies the node of the screen that comes from the place of the node of the screen that leaves, which turns transparent for the flight. The screens cross fade in place, so the flight alone moves the node.
 TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     auto window = mount(R"({"kind": "column", "id": "area", "width": 800, "height": 600, "align": "stretch"})");
     std::vector<std::string> log;
@@ -255,11 +256,12 @@ TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     frames(3);
     const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
 
-    stack->push(detail);
+    stack->push(detail, {.effect = NavigationTransition::Effect::Fade, .duration = 1.0F});
     bool flying = false;
     for (int step = 0; step < 10 && !flying; ++step) {
         frames(1);
-        flying = stack->isTransitioning() && !hasText("Thumb") && hasText("Photo");
+        const bool thumbHidden = !hasText("Thumb") || findDrawnText(getUi(), "Thumb").style.color.a == 0.0F;
+        flying = stack->isTransitioning() && thumbHidden && hasText("Photo");
     }
 
     ASSERT_TRUE(flying);
