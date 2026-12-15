@@ -109,6 +109,11 @@ function demo.onBurstDone(listener)
     return handle:on('burstDone', listener)
 end
 
+-- Hands the service of the plugin, which holds the engine while a client binds it on Android, the report of what the app does without an activity, a table that the client reads as JSON.
+function demo.engineReport(report)
+    return handle:call('engineReport', report)
+end
+
 -- Starts the picture of the island with its waves moving, which the native part draws 30 times per second into the video stream `island`, and answers with `{width, height, fps, format, language}`.
 function demo.startVideo()
     return handle:call('startVideo')

@@ -71,6 +71,9 @@ abstract class HaylenUiTestCase {
     // The runtime permissions that the app loses before it starts, such as "android.permission.CAMERA", so their dialogs show again whatever a test before asked.
     open val revokedPermissions: List<String> = emptyList()
 
+    // Whether each test starts the app from its launcher. A test class that starts the app another way, such as by binding a service of the app, turns it off.
+    open val startsApp: Boolean = true
+
     // Every test starts from the home screen, which also closes the notification shade that a test before may have left open over the app.
     @Before
     fun launch() {
@@ -80,7 +83,10 @@ abstract class HaylenUiTestCase {
             device.executeShellCommand("pm revoke $identifier $permission")
             device.executeShellCommand("pm clear-permission-flags $identifier $permission user-set user-fixed")
         }
-        launchApp(launchArguments)
+
+        if (startsApp) {
+            launchApp(launchArguments)
+        }
     }
 
     private var simulatedLocation: Thread? = null

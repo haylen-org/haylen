@@ -36,6 +36,11 @@
             android:screenOrientation="behind"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" />
 
+        <!-- The service that holds the engine while a client binds it, as a car binds the service of a navigation app, which the UI tests of Android bind from their own process. -->
+        <service
+            android:name="com.haylen.plugins.nativedemo.NativeDemoEngineService"
+            android:exported="true" />
+
         <!-- Posts the notification of `notify` when its alarm goes off. -->
         <receiver
             android:name="com.haylen.plugins.nativedemo.NativeDemoNotifier"

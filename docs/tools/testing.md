@@ -691,6 +691,7 @@ The class `HaylenUiTestCase` starts the app again for each test, with the launch
 | --- | --- |
 | `launchArguments` | The launch arguments of the app, which a test class overrides, empty by default. |
 | `revokedPermissions` | The runtime permissions, such as `android.permission.CAMERA`, that the app loses before it starts, so their dialogs show again whatever a test before answered. |
+| `startsApp` | Whether each test starts the app from its launcher, `true` by default. A test class that starts the app another way, such as by binding a service of the app, turns it off. |
 | `element(label)`, `element(pattern)`, `elementStartingWith(prefix)` | The node whose content description or text is the text, matches the regular expression or starts with the text, or the text field whose hint, its label, does. |
 | `waitFor(...)`, `waitForStart(prefix)`, `tap(label)`, `tapButton(label)` | Waits until a node shows, and taps the node with the text, or the native button with the text, which the theme of Android may show in capitals. |
 | `labelOf(node)` | Reads the content description of a node, or the text of a native view, and gives nothing once its element left the accessibility tree of the app after the search, so a test that waits searches again. A node keeps describing its element while other elements come and go, as the node of a view does. |

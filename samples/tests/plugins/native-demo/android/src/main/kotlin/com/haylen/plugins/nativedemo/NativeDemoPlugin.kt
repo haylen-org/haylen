@@ -65,6 +65,7 @@ class NativeDemoPlugin : HaylenPlugin() {
         registerNotifications()
         registerRequirements()
         registerDependency()
+        registerEngineService()
         context.emitRetained("loaded", JSONObject().put("language", LANGUAGE).put("platform", "android"))
     }
 
@@ -338,6 +339,16 @@ class NativeDemoPlugin : HaylenPlugin() {
         context.register("requirementCheck") { _, reply ->
             context.requirements().require(HaylenRequirements.Requirement.permission(Manifest.permission.READ_CONTACTS))
             reply.success(JSONObject().put("met", true).put("language", LANGUAGE))
+        }
+    }
+
+    // The app that the service starts without an activity reports what it does, which the service hands its client.
+    private fun registerEngineService() {
+        NativeDemoEngineService.context = context
+        // The report runs on the main thread also while the app has no activity.
+        context.register("engineReport") { params, reply ->
+            NativeDemoEngineService.report = params as JSONObject
+            reply.success(JSONObject())
         }
     }
 
