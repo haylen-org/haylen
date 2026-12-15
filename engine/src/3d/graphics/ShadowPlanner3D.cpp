@@ -190,7 +190,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         float nearest = placed.z + radius;
         const RenderWorld3D::Instances instances = world.getInstances();
         for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
-            if (instances.visible[place] == 0 || instances.castsShadows[place] == 0) {
+            if (!isCasting(instances, place)) {
                 continue;
             }
 
@@ -441,7 +441,7 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
     tile.transparent.clear();
     tile.hooked = false;
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
-        if (instances.visible[place] == 0 || instances.castsShadows[place] == 0 || frustum.classify(instances.bounds[place]) == math::Frustum::Containment::Outside) {
+        if (!isCasting(instances, place) || frustum.classify(instances.bounds[place]) == math::Frustum::Containment::Outside) {
             continue;
         }
 
@@ -469,6 +469,12 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
     sortCasters(tile.casters);
     sortCasters(tile.transparent);
     return mix(digest + tile.casters.size() + (tile.transparent.size() << 32U));
+}
+
+// A batched instance draws only its copies, so one without copies casts nothing.
+bool ShadowPlanner3D::isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    return instances.visible[place] != 0 && instances.castsShadows[place] != 0 && !(batch.batched && batch.transforms.empty());
 }
 
 // The casters of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other and draw as one run.
