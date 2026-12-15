@@ -83,15 +83,18 @@ class WebChecks:
         "worker": "runs the app in the Worker mode",
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
-    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen or without a tap, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also the second field while the first one edits.
+    # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen, without a tap or right after a tap on a button, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also a text field while another one edits through the same text field of the page and the secret field while a text field edits.
     TEXT_INPUT_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": [
             "ready",
             "the app focused a field",
             "no field takes the focus under the turn screen",
             "the field that the app focused waits for a tap",
+            "the app focused the second field",
+            "a field that the app focused after a tap on a button waits for a tap",
             "the first field took the keys",
-            "the second field took the keys",
+            "the second text field took the keys",
+            "the secret field took the keys",
             "the field of the page selects its text",
         ],
         "mouse": [
@@ -99,7 +102,8 @@ class WebChecks:
             "the app focused a field",
             "the field that the app focused takes the keys at once",
             "the first field took the keys",
-            "the second field took the keys",
+            "the second text field took the keys",
+            "the secret field took the keys",
             "the field of the page selects its text",
         ],
     }
@@ -425,7 +429,7 @@ class WebChecks:
                     report = self.drive("text-input-check.mjs", (), "the text input check of the web", served.page(query), mode)
                     WebChecks.check_steps(report, WebChecks.TEXT_INPUT_STEPS[mode], f"The page of the text input check{place} in a browser that {browser}")
         self.context.terminal.success(
-            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen or before a tap, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
+            "A field that the app focused on its own gave its text field of the page no focus on a phone, under the turn screen, before a tap or right after a tap on a button, and gave it the focus at once on a desktop, and a tap of a finger and a click of the mouse whose press and release arrived at once started the editing of the field they pressed, also while another field edited through the same text field of the page or another one, and the keys typed right after them reached that field, whose text field of the page held the text and selected it, on the page and in the Worker mode."
         )
 
     def gamepads(self, api: str | None) -> None:
