@@ -32,7 +32,7 @@ void FlyControl3D::update(Camera3D& camera, const Input& input, float deltaTime)
     options.speed *= std::pow(1.0F + options.zoomSpeed, input.zoom);
 
     const float blend = getBlend(options.smoothing, deltaTime);
-    angles = angles + (goalAngles - angles) * blend;
+    angles = ease(angles, goalAngles, blend);
     const math::Quat turn = getTurn(angles.x, angles.y);
 
     // The first person walks along the ground whatever the pitch, and only the fly control climbs with the look.
@@ -46,7 +46,7 @@ void FlyControl3D::update(Camera3D& camera, const Input& input, float deltaTime)
     }
 
     const math::Vec3 goalVelocity = direction * (options.speed * (input.fast ? options.fastFactor : 1.0F));
-    velocity = math::Vec3::lerp(velocity, goalVelocity, blend);
+    velocity = ease(velocity, goalVelocity, blend);
     camera.position = camera.position + velocity * deltaTime;
     camera.rotation = turn;
 }

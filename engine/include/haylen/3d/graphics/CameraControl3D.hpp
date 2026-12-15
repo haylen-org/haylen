@@ -77,12 +77,22 @@ class CameraControl3D {
     // The share of the way to its goal that a value smoothed over the time in seconds moves in a frame of the time, which closes the same share each second at any frame rate, and all of it without smoothing.
     [[nodiscard]] static float getBlend(float smoothing, float deltaTime) noexcept;
 
+    // Moves a value the share of the blend of the way to its goal, and lands on the goal once a step no longer brings it closer, so a smoothed value reaches its goal in a bounded number of frames and then holds it exactly. A camera that nothing moves thus stays the same from frame to frame, which the effects that gather the frames of a still view need.
+    [[nodiscard]] static float ease(float value, float goal, float blend) noexcept;
+    [[nodiscard]] static math::Vec2 ease(math::Vec2 value, math::Vec2 goal, float blend) noexcept;
+    [[nodiscard]] static math::Vec3 ease(math::Vec3 value, math::Vec3 goal, float blend) noexcept;
+    [[nodiscard]] static math::Quat ease(const math::Quat& value, const math::Quat& goal, float blend) noexcept;
+
     // The turn of a camera that looks along the yaw around `y` and the pitch above the horizon, in radians, and the angles of a turn.
     [[nodiscard]] static math::Quat getTurn(float yaw, float pitch);
     [[nodiscard]] static math::Vec2 getAngles(const math::Quat& turn) noexcept;
 
     // Throws `std::invalid_argument` for a value that is not a finite number of 0 or more, which the sentence names.
     static void checkAmount(float value, const char* what);
+
+  private:
+    // The squared distance of a turn from its goal on the side of the goal that the turn lies on.
+    [[nodiscard]] static float getGap(const math::Quat& turn, const math::Quat& goal) noexcept;
 };
 
 } // namespace haylen::graphics3d

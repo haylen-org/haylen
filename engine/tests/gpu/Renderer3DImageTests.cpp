@@ -41,6 +41,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/MeshTools3D.hpp"
+#include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -301,6 +302,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
     void drawScene(std::function<void(graphics2d::Renderer2D&)> overlay, std::optional<int> frames) {
         // clang-format off
         fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, overlay = std::move(overlay)](core::Engine& engine) {
+            if (orbit) {
+                orbit->update(camera, {}, kFrameTimes[orbitFrames++ % kFrameTimes.size()]);
+            }
+
             engine.getFrameComposer().beginCapture(target);
             engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
             if (overlay) {
@@ -537,6 +542,9 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return count;
     }
 
+    // The times of frames that a display shows, which vary a little from frame to frame as they do on every device, and that the orbit control of a test moves the camera by.
+    static constexpr std::array<float, 5> kFrameTimes = {1.0F / 60.0F, 1.0F / 57.0F, 1.0F / 63.0F, 1.0F / 59.0F, 1.0F / 61.0F};
+
     // The frames after which a still view keeps its image: its effects gather every pattern of their noise, and then its antialiasing gathers the frames of its jitter, as the tiles of a capture wait for at most.
     static constexpr int kKeepFrames = graphics3d::Renderer3D::kMaxTileFrames + 2;
 
@@ -594,6 +602,10 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
     graphics3d::Camera3D camera;
     graphics3d::Mesh3D triangle;
     std::shared_ptr<graphics3d::RenderWorld3D> world = std::make_shared<graphics3d::RenderWorld3D>();
+
+    // The orbit control that moves the camera in every frame that draws the scene, as an app moves its camera, when a test makes one, and the frames it moved the camera in.
+    std::optional<graphics3d::OrbitControl3D> orbit;
+    std::size_t orbitFrames = 0;
 };
 
 // The near triangle hides the far one whatever order they were added in, with the depth that each graphics API clears and compares.
@@ -3586,6 +3598,27 @@ TEST_P(GpuRenderer3DTest, KeepsTheImageOfAStillViewOnceItsNoiseAndJitterGathered
     camera.effects = {};
     camera.antialiasing = "temporal";
     expectStillImage("The temporal antialiasing kept changing.");
+}
+
+// A camera that an orbit control moves in every frame, by the times of frames that vary as a display shows them, holds still once nothing moves the orbit, so every effect of the screen and the temporal antialiasing gather the view into an image that stays, as they do for a camera that the app placed once.
+TEST_P(GpuRenderer3DTest, KeepsTheImageOfAViewThatAnOrbitControlHoldsStill) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    addRoom();
+    addMethods();
+    orbit.emplace(graphics3d::OrbitControl3D::Options{.target = {0.0F, 1.0F, 0.0F}});
+    orbit->attach(camera);
+    for (const std::string_view effect : {"horizons", "contactShadows", "screenReflections", "screenGlobalIllumination"}) {
+        for (const std::string_view antialiasing : {"", "temporal"}) {
+            camera.effects = {std::string(effect)};
+            camera.antialiasing = std::string(antialiasing);
+            expectStillImage(std::format("The effect \"{}\" with the antialiasing \"{}\" kept changing under an orbit control at rest.", effect, antialiasing));
+        }
+    }
+
+    camera.effects = {};
+    camera.antialiasing = "temporal";
+    expectStillImage("The temporal antialiasing kept changing under an orbit control at rest.");
 }
 
 // A change of a material in a view that keeps its image shows at once, since the view no longer holds still and gathers its frames again.

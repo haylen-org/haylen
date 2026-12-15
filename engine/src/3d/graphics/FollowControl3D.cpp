@@ -51,8 +51,8 @@ void FollowControl3D::update(Camera3D& camera, const Input& input, float deltaTi
     goalAngles.y = std::clamp(goalAngles.y - input.rotate.y * options.rotateSpeed, options.minPitch, options.maxPitch);
     options.distance = std::clamp(options.distance * std::pow(1.0F - options.zoomSpeed, input.zoom), options.minDistance, options.maxDistance);
 
-    pivot = math::Vec3::lerp(pivot, options.target + options.pivot, getBlend(options.followSmoothing, deltaTime));
-    angles = angles + (goalAngles - angles) * getBlend(options.turnSmoothing, deltaTime);
+    pivot = ease(pivot, options.target + options.pivot, getBlend(options.followSmoothing, deltaTime));
+    angles = ease(angles, goalAngles, getBlend(options.turnSmoothing, deltaTime));
     const math::Quat turn = getTurn(angles.x, angles.y);
     const math::Vec3 back = turn.rotate(math::Vec3::forward() * -1.0F);
 
@@ -63,7 +63,7 @@ void FollowControl3D::update(Camera3D& camera, const Input& input, float deltaTi
             reach = std::clamp(*hit - options.margin, 0.0F, options.distance);
         }
     }
-    arm = reach < arm ? reach : arm + (reach - arm) * getBlend(options.armSmoothing, deltaTime);
+    arm = reach < arm ? reach : ease(arm, reach, getBlend(options.armSmoothing, deltaTime));
 
     camera.rotation = turn;
     camera.position = pivot + back * arm;

@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -30,6 +33,29 @@ class CameraControl3DTest : public ::testing::Test {
         Camera3D camera;
         camera.position = {0.0F, 0.0F, 5.0F};
         return camera;
+    }
+
+    // The times of frames that a display shows, which vary a little from frame to frame as they do on every device.
+    static constexpr std::array<float, 5> kFrameTimes = {1.0F / 60.0F, 1.0F / 57.0F, 1.0F / 63.0F, 1.0F / 59.0F, 1.0F / 61.0F};
+
+    // Moves the camera through the control with the input for a second, then updates it without input until it rests, and expects every later frame to keep the camera bit for bit, as the effects that gather the frames of a still view need.
+    static void expectHoldsStill(CameraControl3D& control, Camera3D& camera, const CameraControl3D::Input& input, const std::string& what) {
+        for (int frame = 0; frame < 60; ++frame) {
+            control.update(camera, input, kFrameTimes[static_cast<std::size_t>(frame) % kFrameTimes.size()]);
+        }
+
+        for (int frame = 0; frame < 2000; ++frame) {
+            control.update(camera, {}, kFrameTimes[static_cast<std::size_t>(frame) % kFrameTimes.size()]);
+        }
+
+        const Camera3D rested = camera;
+        int moved = 0;
+        for (int frame = 0; frame < 120; ++frame) {
+            control.update(camera, {}, kFrameTimes[static_cast<std::size_t>(frame) % kFrameTimes.size()]);
+            moved += camera == rested ? 0 : 1;
+        }
+
+        EXPECT_EQ(moved, 0) << what;
     }
 
     // The sentence that framing refuses the box, the area or the padding with, or an empty one when it frames them.
@@ -143,6 +169,32 @@ TEST_F(CameraControl3DTest, ShakeFadesItsTraumaAndThenLeavesTheCameraStill) {
     shake.apply(still, kFrame);
     EXPECT_FLOAT_EQ(shake.getTrauma(), 0.0F);
     EXPECT_EQ(still.position, facingOrigin().position);
+}
+
+// Every control eases its camera toward its goal and lands on the goal, so a camera that nothing moves any longer stays the same in every frame, whatever the times of the frames.
+TEST_F(CameraControl3DTest, ControlsAtRestHoldTheCameraStillThroughFramesOfVaryingTimes) {
+    for (const OrbitControl3D::Mode mode : {OrbitControl3D::Mode::Orbit, OrbitControl3D::Mode::Map, OrbitControl3D::Mode::Arcball, OrbitControl3D::Mode::Trackball}) {
+        Camera3D camera = facingOrigin();
+        OrbitControl3D orbit{OrbitControl3D::Options{.mode = mode, .target = {0.3F, 0.7F, -0.2F}}};
+        orbit.attach(camera);
+        expectHoldsStill(orbit, camera, {.rotate = {7.0F, 3.0F}, .pan = {2.0F, -1.0F}, .zoom = 0.1F}, std::format("The orbit control of the mode \"{}\" kept moving.", core::EnumNames<OrbitControl3D::Mode>::name(mode)));
+    }
+
+    Camera3D flying = facingOrigin();
+    FlyControl3D fly{FlyControl3D::Options{.speed = 2.0F}};
+    fly.attach(flying);
+    expectHoldsStill(fly, flying, {.rotate = {5.0F, 2.0F}, .move = {0.3F, 0.0F, -1.0F}}, "The fly control kept moving.");
+
+    Camera3D following = facingOrigin();
+    FollowControl3D follow{FollowControl3D::Options{.target = {0.4F, 1.1F, -0.6F}, .distance = 4.0F}};
+    follow.attach(following);
+    expectHoldsStill(follow, following, {.rotate = {6.0F, -2.0F}, .zoom = 0.2F}, "The follow control kept moving.");
+
+    Camera3D riding;
+    const math::Spline3D path{{{0.0F, 0.0F, 0.0F}, {1.0F, 0.5F, -5.0F}, {0.0F, 1.0F, -10.0F}}};
+    RailControl3D rail{path, {.speed = 2.0F}};
+    rail.attach(riding);
+    expectHoldsStill(rail, riding, {.move = {0.0F, 0.0F, -1.0F}}, "The rail control kept moving.");
 }
 
 // A pan that runs far keeps the target on the edge of its bounds, so the scene never leaves the view, while the camera still turns and zooms freely.

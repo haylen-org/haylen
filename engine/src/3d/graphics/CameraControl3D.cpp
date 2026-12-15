@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "haylen/input/Input.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
@@ -144,6 +145,39 @@ CameraControl3D::Framing CameraControl3D::getFraming(const Camera3D& camera, con
 
 float CameraControl3D::getBlend(float smoothing, float deltaTime) noexcept {
     return smoothing > 0.0F ? 1.0F - std::exp(-deltaTime / smoothing) : 1.0F;
+}
+
+// A blend of 1 takes the goal at once, and otherwise the step toward the goal rounds to nothing once the value lies within the rounding of the goal, and the value then takes the goal, which it keeps in every later frame.
+float CameraControl3D::ease(float value, float goal, float blend) noexcept {
+    if (blend >= 1.0F) {
+        return goal;
+    }
+
+    const float next = value + (goal - value) * blend;
+    return next == value ? goal : next;
+}
+
+math::Vec2 CameraControl3D::ease(math::Vec2 value, math::Vec2 goal, float blend) noexcept {
+    return {ease(value.x, goal.x, blend), ease(value.y, goal.y, blend)};
+}
+
+math::Vec3 CameraControl3D::ease(math::Vec3 value, math::Vec3 goal, float blend) noexcept {
+    return {ease(value.x, goal.x, blend), ease(value.y, goal.y, blend), ease(value.z, goal.z, blend)};
+}
+
+// A blend of 1 takes the goal at once, and otherwise a turn measures how far it lies from its goal by the squared distance of the quaternions on the side of the goal that it lies on, which stays exact for turns that nearly meet, so every step either brings the turn strictly closer or lands it on the goal, where the normalization of a step would otherwise keep moving it.
+math::Quat CameraControl3D::ease(const math::Quat& value, const math::Quat& goal, float blend) noexcept {
+    if (value == goal || blend >= 1.0F) {
+        return goal;
+    }
+
+    const math::Quat next = math::Quat::slerp(value, goal, blend);
+    return getGap(next, goal) < getGap(value, goal) ? next : goal;
+}
+
+float CameraControl3D::getGap(const math::Quat& turn, const math::Quat& goal) noexcept {
+    const float side = math::Quat::dot(turn, goal) < 0.0F ? -1.0F : 1.0F;
+    return math::Vec4::distanceSquared({turn.x, turn.y, turn.z, turn.w}, {goal.x * side, goal.y * side, goal.z * side, goal.w * side});
 }
 
 math::Quat CameraControl3D::getTurn(float yaw, float pitch) {

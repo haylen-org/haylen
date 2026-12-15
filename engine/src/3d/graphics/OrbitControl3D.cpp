@@ -90,13 +90,16 @@ void OrbitControl3D::attach(const Camera3D& camera) {
     spin = {};
 }
 
-// The free modes turn around the up and right axes of the camera itself, so a drag always turns the view the way the pointer moves.
+// The free modes turn around the up and right axes of the camera itself, so a drag always turns the view the way the pointer moves. A turn too small to change the goal, such as none at all, keeps the goal as it is, which normalizing it again would move.
 void OrbitControl3D::turnFreely(math::Vec2 rotate) {
     const math::Vec3 up = goalTurn.rotate(math::Vec3::up());
     const math::Vec3 right = goalTurn.rotate(math::Vec3::right());
     const math::Quat yaw = math::Quat::fromAxisAngle(up, -rotate.x * options.rotateSpeed);
     const math::Quat pitch = math::Quat::fromAxisAngle(right, -rotate.y * options.rotateSpeed);
-    goalTurn = (yaw * pitch * goalTurn).getNormalized();
+    const math::Quat turned = yaw * pitch * goalTurn;
+    if (turned != goalTurn) {
+        goalTurn = turned.getNormalized();
+    }
 }
 
 void OrbitControl3D::update(Camera3D& camera, const Input& input, float deltaTime) {
@@ -138,9 +141,9 @@ void OrbitControl3D::update(Camera3D& camera, const Input& input, float deltaTim
     goalTarget = keepInBounds(goalTarget);
 
     const float blend = getBlend(options.smoothing, deltaTime);
-    target = math::Vec3::lerp(target, goalTarget, blend);
-    distance += (goalDistance - distance) * blend;
-    turn = math::Quat::slerp(turn, goalTurn, blend);
+    target = ease(target, goalTarget, blend);
+    distance = ease(distance, goalDistance, blend);
+    turn = ease(turn, goalTurn, blend);
     place(camera);
 }
 

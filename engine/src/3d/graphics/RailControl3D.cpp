@@ -58,8 +58,8 @@ void RailControl3D::update(Camera3D& camera, const Input& input, float deltaTime
     const math::Vec3 look = options.target ? *options.target - goal : rail.getTangentAtDistance(options.distance);
     const math::Quat goalTurn = look.getLengthSquared() > 0.0F ? math::Quat::lookRotation(look.getNormalized()) : turn;
     const float blend = placed ? getBlend(options.smoothing, deltaTime) : 1.0F;
-    position = math::Vec3::lerp(position, goal, blend);
-    turn = math::Quat::slerp(turn, goalTurn, blend);
+    position = ease(position, goal, blend);
+    turn = ease(turn, goalTurn, blend);
     placed = true;
 
     camera.position = position;
