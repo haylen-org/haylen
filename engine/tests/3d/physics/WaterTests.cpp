@@ -11,6 +11,7 @@
 #include "haylen/3d/physics/Body.hpp"
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ForceField3D.hpp"
+#include "haylen/3d/physics/Grabber3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
@@ -33,6 +34,17 @@ class Water3DTest : public ::testing::Test {
     // A crate of wood half as dense as water, which floats with half of it under the surface.
     [[nodiscard]] Body addCrate(World& world, math::Vec3 position) const {
         return world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = position, .sleepEnabled = false});
+    }
+
+    // A boat with a floor of ballast between two tanks of air and two thin side walls, which floats with its floor under the water line and its tanks high above it.
+    [[nodiscard]] Body addBoat(World& world, math::Vec3 position) const {
+        CollisionShape3D::StaticCompound parts;
+        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.1F, 1.0F}}, .density = 2500.0F}), .position = {0.0F, -0.2F, 0.0F}});
+        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {-0.85F, 0.1F, 0.0F}});
+        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {0.85F, 0.1F, 0.0F}});
+        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.4F, 0.05F}}, .density = 500.0F}), .position = {0.0F, 0.05F, -0.475F}});
+        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.4F, 0.05F}}, .density = 500.0F}), .position = {0.0F, 0.05F, 0.475F}});
+        return world.addBody({.shape = backend.createShape({.geometry = parts}), .position = position, .sleepEnabled = false});
     }
 
     // A sea whose surface rests at a height of zero.
@@ -176,6 +188,48 @@ TEST_F(Water3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     water.readExclusionBoxes(boxes);
     ASSERT_EQ(boxes.size(), 1U);
     EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
+}
+
+// A hand that grabs a boat by the top of a tank and drags it two meters across the sea pulls it as calmly as on land: the boat follows the hand, stays upright with its dry hold over the waves and stops without a tremble once the hand holds still, so buoyancy and the spring of the hand never feed each other.
+TEST_F(Water3DTest, FollowsAHandThatDragsABoatAcrossTheWavesWithoutTrembling) {
+    for (const float amplitude : {0.0F, 0.15F}) {
+        World world({}, backend);
+        const Body boat = addBoat(world, {0.0F, 0.0F, 0.0F});
+        ForceField3D::Options harbor = sea();
+        harbor.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 8.0F, .amplitude = amplitude, .steepness = 0.3F}, {.direction = {-1.0F, 0.3F}, .wavelength = 2.5F, .amplitude = amplitude * 0.27F}});
+        harbor.exclusions = {{.body = boat, .position = {0.0F, 0.1F, 0.0F}, .size = {1.4F, 0.5F, 0.9F}}};
+        const ForceField3D water(world, harbor);
+        run(world, 120);
+
+        Grabber3D hand(world, {.strength = 40.0F});
+        const math::Vec3 top = boat.getPosition() + boat.getRotation().rotate({0.85F, 0.45F, 0.0F});
+        hand.grab(boat, top);
+        float lowestUp = 1.0F;
+        float fastest = 0.0F;
+        for (int step = 1; step <= 120; ++step) {
+            hand.moveTo(top + math::Vec3{2.0F * static_cast<float>(step) / 120.0F, 0.0F, 0.0F});
+            world.step(kStep);
+            lowestUp = std::min(lowestUp, boat.getRotation().rotate(math::Vec3::up()).y);
+            fastest = std::max(fastest, boat.getLinearVelocity().getLength());
+        }
+
+        run(world, 60);
+        float shake = 0.0F;
+        math::Vec3 before = boat.getLinearVelocity();
+        for (int step = 0; step < 60; ++step) {
+            world.step(kStep);
+            lowestUp = std::min(lowestUp, boat.getRotation().rotate(math::Vec3::up()).y);
+            const math::Vec3 velocity = boat.getLinearVelocity();
+            shake = std::max(shake, (velocity - before).getLength() / kStep);
+            before = velocity;
+        }
+
+        SCOPED_TRACE(amplitude);
+        EXPECT_LT((hand.getHandle() - hand.getTarget()).getLength(), 0.25F);
+        EXPECT_GT(lowestUp, std::cos(math::Math::radians(20.0F)));
+        EXPECT_LT(fastest, 3.0F);
+        EXPECT_LT(shake, 5.0F);
+    }
 }
 
 TEST_F(Water3DTest, FloatsBodiesOnWavesCurrentsAndExclusionsWithoutAllocating) {
