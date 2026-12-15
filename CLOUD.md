@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | The machine round of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | The machines round and round2 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-15, after the trial of NoMac
+Last updated: 2026-12-15, after the launch of round2
 
 ## 🏃 Running Now
 
@@ -19,7 +19,8 @@ Last updated: 2026-12-15, after the trial of NoMac
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 | After 10 hours, by its shutdown timer | The lines verify-3d, verify-platform, ssgi-3d, storage-buffers and android-keyboard, which finish the cards in doing and testing | About US$0.30 (estimate) | Just started |
+| 🟢 | round | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 | After 10 hours, by its shutdown timer | The lines verify-3d, verify-platform, ssgi-3d, storage-buffers and android-keyboard and carplay, which finish the cards in doing and testing | About US$0.30 (estimate) | About US$0.45 by 06:35 |
+| 🟢 | round2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 06:40 | After 9 hours, by its shutdown timer | The lines storage-buffers and platform-fixes, since round ran at a load near 50 on its 16 cores | About US$0.30 (estimate) | Just started |
 
 ### 🟣 Scaleway
 
