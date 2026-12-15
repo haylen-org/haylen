@@ -1,18 +1,26 @@
 import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
-// The car display of CarPlay shows the map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, previews the routes of the dashboard and guides the trip that the driver starts there, with the maneuvers of the Lua route, also while the phone shows its Home Screen, and the Dashboard of CarPlay shows the map of the app with that guidance. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. No command attaches the CarPlay display of a simulator without a window, so without one the test is skipped.
+// CarPlay starts the app for its Dashboard as its display attaches while the app is installed, without the phone, and gives the Dashboard scene only to that process, so the test connects the car again and attaches to that process for every check. The car display of CarPlay shows the map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, and previews the routes of the dashboard. The Dashboard shows the map of the app with the shortcuts to its trips, and a shortcut previews its trip on the car display. The trip that the driver starts there is guided with the maneuvers of the Lua route while the phone shows its Home Screen, and the Dashboard shows the map of the app with that guidance. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
 class CarPlayTests: HaylenUITestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
     // CarPlay hides the bar and the map buttons of a map template about ten seconds after the last touch.
     static let hideTimeout: TimeInterval = 20
     static let appName = "Car Dashboard"
+    static let firstTrip = "Downtown"
 
-    func testTheCarDisplayGuidesTheChosenRoute() throws {
-        waitFor(element("Navigation"))
+    override var launchesApp: Bool {
+        false
+    }
+
+    func testTheCarRunsTheAppAlone() throws {
         let carPlay = XCUIApplication(bundleIdentifier: Self.carPlay)
         try XCTSkipIf(carPlay.state == .notRunning, "The device has no CarPlay display. Attach the one of a simulator with I/O > External Displays > CarPlay of the Simulator app of Xcode 26.")
+        connectCarPlay()
+        waitUntil("CarPlay did not start the app for its Dashboard after the car connected again.") {
+            app.state == .runningBackground
+        }
 
         openApp(in: carPlay)
         let templates = XCUIApplication(bundleIdentifier: Self.templates)
@@ -28,12 +36,29 @@ class CarPlayTests: HaylenUITestCase {
         waitFor(zoomIn)
 
         pressBarButton(in: templates)
-        waitFor(labeled("Downtown", in: templates))
-        waitFor(labeled("Go", in: templates)).tap()
+        waitFor(labeled(Self.firstTrip, in: templates))
+        waitFor(labeled("Go", in: templates))
+        pressBarButton(in: templates)
+        waitUntil("Closing the previews must bring back the button of the routes.") {
+            !labeled("Go", in: templates).exists
+        }
 
-        // The phone goes to its Home Screen, and the app keeps driving the car display, which still shows it.
+        // While no guidance drives, the Dashboard shows the map of the app with a shortcut to a trip, which opens the app on the car display with the route of the trip previewed. CarPlay draws the shortcuts in the process of its templates, beside the map that its home screen draws.
+        let map = showDashboard(of: carPlay)
+        waitUntil("The Dashboard must offer the shortcut to the first trip of the app.") {
+            dashboardShows(startingWith: Self.firstTrip, of: carPlay, in: templates)
+        }
+        let shortcut = try shortcutButton(Self.firstTrip, in: templates)
+        XCTAssertFalse(showsPlaceholder(map), "The Dashboard must show the map of the app instead of its icon.")
+        shortcut.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let go = waitFor(labeled("Go", in: templates))
+        // On the simulator a press on the preview that a shortcut opened does not reach the app, so the test opens the app from the home screen of apps, which keeps the preview.
+        openApp(in: carPlay)
+        // The windows of the Dashboard stay in the tree of the templates above the car display, where XCUITest finds no point of the button of the preview to tap, so the test taps its place.
+        go.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        // The app guides the trip on the car display while the phone shows its Home Screen.
         let firstTurn = waitFor(labeled(startingWith: "Turn right", in: templates))
-        XCUIDevice.shared.press(.home)
         waitUntil("The guidance does not move on to the next maneuver once the car turns.") {
             !firstTurn.exists && labeled(startingWith: "Turn left", in: templates).exists
         }
@@ -42,10 +67,10 @@ class CarPlayTests: HaylenUITestCase {
         let alongTheLake = templates.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "^2[.,][0-4] (km|mi)$")).firstMatch
         waitFor(alongTheLake)
 
-        // The Dashboard of CarPlay shows the map that the app draws on the display of its scene, with the maneuver of the guidance over it, and a capture of the CarPlay display shows the map there.
+        // The Dashboard of CarPlay shows the map that the app draws on the display of its scene, with the maneuver of the guidance over it.
         showDashboard(of: carPlay)
         waitUntil("The Dashboard of CarPlay must show the guidance of the app.") {
-            showsText(startingWith: "Turn left", in: carPlay) || showsText(startingWith: "Turn left", in: templates)
+            dashboardShows(startingWith: "Turn left", of: carPlay, in: templates)
         }
 
         openApp(in: carPlay)
@@ -71,28 +96,46 @@ class CarPlayTests: HaylenUITestCase {
         labeled(Self.appName, in: carPlay).tap()
     }
 
-    // The home button of the status bar of CarPlay leaves an app for the home screen of apps or the Dashboard, whichever showed last, and moves between the two.
+    // The home button of the status bar of CarPlay leaves an app for the home screen of apps or the Dashboard, whichever showed last, and moves between the two. Both keep the other in the tree beside the display, so a screen shows only where a tap reaches it.
     func showHomeScreen(of carPlay: XCUIApplication) {
-        let icon = labeled(Self.appName, in: carPlay)
-        if icon.waitForExistence(timeout: 5) {
-            return
-        }
-        homeButton(of: carPlay).tap()
-        if !icon.waitForExistence(timeout: 5) {
-            homeButton(of: carPlay).tap()
-        }
-        waitFor(icon)
+        show(labeled(Self.appName, in: carPlay), of: carPlay, "CarPlay must show its home screen of apps.")
     }
 
-    // The home button leaves the app for the Dashboard, or for the home screen of apps, from where it moves on to the Dashboard.
-    func showDashboard(of carPlay: XCUIApplication) {
-        let icon = labeled(Self.appName, in: carPlay)
-        homeButton(of: carPlay).tap()
-        if icon.waitForExistence(timeout: 5) {
+    // The map of the Dashboard is the place where the Dashboard shows the map of the app, or its icon.
+    @discardableResult
+    func showDashboard(of carPlay: XCUIApplication) -> XCUIElement {
+        let map = carPlay.descendants(matching: .any)["CARAppTodayViewMapView"]
+        show(map, of: carPlay, "CarPlay must show its Dashboard.")
+        return map
+    }
+
+    func show(_ element: XCUIElement, of carPlay: XCUIApplication, _ message: String) {
+        for _ in 0..<2 where !isShowing(element, timeout: 5) {
             homeButton(of: carPlay).tap()
         }
-        waitUntil("CarPlay must leave its home screen of apps for the Dashboard.") {
-            !icon.exists
+        waitUntil(message) {
+            element.exists && element.isHittable
+        }
+    }
+
+    // A screen of CarPlay slides in, so its elements take a tap only once it stopped.
+    func isShowing(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: element)
+        return XCTWaiter.wait(for: [shown], timeout: timeout) == .completed
+    }
+
+    // A shortcut of the Dashboard is a button without a label that covers the name of its trip, so the test finds the button under the name, and taps its place, since XCUITest never counts the cards of the Dashboard as hittable.
+    func shortcutButton(_ trip: String, in templates: XCUIApplication) throws -> XCUIElement {
+        let name = waitFor(labeled(trip, in: templates))
+        let center = CGPoint(x: name.frame.midX, y: name.frame.midY)
+        let button = templates.buttons.allElementsBoundByIndex.first { $0.frame.contains(center) }
+        return try XCTUnwrap(button, "The Dashboard must show a button under the name of the trip \"\(trip)\".")
+    }
+
+    // CarPlay shows the icon of an app in the middle of the map of the Dashboard while the app draws nothing there.
+    func showsPlaceholder(_ map: XCUIElement) -> Bool {
+        map.descendants(matching: .image).allElementsBoundByIndex.contains { image in
+            image.frame.width < map.frame.width / 2 && abs(image.frame.midX - map.frame.midX) < 1 && abs(image.frame.midY - map.frame.midY) < 1
         }
     }
 
@@ -128,10 +171,11 @@ class CarPlayTests: HaylenUITestCase {
         root.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
-    // A scene that left the display may keep its texts, so a text shows only where a tap reaches it.
-    func showsText(startingWith prefix: String, in root: XCUIApplication) -> Bool {
-        let text = labeled(startingWith: prefix, in: root)
-        return text.exists && text.isHittable
+    // CarPlay draws the cards of the Dashboard, its shortcuts and its guidance, in windows of the process of its templates over the widgets of its home screen, which XCUITest never counts as hittable, so a text shows on the Dashboard when it lies in the frame of those widgets.
+    func dashboardShows(startingWith prefix: String, of carPlay: XCUIApplication, in templates: XCUIApplication) -> Bool {
+        let widgets = carPlay.descendants(matching: .any)["CARAppTodayViewWidgetContainer"].frame
+        let texts = templates.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).allElementsBoundByIndex
+        return texts.contains { widgets.contains($0.frame) }
     }
 
     func labeled(startingWith prefix: String, in root: XCUIApplication) -> XCUIElement {

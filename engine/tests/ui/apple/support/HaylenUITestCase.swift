@@ -25,6 +25,11 @@ class HaylenUITestCase: XCTestCase {
     var simulatesLocation = false
 #endif
 
+    // Whether each test starts the app before it runs. A test class whose app another part of the system starts, such as CarPlay, turns it off and attaches to the process that the system started.
+    var launchesApp: Bool {
+        true
+    }
+
 #if os(iOS)
     // The orientation that the device takes before the app starts, which a test class of an app of one orientation names, since an iPad held in the other one gives the app a window of the other shape, which the engine covers with the screen that asks to turn the device. Nil leaves the device as it is.
     var startOrientation: UIDeviceOrientation? {
@@ -62,7 +67,9 @@ class HaylenUITestCase: XCTestCase {
         // An Apple TV that sleeps launches no app, and a press of its remote wakes it, as the press of a person does. The press is an arrow, which moves only the focus of the screen in front, since tvOS acts on the Home button a moment later, when it would send the app that just launched to the background.
         XCUIRemote.shared.press(.down)
 #endif
-        app.launch()
+        if launchesApp {
+            app.launch()
+        }
     }
 
     // Gives back what the test changed and ends the app, which a test class extends before it calls this one.
@@ -261,6 +268,14 @@ class HaylenUITestCase: XCTestCase {
         button.tap()
 #endif
         XCTAssertTrue(alert.waitForNonExistence(timeout: timeout), "The alert \"\(alert.label)\" stays after the answer.", file: file, line: line)
+    }
+#endif
+
+#if os(iOS) && targetEnvironment(simulator)
+    // Connects the CarPlay display of the Simulator app again, as a car that the phone connects to, so CarPlay starts the app for its Dashboard. Only the menu of the Simulator app attaches that display, which the runner cannot reach, so the test asks "haylen test --ui" in a line of its output, and the run turns the display off and on through the menu. The test then waits for what CarPlay starts.
+    func connectCarPlay() {
+        print("HaylenConnectCarPlay")
+        fflush(stdout)
     }
 #endif
 
