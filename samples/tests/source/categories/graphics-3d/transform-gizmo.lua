@@ -261,7 +261,7 @@ function TransformGizmo:update(dt)
     end
 end
 
--- Checks once that the dot at the middle of the gizmo and the reach handle answer where the view shows them, so a run of every test fails on a gizmo whose handles leave reach.
+-- Checks once that the dot at the middle of the gizmo, the reach handle and the ball of the axis `y` of the view gizmo answer where the view shows them, so a run of every test fails on a gizmo whose handles leave reach.
 function TransformGizmo:checkHandles(view)
     local eye = self:eye()
     local options = {destination = view}
@@ -272,6 +272,15 @@ function TransformGizmo:checkHandles(view)
     self.results = self.results or Results(self.entry.code)
     local passed = center == 'moveView' and tip == 'lampReach'
     self.results:set('handles', passed and 'pass' or 'fail', 'The gizmo and the reach handle answer where they show', string.format('The middle of the gizmo answers %s and the dot of the reach answers %s.', tostring(center), tostring(tip)))
+    local up
+    for _, axis in ipairs(self.axes:axes(eye, view)) do
+        if axis.label == 'y' then
+            up = axis
+        end
+    end
+    local side = up and self.axes:pick(eye, up.x, up.y, options)
+    local picked = side ~= nil and (side - m.up()):length() < 1.0e-4
+    self.results:set('viewGizmo', picked and 'pass' or 'fail', 'The ball of the axis y of the view gizmo answers where it shows', string.format('The ball shows at %.0f, %.0f and answers %s.', up and up.x or -1, up and up.y or -1, tostring(side)))
 end
 
 -- Draws the view gizmo over the corner of the view, after the world.
