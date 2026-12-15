@@ -22,6 +22,7 @@ const float kHaylenMomentsExponent = 5.54;
 // The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface and the mask of outlines read through a sampler of their own and a transmissive surface through the sampler of single texels.
 @sample_type haylen_view_depth depth
 layout(binding=14) uniform texture2D haylen_view_depth;
+#endif
 
 // 1 over the distance along the camera of a depth of the depth image of the view, through its logarithm for a view of logarithmic depth and otherwise through the four numbers of the draw block, `(z * depth + w) / (x * depth + y)`, so the far plane of a projection without one gives 0, where nothing lies.
 float haylen_scene_inverse_distance(float depth, vec4 numbers) {
@@ -32,7 +33,6 @@ float haylen_scene_inverse_distance(float depth, vec4 numbers) {
     return (numbers.z * depth + numbers.w) / (numbers.x * depth + numbers.y);
 #endif
 }
-#endif
 #if defined(HAYLEN_SOFT) || defined(HAYLEN_OUTLINE)
 @sampler_type haylen_view_depth_sampler nonfiltering
 layout(binding=11) uniform sampler haylen_view_depth_sampler;
