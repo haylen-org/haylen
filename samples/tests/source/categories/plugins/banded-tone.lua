@@ -5,7 +5,6 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
-local LowSun = require('categories.graphics-3d.low-sun')
 local RenderGallery = require('categories.plugins.render-gallery')
 local RenderOffers = require('categories.plugins.render-offers')
 local Stage3D = require('harness.stage3d')
@@ -23,8 +22,10 @@ BandedTone.appCurves = {{id = 'bands', text = 'Bands'}, {id = 'softRoll', text =
 -- The shader of each curve of the app, compiled from its source in "content/shaders/".
 BandedTone.shaders = {bands = 'shaders/band-tone.shader', softRoll = 'shaders/soft-tone.shader'}
 
--- The middle of the scene that the sun shines on.
+-- The middle of the scene that the sun shines on, the direction of the sun at the start and how far its handle stands from the middle, close enough that the handle shows above the scene in the view.
 BandedTone.center = m.vec3(0, 1, 0)
+BandedTone.sunDirection = m.vec3(-0.5, -0.7, -0.5)
+BandedTone.sunReach = 4
 
 function BandedTone:enter()
     self.turnAngle = 0
@@ -38,18 +39,17 @@ function BandedTone:enter()
     self.exposure = 1
     self.picks = {'agx', 'bands'}
     self.galleries = {}
-    self.suns = {}
     for index = 1, 2 do
         local pane = self.orbit.panes[index]
         self.galleries[index] = RenderGallery(pane.world)
-        self.suns[index] = LowSun(pane.sun, BandedTone.center, m.vec3(-0.5, -0.7, -0.5))
         self:eye(index).antialiasing = 'temporal'
     end
+    self:moveSun(BandedTone.center - BandedTone.sunDirection:normalized() * BandedTone.sunReach)
     self:applyCurves()
     self.ballPoint = m.vec3(-1.2, RenderGallery.ballRadius, 0.6)
     self.orbit:frame(RenderGallery.bounds)
 
-    self:addHandle({id = 'sun', text = 'Sun', pane = 2, plane = 'sky', center = BandedTone.center, color = Test.warm, get = function() return self.suns[2]:getPoint() end, set = function(point) self:moveSun(point) end})
+    self:addHandle({id = 'sun', text = 'Sun', pane = 2, plane = 'sky', center = BandedTone.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
     self:addHandle({id = 'ball', text = 'Ball', pane = 2, box = RenderGallery.ballBox, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
     self:frame({
         act = 'Roll the ball where you point',
@@ -67,9 +67,12 @@ function BandedTone:enter()
     })
 end
 
+-- The sun of both cameras shines from the point of its handle toward the middle of the scene.
 function BandedTone:moveSun(point)
-    for _, sun in ipairs(self.suns) do
-        sun:move(point)
+    self.sunPoint = point
+    local direction = (BandedTone.center - point):normalized()
+    for _, pane in ipairs(self.orbit.panes) do
+        pane.sun.direction = direction
     end
 end
 
