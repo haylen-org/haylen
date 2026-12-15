@@ -241,6 +241,28 @@ TEST_F(PhysicsVehicle3DTest, NarrowsItsLockAsItGoesFaster) {
     EXPECT_LT(vehicle.getSteering(), 0.6F);
 }
 
+// A car at full throttle that a person steers to a full lock on flat ground at every speed it reaches stays on its wheels: the eased steering and the lock that narrows with the speed keep it from rolling, so only a ramp or a hit tips it.
+TEST_F(PhysicsVehicle3DTest, StaysOnItsWheelsAtFullThrottleAndAFullLock) {
+    for (const int straight : {60, 180, 420}) {
+        World world({}, backend);
+        addFloor(world);
+        WheeledVehicle3D vehicle(world, car());
+        drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+        drive(world, vehicle, WheeledVehicle3D::Input{.forward = 1.0F}, straight);
+        float lowest = 1.0F;
+        for (const float right : {1.0F, -1.0F}) {
+            vehicle.setInput({.forward = 1.0F, .right = right});
+            for (int step = 0; step < 180; ++step) {
+                world.step(kStep);
+                lowest = std::min(lowest, uprightness(vehicle));
+            }
+        }
+
+        SCOPED_TRACE(straight);
+        EXPECT_GT(lowest, 0.8F);
+    }
+}
+
 TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
     World world({}, backend);
     addFloor(world);
