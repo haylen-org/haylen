@@ -1,11 +1,11 @@
--- Lua API of the plugin `dashboard-car`, which an app loads with `require('dashboard-car')`. It hands the car display of CarPlay the trips of the app and the guidance of the trip that drives, and tells the app what the driver does there.
+-- Lua API of the plugin `dashboard-car`, which an app loads with `require('dashboard-car')`. It hands the car displays of CarPlay the trips of the app and the guidance of the trip that drives, and tells the app what the driver does there.
 local platform = require('haylen.platform')
 
 local handle = platform.plugin('dashboard-car')
 local car = {}
 
--- The id of the car display, which the engine lists among its displays while CarPlay shows the app, so the app opens an output on it and draws its map there.
-car.display = 'dashboard-car.carplay'
+-- The ids of the displays of CarPlay that show the map of the app, which the engine lists among its displays while CarPlay shows them, so the app opens an output on each and draws its map there: the car display, under the map template of the app, the Dashboard of CarPlay and the instrument cluster of a car that has one.
+car.displays = {carplay = 'dashboard-car.carplay', dashboard = 'dashboard-car.dashboard', cluster = 'dashboard-car.cluster'}
 
 -- Whether the native part of the plugin runs on this platform, which only iOS loads.
 function car.available()
@@ -49,6 +49,11 @@ end
 -- Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map.
 function car.onZoom(listener, options)
     return handle:on('zoom', listener, options)
+end
+
+-- Calls `listener` with `{direction}`, `in` or `out`, when the car zooms the map of its instrument cluster, such as with a control on the wheel.
+function car.onClusterZoom(listener, options)
+    return handle:on('clusterZoom', listener, options)
 end
 
 -- Calls `listener` with `{trip}` when the driver previews the trip of that id, and with `{}` when the previews close, so the map shows the trip that the driver looks at.

@@ -2,7 +2,7 @@ import CarPlay
 import MapKit
 import UIKit
 
-// The car display of the dashboard on CarPlay: a map template over the map that the app draws, with buttons whose images the app renders, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. The navigation bar and the map buttons hide a few seconds after the last touch and come back with a tap, as in the leading navigation apps, so the map fills the display. It keeps what the app sent, so a car display that connects later shows it at once.
+// The car displays of the dashboard on CarPlay: on the car display, a map template over the map that the app draws, with buttons whose images the app renders, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. The navigation bar and the map buttons hide a few seconds after the last touch and come back with a tap, as in the leading navigation apps, so the map fills the display. The Dashboard and the instrument cluster of CarPlay show the map that the app draws there, under the maneuvers that CarPlay shows of the guidance. It keeps what the app sent, so a car display that connects later shows it at once.
 @MainActor
 final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     struct Trip: Decodable {
@@ -69,7 +69,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     var context: HaylenPluginContext?
 
     private var interfaceController: CPInterfaceController?
-    private var mapController: DashboardCarMapController?
+    private var maps: [DashboardCarMapController.Surface: DashboardCarMapController] = [:]
     private var panning = false
     private var panned = CGPoint.zero
     private var mapTemplate: CPMapTemplate?
@@ -89,9 +89,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     }
 
     func connect(_ controller: CPInterfaceController, window: CPWindow, style: UIUserInterfaceStyle) {
-        let base = DashboardCarMapController(context: context, style: style)
-        window.rootViewController = base
-        mapController = base
+        showMap(on: .carplay, in: window, style: style)
 
         let template = CPMapTemplate()
         template.mapDelegate = self
@@ -109,8 +107,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     }
 
     func disconnect() {
-        mapController?.remove()
-        mapController = nil
+        removeMap(of: .carplay)
         panning = false
         interfaceController = nil
         mapTemplate = nil
@@ -122,13 +119,30 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         currentManeuver = -1
     }
 
-    func setContentStyle(_ style: UIUserInterfaceStyle) {
-        mapController?.style = style
+    // Shows the map of the app in the window of a scene of CarPlay, with the content style of the scene, or nil for a scene that tells none.
+    func showMap(on surface: DashboardCarMapController.Surface, in window: UIWindow, style: UIUserInterfaceStyle?) {
+        let map = DashboardCarMapController(context: context, surface: surface, style: style)
+        window.rootViewController = map
+        maps[surface] = map
     }
 
-    // The car display shows the app while its scene is in the foreground, also while the phone is locked.
-    func setShowing(_ value: Bool) {
-        mapController?.isShowing = value
+    func removeMap(of surface: DashboardCarMapController.Surface) {
+        maps[surface]?.remove()
+        maps[surface] = nil
+    }
+
+    func setContentStyle(_ style: UIUserInterfaceStyle, of surface: DashboardCarMapController.Surface) {
+        maps[surface]?.style = style
+    }
+
+    // A map shows the app while its scene is in the foreground, also while the phone is locked.
+    func setShowing(_ value: Bool, of surface: DashboardCarMapController.Surface) {
+        maps[surface]?.isShowing = value
+    }
+
+    // The car zooms the map of its instrument cluster by itself, such as with a control on the wheel.
+    func zoomCluster(_ direction: String) {
+        context?.emit("clusterZoom", payload: ["direction": direction])
     }
 
     // Takes the images of the buttons, a PNG file for each name and style that the app rendered at the scale of the car display, and joins the two styles of each name, so CarPlay picks the one of the day or the night of the car.
@@ -228,17 +242,17 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     // A pan of the map reaches the app as the scroll of the car display, in the points that the finger moved since the last update.
     func mapTemplateDidBeginPanGesture(_ mapTemplate: CPMapTemplate) {
         panned = .zero
-        mapController?.postPan(.zero, phase: .began)
+        maps[.carplay]?.postPan(.zero, phase: .began)
     }
 
     func mapTemplate(_ mapTemplate: CPMapTemplate, didUpdatePanGestureWithTranslation translation: CGPoint, velocity: CGPoint) {
         let step = CGPoint(x: translation.x - panned.x, y: translation.y - panned.y)
         panned = translation
-        mapController?.postPan(step, phase: .changed)
+        maps[.carplay]?.postPan(step, phase: .changed)
     }
 
     func mapTemplate(_ mapTemplate: CPMapTemplate, didEndPanGestureWithVelocity velocity: CGPoint) {
-        mapController?.postPan(.zero, phase: .ended)
+        maps[.carplay]?.postPan(.zero, phase: .ended)
     }
 
     // The arrows of the panning interface and the knob move the map by a step, as a short pan does.
@@ -256,7 +270,7 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         if direction.contains(.down) {
             step.y -= Self.knobStep
         }
-        mapController?.postPan(step, phase: .none)
+        maps[.carplay]?.postPan(step, phase: .none)
     }
 
     private func begin(_ value: Guidance) {
