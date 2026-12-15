@@ -11,9 +11,11 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -470,6 +472,30 @@ TEST_F(CollectionTest, KeepsSelectionAndFocusThroughAReorder) {
     EXPECT_EQ(chosen, (std::set<std::string>{"i2", "i9"}));
     EXPECT_EQ(getFocusedItem(), "i9");
     EXPECT_EQ(list.getFocusedIndex(), 11U);
+}
+
+// A theme read again from its file restyles the list in place, so the items the person selected, the focused item and the place of the scroll stay.
+TEST_F(CollectionTest, KeepsSelectionFocusAndScrollWhenTheThemeReloads) {
+    getUi().addTheme(getEngine(), core::Json::parse(R"({"name": "edited", "colors": {"accent": "#FFC80000"}})"));
+    getUi().setTheme("edited");
+    auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "selection": "multiple", "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}}}})");
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(40));
+    click(getItemBounds(list, 2).getCenter());
+    click(getItemBounds(list, 4).getCenter());
+    list.focusItem(4);
+    list.setScrollOffset(120.0);
+    frames(3);
+    ASSERT_EQ(list.getSelected(), (std::vector<std::size_t>{2, 4}));
+    ASSERT_EQ(getFocusedItem(), "i5");
+    const float offset = getItemBounds(list, 4).y;
+
+    getUi().addTheme(getEngine(), core::Json::parse(R"({"name": "edited", "colors": {"accent": "#FF00C800"}})"));
+    frames(3);
+    EXPECT_EQ(getUi().getTheme().getColor(Theme::Color::Accent).toRgba8(), math::Color::fromRgba8(0, 200, 0).toRgba8());
+    EXPECT_EQ(list.getSelected(), (std::vector<std::size_t>{2, 4}));
+    EXPECT_EQ(getFocusedItem(), "i5");
+    EXPECT_EQ(getItemBounds(list, 4).y, offset);
 }
 
 // A finger that lifts an item with a long press drops it where it lifts, even when it moves and lifts in one frame.
