@@ -31,7 +31,7 @@ function MovingPlatforms:enter()
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({10, 0.2, 4}), position = {0, -0.1, 0}})
         local platform = world:addBody({type = 'kinematic', shape = physics3d.newBox({2, 0.2, 2}), position = {0, MovingPlatforms.height, 0}, friction = 1})
         local half = {world = world, platform = platform, crates = {}, dropped = 0, pane = index, moved = index == 2}
-        self:show(floor, {pane = index})
+        self:show(floor, {pane = index, color = 'ground'})
         self:show(platform, {pane = index, color = 'good'})
         self:reach(world, {pane = index})
         self.halves[index] = half

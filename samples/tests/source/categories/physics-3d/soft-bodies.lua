@@ -62,7 +62,7 @@ function SoftBodies:build()
         local curtain = world:addSoftBody({shape = physics3d.newCloth({width = 2, height = SoftBodies.length, columns = 9, rows = 33, pin = 'topEdge', tether = tether, stretchCompliance = 0.001}), position = {-3, SoftBodies.rail - SoftBodies.length / 2, 0}, iterations = self.passes, linearDamping = 0.5, sleepEnabled = false})
         local wind = world:addForceField({kind = 'wind', position = SoftBodies.windCenter, size = SoftBodies.windSize, direction = {0, 0, 1}, strength = self.wind, enabled = self.wind > 0})
         local half = {world = world, curtain = curtain, wind = wind, positions = collections.newFloatBuffer(curtain.vertexCount * 3)}
-        self:show(floor, {pane = index})
+        self:show(floor, {pane = index, color = 'ground'})
         self:showSoft(curtain, {pane = index})
         -- The rail holds the curtain, and the line under it marks the length of the curtain at rest.
         self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'scenery', index)

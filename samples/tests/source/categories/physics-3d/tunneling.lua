@@ -38,7 +38,7 @@ function Tunneling:enter()
         world:on('contactBegin', function(first, second)
             self:touched(half, first, second)
         end, {owner = self})
-        self:show(floor, {pane = index})
+        self:show(floor, {pane = index, color = 'ground'})
         self:show(wall, {pane = index, color = 'scenery'})
         self.halves[index] = half
     end

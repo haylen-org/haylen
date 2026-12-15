@@ -40,7 +40,8 @@ function Characters:enter()
     self.halves = {}
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
-        local half = {world = world, statics = Characters.course(world), pane = index}
+        local floor, statics = Characters.course(world)
+        local half = {world = world, floor = floor, statics = statics, pane = index}
         half.lift = world:addBody({type = 'kinematic', shape = physics3d.newBox({1.6, 0.2, 2}), position = {3.2, 0.8, 0}})
         half.crate = world:addBody({shape = physics3d.newBox({0.8, 0.8, 0.8}, {density = 150}), position = {6, 0.4, 0}, friction = 0.4})
         if index == 1 then
@@ -48,6 +49,7 @@ function Characters:enter()
         else
             half.character = world:addRigidCharacter({shape = standing, position = Characters.start, maxSlopeAngle = math.rad(self.slope)})
         end
+        self:show(half.floor, {pane = index, color = 'ground'})
         self:showAll(half.statics, {pane = index})
         self:show(half.lift, {pane = index, color = 'good'})
         self:show(half.crate, {pane = index})
@@ -87,10 +89,10 @@ function Characters:exit()
     input.clearVirtual()
 end
 
--- The course of a world: a floor inside low walls with a slope, three stairs, a lift and a crate along its middle.
+-- The course of a world: a floor inside low walls with a slope, three stairs, a lift and a crate along its middle. Returns the floor and the other bodies that never move.
 function Characters.course(world)
+    local floor = world:addBody({type = 'static', shape = physics3d.newBox({16, 0.2, 10}), position = {0, -0.1, 0}})
     local statics = {
-        world:addBody({type = 'static', shape = physics3d.newBox({16, 0.2, 10}), position = {0, -0.1, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({3, 0.2, 4}), position = {-3, 0.5, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(25))}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.5, 10}), position = {-8, 0.75, 0}}),
         world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.5, 10}), position = {8, 0.75, 0}}),
@@ -100,7 +102,7 @@ function Characters.course(world)
     for stair = 1, 3 do
         statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newBox({0.5, stair * 0.3, 4}), position = {stair * 0.5, stair * 0.15, 0}})
     end
-    return statics
+    return floor, statics
 end
 
 -- Only the character walks stairs, so only its highest step changes.

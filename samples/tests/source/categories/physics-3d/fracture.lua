@@ -30,7 +30,7 @@ function Fracture:enter()
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
         local floor = world:addBody({type = 'static', shape = physics3d.newBox({8, 0.2, 4}), position = {0, -0.1, 0}})
-        self:show(floor, {pane = index})
+        self:show(floor, {pane = index, color = 'ground'})
         for _, x in ipairs({-0.9, 0.9}) do
             local post = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 1, 1}), position = {x, 0.5, 0}})
             self:show(post, {pane = index})

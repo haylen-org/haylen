@@ -35,20 +35,19 @@ function SlopesSteps:enter()
     self.halves = {}
     for index = 1, 2 do
         local world = physics3d.newWorld({owner = self})
-        local statics = {
-            world:addBody({type = 'static', shape = physics3d.newBox({14, 0.2, 4}), position = {0, -0.1, 0}}),
-            world:addBody({type = 'static', shape = physics3d.newBox({SlopesSteps.slopeLength, SlopesSteps.slopeThickness, 4})}),
-        }
+        local floor = world:addBody({type = 'static', shape = physics3d.newBox({14, 0.2, 4}), position = {0, -0.1, 0}})
+        local statics = {world:addBody({type = 'static', shape = physics3d.newBox({SlopesSteps.slopeLength, SlopesSteps.slopeThickness, 4})})}
         for stair = 1, 4 do
             statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newBox({0.5, stair * 0.3, 4}), position = {1.5 + stair * 0.5, stair * 0.15, 0}})
         end
-        local half = {world = world, slope = statics[2], pane = index}
+        local half = {world = world, slope = statics[1], pane = index}
         if index == 1 then
             half.walker = world:addBody({shape = standing, position = SlopesSteps.start, locks = {rotationX = true, rotationY = true, rotationZ = true}, friction = 0.2})
         else
             half.character = world:addCharacter({shape = standing, position = SlopesSteps.start, stepHeight = self.stepHeight, maxSlopeAngle = math.rad(self.maxSlope)})
             half.walker = half.character.body
         end
+        self:show(floor, {pane = index, color = 'ground'})
         self:showAll(statics, {pane = index})
         self:show(half.walker, {shape = standing, pane = index, color = 'accent'})
         self:reach(world, {pane = index})
