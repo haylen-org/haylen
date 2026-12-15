@@ -107,7 +107,7 @@ class AndroidGpuTestsTest:
         opened = []
         monkeypatch.setattr(subprocess, "run", AndroidGpuTestsTest.device_without_results)
         monkeypatch.setattr(tarfile, "open", lambda *arguments, **options: opened.append(arguments))
-        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, lambda command: "0" if command[-1] == "get-current-user" else "")
         AndroidGpuTests(recorded.context).copy_results("SERIAL", tmp_path / "gpu-test-output")
         assert opened == []
 

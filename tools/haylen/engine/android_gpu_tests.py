@@ -171,13 +171,11 @@ class AndroidGpuTests:
 
     def copy_results(self, serial: str, output: Path) -> None:
         """Copies the results of the test app and the images of the scenes that differ into the tree through `run-as`, since the files of an app are its own. A run that wrote nothing, such as one that crashed first, leaves nothing to copy."""
-        test = [str(part) for part in self.bridge.command(serial, "shell", "run-as", AndroidGpuTests.APP, "test", "-d", f"files/{output.name}")]
+        test = [str(part) for part in self.bridge.run_as(serial, "shell", AndroidGpuTests.APP, "test", "-d", f"files/{output.name}")]
         if subprocess.run(test, capture_output=True, check=False).returncode != 0:
             return
         # The command `exec-out` ends with the status 0 even when the command on the device fails, and hands its error text as the output.
-        archive = subprocess.run(
-            [str(part) for part in self.bridge.command(serial, "exec-out", "run-as", AndroidGpuTests.APP, "tar", "-c", "-C", "files", output.name)], capture_output=True, check=False
-        )
+        archive = subprocess.run([str(part) for part in self.bridge.run_as(serial, "exec-out", AndroidGpuTests.APP, "tar", "-c", "-C", "files", output.name)], capture_output=True, check=False)
         if archive.returncode != 0 or not archive.stdout:
             return
         with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as files:

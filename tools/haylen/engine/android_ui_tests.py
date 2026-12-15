@@ -180,12 +180,12 @@ class AndroidUiTests:
         self.context.terminal.info(f"The log of the device during the UI tests is in `{Repository.shown(path)}`.")
 
     def copy_results(self, serial: str, output: Path) -> None:
-        """Copies the screenshots and the failure reports that the tests saved in the files of the runner, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
+        """Copies the screenshots and the failure reports that the tests saved in the files of the runner in the current user of the device, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
         folder = f"files/{AndroidUiTests.DEVICE_OUTPUT}"
-        exists = subprocess.run([str(part) for part in self.bridge.command(serial, "shell", "run-as", AndroidUiTests.RUNNER, "test", "-d", folder)], capture_output=True, check=False)
+        exists = subprocess.run([str(part) for part in self.bridge.run_as(serial, "shell", AndroidUiTests.RUNNER, "test", "-d", folder)], capture_output=True, check=False)
         if exists.returncode != 0:
             return
-        command = [str(part) for part in self.bridge.command(serial, "exec-out", "run-as", AndroidUiTests.RUNNER, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)]
+        command = [str(part) for part in self.bridge.run_as(serial, "exec-out", AndroidUiTests.RUNNER, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)]
         archived = subprocess.run(command, capture_output=True, check=True)
         with tarfile.open(fileobj=io.BytesIO(archived.stdout)) as archive:
             for member in archive.getmembers():

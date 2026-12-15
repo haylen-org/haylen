@@ -5,6 +5,7 @@ import json
 import plistlib
 import re
 import subprocess
+import tarfile
 import types
 from pathlib import Path
 
@@ -26,7 +27,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class UiTestsTest:
-    """The UI tests run the scheme of their platform on one simulator or device with the identifier of the app, or on this Mac with the bundle of the app, the runner of a device carries the signature of the team of the app, the Android runner runs its instrumentation against the app, the Windows runner runs pytest on the Python tests of the app, both run the classes that the run names alone, the Android run turns the emulator when a test asks, the Android run and an iOS simulator run give every setting they changed its value back, each runner takes the tests of its own folder, a simulator run fails on the errors that the engine logs meanwhile, a failed run keeps its results in a folder of its own, and a failure on a simulator samples the app."""
+    """The UI tests run the scheme of their platform on one simulator or device with the identifier of the app, or on this Mac with the bundle of the app, the runner of a device carries the signature of the team of the app, the Android runner runs its instrumentation against the app, the Windows runner runs pytest on the Python tests of the app, both run the classes that the run names alone, the Android run turns the emulator when a test asks and copies the screenshots from the files of the current user of the device, the Android run and an iOS simulator run give every setting they changed its value back, each runner takes the tests of its own folder, a simulator run fails on the errors that the engine logs meanwhile, a failed run keeps its results in a folder of its own, and a failure on a simulator samples the app."""
 
     def test_the_runner_runs_the_scheme_of_the_platform_and_its_info_names_the_app(self):
         project = (Path("/build/HaylenUITests.xcodeproj"), "visionOS", "id=SIMULATOR-ID", Path("/build/derived"))
@@ -239,6 +240,30 @@ class UiTestsTest:
         assert 'experimentalProperties["android.experimental.self-instrumenting"] = true' in runner
         manifest = (AndroidUiTests.PROJECT / "runner" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
         assert 'android:value="${haylenUiApp}"' in manifest
+
+    PICTURE = b"The bytes of a screenshot."
+
+    @staticmethod
+    def runner_files(ran: list[list[str]], command: list, **_: object) -> subprocess.CompletedProcess:
+        """Answers adb for a device whose runner saved one screenshot, which the archive of its folder holds."""
+        ran.append([str(part) for part in command])
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode="w") as files:
+            entry = tarfile.TarInfo("ui-tests/car-display.png")
+            entry.size = len(UiTestsTest.PICTURE)
+            files.addfile(entry, io.BytesIO(UiTestsTest.PICTURE))
+        return subprocess.CompletedProcess(command, 0, archive.getvalue(), b"")
+
+    def test_the_android_run_copies_the_screenshots_from_the_files_of_the_current_user(self, tmp_path, monkeypatch):
+        ran: list[list[str]] = []
+        monkeypatch.setattr(subprocess, "run", functools.partial(UiTestsTest.runner_files, ran))
+        (tmp_path / "sdk" / "platform-tools").mkdir(parents=True)
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, lambda command: "10\n" if command[-1] == "get-current-user" else "")
+        output = tmp_path / "screenshots"
+        output.mkdir()
+        AndroidUiTests(recorded.context, None).copy_results("SERIAL", output)
+        assert [command[3:8] for command in ran] == [["shell", "run-as", AndroidUiTests.RUNNER, "--user", "10"], ["exec-out", "run-as", AndroidUiTests.RUNNER, "--user", "10"]]
+        assert (output / "car-display.png").read_bytes() == UiTestsTest.PICTURE
 
     def test_the_android_run_passes_only_when_the_instrumentation_ended_and_no_test_failed(self):
         passed = ["INSTRUMENTATION_STATUS: test=testA", "INSTRUMENTATION_STATUS_CODE: 0", "INSTRUMENTATION_RESULT: stream=", "OK (1 test)", "INSTRUMENTATION_CODE: -1"]

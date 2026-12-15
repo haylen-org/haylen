@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.toolchains.android_ndk import AndroidNdk
@@ -46,6 +47,17 @@ class AndroidDebugBridge:
         if self.holds(serial, package):
             self.context.process.run(self.command(serial, "uninstall", package))
         self.context.process.run(self.command(serial, "install", apk))
+
+    def user(self, serial: str) -> str:
+        """The current user of the device, which runs the apps that the tooling starts and keeps the files of its apps apart from those of other users. A device whose system user runs headless, such as an Android Automotive OS emulator, runs them as another user than the system user."""
+        user = self.context.process.capture(self.command(serial, "shell", "am", "get-current-user")).strip()
+        if not user.isdigit():
+            raise BuildError(f'The device "{serial}" does not report its current user, so the tooling cannot read the files of the test apps there.')
+        return user
+
+    def run_as(self, serial: str, channel: str, package: str, *arguments: object) -> list[object]:
+        """The command line of `adb` that runs a command in the files of a debuggable app of the current user of the device, through the `shell` or `exec-out` of adb, since the files of an app are its own."""
+        return self.command(serial, channel, "run-as", package, "--user", self.user(serial), *arguments)
 
     def property(self, serial: str, name: str) -> str:
         return self.context.process.capture(self.command(serial, "shell", "getprop", name)).strip()
