@@ -775,9 +775,9 @@ void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentatio
     }
 }
 
-// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation.
+// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation. A GUI appears in the frame it first draws in, and a hidden GUI draws nothing, so it appears only once it shows.
 void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, bool inert, float opacity) {
-    if (entry.gui->getRoot().getDrawnFrame() == 0) {
+    if (entry.gui->isVisible() && entry.gui->getRoot().getDrawnFrame() == 0) {
         guiAppeared = true;
     }
 

@@ -137,6 +137,25 @@ TEST_F(GuiAnchorTest, DrawsNothingWhileTheAnchorHidesTheGui) {
     EXPECT_EQ(findLastEvent("click").id, "hidden");
 }
 
+// A GUI hidden before it ever drew has not appeared, so it keeps no frame incomplete and never holds the splash screen, and it appears in the frame it first shows in.
+TEST_F(GuiAnchorTest, CompletesTheFramesWhileAGuiHiddenBeforeItDrewStaysHidden) {
+    const std::shared_ptr<Gui> plain = getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Plain"})"), Placement::Screen);
+    const std::shared_ptr<Gui> anchored = getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Anchored"})"), Placement::Screen);
+    anchored->setAnchor(at({400.0F, 300.0F}));
+    plain->setVisible(false);
+    anchored->setVisible(false);
+    getUi().mount(plain);
+    getUi().mount(anchored);
+    frames(2);
+    EXPECT_TRUE(getEngine().isFrameComplete());
+
+    anchored->setVisible(true);
+    frames();
+    EXPECT_FALSE(getEngine().isFrameComplete());
+    frames();
+    EXPECT_TRUE(getEngine().isFrameComplete());
+}
+
 TEST_F(GuiAnchorTest, RefusesAnAnchorOnAGuiOfARegion) {
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Region"})"), Placement::Region);
     EXPECT_THROW(gui->setAnchor(at({0.0F, 0.0F})), std::invalid_argument);
