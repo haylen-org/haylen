@@ -448,7 +448,7 @@ std::vector<Device::Register> Device::readRegisters(std::span<const TextureBindi
 std::vector<Device::Register> Device::readRegisters(std::span<const StorageBinding> storageBuffers) {
     std::vector<Register> registers;
     for (const StorageBinding& storage : storageBuffers) {
-        registers.push_back({.slot = storage.slot, .stage = storage.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(storage.binding), .size = storage.size});
+        registers.push_back({.slot = storage.slot, .stage = storage.stage == Stage::Vertex ? 0U : 1U, .number = static_cast<UINT>(storage.binding), .size = BufferRules::getStorageMinimum(storage)});
     }
 
     return registers;
@@ -1111,7 +1111,7 @@ void Device::applyStorageBuffers(const PipelineRecord& pipeline, const Bindings&
         }
 
         const BufferRecord& record = buffers.get(buffer.id);
-        BufferRules::checkStorage(record.description, storage);
+        BufferRules::checkStorage(record.description, storage.size);
         bindShaderResource(storage, record.storageView.Get());
     }
 }

@@ -1032,7 +1032,7 @@ void Device::applyBindings(const Bindings& value) {
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        BufferRules::checkStorage(record->description, storage);
+        BufferRules::checkStorage(record->description, BufferRules::getStorageMinimum(storage));
     }
 
     const std::uint32_t fed = bindUniformBuffers(program, value);

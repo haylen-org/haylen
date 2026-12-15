@@ -1338,7 +1338,7 @@ void Device::bindStorageBuffers(const Bindings& bindings) {
         }
 
         const BufferRecord& record = buffers.get(buffer.id);
-        BufferRules::checkStorage(record.description, storage);
+        BufferRules::checkStorage(record.description, BufferRules::getStorageMinimum(storage));
         state.bindStorageBuffer(static_cast<std::size_t>(storage.binding), record.name);
     }
 }

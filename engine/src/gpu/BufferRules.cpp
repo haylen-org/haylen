@@ -92,8 +92,8 @@ std::uint32_t BufferRules::getStorageMinimum(const Device::StorageBinding& stora
     return storage.size + storage.stride;
 }
 
-void BufferRules::checkStorage(const Description& buffer, const Device::StorageBinding& storage) {
-    if (!buffer.usage.storage || buffer.size < getStorageMinimum(storage)) {
+void BufferRules::checkStorage(const Description& buffer, std::uint32_t minimum) {
+    if (!buffer.usage.storage || buffer.size < minimum) {
         throw ContractError(ContractError::Rule::Bindings);
     }
 }

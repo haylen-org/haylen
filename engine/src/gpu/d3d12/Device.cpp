@@ -1464,7 +1464,7 @@ void Device::bindStorageBuffers(const PipelineRecord& pipeline, const Bindings& 
         }
 
         const BufferRecord& record = buffers.get(buffer.id);
-        BufferRules::checkStorage(record.description, pipeline.layout.storageBuffers[slot]);
+        BufferRules::checkStorage(record.description, pipeline.layout.storageMinimums[slot]);
         commands->SetGraphicsRootShaderResourceView(static_cast<UINT>(parameter), record.address);
         notePromotion(record, buffer.id, kShaderResource);
     }

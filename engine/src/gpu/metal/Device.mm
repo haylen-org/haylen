@@ -93,7 +93,7 @@ struct Device::Native {
     struct StorageSlot {
         std::size_t slot = 0;
         Stage stage = Stage::Vertex;
-        std::uint32_t size = 0;
+        std::uint32_t minimum = 0;
         NSUInteger binding = 0;
     };
 
@@ -926,7 +926,7 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
             throw ContractError(ContractError::Rule::Program);
         }
 
-        entry.storageBuffers.push_back({.slot = static_cast<std::size_t>(storage.slot), .stage = storage.stage, .size = storage.size, .binding = static_cast<NSUInteger>(storage.binding)});
+        entry.storageBuffers.push_back({.slot = static_cast<std::size_t>(storage.slot), .stage = storage.stage, .minimum = BufferRules::getStorageMinimum(storage), .binding = static_cast<NSUInteger>(storage.binding)});
     }
 
     for (const TextureBinding& texture : desc.textures) {
@@ -1453,7 +1453,7 @@ void Device::applyBindings(const Bindings& bindings) {
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        BufferRules::checkStorage(buffer->description, storage);
+        BufferRules::checkStorage(buffer->description, storage.minimum);
         native->encoder.setBuffer(storage.stage, buffer->buffer, native->getRegionOffset(*buffer), storage.binding);
     }
 

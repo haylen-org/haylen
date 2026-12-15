@@ -156,7 +156,7 @@ class Device final : public gpu::Device {
         std::vector<std::uint64_t> views{};
     };
 
-    // Where a uniform block, a storage buffer, a texture or a sampler of a program binds: its stage, its register and, for a block or a storage buffer, the bytes it reads.
+    // Where a uniform block, a storage buffer, a texture or a sampler of a program binds: its stage, its register and the bytes it reads, all of a block and at least those of a storage buffer.
     struct Register {
         int slot = 0;
         std::size_t stage = 0;
