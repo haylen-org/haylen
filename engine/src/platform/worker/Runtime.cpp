@@ -225,6 +225,9 @@ void Runtime::frame() {
         return;
     }
 
+    // A lost device gives way at every refresh, before the device answers whether it takes a frame, since the frames in flight on a context that the browser lost and restored never end.
+    recover();
+
     const double milliseconds = emscripten_get_now();
     // A refresh plays no frame while the GPU still runs as many frames as the device keeps in flight, which only a device whose thread may never wait for them, such as WebGPU, reports.
     if (!Player::canTakeFrame() || !frameRate.takeFrame(milliseconds / 1000.0)) {
@@ -232,7 +235,6 @@ void Runtime::frame() {
     }
 
     readGamepads();
-    recover();
     Player::frame(timer.next(static_cast<std::uint64_t>(milliseconds * 1.0e6)));
 }
 

@@ -370,6 +370,9 @@ SDL_AppResult Runtime::iterate() {
         return start();
     }
 
+    // A lost device gives way at every refresh, before the device answers whether it takes a frame, since the frames in flight on a context that the browser lost and restored never end.
+    recover();
+
     const std::uint64_t now = SDL_GetTicksNS();
     // A refresh plays no frame while the GPU still runs as many frames as the device keeps in flight, which only a device whose thread may never wait for them, such as WebGPU, reports.
     if (!Player::canTakeFrame() || !frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
@@ -381,7 +384,6 @@ SDL_AppResult Runtime::iterate() {
         return SDL_APP_CONTINUE;
     }
 
-    recover();
 #if defined(__linux__)
     // A frame of a Wayland session draws only while the compositor takes frames, so the swapchain never waits for a compositor that holds its callbacks.
     const bool presentable = waylandPacer == nullptr || waylandPacer->beginFrame();
