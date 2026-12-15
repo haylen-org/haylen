@@ -68,6 +68,8 @@ function ClipEditing:enter()
     end
     self:applyEdit()
     self.orbit:frame(m.box({-2.6, 0, -1.8}, {2.6, 2.6, 1.8}))
+    self.referenceLabel = self:label({at = m.vec3(0, 0, 0), text = 'Reference pose', pane = 2, side = 'left'})
+    self.differenceLabel = self:label({at = m.vec3(0, 0, 0), text = string.format('[color=%s]Added difference[/color]', Test.warm), pane = 2})
 
     self:frame({
         hint = 'The left plane flies the clip as it was baked, the right one the edit you pick. The coral beads mark the keys of the position track: an optimization keeps the keys that a straight line cannot bring back, and a resample keeps a fixed rate, whose corners show at a few frames a second. The additive clip holds only the difference from the pose at its reference time, the yellow ball, and the line shows what it adds over that pose: at full weight the plane flies the whole figure eight, and a lower weight flies a smaller one around the ball.',
@@ -296,6 +298,7 @@ function ClipEditing:update(dt)
         view.glow = math.max(view.glow - dt, 0)
         view.plane.tint = view.glow > 0 and parts.colors.sun or {r = 1, g = 1, b = 1, a = 1}
     end
+    self:followDifference()
     local gap = self.gap and string.format(', at most %.2f cm off a key of the original on any axis', self.gap * 100) or ''
     self:status(string.format('Original %s. Edited %s%s.', self.originalText, self.editedText, gap))
 end
@@ -310,7 +313,18 @@ function ClipEditing:draw()
     end
 end
 
--- The line from the reference pose to the plane of the additive clip, which is the difference that the clip adds at this time, with the name of the reference above its start and the name of the difference past its end.
+-- The labels of the additive clip name the reference pose and the plane that flies the difference over it, and show only while the right plane plays the additive clip.
+function ClipEditing:followDifference()
+    local additive = self.edit == 'additive' and self.views[2].position ~= nil
+    Stage3D.showLabel(self.referenceLabel, additive)
+    Stage3D.showLabel(self.differenceLabel, additive)
+    if additive then
+        Stage3D.moveLabel(self.referenceLabel, self.original:track('Plane', 'position'):sample(self.referenceTime))
+        Stage3D.moveLabel(self.differenceLabel, self.views[2].position)
+    end
+end
+
+-- The line from the reference pose to the plane of the additive clip, which is the difference that the clip adds at this time.
 function ClipEditing:drawDifference()
     local plane = self.views[2].position
     if self.edit ~= 'additive' or not plane then
@@ -324,8 +338,6 @@ function ClipEditing:drawDifference()
         return
     end
     graphics2d.drawLine(fromX, fromY, toX, toY, 3, Test.warm, {layer = 50})
-    Test.caption('Reference pose', fromX - 10, fromY - 10, {size = 18, color = '#FFFFFFFF', anchor = {1, 1}, wrap = false, layer = 52})
-    Test.caption('Added difference', toX + 12, toY + 12, {size = 18, color = Test.warm, anchor = {0, 0}, wrap = false, layer = 52})
 end
 
 return ClipEditing

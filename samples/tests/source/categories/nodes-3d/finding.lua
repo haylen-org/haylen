@@ -5,7 +5,6 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
-local NodeLabels = require('categories.nodes-3d.node-labels')
 local NodeMeshes = require('categories.animation-3d.node-meshes')
 local Models = require('categories.nodes-3d.models')
 local Props = require('categories.nodes-3d.props')
@@ -51,17 +50,9 @@ Finding.beds = {
     }},
 }
 
--- The height of each kind of plant, which places its label over it and sizes the box that a tap picks, and the half width of that box.
+-- The height of each kind of plant and the half width of its box, which a tap picks and its label stays off.
 Finding.heights = {tulip = 0.46, daisy = 0.36, sunflower = 1.35, shrub = 0.5, tree = 1.75}
 Finding.widths = {tulip = 0.12, daisy = 0.14, sunflower = 0.22, shrub = 0.28, tree = 0.42}
-
--- How far over its plant a label stands: the labels of the short plants at the back of a bed stand higher than those at the front, so the labels of neighbors never cover each other.
-function Finding.labelRise(plant)
-    if plant.place[2] < 0 and Finding.heights[plant.kind] < 1 then
-        return 0.42
-    end
-    return 0.08
-end
 
 function Finding:enter()
     self.tree = nodes3d.newTree()
@@ -77,7 +68,6 @@ function Finding:enter()
     self.meshes = NodeMeshes(world)
     world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
     self:makeLooks()
-    self.labels = NodeLabels(self, self:eye())
     local glow = parts.material('sun', {emissiveColor = parts.colors.sun, emissiveStrength = 2.5})
     local lilac = parts.material('lilac', {emissiveColor = parts.colors.lilac, emissiveStrength = 2.5})
     local ring = Props.mesh('ring', function() return primitives.torus({radius = 0.5, tube = 0.035, radialSegments = 10, tubularSegments = 48}) end)
@@ -147,7 +137,8 @@ function Finding:plant()
             local node = bedNode:add({name = plant.name, position = m.vec3(plant.place[1], 0.3, plant.place[2]), tags = plant.tags, data = {kind = plant.kind, water = 0}})
             self:addLooks(node, plant.kind)
             node:on('destroyed', function(gone) self.removed[#self.removed + 1] = gone.key end, {owner = self})
-            local label = self.labels:add(node, {text = '', offset = m.vec3(0, Finding.heights[plant.kind] + Finding.labelRise(plant), 0), scaleDistance = 7})
+            local height, width = Finding.heights[plant.kind], Finding.widths[plant.kind]
+            local label = self:label({node = node, text = '', box = m.box({-width, 0, -width}, {width, height, width}), side = 'above', scaleDistance = 7})
             self.plantLabels[#self.plantLabels + 1] = {node = node, label = label}
         end
     end
@@ -159,7 +150,7 @@ function Finding:replant()
     self.tree:clear()
     self.meshes:removeGone()
     for _, entry in ipairs(self.plantLabels) do
-        self.labels:remove(entry.label)
+        self:removeLabel(entry.label)
     end
     self:plant()
     self.picked = nil
@@ -220,7 +211,7 @@ function Finding:pull()
     self.pulledKey = plant.key
     for index, entry in ipairs(self.plantLabels) do
         if entry.node == plant then
-            self.labels:remove(entry.label)
+            self:removeLabel(entry.label)
             table.remove(self.plantLabels, index)
             break
         end
@@ -366,7 +357,7 @@ function Finding:update(dt)
     if self.labelTime <= 0 and self.gui then
         self.labelTime = 0.1
         for _, entry in ipairs(self.plantLabels) do
-            NodeLabels.write(entry.label, self:labelText(entry.node))
+            Stage3D.setLabel(entry.label, self:labelText(entry.node))
         end
         self:set('found', {text = self:foundText()})
     end

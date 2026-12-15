@@ -6,7 +6,6 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
-local NodeLabels = require('categories.nodes-3d.node-labels')
 local Models = require('categories.nodes-3d.models')
 local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
@@ -62,11 +61,10 @@ function ManyNodes:enter()
     self.flock = self.tree:add({name = 'Flock', position = m.vec3(0, ManyNodes.height, 0)})
     self:makeMarker(world)
 
-    self.labels = NodeLabels(self, self:eye())
     self:setCount(ManyNodes.startCount)
-    -- The label of the flock node hangs under the foot of its pole, so the first bird never flies across it.
-    self.flockLabel = self.labels:add(self.flock, {text = '', offset = m.vec3(0, -ManyNodes.height, 0.6), pivot = m.vec2(0.5, 0)})
-    self.birdLabel = self.labels:add(self.birds[1], {text = '', offset = m.vec3(0, 0.25, 0), pivot = m.vec2(0, 1)})
+    -- The label of the flock node stays off its pole and stands under it, so the first bird never flies across it.
+    self.flockLabel = self:label({node = self.flock, text = '', box = m.box({-0.3, -ManyNodes.height, -0.3}, {0.3, 0.3, 0.3}), side = 'below'})
+    self.birdLabel = self:label({node = self.birds[1], text = '', size = 0.25})
 
     self:addHandle({id = 'flock', text = 'Flock', color = Test.green, box = m.box({-2.5, 0, -2.5}, {2.5, 0, 2.5}), get = function() local place = self.flock.position return m.vec3(place.x, 0, place.z) end, set = function(point) self:moveFlock(point) end})
     self.orbit:frame(m.box({-3.2, 0.4, -3.2}, {3.2, 3.4, 3.2}))
@@ -252,9 +250,9 @@ end
 
 function ManyNodes:writeLabels()
     local center = self.flock.worldPosition
-    NodeLabels.write(self.flockLabel, string.format('[color=%s][b]Flock[/b][/color]  %d children\nTurned %d°, at (%.1f, %.1f)', ManyNodes.flockColor, self.flock.childCount, math.floor(self.turn + 0.5), center.x, center.z))
+    Stage3D.setLabel(self.flockLabel, string.format('[color=%s][b]Flock[/b][/color]  %d children\nTurned %d°, at (%.1f, %.1f)', ManyNodes.flockColor, self.flock.childCount, math.floor(self.turn + 0.5), center.x, center.z))
     local x, y, z = self.worldBuffer:get(1, 3)
-    NodeLabels.write(self.birdLabel, string.format('[color=%s][b]Bird1[/b][/color]\nLocal (%.1f, %.1f, %.1f)\nWorld (%.1f, %.1f, %.1f)', ManyNodes.birdColor, self.locals[1], self.locals[2], self.locals[3], x, y, z))
+    Stage3D.setLabel(self.birdLabel, string.format('[color=%s][b]Bird1[/b][/color]\nLocal (%.1f, %.1f, %.1f)\nWorld (%.1f, %.1f, %.1f)', ManyNodes.birdColor, self.locals[1], self.locals[2], self.locals[3], x, y, z))
     self:set('calls', {text = self:callsText()})
     if self.turning then
         self:set('turn', {value = math.floor(self.turn + 0.5)})

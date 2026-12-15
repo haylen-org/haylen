@@ -1,6 +1,5 @@
 -- Textures and samplers: five blocks of one glTF file with pictures on their faces. The first four show one small picture of flowers through the four samplers of the file, nearest and linear filters over the whole face, and the wraps repeat and mirror over three copies across it, and the fifth shows a smiling sun that the file keeps as a WebP picture with a PNG picture for readers without WebP. The person turns the samplers of the file off to see the defaults of the engine instead, reads the PNG picture in place of the WebP one, and picks a block to show its texture on the card.
 local gltf = require('haylen.gltf')
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -30,6 +29,11 @@ function Textures:enter()
     self.picked = 1
     self.results = Results(self.entry.code)
     self:build()
+    self.blocks = {}
+    for index, source in ipairs(self.document.textures) do
+        local at = self.model:find(source.name).worldPosition
+        self.blocks[index] = {at = at, label = self:label({at = at, text = source.name, size = 0.5, side = 'below'})}
+    end
     self.orbit:frame(m.box({-2.8, 0, -0.6}, {2.8, 1.2, 0.6}))
 
     self:frame({
@@ -103,8 +107,12 @@ function Textures:showCode()
     end
 end
 
+-- Each block names its texture in a label, the picked one in the warm color.
 function Textures:update(dt)
     Textures.super.update(self, dt)
+    for index, source in ipairs(self.document.textures) do
+        Stage3D.setLabel(self.blocks[index].label, string.format('[color=%s]%s[/color]', index == self.picked and Test.warm or Test.ink, source.name))
+    end
     local source = self.document.textures[self.picked]
     local texture = self.model.textures[source.index + 1]
     local sampling = self.model:sampling(source)
@@ -114,20 +122,6 @@ end
 function Textures:render()
     self.model:sync()
     Textures.super.render(self)
-end
-
--- Each block shows its name under it, the picked one in the warm color.
-function Textures:draw(area)
-    for index, source in ipairs(self.document.textures) do
-        local x, y, depth = self:eye():project(self.model:find(source.name).worldPosition + m.vec3(0, -0.05, 0.55))
-        if depth > 0 then
-            local picked = index == self.picked
-            Test.caption(source.name, x, y + 8, {size = 18, color = picked and Test.warm or Test.ink, anchor = {0.5, 0}, wrap = false, layer = 40})
-            if picked then
-                graphics2d.drawCircle(x, y, 5, Test.warm, {layer = 40})
-            end
-        end
-    end
 end
 
 return Textures

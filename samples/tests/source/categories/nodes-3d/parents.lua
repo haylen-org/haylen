@@ -5,7 +5,6 @@ local nodes3d = require('haylen.nodes3d')
 local tween = require('haylen.tween')
 local ui = require('haylen.ui')
 
-local NodeLabels = require('categories.nodes-3d.node-labels')
 local NodeMeshes = require('categories.animation-3d.node-meshes')
 local Models = require('categories.nodes-3d.models')
 local Props = require('categories.nodes-3d.props')
@@ -38,6 +37,9 @@ Parents.spots = {{turn = -30, run = 2.7}, {turn = 75, run = 3.3}, {turn = 165, r
 
 -- The rope that lifts the crate clear of the ground while the turret swings.
 Parents.liftRope = 1.2
+
+-- The colors of the labels and the legend, one for each level of the tree of nodes, so a label and the part it names share their color.
+Parents.levels = {'#FF6FDCA0', '#FFFFC93C', '#FF8FB0FF', '#FFF59AB8', '#FFC9A0FF', '#FFF59A3C'}
 
 -- How far the hook may hang from the top of the crate and still take it, and how long a crate that the button drops takes to fall.
 Parents.reach = 0.45
@@ -319,30 +321,28 @@ end
 
 -- A label on each part with the local value that moves it, and on the crate its parent and its places in its parent and in the world.
 function Parents:makeLabels()
-    local labels = NodeLabels(self, self:eye())
-    self.labels = labels
-    self.turretLabel = labels:add(self.turret, {text = '', offset = m.vec3(-0.35, 1.3, 0), pivot = m.vec2(1, 0.5)})
-    self.jibLabel = labels:add(self.jib, {text = '', offset = m.vec3(0, 1.2, 0)})
-    self.trolleyLabel = labels:add(self.trolley, {text = '', offset = m.vec3(0, 0.2, 0), pivot = m.vec2(0, 1)})
-    self.hookLabel = labels:add(self.hook, {text = '', offset = m.vec3(0.25, 0.15, 0), pivot = m.vec2(0, 0.5)})
-    self.crateLabel = labels:add(self.crate, {text = '', offset = m.vec3(0, -0.45, 0), pivot = m.vec2(0.5, 0)})
+    self.turretLabel = self:label({node = self.turret, text = '', side = 'left'})
+    self.jibLabel = self:label({node = self.jib, text = '', side = 'above'})
+    self.trolleyLabel = self:label({node = self.trolley, text = ''})
+    self.hookLabel = self:label({node = self.hook, text = ''})
+    self.crateLabel = self:label({node = self.crate, text = '', size = 0.4, side = 'below'})
     self:writeLabels()
 end
 
 -- The name of a part in the color of its depth in the tree.
 function Parents.name(text, depth)
-    return string.format('[color=%s][b]%s[/b][/color]', NodeLabels.levels[depth], text)
+    return string.format('[color=%s][b]%s[/b][/color]', Parents.levels[depth], text)
 end
 
 function Parents:writeLabels()
     local carried = self.crate.parent ~= nil
-    NodeLabels.write(self.turretLabel, string.format('%s  turn %d°', Parents.name('Turret', 2), math.floor(self.turn + 0.5)))
-    NodeLabels.write(self.jibLabel, string.format('%s  rides on the turret', Parents.name('Jib', 3)))
-    NodeLabels.write(self.trolleyLabel, string.format('%s  x %.2f m', Parents.name('Trolley', 4), self.run))
-    NodeLabels.write(self.hookLabel, string.format('%s  y %.2f m%s', Parents.name('Hook', 5), -self.rope, self.ownTurn and '  keeps its own turn' or ''))
+    Stage3D.setLabel(self.turretLabel, string.format('%s  turn %d°', Parents.name('Turret', 2), math.floor(self.turn + 0.5)))
+    Stage3D.setLabel(self.jibLabel, string.format('%s  rides on the turret', Parents.name('Jib', 3)))
+    Stage3D.setLabel(self.trolleyLabel, string.format('%s  x %.2f m', Parents.name('Trolley', 4), self.run))
+    Stage3D.setLabel(self.hookLabel, string.format('%s  y %.2f m%s', Parents.name('Hook', 5), -self.rope, self.ownTurn and '  keeps its own turn' or ''))
     local where = carried and 'child of Hook' or 'at the root'
     local world = self.crate.worldPosition
-    NodeLabels.write(self.crateLabel, string.format('%s  %s\nWorld (%.1f, %.1f, %.1f)', Parents.name('Crate', carried and 6 or 1), where, world.x, world.y, world.z))
+    Stage3D.setLabel(self.crateLabel, string.format('%s  %s\nWorld (%.1f, %.1f, %.1f)', Parents.name('Crate', carried and 6 or 1), where, world.x, world.y, world.z))
 end
 
 -- The tree of the nodes in the corner, each line in the color of its depth with the local value that moves it.
