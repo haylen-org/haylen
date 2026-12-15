@@ -15257,7 +15257,7 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** No Mac alugado, no ramo carplay-dashboard (dc1a20e31), o app aberto só pelo ícone do CarPlay liga o motor pelo Metal e desenha o mapa no display do carro com o telefone na tela inicial, e um toque no mapa traz a barra e os botões; falta provar a prévia das rotas nesse começo por um teste de UI automático, já que os cliques do VNC não chegaram.
+- **Progress:** O começo só pelo carro, com o motor desenhando nas saídas dashboard-car.carplay e dashboard-car.dashboard, tem prova automática no teste de UI do CarPlay do ramo carplay-dashboard (5d7654e3f); falta a bateria completa de CI.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-518](#kb-518), [KB-521](#kb-521), [KB-528](#kb-528), [KB-530](#kb-530)
 
@@ -15444,7 +15444,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** No ramo carplay-dashboard (78b726c7e) o Dashboard sem viagem mostra o mapa vivo com atalhos das duas primeiras viagens, já que o CarPlay só mostra o mapa de um app de navegação que guia ou oferece atalhos, e uma lista vazia de atalhos derrubava o processo de templates do CarPlay, que depois parava de pedir a cena; falta o teste automático, que passa a se ligar com activate ao processo que o CarPlay abriu em vez de abrir outro.
+- **Progress:** No ramo carplay-dashboard (5d7654e3f) o teste de UI do CarPlay passa duas vezes seguidas no Mac alugado: a execução liga a tela do CarPlay pelo menu do Simulator e o teste se liga ao app que o CarPlay abriu, e confere o começo só pelo carro, a prévia das rotas, o Dashboard sem viagem com os atalhos, o toque no atalho, a viagem guiada e o Dashboard com a viagem; o Go da prévia aberta pelo atalho não recebe o toque, e um agente investiga se é falha do plugin antes de aceitar o teste; a bateria completa de CI roda agora.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
