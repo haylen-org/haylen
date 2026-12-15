@@ -29,6 +29,9 @@ PhysicsView3D.plateMargin = 6
 PhysicsView3D.platePadding = 10
 PhysicsView3D.plateText = 15
 
+-- The look of the water: a clear blue in linear light with its alpha, the foam on the sharp crests, and the roughness with the strength, size and speed of the ripples.
+PhysicsView3D.water = {water_color = {0.048, 0.254, 0.694, 0.62}, water_foam = {0.9, 0.95, 1, 0.35}, water_surface = {0.05, 0.2, 1.5, 0.4}}
+
 -- The radius of the tube of a rope and of the line that marks a length.
 PhysicsView3D.ropeRadius = 0.05
 PhysicsView3D.lineRadius = 0.025
@@ -49,7 +52,7 @@ PhysicsView3D.ringTime = 0.5
 PhysicsView3D.ringRadius = 0.35
 
 -- The methods of the physics view that the harness calls, which a test that names one of its own methods after them would replace, so the stage refuses such a test as it starts.
-PhysicsView3D.owned = {'reach', 'throwTarget', 'flashRing', 'carry', 'show', 'meshOf', 'showAll', 'showPart', 'showSoft', 'showWater', 'addMesh', 'showLine', 'forget', 'clear', 'placeRod', 'syncShown', 'syncSoft', 'sampleWater', 'syncWater', 'grow', 'extent', 'check', 'wait', 'compare', 'plate'}
+PhysicsView3D.owned = {'reach', 'throwTarget', 'flashRing', 'carry', 'show', 'meshOf', 'showAll', 'showPart', 'showSoft', 'showWater', 'addMesh', 'showLine', 'forget', 'clear', 'placeRod', 'syncShown', 'syncSoft', 'syncWater', 'grow', 'extent', 'check', 'wait', 'compare', 'plate'}
 
 function PhysicsView3D:init(entry)
     PhysicsView3D.super.init(self, entry)
@@ -233,12 +236,20 @@ function PhysicsView3D:showSoft(softBody, options)
     return entry
 end
 
--- Shows the surface of the water of a force field in the `pane` of the options over a grid of `columns` by `rows` points that starts at `x`, `z` of the field and spans `width` by `depth` meters, which its waves move in every frame. The function `carve` of the options, when given, takes the places of the points in the space of the field in every frame, such as to lower the water out of a dry hold.
+-- Shows the surface of the water of a force field in the `pane` of the options over a flat grid of `columns` by `rows` points that starts at `x`, `z` of the field and spans `width` by `depth` meters, which the water surface shader moves by the waves of the field and cuts away inside the boxes of its exclusions, so what floats rides the water that shows and a dry hold shows dry.
 function PhysicsView3D:showWater(field, options)
     local columns, rows = options.columns or 48, options.rows or 16
-    local entry = {field = field, pane = options.pane or 1, columns = columns, rows = rows, x = options.x, z = options.z, step = {options.width / (columns - 1), options.depth / (rows - 1)}, carve = options.carve}
-    entry.positions = collections.newFloatBuffer(columns * rows * 3)
-    entry.normals = collections.newFloatBuffer(columns * rows * 3)
+    local entry = {field = field, pane = options.pane or 1, x = options.x, z = options.z, width = options.width, depth = options.depth}
+    local positions = collections.newFloatBuffer(columns * rows * 3)
+    local normals = collections.newFloatBuffer(columns * rows * 3)
+    for row = 0, rows - 1 do
+        for column = 0, columns - 1 do
+            local at = (row * columns + column) * 3
+            positions[at + 1] = options.x + options.width * column / (columns - 1)
+            positions[at + 3] = options.z + options.depth * row / (rows - 1)
+            normals[at + 2] = 1
+        end
+    end
     local indices = {}
     for row = 0, rows - 2 do
         for column = 0, columns - 2 do
@@ -249,9 +260,12 @@ function PhysicsView3D:showWater(field, options)
             end
         end
     end
-    self:sampleWater(entry)
-    entry.mesh = graphics3d.newMesh({positions = entry.positions, normals = entry.normals, indices = indices, dynamic = true})
-    entry.instance = self:renderWorld(entry.pane):add({mesh = entry.mesh, materials = {self:material('water', {doubleSided = true})}, castsShadows = false})
+    entry.mesh = graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
+    entry.material = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend', doubleSided = true})
+    for name, value in pairs(PhysicsView3D.water) do
+        entry.material:set(name, value)
+    end
+    entry.instance = self:renderWorld(entry.pane):add({mesh = entry.mesh, materials = {entry.material}, castsShadows = false})
     self.seas[#self.seas + 1] = entry
     self:syncWater(entry)
     return entry
@@ -357,23 +371,14 @@ function PhysicsView3D:syncSoft(entry)
     end
 end
 
--- The grid of the sea lies on the top face of the box of the field, at the time of the field.
-function PhysicsView3D:sampleWater(entry)
-    local field = entry.field
-    field.waves:sampleGrid({columns = entry.columns, rows = entry.rows, x = entry.x, z = entry.z, step = entry.step, time = field.time, positions = entry.positions, normals = entry.normals})
-    if entry.carve then
-        entry.carve(entry.positions)
-    end
-end
-
+-- The grid of the sea lies on the top face of the box of the field, and the shader reads the waves of the field at its time and the boxes of its exclusions where they lie now.
 function PhysicsView3D:syncWater(entry)
     local field = entry.field
-    self:sampleWater(entry)
-    entry.mesh:updateVertices({positions = entry.positions, normals = entry.normals})
-    local top = field.position.y + field.size.y * 0.5
+    graphics3d.setWaves(entry.material, field.waves, field.time)
+    graphics3d.setWaterExclusions(entry.material, field:exclusionBoxes())
     local height = field.waves.maxHeight
-    entry.mesh:setBounds(m.box({entry.x, -field.size.y, entry.z}, {entry.x + entry.step[1] * (entry.columns - 1), height, entry.z + entry.step[2] * (entry.rows - 1)}))
-    entry.instance.transform = m.compose({field.position.x, top, field.position.z})
+    entry.mesh:setBounds(m.box({entry.x - height, -field.size.y, entry.z - height}, {entry.x + entry.width + height, height, entry.z + entry.depth + height}))
+    entry.instance.transform = m.compose({field.position.x, field.position.y + field.size.y * 0.5, field.position.z})
 end
 
 -- Grows the corners `low` and `high` of `extent` to hold the point.

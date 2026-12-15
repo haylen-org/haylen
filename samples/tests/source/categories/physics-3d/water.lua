@@ -81,7 +81,7 @@ function Water:build()
         self:showAll({bed, light, heavy}, {pane = half.pane})
         self:show(boat, {shape = self.hull, pane = half.pane})
         self:show(cargo, {pane = half.pane, color = 'accent'})
-        self:showWater(sea, {pane = half.pane, x = -4.5, z = -3, width = 9, depth = 6, columns = 64, rows = 33, carve = index == 2 and function(positions) self:dryHold(half, positions) end or nil})
+        self:showWater(sea, {pane = half.pane, x = -4.5, z = -3, width = 9, depth = 6, columns = 96, rows = 64})
         self:reach(world, {pane = index})
         self.halves[index] = half
     end
@@ -135,26 +135,12 @@ function Water:source()
         '    exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})',
         string.format('sea.density = %d', self.density),
         string.format('sea.waves = {{direction = {1, 0}, wavelength = 8, amplitude = %.2f, steepness = 0.3}}', self.waveHeight),
+        "local water = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})",
+        'graphics3d.setWaves(water, sea.waves, sea.time)',
+        'graphics3d.setWaterExclusions(water, sea:exclusionBoxes())',
         '-- On the left the sea has no exclusion, so the water fills the open hold.',
     }
     return table.concat(lines, '\n')
-end
-
--- The exclusion keeps the water out of the dry hold, so the surface over the hold sinks to the floor of the hold, where the water would stand if the hold had no walls.
-function Water:dryHold(half, positions)
-    local boat = half.boat
-    local turn = boat.rotation
-    local back = turn:inverse()
-    local hold, size = Water.hold.position, Water.hold.size
-    local center = half.sea.position
-    for at = 1, #positions, 3 do
-        local point = m.vec3(positions[at] + center.x, positions[at + 1] + center.y + half.sea.size.y * 0.5, positions[at + 2] + center.z)
-        local inside = back:rotate(point - boat.position)
-        if math.abs(inside.x - hold[1]) <= size[1] / 2 and math.abs(inside.z - hold[3]) <= size[3] / 2 and inside.y > hold[2] - size[2] / 2 then
-            local floor = boat.position + turn:rotate(m.vec3(inside.x, hold[2] - size[2] / 2, inside.z))
-            positions[at + 1] = floor.y - center.y - half.sea.size.y * 0.5
-        end
-    end
 end
 
 function Water:fixedUpdate(step)
