@@ -426,7 +426,7 @@ local car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
 local chassis = car:addComponent('vehicle', {size = m.vec3(1.8, 0.6, 4), mass = 1300})
 for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, false}, {0.9, 1.4, false}}) do
     local wheel = car:add({name = 'wheel' .. index, position = m.vec3(place[1], -0.3, place[2])})
-    wheel:addComponent('vehicleWheel', {radius = 0.4, driven = place[3], maxSteerAngle = place[3] and 0.5 or 0})
+    wheel:addComponent('vehicleWheel', {radius = 0.4, driven = not place[3], maxSteerAngle = place[3] and 0.5 or 0})
 end
 local vehicle = physics3d.vehicle(chassis)
 

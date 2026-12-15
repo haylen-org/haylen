@@ -43,15 +43,15 @@ class VehicleComponent3DTest : public ::testing::Test {
         return wheel;
     }
 
-    // A car of nodes that faces negative z at the place, whose front wheels steer and drive.
+    // A car of nodes that faces negative z at the place, whose front wheels steer and whose rear wheels drive.
     Vehicle3D addCar(math::Vec3 position) {
         const nodes3d::Node3D car = tree->add({.name = "car", .position = position});
         const Vehicle3D vehicle(car.addComponent(physics().getVehicleType()));
         for (const float side : {-0.9F, 0.9F}) {
-            addWheel(car, side < 0.0F ? "frontLeft" : "frontRight", {side, -0.3F, -1.4F}, {{"radius", 0.4F}, {"maxSteerAngle", 0.5F}, {"driven", true}});
+            addWheel(car, side < 0.0F ? "frontLeft" : "frontRight", {side, -0.3F, -1.4F}, {{"radius", 0.4F}, {"maxSteerAngle", 0.5F}});
         }
         for (const float side : {-0.9F, 0.9F}) {
-            addWheel(car, side < 0.0F ? "rearLeft" : "rearRight", {side, -0.3F, 1.4F}, {{"radius", 0.4F}});
+            addWheel(car, side < 0.0F ? "rearLeft" : "rearRight", {side, -0.3F, 1.4F}, {{"radius", 0.4F}, {"driven", true}});
         }
 
         return vehicle;
@@ -179,10 +179,15 @@ TEST_F(VehicleComponent3DTest, TurnsATankOfNodesOnTheSpot) {
     drive(60);
     ASSERT_NE(vehicle.getTracked(), nullptr);
     const math::Vec3 start = tank.getWorldPosition();
+    // The right track running backward spins the tank clockwise seen from above, a turn to its right, and its node turns with the chassis.
     vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
-    drive(120);
+    drive(30);
+    const Body chassis = *vehicle.getBody();
+    EXPECT_LT(chassis.getAngularVelocity().y, -0.5F);
+    EXPECT_GT(tank.getWorldRotation().rotate(math::Vec3::forward()).x, 0.1F);
+    drive(90);
     const math::Vec3 facing = tank.getWorldRotation().rotate(math::Vec3::forward());
-    EXPECT_GT(facing.x, 0.3F);
+    EXPECT_GT(math::Vec3::dot(facing, chassis.getRotation().rotate(math::Vec3::forward())), 0.999F);
     EXPECT_LT((tank.getWorldPosition() - start).getLength(), 1.0F);
     EXPECT_GT(uprightness(tank), 0.98F);
 }
