@@ -34,13 +34,16 @@ CameraEffects.bounds = m.box({-1.9, 0, -2.2}, {1.9, 2.9, 2.2})
 CameraEffects.yaw = math.rad(-14)
 CameraEffects.pitch = math.rad(16)
 
-CameraEffects.code = [[
-local focus = graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1.5, blades = 6})
-graphics3d.addPostEffect('portrait', focus, {owner = self})
-local film = graphics3d.newLens({chromaticAberration = 0.012, distortion = 0.15, vignette = 0.55, grain = 0.25})
-graphics3d.addPostEffect('film', film, {owner = self})
-camera.postEffects = {'portrait', 'bloom'}
-focus.focusDistance = (camera.position - middle):length()]]
+-- The call that makes each effect, which the card shows with the calls that offer it to the camera.
+CameraEffects.calls = {
+    focus = "graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1.5, maxBlur = 0.015})",
+    blades = "graphics3d.newDepthOfField({focusDistance = 6, focusRange = 1.5, maxBlur = 0.02, blades = 6})",
+    miniature = "graphics3d.newDepthOfField({mode = 'tiltShift', bandCenter = 0.55, bandWidth = 0.08, maxBlur = 0.02})",
+    motion = "graphics3d.newMotionBlur({intensity = 1})",
+    zoom = "graphics3d.newRadialBlur({mode = 'zoom', strength = 0.15})",
+    spin = "graphics3d.newRadialBlur({mode = 'spin', strength = 0.08})",
+    lens = "graphics3d.newLens({chromaticAberration = 0.012, distortion = 0.15, vignette = 0.55, grain = 0.25, sharpen = 0.3})",
+}
 
 function CameraEffects:enter()
     self.time = 0
@@ -65,10 +68,11 @@ function CameraEffects:enter()
         lens = graphics3d.newLens({chromaticAberration = 0.012, distortion = 0.15, vignette = 0.55, grain = 0.25, sharpen = 0.3}),
     }
     for name, effect in pairs(self.effects) do
-        graphics3d.addPostEffect('cameraEffects' .. name, effect, {owner = self})
+        graphics3d.addPostEffect(name, effect, {owner = self})
     end
     self:eye().antialiasing = 'temporal'
     self:frame({
+        code = CameraEffects.source('focus'),
         hint = 'The depth of field keeps the lanterns in the middle of the colonnade sharp and blurs the near and far ones into discs, or hexagons with six blades. The tilt-shift band keeps one strip sharp, so the colonnade looks like a model. The motion blur smears the spinning lanterns along their motion, and the zoom and spin blurs streak around the middle. With reduced motion on, the motion, zoom and spin blurs draw nothing and the grain holds still.',
         controls = {ui.formField{label = 'Effect', ui.stepper{id = 'effect', items = CameraEffects.choices, selected = 'focus', wrap = true, onChange = function(event) self:choose(event.value) end}}},
     })
@@ -108,7 +112,7 @@ end
 function CameraEffects:choose(name)
     local eye = self:eye()
     if self.effects[name] then
-        eye.postEffects = {'cameraEffects' .. name, 'bloom'}
+        eye.postEffects = {name, 'bloom'}
     else
         eye.postEffects = {'bloom'}
     end
@@ -117,6 +121,24 @@ function CameraEffects:choose(name)
             self:status(self.effects[name] and string.format('%s, then bloom', item.text) or 'Bloom alone')
         end
     end
+    self:setCode(CameraEffects.source(name))
+end
+
+-- The calls that draw the effect of the name before the bloom, as the camera of the test draws it.
+function CameraEffects.source(name)
+    local call = CameraEffects.calls[name]
+    if not call then
+        return "camera.postEffects = {'bloom'}"
+    end
+    local lines = {
+        string.format('local effect = %s', call),
+        string.format("graphics3d.addPostEffect('%s', effect, {owner = self})", name),
+        string.format("camera.postEffects = {'%s', 'bloom'}", name),
+    }
+    if name == 'focus' or name == 'blades' then
+        lines[#lines + 1] = 'effect.focusDistance = (camera.position - middle):length()'
+    end
+    return table.concat(lines, '\n')
 end
 
 -- Spins the lanterns, and keeps the depth of field focused on the middle of the colonnade wherever the camera turns.
