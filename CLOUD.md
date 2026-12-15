@@ -7,11 +7,11 @@
 | 🟢 | 🔶 AWS EC2 | The machine round5 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
-| ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
+| ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-15, after AWS took back round3 and round4 and round5 started on demand
+Last updated: 2026-12-15, after the Device Farm round of KB-425
 
 ## 🏃 Running Now
 
@@ -102,6 +102,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-15 17:00 | kb425-farm | 📱 AWS Device Farm | 🤖 Android | Pixel 10 and Pixel 11 with Android 17, Pixel 9 and Galaxy S25 with Android 16, in three runs | About 61.9 metered device minutes | About US$10.52 | ✅ the keyboard of KB-425 is lost after a turn on real Android 17 Pixels as on the emulator, and now and then on an Android 16 Pixel with a slow redraw, so the defect belongs to Android | | ✅ every project of the round deleted with its uploads and runs, and the list of projects shows none of them |
 | 🔴 | 2026-12-15 15:50 | round4 | 🔶 AWS EC2 | 🐧 Linux, 🤖 Android | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 61 min | About US$0.30 (estimate) | ❌ taken back by AWS in the middle of the lines kb425-final, android-car and apple-round-fixes, whose work restarts on round5 | Compiler cache of the bucket | ✅ its disk, security group and key pair deleted and proven |
 | 🔴 | 2026-12-15 07:20 | round3 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 569 min | About US$2.85 (estimate) | ✅ the lines verify-3d, ssgi-3d, carplay and android-keyboard, then taken back by AWS near the end of its timer | Compiler cache of the bucket | ✅ its disk, security group and key pair deleted and proven |
 | 🟢 | 2026-12-15 06:40 | round2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge spot with a disk of 300 GB | 548 min | About US$2.70 (estimate) | ✅ the lines storage-buffers (the shader compiler with storage buffers, its 456 tests and 4504 engine tests with the new pin) and platform-fixes, both green | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
