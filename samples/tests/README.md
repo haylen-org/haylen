@@ -878,7 +878,7 @@ Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF fi
 | `P3D-007` | Tunneling | Fast balls fired from the camera or a gun that pass through a thin wall in jumps of one step next to balls of linear cast that stop at it, at any speed and thickness. |  |
 | `P3D-008` | Edges inside meshes | Crates launched toward a tapped point that hop over the edges between the triangles of a flat mesh next to crates that slide smoothly with enhanced internal edge removal. |  |
 | `P3D-009` | Stacks | A stack with the passes and the top crate that the person picks, two passes and a crate fifty times heavier at the start, which drifts apart, next to a stack of ten passes and close masses, which falls asleep. |  |
-| `P3D-010` | Stretchy joints | A chain of light links that stretches under a heavy weight next to one that a distance joint holds at its length, with the weight, the passes and the joint set live. |  |
+| `P3D-010` | Stretchy joints | A chain of light links that stretches under a heavy weight next to one whose tethers hold it at its length under a pull, with the weight, the passes and the tethers set live. |  |
 | `P3D-011` | Slopes and steps | A pushed body that slides back down a slope and stalls at a stair next to a character that stands on the slope and steps up the stairs, with the slope, the steepest slope and the step height set live. |  |
 | `P3D-012` | Moving platforms | A platform that jumps to its place and drops its crates next to a platform moved by velocity that carries them, along a path, a speed and a reach set live. |  |
 | `P3D-013` | Fast rotation | A rotor that the default max angular speed holds back next to one whose limit the person sets, both on a motor whose speed the person sets. |  |

@@ -745,7 +745,7 @@ A pile of bodies that rests should sleep, and `P3D-009` shows a stack that drift
 
 ### Joints that stretch
 
-A chain of light links that holds a heavy weight stretches, since the solver moves the light links much more than the weight, and `P3D-010` shows it next to the same chain held at its length. The section [joints that stretch or shake](#joints-that-stretch-or-shake) explains the remedies: masses within about ten times of each other, more passes for the joint, a higher priority, fewer and longer links, and a distance joint from the start of a rope to its end that keeps it within its length.
+A chain of light links that holds a heavy weight stretches, since the solver moves the light links much more than the weight, and `P3D-010` shows it next to the same chain that its tethers hold at its length. The section [joints that stretch or shake](#joints-that-stretch-or-shake) explains the remedies: masses within about ten times of each other, more passes for the joint, a higher priority, fewer and longer links, and a distance joint from the start of a rope to its end that keeps it within its length.
 
 ```lua
 world:addJoint('distance', anchor, weight, {point = anchor.position, secondPoint = weight.position, lower = 0, upper = ropeLength})
