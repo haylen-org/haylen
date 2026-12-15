@@ -25,7 +25,7 @@ Last updated: 2026-12-15, after AWS took back round3 and round4 and round5 start
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Deleted by the coordinator once its lease ends on 2026-12-16 13:35, after its work | The Apple checks of the cards in doing and testing on a Mac without virtualization, and the macOS jobs of the matrices that land them | About €0.16 (estimate) | Just started |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Deleted by the coordinator once its lease ends on 2026-12-16 13:35, after its work | The Apple checks of the cards in doing and testing on a Mac without virtualization, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.16 (estimate) | Just started |
 
 ### 🔷 Azure
 
@@ -56,7 +56,7 @@ Last updated: 2026-12-15, after AWS took back round3 and round4 and round5 start
 
 | Status | Found on | Service | What is left | Why | Removed on |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | |
+| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a and haylen-mac3-b | The coordinator removes them before it deletes the Mac haylen-batch-mac3, so no run waits for a gone Mac | |
 
 ## 💰 Budget
 
