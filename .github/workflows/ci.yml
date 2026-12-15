@@ -46,6 +46,7 @@ jobs:
   format:
     name: Format and tooling
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -66,6 +67,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Linux SDK
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -87,6 +89,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Windows SDK
     runs-on: windows-latest
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -108,6 +111,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Web SDK
     runs-on: ubuntu-latest
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -136,6 +140,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Android SDK
     runs-on: ubuntu-latest
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -173,6 +178,7 @@ jobs:
         slice: [ios-simulator, tvos-simulator]
     # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds of the runs started by hand while it exists, and without it they run on the image "xcode-27".
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-slice
@@ -187,6 +193,7 @@ jobs:
       matrix:
         slice: [macos, catalyst, ios, tvos, visionos, visionos-simulator]
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/apple-slice
@@ -198,6 +205,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -222,6 +230,7 @@ jobs:
       matrix:
         system: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["Linux", "macOS", "Windows"]' || '["Linux", "macOS"]') }}
     runs-on: ${{ matrix.system == 'macOS' && (github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27') || fromJSON('{"Linux":"ubuntu-latest","Windows":"windows-latest"}')[matrix.system] }}
+    timeout-minutes: 195
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -279,6 +288,7 @@ jobs:
           - sanitizer: thread
             shard: 2/2
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -296,6 +306,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: GCC warnings
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -317,6 +328,7 @@ jobs:
       matrix:
         shard: [1/3, 2/3, 3/3]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -337,6 +349,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Fuzzers
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -354,6 +367,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Port
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -375,6 +389,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Android GPU tests
     runs-on: ubuntu-latest
+    timeout-minutes: 105
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
       HAYLEN_TEST_GPU_SOFTWARE: "1"
@@ -414,6 +429,7 @@ jobs:
     name: Android UI tests
     needs: [linux-sdk, android-sdk]
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     env:
       ANDROID_AVD_HOME: ${{ github.workspace }}/.android/avd
     steps:
@@ -472,6 +488,7 @@ jobs:
     name: Linux apps
     needs: linux-sdk
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -512,6 +529,7 @@ jobs:
     name: Windows apps
     needs: windows-sdk
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -548,6 +566,7 @@ jobs:
       matrix:
         shard: [1/2, 2/2]
     runs-on: ubuntu-latest
+    timeout-minutes: 105
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -584,6 +603,7 @@ jobs:
     name: Android
     needs: [linux-sdk, android-sdk]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -622,6 +642,7 @@ jobs:
     name: Apple UI tests
     needs: apple-simulator-slices
     runs-on: xcode-27
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -657,6 +678,7 @@ jobs:
     name: Mac UI tests
     needs: apple-slices
     runs-on: xcode-27
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
@@ -701,6 +723,7 @@ jobs:
     name: Apple
     needs: [apple-simulator-slices, apple-slices, macos-sdk, web-sdk]
     runs-on: xcode-27
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/build-environment
