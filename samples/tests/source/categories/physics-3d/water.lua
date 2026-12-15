@@ -33,6 +33,9 @@ Water.parts = {
     {size = {1.4, 0.4, 0.05}, position = {0, 0.05, 0.475}, density = 500},
 }
 
+-- The boats and the crates that float beside them, which the camera frames from above so the holds show, without the far sea around them.
+Water.subject = m.box({-3.4, -0.6, -1.2}, {2.4, 0.8, 1.2})
+
 -- The hold between the tanks, from the floor up past the water line, which the exclusion of the second world keeps dry.
 Water.hold = {position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}
 
@@ -46,6 +49,7 @@ function Water:enter()
     self.hull = physics3d.newCompound(children)
     self.cargoShape = physics3d.newBox({Water.cargoHalf * 2, Water.cargoHalf * 2, Water.cargoHalf * 2}, {density = 200})
     self:build()
+    self:look({pitch = math.rad(45), bounds = Water.subject})
     self:frame{
         code = self:source(),
         hint = 'The water fills the open hold of one boat and stays out of the dry hold of the other. Raise the waves, make the water lighter to sink the boats or heavier to lift them, and drop more cargo into the holds. Drag to look into the holds from above. Press and drag a body, or hold the action button over it, to grab and throw it.',
@@ -131,14 +135,12 @@ end
 -- The calls of the sea on the right with the values of the controls.
 function Water:source()
     local lines = {
-        "local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6},",
-        '    exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})',
-        string.format('sea.density = %d', self.density),
-        string.format('sea.waves = {{direction = {1, 0}, wavelength = 8, amplitude = %.2f, steepness = 0.3}}', self.waveHeight),
+        string.format("local sea = world:addForceField({kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6}, density = %d,", self.density),
+        string.format('    waves = {{direction = {1, 0}, wavelength = 8, amplitude = %.2f, steepness = 0.3}},', self.waveHeight),
+        '    exclusions = {{body = boat, position = {0, 0.1, 0}, size = {1.4, 0.5, 0.9}}}})  -- The open hold has none.',
         "local water = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})",
         'graphics3d.setWaves(water, sea.waves, sea.time)',
         'graphics3d.setWaterExclusions(water, sea:exclusionBoxes())',
-        '-- On the left the sea has no exclusion, so the water fills the open hold.',
     }
     return table.concat(lines, '\n')
 end
