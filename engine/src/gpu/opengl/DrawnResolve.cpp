@@ -26,11 +26,15 @@ const Device::ProgramDesc DrawnResolve::kProgram{
     .label = "haylen-drawn-resolve",
 };
 
-DrawnResolve::DrawnResolve(Gl& functions, StateCache& cache) : gl(functions), state(cache), program(functions, cache, kProgram, false) {
+DrawnResolve::DrawnResolve(Context& owner) : context(owner), gl(owner.gl), state(owner.state), program(owner, kProgram, false) {
     gl.genVertexArrays(1, &vertexArray);
 }
 
 DrawnResolve::~DrawnResolve() {
+    if (context.isLost()) {
+        return;
+    }
+
     release();
     gl.deleteVertexArrays(1, &vertexArray);
     state.forgetVertexArray(vertexArray);

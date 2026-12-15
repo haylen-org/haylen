@@ -289,7 +289,7 @@ void Runtime::FallbackWindow::close() noexcept {
 // A device that stopped working, such as a WebGL2 context that the browser lost, gives way to a new one, which the app starts again on. A device gets one replacement, and a replacement that stops working too ends the app with the reason.
 void Runtime::recover() {
     const gpu::Device* device = Player::getGpuDevice();
-    if (device == nullptr || (!device->isLost() && !window.wasGlContextLost())) {
+    if (device == nullptr || !device->isLost()) {
         return;
     }
 

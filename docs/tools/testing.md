@@ -471,6 +471,8 @@ A browser keeps one WebGL2 context for each canvas and restores a lost one only 
 4. The same steps run in the Worker mode, whose dedicated worker holds the context of its `OffscreenCanvas`.
 5. Last, the page hides behind another tab while the browser loses and restores the context, so no frame of the app runs in between, and the app must start again and draw once the page shows.
 
+In every step, a call of WebGL that the browser refuses, which Chrome reports in the log of the page or the worker, fails the check, so the old device must leave the objects of the lost context alone instead of deleting them on the restored one.
+
 The check loses and restores a WebGL2 context, so a run with `--graphics-api webGpu` leaves it to the runs of WebGL2.
 
 ## The start check of an app on the web

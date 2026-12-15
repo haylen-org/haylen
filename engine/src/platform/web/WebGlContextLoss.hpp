@@ -14,7 +14,7 @@ class WebGlContextLoss final {
     [[nodiscard]] static bool isLost(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context);
 
     // How many times the browser lost the context of the canvas, counted as each loss reaches the page, also a loss that the browser already restored.
-    [[nodiscard]] static int getLossCount(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context);
+    [[nodiscard]] static int getLossCount(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context) noexcept;
 
     // Enables the extensions of a context that the browser restored again, as the context had them when it was made.
     static void restore(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context);

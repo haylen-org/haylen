@@ -2,9 +2,13 @@
 
 namespace haylen::gpu::opengl {
 
-GpuTimer::GpuTimer(Gl& functions) : gl(functions), available(functions.getFeatures().timerQuery), readsDisjoint(!functions.isDesktop()) {}
+GpuTimer::GpuTimer(Context& owner) : context(owner), gl(owner.gl), available(owner.gl.getFeatures().timerQuery), readsDisjoint(!owner.gl.isDesktop()) {}
 
 GpuTimer::~GpuTimer() {
+    if (context.isLost()) {
+        return;
+    }
+
     for (const Frame& frame : frames) {
         if (!frame.queries.empty()) {
             gl.deleteQueries(static_cast<Gl::Sizei>(frame.queries.size()), frame.queries.data());

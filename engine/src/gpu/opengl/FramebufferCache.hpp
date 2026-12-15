@@ -6,8 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gpu/opengl/Gl.hpp"
-#include "gpu/opengl/StateCache.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -35,7 +34,7 @@ class FramebufferCache final {
         friend bool operator==(const Key&, const Key&) = default;
     };
 
-    FramebufferCache(Gl& functions, StateCache& cache) noexcept : gl(functions), state(cache) {}
+    explicit FramebufferCache(Context& owner) noexcept : context(owner), gl(owner.gl), state(owner.state) {}
     FramebufferCache(const FramebufferCache&) = delete;
     FramebufferCache& operator=(const FramebufferCache&) = delete;
     ~FramebufferCache();
@@ -55,6 +54,7 @@ class FramebufferCache final {
     void attach(Gl::Enum point, const Attachment& attachment);
     [[nodiscard]] Gl::Uint make(const Key& key, std::string_view label);
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     std::vector<Entry> entries;

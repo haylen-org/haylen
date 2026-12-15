@@ -6,6 +6,10 @@
 namespace haylen::gpu::opengl {
 
 FramebufferCache::~FramebufferCache() {
+    if (context.isLost()) {
+        return;
+    }
+
     for (const Entry& entry : entries) {
         gl.deleteFramebuffers(1, &entry.framebuffer);
         state.forgetFramebuffer(entry.framebuffer);
@@ -74,6 +78,7 @@ Gl::Uint FramebufferCache::make(const Key& key, std::string_view label) {
 }
 
 void FramebufferCache::forgetImage(std::uint64_t image) {
+    const bool deletes = !context.isLost();
     // clang-format off
     std::erase_if(entries, [&](const Entry& entry) {
         bool holds = entry.key.depthStencil.image == image;
@@ -81,7 +86,7 @@ void FramebufferCache::forgetImage(std::uint64_t image) {
             holds = holds || entry.key.colors[index].image == image;
         }
 
-        if (holds) {
+        if (holds && deletes) {
             gl.deleteFramebuffers(1, &entry.framebuffer);
             state.forgetFramebuffer(entry.framebuffer);
         }

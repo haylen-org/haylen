@@ -7,8 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gpu/opengl/Gl.hpp"
-#include "gpu/opengl/StateCache.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -31,7 +30,7 @@ class ShaderProgram final {
     };
 
     // Compiles and links the program. A program that `flipsRows` makes turns clip space upside down in its vertex stage while `setFlipped` says so, which a context without clip control draws render targets with, and its fragment stage sees the faces of the pipeline as they were before the turn.
-    ShaderProgram(Gl& functions, StateCache& cache, const Device::ProgramDesc& desc, bool flipsRows);
+    ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flipsRows);
     ShaderProgram(const ShaderProgram&) = delete;
     ShaderProgram& operator=(const ShaderProgram&) = delete;
     ~ShaderProgram();
@@ -67,6 +66,7 @@ class ShaderProgram final {
     void readUnits(const Device::ProgramDesc& desc);
     void readFlip();
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     Gl::Uint name = 0;

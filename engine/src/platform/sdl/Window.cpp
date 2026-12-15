@@ -103,14 +103,6 @@ bool Window::isGlContextLost() const {
 #endif
 }
 
-bool Window::wasGlContextLost() const {
-#if defined(__EMSCRIPTEN__)
-    return gl != nullptr && gl->wasLost();
-#else
-    return false;
-#endif
-}
-
 void Window::renewGlContext() {
     if (gl == nullptr) {
         return;

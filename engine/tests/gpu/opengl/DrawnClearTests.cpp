@@ -82,7 +82,7 @@ TEST_P(DrawnClearTest, PaintsOnlyTheAttachmentItNames) {
     constexpr std::uint32_t kGreen = 0xFF00FF00;
     clearBoth({0.0F, 0.0F, 1.0F, 1.0F});
 
-    DrawnClear clear(opened.gl, opened.state);
+    DrawnClear clear(opened);
     clear.clear(1, targets.size(), {1.0F, 0.0F, 0.0F, 1.0F}, kTargetSize, kTargetSize);
     EXPECT_EQ(readCorner(0), kBlue);
     EXPECT_EQ(readCorner(1), kRed);
@@ -106,7 +106,7 @@ TEST_P(DrawnClearTest, PaintsEverySampleOfAMultisampledAttachment) {
     opened.state.bindDrawFramebuffer(multisampled);
     gl.framebufferRenderbuffer(Gl::kDrawFramebuffer, Gl::kColorAttachment0, Gl::kRenderbuffer, samples);
 
-    DrawnClear clear(opened.gl, opened.state);
+    DrawnClear clear(opened);
     clear.clear(0, 1, {1.0F, 0.0F, 0.0F, 1.0F}, kTargetSize, kTargetSize);
 
     // The resolve writes the first attachment of the fixture, whose corner then holds the mean of the samples.

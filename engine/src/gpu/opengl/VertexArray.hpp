@@ -4,8 +4,7 @@
 #include <cstddef>
 #include <span>
 
-#include "gpu/opengl/Gl.hpp"
-#include "gpu/opengl/StateCache.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -13,7 +12,7 @@ namespace haylen::gpu::opengl {
 // The vertex array object of a pipeline, which holds the layout of its vertex inputs and the buffers they read, and sends only the buffers and offsets that changed since the last draw. Contexts with vertex attribute binding, OpenGL 4.3 and OpenGL ES 3.1, keep the layout in the object and rebind a buffer with one call, and the others point each attribute of a buffer that changed at it again.
 class VertexArray final {
   public:
-    VertexArray(Gl& functions, StateCache& cache, std::span<const Device::VertexBufferLayout> layouts, std::span<const Device::VertexAttribute> attributes);
+    VertexArray(Context& owner, std::span<const Device::VertexBufferLayout> layouts, std::span<const Device::VertexAttribute> attributes);
     VertexArray(const VertexArray&) = delete;
     VertexArray& operator=(const VertexArray&) = delete;
     ~VertexArray();
@@ -48,6 +47,7 @@ class VertexArray final {
     void describeWithPointers();
     void pointInputs(std::size_t buffer, Gl::Uint bufferName, int offset);
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     Gl::Uint name = 0;

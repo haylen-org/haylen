@@ -30,6 +30,8 @@ class ContextLossCheck {
         return Promise.race([restored, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
     })()`;
     static kHoldsCanvas = 'typeof Module === "object" && typeof OffscreenCanvas === "function" && Module.canvas instanceof OffscreenCanvas';
+    // The browser reports a call that WebGL refuses, such as the delete of an object that the context held before its loss, in its log rather than in the console of the page.
+    static kRefusedCall = /WebGL.*INVALID/;
 
     constructor(session, mode) {
         this.session = session;
@@ -128,9 +130,17 @@ class ContextLossCheck {
         }
     }
 
+    // Fails the check on every call that WebGL refused, on the page and in its workers, since the device must touch none of the objects that the context lost.
+    static async followRefusedCalls(session) {
+        session.listen("Log.entryAdded", (params) => session.fail(ContextLossCheck.kRefusedCall.test(params.entry.text) ? params.entry.text : null));
+        session.listen("Target.attachedToTarget", (params) => session.send("Log.enable", {}, params.sessionId));
+        await session.send("Log.enable");
+    }
+
     static async run([port, url, mode]) {
         const session = await DevtoolsSession.attach(port);
         session.failsOn = (entry) => (entry.type === "error" && !entry.text.includes(ContextLossCheck.kLost) ? entry.text : null);
+        await ContextLossCheck.followRefusedCalls(session);
         await session.send("Emulation.setDeviceMetricsOverride", { width: ContextLossCheck.kWidth, height: ContextLossCheck.kHeight, deviceScaleFactor: 1, mobile: false });
         await session.navigate(url);
         const check = new ContextLossCheck(session, mode);

@@ -19,6 +19,12 @@ ReadbackBuffer::~ReadbackBuffer() {
 }
 
 void ReadbackBuffer::release(Context& owner) noexcept {
+    if (owner.isLost()) {
+        sync = nullptr;
+        buffer = 0;
+        return;
+    }
+
     if (sync != nullptr) {
         owner.gl.deleteSync(sync);
         sync = nullptr;
@@ -47,7 +53,7 @@ std::optional<std::vector<std::uint8_t>> ReadbackBuffer::poll(std::string_view s
         return std::nullopt;
     }
 
-    if (owner->lost) {
+    if (owner->isLost()) {
         release(*owner);
         throw std::runtime_error(std::format("The OpenGL device was lost before it copied {}.", subject));
     }

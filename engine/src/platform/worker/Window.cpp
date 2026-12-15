@@ -83,10 +83,6 @@ bool Window::isGlContextLost() const {
     return gl != nullptr && gl->isLost();
 }
 
-bool Window::wasGlContextLost() const {
-    return gl != nullptr && gl->wasLost();
-}
-
 void Window::renewGlContext() {
     if (gl != nullptr) {
         gl->restore();

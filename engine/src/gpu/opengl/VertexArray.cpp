@@ -8,7 +8,7 @@
 
 namespace haylen::gpu::opengl {
 
-VertexArray::VertexArray(Gl& functions, StateCache& cache, std::span<const Device::VertexBufferLayout> layouts, std::span<const Device::VertexAttribute> attributes) : gl(functions), state(cache) {
+VertexArray::VertexArray(Context& owner, std::span<const Device::VertexBufferLayout> layouts, std::span<const Device::VertexAttribute> attributes) : context(owner), gl(owner.gl), state(owner.state) {
     if (layouts.size() > Device::kMaxVertexBuffers || attributes.size() > Device::kMaxAttributes) {
         throw ContractError(ContractError::Rule::Pipeline);
     }
@@ -39,6 +39,10 @@ VertexArray::VertexArray(Gl& functions, StateCache& cache, std::span<const Devic
 }
 
 VertexArray::~VertexArray() {
+    if (context.isLost()) {
+        return;
+    }
+
     gl.deleteVertexArrays(1, &name);
     state.forgetVertexArray(name);
 }

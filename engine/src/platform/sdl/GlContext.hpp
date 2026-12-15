@@ -22,9 +22,9 @@ class GlContext final : public gpu::GlContext {
     [[nodiscard]] void* getProcAddress(const char* name) override;
 
 #if defined(__EMSCRIPTEN__)
-    // Whether the browser holds the WebGL2 context of the canvas lost, whether it lost the context since the context last readied a device, also when it already restored it, and readies the restored context for a new device with its extensions enabled again, as `platform::WebGlContextLoss` describes.
+    // Whether the browser holds the WebGL2 context of the canvas lost, how many times the browser lost it, also the losses that it already restored, and readies the restored context for a new device with its extensions enabled again, as `platform::WebGlContextLoss` describes.
     [[nodiscard]] bool isLost() const;
-    [[nodiscard]] bool wasLost() const;
+    [[nodiscard]] int getLossCount() const noexcept override;
     void restore();
 #endif
 
@@ -33,9 +33,6 @@ class GlContext final : public gpu::GlContext {
     SDL_GLContext context;
     bool owned = true;
     bool intervalRefused = false;
-#if defined(__EMSCRIPTEN__)
-    int readiedLosses = 0;
-#endif
 };
 
 } // namespace haylen::platform::sdl

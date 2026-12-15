@@ -2,9 +2,8 @@
 
 #include <array>
 
-#include "gpu/opengl/Gl.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/ShaderProgram.hpp"
-#include "gpu/opengl/StateCache.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
 
@@ -13,7 +12,7 @@ namespace haylen::gpu::opengl {
 // The drawable of a surface that its window shows at a larger size, as when the app caps its pixel density. The default framebuffer of a window keeps the size of the window, so the swapchain passes of the surface draw into a framebuffer of the size of the drawable with the samples of the window, which `present` draws over the default framebuffer, stretched with the linear filter. A drawing rather than a blit scales it, since OpenGL blits into a multisampled framebuffer only at the same size.
 class ScaledDrawable final {
   public:
-    ScaledDrawable(Gl& functions, StateCache& cache, const Surface::Size& size, int sampleCount);
+    ScaledDrawable(Context& owner, const Surface::Size& size, int sampleCount);
     ScaledDrawable(const ScaledDrawable&) = delete;
     ScaledDrawable& operator=(const ScaledDrawable&) = delete;
     ~ScaledDrawable();
@@ -42,6 +41,7 @@ class ScaledDrawable final {
     void destroyTargets() noexcept;
     [[nodiscard]] Gl::Uint makeRenderbuffer(Gl::Enum format) const;
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     ShaderProgram program;

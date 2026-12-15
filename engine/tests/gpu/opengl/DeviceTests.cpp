@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -76,6 +77,98 @@ class OpenGlDeviceTest : public OpenGlTest {
 
       private:
         GlContext& inner;
+    };
+
+    // The context of the test as a page sees it once the browser restored it after a loss, which keeps none of the objects made before the loss: it counts the losses that the test reports and the deletes that reach it.
+    class RestoredContext final : public GlContext {
+      public:
+        explicit RestoredContext(GlContext& drawable) : inner(drawable) {
+            deletes = 0;
+        }
+
+        void makeCurrent() override {
+            inner.makeCurrent();
+        }
+
+        void swapBuffers() override {
+            inner.swapBuffers();
+        }
+
+        void setSwapInterval(int value) override {
+            inner.setSwapInterval(value);
+        }
+
+        [[nodiscard]] int getLossCount() const noexcept override {
+            return losses;
+        }
+
+        [[nodiscard]] void* getProcAddress(const char* symbol) override {
+            const std::string_view name(symbol);
+            if (name == "glDeleteBuffers") {
+                return hook<&Gl::deleteBuffers>(symbol);
+            }
+            if (name == "glDeleteTextures") {
+                return hook<&Gl::deleteTextures>(symbol);
+            }
+            if (name == "glDeleteSamplers") {
+                return hook<&Gl::deleteSamplers>(symbol);
+            }
+            if (name == "glDeleteRenderbuffers") {
+                return hook<&Gl::deleteRenderbuffers>(symbol);
+            }
+            if (name == "glDeleteFramebuffers") {
+                return hook<&Gl::deleteFramebuffers>(symbol);
+            }
+            if (name == "glDeleteShader") {
+                return hook<&Gl::deleteShader>(symbol);
+            }
+            if (name == "glDeleteProgram") {
+                return hook<&Gl::deleteProgram>(symbol);
+            }
+            if (name == "glDeleteVertexArrays") {
+                return hook<&Gl::deleteVertexArrays>(symbol);
+            }
+            if (name == "glDeleteSync") {
+                return hook<&Gl::deleteSync>(symbol);
+            }
+            if (name == "glDeleteQueries") {
+                return hook<&Gl::deleteQueries>(symbol);
+            }
+            return inner.getProcAddress(symbol);
+        }
+
+        // Reports a loss and a restore of the context, from which on the test counts the deletes.
+        void restore() noexcept {
+            ++losses;
+            deletes = 0;
+        }
+
+        [[nodiscard]] static int getDeletes() noexcept {
+            return deletes;
+        }
+
+      private:
+        template <auto Member, typename Function> struct Counted;
+
+        template <auto Member, typename... Arguments> struct Counted<Member, void (*)(Arguments...)> {
+            static inline void* original = nullptr;
+
+            static void forward(Arguments... arguments) {
+                ++deletes;
+                const auto entry = reinterpret_cast<void (*)(Arguments...)>(original);
+                entry(arguments...);
+            }
+        };
+
+        template <auto Member> [[nodiscard]] void* hook(const char* symbol) {
+            using Entry = Counted<Member, std::remove_reference_t<decltype(std::declval<Gl&>().*Member)>>;
+            Entry::original = inner.getProcAddress(symbol);
+            return reinterpret_cast<void*>(&Entry::forward);
+        }
+
+        static inline int deletes = 0;
+        GlContext& inner;
+        int losses = 0;
     };
 
     static constexpr Gl::Enum kResetNotificationStrategy = 0x8256;
@@ -382,6 +475,25 @@ TEST_P(OpenGlDeviceTest, TakesBackOnlyTheContextItWasMadeWith) {
         EXPECT_EQ(test::ContractRule::of([&] { (void)device->attachSurface(other.getSurface()); }), gpu::ContractError::Rule::Context);
     }
     device->attachSurface(context->getSurface());
+}
+
+// A context that its platform restored after a loss, such as the WebGL2 context of a page, keeps none of the objects of the device, so the device deletes none of them, since the names it holds may already belong to objects of the device that replaced it.
+TEST_P(OpenGlDeviceTest, DeletesNothingOnceItsContextCountedALoss) {
+    RestoredContext restored(*context);
+    Surface surface = context->getSurface();
+    surface.gl = &restored;
+    device.reset();
+    device = Device::create(GetParam(), surface, {.validation = true});
+    makeScene();
+    drawFrame();
+    EXPECT_FALSE(device->isLost());
+
+    restored.restore();
+    EXPECT_TRUE(device->isLost());
+    device->destroy(target);
+    device->destroy(pipeline);
+    device.reset();
+    EXPECT_EQ(RestoredContext::getDeletes(), 0);
 }
 
 TEST_P(OpenGlDeviceTest, AllocatesNothingForAFrameThatRepeatsTheOneBeforeIt) {

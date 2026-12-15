@@ -16,6 +16,11 @@ class GlContext {
     virtual void swapBuffers() = 0;
     virtual void setSwapInterval(int value) = 0;
     [[nodiscard]] virtual void* getProcAddress(const char* name) = 0;
+
+    // Counts the losses of the context that the platform heard of. A context that its platform restores after a loss, such as the WebGL2 context of a canvas, keeps none of the objects made before it, so a device tells by the count whether its objects are gone. A context that never comes back after a loss counts none, since the platform makes another one.
+    [[nodiscard]] virtual int getLossCount() const noexcept {
+        return 0;
+    }
 };
 
 // The window a device draws into, as the platform hands it over: the native handles of the window that the graphics API makes its swapchain on, the size of its drawable in pixels and how the frames reach the screen.

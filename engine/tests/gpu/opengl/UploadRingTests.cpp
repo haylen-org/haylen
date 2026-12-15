@@ -25,7 +25,7 @@ class UploadRingTest : public OpenGlTest {
 };
 
 TEST_P(UploadRingTest, WritesEachFrameIntoItsOwnRegion) {
-    UploadRing ring(opened.gl, opened.state, 3);
+    UploadRing ring(opened, 3);
     ring.beginFrame(4);
     const UploadRing::Slice slice = ring.map(100);
     std::memset(slice.data, 7, 100);
@@ -38,7 +38,7 @@ TEST_P(UploadRingTest, WritesEachFrameIntoItsOwnRegion) {
 }
 
 TEST_P(UploadRingTest, GrowsWhenAFrameWritesMoreThanItsRegion) {
-    UploadRing ring(opened.gl, opened.state, 3);
+    UploadRing ring(opened, 3);
     ring.beginFrame(0);
     static_cast<void>(ring.map(UploadRing::kInitialRegionSize / 2));
     ring.unmap();

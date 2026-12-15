@@ -32,7 +32,7 @@ bool WebGlContextLoss::isLost(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context) {
     return emscripten_is_webgl_context_lost(context) != 0;
 }
 
-int WebGlContextLoss::getLossCount(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context) {
+int WebGlContextLoss::getLossCount(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context) noexcept {
     return haylen_js_context_losses(context);
 }
 

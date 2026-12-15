@@ -5,8 +5,7 @@
 #include <span>
 #include <vector>
 
-#include "gpu/opengl/Gl.hpp"
-#include "gpu/opengl/StateCache.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -16,7 +15,7 @@ class UniformRing final {
   public:
     static constexpr std::size_t kChunkSize = std::size_t{1} << 20U;
 
-    UniformRing(Gl& functions, StateCache& cache, std::size_t regionCount, std::size_t offsetAlignment);
+    UniformRing(Context& owner, std::size_t regionCount, std::size_t offsetAlignment);
     UniformRing(const UniformRing&) = delete;
     UniformRing& operator=(const UniformRing&) = delete;
     ~UniformRing();
@@ -58,6 +57,7 @@ class UniformRing final {
     void advance(std::size_t size);
     void copy(const Chunk& chunk, std::size_t offset, std::span<const std::byte> data);
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     std::size_t alignment = 1;

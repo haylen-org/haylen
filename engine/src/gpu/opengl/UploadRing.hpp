@@ -3,8 +3,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "gpu/opengl/Gl.hpp"
-#include "gpu/opengl/StateCache.hpp"
+#include "gpu/opengl/Context.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -24,7 +23,7 @@ class UploadRing final {
         return (size + kAlignment - 1) / kAlignment * kAlignment;
     }
 
-    UploadRing(Gl& functions, StateCache& cache, std::size_t regions);
+    UploadRing(Context& owner, std::size_t regions);
     UploadRing(const UploadRing&) = delete;
     UploadRing& operator=(const UploadRing&) = delete;
     ~UploadRing();
@@ -55,6 +54,7 @@ class UploadRing final {
     void release() noexcept;
     [[nodiscard]] std::size_t getNeededRegionSize() const noexcept;
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     std::size_t regionCount = 0;

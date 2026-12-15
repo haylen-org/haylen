@@ -41,9 +41,8 @@ class Window final : public platform::NativeWindow {
         return gl.get();
     }
 
-    // Whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost, and whether the browser lost that context since it last readied a device, also when it already restored it, such as a page whose frames stopped in the background meanwhile.
+    // Whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost.
     [[nodiscard]] bool isGlContextLost() const;
-    [[nodiscard]] bool wasGlContextLost() const;
 
     // Readies the context of OpenGL, OpenGL ES or WebGL2 that the GPU lost for the device that replaces the lost one: a new context on a desktop, and on a page the one context of the canvas, which the browser restored. Windows of the other graphics APIs keep what they have.
     void renewGlContext();

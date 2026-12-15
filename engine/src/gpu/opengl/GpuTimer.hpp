@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "gpu/opengl/Gl.hpp"
+#include "gpu/opengl/Context.hpp"
 
 namespace haylen::gpu::opengl {
 
@@ -14,7 +14,7 @@ class GpuTimer final {
   public:
     static constexpr std::size_t kFrames = 4;
 
-    explicit GpuTimer(Gl& functions);
+    explicit GpuTimer(Context& owner);
     GpuTimer(const GpuTimer&) = delete;
     GpuTimer& operator=(const GpuTimer&) = delete;
     ~GpuTimer();
@@ -46,6 +46,7 @@ class GpuTimer final {
 
     void collect();
 
+    const Context& context;
     Gl& gl;
     bool available = false;
     bool readsDisjoint = false;

@@ -46,7 +46,7 @@ class GpuTimerTest : public OpenGlTest {
 
 // Each pass ends its query before the flush that may end the pass, since the OpenGL ES driver r19p0 of the Mali-G72 never finishes a query that spans one.
 TEST_P(GpuTimerTest, EndsTheQueryOfEachPassWithThePass) {
-    GpuTimer timer(opened.gl);
+    GpuTimer timer(opened);
     GlCallCounter counter(opened.gl);
     counter.watch<&Gl::beginQuery>();
     counter.watch<&Gl::endQuery>();
@@ -66,7 +66,7 @@ TEST_P(GpuTimerTest, EndsTheQueryOfEachPassWithThePass) {
 
 // The time of a frame is the sum of its passes, which a later frame reads once every query of the frame is there.
 TEST_P(GpuTimerTest, MeasuresTheFramesWhosePassesFinished) {
-    GpuTimer timer(opened.gl);
+    GpuTimer timer(opened);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (!timer.getSeconds() && std::chrono::steady_clock::now() < deadline) {
         drawFrame(timer);
@@ -78,7 +78,7 @@ TEST_P(GpuTimerTest, MeasuresTheFramesWhosePassesFinished) {
 
 // A driver that refuses the disjoint state, as the OpenGL ES driver 25.10 of AMD does, is never asked for it and still has its frames measured.
 TEST_P(GpuTimerTest, MeasuresWithoutAskingForTheDisjointStateWhereTheDriverRefusesIt) {
-    GpuTimer timer(opened.gl);
+    GpuTimer timer(opened);
     timer.setReadsDisjoint(false);
     GlCallCounter counter(opened.gl);
     counter.watch<&Gl::getIntegerv>();

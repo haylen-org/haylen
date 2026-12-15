@@ -5,9 +5,8 @@
 #include <cstdint>
 #include <optional>
 
-#include "gpu/opengl/Gl.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/ShaderProgram.hpp"
-#include "gpu/opengl/StateCache.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::gpu::opengl {
@@ -15,7 +14,7 @@ namespace haylen::gpu::opengl {
 // Clears attachments of the bound draw framebuffer by drawing over every sample of them, for an OpenGL ES driver whose clears miss parts of an attachment that its draws reach, such as a later layer of an array or the other samples of a multisampled image. A color attachment takes a color, and the depth stencil attachment a depth, a stencil value or both. The values reach the draw through a uniform buffer of its own, which takes new values only when they differ from the ones it holds.
 class DrawnClear final {
   public:
-    DrawnClear(Gl& functions, StateCache& cache);
+    explicit DrawnClear(Context& owner);
     DrawnClear(const DrawnClear&) = delete;
     DrawnClear& operator=(const DrawnClear&) = delete;
     ~DrawnClear();
@@ -38,6 +37,7 @@ class DrawnClear final {
     void write(const Values& values);
     void draw(const std::array<Gl::Enum, Device::kMaxColorTargets>& buffers, std::size_t colorCount, int width, int height);
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     ShaderProgram program;

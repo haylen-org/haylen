@@ -418,7 +418,7 @@ void Runtime::playBackgroundFrame() {
 // A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, which the app starts again on once the graphics API prepared it. A device gets one replacement, and a replacement that stops working too shows a GPU that keeps no device for the app, which then ends with the reason.
 void Runtime::recover() {
     const gpu::Device* device = Player::getGpuDevice();
-    if (device == nullptr || (!device->isLost() && !window.wasGlContextLost())) {
+    if (device == nullptr || !device->isLost()) {
         return;
     }
 

@@ -59,7 +59,7 @@ class ShaderProgramTest : public OpenGlTest {
 
 // A new program stays in use after it sets its units, and the NVIDIA driver warns at a clear when the units of the program in use hold textures it cannot sample, such as a color target made after a program with a shadow sampler, so a clear runs with no program and the next draw uses its own again.
 TEST_P(ShaderProgramTest, LeavesNoProgramInUseForAClear) {
-    const ShaderProgram program(opened.gl, opened.state, describe(), false);
+    const ShaderProgram program(opened, describe(), false);
     GlCallCounter counter(opened.gl);
     counter.watch<&Gl::useProgram>();
 
@@ -79,7 +79,7 @@ TEST_P(ShaderProgramTest, BindsOnlyTheUniformBlocksThatTheProgramHas) {
     GlCallCounter counter(opened.gl);
     counter.watch<&Gl::uniformBlockBinding>();
 
-    const ShaderProgram program(opened.gl, opened.state, desc, false);
+    const ShaderProgram program(opened, desc, false);
     EXPECT_EQ(counter.getCalls(), 1);
     ASSERT_NE(program.findBlock(2), nullptr);
     EXPECT_TRUE(program.findBlock(2)->active);
@@ -90,7 +90,7 @@ TEST_P(ShaderProgramTest, BindsOnlyTheUniformBlocksThatTheProgramHas) {
 }
 
 TEST_P(ShaderProgramTest, GivesEachTexturePairTheUnitOfItsIndex) {
-    const ShaderProgram program(opened.gl, opened.state, describe(), false);
+    const ShaderProgram program(opened, describe(), false);
     ASSERT_EQ(program.getUnits().size(), 1U);
     EXPECT_EQ(program.getUnits()[0].texture, 0U);
     EXPECT_EQ(program.getUnits()[0].target, Gl::kTexture2d);
@@ -100,7 +100,7 @@ TEST_P(ShaderProgramTest, NamesTheStageThatDidNotCompile) {
     fragment = "#version 300 es\nvoid main() { broken }\n";
 
     try {
-        const ShaderProgram program(opened.gl, opened.state, describe(), false);
+        const ShaderProgram program(opened, describe(), false);
         FAIL() << "The program compiled.";
     } catch (const std::runtime_error& error) {
         EXPECT_TRUE(std::string(error.what()).starts_with("The fragment stage of the program \"tinted\" did not compile:")) << error.what();
@@ -110,14 +110,14 @@ TEST_P(ShaderProgramTest, NamesTheStageThatDidNotCompile) {
 // A multisampled texture slot binds its unit to the target of multisampled textures, while the device decides by its capability whether a program takes such a slot at all.
 TEST_P(ShaderProgramTest, GivesAMultisampledTextureTheTargetOfMultisampledTextures) {
     textures[0].multisampled = true;
-    const ShaderProgram program(opened.gl, opened.state, describe(), false);
+    const ShaderProgram program(opened, describe(), false);
     ASSERT_EQ(program.getUnits().size(), 1U);
     EXPECT_EQ(program.getUnits()[0].target, Gl::kTexture2dMultisample);
 }
 
 // A program that flips rows, as a context without clip control makes, runs the vertex stage of the package under another name and keeps the blocks and the units that the package declares.
 TEST_P(ShaderProgramTest, KeepsTheBlocksAndUnitsOfAVertexStageThatFlipsRows) {
-    const ShaderProgram program(opened.gl, opened.state, describe(), true);
+    const ShaderProgram program(opened, describe(), true);
     ASSERT_NE(program.findBlock(2), nullptr);
     EXPECT_TRUE(program.findBlock(2)->active);
     ASSERT_EQ(program.getUnits().size(), 1U);
@@ -128,7 +128,7 @@ TEST_P(ShaderProgramTest, KeepsTheBlocksAndUnitsOfAVertexStageThatFlipsRows) {
 TEST_P(ShaderProgramTest, FlipsTheRowsOfAVertexStageThatCallsTheVertexFunctionOfTheShaderLibrary) {
     const std::string header = GetParam() == Device::Api::OpenGl ? "#version 430\n" : "#version 300 es\nprecision highp float;\n";
     vertex = header + "layout(std140) uniform tint { vec4 tints[2]; };\nin vec2 position;\nout vec4 shade;\nvoid haylen_vertex_main() { shade = tints[0] + tints[1]; gl_Position = vec4(position, 0.0, 1.0); }\nvoid main() { haylen_vertex_main(); }\n";
-    const ShaderProgram program(opened.gl, opened.state, describe(), true);
+    const ShaderProgram program(opened, describe(), true);
     ASSERT_NE(program.findBlock(2), nullptr);
     EXPECT_TRUE(program.findBlock(2)->active);
 }
@@ -137,7 +137,7 @@ TEST_P(ShaderProgramTest, NamesTheProgramWhoseFlippingVertexStageHasNoVersionLin
     vertex = "void main() { gl_Position = vec4(0.0); }\n";
 
     try {
-        const ShaderProgram program(opened.gl, opened.state, describe(), true);
+        const ShaderProgram program(opened, describe(), true);
         FAIL() << "The program compiled.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The vertex stage of the program \"tinted\" does not start with its version line.");
@@ -150,7 +150,7 @@ TEST_P(ShaderProgramTest, ReadsTheFaceOfAFragmentStageThatFlipsRowsThroughAVaryi
     const std::string precision = GetParam() == Device::Api::OpenGl ? "" : "precision highp float;\n";
     fragment = version + "#extension all : warn\n" + precision + "uniform highp sampler2D picture;\nin vec4 shade;\nout vec4 color;\nvoid main() { color = gl_FrontFacing ? shade * texture(picture, vec2(0.5)) : vec4(0.0); }\n";
     recordSources();
-    const ShaderProgram program(opened.gl, opened.state, describe(), true);
+    const ShaderProgram program(opened, describe(), true);
     ASSERT_EQ(program.getUnits().size(), 1U);
     EXPECT_EQ(program.getUnits()[0].texture, 0U);
 
@@ -163,7 +163,7 @@ TEST_P(ShaderProgramTest, ReadsTheFaceOfAFragmentStageThatFlipsRowsThroughAVaryi
 // A program that flips rows hands no varying of the turn to a fragment stage that never reads which face it draws.
 TEST_P(ShaderProgramTest, AddsNoVaryingToAFragmentStageThatReadsNoFace) {
     recordSources();
-    const ShaderProgram program(opened.gl, opened.state, describe(), true);
+    const ShaderProgram program(opened, describe(), true);
     ASSERT_EQ(compiled.size(), 2U);
     EXPECT_EQ(compiled[0].find("haylen_facing_flip"), std::string::npos);
     EXPECT_EQ(compiled[1], fragment);
@@ -173,7 +173,7 @@ TEST_P(ShaderProgramTest, NamesTheProgramWhoseFacingFragmentStageHasNoVersionLin
     fragment = "void main() { gl_FragColor = gl_FrontFacing ? vec4(1.0) : vec4(0.0); }\n";
 
     try {
-        const ShaderProgram program(opened.gl, opened.state, describe(), true);
+        const ShaderProgram program(opened, describe(), true);
         FAIL() << "The program compiled.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The fragment stage of the program \"tinted\" does not start with its version line.");

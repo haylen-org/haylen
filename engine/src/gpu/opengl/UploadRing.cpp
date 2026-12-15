@@ -6,11 +6,15 @@
 
 namespace haylen::gpu::opengl {
 
-UploadRing::UploadRing(Gl& functions, StateCache& cache, std::size_t regions) : gl(functions), state(cache), regionCount(regions), used(regions) {
+UploadRing::UploadRing(Context& owner, std::size_t regions) : context(owner), gl(owner.gl), state(owner.state), regionCount(regions), used(regions) {
     allocate(kInitialRegionSize);
 }
 
 UploadRing::~UploadRing() {
+    if (context.isLost()) {
+        return;
+    }
+
     release();
 }
 

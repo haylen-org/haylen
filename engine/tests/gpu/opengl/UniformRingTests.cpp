@@ -32,7 +32,7 @@ class UniformRingTest : public OpenGlTest {
 
 // A slot whose bytes come again in the frame takes the range they went to, and new bytes go to the next aligned range.
 TEST_P(UniformRingTest, WritesABlockAgainOnlyWhenItsBytesChange) {
-    UniformRing ring(opened.gl, opened.state, 3, kAlignment);
+    UniformRing ring(opened, 3, kAlignment);
     ring.beginFrame(0);
     std::array<float, 4> values{1.0F, 0.0F, 0.0F, 1.0F};
 
@@ -51,7 +51,7 @@ TEST_P(UniformRingTest, WritesABlockAgainOnlyWhenItsBytesChange) {
 
 // A frame that fills a chunk moves on to another one, so the ranges it bound before keep their buffer, and a trim lets go only of the chunks that the last frame of each region did not write.
 TEST_P(UniformRingTest, KeepsTheChunksThatItsFrameBound) {
-    UniformRing ring(opened.gl, opened.state, 3, kAlignment);
+    UniformRing ring(opened, 3, kAlignment);
     ring.beginFrame(0);
     const std::vector<std::byte> block(UniformRing::kChunkSize / 2 + kAlignment);
 
@@ -71,7 +71,7 @@ TEST_P(UniformRingTest, KeepsTheChunksThatItsFrameBound) {
 
 // The state cache binds a range only when the binding point holds another one, so a block that repeats in the frame binds nothing.
 TEST_P(UniformRingTest, BindsARepeatedBlockOnce) {
-    UniformRing ring(opened.gl, opened.state, 3, kAlignment);
+    UniformRing ring(opened, 3, kAlignment);
     ring.beginFrame(0);
     const std::array<float, 4> values{0.0F, 1.0F, 0.0F, 1.0F};
     GlCallCounter counter(opened.gl);

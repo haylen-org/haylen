@@ -34,7 +34,7 @@ class ScaledDrawableTest : public OpenGlTest {
 
 // A size whose framebuffer the context refused keeps no framebuffer, so the next frame that asks for that size makes it again.
 TEST_P(ScaledDrawableTest, MakesTheFramebufferOfASizeAgainAfterTheContextRefusedIt) {
-    ScaledDrawable drawable(opened.gl, opened.state, kDrawable, 1);
+    ScaledDrawable drawable(opened, kDrawable, 1);
     const auto checkFramebufferStatus = opened.gl.checkFramebufferStatus;
 
     opened.gl.checkFramebufferStatus = &refuseFramebuffer;

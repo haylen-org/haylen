@@ -32,7 +32,7 @@ const Device::ProgramDesc ScaledDrawable::kProgram{
 };
 
 // The targets are made first, since only they can fail, and a constructor that throws runs no destructor.
-ScaledDrawable::ScaledDrawable(Gl& functions, StateCache& cache, const Surface::Size& value, int sampleCount) : gl(functions), state(cache), program(functions, cache, kProgram, false), size(value), samples(sampleCount) {
+ScaledDrawable::ScaledDrawable(Context& owner, const Surface::Size& value, int sampleCount) : context(owner), gl(owner.gl), state(owner.state), program(owner, kProgram, false), size(value), samples(sampleCount) {
     makeTargets();
     gl.genVertexArrays(1, &vertexArray);
     gl.genSamplers(1, &sampler);
@@ -43,6 +43,10 @@ ScaledDrawable::ScaledDrawable(Gl& functions, StateCache& cache, const Surface::
 }
 
 ScaledDrawable::~ScaledDrawable() {
+    if (context.isLost()) {
+        return;
+    }
+
     destroyTargets();
     gl.deleteSamplers(1, &sampler);
     state.forgetSampler(sampler);

@@ -22,7 +22,6 @@ GlContext::GlContext(const core::AppConfig::Window& options) {
     }
 
     WebGlContextLoss::watch(context);
-    readiedLosses = WebGlContextLoss::getLossCount(context);
     makeCurrent();
 }
 
@@ -48,13 +47,12 @@ bool GlContext::isLost() const {
     return WebGlContextLoss::isLost(context);
 }
 
-bool GlContext::wasLost() const {
-    return WebGlContextLoss::getLossCount(context) != readiedLosses;
+int GlContext::getLossCount() const noexcept {
+    return WebGlContextLoss::getLossCount(context);
 }
 
 void GlContext::restore() {
     WebGlContextLoss::restore(context);
-    readiedLosses = WebGlContextLoss::getLossCount(context);
 }
 
 } // namespace haylen::platform::worker

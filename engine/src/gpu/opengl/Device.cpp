@@ -42,10 +42,12 @@ std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface
     auto made = std::make_shared<Context>();
     made->gl.load(*surface.gl, flavour);
     made->state.reset();
+    made->window = surface.gl;
+    made->losses = surface.gl->getLossCount();
     return made;
 }
 
-Device::Device(Api flavour, const Surface& surface, bool validation) : context(makeContext(flavour, surface)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), adapterName(gl.getString(Gl::kRenderer)), debug(gl, validation), timer(gl), uniformRing(gl, state, kFramesInFlight, readUniformAlignment(gl)), framebuffers(gl, state) {
+Device::Device(Api flavour, const Surface& surface, bool validation) : context(makeContext(flavour, surface)), gl(context->gl), state(context->state), api(flavour), surfaceContext(surface.gl), surfaceSize(surface.size), surfaceSamples(surface.sampleCount), surfaceAttached(true), surfaceVsync(surface.vsync), adapterName(gl.getString(Gl::kRenderer)), debug(gl, validation), timer(*context), uniformRing(*context, kFramesInFlight, readUniformAlignment(gl)), framebuffers(*context) {
     gl.pixelStorei(Gl::kPackAlignment, 1);
     gl.pixelStorei(Gl::kUnpackAlignment, 1);
 
@@ -55,7 +57,7 @@ Device::Device(Api flavour, const Surface& surface, bool validation) : context(m
     }
 
     if (!gl.isWeb()) {
-        ring = std::make_unique<UploadRing>(gl, state, kFramesInFlight);
+        ring = std::make_unique<UploadRing>(*context, kFramesInFlight);
     }
 
     surfaceContext->setSwapInterval(surface.vsync ? 1 : 0);
@@ -65,7 +67,14 @@ Device::Device(Api flavour, const Surface& surface, bool validation) : context(m
     gl.genVertexArrays(1, &uploadVertexArray);
 }
 
+// The parts of the device are destroyed after it and read whether the objects are gone from the context, which stops asking the window, since a readback may outlive the device.
 Device::~Device() {
+    context->lost = context->isLost();
+    context->window = nullptr;
+    if (context->lost) {
+        return;
+    }
+
     for (Gl::Sync& fence : frameFences) {
         if (fence != nullptr) {
             gl.deleteSync(fence);
@@ -149,11 +158,11 @@ void Device::applyDriverIssues() {
     }
 
     if (laterLayersByDrawing || samplesClearedByDrawing) {
-        drawnClear = std::make_unique<DrawnClear>(gl, state);
+        drawnClear = std::make_unique<DrawnClear>(*context);
     }
 
     if (laterLayersByDrawing) {
-        drawnResolve = std::make_unique<DrawnResolve>(gl, state);
+        drawnResolve = std::make_unique<DrawnResolve>(*context);
     }
 }
 
@@ -358,7 +367,7 @@ void Device::readPools(std::vector<Pool>& pools) const {
 }
 
 bool Device::isLost() const noexcept {
-    return context->lost;
+    return context->isLost();
 }
 
 // A buffer of indices takes its data while the vertex array of uploads is bound, since the element array binding belongs to a vertex array, and WebGL2 fixes a buffer to indices by the first target it is bound to, after which only the targets of copies take it. The other buffers take their data through the target of copy destinations, which fixes no kind of buffer on WebGL2.
@@ -605,7 +614,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) {
         throw ContractError(ContractError::Rule::Program);
     }
 
-    auto program = std::make_shared<ShaderProgram>(gl, state, desc, !gl.getFeatures().clipControl);
+    auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
     debug.label(Gl::kProgram, program->getName(), desc.label);
     return {programs.add(std::move(program))};
 }
@@ -656,7 +665,7 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     }
 
     PipelineRecord record{.shader = std::move(shader), .raster = toRaster(desc), .primitive = Conversions::toPrimitive(desc.primitive), .indexed = desc.indexType != IndexType::None, .indexType = Conversions::toIndexType(desc.indexType), .indexSize = Conversions::getIndexSize(desc.indexType), .bufferCount = desc.buffers.size()};
-    record.vertexArray = std::make_unique<VertexArray>(gl, state, desc.buffers, desc.attributes);
+    record.vertexArray = std::make_unique<VertexArray>(*context, desc.buffers, desc.attributes);
     debug.label(Gl::kVertexArray, record.vertexArray->getName(), desc.label);
     return {pipelines.add(std::move(record))};
 }
@@ -664,6 +673,10 @@ Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
 void Device::destroy(Buffer buffer) noexcept {
     const std::optional<BufferRecord> record = buffers.remove(buffer.id);
     if (!record) {
+        return;
+    }
+
+    if (context->isLost()) {
         return;
     }
 
@@ -699,6 +712,10 @@ void Device::destroy(Image image) noexcept {
 }
 
 void Device::deleteImage(const ImageRecord& record) noexcept {
+    if (context->isLost()) {
+        return;
+    }
+
     if (record.target == Gl::kRenderbuffer) {
         gl.deleteRenderbuffers(1, &record.name);
         return;
@@ -711,6 +728,10 @@ void Device::deleteImage(const ImageRecord& record) noexcept {
 void Device::destroy(Sampler sampler) noexcept {
     const std::optional<Gl::Uint> name = samplers.remove(sampler.id);
     if (!name) {
+        return;
+    }
+
+    if (context->isLost()) {
         return;
     }
 
@@ -1447,7 +1468,7 @@ void Device::trim() {
         throw ContractError(ContractError::Rule::PassOrder);
     }
 
-    if (context->lost) {
+    if (context->isLost()) {
         return;
     }
 
@@ -1520,7 +1541,7 @@ void Device::waitForDisplay() {
 
 // OpenGL and OpenGL ES wait for their frames in flight on their fences as a frame opens and in `waitForDisplay`. A page may never wait for the GPU, so on WebGL2 the device takes no frame while the GPU still runs as many frames as it keeps in flight, which the status of the fence of the oldest of them tells without waiting. A lost context signals no fence, so it takes the frame whose commit finds it lost.
 bool Device::canTakeFrame() const noexcept {
-    if (!gl.isWeb() || context->lost || queryContextLoss()) {
+    if (!gl.isWeb() || context->isLost() || queryContextLoss()) {
         return true;
     }
 
@@ -1539,7 +1560,7 @@ void Device::checkLost() {
         return;
     }
 
-    context->lost = queryContextLoss();
+    context->lost = queryContextLoss() || context->isLost();
     if (context->lost) {
         core::Log::error("The OpenGL context of the GPU device was lost, so the device stops drawing.");
     }
@@ -1599,7 +1620,7 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
 
     const BufferRecord& record = buffers.get(buffer.id);
     BufferRules::checkRead(record.description, offset, size);
-    if (context->lost) {
+    if (context->isLost()) {
         throw std::runtime_error("The OpenGL device stopped working, so it reads back no buffer.");
     }
 
@@ -1692,7 +1713,7 @@ void Device::scaleDrawable(std::unique_ptr<ScaledDrawable>& scaled, const Surfac
     }
 
     if (scaled == nullptr) {
-        scaled = std::make_unique<ScaledDrawable>(gl, state, size, surfaceSamples);
+        scaled = std::make_unique<ScaledDrawable>(*context, size, surfaceSamples);
         return;
     }
 

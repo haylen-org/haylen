@@ -22,9 +22,7 @@ GlContext::GlContext(SDL_Window* value) : window(value), context(SDL_GL_CreateCo
         throw std::runtime_error("The window could not create its OpenGL context, since the driver of the GPU refuses the version or the pixel format that the app asks for. Update the driver, or let the app draw through another graphics API.");
     }
 #if defined(__EMSCRIPTEN__)
-    const auto handle = reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context);
-    WebGlContextLoss::watch(handle);
-    readiedLosses = WebGlContextLoss::getLossCount(handle);
+    WebGlContextLoss::watch(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
 #endif
 }
 
@@ -62,14 +60,12 @@ bool GlContext::isLost() const {
     return WebGlContextLoss::isLost(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
 }
 
-bool GlContext::wasLost() const {
-    return WebGlContextLoss::getLossCount(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context)) != readiedLosses;
+int GlContext::getLossCount() const noexcept {
+    return WebGlContextLoss::getLossCount(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
 }
 
 void GlContext::restore() {
-    const auto handle = reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context);
-    WebGlContextLoss::restore(handle);
-    readiedLosses = WebGlContextLoss::getLossCount(handle);
+    WebGlContextLoss::restore(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
 }
 #endif
 

@@ -11,7 +11,7 @@
 
 namespace haylen::gpu::opengl {
 
-ShaderProgram::ShaderProgram(Gl& functions, StateCache& cache, const Device::ProgramDesc& desc, bool flips) : gl(functions), state(cache), flipsRows(flips) {
+ShaderProgram::ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips) : context(owner), gl(owner.gl), state(owner.state), flipsRows(flips) {
     const bool facing = flipsRows && readsFrontFacing(desc.fragment.source);
     const std::string flipping = flipsRows ? makeFlippingVertex(desc.vertex.source, desc.label, facing) : std::string();
     const std::string facingFragment = facing ? makeFacingFragment(desc.fragment.source, desc.label) : std::string();
@@ -41,6 +41,10 @@ ShaderProgram::ShaderProgram(Gl& functions, StateCache& cache, const Device::Pro
 }
 
 ShaderProgram::~ShaderProgram() {
+    if (context.isLost()) {
+        return;
+    }
+
     gl.deleteProgram(name);
     state.forgetProgram(name);
 }

@@ -6,9 +6,13 @@
 
 namespace haylen::gpu::opengl {
 
-UniformRing::UniformRing(Gl& functions, StateCache& cache, std::size_t regionCount, std::size_t offsetAlignment) : gl(functions), state(cache), alignment(offsetAlignment), regions(regionCount) {}
+UniformRing::UniformRing(Context& owner, std::size_t regionCount, std::size_t offsetAlignment) : context(owner), gl(owner.gl), state(owner.state), alignment(offsetAlignment), regions(regionCount) {}
 
 UniformRing::~UniformRing() {
+    if (context.isLost()) {
+        return;
+    }
+
     for (Region& kept : regions) {
         for (Chunk& chunk : kept.chunks) {
             releaseChunk(chunk);

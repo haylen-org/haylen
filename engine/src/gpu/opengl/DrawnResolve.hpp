@@ -3,9 +3,8 @@
 #include <array>
 #include <cstddef>
 
-#include "gpu/opengl/Gl.hpp"
+#include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/ShaderProgram.hpp"
-#include "gpu/opengl/StateCache.hpp"
 #include "haylen/gpu/Device.hpp"
 
 namespace haylen::gpu::opengl {
@@ -13,7 +12,7 @@ namespace haylen::gpu::opengl {
 // Resolves a multisampled color attachment into a later layer of an array or a cube array by drawing, for an OpenGL ES driver whose blits miss the layers past the first that a framebuffer attaches while its draws reach them. A blit resolves the attachment into a flat texture of its format and size, and a draw copies that texture texel by texel into the layer. The flat texture stays for the next resolve of the same format and size.
 class DrawnResolve final {
   public:
-    DrawnResolve(Gl& functions, StateCache& cache);
+    explicit DrawnResolve(Context& owner);
     DrawnResolve(const DrawnResolve&) = delete;
     DrawnResolve& operator=(const DrawnResolve&) = delete;
     ~DrawnResolve();
@@ -30,6 +29,7 @@ class DrawnResolve final {
     void prepare(Gl::Enum format, int width, int height);
     void release() noexcept;
 
+    const Context& context;
     Gl& gl;
     StateCache& state;
     ShaderProgram program;
