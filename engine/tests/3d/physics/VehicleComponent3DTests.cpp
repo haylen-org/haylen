@@ -133,7 +133,8 @@ TEST_F(VehicleComponent3DTest, BuildsAgainWithItsSpeedAndLetsGoWithItsWorld) {
     ASSERT_GT(speed, 5.0F);
 
     // A new torque builds the car again where it drives, with its speed and its input.
-    car.getComponent().set("maxTorque", 900.0F);
+    nodes3d::Component3D component = car.getComponent();
+    component.set("maxTorque", 900.0F);
     app.frames(1, kStep);
     ASSERT_NE(car.getWheeled(), nullptr);
     EXPECT_EQ(car.getWheeled()->getOptions().engine.maxTorque, 900.0F);
