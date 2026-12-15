@@ -1664,6 +1664,21 @@ class HaylenTextFields {
         }
     }
 
+    // A phone or a tablet opens its keyboard for the element that takes the focus, so the element takes it outside a tap only for an input of the person, such as a tap on a button that focuses a field or a key of a keyboard, while a field that the app focuses on its own edits without the keyboard until the person taps it. The turn screen of the page covers the app, so no element of a field takes the focus under it.
+    mayFocus() {
+        const orientation = this.page.screenOrientation;
+        if (orientation.turnShown) {
+            return false;
+        }
+
+        return !orientation.handheld.matches || navigator.userActivation.isActive;
+    }
+
+    // The turn screen takes the focus from the element of the field that edits, so the keyboard closes under it, while the field goes on editing until the person taps it again.
+    cover() {
+        this.blurActive();
+    }
+
     // Starts editing a field, or follows it. The text and the selection change only with a new revision, so an open composition survives. What the person typed into the element since a tap handed it to the field goes in place of the selection of the field, with its composition, and reaches the engine with the revision of the editing, and so does an action of a key typed meanwhile.
     edit(field) {
         const target = this.element(field.password);
@@ -1683,7 +1698,7 @@ class HaylenTextFields {
             this.replace(target, field, typed);
         }
 
-        if (document.activeElement !== target) {
+        if (document.activeElement !== target && this.mayFocus()) {
             target.focus({ preventScroll: true });
         }
 
@@ -2696,6 +2711,10 @@ class HaylenOrientation {
         }
 
         this.turnShown = turn;
+        if (turn) {
+            this.page.textFields.cover();
+        }
+
         this.page.notify("onTurnDevice", { turn, orientation: HaylenOrientation.kNames[wanted] });
     }
 
