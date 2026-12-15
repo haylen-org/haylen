@@ -1515,7 +1515,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `transform` | `Mat4` | identity | Its world matrix. |
 | `tint` | `Color` | white | The color that multiplies its materials. |
 | `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
-| `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, which a blended material never does. |
+| `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, lighter and tinted for a blended or transmissive material, as the [rendering guide](../3d/rendering.md#shadows-of-transparent-surfaces) explains. |
 | `visible` | boolean | `true` | Whether it draws. |
 | `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
 | `maxDistance` | number | `math.huge` | The distance from the camera in meters, from the center of its `bounds`, past which it does not draw. |

@@ -1,0 +1,98 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "3d/graphics/ShadowPlanner3D.hpp"
+#include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Material3D.hpp"
+#include "haylen/3d/graphics/Mesh3D.hpp"
+#include "haylen/3d/graphics/MeshData3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/core/JobSystem.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/math/Quat.hpp"
+
+namespace haylen::graphics3d {
+
+// Splits the casters of a tile of a spot light into casters of depth and transparent casters, which the transmittance map takes on a device that draws it.
+class ShadowPlanner3DTest : public ::testing::Test {
+  protected:
+    static constexpr int kMaxImageSize = 8192;
+    static constexpr math::Rect kPixels{2048.0F, 0.0F, 256.0F, 256.0F};
+
+    void SetUp() override {
+        MeshData3D data;
+        data.positions = {{-1.0F, 0.0F, -1.0F}, {1.0F, 0.0F, -1.0F}, {0.0F, 0.0F, 1.0F}};
+        data.indices = {0, 1, 2};
+        mesh = Mesh3D::create(device, data);
+    }
+
+    [[nodiscard]] MeshInstance3D addAt(const Material3D& material, float x) {
+        return world.add({.mesh = mesh, .materials = {material}, .transform = math::Mat4::compose({x, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})});
+    }
+
+    [[nodiscard]] std::uint64_t prepare(const ShadowPlanner3D& with, ShadowPlanner3D::Tile& tile, ShadowPlanner3D::Slot& slot) const {
+        return with.prepareLocal(tile, slot, world, spot, 0, kPixels);
+    }
+
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    graphics::Device device{std::make_unique<gpu::NullDevice>(), jobs};
+    Mesh3D mesh;
+    RenderWorld3D world;
+    RenderWorld3D::LightOptions spot{.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 5.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .range = 20.0F, .outerConeAngle = 1.2F, .castsShadows = true};
+    ShadowPlanner3D planner{{}, kMaxImageSize, true, true};
+    ShadowPlanner3D plannerWithoutMap{{}, kMaxImageSize, true, false};
+    Material3D opaque = Material3D::create();
+    Material3D glass = Material3D::create({.baseColor = {1.0F, 0.2F, 0.2F, 1.0F}, .transmission = 1.0F});
+    Material3D blended = Material3D::create({.baseColor = {1.0F, 1.0F, 1.0F, 0.5F}, .alphaMode = Material3D::AlphaMode::Blend});
+    Material3D overlay = Material3D::create({.overlay = true});
+};
+
+// Opaque surfaces cast into the depth of the atlas and transmissive and blended ones into the transmittance map, whose part of the tile the mode of its filter tells the lit surfaces to read, while a surface of the overlay queue casts nothing.
+TEST_F(ShadowPlanner3DTest, CastsTransparentSurfacesIntoTheTransmittanceMap) {
+    static_cast<void>(addAt(opaque, -1.0F));
+    static_cast<void>(addAt(glass, 0.0F));
+    static_cast<void>(addAt(blended, 1.0F));
+    static_cast<void>(addAt(overlay, 2.0F));
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    static_cast<void>(prepare(planner, tile, slot));
+
+    ASSERT_EQ(tile.casters.size(), 1U);
+    EXPECT_EQ(tile.casters[0].place, 0U);
+    ASSERT_EQ(tile.transparent.size(), 2U);
+    EXPECT_EQ(slot.filter[0], ShadowPlanner3D::kPcfMode + ShadowPlanner3D::kTransmittanceMode);
+}
+
+// A device without the map casts the shadows of transmissive surfaces into the atlas and none of blended ones, and its tiles never read the map.
+TEST_F(ShadowPlanner3DTest, CastsTransmissiveSurfacesIntoTheAtlasWithoutTheMap) {
+    static_cast<void>(addAt(opaque, -1.0F));
+    static_cast<void>(addAt(glass, 0.0F));
+    static_cast<void>(addAt(blended, 1.0F));
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    static_cast<void>(prepare(plannerWithoutMap, tile, slot));
+
+    EXPECT_EQ(tile.casters.size(), 2U);
+    EXPECT_TRUE(tile.transparent.empty());
+    EXPECT_EQ(slot.filter[0], ShadowPlanner3D::kPcfMode);
+}
+
+// The color of the tint of a transparent caster changes the light it lets through, so it changes the digest of its tile, while that of an opaque caster does not.
+TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheTintOfATransparentCasterChanges) {
+    const MeshInstance3D wall = addAt(opaque, -1.0F);
+    const MeshInstance3D pane = addAt(glass, 0.0F);
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    const std::uint64_t first = prepare(planner, tile, slot);
+
+    world.setTint(wall, {0.5F, 0.5F, 0.5F, 1.0F});
+    EXPECT_EQ(prepare(planner, tile, slot), first);
+
+    world.setTint(pane, {0.2F, 1.0F, 0.2F, 1.0F});
+    EXPECT_NE(prepare(planner, tile, slot), first);
+}
+
+} // namespace haylen::graphics3d
