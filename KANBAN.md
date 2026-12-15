@@ -17971,6 +17971,7 @@ No Safari do iPhone com iOS 27.2 em retrato, a página do GUI-005 mostra a tela 
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** A causa está achada e corrigida no ramo web-check-bounds (4031c20a9): o fim do navegador mandava SIGTERM ao grupo inteiro do Chrome, o tratador de falhas do Chrome parava o navegador para gravar um despejo e às vezes ele ficava parado para sempre, enquanto a ferramenta esperava sem limite; agora só o navegador recebe o pedido de fim, toda espera tem limite e falha com o log da página e a saída do navegador, e no round5 o shard do canvas passou 40 de 40 vezes contra 1 travamento em 9 no código anterior; a bateria completa de CI roda agora.
 
 #### Description
 
