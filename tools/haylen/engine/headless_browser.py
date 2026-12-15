@@ -17,7 +17,7 @@ from haylen.toolchains.chrome import Chrome
 
 
 class HeadlessBrowser:
-    """A headless Chrome of its own with a profile that goes away with it, whose debugging protocol the drivers of the web checks and the GPU tests of the web talk to. The browser picks the port of the protocol itself and names it in the file `DevToolsActivePort` of its profile, so no other program takes the port between its choice and the start. The browser runs in a process group of its own, so the profile goes away only once the browser and every helper process it started have ended."""
+    """A headless Chrome of its own with a profile that goes away with it, whose debugging protocol the drivers of the web checks and the GPU tests of the web talk to. The browser picks the port of the protocol itself and names it in the file `DevToolsActivePort` of its profile, so no other program takes the port between its choice and the start. The browser runs in a process group of its own, so the profile goes away only once the browser and every helper process it started have ended. The tooling asks the browser alone to end, as the system asks a program that quits, and the browser ends its helpers itself. A request to every process of the group ends the helpers under the browser, which then takes seconds to end and starts a crash dump of itself, and the debugger that the dump attaches can leave the browser stopped for good."""
 
     # A browser whose files are in memory starts within a second. Its first start on a machine reads the browser from the disk page by page, which took from under a second to more than 30 seconds on the runners of continuous integration, so the jobs there read the browser in one pass before their first page, as the action `.github/actions/browser` describes.
     START_SECONDS = 30
@@ -149,7 +149,7 @@ class HeadlessBrowser:
                 self.output = None
 
     def end_process_tree(self, process: subprocess.Popen) -> None:
-        """Ends the browser and every process it started, and returns once none of them is left. On Windows the processes are the tree of the browser, which "taskkill" ends as a whole. A browser that is still running `EXIT_SECONDS` after the request to end is killed with every process it started, and fails with the last lines of its output."""
+        """Asks the browser to end, and returns once none of the processes it started is left. On Windows the processes are the tree of the browser, which "taskkill" ends as a whole. A browser or a helper that is still running `EXIT_SECONDS` after the request to end is killed with every process of the browser, and fails with the last lines of its output."""
         if Host.system() == "windows":
             if process.poll() is None:
                 self.context.process.run(["taskkill", "/PID", str(process.pid), "/T", "/F"])
@@ -160,7 +160,7 @@ class HeadlessBrowser:
             return
 
         with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGTERM)
+            process.send_signal(signal.SIGTERM)
         deadline = time.monotonic() + HeadlessBrowser.EXIT_SECONDS
         try:
             process.wait(HeadlessBrowser.EXIT_SECONDS)

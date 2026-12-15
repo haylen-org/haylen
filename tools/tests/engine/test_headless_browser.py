@@ -18,19 +18,24 @@ from tests.support.recorded_commands import RecordedCommands
 
 class HeadlessBrowserTest:
     @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
-    def test_removes_the_profile_only_once_every_process_of_the_browser_ended(self, tmp_path, monkeypatch):
-        # A browser that leaves a helper behind, which writes the profile until it ends, as the helpers of Chrome do while it exits.
+    def test_asks_the_browser_alone_to_end_and_removes_the_profile_once_its_helpers_ended(self, tmp_path, monkeypatch):
+        # Chrome ends its helpers itself, and a request to end that reaches every helper makes it take seconds to end and dump itself, which can leave it stopped for good.
+        # The helper writes the profile until it ends, as the helpers of Chrome do while it exits, and records which request reached it.
         chrome = tmp_path / "chrome"
         helper = tmp_path / "helper"
+        requests = tmp_path / "requests"
         script = f"""\
             #!/bin/sh
             for argument in "$@"; do
                 case "$argument" in --user-data-dir=*) profile="${{argument#--user-data-dir=}}" ;; esac
             done
-            sh -c 'trap "touch \\"$1/late\\"; exit" TERM; while :; do sleep 0.05; done' helper "$profile" &
+            sh -c 'trap "echo TERM >> \\"$2\\"; exit" TERM; trap "echo USR1 >> \\"$2\\"; sleep 0.3; touch \\"$1/late\\"; exit" USR1; while :; do sleep 0.05; done' helper "$profile" "{requests}" &
             echo $! > "{helper}"
             printf '9222\\n/devtools/browser/test' > "$profile/DevToolsActivePort"
-            exec sleep 60
+            sleep 60 &
+            sleeper=$!
+            trap 'kill -USR1 $(cat "{helper}"); kill $sleeper; exit 0' TERM
+            wait $sleeper
             """
         chrome.write_text(textwrap.dedent(script), encoding="utf-8")
         chrome.chmod(0o755)
@@ -50,6 +55,7 @@ class HeadlessBrowserTest:
             with pytest.raises(ProcessLookupError):
                 os.kill(helper_id, 0)
             assert not profile.exists()
+            assert requests.read_text(encoding="utf-8") == "USR1\n"
         finally:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(helper_id, signal.SIGKILL)
