@@ -15444,7 +15444,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** Em 2026-12-14 entrou na `main` o mapa do Car Dashboard desenhado pela engine na tela inteira do CarPlay, com a barra dos templates que some sozinha e os ícones desenhados pela Haylen, depois da matriz completa do CI verde. Faltam as capturas novas da tela do CarPlay para a Apple e a parte do Android.
+- **Progress:** O plugin car-app está publicado no haylen-plugins (be999f4): o dono aprovou a exceção estreita do AGENTS.md para um aviso de lint que contradiz uma exigência documentada da plataforma, o aviso ExportedService fica ignorado só no CarAppService com o motivo e a página do Google, e no emulador do Android Automotive 16 o lint dá zero resultados, o teste de UI do mapa passa e o CarAppActionsTest passa 4 de 4; falta o ramo vulkan-object-names entrar no main, que leva a correção do driver gfxstream do emulador.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
