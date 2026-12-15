@@ -36,6 +36,7 @@ Stage3D.palette = {
     metal = {color = '#FFD6D9DE', roughness = 0.35, metallic = 1},
     rubber = {color = '#FF2A2C33', roughness = 0.9},
     glass = {color = '#59C8E6FF', roughness = 0.1},
+    water = {color = '#9E3E8AD9', roughness = 0.15},
 }
 
 -- The plinth under the subject: its height, the radius of its edges and the room it leaves around the footprint of the subject, in meters.
