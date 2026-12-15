@@ -47,6 +47,10 @@ class GpuTests {
     static async run([port, url, seconds, output, report]) {
         const session = await DevtoolsSession.open(port);
         const tests = new GpuTests(session);
+        session.onStall = () => {
+            writeFileSync(report, JSON.stringify({ status: null, failures: [...tests.failures, session.stalled] }));
+            process.exit(0);
+        };
         await session.send("Runtime.enable");
         await session.navigate(url);
         const timeout = DevtoolsSession.pause(Number(seconds) * 1000).then(() => null);

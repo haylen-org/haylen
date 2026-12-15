@@ -233,24 +233,37 @@ class WebChecks:
         ReportPrinter.verification(self.pipeline.verify(product), self.context.terminal, f"`{Repository.shown(product.path)}`")
         return product.path
 
-    def drive(self, driver: str, browser: tuple[str, ...], purpose: str, *arguments: str) -> dict:
-        """Opens a page in a headless browser of its own and returns what the driver reported."""
-        with HeadlessBrowser(self.context, browser, purpose) as debugging:
-            output = self.context.process.capture([Emscripten.node(), WebChecks.DRIVERS / driver, str(debugging), *arguments])
-        return json.loads(output)
+    def drive(self, driver: str, browser: tuple[str, ...], purpose: str, *arguments: str, seconds: float = 0) -> dict:
+        """Opens a page in a headless browser of its own and returns what the driver reported, with the last lines of the output of the browser as `browser`. The driver ends within `HeadlessBrowser.DRIVER_SECONDS` after the `seconds` of its page."""
+        headless = HeadlessBrowser(self.context, browser, purpose)
+        with headless as debugging:
+            output = self.context.process.capture([Emscripten.node(), WebChecks.DRIVERS / driver, str(debugging), *arguments], seconds=seconds + HeadlessBrowser.DRIVER_SECONDS)
+        report = json.loads(output)
+        report["browser"] = headless.last_lines
+        return report
 
     @staticmethod
     def check_steps(report: dict, steps: list[str], page: str) -> None:
-        """Fails on a page that reported an error or missed one of the steps of its mode, with the last lines of its log, and keeps its whole log in a file of `PAGE_LOGS`, which continuous integration keeps with the failed job."""
+        """Fails on a page whose browser stopped answering, that reported an error or that missed one of the steps of its mode, with the last lines of its log and of the output of the browser, and keeps its whole log in a file of `PAGE_LOGS`, which continuous integration keeps with the failed job."""
         reached = [entry["name"] for entry in report["steps"] if entry["reached"]]
-        if not report["failure"] and reached == steps:
+        if not report["stalled"] and not report["failure"] and reached == steps:
             return
         kept = WebChecks.keep_log(report["log"], page)
-        log = "\n".join(report["log"][-WebChecks.SHOWN_LOG_LINES :])
+        details = WebChecks.failure_details(report)
+        follow = f"The last lines of its log and of the output of the browser follow, and `{kept}` holds all of its log."
+        if report["stalled"]:
+            shown = f' It reached the step "{reached[-1]}".' if reached else " It reached no step."
+            raise BuildError(f"{page} stopped answering: {report['stalled']}{shown} {follow}", details=details)
         if report["failure"]:
-            raise BuildError(f"{page} reported an error: {report['failure']} The last lines of its log follow, and `{kept}` holds all of it.", details=log)
+            raise BuildError(f"{page} reported an error: {report['failure']} {follow}", details=details)
         missed = next(step for step in steps if step not in reached)
-        raise BuildError(f'{page} missed the step "{missed}". The last lines of its log follow, and `{kept}` holds all of it.', details=log)
+        raise BuildError(f'{page} missed the step "{missed}". {follow}', details=details)
+
+    @staticmethod
+    def failure_details(report: dict) -> str:
+        """The last lines of the log of a page that failed, then the last lines of the output of its browser."""
+        log = "\n".join(report["log"][-WebChecks.SHOWN_LOG_LINES :])
+        return f"{log}\n\nThe output of the browser:\n{report['browser'] or 'None.'}"
 
     @staticmethod
     def keep_log(lines: list[str], page: str) -> Path:
@@ -306,7 +319,14 @@ class WebChecks:
             page = f'The page of the loading check {splash} on "{each}"'
             with ServedSite(site) as served:
                 self.context.terminal.step(f'Running the loading check of the web {splash} on "{each}" in a headless browser')
-                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", served.page(WebChecks.query(each)), str(WebStartReport.START_SECONDS))
+                report = self.drive(
+                    WebStartReport.DRIVER,
+                    HeadlessBrowser.software_gpu(),
+                    "the loading check of the web",
+                    served.page(WebChecks.query(each)),
+                    str(WebStartReport.START_SECONDS),
+                    seconds=WebStartReport.START_SECONDS,
+                )
             WebStartReport.check(report, each, page)
             WebStartReport.check_loading(report, config, page)
             WebStartReport.check_splash(report, page)
@@ -325,7 +345,9 @@ class WebChecks:
             with ServedSite(site) as served:
                 self.context.terminal.step(f'Running the loading check of the web with the default shell of the web player on "{api}" in a headless browser')
                 address = served.page(f"{WebChecks.query(api)}&package={WebProject.ARCHIVE}", WebChecks.SHELL_PAGE)
-                report = self.drive(WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", address, str(WebStartReport.START_SECONDS))
+                report = self.drive(
+                    WebStartReport.DRIVER, HeadlessBrowser.software_gpu(), "the loading check of the web", address, str(WebStartReport.START_SECONDS), seconds=WebStartReport.START_SECONDS
+                )
         WebStartReport.check(report, api, page)
         WebStartReport.check_loading(report, None, page)
         WebStartReport.check_splash(report, page)
@@ -466,7 +488,9 @@ class WebChecks:
         with ServedSite(site) as served:
             for store, browser in (("files", ""), ("memory", " that keeps no files for the page"), ("missing", " whose worker of the content store does not load")):
                 self.context.terminal.step(f"Running the memory check of the web in a headless browser{browser}")
-                reports[store] = self.drive("memory-check.mjs", (), "the memory check of the web", served.page(WebChecks.query(api)), str(WebChecks.MEMORY_SECONDS), store)
+                reports[store] = self.drive(
+                    "memory-check.mjs", (), "the memory check of the web", served.page(WebChecks.query(api)), str(WebChecks.MEMORY_SECONDS), store, seconds=WebChecks.MEMORY_SECONDS
+                )
         WebChecks.check_memory(reports["files"])
         WebChecks.check_memory_without_files(reports["memory"], "A page whose browser keeps no files")
         WebChecks.check_memory_without_files(reports["missing"], "A page whose worker of the content store does not load")
@@ -478,7 +502,12 @@ class WebChecks:
 
     @staticmethod
     def check_memory(report: dict) -> None:
-        """Fails on a memory check whose page failed, never finished, missed the download or held memory that grows with the file."""
+        """Fails on a memory check whose browser stopped answering, whose page failed, never finished, missed the download or held memory that grows with the file."""
+        if report["stalled"]:
+            raise BuildError(
+                f"The page of the memory check of the web stopped answering: {report['stalled']} The last lines of its log and of the output of the browser follow.",
+                details=WebChecks.failure_details(report),
+            )
         if report["failure"] or not report["finished"]:
             ended = f"failed: {report['failure']}" if report["failure"] else "did not finish"
             raise BuildError(f"The page of the memory check of the web {ended}. Its last log lines follow.", details="\n".join(report["log"]))
@@ -496,7 +525,9 @@ class WebChecks:
 
     @staticmethod
     def check_memory_without_files(report: dict, page: str) -> None:
-        """Fails on a page without the files of the browser, which `page` describes, that did not keep the medium file in memory, or that took the large one past its room instead of refusing it."""
+        """Fails on a page without the files of the browser, which `page` describes, whose browser stopped answering, that did not keep the medium file in memory, or that took the large one past its room instead of refusing it."""
+        if report["stalled"]:
+            raise BuildError(f"{page} stopped answering: {report['stalled']} The last lines of its log and of the output of the browser follow.", details=WebChecks.failure_details(report))
         if not report["downloadedMedium"]:
             reason = f": {report['failure']}" if report["failure"] else ""
             raise BuildError(f"{page} did not download the medium file{reason}.")

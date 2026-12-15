@@ -14,6 +14,7 @@ class MemoryCheck {
         // The requests that run, by the id that the browser gives each one across the page and its workers, with the bytes that their data brought so far.
         this.requests = new Map();
         this.result = { receivedBytes: 0, peakWasmBytes: 0, buffersAfterCollection: 0, downloadedMedium: false, finished: false };
+        session.onStall = () => DevtoolsSession.print(this.report());
         session.listen("console", (entry) => this.heard(entry.text));
         session.listen("Target.attachedToTarget", (params) => this.follow(params.sessionId));
         session.listen("Network.requestWillBeSent", (params) => this.requests.set(params.requestId, 0));
@@ -82,9 +83,13 @@ class MemoryCheck {
 
         await session.navigate(url);
         await check.measure(Number(seconds));
-        const report = { ...check.result, failure: session.failure, log: session.log.slice(-MemoryCheck.kKeptLogLines) };
         await session.close();
-        DevtoolsSession.print(report);
+        DevtoolsSession.print(check.report());
+    }
+
+    report() {
+        const session = this.session;
+        return { ...this.result, failure: session.failure, stalled: session.stalled, log: session.log.slice(-MemoryCheck.kKeptLogLines) };
     }
 }
 

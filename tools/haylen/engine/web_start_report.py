@@ -38,7 +38,11 @@ class WebStartReport:
         seconds = WebStartReport.START_SECONDS
 
         if report["stalled"]:
-            raise BuildError(f"The debugging protocol of the browser stopped answering while {page} started. The last lines of its console follow.", details=details)
+            browser = report["browser"] or "None."
+            raise BuildError(
+                f"{page} stopped answering while it started: {report['stalled']} The last lines of its console and of the output of the browser follow.",
+                details=f"{details}\n\nThe output of the browser:\n{browser}",
+            )
         if report["exceptions"]:
             raise BuildError(f"{page} threw an error: {report['exceptions'][0]} The last lines of its console follow.", details=details)
         if screen is not None:

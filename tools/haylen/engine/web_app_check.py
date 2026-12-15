@@ -41,10 +41,12 @@ class WebAppCheck:
         with ServedSite(product.path) as served:
             for each in apis:
                 self.context.terminal.step(f'Opening the page of "{name}" in the "{configuration}" configuration on "{each}" in a headless browser')
-                with HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), f'the start check of "{name}"') as debugging:
+                headless = HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), f'the start check of "{name}"')
+                with headless as debugging:
                     command = [Emscripten.node(), WebChecks.DRIVERS / WebStartReport.DRIVER, str(debugging), served.page(WebChecks.query(each)), str(WebStartReport.START_SECONDS)]
-                    output = self.context.process.capture(command)
+                    output = self.context.process.capture(command, seconds=WebStartReport.START_SECONDS + HeadlessBrowser.DRIVER_SECONDS)
                 report = json.loads(output)
+                report["browser"] = headless.last_lines
                 page = f'The page of "{name}" on "{each}"'
                 WebStartReport.check(report, each, page)
                 WebStartReport.check_loading(report, config, page)

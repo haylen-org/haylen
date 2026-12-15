@@ -43,7 +43,8 @@ class WebStartReportTest:
                 resource("app/content.hpak?range=0", 120.0, 121.0),
             ],
             "expired": False,
-            "stalled": False,
+            "stalled": None,
+            "browser": "",
         }
         return {**started, **changes}
 
@@ -83,7 +84,10 @@ class WebStartReportTest:
             'did not log "The app draws through "webGpu"." within': WebStartReportTest.report(drawsThrough=None, firstFrame=False, expired=True, log=[]),
             'drew through "webGl2" instead of "webGpu"': WebStartReportTest.report(drawsThrough="webGl2"),
             "did not draw the first complete frame of the app": WebStartReportTest.report(firstFrame=False, expired=True),
-            "stopped answering": WebStartReportTest.report(stalled=True),
+            'stopped answering while it started: The browser did not answer the command "Runtime.evaluate" of its debugging protocol within 30 seconds.': WebStartReportTest.report(
+                stalled='The browser did not answer the command "Runtime.evaluate" of its debugging protocol within 30 seconds.',
+                browser="[0101/000000:ERROR:gpu_process_host.cc] The GPU process stopped.",
+            ),
         }
         for reason, report in cases.items():
             assert reason in WebStartReportTest.failure(report)

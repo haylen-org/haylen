@@ -38,7 +38,7 @@ class EditorCheck {
     // Runs a script in a page and answers what it returned, or that it took longer than the seconds.
     async evaluate(script, seconds, sessionId) {
         const expression = `(async () => { ${EditorCheck.kScope} ${script} })()`;
-        const evaluation = this.session.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId);
+        const evaluation = this.session.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId, seconds + DevtoolsSession.kAnswerSeconds);
         return Promise.race([evaluation, DevtoolsSession.pause(seconds * 1000).then(() => ({ timedOut: true }))]);
     }
 
@@ -162,7 +162,7 @@ class EditorCheck {
         }
 
         const report = session.report();
-        DevtoolsSession.print({ steps: report.steps, failure: report.failure, log: report.log });
+        DevtoolsSession.print({ steps: report.steps, failure: report.failure, stalled: report.stalled, log: report.log });
     }
 }
 

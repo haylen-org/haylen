@@ -1,6 +1,11 @@
 import io
 import sys
+import time
+from pathlib import Path
 
+import pytest
+
+from haylen.core.errors.build_error import BuildError
 from haylen.process import Process
 from haylen.terminal import Terminal
 
@@ -34,3 +39,26 @@ class ProcessTest:
 
         assert output.getvalue() == ""
         assert (tmp_path / "command.log").read_text(encoding="utf-8") == f"$ {Terminal.command_line(command)}\nThe tool writes this line.\n"
+
+    def test_a_tool_that_passes_the_bound_of_a_check_is_stopped_and_fails_with_its_output(self, tmp_path):
+        # A driver of the web checks once waited six hours for a browser, so a tool that a check bounds ends with its bound in every way it runs.
+        command = [sys.executable, "-c", "import time; print('The tool starts.', flush=True); time.sleep(60)"]
+        output = io.StringIO()
+        process = Process(Terminal(output, output, {}, tmp_path / "command.log"))
+        expired = f'The command "{Path(sys.executable).name}" did not end within 2 seconds, so it was stopped.'
+
+        started = time.monotonic()
+        with pytest.raises(BuildError) as captured:
+            process.capture(command, seconds=2)
+        assert captured.value.message == f"{expired} Its output follows."
+        assert captured.value.details == "The tool starts."
+
+        with pytest.raises(BuildError) as quiet:
+            process.run(command, seconds=2)
+        assert quiet.value.message.startswith(f"{expired} Its last lines follow")
+        assert quiet.value.details == "The tool starts."
+
+        with pytest.raises(BuildError) as streamed:
+            process.run(command, stream=True, seconds=2)
+        assert streamed.value.message == expired
+        assert time.monotonic() - started < 30

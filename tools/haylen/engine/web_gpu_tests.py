@@ -37,7 +37,9 @@ class WebGpuTests:
         with ServedSite(tree.folder / "bin") as site, browser as debugging:
             self.context.terminal.step(f'Running the GPU tests of the web on "{api}"' if api else "Running the GPU tests of the web on every device of the build")
             page = site.page("?" + urlencode({"api": api or "", "output": WebGpuTests.PAGE_OUTPUT}), "gpu-tests.html")
-            self.context.process.run([Emscripten.node(), WebGpuTests.DRIVER, str(debugging), page, str(WebGpuTests.SECONDS), output, report], stream=True)
+            self.context.process.run(
+                [Emscripten.node(), WebGpuTests.DRIVER, str(debugging), page, str(WebGpuTests.SECONDS), output, report], stream=True, seconds=WebGpuTests.SECONDS + HeadlessBrowser.DRIVER_SECONDS
+            )
         WebGpuTests.check(json.loads(report.read_text(encoding="utf-8")), browser.last_lines)
         self.context.terminal.success("The GPU tests of the web passed.")
         return {"tree": str(tree.folder), "graphicsApi": api, "output": str(output)}

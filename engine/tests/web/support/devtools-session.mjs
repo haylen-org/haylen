@@ -1,7 +1,9 @@
-// A session of the debugging protocol of a headless browser, which every browser check of the web drives: it sends the commands of the protocol, follows the console and the uncaught exceptions of the page and of its workers, waits for lines of the log within a bound, records the steps of a check and prints its report as JSON.
+// A session of the debugging protocol of a headless browser, which every browser check of the web drives: it sends the commands of the protocol, each within a bound, follows the console and the uncaught exceptions of the page and of its workers, waits for lines of the log within a bound, records the steps of a check and prints its report as JSON.
 export class DevtoolsSession {
     // The pause between the press and the release of a key, and after the release, so the page handles each event before the next one.
     static kKeyMilliseconds = 100;
+    // The browser answers every command of its debugging protocol within this time, and an evaluation that awaits a promise of the page within this time after the seconds of its own bound, while a browser or a page that stops answering ends the check.
+    static kAnswerSeconds = 30;
 
     constructor(socket, sessionId) {
         this.socket = socket;
@@ -17,8 +19,11 @@ export class DevtoolsSession {
         this.steps = [];
         this.workers = [];
         this.failure = null;
+        this.stalled = null;
         // Tells whether a line of the console fails the check, and with which text, by default every error of the console.
         this.failsOn = (entry) => (entry.type === "error" ? entry.text : null);
+        // Ends the check once a command went without an answer, by default with the report of the steps that it reached and the sentence that says which command, and the page then can no longer tell what it shows.
+        this.onStall = () => DevtoolsSession.print(this.report());
         socket.onmessage = (event) => this.receive(JSON.parse(event.data));
     }
 
@@ -26,15 +31,35 @@ export class DevtoolsSession {
         return new Promise((resolve) => setTimeout(resolve, milliseconds));
     }
 
+    // Settles as the promise does, or fails with the sentence once the seconds passed.
+    static within(promise, seconds, sentence) {
+        let timer;
+        const expired = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(sentence)), seconds * 1000)));
+        return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
+    }
+
+    // Asks an endpoint of the browser over HTTP and answers the text of its answer.
+    static async ask(address, options = {}) {
+        const sentence = `The browser did not answer \`${address}\` within ${DevtoolsSession.kAnswerSeconds} seconds.`;
+        const answer = await fetch(address, { ...options, signal: AbortSignal.timeout(DevtoolsSession.kAnswerSeconds * 1000) }).catch((error) => {
+            throw error.name === "TimeoutError" ? new Error(sentence) : error;
+        });
+        return answer.text();
+    }
+
     static async connect(address) {
         const socket = new WebSocket(address);
-        await new Promise((resolve) => (socket.onopen = resolve));
+        const opened = new Promise((resolve, reject) => {
+            socket.onopen = resolve;
+            socket.onerror = () => reject(new Error(`The debugging protocol of the browser at \`${address}\` refused the connection.`));
+        });
+        await DevtoolsSession.within(opened, DevtoolsSession.kAnswerSeconds, `The debugging protocol of the browser at \`${address}\` did not open within ${DevtoolsSession.kAnswerSeconds} seconds.`);
         return socket;
     }
 
     // Attaches to the page that the browser opened and follows its console and the consoles of the workers that it starts, before the check navigates.
     static async attach(port) {
-        const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+        const version = JSON.parse(await DevtoolsSession.ask(`http://127.0.0.1:${port}/json/version`));
         const session = new DevtoolsSession(await DevtoolsSession.connect(version.webSocketDebuggerUrl), undefined);
         const page = (await session.send("Target.getTargets")).targetInfos.find((target) => target.type === "page");
         const { sessionId } = await session.send("Target.attachToTarget", { targetId: page.targetId, flatten: true });
@@ -49,7 +74,7 @@ export class DevtoolsSession {
 
     // Opens a page of its own in the browser and talks to it alone, without a session of the browser, as the checks that measure a page from its start do.
     static async open(port) {
-        const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
+        const target = JSON.parse(await DevtoolsSession.ask(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }));
         const session = new DevtoolsSession(await DevtoolsSession.connect(target.webSocketDebuggerUrl), "");
         session.target = target;
         session.port = port;
@@ -64,13 +89,29 @@ export class DevtoolsSession {
         }
     }
 
-    send(method, params = {}, sessionId = this.sessionId) {
+    // Sends a command and answers its result once the browser answers within the seconds, and otherwise ends the check through `onStall`.
+    send(method, params = {}, sessionId = this.sessionId, seconds = DevtoolsSession.kAnswerSeconds) {
         return new Promise((resolve) => {
             this.nextId += 1;
-            this.pending.set(this.nextId, resolve);
-            const message = sessionId ? { id: this.nextId, method, params, sessionId } : { id: this.nextId, method, params };
+            const id = this.nextId;
+            const timer = setTimeout(() => this.stall(id, method, seconds), seconds * 1000);
+            this.pending.set(id, (result) => {
+                clearTimeout(timer);
+                resolve(result);
+            });
+            const message = sessionId ? { id, method, params, sessionId } : { id, method, params };
             this.socket.send(JSON.stringify(message));
         });
+    }
+
+    stall(id, method, seconds) {
+        this.pending.delete(id);
+        if (this.stalled) {
+            return;
+        }
+
+        this.stalled = `The browser did not answer the command "${method}" of its debugging protocol within ${seconds} seconds.`;
+        this.onStall();
     }
 
     // Hears every event of the protocol with the method, with its parameters and the session that sent it, and every line of the console as `{type, text}` with the method `console`.
@@ -161,9 +202,9 @@ export class DevtoolsSession {
         return this.step(name, await this.waitForLine(text, options));
     }
 
-    // Runs the expression in the page, or in the worker whose session `sessionId` names.
-    async evaluate(expression, { awaitPromise = false, sessionId = this.sessionId } = {}) {
-        const answer = await this.send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true }, sessionId);
+    // Runs the expression in the page, or in the worker whose session `sessionId` names, and an evaluation that awaits a promise waits for it as long as the seconds of its own bound.
+    async evaluate(expression, { awaitPromise = false, sessionId = this.sessionId, seconds = 0 } = {}) {
+        const answer = await this.send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true }, sessionId, seconds + DevtoolsSession.kAnswerSeconds);
         return answer.result?.value;
     }
 
@@ -192,9 +233,9 @@ export class DevtoolsSession {
         return this.pressKey(" ", "Space", 32);
     }
 
-    // The report of a check that follows steps: the steps it reached, the warnings and the first failure of the page, and every line of its log.
+    // The report of a check that follows steps: the steps it reached, the warnings and the first failure of the page, the command that the browser did not answer, and every line of its log.
     report(extra = {}) {
-        return { steps: this.steps, warnings: this.warnings, failure: this.failure, log: this.log, ...extra };
+        return { steps: this.steps, warnings: this.warnings, failure: this.failure, stalled: this.stalled, log: this.log, ...extra };
     }
 
     static print(report) {
@@ -204,7 +245,7 @@ export class DevtoolsSession {
 
     // Closes the page that `open` made and the connection to it.
     async close() {
-        await fetch(`http://127.0.0.1:${this.port}/json/close/${this.target.id}`);
+        await DevtoolsSession.ask(`http://127.0.0.1:${this.port}/json/close/${this.target.id}`);
         this.socket.close();
     }
 }

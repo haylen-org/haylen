@@ -54,6 +54,37 @@ class HeadlessBrowserTest:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(helper_id, signal.SIGKILL)
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
+    def test_kills_a_browser_that_does_not_end_and_fails_with_its_output(self, tmp_path, monkeypatch):
+        # A browser that hung kept a job of continuous integration waiting for it until the job ran out of time, so a browser that does not end is killed and the check fails.
+        chrome = tmp_path / "chrome"
+        script = """\
+            #!/bin/sh
+            for argument in "$@"; do
+                case "$argument" in --user-data-dir=*) profile="${argument#--user-data-dir=}" ;; esac
+            done
+            trap '' TERM
+            echo 'The GPU process stopped answering.'
+            printf '9222\\n/devtools/browser/test' > "$profile/DevToolsActivePort"
+            exec sleep 60
+            """
+        chrome.write_text(textwrap.dedent(script), encoding="utf-8")
+        chrome.chmod(0o755)
+        monkeypatch.setattr(HeadlessBrowser, "EXIT_SECONDS", 2)
+        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
+
+        browser = HeadlessBrowser(context, [], "the test")
+        started = time.monotonic()
+        with pytest.raises(BuildError) as failure, browser:
+            pass
+        assert time.monotonic() - started < 10
+        assert (
+            failure.value.message
+            == "The processes of the headless browser of the test were still running 2 seconds after the request to end, so they were killed. The last lines of its output follow."
+        )
+        assert failure.value.details == "The GPU process stopped answering."
+        assert browser.profile is None
+
     @staticmethod
     def killpg(_: int, number: int) -> None:
         """Answers like the kernel of macOS, which refuses a group that holds only processes that ended and wait for their parent with EPERM."""

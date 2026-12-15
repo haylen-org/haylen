@@ -52,8 +52,12 @@ class AppStartCheck {
 
     constructor(session) {
         this.session = session;
-        this.result = { drawsThrough: null, firstFrame: false, splashFailure: null, exceptions: session.exceptions, log: [], splash: [], variables: [], resources: [], expired: false, stalled: false };
+        this.result = { drawsThrough: null, firstFrame: false, splashFailure: null, exceptions: session.exceptions, log: [], splash: [], variables: [], resources: [], expired: false, stalled: null };
         session.listen("console", (entry) => this.heard(entry));
+        session.onStall = () => {
+            this.result.stalled = session.stalled;
+            this.report();
+        };
     }
 
     heard(entry) {
@@ -106,12 +110,6 @@ class AppStartCheck {
     static async run([port, url, seconds]) {
         const session = await DevtoolsSession.attach(port);
         const check = new AppStartCheck(session);
-        // The debugging protocol answers every request, so a browser that stops answering ends the check after the seconds of the page and a minute more.
-        setTimeout(() => {
-            check.result.stalled = true;
-            check.report();
-        }, (Number(seconds) + 60) * 1000);
-
         await session.addScript(AppStartCheck.kSplashRecorder);
         await session.navigate(url);
         await check.follow(Number(seconds));

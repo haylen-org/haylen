@@ -21,8 +21,10 @@ class HeadlessBrowser:
 
     # A browser whose files are in memory starts within a second. Its first start on a machine reads the browser from the disk page by page, which took from under a second to more than 30 seconds on the runners of continuous integration, so the jobs there read the browser in one pass before their first page, as the action `.github/actions/browser` describes.
     START_SECONDS = 30
-    # The helpers of the browser write its profile until they exit, which they do within this time of the request to end.
+    # The browser and the helpers that write its profile end within this time of the request to end, and a browser that has not ended by then is killed with every helper, and the check fails.
     EXIT_SECONDS = 30
+    # A driver of the browser bounds each command of the debugging protocol and each step that it follows, so it ends within this time, after the seconds of its page where it takes them.
+    DRIVER_SECONDS = 900
     # The browser writes the port of its debugging protocol and the path of its target into this file of its profile once it listens on the port.
     ACTIVE_PORT = "DevToolsActivePort"
     # The lines of the output of a browser that did not start, or whose page failed, which the error shows.
@@ -132,30 +134,40 @@ class HeadlessBrowser:
 
     def __exit__(self, *_: object) -> None:
         """Ends the browser and keeps the last lines of its output in `last_lines`, which tell what its GPU process reported when a page failed."""
-        if self.process is not None:
-            self.end_process_tree(self.process)
-            self.process = None
-        if self.profile is not None:
-            Folders.remove(self.profile)
-            self.profile = None
-        if self.output is not None:
-            self.last_lines = self.read_last_lines()
-            self.output.close()
-            self.output = None
+        try:
+            if self.process is not None:
+                process = self.process
+                self.process = None
+                self.end_process_tree(process)
+        finally:
+            if self.profile is not None:
+                Folders.remove(self.profile)
+                self.profile = None
+            if self.output is not None:
+                self.last_lines = self.read_last_lines()
+                self.output.close()
+                self.output = None
 
     def end_process_tree(self, process: subprocess.Popen) -> None:
-        """Ends the browser and every process it started, and returns once none of them is left. On Windows the processes are the tree of the browser, which "taskkill" ends as a whole."""
+        """Ends the browser and every process it started, and returns once none of them is left. On Windows the processes are the tree of the browser, which "taskkill" ends as a whole. A browser that is still running `EXIT_SECONDS` after the request to end is killed with every process it started, and fails with the last lines of its output."""
         if Host.system() == "windows":
             if process.poll() is None:
                 self.context.process.run(["taskkill", "/PID", str(process.pid), "/T", "/F"])
-            process.wait()
+            try:
+                process.wait(HeadlessBrowser.EXIT_SECONDS)
+            except subprocess.TimeoutExpired as error:
+                raise self.lingered() from error
             return
 
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGTERM)
-        process.wait()
-
         deadline = time.monotonic() + HeadlessBrowser.EXIT_SECONDS
+        try:
+            process.wait(HeadlessBrowser.EXIT_SECONDS)
+        except subprocess.TimeoutExpired as error:
+            self.kill_group(process)
+            raise self.lingered() from error
+
         while True:
             try:
                 os.killpg(process.pid, 0)
@@ -167,7 +179,16 @@ class HeadlessBrowser:
                     raise
                 return
             if time.monotonic() > deadline:
-                raise BuildError(
-                    f"The processes of the headless browser of {self.purpose} were still running {HeadlessBrowser.EXIT_SECONDS} seconds after the request to end. End them, and try again."
-                )
+                self.kill_group(process)
+                raise self.lingered()
             time.sleep(0.1)
+
+    @staticmethod
+    def kill_group(process: subprocess.Popen) -> None:
+        """Kills every process of the group of the browser, which a signal of the kind ends at once, and collects the browser."""
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+
+    def lingered(self) -> BuildError:
+        return self.failure(f"The processes of the headless browser of {self.purpose} were still running {HeadlessBrowser.EXIT_SECONDS} seconds after the request to end, so they were killed.")
