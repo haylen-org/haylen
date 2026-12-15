@@ -44,7 +44,16 @@ void ProgramSlots::check(const Device::ProgramDesc& desc, const Device::Capabili
         }
     }
 
-    if (shareSlots(desc.blocks) || shareSlots(desc.storageBuffers) || shareSlots(desc.textures) || shareSlots(desc.samplers)) {
+    // A slot of a storage buffer names one buffer of the program, which one stage reads, as the bind groups and descriptor sets of the resources hold one entry for each slot.
+    for (std::size_t index = 0; index < desc.storageBuffers.size(); ++index) {
+        for (std::size_t other = index + 1; other < desc.storageBuffers.size(); ++other) {
+            if (desc.storageBuffers[index].slot == desc.storageBuffers[other].slot) {
+                throw ContractError(ContractError::Rule::Program);
+            }
+        }
+    }
+
+    if (shareSlots(desc.blocks) || shareSlots(desc.textures) || shareSlots(desc.samplers)) {
         throw ContractError(ContractError::Rule::Program);
     }
 }

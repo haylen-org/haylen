@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -398,9 +399,21 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     EXPECT_LE(full->getDecodedChunkCount(), 2U * full->getTargets().size() * 2U);
     EXPECT_LT(written.size(), bytes.size() / 20);
 
+    // The kept package holds only the reflections that the codes of the two programs use.
+    std::set<std::size_t> layouts;
+    for (const graphics::ShaderPackage::Program& program : full->getPrograms()) {
+        if (program.name != first && program.name != last) {
+            continue;
+        }
+
+        for (const graphics::ShaderPackage::Code& code : program.codes) {
+            layouts.insert(code.layout);
+        }
+    }
+
     const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(written);
     ASSERT_EQ(read->getPrograms().size(), 2U);
-    EXPECT_EQ(read->getLayouts().size(), 2U);
+    EXPECT_EQ(read->getLayouts().size(), layouts.size());
     for (const graphics::ShaderPackage::Program& program : read->getPrograms()) {
         const auto original = std::ranges::find(full->getPrograms(), program.name, &graphics::ShaderPackage::Program::name);
         ASSERT_NE(original, full->getPrograms().end());

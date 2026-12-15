@@ -1107,7 +1107,7 @@ gpu::Device::Pipeline RendererState::makePipeline(const graphics::Shader& packag
     std::size_t count = 0;
     for (const std::span<const Input> group : layout.inputs) {
         for (const Input& input : group) {
-            const std::optional<int> location = package.findAttribute(programName, input.name);
+            const std::optional<int> location = package.findAttribute(device, programName, input.name);
             if (!location) {
                 throw std::invalid_argument(std::format("The program \"{}/{}\" has no vertex input \"{}\". Compile it again with the shader library of this engine.", package.getName(), programName, input.name));
             }

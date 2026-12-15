@@ -4238,7 +4238,7 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
             continue;
         }
 
-        if (const std::optional<int> location = shader.findAttribute(program, input->second)) {
+        if (const std::optional<int> location = shader.findAttribute(device, program, input->second)) {
             inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = attribute.buffer, .offset = attribute.offset, .format = attribute.format};
         }
     }
@@ -4247,12 +4247,12 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
     inputs.layouts[strides.size()] = {.stride = static_cast<int>(kInstanceRecordSize), .perInstance = true};
     inputs.bufferCount = strides.size() + 1;
     for (std::size_t row = 0; row < kInstanceInputs.size(); ++row) {
-        if (const std::optional<int> location = shader.findAttribute(program, kInstanceInputs[row])) {
+        if (const std::optional<int> location = shader.findAttribute(device, program, kInstanceInputs[row])) {
             inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = static_cast<int>(row * 16), .format = gpu::Device::VertexFormat::Float4};
         }
     }
 
-    if (const std::optional<int> location = shader.findAttribute(program, kDeformInput)) {
+    if (const std::optional<int> location = shader.findAttribute(device, program, kDeformInput)) {
         inputs.attributes[inputs.attributeCount++] = {.location = *location, .buffer = records, .offset = static_cast<int>(kInstanceInputs.size() * 16), .format = gpu::Device::VertexFormat::Float};
     }
 

@@ -62,6 +62,11 @@ foreach(api IN LISTS HAYLEN_GRAPHICS_APIS)
   endif()
   list(APPEND HAYLEN_SHADER_LANGUAGES ${haylen_shader_languages_${api}})
 endforeach()
+
+# The engine tests draw both tiers of the renderers on the null device, which takes the programs of the language that reads storage buffers or of the one that does not, so a tree that builds them also compiles the language of WebGL2, whose programs read none.
+if(HAYLEN_BUILD_TESTS)
+  list(APPEND HAYLEN_SHADER_LANGUAGES glsl300es)
+endif()
 list(REMOVE_DUPLICATES HAYLEN_SHADER_LANGUAGES)
 
 function(haylen_add_gpu_library)

@@ -42,9 +42,21 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
 }
 
 graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_view name, const graphics::ShaderPackage::Layout& layout) {
-    graphics::ShaderPackageWriter::Contents contents{.name = std::string(name), .features = {{.name = "batch", .defines = {"HAYLEN_BATCH"}}, {.name = "text", .defines = {"HAYLEN_TEXT"}}, {.name = "mesh", .defines = {"HAYLEN_MESH"}}, {.name = "shape", .defines = {"HAYLEN_SHAPE"}}, {.name = "lit", .defines = {"HAYLEN_LIT"}}}, .layouts = {layout}};
+    graphics::ShaderPackageWriter::Contents contents{
+        .name = std::string(name),
+        .features = {{.name = "batch", .defines = {"HAYLEN_BATCH"}}, {.name = "text", .defines = {"HAYLEN_TEXT"}}, {.name = "mesh", .defines = {"HAYLEN_MESH"}}, {.name = "shape", .defines = {"HAYLEN_SHAPE"}}, {.name = "lit", .defines = {"HAYLEN_LIT"}}},
+        .targets = {kGlsl430},
+        .sources = {{.target = kGlsl430, .code = bytes("void main() {}")}},
+        .layouts = {layout},
+        .interfaces = {{.vertex = {.entry = "main"}, .fragment = {.entry = "main"}}},
+    };
+    for (const graphics::ShaderPackage::Block& block : layout.blocks) {
+        contents.interfaces[0].blockNames.emplace_back(block.slot, block.name);
+    }
+
     for (std::size_t variant = 0; variant < graphics2d::Material::kVariants.size(); ++variant) {
         graphics::ShaderPackage::Program made{.name = std::string(name), .program = std::string(name)};
+        made.codes.push_back({.target = kGlsl430, .vertex = 0, .fragment = 0, .interface = 0});
         for (const std::string_view feature : graphics2d::Material::getFeatures(variant)) {
             const auto found = std::ranges::find(contents.features, feature, &graphics::ShaderPackage::Feature::name);
             made.key |= std::uint64_t{1} << static_cast<std::size_t>(found - contents.features.begin());

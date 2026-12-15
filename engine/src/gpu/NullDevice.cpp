@@ -664,12 +664,12 @@ void NullDevice::applyBindings(const Bindings& bindings) {
     const ProgramRecord& program = programs.at(pipeline.program.id);
     bufferBlocks = bindUniformBuffers(program, bindings);
     for (const StorageBinding& storage : program.storageBuffers) {
-        const Buffer bound = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
-        if (!bound.isValid()) {
+        const Buffer storageBuffer = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)];
+        if (!storageBuffer.isValid()) {
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        BufferState& buffer = getBuffer(bound);
+        BufferState& buffer = getBuffer(storageBuffer);
         BufferRules::checkStorage(buffer.description, storage.size);
         buffer.boundFrame = frame;
     }
