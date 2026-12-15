@@ -240,7 +240,7 @@ TEST_F(GizmoTest, SnapsScalesAndTheHeldKeyTurnsSnappingOff) {
     EXPECT_EQ(scale.x, scale.y);
     EXPECT_EQ(scale.y, scale.z);
 
-    gizmo.setTransform({.scale = {0.1F, 0.1F, 0.1F}});
+    gizmo.setTransform({.position = {}, .rotation = math::Quat::identity(), .scale = {0.1F, 0.1F, 0.1F}});
     EXPECT_EQ(slide(gizmo, seen, center, center + math::Vec2{-60.0F, 60.0F}), "scaleUniform");
     EXPECT_GT(gizmo.getTransform().scale.x, 0.0F);
     EXPECT_LT(gizmo.getTransform().scale.x, 0.01F);
