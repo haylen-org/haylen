@@ -811,7 +811,7 @@ Players reach your interface with a mouse, a finger, a keyboard, a gamepad or a 
 
 ### The pointer
 
-A click or a tap presses the control under it and moves the focus there. The function `ui.usingPointer()` returns `true` while the pointer is over something the interface owns. That is a control, an open dialog or menu, an ImGui window, or a card, panel or touch control. Empty space inside columns, rows and stacks lets the pointer through to the game. So gameplay that reacts to raw clicks checks `ui.usingPointer()` first. The function `ui.usingKeyboard()` returns `true` while a text field has the focus, so gameplay checks it before it reads raw keys. A [layer](#layers-and-the-input-router) that a plugin adds to the interface counts as well: it uses the pointer over what it covers and while it holds a press, and the keyboard while it holds a key it took.
+A click or a tap presses the control under it and moves the focus there. The function `ui.usingPointer()` returns `true` while the mouse is over something the interface owns. That is a control, an open dialog or menu, an ImGui window, or a card, panel or touch control. Empty space inside columns, rows and stacks lets the pointer through to the game. So gameplay that reacts to raw clicks checks `ui.usingPointer()` first. Each finger answers on its own through `ui.usingPointer(id)`: a finger that landed on a touch control or pressed on the interface is the interface's, and every other finger is the game's, so a second finger turns the camera while the thumb holds a touch stick. The function `ui.usingKeyboard()` returns `true` while a text field has the focus, so gameplay checks it before it reads raw keys. A [layer](#layers-and-the-input-router) that a plugin adds to the interface counts as well: it uses the pointer over what it covers and while it holds a press, and the keyboard while it holds a key it took.
 
 ```lua
 local input = require('haylen.input')
@@ -889,7 +889,7 @@ The router hears every event of the window as it arrives and keeps it until the 
 - A press that no layer takes belongs to the game. Its later moves and its release reach every layer, and their answers change nothing.
 - A move of the pointer without a press, a wheel and typed text go to the first layer that takes them. A layer that the pointer leaves for a layer above it hears that the pointer left.
 
-The GUIs take what lands on a control, a card, a panel or an open popup, and let empty space through, as [the pointer](#the-pointer) explains. So a layer under the GUIs hears what lands between the controls, and a layer over them takes what it covers before any control sees it. The functions `ui.usingPointer()` and `ui.usingKeyboard()` answer for the whole stack.
+The GUIs take what lands on a control, a card, a panel or an open popup, and let empty space through, as [the pointer](#the-pointer) explains. So a layer under the GUIs hears what lands between the controls, and a layer over them takes what it covers before any control sees it. The functions `ui.usingPointer()`, `ui.usingPointer(id)` and `ui.usingKeyboard()` answer for the whole stack.
 
 Layers are a C++ extension point, as [layers of the UI](../core/architecture.md#layers-of-the-ui) in the architecture guide describes.
 

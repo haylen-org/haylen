@@ -55,9 +55,13 @@ void GuiLayer::advance(double seconds) {
     collectDecisions(seconds);
 }
 
-// The presses that Dear ImGui follows answer through its own layer, so this layer uses the pointer only while a node holds a press of its own.
-bool GuiLayer::isUsingPointer(bool) const {
-    return std::ranges::any_of(presses, [](const Press& record) { return record.active && record.native; });
+// A finger that this layer took, for a node or for Dear ImGui, is the UI's. The mouse that Dear ImGui follows answers through its own layer, so this layer uses the mouse only while a node holds its press.
+bool GuiLayer::isUsingPointer(PointerEvent::Device device, std::uint64_t id, bool held) const {
+    if (device == PointerEvent::Device::Touch) {
+        return held;
+    }
+
+    return std::ranges::any_of(presses, [device, id](const Press& record) { return record.active && record.native && record.device == device && record.id == id; });
 }
 
 bool GuiLayer::isAnimating() const {

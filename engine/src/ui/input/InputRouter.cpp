@@ -23,8 +23,9 @@ void InputRouter::queue(const platform::Event& event) {
     }
 }
 
-// The two lists trade places, so the events of every frame reuse the storage of the frame before.
+// The two lists trade places, so the events of every frame reuse the storage of the frame before. The fingers that lifted in the frame before left the app with it.
 void InputRouter::handleQueued() {
+    liftedTouches.clear();
     std::swap(queued, handling);
     std::exception_ptr failure;
     for (const platform::Event& event : handling) {
@@ -158,6 +159,10 @@ bool InputRouter::handle(const PointerEvent& event) {
     if (pressed != pointers.end()) {
         const std::uint64_t holder = pressed->holder;
         if (event.kind == Kind::Up || event.kind == Kind::Cancel) {
+            if (event.device == PointerEvent::Device::Touch) {
+                liftedTouches.push_back(*pressed);
+            }
+
             pointers.erase(pressed);
         }
 
@@ -348,14 +353,34 @@ bool InputRouter::isAbove(std::uint64_t upper, std::uint64_t lower) const noexce
 }
 
 bool InputRouter::isUsingPointer() const {
+    using Device = PointerEvent::Device;
     for (const LayerStack::Entry& entry : layers.getLayers()) {
         if (entry.lifetime.isEnded()) {
             continue;
         }
 
-        const bool pressed = std::ranges::find(pointers, entry.serial, &PointerPress::holder) != pointers.end();
+        const bool pressed = std::ranges::any_of(pointers, [&entry](const PointerPress& press) { return press.device == Device::Mouse && press.holder == entry.serial; });
         const bool covered = mousePosition && entry.layer->hitTest(*mousePosition);
-        if (entry.layer->isUsingPointer(pressed || covered)) {
+        if (entry.layer->isUsingPointer(Device::Mouse, 0, pressed || covered)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A finger that is still down answers before a finger of the same id that lifted in the frame, as a platform may give a new finger the id of one that lifted.
+bool InputRouter::isUsingPointer(std::uint64_t touchId) const {
+    using Device = PointerEvent::Device;
+    const auto matches = [touchId](const PointerPress& press) { return press.device == Device::Touch && press.id == touchId; };
+    std::uint64_t holder = 0;
+    if (const auto down = std::ranges::find_if(pointers, matches); down != pointers.end()) {
+        holder = down->holder;
+    } else if (const auto lifted = std::ranges::find_if(liftedTouches, matches); lifted != liftedTouches.end()) {
+        holder = lifted->holder;
+    }
+
+    for (const LayerStack::Entry& entry : layers.getLayers()) {
+        if (!entry.lifetime.isEnded() && entry.layer->isUsingPointer(Device::Touch, touchId, holder != 0 && entry.serial == holder)) {
             return true;
         }
     }
@@ -381,6 +406,7 @@ void InputRouter::reset() noexcept {
     handling.clear();
     walking.clear();
     pointers.clear();
+    liftedTouches.clear();
     keys.clear();
     hovers.clear();
     actionHolders.fill(0);

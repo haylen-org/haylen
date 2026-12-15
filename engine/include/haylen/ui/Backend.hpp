@@ -155,7 +155,7 @@ class Backend final {
         return safeRect;
     }
 
-    // True while the pointer is over an ImGui window, an interactive element or a region a component blocked, or a touch control holds the mouse, so the app can ignore that input.
+    // True while the mouse is over an ImGui window, an interactive element or a region a component blocked, or ImGui holds its press, so the app can ignore that input. It is false while a finger drives the pointer of ImGui, as the input router answers for each finger.
     [[nodiscard]] bool isUsingPointer() const;
     [[nodiscard]] bool isUsingKeyboard() const;
 

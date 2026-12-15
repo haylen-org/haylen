@@ -588,7 +588,7 @@ TEST_F(GameComponentTest, FocusesARadioOptionThatCanBePicked) {
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "fast"}}));
 }
 
-// A finger that lands on a touch stick stays with it wherever it slides until it lifts, so neither a button that takes sliding fingers nor the app sees it, as a touch, a gesture or the mouse that fingers drive, while a second finger that lands beside the stick stays the app's.
+// A finger that lands on a touch stick stays with it wherever it slides until it lifts, so neither a button that takes sliding fingers nor the app sees it, as a touch, a gesture or the mouse that fingers drive, while a second finger that lands beside the stick stays the app's, and the UI answers that it uses the first finger and neither the second nor the mouse that the second drives.
 TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
     getEngine().getPointerEmulation().setTouchAsMouse(true);
     // clang-format off
@@ -622,6 +622,10 @@ TEST_F(GameComponentTest, ATouchControlKeepsItsFingerWhereverItSlides) {
     EXPECT_EQ(devices.getTouches()[0].id, 2U);
     EXPECT_TRUE(devices.isMouseDown(input::MouseButton::Left));
     EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_TRUE(getUi().isUsingPointer(1));
+    EXPECT_FALSE(getUi().isUsingPointer(2));
+    EXPECT_FALSE(getUi().isUsingPointer());
+    EXPECT_FALSE(devices.isPointerCaptured());
 
     touch(platform::Event::Type::TouchEnded, 1, center + math::Vec2{720.0F, 30.0F});
     frames();

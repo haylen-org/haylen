@@ -362,7 +362,7 @@ scene.push({
 
 ### input.controlTouches()
 
-Returns a list of the fingers that landed on a [touch control](ui.md#touch-controls), such as a `touchStick`, with the fields of `input.touches`. They belong to the touch controls until they lift, so a camera that the fingers of the app turn never moves with the thumb on a virtual stick, while a second finger elsewhere still turns it.
+Returns a list of the fingers that landed on a [touch control](ui.md#touch-controls), such as a `touchStick`, with the fields of `input.touches`. They belong to the touch controls until they lift, so a camera that the fingers of the app turn never moves with the thumb on a virtual stick, while a second finger elsewhere still turns it, as [`ui.usingPointer(id)`](ui.md#uiusingpointerid) answers for each finger.
 
 ```lua
 local input = require('haylen.input')

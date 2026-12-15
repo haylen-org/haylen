@@ -32,6 +32,11 @@ class PointerEmulation final {
     }
     void setTouchAsMouse(bool value) noexcept;
 
+    // The finger that drives the mouse of the app while it is down, or nothing.
+    [[nodiscard]] std::optional<std::uint64_t> getMouseFinger() const noexcept {
+        return mouseFinger;
+    }
+
     // Forgets the press of the mouse or the finger that the emulation follows, for when the engine releases everything held, such as when the window loses the focus.
     void releaseAll() noexcept;
 

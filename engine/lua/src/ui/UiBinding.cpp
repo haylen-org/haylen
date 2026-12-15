@@ -3,6 +3,7 @@
 #include <array>
 #include <cctype>
 #include <charconv>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -1287,8 +1288,11 @@ int UiBinding::addFont(lua_State* L) {
     return 0;
 }
 
+// Answers for the mouse of the app without an argument, and for the finger whose id it takes.
 int UiBinding::usingPointer(lua_State* L) {
-    lua::Stack::push(L, getPlugin(L).isUsingPointer());
+    const haylen::plugins::UiPlugin& plugin = getPlugin(L);
+    const bool used = lua_isnoneornil(L, 1) ? plugin.isUsingPointer() : plugin.isUsingPointer(lua::Stack::read<std::uint64_t>(L, 1));
+    lua::Stack::push(L, used);
     return 1;
 }
 

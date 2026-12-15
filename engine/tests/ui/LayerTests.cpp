@@ -220,4 +220,29 @@ TEST_F(LayerTest, AnswersWhetherTheUiUsesThePointerAndTheKeyboard) {
     EXPECT_FALSE(getUi().isUsingPointer());
 }
 
+// A finger that presses on the UI is the UI's while it is down and in the frame it lifts, as the app reads it as ended then, a finger on empty space is the app's, and neither changes the answer for the mouse.
+TEST_F(LayerTest, AnswersForEachFinger) {
+    auto gui = mountButton();
+    frames(2);
+    const math::Vec2 button = getBounds(*gui, "play").getCenter();
+    const math::Vec2 empty{1500.0F, 900.0F};
+
+    touch(platform::Event::Type::TouchBegan, 1, button);
+    touch(platform::Event::Type::TouchBegan, 2, empty);
+    frames();
+    EXPECT_TRUE(getUi().isUsingPointer(1));
+    EXPECT_FALSE(getUi().isUsingPointer(2));
+    EXPECT_FALSE(getUi().isUsingPointer(3));
+    EXPECT_FALSE(getUi().isUsingPointer());
+
+    touch(platform::Event::Type::TouchEnded, 1, button);
+    touch(platform::Event::Type::TouchEnded, 2, empty);
+    frames();
+    EXPECT_TRUE(getUi().isUsingPointer(1));
+    EXPECT_FALSE(getUi().isUsingPointer(2));
+
+    frames();
+    EXPECT_FALSE(getUi().isUsingPointer(1));
+}
+
 } // namespace haylen::ui

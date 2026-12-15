@@ -1136,7 +1136,7 @@ bool Backend::isSettling() const {
 
 bool Backend::isUsingPointer() const {
     const ImGuiContext& state = *imguiContext;
-    if (!state.IO.WantCaptureMouse) {
+    if (!state.IO.WantCaptureMouse || state.IO.MouseSource == ImGuiMouseSource_TouchScreen) {
         return false;
     }
 

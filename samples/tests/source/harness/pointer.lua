@@ -86,7 +86,7 @@ end
 function Pointer:start(area)
     local first = input.touches()[1]
     if first ~= nil and first.phase == 'began' then
-        if area:contains({first.x, first.y}) then
+        if area:contains({first.x, first.y}) and not ui.usingPointer(first.id) then
             self.source, self.finger = 'touch', first.id
         end
     elseif area:contains({self.x, self.y}) and not ui.usingPointer() then
@@ -96,6 +96,16 @@ function Pointer:start(area)
             self.source = 'gamepad'
         end
     end
+end
+
+-- Tells whether the interface uses the device that the pointer follows: its finger, or the first finger on the screen, or the mouse.
+function Pointer:usingUi()
+    local first = input.touches()[1]
+    local finger = self.finger or (first and first.id)
+    if finger ~= nil then
+        return ui.usingPointer(finger)
+    end
+    return ui.usingPointer()
 end
 
 function Pointer:held()

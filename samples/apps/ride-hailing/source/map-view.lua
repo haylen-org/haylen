@@ -68,7 +68,7 @@ function MapView:readPointer(area)
     if #touches == 1 then
         local touch = touches[1]
         if touch.phase == 'began' then
-            self.dragging = not ui.usingPointer()
+            self.dragging = not ui.usingPointer(touch.id)
         elseif self.dragging then
             self.pan[1], self.pan[2] = self.pan[1] - touch.dx / zoom, self.pan[2] - touch.dy / zoom
         end

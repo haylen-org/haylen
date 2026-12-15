@@ -120,7 +120,7 @@ function Picking:moveCursor(dt, stage)
     local selected = input.pressed('place')
     local touch = input.touches()[1]
     local mouseX, mouseY = input.mouseDelta()
-    if touch and not ui.usingPointer() and stage:contains({touch.x, touch.y}) then
+    if touch and not ui.usingPointer(touch.id) and stage:contains({touch.x, touch.y}) then
         self.cursorX, self.cursorY = touch.x, touch.y
         selected = selected or touch.phase == 'began'
     elseif mouseX ~= 0 or mouseY ~= 0 or input.mousePressed('left') then

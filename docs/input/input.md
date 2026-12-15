@@ -554,7 +554,7 @@ The same devices drive both the UI and the game. The mouse clicks buttons of the
 
 The action map reads `mouse:` bindings as released for a press that went down while the UI owned the pointer, until the button is released. So an action bound to `mouse:left` never goes down when the player clicks a HUD button. A drag that started in the game keeps its action down while it crosses the UI. The mouse functions of `haylen.input` still report every click.
 
-The function `ui.usingPointer()` returns `true` while the pointer is over something the UI owns, and touch controls count as UI. The function `ui.usingKeyboard()` returns `true` while a text field has the focus. Code that reads the devices directly checks them first, so a tap on a touch button never counts as a tap on the world.
+The function `ui.usingPointer()` returns `true` while the mouse is over something the UI owns. The function `ui.usingPointer(id)` answers for the finger with that `id`: it is the UI's when it landed on a touch control or pressed on the UI, and every other finger is the app's, so a second finger on the world stays the app's while the thumb holds a touch stick. The function `ui.usingKeyboard()` returns `true` while a text field has the focus. Code that reads the devices directly checks them first, so a tap on a touch button never counts as a tap on the world.
 
 ```lua
 local input = require('haylen.input')
@@ -565,6 +565,11 @@ scene.push({
     update = function(self, dt)
         if input.mousePressed('left') and not ui.usingPointer() then
             print('Select the unit at ' .. table.concat({input.mousePosition()}, ', ') .. '.')
+        end
+        for _, touch in ipairs(input.touches()) do
+            if touch.phase == 'began' and not ui.usingPointer(touch.id) then
+                print('Select the unit at ' .. touch.x .. ', ' .. touch.y .. '.')
+            end
         end
         if input.keyPressed('h') and not ui.usingKeyboard() then
             print('Toggle the help.')

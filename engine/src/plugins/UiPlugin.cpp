@@ -37,6 +37,7 @@
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/AppTextField.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/PointerEmulation.hpp"
 #include "haylen/input/VirtualInput.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -1628,7 +1629,16 @@ bool UiPlugin::isMoving() const {
 }
 
 bool UiPlugin::isUsingPointer() const {
-    return backend != nullptr && router.isUsingPointer();
+    if (backend == nullptr) {
+        return false;
+    }
+
+    const std::optional<std::uint64_t> finger = owner->getPointerEmulation().getMouseFinger();
+    return finger ? router.isUsingPointer(*finger) : router.isUsingPointer();
+}
+
+bool UiPlugin::isUsingPointer(std::uint64_t touchId) const {
+    return backend != nullptr && router.isUsingPointer(touchId);
 }
 
 bool UiPlugin::isUsingKeyboard() const {

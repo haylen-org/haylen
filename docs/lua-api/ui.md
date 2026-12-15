@@ -1615,7 +1615,7 @@ slots:command('slotMenu', 'open')
 Touch controls are on-screen controls that drive the virtual buttons and sticks of the action map. Actions of [`haylen.input`](input.md) read them through the bindings `virtual:<name>` and `virtualStick:<name>`. The [UI guide](../ui/ui.md#touch-controls) shows how to place them.
 
 - Every control follows its own finger, so a stick and several buttons work at the same time. The mouse and a pen drive them too, unless the control shows only to touch.
-- A finger that lands on a control belongs to it until it lifts, wherever it slides. The control claims the finger in its [gesture arena](../ui/pointer.md#the-gesture-arena) at once, so the finger never scrolls the area around it and never counts as a second finger that cancels the press of another finger on a button. Nothing else receives it: not the app, whose `input.touches`, gestures and mouse of `input.setTouchAsMouse` never show it, and not another control, not even a `touchButton` with `slideIn`. The fingers list in [`input.controlTouches`](input.md#inputcontroltouches) instead. The mouse that presses a control stays with it the same way, and `ui.usingPointer` is `true` until it is released.
+- A finger that lands on a control belongs to it until it lifts, wherever it slides. The control claims the finger in its [gesture arena](../ui/pointer.md#the-gesture-arena) at once, so the finger never scrolls the area around it and never counts as a second finger that cancels the press of another finger on a button. Nothing else receives it: not the app, whose `input.touches`, gestures and mouse of `input.setTouchAsMouse` never show it, and not another control, not even a `touchButton` with `slideIn`. The fingers list in [`input.controlTouches`](input.md#inputcontroltouches) instead. The mouse that presses a control stays with it the same way. Until the finger lifts, `ui.usingPointer(id)` is `true` for it, and `ui.usingPointer()` is `true` for the mouse until it is released.
 - They keep the pointer from reaching the app behind them.
 - A control that stops drawing lets go of the virtual button or stick it held, in that same frame. That happens when it, a container around it or its GUI is hidden or removed. A touch button that was pressed then reports `release`, unless its GUI was unmounted.
 - A control that shows again under a finger that is still down waits for a new press.
@@ -2862,9 +2862,11 @@ if ui.focusRingVisible() then
 end
 ```
 
-### ui.usingPointer()
+### ui.usingPointer(id)
 
-Returns `true` while the pointer is over something the interface owns. That is an interactive component, an open dialog, menu or picker, a [`haylen.imgui`](imgui.md) window, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. A [layer of a plugin](../ui/ui.md#layers-and-the-input-router) counts too, over what it covers and while it holds a press. Check it before you treat a raw click or tap as an action in the world. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
+Without `id` it returns `true` while the mouse is over something the interface owns. That is an interactive component, an open dialog, menu or picker, a [`haylen.imgui`](imgui.md) window, or a card, a panel, a touch stick or a touch button. Empty space inside columns, rows and stacks lets the pointer through, even while a mouse button is held down on it. A [layer of a plugin](../ui/ui.md#layers-and-the-input-router) counts too, over what it covers and while it holds a press. While a finger drives the mouse through [`input.setTouchAsMouse`](input.md#inputsettouchasmouseenabled), it answers for that finger. The action map of [`haylen.input`](input.md) checks it by itself: while it is `true`, `mouse:` bindings read as released. So a click on a menu button never triggers an action bound to the same mouse button.
+
+With the `id` of a finger of [`input.touches`](input.md#inputtouches) or [`input.controlTouches`](input.md#inputcontroltouches), it answers for that finger alone. A finger is the interface's when it landed on a touch control or pressed on something the interface owns, until it lifts, and also in the frame in which it lifts, when `input.touches` reports it as `'ended'`. Every other finger is the app's, so a second finger on the world turns a camera while the thumb holds a touch stick. Check it before you treat a raw click or tap as an action in the world.
 
 ```lua
 local input = require('haylen.input')
@@ -2875,6 +2877,11 @@ scene.push({
     update = function(self, dt)
         if input.mousePressed('left') and not ui.usingPointer() then
             print('The player clicked the world.')
+        end
+        for _, touch in ipairs(input.touches()) do
+            if touch.phase == 'began' and not ui.usingPointer(touch.id) then
+                print('The player touched the world.')
+            end
         end
     end,
 })

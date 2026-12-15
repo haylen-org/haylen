@@ -242,8 +242,9 @@ class UiPlugin final : public core::Plugin {
         return safeAreaVisible;
     }
 
-    // Tell whether a layer of the interface uses the pointer or the keyboard, as the input router answers, which gameplay input then leaves alone.
+    // Tell whether a layer of the interface uses the mouse of the app, a finger or the keyboard, as the input router answers, which gameplay input then leaves alone. The mouse of the app is the finger that drives it while `input.touchAsMouse` makes one drive it, and a finger is the UI's when it landed on a touch control or pressed on the UI, until the frame after it lifts.
     [[nodiscard]] bool isUsingPointer() const;
+    [[nodiscard]] bool isUsingPointer(std::uint64_t touchId) const;
     [[nodiscard]] bool isUsingKeyboard() const;
 
   private:

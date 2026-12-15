@@ -55,8 +55,13 @@ class InputRouter final {
     // The layer that holds an action that went down, or null while it is up or the game holds it.
     [[nodiscard]] const Layer* getActionHolder(NavigationInput::Action action) const noexcept;
 
-    // Whether a layer uses the pointer or the keyboard: it holds a press or covers the last place of the mouse, it holds a key, or it keeps them by rules of its own.
+    // Whether a layer uses the mouse: it holds its press or covers its last place, or keeps it by rules of its own.
     [[nodiscard]] bool isUsingPointer() const;
+
+    // Whether a layer uses a finger: it took the press of the finger, which counts until the next frame of input once the finger lifted, so the app that reads the finger as ended gets the same answer, or it keeps the finger by rules of its own. Every other finger is the game's.
+    [[nodiscard]] bool isUsingPointer(std::uint64_t touchId) const;
+
+    // Whether a layer uses the keyboard: it holds a key or keeps the keyboard by rules of its own.
     [[nodiscard]] bool isUsingKeyboard() const;
 
     // Forgets the queued input and every press and hover, such as when the UI stops.
@@ -122,6 +127,7 @@ class InputRouter final {
     std::vector<platform::Event> handling;
     std::vector<LayerStack::Entry> walking;
     std::vector<PointerPress> pointers;
+    std::vector<PointerPress> liftedTouches;
     std::vector<KeyPress> keys;
     std::vector<Hover> hovers;
     std::array<std::uint64_t, NavigationInput::kActionCount> actionHolders{};

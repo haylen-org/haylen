@@ -121,14 +121,14 @@ function ViewInInterface:follow(dt)
     self.turn = self.turn + x * ViewInInterface.stickTurn * dt
 
     local touches = input.touches()
-    local px, py, down
+    local px, py, down, usingUi
     if #touches == 1 then
-        px, py, down = touches[1].x, touches[1].y, true
+        px, py, down, usingUi = touches[1].x, touches[1].y, true, ui.usingPointer(touches[1].id)
     else
         px, py = input.mousePosition()
-        down = input.mouseDown('left')
+        down, usingUi = input.mouseDown('left'), ui.usingPointer()
     end
-    if down and not self.press and self.stage:contains({px, py}) and not ui.usingPointer() then
+    if down and not self.press and self.stage:contains({px, py}) and not usingUi then
         self.press = {x = px}
     elseif down and self.press then
         self.turn = self.turn + (px - self.press.x) * ViewInInterface.pointerTurn

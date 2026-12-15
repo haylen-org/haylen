@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <limits>
 
 #include "haylen/2d/graphics/Camera.hpp"
@@ -49,8 +50,8 @@ class Layer {
     virtual bool handleText(const TextEvent& event);
     virtual bool handleAction(const ActionEvent& event);
 
-    // Whether the layer uses the pointer or the keyboard in this frame, which gameplay input then leaves alone. The router passes whether the layer holds a press or covers the pointer by its hit test, or holds a key, which the default answers take, and a layer that keeps the pointer or the keyboard by rules of its own answers by them.
-    [[nodiscard]] virtual bool isUsingPointer(bool held) const;
+    // Whether the layer uses a pointer or the keyboard in this frame, which gameplay input then leaves alone. The router asks for the mouse and for each finger on its own, and passes whether the layer holds the press of that pointer, which a finger keeps for the frame in which it lifts, or covers the mouse by its hit test, or holds a key, which the default answers take. A layer that keeps a pointer or the keyboard by rules of its own answers by them.
+    [[nodiscard]] virtual bool isUsingPointer(PointerEvent::Device device, std::uint64_t id, bool held) const;
     [[nodiscard]] virtual bool isUsingKeyboard(bool held) const;
 
     // Draws the layer in its turn, after the layers under it.

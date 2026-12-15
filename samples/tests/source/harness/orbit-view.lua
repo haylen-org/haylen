@@ -407,13 +407,13 @@ function OrbitView:follow(stage, motion)
         return
     end
 
-    local x, y, down
+    local x, y, down, usingUi
     if #touches == 1 then
-        x, y, down = touches[1].x, touches[1].y, true
+        x, y, down, usingUi = touches[1].x, touches[1].y, true, ui.usingPointer(touches[1].id)
     else
-        x, y, down = mouseX, mouseY, input.mouseDown('left')
+        x, y, down, usingUi = mouseX, mouseY, input.mouseDown('left'), ui.usingPointer()
     end
-    if down and not self.press and stage:contains({x, y}) and not ui.usingPointer() then
+    if down and not self.press and stage:contains({x, y}) and not usingUi then
         self.press = {x = x, y = y, lastX = x, lastY = y, turning = false, claimed = self.claim ~= nil and self.claim(x, y)}
     elseif down and self.press then
         local press = self.press

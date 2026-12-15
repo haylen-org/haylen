@@ -647,9 +647,9 @@ TEST_F(ComponentTest, SlideInButtonsTakeAFingerThatMovesOntoThem) {
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"jump:press", "jump:release", "attack:press", "attack:release"}));
 }
 
-// Scripts never see a finger that landed on a touch stick, wherever it slides, so a camera that follows the fingers of the app turns only with a second finger while the first one moves the stick.
+// Scripts never see a finger that landed on a touch stick, wherever it slides, so a camera that follows the fingers of the app turns only with a second finger while the first one moves the stick, and the UI answers that it uses the finger of the stick and not the second finger.
 TEST_F(ComponentTest, ScriptsNeverSeeTheFingerOfATouchControl) {
-    getLuaFixture().runLua("input = require('haylen.input') input.setTouchAsMouse(true)");
+    getLuaFixture().runLua("input = require('haylen.input') ui = require('haylen.ui') input.setTouchAsMouse(true)");
     auto gui = mount(R"({"kind": "row", "padding": 40, "children": [{"kind": "touchStick", "id": "stick", "action": "move", "radius": 100, "deadZone": 0}]})");
     const haylen::math::Vec2 center = getBounds(*gui, "stick").getCenter();
     touch(haylen::platform::Event::Type::TouchBegan, 1, center);
@@ -662,6 +662,7 @@ TEST_F(ComponentTest, ScriptsNeverSeeTheFingerOfATouchControl) {
     touch(haylen::platform::Event::Type::TouchBegan, 2, center + haylen::math::Vec2{900.0F, 200.0F});
     frames();
     EXPECT_EQ(getLuaFixture().lua("return #input.touches() .. ' ' .. input.touches()[1].id .. ' ' .. tostring(input.mouseDown('left'))"), "1 2 true");
+    EXPECT_EQ(getLuaFixture().lua("return tostring(ui.usingPointer(1)) .. ' ' .. tostring(ui.usingPointer(input.touches()[1].id)) .. ' ' .. tostring(ui.usingPointer())"), "true false false");
     EXPECT_GT(getEngine().getVirtualInput().getStick("move").x, 0.9F);
     touch(haylen::platform::Event::Type::TouchEnded, 1, center + haylen::math::Vec2{600.0F, 0.0F});
     touch(haylen::platform::Event::Type::TouchEnded, 2, center + haylen::math::Vec2{900.0F, 200.0F});
@@ -684,7 +685,9 @@ TEST_F(ComponentTest, DrivesVirtualControlsWithSeveralFingers) {
     frames(2);
     EXPECT_NEAR(controls.getStick("move").x, 0.5F, 0.01F);
     EXPECT_TRUE(controls.isButtonDown("attack"));
-    EXPECT_TRUE(getUi().isUsingPointer());
+    EXPECT_TRUE(getUi().isUsingPointer(1));
+    EXPECT_TRUE(getUi().isUsingPointer(2));
+    EXPECT_FALSE(getUi().isUsingPointer());
 
     touch(haylen::platform::Event::Type::TouchMoved, 1, stick.getCenter() + haylen::math::Vec2{0.0F, -300.0F});
     frames(2);

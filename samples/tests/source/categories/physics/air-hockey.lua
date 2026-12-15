@@ -166,7 +166,7 @@ function AirHockey:update(dt)
         self:build()
     end
     local pointer = self.pointer
-    if self.lastX and (pointer.x ~= self.lastX or pointer.y ~= self.lastY) and not ui.usingPointer() then
+    if self.lastX and (pointer.x ~= self.lastX or pointer.y ~= self.lastY) and not pointer:usingUi() then
         self.target.x, self.target.y, self.demo = pointer.worldX, pointer.worldY, false
     end
     self.lastX, self.lastY = pointer.x, pointer.y

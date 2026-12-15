@@ -63,15 +63,12 @@ end
 
 -- Returns the screen x of the mouse button or the finger held on the stage, or nothing.
 function Parallax:heldX()
-    if ui.usingPointer() then
-        return nil
-    end
     local touch = input.touches()[1]
     if touch then
-        return self.stage:contains({touch.x, touch.y}) and touch.x or nil
+        return not ui.usingPointer(touch.id) and self.stage:contains({touch.x, touch.y}) and touch.x or nil
     end
     local x, y = input.mousePosition()
-    return input.down('point') and self.stage:contains({x, y}) and x or nil
+    return input.down('point') and not ui.usingPointer() and self.stage:contains({x, y}) and x or nil
 end
 
 function Parallax:update(dt)

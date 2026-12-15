@@ -66,14 +66,11 @@ function Shake:pressed()
     if input.pressed('place') then
         return true
     end
-    if ui.usingPointer() then
-        return false
-    end
     local touch = input.touches()[1]
     if touch then
-        return touch.phase == 'began' and self.stage:contains({touch.x, touch.y})
+        return touch.phase == 'began' and not ui.usingPointer(touch.id) and self.stage:contains({touch.x, touch.y})
     end
-    return input.mousePressed('left') and self.stage:contains({input.mousePosition()})
+    return input.mousePressed('left') and not ui.usingPointer() and self.stage:contains({input.mousePosition()})
 end
 
 function Shake:update(dt)
