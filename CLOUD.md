@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | The machines round and round2 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | The machines round2 and round3 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | ⚪ | 🟣 Scaleway | None | About €32 for haylen-mac-1, plus about €4.50 for haylen-batch-mac2 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-15, after the launch of round2
+Last updated: 2026-12-15, after AWS took back round and round3 replaced it
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-15, after the launch of round2
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 | After 10 hours, by its shutdown timer | The lines verify-3d, verify-platform, ssgi-3d, storage-buffers and android-keyboard and carplay, which finish the cards in doing and testing | About US$0.30 (estimate) | About US$0.45 by 06:35 |
+| 🟢 | round3 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 07:20 | After 9 hours, by its shutdown timer | The lines verify-3d, ssgi-3d, android-keyboard and carplay, again from the start after AWS took back round | About US$0.30 (estimate) | Just started |
 | 🟢 | round2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 06:40 | After 9 hours, by its shutdown timer | The lines storage-buffers and platform-fixes, since round ran at a load near 50 on its 16 cores | About US$0.30 (estimate) | Just started |
 
 ### 🟣 Scaleway
@@ -103,6 +103,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-15 05:00 | round | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 129 min | US$0.65 (estimate) | ✅ the verification of the platform and tooling cards ran there, ❌ AWS took the spot machine back at 07:05 UTC while six lines shared it at a load near 50, so their unfinished runs start again on round3 | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-15 05:16 | nomac-trial | 🍏 NoMac | 🍎 Apple | A cloud Mac of NoMac by the minute: a virtual Apple M5 Pro with 6 cores, 10 GB of memory, 68 GB free on its disk, macOS 26.6.2, Xcode 27.2 and only the iOS 27.2 simulator | 14 min | US$0.28 | ✅ the Apple SDK slice of the iOS simulator built from a fresh clone of main without the compiler cache in 605 seconds, the trial that the owner asked for with US$20 of prepaid credit | No cache | ✅ stopped, its list of sessions shows nothing running and nothing reserved |
 | 🟢 | 2026-12-14 22:40 | fix | 🔶 AWS EC2 | 🐧 Linux | c8i.8xlarge spot with a disk of 300 GB in us-east-1d | 39 min | US$0.40 (estimate) | ✅ the joined 3D and stage lines passed the 4499 engine tests and the whole test project in three shards, after their fixes of the overlays of the 3D node tests and of the stale compiled ground shader of the 3D stage | | ✅ terminated, no volume, group or key left |
 | 🔴 | 2026-12-14 10:40 | dev | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🎮 GPU | c8i.8xlarge spot with a disk of 300 GB in us-east-1b | 176 min | US$1.80 (estimate) | ✅ the lines of the 3D landing and the stage built and tested their fixes, ❌ AWS took the spot machine back at 13:36 UTC while the proof of the WebGL2 frames fix and the Linux SDK of the editor check fix still built, so the full matrix of CI gates both fixes | | ✅ terminated, no volume, group or key left |
