@@ -15444,7 +15444,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** No Mac alugado o Info.plist tem os três papéis de cena e as chaves do Dashboard e do cluster, e o Dashboard do CarPlay mostra o mapa do motor com a rota durante a viagem; faltam o mapa no Dashboard sem viagem, que hoje mostra só o ícone, e a espera do CarPlayTests na linha 94, que procura o sumiço de um rótulo que a barra lateral mantém; o simulador não oferece o cluster de instrumentos, então ele fica sem prova em simulador.
+- **Progress:** No ramo carplay-dashboard (78b726c7e) o Dashboard sem viagem mostra o mapa vivo com atalhos das duas primeiras viagens, já que o CarPlay só mostra o mapa de um app de navegação que guia ou oferece atalhos, e uma lista vazia de atalhos derrubava o processo de templates do CarPlay, que depois parava de pedir a cena; falta o teste automático, que passa a se ligar com activate ao processo que o CarPlay abriu em vez de abrir outro.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
