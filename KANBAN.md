@@ -17056,7 +17056,7 @@ Em 2026-12-09 o dono viu no demo do site o A3D-004 (Morph targets) e achou mal f
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Os testes N3D mostram o conceito e o N3D-004 roda sem erro na web e no headless, mas falta um teste de regressão que reproduza o erro antigo do N3D-004, o N3D-001 ainda tem rótulos sobrepostos e faltam capturas no Metal. As correções estão no branch verify-3d em 0688cad0f, que entra na main depois da matriz completa.
+- **Progress:** As correções do verify-3d estão no main (520aed813): os testes N3D mostram o conceito e o N3D-004 roda sem erro na web e no headless; faltam um teste de regressão que reproduza o erro antigo do N3D-004, os rótulos do N3D-001, que o ramo apple-round-fixes corrige, e as capturas no Metal.
 
 #### Description
 
@@ -17079,7 +17079,7 @@ Em 2026-12-09 o dono abriu no demo do site os testes de nós 3D e não entendeu 
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** A corrente do P3D-010 usa as amarras da engine e fica no comprimento (teste Chain3DTest e captura com 0,0 cm à direita) e o carro não capota em aceleração e esterço máximos (PhysicsVehicle3DTest.StaysOnItsWheelsAtFullThrottleAndAFullLock), mas o P3D-005 mostra veículos minúsculos e chassi de caixa, e faltam capturas no Metal. As correções estão no branch verify-3d em 0688cad0f, que entra na main depois da matriz completa.
+- **Progress:** As correções do verify-3d estão no main (520aed813): a corrente do P3D-010 fica no comprimento com o Chain3DTest e o carro não capota em aceleração e esterço máximos; faltam os veículos minúsculos de chassi de caixa do P3D-005, que a linha de jogabilidade 3D refaz com os veículos, e as capturas no Metal.
 
 #### Description
 
@@ -17102,7 +17102,7 @@ Em 2026-12-09 o dono testou no demo do site dois testes da física 3D. No P3D-01
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Nas capturas do ramo apple-round-fixes, baseado no verify-3d, o P3D-017 ainda mostra formas cinzas sem forma definida antes e depois, então a correção do verify-3d não fecha o cartão.
+- **Progress:** As correções do verify-3d estão no main (520aed813): a água do P3D-017 usa o shader de água com ondas e exclusões e os barcos inclinam no máximo 10,7 graus; faltam barcos modelados no lugar das caixas e das formas cinzas, e as capturas no Metal.
 
 #### Description
 
@@ -17287,7 +17287,7 @@ O inspetor das ferramentas de desenvolvimento escolhe só coisas 2D, e o gizmo d
 - **Type:** improvement
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** O palco compartilhado está em uso, e o Back e o tour de alças foram corrigidos (Back solta a alça e mantém o teste, o tour falha quando a pressão erra a alça, e o sol do PLG-029, que ficava atrás da câmera, agora aparece ao alcance), mas faltam seleção por clique, gizmo e contorno no palco, o N3D-001 tem rótulos sobrepostos e os testes migraram em commits em massa. As correções estão no branch verify-3d em 0688cad0f, que entra na main depois da matriz completa.
+- **Progress:** As correções do verify-3d estão no main (520aed813): o Back solta a alça e mantém o teste, e o tour falha quando a pressão erra a alça; faltam a seleção por clique e o contorno no palco, o gizmo, que o KB-151 traz, e os rótulos do N3D-001.
 
 #### Description
 
