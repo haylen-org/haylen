@@ -43,8 +43,8 @@ class ReadableSurface::Native final {
 
     // Reads the middle of the last drawable that the device took, which shows the frame once the device finished drawing it.
     [[nodiscard]] std::optional<math::Color> readMiddle() {
-        id<CAMetalDrawable> drawable = layer.lastDrawable;
-        if (drawable == nil) {
+        id<CAMetalDrawable> lastDrawable = layer.lastDrawable;
+        if (lastDrawable == nil) {
             return std::nullopt;
         }
 
@@ -54,7 +54,7 @@ class ReadableSurface::Native final {
         id<MTLCommandBuffer> commands = [queue commandBuffer];
         id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
         const MTLOrigin middle = MTLOriginMake(static_cast<NSUInteger>(width / 2), static_cast<NSUInteger>(height / 2), 0);
-        [blit copyFromTexture:drawable.texture sourceSlice:0 sourceLevel:0 sourceOrigin:middle sourceSize:MTLSizeMake(1, 1, 1) toBuffer:buffer destinationOffset:0 destinationBytesPerRow:kBytes destinationBytesPerImage:kBytes];
+        [blit copyFromTexture:lastDrawable.texture sourceSlice:0 sourceLevel:0 sourceOrigin:middle sourceSize:MTLSizeMake(1, 1, 1) toBuffer:buffer destinationOffset:0 destinationBytesPerRow:kBytes destinationBytesPerImage:kBytes];
         [blit endEncoding];
         [commands commit];
         [commands waitUntilCompleted];
