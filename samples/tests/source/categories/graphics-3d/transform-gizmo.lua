@@ -20,8 +20,9 @@ TransformGizmo.modes = {{id = 'move', text = 'Move'}, {id = 'rotate', text = 'Ro
 TransformGizmo.spaces = {{id = 'world', text = 'World axes'}, {id = 'local', text = 'Object axes'}}
 TransformGizmo.snaps = {{id = 'off', text = 'Free'}, {id = 'on', text = 'Snap 0.25 m, 15 degrees'}}
 
--- The reach of the lamp in meters, which its handle keeps between the shortest and the longest, and the colors of the handle at rest and while the person points at it or drags it.
+-- The reach of the lamp in meters, the radius on the plinth where its light ends, which its handle keeps between the shortest and the longest along the direction of the handle, toward the front right between the arrows of the gizmo, and the colors of the handle at rest and while the person points at it or drags it.
 TransformGizmo.reach = 1.4
+TransformGizmo.reachDirection = m.vec3(1, 0, 1):normalized()
 TransformGizmo.shortestReach = 0.5
 TransformGizmo.longestReach = 2.6
 TransformGizmo.reachColor = {r = 1, g = 0.55, b = 0.2}
@@ -35,7 +36,7 @@ local gizmo = graphics3d.newGizmo({world = world, snap = {move = 0.25, rotate = 
 gizmo.position, gizmo.rotation, gizmo.scale = crate.position, crate.rotation, crate.scale
 if gizmo:press(camera, ray) and gizmo:drag(camera, nextRay) then crate.position = gizmo.position end
 gizmo:addHandle({name = 'lampReach', distance = function(context, ray) return context:pointDistance(ray, tip) end,
-    drag = function(context, ray) lamp.reach = start + context:axisTravel(base, m.right(), from, ray) return true end, draw = dot})
+    drag = function(context, ray) lamp.reach = start + context:axisTravel(base, direction, from, ray) return true end, draw = dot})
 axes:render(camera)]]
 
 function TransformGizmo:enter()
@@ -72,7 +73,7 @@ function TransformGizmo:enter()
     })
 
     self.reach = TransformGizmo.reach
-    self.light = world:addLight({type = 'point', color = {r = 1, g = 0.82, b = 0.55, a = 1}, intensity = 6, range = self.reach})
+    self.light = world:addLight({type = 'point', color = {r = 1, g = 0.82, b = 0.55, a = 1}, intensity = 8})
     self.ring = world:add({mesh = graphics3d.newMesh(primitives.torus({radius = 1, tube = 0.012, radialSegments = 8, tubularSegments = 96})), materials = {self:material('accent', {emissive = 2})}, castsShadows = false, layers = 2})
 
     self.gizmo = graphics3d.newGizmo({world = world, size = 90, snap = {move = 0.25, rotate = math.rad(15), scale = 0.25}})
@@ -107,24 +108,24 @@ function TransformGizmo:addObject(id, position, parts)
     self:place(item)
 end
 
--- Moves the parts of an object to its position, rotation and scale, and the light and the reach ring with the lamp.
+-- Moves the parts of an object to its position, rotation and scale, and the light and the reach ring with the lamp, whose light fades to nothing at the ring.
 function TransformGizmo:place(item)
     local frame = m.compose(item.position, item.rotation, item.scale)
     for _, part in ipairs(item.parts) do
         part.instance.transform = frame * m.compose(part.at)
     end
     if item.id == 'lamp' and self.light then
-        self.light.position = frame:apply(m.vec3(0, 1.5, 0))
-        self.light.range = self.reach
+        local bulb = frame:apply(m.vec3(0, 1.5, 0))
+        self.light.position = bulb
+        self.light.range = math.sqrt(bulb.y * bulb.y + self.reach * self.reach)
         self.ring.transform = m.compose(m.vec3(item.position.x, 0.01, item.position.z), nil, m.vec3(self.reach, 1, self.reach))
     end
 end
 
--- The handle of the test that drags the reach of the lamp along the axis `x` of the world, with a dot on the reach ring. It shows only while the gizmo moves the lamp.
+-- The handle of the test that drags the reach of the lamp along its direction, with a dot on the reach ring. It shows only while the gizmo moves the lamp.
 function TransformGizmo:newReachHandle()
     local tip = function()
-        local base = self.items.lamp.position
-        return m.vec3(base.x + self.reach, 0.02, base.z)
+        return self:reachTip()
     end
     return {
         name = 'lampReach',
@@ -139,7 +140,7 @@ function TransformGizmo:newReachHandle()
             self.reachStart, self.reachFrom = self.reach, ray
         end,
         drag = function(context, ray)
-            local travel = context:axisTravel(self.items.lamp.position, m.right(), self.reachFrom, ray)
+            local travel = context:axisTravel(self.items.lamp.position, TransformGizmo.reachDirection, self.reachFrom, ray)
             if not travel then
                 return false
             end
@@ -155,6 +156,13 @@ function TransformGizmo:newReachHandle()
             return {{shape = 'sphere', transform = m.compose(point, nil, m.vec3(radius, radius, radius)), color = m.color(tint.r, tint.g, tint.b, alpha)}}
         end,
     }
+end
+
+-- The point of the reach ring where the dot of the reach handle sits, just above the plinth.
+function TransformGizmo:reachTip()
+    local base = self.items.lamp.position
+    local tip = base + TransformGizmo.reachDirection * self.reach
+    return m.vec3(tip.x, 0.02, tip.z)
 end
 
 -- Puts the gizmo on the object, with the reach handle while the lamp is picked.
@@ -256,8 +264,8 @@ end
 function TransformGizmo:checkHandles(view)
     local eye = self:eye()
     local options = {destination = view}
-    local centerX, centerY = eye:project(self.gizmo.position)
-    local tipX, tipY = eye:project(self.items.lamp.position + m.vec3(self.reach, 0.02, 0))
+    local centerX, centerY = eye:project(self.gizmo.position, view)
+    local tipX, tipY = eye:project(self:reachTip(), view)
     local center = self.gizmo:hit(eye, centerX, centerY, options)
     local tip = self.gizmo:hit(eye, tipX, tipY, options)
     self.results = self.results or Results(self.entry.code)
