@@ -15257,7 +15257,7 @@ Faz parte do [KB-365](#kb-365) e o fecha. O projeto consumidor do `haylen engine
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** Em 2026-12-14 entrou na `main` a parte que deixa um plugin entregar uma tela nativa como saída da engine, que mostra o app e recebe a sua entrada, depois da matriz completa do CI verde. O motor sem janela, o começo pelo carro e a parte do Android ainda faltam.
+- **Progress:** No Mac alugado, no ramo carplay-dashboard (dc1a20e31), o app aberto só pelo ícone do CarPlay liga o motor pelo Metal e desenha o mapa no display do carro com o telefone na tela inicial, e um toque no mapa traz a barra e os botões; falta provar a prévia das rotas nesse começo por um teste de UI automático, já que os cliques do VNC não chegaram.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-518](#kb-518), [KB-521](#kb-521), [KB-528](#kb-528), [KB-530](#kb-530)
 
@@ -15444,7 +15444,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** O plugin car-app está publicado no haylen-plugins (be999f4): o dono aprovou a exceção estreita do AGENTS.md para um aviso de lint que contradiz uma exigência documentada da plataforma, o aviso ExportedService fica ignorado só no CarAppService com o motivo e a página do Google, e no emulador do Android Automotive 16 o lint dá zero resultados, o teste de UI do mapa passa e o CarAppActionsTest passa 4 de 4; falta o ramo vulkan-object-names entrar no main, que leva a correção do driver gfxstream do emulador.
+- **Progress:** No Mac alugado o Info.plist tem os três papéis de cena e as chaves do Dashboard e do cluster, e o Dashboard do CarPlay mostra o mapa do motor com a rota durante a viagem; faltam o mapa no Dashboard sem viagem, que hoje mostra só o ícone, e a espera do CarPlayTests na linha 94, que procura o sumiço de um rótulo que a barra lateral mantém; o simulador não oferece o cluster de instrumentos, então ele fica sem prova em simulador.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
