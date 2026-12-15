@@ -5,15 +5,22 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "haylen/2d/graphics/Shape.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemColors.hpp"
+#include "haylen/platform/TextInput.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "platform/headless/HeadlessTextInput.hpp"
+#include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -29,6 +36,19 @@ class ThemeTokenTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] static std::optional<math::Insets> getPadding(const Gui& gui, std::string_view id) {
         return getComponent(gui, id).getStyle().getNode().padding;
+    }
+
+    // The boxes that the selection of the field being edited drew in the last frame, in the color of the selection of the theme.
+    [[nodiscard]] std::vector<math::Rect> getSelectionBoxes() {
+        const std::uint32_t selection = getUi().getTheme().getColor(Theme::Color::Selection).toRgba8();
+        std::vector<math::Rect> boxes;
+        for (const graphics2d::Shape& shape : inspect(getUi()).shapes) {
+            if (shape.color.toRgba8() == selection) {
+                boxes.push_back(shape.bounds);
+            }
+        }
+
+        return boxes;
     }
 
     void addTheme(const std::string& json) {
@@ -119,6 +139,43 @@ TEST_F(ThemeTokenTest, KeepsTheFocusAndTheScrollWhenTheThemeReloads) {
     EXPECT_EQ(getUi().getTheme().getColor(Theme::Color::Accent).toRgba8(), kGreen.toRgba8());
     EXPECT_TRUE(isFocused(*gui, "first"));
     EXPECT_EQ(getBounds(*gui, "content").y, scrolled);
+}
+
+// A theme read again from its file keeps the field being edited with the range of its text that the person selected, which it still shows and hands the platform.
+TEST_F(ThemeTokenTest, KeepsTheSelectionOfAFieldWhenTheThemeReloads) {
+    platform::HeadlessTextInput& input = getFixture().host().getPlatformTextInput();
+    input.setNative(true);
+    addTheme(R"({"name": "edited", "colors": {"accent": "#FFC80000", "selection": "#803366CC"}})");
+    getUi().setTheme("edited");
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "textField", "id": "name", "value": "Hello world", "width": 300}]})");
+    frames(2);
+    gui->command(getUi().getContext(), "name", "focus", core::Json::object());
+    frames(2);
+    ASSERT_TRUE(input.isEditing());
+    ASSERT_FALSE(input.getPublished().empty());
+    const platform::TextInput::Field field = input.getPublished().back();
+    platform::Event edit;
+    edit.type = platform::Event::Type::TextEdited;
+    edit.textEdit = {.field = field.id, .revision = field.revision, .text = "Hello world", .selectionStart = 6, .selectionEnd = 11};
+    getEngine().handleEvent(edit);
+    frames(2);
+    const std::vector<math::Rect> selected = getSelectionBoxes();
+    ASSERT_FALSE(selected.empty());
+
+    addTheme(R"({"name": "edited", "colors": {"accent": "#FF00C800", "selection": "#803366CC"}})");
+    frames(2);
+    EXPECT_EQ(getUi().getTheme().getColor(Theme::Color::Accent).toRgba8(), kGreen.toRgba8());
+    EXPECT_TRUE(isFocused(*gui, "name"));
+    EXPECT_TRUE(input.isEditing());
+    EXPECT_EQ(getSelectionBoxes(), selected);
+
+    // The field still answers the edits of the native field from the range it kept, so typing replaces the selected word.
+    edit.textEdit = {.field = field.id, .revision = field.revision, .text = "Hello there", .selectionStart = 11, .selectionEnd = 11};
+    getEngine().handleEvent(edit);
+    frames(2);
+    const std::optional<core::Json> properties = gui->getProperties("name");
+    ASSERT_TRUE(properties.has_value());
+    EXPECT_EQ(properties->at("value"), "Hello there");
 }
 
 // A node with a bound on the text scale keeps its text at that bound however large the text of the system grows, while the text of other nodes follows it.
