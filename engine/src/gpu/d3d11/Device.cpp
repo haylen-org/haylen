@@ -1111,7 +1111,7 @@ void Device::applyStorageBuffers(const PipelineRecord& pipeline, const Bindings&
         }
 
         const BufferRecord& record = buffers.get(buffer.id);
-        BufferRules::checkStorage(record.description, storage.size);
+        BufferRules::checkStorage(record.description, storage);
         bindShaderResource(storage, record.storageView.Get());
     }
 }

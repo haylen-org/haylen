@@ -571,7 +571,7 @@ TEST_F(NullDeviceTest, FeedsEachUniformBlockFromABufferOrFromItsUniforms) {
     EXPECT_EQ(test::ContractRule::of([&] { (void)device.makeProgram({.blocks = large, .label = "large"}); }), gpu::ContractError::Rule::Program);
 }
 
-// A storage buffer of a program reads a whole buffer of storage that holds the bytes before its array without a size, every stage reads at most the storage buffers of the device, and a program takes storage buffers at slots of the contract, each slot once, with whole words in the elements of their arrays.
+// A storage buffer of a program reads a whole buffer of storage that holds the bytes before its array without a size and one record of that array, every stage reads at most the storage buffers of the device, and a program takes storage buffers at slots of the contract, each slot once, with whole words in the elements of their arrays.
 TEST_F(NullDeviceTest, BindsWholeStorageBuffersWithinTheLimitsOfEachStage) {
     NullDevice device;
     const std::array<Device::StorageBinding, 2> storage{{{.slot = 0, .stage = Device::Stage::Vertex, .size = 16, .stride = 16}, {.slot = 3, .stage = Device::Stage::Fragment, .stride = 4, .binding = 3}}};
@@ -580,6 +580,7 @@ TEST_F(NullDeviceTest, BindsWholeStorageBuffersWithinTheLimitsOfEachStage) {
     const Device::Pipeline pipeline = device.makePipeline({.program = program, .colors = targets, .swapchain = true, .label = "stored"});
     const Device::Buffer records = device.makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "records"});
     const Device::Buffer small = device.makeBuffer({.size = 8, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "small"});
+    const Device::Buffer header = device.makeBuffer({.size = 16, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "header"});
     const Device::Buffer vertices = device.makeBuffer({.data = pixels, .usage = {.vertex = true}, .label = "vertices"});
 
     device.beginPass({});
@@ -594,6 +595,7 @@ TEST_F(NullDeviceTest, BindsWholeStorageBuffersWithinTheLimitsOfEachStage) {
     // clang-format on
     EXPECT_EQ(binds({}, records), gpu::ContractError::Rule::Bindings);
     EXPECT_EQ(binds(small, records), gpu::ContractError::Rule::Bindings);
+    EXPECT_EQ(binds(header, records), gpu::ContractError::Rule::Bindings);
     EXPECT_EQ(binds(vertices, records), gpu::ContractError::Rule::Bindings);
     EXPECT_EQ(binds(records, small), std::nullopt);
     EXPECT_NO_THROW(device.draw(0, 3, 1));

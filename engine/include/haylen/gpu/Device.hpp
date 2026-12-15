@@ -791,7 +791,7 @@ class Device {
         friend bool operator==(const BufferRange&, const BufferRange&) = default;
     };
 
-    // The buffers, images and samplers that the draws after `applyBindings` read. Each uniform block of the program reads the uniform buffer at its slot when the bindings name one there, and otherwise the bytes that `applyUniforms` gives its slot. Each storage buffer of the program reads the whole storage buffer at its slot, which holds at least the bytes of its members before its array without a size.
+    // The buffers, images and samplers that the draws after `applyBindings` read. Each uniform block of the program reads the uniform buffer at its slot when the bindings name one there, and otherwise the bytes that `applyUniforms` gives its slot. Each storage buffer of the program reads the whole storage buffer at its slot, which holds at least the bytes of its members before its array without a size and one record of that array.
     struct Bindings {
         std::array<Buffer, kMaxVertexBuffers> vertexBuffers{};
         std::array<int, kMaxVertexBuffers> vertexOffsets{};

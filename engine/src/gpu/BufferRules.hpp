@@ -36,8 +36,11 @@ class BufferRules final {
     static void checkIndex(const Description& buffer);
     static void checkUniform(const Description& buffer, std::size_t offset, std::size_t blockSize);
 
-    // Throws `ContractError` of the rule `Bindings` for a storage buffer without that usage or smaller than the members of the storage buffer of the program before its array without a size.
-    static void checkStorage(const Description& buffer, std::uint32_t size);
+    // The fewest bytes of a buffer that a storage buffer of a program reads: its members before its array without a size and one record of that array, since WebGPU binds no smaller buffer to an array.
+    [[nodiscard]] static std::uint32_t getStorageMinimum(const Device::StorageBinding& storage) noexcept;
+
+    // Throws `ContractError` of the rule `Bindings` for a storage buffer without that usage or smaller than the minimum of the storage buffer of the program.
+    static void checkStorage(const Description& buffer, const Device::StorageBinding& storage);
 
   private:
     [[nodiscard]] static bool holds(const Description& buffer, std::size_t offset, std::size_t size) noexcept;

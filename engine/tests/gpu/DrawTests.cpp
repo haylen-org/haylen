@@ -418,7 +418,7 @@ TEST_P(GpuDrawTest, ReadsStorageBuffersInBothStages) {
     device().destroy(pipeline);
 }
 
-// A program draws only once every storage buffer it reads is bound, with the usage of storage and at least the bytes before its array without a size, and a buffer of storage is never a stream.
+// A program draws only once every storage buffer it reads is bound, with the usage of storage and at least the bytes before its array without a size and one record of it, and a buffer of storage is never a stream.
 TEST_P(GpuDrawTest, RefusesStorageBuffersOutsideTheContract) {
     if (!capabilities().hasStorageBuffers()) {
         EXPECT_EQ(test::ContractRule::of([&] { (void)device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-storage"}); }), ContractError::Rule::Buffer);
@@ -432,6 +432,7 @@ TEST_P(GpuDrawTest, RefusesStorageBuffersOutsideTheContract) {
     const Device::Pipeline pipeline = device().makePipeline({.program = program("stored"), .buffers = buffers, .attributes = attributes, .colors = colors, .label = "haylen-test-stored"});
     const Device::Buffer vertices = makeVertices(kSquare);
     const Device::Buffer small = device().makeBuffer({.size = 8, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-small"});
+    const Device::Buffer header = device().makeBuffer({.size = 16, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-header"});
     const Device::Buffer colored = device().makeBuffer({.size = 64, .usage = {.storage = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-colors"});
 
     beginPass();
@@ -443,12 +444,16 @@ TEST_P(GpuDrawTest, RefusesStorageBuffersOutsideTheContract) {
     Device::Bindings tooSmall = missing;
     tooSmall.storageBuffers[0] = small;
     EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(tooSmall); }), ContractError::Rule::Bindings);
+    Device::Bindings noRecord = missing;
+    noRecord.storageBuffers[0] = header;
+    EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(noRecord); }), ContractError::Rule::Bindings);
     Device::Bindings notStorage = missing;
     notStorage.storageBuffers[0] = vertices;
     EXPECT_EQ(test::ContractRule::of([&] { device().applyBindings(notStorage); }), ContractError::Rule::Bindings);
     (void)finish();
 
     device().destroy(small);
+    device().destroy(header);
     device().destroy(colored);
     device().destroy(vertices);
     device().destroy(pipeline);

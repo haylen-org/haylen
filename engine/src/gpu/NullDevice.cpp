@@ -670,7 +670,7 @@ void NullDevice::applyBindings(const Bindings& bindings) {
         }
 
         BufferState& buffer = getBuffer(storageBuffer);
-        BufferRules::checkStorage(buffer.description, storage.size);
+        BufferRules::checkStorage(buffer.description, storage);
         buffer.boundFrame = frame;
     }
 

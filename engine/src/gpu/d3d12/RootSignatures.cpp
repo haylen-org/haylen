@@ -39,7 +39,7 @@ RootSignatures::Layout RootSignatures::make(const Device::ProgramDesc& desc) {
         parameter.Descriptor = {.ShaderRegister = static_cast<UINT>(storage.binding), .RegisterSpace = 0, .Flags = D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE};
         parameter.ShaderVisibility = toVisibility(storage.stage == Device::Stage::Vertex ? 0 : 1);
         layout.storageParameters[static_cast<std::size_t>(storage.slot)] = static_cast<int>(parameters.size());
-        layout.storageSizes[static_cast<std::size_t>(storage.slot)] = storage.size;
+        layout.storageBuffers[static_cast<std::size_t>(storage.slot)] = storage;
         parameters.push_back(parameter);
     }
 

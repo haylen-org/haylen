@@ -1453,7 +1453,7 @@ void Device::applyBindings(const Bindings& bindings) {
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        BufferRules::checkStorage(buffer->description, storage.size);
+        BufferRules::checkStorage(buffer->description, storage);
         native->encoder.setBuffer(storage.stage, buffer->buffer, native->getRegionOffset(*buffer), storage.binding);
     }
 

@@ -2226,7 +2226,7 @@ void Device::checkBindings(const Bindings& bindings) {
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        BufferRules::checkStorage(buffer->description, storage.size);
+        BufferRules::checkStorage(buffer->description, storage);
     }
 }
 

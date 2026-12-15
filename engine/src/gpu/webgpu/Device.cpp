@@ -408,7 +408,7 @@ WGPUBindGroupLayout Device::getImageLayout(std::span<const StorageBinding> stora
         entry.binding = static_cast<std::uint32_t>(storage.binding);
         entry.visibility = Conversion::toStage(storage.stage);
         entry.buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
-        entry.buffer.minBindingSize = storage.size;
+        entry.buffer.minBindingSize = BufferRules::getStorageMinimum(storage);
         entries.push_back(entry);
     }
 
@@ -1032,7 +1032,7 @@ void Device::applyBindings(const Bindings& value) {
             throw ContractError(ContractError::Rule::Bindings);
         }
 
-        BufferRules::checkStorage(record->description, storage.size);
+        BufferRules::checkStorage(record->description, storage);
     }
 
     const std::uint32_t fed = bindUniformBuffers(program, value);

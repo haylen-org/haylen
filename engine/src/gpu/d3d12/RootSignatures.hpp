@@ -28,7 +28,7 @@ class RootSignatures final {
         std::array<int, Device::kMaxBlocks> blockParameters{};
         std::array<std::uint32_t, Device::kMaxBlocks> blockSizes{};
         std::array<int, Device::kMaxStorageBuffers> storageParameters{};
-        std::array<std::uint32_t, Device::kMaxStorageBuffers> storageSizes{};
+        std::array<Device::StorageBinding, Device::kMaxStorageBuffers> storageBuffers{};
         std::array<Table, 2> textures;
         std::array<Table, 2> samplers;
     };
