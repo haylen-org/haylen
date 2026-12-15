@@ -17,6 +17,10 @@ local runner = {}
 
 runner.seconds = 2
 
+-- The longest a test runs while the automatic run still takes it through its steps, and how often the run asks once its seconds passed.
+runner.longestSeconds = 20
+runner.settleSeconds = 0.25
+
 -- The words of the caption of the run that name the tests of the filter of the menu.
 runner.dimensionWords = {all = '', ['2d'] = '2D ', ['3d'] = '3D '}
 
@@ -160,16 +164,29 @@ function runner.next()
     runner.watched = nil
     runner.watch = timer.every(0, function() runner.watchStage(test) end, {processMode = 'always', unscaled = true})
     -- The run counts real frames whatever a test does to the time scale or the game pause.
-    runner.timer = timer.after(runner.seconds, function()
-        runner.timer = nil
-        runner.flush(test)
-        local failure = runner.failures[#runner.failures]
-        if not failure or failure.test ~= test then
-            log.info(string.format('[%s] Passed.', test.code))
-        end
-        scene.popTo(1)
-        runner.next()
-    end, {processMode = 'always', unscaled = true})
+    runner.timer = timer.after(runner.seconds, function() runner.settle(test, runner.seconds) end, {processMode = 'always', unscaled = true})
+end
+
+-- Ends the test once the automatic run took it through its steps, or fails it once it ran for the longest time that the run gives it.
+function runner.settle(test, elapsed)
+    runner.timer = nil
+    local touring = runner.current and runner.current:isTouring()
+    if touring and elapsed < runner.longestSeconds then
+        runner.timer = timer.after(runner.settleSeconds, function() runner.settle(test, elapsed + runner.settleSeconds) end, {processMode = 'always', unscaled = true})
+        return
+    end
+    if touring then
+        local message = string.format('The automatic run did not take the test through its steps within %d seconds.', runner.longestSeconds)
+        runner.failures[#runner.failures + 1] = {test = test, message = message}
+        log.error(string.format('[%s] Failed: %s', test.code, message))
+    end
+    runner.flush(test)
+    local failure = runner.failures[#runner.failures]
+    if not failure or failure.test ~= test then
+        log.info(string.format('[%s] Passed.', test.code))
+    end
+    scene.popTo(1)
+    runner.next()
 end
 
 -- The play area of a test keeps its size from the first frame that lays it out while the window and its safe area keep theirs, so nothing that the test shows moves under the person, and a test whose play area changes alone fails once.

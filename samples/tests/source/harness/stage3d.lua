@@ -54,7 +54,7 @@ Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
 -- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews`.
-Stage3D.owned = {'checkOwned', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'screenBox', 'placeLabels', 'labelSide', 'legend', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
+Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'screenBox', 'placeLabels', 'labelSide', 'legend', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
@@ -333,6 +333,18 @@ function Stage3D:renderWorld(pane)
 end
 
 -- Called with the ray of the world and the pane where the person acts: a tap of the play area, or the action button at the aim cursor. Tests that act override it.
+-- Back first lets go of what the person drags, presses or holds on the stage, such as a grabbed body, and leaves the test only when nothing is held.
+function Stage3D:cancel()
+    if self.input:release() then
+        return
+    end
+    Stage3D.super.cancel(self)
+end
+
+function Stage3D:isTouring()
+    return self.input:isTouring()
+end
+
 function Stage3D:act(ray, pane)
 end
 

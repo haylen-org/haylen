@@ -51,6 +51,7 @@ function StageInput:init(test)
     self.moves = true
     self.acts = false
     self.tour = nil
+    self.pressAt = nil
     local orbit = test.orbit
     orbit.claim = function(x, y) return self:claim(x, y) end
     orbit.drag = function(x, y) self:drag(x, y) end
@@ -230,6 +231,7 @@ end
 
 -- A press of the mouse or a finger first takes the handle under it, then goes to the press of the test, and else turns the camera.
 function StageInput:claim(x, y)
+    self.pressAt = m.vec2(x, y)
     local handle = self:handleAt(x, y)
     if handle then
         self.dragged = handle
@@ -245,6 +247,7 @@ function StageInput:claim(x, y)
 end
 
 function StageInput:drag(x, y)
+    self.pressAt = m.vec2(x, y)
     local ray = self.test:rayAt(x, y)
     if self.dragged then
         local point = self:dragPoint(self.dragged, ray)
@@ -260,7 +263,21 @@ function StageInput:drop(x, y)
     if self.pressing then
         self.test:press(self.test:rayAt(x, y), self.pressing, 'ended', x, y)
     end
-    self.dragged, self.pressing = nil, nil
+    self.dragged, self.pressing, self.pressAt = nil, nil, nil
+end
+
+-- Lets go of the handle that a press drags, the press that the test took and the hold of the action button, as their ends do, and tells whether any of them was held.
+function StageInput:release()
+    local released = self.dragged ~= nil or self.pressing ~= nil or self.held ~= nil
+    if self.dragged or self.pressing then
+        local at = self.pressAt or self:aimPoint()
+        self:drop(at.x, at.y)
+    end
+    if self.held then
+        self.test:hold(self:aimRay(), self.held, 'ended')
+    end
+    self.held, self.actTime = nil, nil
+    return released
 end
 
 -- Follows the taps, the stick, the keys and the action button, after the orbit view followed the play area.
@@ -329,7 +346,15 @@ function StageInput:followAction(dt)
     end
 end
 
--- Takes each handle in turn through a drag of a press over the screen and a move of the stick, one frame at a time, once the play area has a size.
+-- Whether the automatic run still has handles to take through their drags.
+function StageInput:isTouring()
+    if #self.handles == 0 then
+        return false
+    end
+    return self.tour == nil or self.handles[self.tour.index] ~= nil
+end
+
+-- Takes each handle in turn through a drag of a press over the screen and a move of the stick, one frame at a time, once the play area has a size. The drag of the last handle ends with Back instead of a lift, which lets go of the handle and keeps the test.
 function StageInput:followTour(dt)
     if #self.handles == 0 or not self.test.stage then
         return
@@ -347,33 +372,56 @@ function StageInput:followTour(dt)
         local x, y = self:project(handle)
         tour.from = m.vec2(x, y)
         tour.start = handle.get()
-        self:claim(x, y)
+        tour.claimed = self:claim(x, y) and self.dragged == handle
     elseif tour.frame <= dragFrames then
         local at = tour.from + StageInput.tourTravel * ((tour.frame - 1) / (dragFrames - 1))
         self:drag(at.x, at.y)
     elseif tour.frame == dragFrames + 1 then
-        local at = tour.from + StageInput.tourTravel
-        self:drop(at.x, at.y)
+        tour.dragged = handle.get()
+        if tour.index == #self.handles then
+            self.test:cancel()
+            self:checkBack(handle)
+        else
+            local at = tour.from + StageInput.tourTravel
+            self:drop(at.x, at.y)
+        end
     elseif tour.frame <= dragFrames + steerFrames + 1 then
         self:steer(handle, -1, 0.5, dt)
     else
-        self:checkTour(handle, tour.start)
+        self:checkTour(handle, tour)
         tour.index, tour.frame = tour.index + 1, 0
     end
 end
 
--- Settles whether the drag and the stick of the automatic run handed the handle finite points inside its box and moved it, so a drag that raises, stalls or carries a handle out of its box fails the run. The test may still place what the handle moves on a surface of its own near that point, such as a walker on its navigation mesh.
-function StageInput:checkTour(handle, start)
+-- Settles whether the press of the automatic run took the handle, its drag moved it and the drag and the stick handed it finite points inside its box, so a press that misses the handle, a drag that raises, stalls or carries a handle out of its box fails the run. The test may still place what the handle moves on a surface of its own near that point, such as a walker on its navigation mesh.
+function StageInput:checkTour(handle, tour)
     local test = self.test
+    local start = tour.start
     local at = handle.get()
     local target = handle.target or at
     local finite = StageInput.isFinite(at) and StageInput.isFinite(target)
     local box, slack = handle.box, 1.0e-3
     local inside = not box or (target.x >= box.min.x - slack and target.y >= box.min.y - slack and target.z >= box.min.z - slack and target.x <= box.max.x + slack and target.y <= box.max.y + slack and target.z <= box.max.z + slack)
+    local dragged = tour.claimed and StageInput.isFinite(tour.dragged) and (tour.dragged - start):length() > 1.0e-4
     local moved = finite and (at - start):length() > 1.0e-4
-    local detail = string.format('It went from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f)%s.', start.x, start.y, start.z, at.x, at.y, at.z, inside and '' or ', carried out of its box')
+    local detail
+    if not tour.claimed then
+        detail = 'The press at the handle did not take it.'
+    elseif not dragged then
+        detail = 'The drag of the press did not move it.'
+    else
+        detail = string.format('It went from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f)%s.', start.x, start.y, start.z, at.x, at.y, at.z, inside and '' or ', carried out of its box')
+    end
     test.results = test.results or Results(test.entry.code)
-    test.results:set('stageTour-' .. handle.id, finite and inside and moved and 'pass' or 'fail', string.format('A drag and the stick move the handle %s', handle.text), detail)
+    test.results:set('stageTour-' .. handle.id, dragged and finite and inside and moved and 'pass' or 'fail', string.format('A drag and the stick move the handle %s', handle.text), detail)
+end
+
+-- Settles whether Back in the middle of the drag of a handle let go of the handle and kept the test, which a second Back leaves.
+function StageInput:checkBack(handle)
+    local test = self.test
+    local released = self.dragged == nil and self.pressing == nil
+    test.results = test.results or Results(test.entry.code)
+    test.results:set('stageBack-' .. handle.id, released and 'pass' or 'fail', string.format('Back lets go of the handle %s before it leaves the test', handle.text), released and 'The handle was let go, and the test stayed.' or 'The handle was still held after Back.')
 end
 
 -- Whether every coordinate of a point is a finite number.

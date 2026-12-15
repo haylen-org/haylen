@@ -184,6 +184,11 @@ function Test:cancel()
     navigation.back()
 end
 
+-- Whether the automatic run still takes the test through its steps, which keeps the test running past its seconds, such as a 3D stage whose handles wait for their drags.
+function Test:isTouring()
+    return false
+end
+
 -- Loads the action map of the test, which the project keeps with the action that moves the focus between the test and its controls, until the test exits.
 function Test:loadActions(actions)
     navigation.useActions(actions)
