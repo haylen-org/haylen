@@ -80,7 +80,12 @@ std::unique_ptr<gpu::Device> Runtime::createDevice() {
     return gpu::DeviceFactory::create(window.getApi(), window.getSurface(), getDeviceOptions());
 }
 
+// The device that replaces a lost one waits until the browser restored the WebGL2 context of the canvas.
 bool Runtime::prepareDevice() {
+    if (recovering && window.isGlContextLost()) {
+        return false;
+    }
+
     return openedDevice != nullptr || gpu::DeviceFactory::prepare(window.getApi(), getDeviceOptions());
 }
 
@@ -282,13 +287,17 @@ void Runtime::FallbackWindow::close() noexcept {
 // A device that stopped working, such as a WebGL2 context that the browser lost, gives way to a new one, which the app starts again on. A device gets one replacement, and a replacement that stops working too ends the app with the reason.
 void Runtime::recover() {
     const gpu::Device* device = Player::getGpuDevice();
-    if (device == nullptr || !device->isLost()) {
+    if (device == nullptr || (!device->isLost() && !window.wasGlContextLost())) {
         return;
     }
 
     if (const std::optional<std::string> failure = deviceRecovery.recordLoss(window.getApi())) {
         Player::fail(*failure);
         return;
+    }
+
+    if (window.isGlContextLost()) {
+        core::Log::info("The browser lost the WebGL2 context of the canvas, so the app starts again once the browser restores it.");
     }
 
     recovering = true;

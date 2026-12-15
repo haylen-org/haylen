@@ -95,11 +95,33 @@ gpu::Surface Window::getSurface() const {
     return surface;
 }
 
+bool Window::isGlContextLost() const {
+#if defined(__EMSCRIPTEN__)
+    return gl != nullptr && gl->isLost();
+#else
+    return false;
+#endif
+}
+
+bool Window::wasGlContextLost() const {
+#if defined(__EMSCRIPTEN__)
+    return gl != nullptr && gl->wasLost();
+#else
+    return false;
+#endif
+}
+
 void Window::renewGlContext() {
-    if (gl != nullptr) {
-        gl.reset();
-        gl = std::make_unique<GlContext>(window);
+    if (gl == nullptr) {
+        return;
     }
+
+#if defined(__EMSCRIPTEN__)
+    gl->restore();
+#else
+    gl.reset();
+    gl = std::make_unique<GlContext>(window);
+#endif
 }
 
 // The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it. SDL measures the scales from the size of the window, so a window without pixels, such as a canvas that its page hides, keeps the scales it last had until it has pixels again.

@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "platform/web/WebGlContextLoss.hpp"
+
 namespace haylen::platform::worker {
 
 // Emscripten finds the canvas of the module, the `OffscreenCanvas` of the worker, under `#canvas`. The framebuffer holds the depth and stencil that the swapchain passes draw with, an alpha channel only for a transparent window, and the samples of the window.
@@ -19,6 +21,8 @@ GlContext::GlContext(const core::AppConfig::Window& options) {
         throw std::runtime_error("The canvas of the worker gave no WebGL2 context.");
     }
 
+    WebGlContextLoss::watch(context);
+    readiedLosses = WebGlContextLoss::getLossCount(context);
     makeCurrent();
 }
 
@@ -38,6 +42,19 @@ void GlContext::setSwapInterval(int) {}
 
 void* GlContext::getProcAddress(const char* name) {
     return emscripten_webgl_get_proc_address(name);
+}
+
+bool GlContext::isLost() const {
+    return WebGlContextLoss::isLost(context);
+}
+
+bool GlContext::wasLost() const {
+    return WebGlContextLoss::getLossCount(context) != readiedLosses;
+}
+
+void GlContext::restore() {
+    WebGlContextLoss::restore(context);
+    readiedLosses = WebGlContextLoss::getLossCount(context);
 }
 
 } // namespace haylen::platform::worker

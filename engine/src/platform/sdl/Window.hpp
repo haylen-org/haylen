@@ -41,7 +41,11 @@ class Window final : public platform::NativeWindow {
         return gl.get();
     }
 
-    // Replaces the context of OpenGL, OpenGL ES or WebGL2 that the GPU lost with a new one for the device that replaces the lost one. Windows of the other graphics APIs keep what they have.
+    // Whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost, and whether the browser lost that context since it last readied a device, also when it already restored it, such as a page whose frames stopped in the background meanwhile.
+    [[nodiscard]] bool isGlContextLost() const;
+    [[nodiscard]] bool wasGlContextLost() const;
+
+    // Readies the context of OpenGL, OpenGL ES or WebGL2 that the GPU lost for the device that replaces the lost one: a new context on a desktop, and on a page the one context of the canvas, which the browser restored. Windows of the other graphics APIs keep what they have.
     void renewGlContext();
 
     // Reads the size of the window and the scale again once SDL reported that they changed, and sizes the drawable after them and the pixel density cap, for the services that read them on other threads.

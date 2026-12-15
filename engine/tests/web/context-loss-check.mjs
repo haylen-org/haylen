@@ -1,0 +1,142 @@
+// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta and shows a green circle that it draws into a render target, and the check expects the app to wait while the context is lost, to start again once the browser restored the context and to draw both colors on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must start again once the page shows.
+// Run it with Node: `node context-loss-check.mjs <debugging port> <page address> <page|worker|background>`.
+import { DevtoolsSession } from "./support/devtools-session.mjs";
+import { Screenshot } from "./support/screenshot.mjs";
+
+class ContextLossCheck {
+    static kWidth = 960;
+    static kHeight = 540;
+    static kMagenta = [255, 0, 255];
+    static kGreen = [0, 255, 0];
+    static kReady = "The context loss check is ready.";
+    static kWaiting = "so the app starts again once the browser restores it.";
+    // The device that finds its context lost says so as an error, which this check expects.
+    static kLost = "was lost, so the device stops drawing.";
+    // The extension stays with the canvas for the restore, since a lost context answers no extension.
+    static kLose = `(async () => {
+        const canvas = Module.canvas;
+        const context = canvas.getContext("webgl2");
+        self.haylenLoseContext = context.getExtension("WEBGL_lose_context");
+        const lost = new Promise((resolve) => canvas.addEventListener("webglcontextlost", resolve, { once: true }));
+        self.haylenLoseContext.loseContext();
+        await lost;
+        return context.isContextLost();
+    })()`;
+    // A browser restores the context only when the page prevented the default of the loss, and refuses "restoreContext" otherwise.
+    static kRestore = `(async () => {
+        const canvas = Module.canvas;
+        const restored = new Promise((resolve) => canvas.addEventListener("webglcontextrestored", () => resolve(true), { once: true }));
+        self.haylenLoseContext.restoreContext();
+        return Promise.race([restored, new Promise((resolve) => setTimeout(() => resolve(false), 5000))]);
+    })()`;
+    static kHoldsCanvas = 'typeof Module === "object" && typeof OffscreenCanvas === "function" && Module.canvas instanceof OffscreenCanvas';
+
+    constructor(session, mode) {
+        this.session = session;
+        this.mode = mode;
+        this.target = session.sessionId;
+    }
+
+    // The app draws its magenta around the green circle once the frames drew them, which the check waits for over a few seconds.
+    async draws() {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+            const pixel = await Screenshot.capture(this.session);
+            const corner = pixel(ContextLossCheck.kWidth - 4, 4);
+            const middle = pixel(ContextLossCheck.kWidth / 2, ContextLossCheck.kHeight / 2);
+            if (Screenshot.near(corner, ContextLossCheck.kMagenta) && Screenshot.near(middle, ContextLossCheck.kGreen)) {
+                return true;
+            }
+
+            await DevtoolsSession.pause(250);
+        }
+
+        return false;
+    }
+
+    // In the Worker mode the context belongs to the worker of the runtime, which holds the canvas, while the worker of the content store holds none.
+    async findCanvas() {
+        if (this.mode !== "worker") {
+            return true;
+        }
+
+        for (const worker of this.session.workers) {
+            if (await this.session.evaluate(ContextLossCheck.kHoldsCanvas, { sessionId: worker })) {
+                this.target = worker;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    run(expression) {
+        return this.session.evaluate(expression, { awaitPromise: true, sessionId: this.target });
+    }
+
+    async followShown() {
+        const session = this.session;
+        const since = session.log.length;
+        const lost = await this.run(ContextLossCheck.kLose);
+        if (!session.step("lost the context", lost === true && (await session.waitForLine(ContextLossCheck.kWaiting, { since })))) {
+            return;
+        }
+
+        // The app starts again only once the browser restored the context, so nothing starts while it stays lost.
+        await DevtoolsSession.pause(1000);
+        if (!session.step("waited for the browser", !session.log.slice(since).some((line) => line.includes(ContextLossCheck.kReady)))) {
+            return;
+        }
+
+        const restoring = session.log.length;
+        if (session.step("restored", (await this.run(ContextLossCheck.kRestore)) === true)) {
+            session.step("drew again", (await session.waitForLine(ContextLossCheck.kReady, { since: restoring })) && (await this.draws()));
+        }
+    }
+
+    // A hidden page runs no frame of the app, so the engine hears of the loss from the page once it shows again, after the browser already restored the context.
+    async followBackground() {
+        const session = this.session;
+        const other = await session.send("Target.createTarget", { url: "about:blank" }, null);
+        await session.send("Target.activateTarget", { targetId: other.targetId }, null);
+        if (!session.step("hidden", (await session.evaluate("document.visibilityState")) === "hidden")) {
+            return;
+        }
+
+        const since = session.log.length;
+        const lost = await this.run(ContextLossCheck.kLose);
+        const restored = await this.run(ContextLossCheck.kRestore);
+        if (!session.step("lost and restored in the background", lost === true && restored === true)) {
+            return;
+        }
+
+        await session.send("Target.activateTarget", { targetId: session.pageTarget }, null);
+        await session.send("Page.bringToFront");
+        session.step("drew again", (await session.waitForLine(ContextLossCheck.kReady, { since })) && (await this.draws()));
+    }
+
+    async follow() {
+        const session = this.session;
+        const ready = (await session.waitForLine(ContextLossCheck.kReady, { seconds: 60, since: 0 })) && (await session.waitForLine('The app draws through "webGl2".', { since: 0 }));
+        if (!session.step("ready", ready && (await this.findCanvas()) && (await this.draws()))) {
+            return;
+        }
+
+        if (this.mode === "background") {
+            await this.followBackground();
+        } else {
+            await this.followShown();
+        }
+    }
+
+    static async run([port, url, mode]) {
+        const session = await DevtoolsSession.attach(port);
+        session.failsOn = (entry) => (entry.type === "error" && !entry.text.includes(ContextLossCheck.kLost) ? entry.text : null);
+        await session.send("Emulation.setDeviceMetricsOverride", { width: ContextLossCheck.kWidth, height: ContextLossCheck.kHeight, deviceScaleFactor: 1, mobile: false });
+        await session.navigate(url);
+        const check = new ContextLossCheck(session, mode);
+        await check.follow();
+        DevtoolsSession.print(session.report());
+    }
+}
+
+await ContextLossCheck.run(process.argv.slice(2));

@@ -168,6 +168,17 @@ class WebChecks:
     MEMORY_WASM_LIMIT = MEMORY_FILE_SIZE // 2
     MEMORY_BUFFER_LIMIT = 64 * 1024**2
     MEMORY_SECONDS = 600
+    # The context loss check: the browser loses the WebGL2 context of the canvas of the app and restores it, with the module on the page, in the Worker mode and on a page that hides meanwhile, and the app waits for the restore, starts again on the restored context and draws.
+    CONTEXT_LOSS_STEPS: ClassVar[dict[str, list[str]]] = {
+        "page": ["ready", "lost the context", "waited for the browser", "restored", "drew again"],
+        "worker": ["ready", "lost the context", "waited for the browser", "restored", "drew again"],
+        "background": ["ready", "hidden", "lost and restored in the background", "drew again"],
+    }
+    CONTEXT_LOSS_BROWSERS: ClassVar[dict[str, str]] = {
+        "page": "runs the app on the page",
+        "worker": "runs the app in the Worker mode",
+        "background": "hides the page while it loses and restores the context",
+    }
     # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
     LOADING_APPS: ClassVar[dict[str, str]] = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
     SHELL_PAGE = "haylen.html"
@@ -199,6 +210,7 @@ class WebChecks:
             "textInput": self.text_input,
             "gamepads": self.gamepads,
             "loading": self.loading,
+            "contextLoss": self.context_loss,
         }
         reports = {}
         for place, (name, check) in enumerate(checks.items()):
@@ -317,6 +329,24 @@ class WebChecks:
         WebStartReport.check(report, api, page)
         WebStartReport.check_loading(report, None, page)
         WebStartReport.check_splash(report, page)
+
+    def context_loss(self, api: str | None) -> None:
+        """Only a WebGL2 context is lost and restored by the browser, while a lost WebGPU device gives way to a new device of its adapter, so the pages draw through WebGL2 and a run on WebGPU alone leaves the check to the runs of WebGL2. The browsers draw through SwiftShader like the GPU tests of the web."""
+        each = WebChecks.GRAPHICS_APIS[1]
+        if api not in (None, each):
+            self.context.terminal.step(f'Leaving the context loss check of the web to the runs on "{each}", since it loses and restores a WebGL2 context')
+            return
+        site = self.site(WebChecks.DATA / "web-context-loss")
+        with ServedSite(site) as served:
+            for mode, steps in WebChecks.CONTEXT_LOSS_STEPS.items():
+                browser = WebChecks.CONTEXT_LOSS_BROWSERS[mode]
+                query = WebChecks.query(each, *([WebChecks.WORKER_HOSTING] if mode == "worker" else []))
+                self.context.terminal.step(f"Running the context loss check of the web in a headless browser that {browser}")
+                report = self.drive("context-loss-check.mjs", HeadlessBrowser.software_gpu(), "the context loss check of the web", served.page(query), mode)
+                WebChecks.check_steps(report, steps, f"The page of the context loss check in a browser that {browser}")
+        self.context.terminal.success(
+            "The app waited while the browser held the WebGL2 context of its canvas lost and started again on the context that the browser restored, which drew its render target, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
+        )
 
     def screens(self, api: str | None) -> None:
         site = self.site(WebChecks.DATA / "web-screens")

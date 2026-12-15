@@ -1449,6 +1449,26 @@ class HaylenTextFieldsLink {
     }
 }
 
+// The WebGL2 context of the canvas of the app through a loss, on the page and on the `OffscreenCanvas` of the Worker mode alike. A browser restores a lost context only when the page prevents the default of the event `webglcontextlost`, after which it clears the loss of the context and fires `webglcontextrestored`, and the engine makes its GPU device again on the restored context. The runtime counts the losses of each canvas, so the engine also sees a loss that the browser restored before a frame of the app ran, as in a page whose frames stopped in the background.
+class HaylenContextLoss {
+    constructor() {
+        this.losses = new WeakMap();
+        // One listener for every canvas, so a canvas whose context the engine makes again holds it once.
+        this.keep = (event) => {
+            event.preventDefault();
+            this.losses.set(event.target, this.count(event.target) + 1);
+        };
+    }
+
+    watch(canvas) {
+        canvas.addEventListener("webglcontextlost", this.keep);
+    }
+
+    count(canvas) {
+        return this.losses.get(canvas) ?? 0;
+    }
+}
+
 // The engine side of the runtime, the one object that the engine calls, as `Module.haylenRuntime`. It reads the options that the page sets in `Module.haylen` before the runtime loads, prepares the launch of the app, and on the page answers the page side, which calls `attachPage` as it loads.
 class HaylenRuntime {
     static kProjectBudget = { files: 4096, bytes: 256 * 1024 * 1024 };
@@ -1473,6 +1493,7 @@ class HaylenRuntime {
         this.mixer = new HaylenMixer(this);
         this.videoDecoder = new HaylenVideoDecoder(this);
         this.streams = new HaylenStreams(this);
+        this.contextLoss = new HaylenContextLoss();
         this.releaseAddress = "";
         this.page = null;
 

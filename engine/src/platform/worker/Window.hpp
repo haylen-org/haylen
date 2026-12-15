@@ -29,7 +29,11 @@ class Window final : public platform::NativeWindow {
 
     [[nodiscard]] gpu::Surface getSurface() const;
 
-    // Replaces the WebGL2 context that the GPU lost with a new one for the device that replaces the lost one.
+    // Whether the browser holds the WebGL2 context of the canvas lost, which the device that replaces a lost one waits for the browser to restore, and whether the browser lost that context since it last readied a device, also when it already restored it, such as a page whose frames stopped in the background meanwhile.
+    [[nodiscard]] bool isGlContextLost() const;
+    [[nodiscard]] bool wasGlContextLost() const;
+
+    // Readies the WebGL2 context of the canvas, which the browser restored, for the device that replaces the lost one.
     void renewGlContext();
 
     // Reads the size of the canvas box that the page reported and sizes the drawable after it and the pixel density cap, with the drawing buffer of a WebGL2 canvas, which WebGPU sizes as it configures the canvas.

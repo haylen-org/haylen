@@ -79,10 +79,17 @@ gpu::Surface Window::getSurface() const {
     return surface;
 }
 
+bool Window::isGlContextLost() const {
+    return gl != nullptr && gl->isLost();
+}
+
+bool Window::wasGlContextLost() const {
+    return gl != nullptr && gl->wasLost();
+}
+
 void Window::renewGlContext() {
     if (gl != nullptr) {
-        gl.reset();
-        gl = std::make_unique<GlContext>(options);
+        gl->restore();
     }
 }
 

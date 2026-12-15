@@ -1,7 +1,7 @@
 // Opens the page of the error screen check in a headless browser over its debugging protocol, stops the app with an error, copies the report of the error screen and restarts the app from it, then prints what happened as JSON. The page address names the graphics API with `?graphicsApi=`, which the app must draw through, since a restart makes a new GPU device. With "granted" the browser lets the page write the clipboard, and the check expects the app drawn on, without a loss of its device, after the page draws into a canvas of its own, the report on the clipboard, and the app drawn again after the key R and after a click on the restart button. With "refused" the browser refuses every write, with "missing" it has no clipboard API and with "insecure" the page is no secure context, as a page served over plain http from another machine is, and the check expects a warning in the log of the page that says why, an untouched clipboard and the app drawn again after the key R. With "tapped" the browser lets the page write only while an input of the person is fresh, as Safari and Firefox do, and the check expects the report on the clipboard once a finger lifts from the copy button and not before. With "unknownApi" the address names a graphics API that the engine does not know, and the check expects its reason in the log of the page and in the failure that the page shows, and no exception.
 // Run it with Node: `node error-screen-check.mjs <debugging port> <page address> <granted|refused|missing|insecure|tapped|unknownApi>`.
-import { inflateSync } from "node:zlib";
 import { DevtoolsSession } from "./support/devtools-session.mjs";
+import { Screenshot } from "./support/screenshot.mjs";
 
 class ErrorScreenCheck {
     static kWidth = 960;
@@ -53,59 +53,11 @@ class ErrorScreenCheck {
         }
     }
 
-    // Decodes the screenshot of the page here, never in the page, whose canvas of its own would share the GPU of the browser with the app it checks, and returns its pixels as RGB values. The screenshot is an 8-bit PNG with or without alpha, whose rows each start with their filter.
-    async capture() {
-        const { data } = await this.session.send("Page.captureScreenshot", { format: "png" });
-        return ErrorScreenCheck.decode(Buffer.from(data, "base64"));
-    }
-
-    static decode(file) {
-        const width = ErrorScreenCheck.kWidth;
-        const height = ErrorScreenCheck.kHeight;
-        const chunks = [];
-        let channels = 4;
-        for (let offset = 8; offset < file.length; ) {
-            const length = file.readUInt32BE(offset);
-            const type = file.toString("latin1", offset + 4, offset + 8);
-            const body = file.subarray(offset + 8, offset + 8 + length);
-            if (type === "IHDR") {
-                channels = body[9] === 6 ? 4 : 3;
-            } else if (type === "IDAT") {
-                chunks.push(body);
-            }
-
-            offset += length + 12;
-        }
-
-        const filtered = inflateSync(Buffer.concat(chunks));
-        const stride = width * channels;
-        const pixels = Buffer.alloc(stride * height);
-        for (let row = 0; row < height; row += 1) {
-            const filter = filtered[row * (stride + 1)];
-            for (let index = 0; index < stride; index += 1) {
-                const value = filtered[row * (stride + 1) + 1 + index];
-                const left = index >= channels ? pixels[row * stride + index - channels] : 0;
-                const up = row > 0 ? pixels[(row - 1) * stride + index] : 0;
-                const corner = row > 0 && index >= channels ? pixels[(row - 1) * stride + index - channels] : 0;
-                const guess = left + up - corner;
-                const nearest = Math.abs(guess - left) <= Math.abs(guess - up) && Math.abs(guess - left) <= Math.abs(guess - corner) ? left : Math.abs(guess - up) <= Math.abs(guess - corner) ? up : corner;
-                const predicted = [0, left, up, (left + up) >> 1, nearest][filter];
-                pixels[row * stride + index] = (value + predicted) & 0xff;
-            }
-        }
-
-        return (x, y) => [...pixels.subarray((y * width + x) * channels, (y * width + x) * channels + 3)];
-    }
-
-    static near(pixel, color) {
-        return pixel.every((value, index) => Math.abs(value - color[index]) <= 4);
-    }
-
     // The canvas shows a color once the frames drew it, which the check waits for over a few seconds. The top right corner shows the background of the app and of the error screen alike.
     async shows(color) {
         for (let attempt = 0; attempt < 20; attempt += 1) {
-            const pixel = await this.capture();
-            if (ErrorScreenCheck.near(pixel(ErrorScreenCheck.kWidth - 4, 4), color)) {
+            const pixel = await Screenshot.capture(this.session);
+            if (Screenshot.near(pixel(ErrorScreenCheck.kWidth - 4, 4), color)) {
                 return true;
             }
 
@@ -117,9 +69,9 @@ class ErrorScreenCheck {
 
     // The buttons of the error screen lie along its bottom edge in the order copy and restart, as runs of their color along a row just below their top edge.
     async findButton(index) {
-        const pixel = await this.capture();
+        const pixel = await Screenshot.capture(this.session);
         const color = ErrorScreenCheck.kButtonColor;
-        const near = ErrorScreenCheck.near;
+        const near = Screenshot.near;
         let bottom = ErrorScreenCheck.kHeight - 1;
         while (bottom > 0 && !near(pixel(30, bottom), color)) {
             bottom -= 1;

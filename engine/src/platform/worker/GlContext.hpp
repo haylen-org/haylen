@@ -21,8 +21,14 @@ class GlContext final : public gpu::GlContext {
     void setSwapInterval(int value) override;
     [[nodiscard]] void* getProcAddress(const char* name) override;
 
+    // Whether the browser holds the context lost, whether it lost the context since the context last readied a device, also when it already restored it, and readies the restored context for a new device with its extensions enabled again, as `platform::WebGlContextLoss` describes.
+    [[nodiscard]] bool isLost() const;
+    [[nodiscard]] bool wasLost() const;
+    void restore();
+
   private:
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context = 0;
+    int readiedLosses = 0;
 };
 
 } // namespace haylen::platform::worker

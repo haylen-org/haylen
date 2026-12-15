@@ -15,6 +15,7 @@ export class DevtoolsSession {
         this.warnings = [];
         this.exceptions = [];
         this.steps = [];
+        this.workers = [];
         this.failure = null;
         // Tells whether a line of the console fails the check, and with which text, by default every error of the console.
         this.failsOn = (entry) => (entry.type === "error" ? entry.text : null);
@@ -55,9 +56,10 @@ export class DevtoolsSession {
         return session;
     }
 
-    // The runtime of the Worker mode and the worker of the content store log in their workers, whose consoles the check follows like the console of the page.
+    // The runtime of the Worker mode and the worker of the content store log in their workers, whose consoles the check follows like the console of the page, and whose sessions a check reaches to run code in them.
     followWorker(params) {
         if (params.targetInfo.type === "worker") {
+            this.workers.push(params.sessionId);
             this.send("Runtime.enable", {}, params.sessionId);
         }
     }
@@ -159,8 +161,9 @@ export class DevtoolsSession {
         return this.step(name, await this.waitForLine(text, options));
     }
 
-    async evaluate(expression, { awaitPromise = false } = {}) {
-        const answer = await this.send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true });
+    // Runs the expression in the page, or in the worker whose session `sessionId` names.
+    async evaluate(expression, { awaitPromise = false, sessionId = this.sessionId } = {}) {
+        const answer = await this.send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true }, sessionId);
         return answer.result?.value;
     }
 

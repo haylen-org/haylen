@@ -11,12 +11,21 @@
 
 #include "haylen/core/Log.hpp"
 
+#if defined(__EMSCRIPTEN__)
+#include "platform/web/WebGlContextLoss.hpp"
+#endif
+
 namespace haylen::platform::sdl {
 
 GlContext::GlContext(SDL_Window* value) : window(value), context(SDL_GL_CreateContext(value)) {
     if (context == nullptr) {
         throw std::runtime_error("The window could not create its OpenGL context, since the driver of the GPU refuses the version or the pixel format that the app asks for. Update the driver, or let the app draw through another graphics API.");
     }
+#if defined(__EMSCRIPTEN__)
+    const auto handle = reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context);
+    WebGlContextLoss::watch(handle);
+    readiedLosses = WebGlContextLoss::getLossCount(handle);
+#endif
 }
 
 GlContext::GlContext(SDL_Window* value, const GlContext& shared) noexcept : window(value), context(shared.context), owned(false) {}
@@ -47,6 +56,22 @@ void GlContext::setSwapInterval(int value) {
 
     core::Log::warning("The OpenGL driver refuses the swap interval {}, so the window keeps the one it had.", value);
 }
+
+#if defined(__EMSCRIPTEN__)
+bool GlContext::isLost() const {
+    return WebGlContextLoss::isLost(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context));
+}
+
+bool GlContext::wasLost() const {
+    return WebGlContextLoss::getLossCount(reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context)) != readiedLosses;
+}
+
+void GlContext::restore() {
+    const auto handle = reinterpret_cast<EMSCRIPTEN_WEBGL_CONTEXT_HANDLE>(context);
+    WebGlContextLoss::restore(handle);
+    readiedLosses = WebGlContextLoss::getLossCount(handle);
+}
+#endif
 
 // The function wglGetProcAddress of Windows answers 1, 2, 3 or -1 instead of null for some functions, such as those of OpenGL 1.1, which opengl32.dll exports itself, and SDL hands those answers on.
 void* GlContext::getProcAddress(const char* name) {
