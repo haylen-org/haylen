@@ -399,6 +399,25 @@ class HaylenUITestCase: XCTestCase {
         app.windows.firstMatch.frame
     }
 
+    // The card of the app in the system UI, whose frame is the place that iPadOS gives the window of the app, while the window itself reports the frames of the animation that brings it there.
+    var windowCard: XCUIElement {
+        Self.system.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card:\(identifier!):")).firstMatch
+    }
+
+    // Brings the app to the front and waits until its window rests where iPadOS places it, so a test never reads or drags the frame of a window that the system still moves, such as a corner that would land on the edge of the screen and send the app home.
+    func bringWindowToFront(file: StaticString = #filePath, line: UInt = #line) {
+        app.activate()
+        waitForWindowToRest(file: file, line: line)
+    }
+
+    // Waits until the window of the app rests where iPadOS places it, after the system moved or resized it.
+    func waitForWindowToRest(file: StaticString = #filePath, line: UInt = #line) {
+        let card = waitFor(windowCard, file: file, line: line)
+        waitUntil("The window of the app does not come to rest where iPadOS places it.", file: file, line: line) {
+            windowFrame == card.frame
+        }
+    }
+
     // Turns the device and waits until the window of the app turns with it and its rotation ends.
     func turnDevice(_ orientation: UIDeviceOrientation, file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.orientation = orientation
@@ -439,7 +458,7 @@ class HaylenUITestCase: XCTestCase {
         let previous = Multitasking.allCases[options.indices.min { abs(options[$0].frame.minX - mark.maxX) < abs(options[$1].frame.minX - mark.maxX) }!]
         options[Multitasking.allCases.firstIndex(of: mode)!].tap()
         settings.terminate()
-        app.activate()
+        bringWindowToFront()
         return previous
     }
 
@@ -450,16 +469,17 @@ class HaylenUITestCase: XCTestCase {
         waitFor(system.descendants(matching: .any)["window-controls:\(identifier!)"].firstMatch).tap()
         waitFor(system.buttons["Zoom-button"]).press(forDuration: 1)
         waitFor(system.buttons[arrangement]).tap()
-        app.activate()
+        bringWindowToFront()
     }
 
-    // Drags the bottom right corner of the window of the app by the distance in points, which resizes the window until the test ends.
+    // Drags the bottom right corner of the window of the app by the distance in points, which resizes the window until the test ends, and waits until the window rests at its new size.
     func resizeWindow(by distance: CGVector) {
         restoreWindowWhenTheTestEnds()
         let frame = windowFrame
         let screen = Self.system.coordinate(withNormalizedOffset: .zero)
         let corner = screen.withOffset(CGVector(dx: frame.maxX - 4, dy: frame.maxY - 4))
         corner.press(forDuration: 0.5, thenDragTo: corner.withOffset(distance))
+        waitForWindowToRest()
     }
 
     // Registers once a teardown block that makes the window fill the screen again in Windowed Apps, which iPadOS remembers for the next time it shows windows that way. The block runs before the one that gives back the way iPadOS showed windows, since a test chooses that way before it changes the window.
