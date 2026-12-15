@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | The machines round3 and round4 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | The machine round5 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | US$0 | US$0, any run needs a go | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-15, after round2 ended by its timer and round4 started
+Last updated: 2026-12-15, after AWS took back round3 and round4 and round5 started on demand
 
 ## 🏃 Running Now
 
@@ -19,8 +19,7 @@ Last updated: 2026-12-15, after round2 ended by its timer and round4 started
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round4 | 🐧 Linux, 🤖 Android | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 15:50 | After 9 hours, by its shutdown timer | The lines kb425-final, which builds the APKs of the Device Farm round, and android-car, which proves the car app plugin | About US$0.30 (estimate) | Just started |
-| 🟢 | round3 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge with a disk of 300 GB | Spot | us-east-1b | 2026-12-15 07:20 | After 9 hours, by its shutdown timer | The lines verify-3d, ssgi-3d, android-keyboard and carplay, again from the start after AWS took back round | About US$0.30 (estimate) | Just started |
+| 🟢 | round5 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge with a disk of 300 GB | On demand, since AWS took back three spot machines of the round today | us-east-1 | 2026-12-15 17:00 | After 9 hours, by its shutdown timer | The lines storage-buffers, kb425-final, android-car and apple-round-fixes | About US$0.85 (estimate) | Just started |
 
 ### 🟣 Scaleway
 
@@ -103,6 +102,8 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🔴 | 2026-12-15 15:50 | round4 | 🔶 AWS EC2 | 🐧 Linux, 🤖 Android | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 61 min | About US$0.30 (estimate) | ❌ taken back by AWS in the middle of the lines kb425-final, android-car and apple-round-fixes, whose work restarts on round5 | Compiler cache of the bucket | ✅ its disk, security group and key pair deleted and proven |
+| 🔴 | 2026-12-15 07:20 | round3 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 569 min | About US$2.85 (estimate) | ✅ the lines verify-3d, ssgi-3d, carplay and android-keyboard, then taken back by AWS near the end of its timer | Compiler cache of the bucket | ✅ its disk, security group and key pair deleted and proven |
 | 🟢 | 2026-12-15 06:40 | round2 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge spot with a disk of 300 GB | 548 min | About US$2.70 (estimate) | ✅ the lines storage-buffers (the shader compiler with storage buffers, its 456 tests and 4504 engine tests with the new pin) and platform-fixes, both green | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
 | 🔴 | 2026-12-15 05:00 | round | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 129 min | US$0.65 (estimate) | ✅ the verification of the platform and tooling cards ran there, ❌ AWS took the spot machine back at 07:05 UTC while six lines shared it at a load near 50, so their unfinished runs start again on round3 | | ✅ terminated, no volume, group or key left |
 | 🟢 | 2026-12-15 05:16 | nomac-trial | 🍏 NoMac | 🍎 Apple | A cloud Mac of NoMac by the minute: a virtual Apple M5 Pro with 6 cores, 10 GB of memory, 68 GB free on its disk, macOS 26.6.2, Xcode 27.2 and only the iOS 27.2 simulator | 14 min | US$0.28 | ✅ the Apple SDK slice of the iOS simulator built from a fresh clone of main without the compiler cache in 605 seconds, the trial that the owner asked for with US$20 of prepaid credit | No cache | ✅ stopped, its list of sessions shows nothing running and nothing reserved |
