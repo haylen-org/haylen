@@ -12418,12 +12418,12 @@ Em 2026-12-07 o dono achou mal feito o ícone da tela de girar ("Turn your devic
 - **Title:** A página web não deixa o navegador dar zoom, selecionar texto nem roubar gestos do app
 - **Status:** blocked
 - **Blocked from:** doing
-- **Blocker:** No Safari do simulador do iOS o app não sai da tela de carregamento, porque o contexto WebGL2 se perde e a engine não o recupera, então a digitação nos campos não pode ser conferida ali.
-- **Unblock action:** Quando o [KB-649](#kb-649) estiver na `main`, conferir de novo a digitação no campo do GUI-005 no Safari do simulador do iOS.
+- **Blocker:** O processo de GPU do Safari do simulador do iOS cai em qualquer página WebGL2 com uniform block, então o GUI-005 não desenha lá.
+- **Unblock action:** O dono escolhe onde verificar a digitação no Safari: um iPhone real, o Device Farm ou o Safari do macOS.
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Na conferência de 2026-12-15 no ramo `platform-fixes`: no Safari do iPhone 18 Pro do simulador a página do Haylen fica no zoom 1, sem seleção e sem rolagem com toque duplo, pinça, toque longo e arrasto, enquanto uma página comum dá zoom de 2,45, seleciona e rola, mas o app nunca sai da tela de carregamento, porque o contexto WebGL2 se perde 0,4 s depois de abrir o GUI-005 e a recuperação do dispositivo cria o novo no mesmo canvas, que devolve o contexto perdido com limites zero e falha com Texture dimensions exceed the device limit, então a digitação no campo de texto não pôde ser conferida e o caso vai ao dono com as opções.
+- **Progress:** A digitação no campo do GUI-005 no Safari do simulador do iOS não pode ser verificada, porque o processo de GPU do Safari do simulador cai em qualquer página WebGL2 com uniform block antes de o app desenhar; o critério espera a decisão do dono entre um aparelho real, o Safari do macOS ou outra opção relatada no KB-649.
 
 #### Description
 
@@ -17851,6 +17851,7 @@ Um `.shader` de superfície do 3D compilado com uma versão antiga da biblioteca
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 5
+- **Progress:** A recuperação do WebGL2 está pronta e provada no Chrome headless (página, Worker e página escondida, falhando antes da correção) e documentada no rhi.md, mas o critério do Safari do simulador está bloqueado: a primeira perda é um defeito do Metal paravirtual do simulador do iOS (o SimMetalHost cai em qualquer página WebGL2 com uniform block, até numa página mínima sem código do engine), então o dono precisa escolher entre as opções relatadas. O branch webgl-recovery em f5852c8c1 roda a matriz completa.
 
 #### Description
 
