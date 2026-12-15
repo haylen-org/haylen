@@ -18,7 +18,6 @@ demo.onBannerTapped(function(tap)
 end)
 print(viewport.reservedInsets().bottom)]]
 
-Banner.insetsInterval = 0.25
 Banner.rippleSeconds = 0.6
 
 function Banner:enter()
@@ -28,7 +27,6 @@ function Banner:enter()
     self.visible = true
     self.gameTaps = 0
     self.ripples = {}
-    self.insetsTime = 0
     self.connection = demo.onBannerTapped(function(payload)
         self.results:set('taps', 'pass', 'The native button reaches Lua', string.format('%s sent "bannerTapped" %d %s.', payload.language, payload.count, payload.count == 1 and 'time' or 'times'))
     end)
@@ -46,7 +44,7 @@ function Banner:enter()
         showcase = {
             ui.card{align = 'stretch', gap = 8,
                 ui.row{gap = 12, ui.label{text = 'The banner', font = 'heading', grow = 1}, ui.statusIndicator{id = 'bannerState', text = 'Not shown', tone = 'information'}},
-                ui.label{id = 'safeArea', text = '', color = 'textMuted'},
+                ui.label{id = 'safeArea', text = self:insetsText(), color = 'textMuted'},
             },
             ui.playArea{id = 'stage', grow = 1, align = 'stretch'},
         },
@@ -122,17 +120,19 @@ function Banner:update(dt)
     Banner.super.update(self, dt)
     self:countGameTaps()
 
-    self.insetsTime = self.insetsTime + haylen.unscaledDelta()
-    if self.insetsTime >= Banner.insetsInterval then
-        self.insetsTime = 0
-        local reserved = viewport.reservedInsets()
-        local safe = viewport.safeRect()
-        local text = string.format('The banner reserves %.0f points at the top and %.0f at the bottom, so the UI lays out from y %.0f to %.0f.', reserved.top, reserved.bottom, safe.y, safe.y + safe.height)
-        if text ~= self.safeText then
-            self.safeText = text
-            self:set('safeArea', {text = text})
-        end
+    local reserved = viewport.reservedInsets()
+    local safe = viewport.safeRect()
+    if reserved.top ~= self.insets.top or reserved.bottom ~= self.insets.bottom or safe.y ~= self.insets.y or safe.height ~= self.insets.height then
+        self:set('safeArea', {text = self:insetsText()})
     end
+end
+
+-- The sentence of the card about the edges that the banner reserves, written in the frame that they change, so the card holds its lines from its first layout on and the play area under it changes its size only with the safe area.
+function Banner:insetsText()
+    local reserved = viewport.reservedInsets()
+    local safe = viewport.safeRect()
+    self.insets = {top = reserved.top, bottom = reserved.bottom, y = safe.y, height = safe.height}
+    return string.format('The banner reserves %.0f points at the top and %.0f at the bottom, so the UI lays out from y %.0f to %.0f.', reserved.top, reserved.bottom, safe.y, safe.y + safe.height)
 end
 
 -- Presses of the mouse and fingers that land on the tap zone reached the app through the overlay.
