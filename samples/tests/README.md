@@ -509,6 +509,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-037` | Several views | Two cars that drive around a ring of pillars, seen on a split screen with a camera that follows each car, through a picture in picture whose small view looks behind the red car, or with a minimap that a camera above the ring draws into a render target every frame, every half second or every two seconds. |  |
 | `G3D-038` | Mirrors, refractors and portals | A mirror on a wall, a pool whose water shows its floor closer than it lies, or a door whose portal opens onto a garden far away, seen from a camera that the person turns, each surface showing the view that a camera of its own draws into a render target. |  |
 | `G3D-039` | Group cameras and panoramas | A courtyard of colored pillars seen through three panes of a group camera that prepares the courtyard once for all three, or captured in every direction into a cube, an equirectangular or a stereo panorama, which a board in the courtyard and a sprite both show. |  |
+| `G3D-040` | Transform gizmo | A small editor on the stage, where the person picks a crate, a lamp or a gate and moves, turns and scales it with the transform gizmo, along the axes of the world or of the object and free or snapped to a grid and to angles, with the view gizmo in the corner that turns the camera along an axis and a handle of the test that drags the reach of the lamp, which a ring on the plinth shows. |  |
 
 #### 3D animation (A3D)
 

@@ -219,7 +219,10 @@ void ScriptedGizmoHandle::draw(const Context& context, State handleState, float 
 }
 
 GizmoPiece ScriptedGizmoHandle::readPiece(lua_State* L) {
-    luaL_checktype(L, -1, LUA_TTABLE);
+    if (!lua_istable(L, -1)) {
+        luaL_error(L, "Each piece that the \"draw\" of a gizmo handle returns must be a table with its \"shape\", \"transform\", \"color\" and \"tube\".");
+    }
+
     const int index = lua_gettop(L);
     lua::Table::checkFields(L, index, {kPieceFields});
     GizmoPiece piece{};

@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <initializer_list>
 #include <memory>
 #include <stdexcept>
 #include <string>
