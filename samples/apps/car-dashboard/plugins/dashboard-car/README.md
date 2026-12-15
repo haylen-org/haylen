@@ -44,7 +44,7 @@ The plugin runs three scenes of CarPlay, and hands the view of each to the engin
 | Scene | Display | What CarPlay draws over the map |
 | --- | --- | --- |
 | The car display, `CPTemplateApplicationScene`, whose window shows the base view under the templates of the app | `dashboard-car.carplay` | The map template with its bar, its map buttons, the previews of the trips and the panels of the guidance. |
-| The Dashboard, `CPTemplateApplicationDashboardScene`, which CarPlay shows beside other apps, such as the music that plays | `dashboard-car.dashboard` | The next maneuver of the guidance. The Dashboard takes no touch, and a tap there opens the app on the car display. |
+| The Dashboard, `CPTemplateApplicationDashboardScene`, which CarPlay shows beside other apps, such as the music that plays | `dashboard-car.dashboard` | The next maneuver of the guidance, or the shortcuts to the first two trips of `setTrips` while nothing guides. The Dashboard takes no touch on the map, and a tap there opens the app on the car display. |
 | The instrument cluster, `CPTemplateApplicationInstrumentClusterScene`, on a car whose cluster shows maps | `dashboard-car.cluster` | The next maneuver of the guidance, and the text "Choose a route on the car display" while nothing guides. The car zooms the map, which reaches the app as `clusterZoom`. |
 
 Each view holds the engine with the reason `car` from the moment its scene connects until it disconnects, through `holdEngine` of the context, as [the engine without a window](../../../../../docs/core/lifecycle.md#the-engine-without-a-window) describes. So when CarPlay starts the app without the phone, such as when the person opens it from the car or the Dashboard shows it, the app runs its Lua without a window and draws its map at once. On each display:
@@ -52,6 +52,8 @@ Each view holds the engine with the reason `car` from the moment its scene conne
 - The safe area of the view follows what CarPlay draws over the map, and becomes the work area of the display, so the app keeps the car and the street names in the part that shows.
 - The day and night of the car become the appearance of the display: the content style of the scene of the car display and of the cluster, and the style of the window of the Dashboard, whose scene tells none.
 - The display shows the app while its scene is in the foreground, also while the phone is locked.
+
+In the Dashboard, CarPlay shows the map of an app only while the app guides a trip or offers shortcuts there, and the icon of the app otherwise. So the plugin hands the `CPDashboardController` of the Dashboard a `CPDashboardButton` for each of the first two trips, with the name and the summary of the trip, and a tap on one opens the app on the car display with the previews of the trips and that trip selected, also when the car display connects only after the tap.
 
 On the car display:
 
