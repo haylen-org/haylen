@@ -546,12 +546,15 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera with the time of the world, the numbers that turn a depth of the view into a distance along its camera, and in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera with the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, and for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along.
     struct DrawBlock {
         std::array<float, 4> settings{};
         std::array<float, 4> eye{};
         std::array<float, 4> depth{};
         std::array<float, 4> outline{};
+        std::array<float, 4> clipDepth{};
+        std::array<float, 4> clipW{};
+        std::array<float, 4> ray{};
     };
 
     // The passes that a surface program draws in: the views, the G-buffer and the depth prepass, the revealage of weighted transparency, the shadow maps and the mask of outlines.
@@ -806,6 +809,8 @@ struct Renderer3D::State {
 
     // The features of the surface program that the bits of a draw ask for, in no order, since a variant takes the features in the order that its shader declares them.
     static constexpr std::array<std::pair<std::uint32_t, std::string_view>, 18> kFeatureBits{{{kSoftBit, "soft"}, {kLitBit, "lit"}, {kNormalBit, "normal"}, {kTangentBit, "tangent"}, {kMapsBit, "maps"}, {kTextureBit, "uv"}, {kColorBit, "color"}, {kMaskBit, "mask"}, {kShadowBit, "shadows"}, {kPcssBit, "pcss"}, {kMomentsBit, "moments"}, {kOcclusionBit, "occlusion"}, {kTransmissionBit, "transmission"}, {kMotionBit, "motion"}, {kLogDepthBit, "logdepth"}, {kSkinBit, "skin"}, {kMorphBit, "morph"}, {kTransmittanceBit, "transmittance"}}};
+    // The feature of a source whose hook moves the points it shows and writes their depth, which every draw of such a source asks for.
+    static constexpr std::string_view kFragmentDepth = "fragdepth";
     static constexpr std::size_t kViewDepthSlot = 14;
     static constexpr std::size_t kViewDepthSamplerSlot = 11;
 
@@ -858,7 +863,7 @@ struct Renderer3D::State {
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass, std::vector<std::string_view>& asked) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
-    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 4>& outline = {});
+    void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {});
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
 
     // Binds the textures that the surface shader of a material declares, each with its sampler at its slot, and the white texture for a flat texture that the material lacks.
@@ -1446,8 +1451,14 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         }
     }
 
+    // A source whose variants write the depth of the points that its hook moves writes it in every pass.
+    const std::vector<std::string_view> declared = shader.getFeatures();
+    if (std::ranges::find(declared, kFragmentDepth) != declared.end()) {
+        asked.push_back(kFragmentDepth);
+    }
+
     std::vector<std::string_view> features;
-    for (const std::string_view feature : shader.getFeatures()) {
+    for (const std::string_view feature : declared) {
         if (std::ranges::find(asked, feature) != asked.end()) {
             features.push_back(feature);
         }
@@ -1469,15 +1480,33 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
     return variant;
 }
 
-// The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow.
-void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 4>& outline) {
+// The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it.
+void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline) {
     gpu::Device& gpu = device.getGpu();
     const Material3D::Options& options = material.getOptions();
     const auto declared = programBlocks.find(pipeline.id);
     const std::uint8_t blocks = declared != programBlocks.end() ? declared->second : 0U;
     const auto declares = [blocks](int slot) { return (blocks & (1U << static_cast<unsigned>(slot))) != 0; };
     if (declares(kDrawBlock)) {
-        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .depth = view.depthNumbers, .outline = outline};
+        const std::array<float, 4> clipW{viewProjection[3], viewProjection[7], viewProjection[11], viewProjection[15]};
+        std::array<float, 4> clipDepth{viewProjection[2], viewProjection[6], viewProjection[10], viewProjection[14]};
+        if (depth.depthRange == math::Mat4::DepthRange::NegativeOneToOne) {
+            for (std::size_t column = 0; column < clipDepth.size(); ++column) {
+                clipDepth[column] = (clipDepth[column] + clipW[column]) * 0.5F;
+            }
+        }
+
+        const math::Vec4 eye = math::Mat4{viewProjection}.getInverse() * math::Vec4{0.0F, 0.0F, 1.0F, 0.0F};
+        const bool parallel = clipW[0] == 0.0F && clipW[1] == 0.0F && clipW[2] == 0.0F;
+        std::array<float, 4> ray{};
+        if (parallel) {
+            const math::Vec3 along = eye.getXyz().getNormalized() * (depth.reversedDepth ? -1.0F : 1.0F);
+            ray = {along.x, along.y, along.z, 0.0F};
+        } else {
+            ray = {eye.x / eye.w, eye.y / eye.w, eye.z / eye.w, 1.0F};
+        }
+
+        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
         gpu.applyUniforms(kDrawBlock, std::as_bytes(std::span(&block, 1)));
     }
 
@@ -3587,7 +3616,7 @@ void Renderer3D::State::drawCaster(CasterPass& pass, const Draw& caster) {
 
     if (pass.applied.material != &material || pass.applied.version != material.getVersion()) {
         const AlphaDraw alpha = getCasterAlphaDraw(options, pass.transmittance);
-        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view);
+        applyMaterial(pipeline, material, alpha, pass.alphaNoise, *pass.view, pass.viewBlock.viewProjection);
         pass.applied.material = &material;
         pass.applied.version = material.getVersion();
     }
@@ -3778,7 +3807,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
 
     // A surface of the G-buffer cuts its alpha as one sample does, against its cutoff or the noise of hashed alpha.
     if (applied.material != &material || applied.version != material.getVersion()) {
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view);
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection);
         applied.material = &material;
         applied.version = material.getVersion();
     }
@@ -3937,7 +3966,7 @@ void Renderer3D::State::drawOutline(const View& view, const ViewBlock& block, st
     const float style = view.outlineStyles[index];
     if (applied.material != &material || applied.version != material.getVersion() || applied.outline != style) {
         const float tolerance = material.getOptions().overlay ? 1.0F : Outline3D::kDepthTolerance;
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, {style, tolerance, 0.0F, 0.0F});
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, {style, tolerance, 0.0F, 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
         applied.outline = style;
@@ -4349,7 +4378,7 @@ void Renderer3D::State::drawRevealage(const View& view, const Draw& draw, Applie
     }
 
     if (applied.material != &material || applied.version != material.getVersion()) {
-        applyMaterial(pipeline, material, AlphaDraw::Blend, view.alphaNoise, view);
+        applyMaterial(pipeline, material, AlphaDraw::Blend, view.alphaNoise, view, view.block.viewProjection);
         applied.material = &material;
         applied.version = material.getVersion();
     }
@@ -4548,7 +4577,7 @@ void Renderer3D::State::drawSurface(const View& view, const Draw& draw, const Me
     }
 
     if (applied.material != &material || applied.version != material.getVersion()) {
-        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view);
+        applyMaterial(pipeline, material, meshState.alpha, view.alphaNoise, view, view.block.viewProjection);
         applied.material = &material;
         applied.version = material.getVersion();
     }

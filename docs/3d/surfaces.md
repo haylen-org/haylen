@@ -88,12 +88,14 @@ The surface hook takes a `HaylenFragment`, which only reads, and fills a `Haylen
 | `custom0`, `custom1` | `vec4` | The two values that the vertex hook wrote. |
 | `tint` | `vec4` | The tint of the instance in linear light. |
 | `view_direction` | `vec3` | The direction from the point to the camera. |
+| `ray_direction` | `vec3` | The direction in which the pass sees the point, from the camera of a view or from the light of a shadow map, along which a shape that a ray marches through lies. |
 | `view_depth` | `float` | The distance of the point along the camera in meters. |
 | `object_position` | `vec3` | The point in the space of the mesh. |
 | `time` | `float` | The time of the world in seconds. |
 
 | Field of `HaylenSurface` | Type | Starts at | Meaning |
 | --- | --- | --- | --- |
+| `position` | `vec3` | `world_position` | The point of the world that the pixel shows, which only a source that writes its depth moves, as [Shapes that a ray marches through](#shapes-that-a-ray-marches-through) describes. |
 | `base_color` | `vec3` | white | The base color in linear light. |
 | `alpha` | `float` | `1` | The alpha, which the alpha mode of the material reads. |
 | `metallic` | `float` | `0` | The metallic share. |
@@ -120,7 +122,7 @@ The options of the material still decide how the surface draws: its model, lit o
 
 The contract declares the variants of a source that declares none of its own: unlit and lit surfaces with or without texture coordinates, vertex colors, a mask, normals and tangents, shadows with the soft filters of their lights and the light of the screen, transmission, the G-buffer with its motion, weighted transparency, the shadow maps with the moments of the variance filters and the transmittance of transparent surfaces, soft surfaces, skinned and morphed meshes and the mask of [outlines](rendering.md#outlines). The renderer picks the variant of each draw by its mesh, its material and its view, so a source compiles everything it may need once.
 
-A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `occlusion`, `transmission`, `motion`, `logdepth`, `soft`, `skin`, `morph` and `outline`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The features `pcss` and `moments` read the [soft shadow filters](rendering.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](rendering.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
+A source that only draws some of them declares them with `@variants surface3d`, as the surfaces of the engine do, so its package stays small. The features of the contract are `gbuffer`, `caster`, `reveal`, `lit`, `normal`, `tangent`, `uv`, `color`, `mask`, `shadows`, `pcss`, `moments`, `transmittance`, `occlusion`, `transmission`, `motion`, `logdepth`, `soft`, `skin`, `morph`, `outline` and `fragdepth`, and each one defines its macro, such as `HAYLEN_UV`, which the hooks test to read what only some meshes have. The features `pcss` and `moments` read the [soft shadow filters](rendering.md#shadow-filters) of the lights of a view, which a lit surface with `shadows` takes whenever one of those lights uses them, and `moments` with `caster` writes the moments of the variance filters, so a source that leaves them out of its `@variants surface3d` lines draws no lit surface in such a view. The feature `transmittance` with `caster` writes what a blended or transmissive surface lets through into the [transmittance map](rendering.md#shadows-of-transparent-surfaces), so a source of such a surface that leaves it out of its `@variants surface3d` lines raises the sentence of a missing variant at its first shadow, unless its instances set `castsShadows` to `false`. A caster variant takes the normals and tangents of the mesh where the source declares them with `caster`, as the trail, whose strip turns along its tangents, does, and leaves them out otherwise. The features `skin` and `morph` bend and move the vertices of a [skinned or morphed mesh](meshes.md#skinned-and-morphed-meshes) before the vertex hook runs, in every pass, so a surface shader of an app draws such meshes in their pose without code of its own, and a source that leaves them out of its `@variants surface3d` lines draws no such mesh:
 
 ```glsl
 // Water takes the normals of its grid, blends or transmits the light behind it, and draws in the revealage of weighted transparency, the G-buffer and the shadow maps.
@@ -135,6 +137,51 @@ A source that only draws some of them declares them with `@variants surface3d`, 
 An instance with an outline draws its mask with the variant of `outline`, which takes what the G-buffer takes but the motion, so a source that declares its own variants and draws outlined instances declares it too, such as `@variants surface3d (outline) [normal] [uv] [mask] [logdepth]`.
 
 A draw that needs a variant the package lacks raises `The surface shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/surface3d.glsl".` at its first draw.
+
+## Shapes that a ray marches through
+
+A surface shader can draw a shape that no mesh holds, such as a field of signed distances, a cloud of metaballs or a fractal, inside a simple mesh around it, such as a cube. Its hook marches from `world_position` along `ray_direction` until it reaches the shape, sets `position` to the point it reached and its normal there, and discards the pixels whose ray misses the shape. A source that declares `fragdepth` in every one of its `@variants surface3d` lines writes the depth of that point in every pass, so the shape meets other surfaces where it really lies, and its lights and its shadows take that point too. In a shadow map, `ray_direction` runs along the rays of the light, so the shape casts its own shadow and not the shadow of the mesh around it.
+
+```glsl
+@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+// The center of the ball in the world and its radius in meters.
+layout(binding=6) uniform ball_material {
+    vec4 ball_sphere;
+};
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    vec3 point = f.world_position;
+    for (int march = 0; march < 64; ++march) {
+        float gap = length(point - ball_sphere.xyz) - ball_sphere.w;
+        if (gap < 1e-4) {
+            break;
+        }
+        point += f.ray_direction * gap;
+    }
+
+    if (length(point - ball_sphere.xyz) - ball_sphere.w > 1e-3) {
+        discard;
+    }
+
+    s.position = point;
+    s.normal = normalize(point - ball_sphere.xyz);
+}
+@end
+
+@variants surface3d [normal] (fragdepth)
+@variants surface3d (lit) [normal] [shadows] [occlusion] (fragdepth)
+@variants surface3d (gbuffer) [normal] [motion] (fragdepth)
+@variants surface3d (caster) [normal] (fragdepth)
+```
+
+A surface that writes its depth turns off the early depth test of the GPU for its pixels, so its mesh should stay close around the shape. The renderer gives it the depth of the pass, its distance along the camera and the eye of the pass through the draw, and a source that leaves `fragdepth` out keeps the depth of its mesh.
 
 ## Soft and additive surfaces
 

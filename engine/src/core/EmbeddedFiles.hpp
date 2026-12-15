@@ -75,6 +75,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getTargetDepthShader();
     [[nodiscard]] static std::span<const std::uint8_t> getSoftToneShader();
     [[nodiscard]] static std::span<const std::uint8_t> getPushedSurfaceShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getMarchedSphereShader();
     [[nodiscard]] static std::span<const std::uint8_t> getMaterialGridModel();
     [[nodiscard]] static std::span<const std::uint8_t> getTexturedMaterialsModel();
 };

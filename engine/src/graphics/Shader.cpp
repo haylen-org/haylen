@@ -1,6 +1,8 @@
 #include "haylen/graphics/Shader.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 
@@ -131,9 +133,18 @@ std::optional<std::string> Shader::findVariant(std::string_view program, std::sp
 }
 
 std::vector<std::string_view> Shader::getFeatures() const {
+    const ShaderResource& shader = getChecked();
+    std::uint64_t taken = 0;
+    for (const auto& [name, info] : shader.programs) {
+        taken |= info.key;
+    }
+
     std::vector<std::string_view> names;
-    for (const ShaderPackage::Feature& feature : getChecked().package->getFeatures()) {
-        names.emplace_back(feature.name);
+    const std::vector<ShaderPackage::Feature>& declared = shader.package->getFeatures();
+    for (std::size_t index = 0; index < declared.size(); ++index) {
+        if ((taken & (std::uint64_t{1} << index)) != 0) {
+            names.emplace_back(declared[index].name);
+        }
     }
 
     return names;
