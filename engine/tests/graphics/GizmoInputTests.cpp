@@ -36,11 +36,11 @@ class GizmoInputTest : public input::InputFixture {
 // The mouse gives its point and whether its left button is down, and a finger takes the place of the mouse while it touches.
 TEST_F(GizmoInputTest, ReadsTheMouseAndAFingerInItsPlace) {
     devices.handleEvent(makeMouseEvent(platform::Event::Type::MouseMove, input::MouseButton::Left, {300.0F, 200.0F}), viewport);
-    Gizmo::Input input = read();
-    ASSERT_TRUE(input.pointer.has_value());
-    EXPECT_EQ(*input.pointer, (math::Vec2{300.0F, 200.0F}));
-    EXPECT_FALSE(input.down);
-    EXPECT_FALSE(input.touch);
+    Gizmo::Input gathered = read();
+    ASSERT_TRUE(gathered.pointer.has_value());
+    EXPECT_EQ(*gathered.pointer, (math::Vec2{300.0F, 200.0F}));
+    EXPECT_FALSE(gathered.down);
+    EXPECT_FALSE(gathered.touch);
 
     devices.handleEvent(makeMouseEvent(platform::Event::Type::MouseDown, input::MouseButton::Left, {300.0F, 200.0F}), viewport);
     EXPECT_TRUE(read().down);
@@ -49,11 +49,11 @@ TEST_F(GizmoInputTest, ReadsTheMouseAndAFingerInItsPlace) {
     EXPECT_FALSE(read().down);
 
     devices.handleEvent(makeTouchEvent(platform::Event::Type::TouchBegan, 1, {120.0F, 80.0F}), viewport);
-    input = read();
-    ASSERT_TRUE(input.pointer.has_value());
-    EXPECT_EQ(*input.pointer, (math::Vec2{120.0F, 80.0F}));
-    EXPECT_TRUE(input.down);
-    EXPECT_TRUE(input.touch);
+    gathered = read();
+    ASSERT_TRUE(gathered.pointer.has_value());
+    EXPECT_EQ(*gathered.pointer, (math::Vec2{120.0F, 80.0F}));
+    EXPECT_TRUE(gathered.down);
+    EXPECT_TRUE(gathered.touch);
 }
 
 // While the UI holds the pointer, the gizmo sees no pointer at all, so a press on a panel over the view never grabs a handle, while the keys still reach it.
@@ -63,11 +63,11 @@ TEST_F(GizmoInputTest, LeavesThePointerThatTheInterfaceHolds) {
     press(input::Key::E);
     devices.setPointerCaptured(true);
 
-    const Gizmo::Input input = read();
-    EXPECT_FALSE(input.pointer.has_value());
-    EXPECT_FALSE(input.down);
-    EXPECT_FALSE(input.touch);
-    EXPECT_EQ(input.mode, GizmoMode::Rotate);
+    const Gizmo::Input gathered = read();
+    EXPECT_FALSE(gathered.pointer.has_value());
+    EXPECT_FALSE(gathered.down);
+    EXPECT_FALSE(gathered.touch);
+    EXPECT_EQ(gathered.mode, GizmoMode::Rotate);
 }
 
 // W, E and R ask for the modes, T for the other space and Q for the next handle on the frame they go down, either Control turns the snapping the other way while it is held, and the arrows steer.
@@ -86,18 +86,18 @@ TEST_F(GizmoInputTest, ReadsTheKeysOfModesSpaceHandlesSnappingAndSteering) {
     press(input::Key::RightControl);
     press(input::Key::Right);
     press(input::Key::Up);
-    Gizmo::Input input = read();
-    EXPECT_TRUE(input.toggleSpace);
-    EXPECT_TRUE(input.nextHandle);
-    EXPECT_TRUE(input.snap);
-    EXPECT_EQ(input.steer, (math::Vec2{1.0F, -1.0F}));
+    Gizmo::Input gathered = read();
+    EXPECT_TRUE(gathered.toggleSpace);
+    EXPECT_TRUE(gathered.nextHandle);
+    EXPECT_TRUE(gathered.snap);
+    EXPECT_EQ(gathered.steer, (math::Vec2{1.0F, -1.0F}));
 
     devices.endFrame();
-    input = read();
-    EXPECT_FALSE(input.toggleSpace);
-    EXPECT_FALSE(input.nextHandle);
-    EXPECT_TRUE(input.snap);
-    EXPECT_EQ(input.steer, (math::Vec2{1.0F, -1.0F}));
+    gathered = read();
+    EXPECT_FALSE(gathered.toggleSpace);
+    EXPECT_FALSE(gathered.nextHandle);
+    EXPECT_TRUE(gathered.snap);
+    EXPECT_EQ(gathered.steer, (math::Vec2{1.0F, -1.0F}));
 
     press(input::Key::Left);
     EXPECT_EQ(read().steer.x, 0.0F);
@@ -110,20 +110,20 @@ TEST_F(GizmoInputTest, ReadsTheGamepadThatItNames) {
     state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadDown)] = true;
     pad(state);
 
-    Gizmo::Input input = read();
-    EXPECT_TRUE(input.nextMode);
-    EXPECT_FALSE(input.nextHandle);
-    EXPECT_EQ(input.steer, (math::Vec2{1.0F, 1.0F}));
+    Gizmo::Input gathered = read();
+    EXPECT_TRUE(gathered.nextMode);
+    EXPECT_FALSE(gathered.nextHandle);
+    EXPECT_EQ(gathered.steer, (math::Vec2{1.0F, 1.0F}));
     EXPECT_FALSE(read(1).nextMode);
     EXPECT_EQ(read(1).steer, (math::Vec2{}));
 
     devices.endFrame();
     pad(makeGamepad(input::GamepadButton::West, -0.6F));
-    input = read();
-    EXPECT_FALSE(input.nextMode);
-    EXPECT_TRUE(input.nextHandle);
-    EXPECT_LT(input.steer.x, -0.3F);
-    EXPECT_GE(input.steer.x, -1.0F);
+    gathered = read();
+    EXPECT_FALSE(gathered.nextMode);
+    EXPECT_TRUE(gathered.nextHandle);
+    EXPECT_LT(gathered.steer.x, -0.3F);
+    EXPECT_GE(gathered.steer.x, -1.0F);
 }
 
 } // namespace haylen::graphics
