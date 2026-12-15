@@ -851,6 +851,51 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowsOfTheSunAndOfSpotLights) {
     }
 }
 
+// An opaque cube and a cube of red glass over a lit floor, under the sun with one and four cascades and under a spot light: the opaque cube keeps the floor under it dark, while the glass lets the light through its two faces, tinted by its base color, so the floor under it takes the red of the light it lets through and almost none of the green.
+TEST_P(GpuRenderer3DTest, TintsTheShadowOfColoredGlassAndKeepsItLighterThanAnOpaqueOne) {
+    if (!castsShadows()) {
+        GTEST_SKIP() << kNoShadows;
+    }
+
+    graphics3d::MeshData3D floorData;
+    floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
+    floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
+    floorData.indices = {0, 1, 2, 0, 2, 3};
+    const graphics3d::Mesh3D floor = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData);
+    addLit(floor, math::Mat4::identity());
+    addLit(makeCube(1.0F), math::Mat4::compose({-1.5F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}));
+    const graphics3d::Material3D glass = graphics3d::Material3D::create({.baseColor = {1.0F, 0.2F, 0.2F, 1.0F}, .roughness = 0.0F, .transmission = 1.0F});
+    static_cast<void>(world->add({.mesh = makeCube(1.0F), .materials = {glass}, .transform = math::Mat4::compose({1.5F, 1.5F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.position = {0.0F, 6.0F, 6.0F};
+    camera.lookAt({0.0F, 0.0F, 0.0F});
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    const math::Vec3 underOpaque = camera.project({-1.5F, 0.0F, 0.0F}, destination);
+    const math::Vec3 underGlass = camera.project({1.5F, 0.0F, 0.0F}, destination);
+    const math::Vec3 beside = camera.project({0.0F, 0.0F, 1.5F}, destination);
+    const auto readAt = [](const graphics::Image& image, math::Vec3 point) { return image.getPixel(static_cast<int>(point.x), static_cast<int>(point.y)).getLinear(); };
+    const float passed = 0.96F * math::Color{1.0F, 0.2F, 0.2F, 1.0F}.getLinear().g;
+
+    std::vector<graphics3d::RenderWorld3D::LightOptions> lights;
+    for (const int cascades : {1, 4}) {
+        lights.push_back({.intensity = math::Math::kPi, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = cascades});
+    }
+
+    lights.push_back({.type = graphics3d::RenderWorld3D::LightType::Spot, .intensity = 32.0F * math::Math::kPi, .position = {0.0F, 4.0F, 0.0F}, .range = 100.0F, .outerConeAngle = 1.2F, .castsShadows = true});
+    for (std::size_t index = 0; index < lights.size(); ++index) {
+        const graphics3d::LightInstance3D light = world->addLight(lights[index]);
+        const graphics::Image image = readScene();
+        const math::Color lit = readAt(image, beside);
+        const math::Color opaque = readAt(image, underOpaque);
+        const math::Color tinted = readAt(image, underGlass);
+        EXPECT_LT(opaque.r, 0.01F) << "Light " << index;
+        EXPECT_GT(tinted.r, 0.5F * lit.r) << "Light " << index;
+        EXPECT_GT(tinted.r, opaque.r + 0.04F) << "Light " << index;
+        EXPECT_LT(tinted.g, std::max(passed * 4.0F, 0.1F) * lit.g) << "Light " << index;
+        EXPECT_LT(tinted.g, 0.5F * tinted.r) << "Light " << index;
+        world->removeLight(light);
+    }
+}
+
 // A white triangle on black with a sloped edge: one sample leaves every pixel white or black, and the samples of the view cover the pixels along the edge in steps of linear light, each a whole count of samples, so the edge resolves in linear light before the output turns it into sRGB. Where the device reads the samples one by one, each white sample weighs 1 / (1 + 1) against 1 for black, so k white samples of n give k / (2n - k), and elsewhere the plain average gives k / n.
 TEST_P(GpuRenderer3DTest, SmoothsTheEdgesOfSurfacesWithTheSamplesOfTheView) {
     const graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();

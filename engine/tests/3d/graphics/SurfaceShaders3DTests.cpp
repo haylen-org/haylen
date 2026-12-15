@@ -103,7 +103,7 @@ class SurfaceShaders3DTest : public ::testing::Test {
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
 
-// Every surface shader of the engine draws in a lit view with a light that casts shadows, so each holds the variants of the views and of the shadow maps that the contract declares, but the trail, which blends and casts no shadow.
+// Every surface shader of the engine draws in a lit view with a light that casts shadows, so each holds the variants of the views and of the shadow maps that the contract declares, and the trail, which blends, casts into the transmittance map.
 TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
     const Mesh3D quad = makeQuad();
     for (const auto& [name, package] : Shaders3D::kSurfaces) {
@@ -122,7 +122,7 @@ TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
     EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
 }
 
-// Every surface shader of the engine draws in a lit view whose lights soften their shadows by the size of their source, through the moments of their depths or both at once, so each holds the variants of the soft filters and its caster writes the moments, but the trail, which blends and casts no shadow.
+// Every surface shader of the engine draws in a lit view whose lights soften their shadows by the size of their source, through the moments of their depths or both at once, so each holds the variants of the soft filters and its caster writes the moments, while the trail, which blends, casts into the transmittance map under every filter.
 TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderTheSoftFiltersOfItsShadows) {
     using Filter = RenderWorld3D::ShadowFilter;
     const Mesh3D quad = makeQuad();

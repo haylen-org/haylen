@@ -90,6 +90,10 @@ std::span<const std::byte> LightClusters3D::getWords() const noexcept {
     return std::as_bytes(std::span(halves));
 }
 
+std::span<const std::uint16_t> LightClusters3D::getHalves() const noexcept {
+    return halves;
+}
+
 int LightClusters3D::getRows() const noexcept {
     return rows;
 }

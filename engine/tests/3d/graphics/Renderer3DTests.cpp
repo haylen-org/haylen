@@ -970,7 +970,7 @@ TEST_F(Renderer3DTest, SharesOneProgramBetweenMaterialsWithDifferentTextures) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 3);
 }
 
-// A double-sided blended surface draws twice, its back faces and then its front faces, a blended surface whose depth draws first draws its depth and then its color, and a hashed surface draws with the masked ones before the background, writes the G-buffer and casts its shadow.
+// A double-sided blended surface draws twice, its back faces and then its front faces, a blended surface whose depth draws first draws its depth and then its color, and a hashed surface draws with the masked ones before the background, writes the G-buffer and casts its shadow, while a blended surface casts into the transmittance map.
 TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOnesWithTheMaskedOnes) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true})));
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .depthWrite = Material3D::DepthWrite::Prepass})));
@@ -990,12 +990,13 @@ TEST_F(Renderer3DTest, DrawsBlendedSurfacesByTheirFacesAndTheirDepthAndHashedOne
     camera.effects = {"recorded"};
     fixture.frames(1);
 
-    // The shadows and the G-buffer take the hashed surface alone, and the view draws it, the background and the blended surface.
+    // The transmittance map takes the blended surface after the clear of each cascade, the shadows and the G-buffer take the hashed surface alone, and the view draws it, the background and the blended surface.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
-    ASSERT_GE(frame.passes.size(), 3U);
-    EXPECT_GE(frame.passes[0].draws, 1);
-    EXPECT_EQ(frame.passes[1].draws, 1);
-    EXPECT_EQ(frame.passes[2].draws, 3);
+    ASSERT_GE(frame.passes.size(), 4U);
+    EXPECT_GE(frame.passes[0].draws, 2);
+    EXPECT_GE(frame.passes[1].draws, 1);
+    EXPECT_EQ(frame.passes[2].draws, 1);
+    EXPECT_EQ(frame.passes[3].draws, 3);
 }
 
 // A view with a transmissive surface draws its G-buffer first, whose depth of the opaque surfaces tells the transmissive surface where the light behind it comes from, ends its pass after the sky, copies its light into an image whose smaller levels the device fills, and draws the transmissive surface and the blended ones over the copy in a second pass.
@@ -1041,14 +1042,15 @@ TEST_F(Renderer3DTest, WeighsTheBlendedSurfacesOfACameraInPassesOfTheirOwn) {
     EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 5);
 }
 
-// The casters of a spot light draw into its tile of one shadow atlas and those of a sun of four cascades into theirs, in two passes before the view, an instance that casts no shadow and a blended one stay out of them, the casters that share a submesh draw in one draw, and a world whose lights cast no shadows draws no such pass. A tile clears to the farthest depth through one draw before its casters draw, since the atlas keeps the tiles of spot and point lights, which draw again only when what they show changes.
+// The casters of a spot light draw into its tile of one shadow atlas and those of a sun of four cascades into theirs, in two passes before the view, an instance that casts no shadow stays out of them, the casters that share a submesh draw in one draw, and a world whose lights cast no shadows draws no such pass. A tile clears to the farthest depth through one draw before its casters draw, since the atlas keeps the tiles of spot and point lights, which draw again only when what they show changes.
 TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     const Material3D solid = Material3D::create();
     const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, solid));
     const MeshInstance3D ghost = addAt({0.5F, 0.0F, 0.0F}, solid);
     world->setCastsShadows(ghost, false);
-    static_cast<void>(addAt({-0.5F, 0.0F, 0.0F}, glass));
+    const MeshInstance3D pane = addAt({-0.5F, 0.0F, 0.0F}, glass);
+    world->setCastsShadows(pane, false);
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true});
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true}));
     renderWorldEachFrame();
@@ -2439,14 +2441,15 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
     }
 
     for (int index = 0; index < 3; ++index) {
-        static_cast<void>(addAt({static_cast<float>(index) - 1.0F, 0.0F, 1.0F}, glass));
+        const MeshInstance3D pane = addAt({static_cast<float>(index) - 1.0F, 0.0F, 1.0F}, glass);
+        world->setCastsShadows(pane, false);
     }
 
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Spot, .position = {0.0F, 0.0F, 8.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 30.0F, .castsShadows = true}));
     renderWorldEachFrame();
     fixture.frames(1);
 
-    // The tile of the spot light clears in one draw and draws the three runs that cast shadows, and the view draws them and each blended instance.
+    // The tile of the spot light clears in one draw and draws the three runs that cast shadows, and the view draws them and each blended instance, which casts none.
     const gpu::NullDevice::FrameRecord& frame = getGpu().getLastFrame();
     ASSERT_GE(frame.passes.size(), 2U);
     EXPECT_EQ(frame.passes[0].draws, 4);

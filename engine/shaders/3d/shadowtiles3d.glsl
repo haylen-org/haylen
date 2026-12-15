@@ -1,4 +1,4 @@
-// The programs that keep the tiles of the shadow atlas of 3D: `shadowtiles3d_clear` sets a tile to the farthest depth before its casters draw into it, since the atlas keeps the tiles that did not change from frame to frame, and `shadowtiles3d_blur` blurs the moments of the depths of a tile of a variance filter along one direction.
+// The programs that keep the tiles of the shadow atlas of 3D: `shadowtiles3d_clear` sets a tile to the farthest depth before its casters draw into it, since the atlas keeps the tiles that did not change from frame to frame, `shadowtiles3d_white` sets the part of a tile in the transmittance map to white and the farthest depth before its transparent casters draw into it, and `shadowtiles3d_blur` blurs the moments of the depths of a tile of a variance filter along one direction.
 @include haylen/screen.glsl
 @vs shadowtiles3d_clear_vs
 // The depth that the clear writes, the farthest of clip space, in its first number.
@@ -15,6 +15,15 @@ void main() {
 
 @fs shadowtiles3d_clear_fs
 void main() {
+}
+@end
+
+@fs shadowtiles3d_white_fs
+out vec4 frag_transmittance;
+
+void main() {
+    // The triangle lies at the farthest depth, which the fragment keeps beside the light that passes whole.
+    frag_transmittance = vec4(1.0, 1.0, 1.0, gl_FragCoord.z);
 }
 @end
 
@@ -67,4 +76,5 @@ void main() {
 @end
 
 @program shadowtiles3d_clear shadowtiles3d_clear_vs shadowtiles3d_clear_fs
+@program shadowtiles3d_white shadowtiles3d_clear_vs shadowtiles3d_white_fs
 @program shadowtiles3d_blur screen_vs shadowtiles3d_blur_fs

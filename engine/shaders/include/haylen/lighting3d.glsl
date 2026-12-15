@@ -39,7 +39,7 @@ layout(binding=11) uniform sampler haylen_view_depth_sampler;
 #endif
 
 #ifdef HAYLEN_LIT
-// The lights of the view, at most 1024, which match `kMaxViewLights` of the renderer, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from data images of the same contents, the vectors and the words one to a texel and 1024 to a row.
+// The lights of the view, at most 1024, which match `kMaxViewLights` of the renderer, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from one data image of floats 1024 texels wide: the vectors one to a texel in its first 4 rows, which match `kLightRows` of the renderer, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
 layout(binding=0) readonly buffer haylen_light_records {
     vec4 haylen_lights[];
@@ -56,20 +56,21 @@ uint haylen_cluster_word(int word) {
     return haylen_clusters[word];
 }
 #else
-@sample_type haylen_light_records unfilterable_float
-layout(binding=6) uniform texture2D haylen_light_records;
-layout(binding=7) uniform texture2D haylen_cluster_words;
+@sample_type haylen_light_data unfilterable_float
+layout(binding=6) uniform texture2D haylen_light_data;
 @sampler_type haylen_light_sampler nonfiltering
 layout(binding=6) uniform sampler haylen_light_sampler;
 
 vec4 haylen_light(int index, int part) {
     int texel = index * 4 + part;
-    return texelFetch(sampler2D(haylen_light_records, haylen_light_sampler), ivec2(texel % 1024, texel / 1024), 0);
+    return texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, texel / 1024), 0);
 }
 
 uint haylen_cluster_word(int word) {
-    uvec4 bytes = uvec4(texelFetch(sampler2D(haylen_cluster_words, haylen_light_sampler), ivec2(word % 1024, word / 1024), 0) * 255.0 + 0.5);
-    return bytes.r | (bytes.g << 8u) | (bytes.b << 16u) | (bytes.a << 24u);
+    int texel = word / 2;
+    vec4 halves = texelFetch(sampler2D(haylen_light_data, haylen_light_sampler), ivec2(texel % 1024, 4 + texel / 1024), 0);
+    vec2 pair = (word % 2) == 0 ? halves.xy : halves.zw;
+    return uint(pair.x + 0.5) | (uint(pair.y + 0.5) << 16u);
 }
 #endif
 
@@ -119,6 +120,9 @@ layout(binding=8) uniform sampler haylen_nearest_sampler;
 // The shadow atlas again, whose depths the search for the casters in front of a point reads one by one.
 @sample_type haylen_shadow_depths depth
 layout(binding=15) uniform texture2D haylen_shadow_depths;
+
+// The transmittance map of the shadows, half floats over the atlas at half its size with the same texture coordinates, which the tiles whose casters include transparent surfaces fill: the share of each color of the light that those casters let through, the product of every one that a texel sees, and the depth of the nearest of them in its alpha.
+layout(binding=7) uniform texture2D haylen_shadow_transmittance;
 #endif
 #if defined(HAYLEN_MOMENTS) && !defined(HAYLEN_CASTER)
 // The moments of the depths of the tiles of the variance filters, at half the size of the shadow atlas with the same texture coordinates: the depth and its square, or the two warped depths and their squares of the exponential variance filter.
@@ -245,6 +249,29 @@ float haylen_filter_shadow(vec2 point, float depth, vec2 slope) {
         }
     }
     return lit / 144.0;
+}
+
+// The number that the mode of the filter of a tile adds when its transparent casters fill its part of the transmittance map, which matches `kTransmittanceMode` of the shadow planner of the renderer.
+const float kHaylenTransmittanceMode = 4.0;
+
+// The light that the transparent casters of a tile let through to a point, at its place in the atlas and its depth there with the slope of its plane: four texels of the transmittance map around the place, each tinting where the point lies farther from the light than the nearest caster of the texel by more than the plane of the point climbs across a texel of the map, blended by their nearness, so the edge of a tinted shadow fades over a texel of the map and a transparent surface never tints itself.
+vec3 haylen_shadow_tint(vec2 place, float depth, vec2 slope) {
+    vec2 texel = haylen_shadow_atlas_texel.xy * 2.0;
+    vec2 texels = place / texel - 0.5;
+    vec2 base = floor(texels);
+    vec2 share = texels - base;
+    float climb = dot(abs(slope), texel);
+    bool reversed = haylen_shadow_atlas_texel.z > 0.5;
+    vec3 tint = vec3(0.0);
+    for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 2; ++x) {
+            vec4 stored = texelFetch(sampler2D(haylen_shadow_transmittance, haylen_nearest_sampler), ivec2(base) + ivec2(x, y), 0);
+            float behind = reversed ? stored.a - depth : depth - stored.a;
+            float weight = (x == 0 ? 1.0 - share.x : share.x) * (y == 0 ? 1.0 - share.y : share.y);
+            tint += (behind > climb ? stored.rgb : vec3(1.0)) * weight;
+        }
+    }
+    return tint;
 }
 
 // The place of a point of the world in the atlas, with its depth.
@@ -390,8 +417,8 @@ float haylen_filter_moments(vec2 place, float depth, bool exponential) {
 }
 #endif
 
-// The share of the light of one tile that reaches the point, from 0 in shadow to 1 in light, through the filter of its light. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length. The variance filters compare the distance of the point from a spot or point light, or its depth in a cascade.
-float haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
+// The share of each color of the light of one tile that reaches the point, from 0 in shadow to 1 in light, through the filter of its light, tinted by the transparent casters in front of it where the tile holds any. The point moves toward the light by the depth bias of the light, in texels of the tile, and the depth of the plane of its surface around it comes from two points of the plane a texel away, so every lookup of the filter compares the depth of the surface at its own place. A share of a texel along the normal, which grows with the angle between the surface and the light, moves only the place of the lookups, for a curved surface whose plane leaves it inside the filter, and keeps the depth where it is, so the shadow keeps its length. The variance filters compare the distance of the point from a spot or point light, or its depth in a cascade.
+vec3 haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float distance) {
     vec4 info = haylen_shadow_tiles[tile];
     float texel = info.y > 0.5 ? info.x * distance : info.x;
     float facing = clamp(dot(surface_normal, l), 0.0, 1.0);
@@ -417,27 +444,32 @@ float haylen_sample_shadow(int tile, vec3 p, vec3 surface_normal, vec3 l, float 
     vec2 clamped = clamp(place, rect.xy, rect.zw);
     float depth = coordinate.z + spread + dot(slope, clamped - coordinate.xy);
     vec4 mode = haylen_shadow_filters[tile];
+    vec3 tint = vec3(1.0);
+    if (mode.x > kHaylenTransmittanceMode - 0.5) {
+        mode.x -= kHaylenTransmittanceMode;
+        tint = haylen_shadow_tint(clamped, depth, slope);
+    }
 #ifdef HAYLEN_MOMENTS
     if (mode.x > 1.5) {
         float cascade_depth = haylen_shadow_atlas_texel.z > 0.5 ? 1.0 - coordinate.z : coordinate.z;
         float compared = info.y > 0.5 ? (distance - info.z * texel) * mode.y : cascade_depth;
-        return haylen_filter_moments(clamped, compared, mode.x > 2.5);
+        return tint * haylen_filter_moments(clamped, compared, mode.x > 2.5);
     }
 #endif
 #ifdef HAYLEN_PCSS
     if (mode.x > 0.5) {
-        return haylen_filter_soft(clamped, depth, slope, info, mode, rect);
+        return tint * haylen_filter_soft(clamped, depth, slope, info, mode, rect);
     }
 #endif
-    return haylen_filter_contact(clamped, depth, slope, info, mode, rect);
+    return tint * haylen_filter_contact(clamped, depth, slope, info, mode, rect);
 }
 
 // The share of the light of the sun that reaches the point, from the cascade that holds its distance along the camera, blended into the next cascade near its far end and faded to full light near the end of the shadows.
-float haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
+vec3 haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
     float depth = dot(p - haylen_eye.xyz, haylen_shadow_forward.xyz);
     int cascades = int(haylen_shadow_forward.w + 0.5);
     if (depth >= haylen_shadow_fade.x) {
-        return 1.0;
+        return vec3(1.0);
     }
 
     int cascade = cascades - 1;
@@ -448,7 +480,7 @@ float haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
         }
     }
 
-    float lit = haylen_sample_shadow(first + cascade, p, surface_normal, l, 1.0);
+    vec3 lit = haylen_sample_shadow(first + cascade, p, surface_normal, l, 1.0);
     float start = cascade == 0 ? 0.0 : haylen_shadow_splits[cascade - 1];
     float blend = clamp((depth - haylen_shadow_splits[cascade]) * haylen_shadow_fade.z / (haylen_shadow_splits[cascade] - start) + 1.0, 0.0, 1.0);
     if (blend > 0.0 && cascade + 1 < cascades) {
@@ -456,7 +488,7 @@ float haylen_sample_sun_shadow(int first, vec3 p, vec3 surface_normal, vec3 l) {
     }
 
     float fade = clamp((haylen_shadow_fade.x - depth) * haylen_shadow_fade.y, 0.0, 1.0);
-    return mix(1.0, lit, fade);
+    return mix(vec3(1.0), lit, fade);
 }
 #endif
 
@@ -571,6 +603,7 @@ vec3 haylen_light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, 
 #ifdef HAYLEN_OCCLUSION
     fade *= haylen_contact_share(index);
 #endif
+    vec3 shaded = vec3(fade);
 #ifdef HAYLEN_SHADOWS
     int shadow = int(extra.z + 0.5) - 1;
     if (shadow >= 0 && fade > 0.0) {
@@ -580,10 +613,10 @@ vec3 haylen_light_point(int index, vec3 n, vec3 v, vec3 p, vec3 surface_normal, 
             int face = away.x >= away.y && away.x >= away.z ? (to_light.x < 0.0 ? 0 : 1) : (away.y >= away.z ? (to_light.y < 0.0 ? 2 : 3) : (to_light.z < 0.0 ? 4 : 5));
             shadow += face;
         }
-        fade *= haylen_sample_shadow(shadow, p, surface_normal, l, distance);
+        shaded *= haylen_sample_shadow(shadow, p, surface_normal, l, distance);
     }
 #endif
-    return haylen_reflect_light(n, v, l, diffuse_color, f0, alpha) * (haylen_light_color(index).rgb * fade);
+    return haylen_reflect_light(n, v, l, diffuse_color, f0, alpha) * (haylen_light_color(index).rgb * shaded);
 }
 
 // The cluster of the pixel at the depth, by its tile across the image, counted from the top, and its slice of depth, or -1 past the far distance of the clusters, where no light with a position reaches.
@@ -635,7 +668,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
         vec3 color = haylen_light_color(index).rgb;
         int type = int(direction.w + 0.5);
         if (type == 0) {
-            float lit = 1.0;
+            vec3 lit = vec3(1.0);
 #ifdef HAYLEN_SHADOWS
             int shadow = int(haylen_light_extra(index).z + 0.5) - 1;
             if (shadow >= 0) {

@@ -59,8 +59,9 @@ class LightClusters3D final {
     // The lights of a cluster, by their places in the lights of the view.
     [[nodiscard]] std::span<const std::uint16_t> getLights(int cell) const noexcept;
 
-    // The words of the table and the list in whole rows, and the count of the rows.
+    // The words of the table and the list in whole rows, as bytes and as their halves of 16 bits, the lower half of each word first, and the count of the rows.
     [[nodiscard]] std::span<const std::byte> getWords() const noexcept;
+    [[nodiscard]] std::span<const std::uint16_t> getHalves() const noexcept;
     [[nodiscard]] int getRows() const noexcept;
 
   private:
