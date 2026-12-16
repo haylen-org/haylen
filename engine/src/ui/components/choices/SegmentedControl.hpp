@@ -53,6 +53,9 @@ class SegmentedControl final : public Component {
     // Labels too wide for their segments draw smaller, down to this share of the size of their font, and wrap onto more lines below it.
     static constexpr float kMinLabelScale = 0.75F;
 
+    // The room a segment keeps beside the longest word of its label, since its edges fall on whole pixels.
+    static constexpr float kWordRoom = 1.0F;
+
     void readItems(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeItems(std::string_view name) const;
     [[nodiscard]] math::Insets getPadding(Context& context) const;
