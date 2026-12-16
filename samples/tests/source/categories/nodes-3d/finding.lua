@@ -6,7 +6,7 @@ local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
-local Models = require('categories.nodes-3d.models')
+local Models = require('harness.models')
 local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
@@ -115,7 +115,7 @@ function Finding:makeLooks()
         },
     }
     for kind, plant in pairs(plants) do
-        local model = Models.get('plants', plant.model)
+        local model = Models.get('nodes-3d/plants', plant.model)
         self.looks[kind] = {{mesh = model.mesh, materials = Models.materials(model, plant.materials), place = m.mat4()}}
     end
 end

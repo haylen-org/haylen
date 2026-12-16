@@ -179,14 +179,15 @@ function PhysicsView3D:hold(ray, pane, phase)
     return self:carry(ray, pane, phase)
 end
 
--- Shows a thing of a world that has a `position` and a `rotation`, such as a body or a character, as the mesh of its shape in a pane. The table `options` takes the `shape` to draw, the shape of the thing by default, the index of the `pane`, the first by default, the `scale` that the world draws at, such as 0.01 for a world built in centimeters, and the `color`, a name of the palette of the stage or a function of the thing that returns one in every frame, `body` for what moves and `scenery` for what does not by default, such as `ground` for the floor of the world, and `castsShadows`.
+-- Shows a thing of a world that has a `position` and a `rotation`, such as a body or a character, as the mesh of its shape in a pane. The table `options` takes the `shape` to draw, the shape of the thing by default, the index of the `pane`, the first by default, the `scale` that the world draws at, such as 0.01 for a world built in centimeters, and the `color`, a name of the palette of the stage or a function of the thing that returns one in every frame, `body` for what moves and `scenery` for what does not by default, such as `ground` for the floor of the world, and `castsShadows`. A thing that a model draws instead of its shape, such as a boat built in Blender over the boxes of its collider, gives the `mesh` of the model and the list of `materials` of its slots, and its shape still frames the view.
 function PhysicsView3D:show(thing, options)
     options = options or {}
     local shape = options.shape or thing.shape
     local color = options.color or (thing.type == 'static' and 'scenery' or 'body')
-    local entry = {thing = thing, shape = shape, pane = options.pane or 1, scale = options.scale or 1, color = color}
+    local entry = {thing = thing, shape = shape, pane = options.pane or 1, scale = options.scale or 1, color = not options.materials and color or nil}
     local first = type(color) == 'function' and color(thing) or color
-    entry.instance = self:renderWorld(entry.pane):add({mesh = self:meshOf(shape), materials = {self:material(first)}, castsShadows = options.castsShadows ~= false})
+    local materials = options.materials or {self:material(first)}
+    entry.instance = self:renderWorld(entry.pane):add({mesh = options.mesh or self:meshOf(shape), materials = materials, castsShadows = options.castsShadows ~= false})
     self.shown[#self.shown + 1] = entry
     self:syncShown(entry)
     return entry
@@ -204,10 +205,11 @@ function PhysicsView3D:showAll(bodies, options)
     end
 end
 
--- Shows a part that a function places in every frame, such as a wheel: `place()` returns its position and rotation in its world, and the part draws the `mesh` or the mesh of the `shape` of the options in their `pane`.
+-- Shows a part that a function places in every frame, such as a wheel: `place()` returns its position and rotation in its world, and the part draws the `mesh` or the mesh of the `shape` of the options in their `pane`, in the `color` of the palette or with the list of `materials` of the slots of a model.
 function PhysicsView3D:showPart(place, options)
-    local entry = {place = place, shape = options.shape, pane = options.pane or 1, scale = 1, color = options.color or 'scenery'}
-    entry.instance = self:renderWorld(entry.pane):add({mesh = options.mesh or self:meshOf(options.shape), materials = {self:material(entry.color)}})
+    local entry = {place = place, shape = options.shape, pane = options.pane or 1, scale = 1}
+    local materials = options.materials or {self:material(options.color or 'scenery')}
+    entry.instance = self:renderWorld(entry.pane):add({mesh = options.mesh or self:meshOf(options.shape), materials = materials})
     self.shown[#self.shown + 1] = entry
     self:syncShown(entry)
     return entry

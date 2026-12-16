@@ -6,7 +6,7 @@ local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
 local NodeMeshes = require('categories.animation-3d.node-meshes')
-local Models = require('categories.nodes-3d.models')
+local Models = require('harness.models')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local parts = require('categories.animation-3d.parts')
@@ -102,7 +102,7 @@ end
 -- The windmill of `windmill.glb`, an eight-sided tower on a stone footing with a door, a window and a round cap, and its sails, a model of their own that turns around the forward axis, with the material of each of their parts.
 function Components:makeLooks()
     local wood = parts.material('wood')
-    local mill, sails = Models.get('windmill', 'Mill'), Models.get('windmill', 'Sails')
+    local mill, sails = Models.get('nodes-3d/windmill', 'Mill'), Models.get('nodes-3d/windmill', 'Sails')
     self.looks = {
         mill = {mesh = mill.mesh, materials = Models.materials(mill, {stone = parts.material('stone', {roughness = 0.85}), wall = parts.material('cream'), wood = wood, roof = parts.material('coral'), door = parts.material('pond'), window = parts.material('ink')})},
         sails = {mesh = sails.mesh, materials = Models.materials(sails, {wood = wood, cloth = parts.material('cream', {doubleSided = true})}), position = sails.position},

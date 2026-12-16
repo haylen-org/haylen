@@ -1,13 +1,13 @@
--- The models of the tests of 3D nodes that primitives cannot make well, the hook of the crane, the plants, the windmill and the bird, which `tools/nodes-3d/write-models.py` builds in Blender into `content/nodes-3d/`. Each mesh of a file becomes one mesh of the GPU with a submesh for each of its primitives, whose material slots follow the names of the materials of the file, such as `petal` or `stem`, so a test gives each part its material by name.
+-- The models of the tests of 3D that primitives cannot make well, which a script of `tools/<category>/` builds in Blender into a GLB file of `content/<category>/`, such as the plants of the tests of nodes or the boats of the tests of physics. Each mesh of a file becomes one mesh of the GPU with a submesh for each of its primitives, whose material slots follow the names of the materials of the file, such as `petal` or `stem`, so a test gives each part its material by name.
 local graphics3d = require('haylen.graphics3d')
 local gltf = require('haylen.gltf')
 local haylen = require('haylen')
 
-local Models = haylen.class('NodeModels3D')
+local Models = haylen.class('Models3D')
 
 Models.files = {}
 
--- The model named `name` in the file `file` of `content/nodes-3d/`: `mesh`, its mesh of the GPU, `slots`, the names of its materials in the order of its material slots, and `position`, the place of its node in its parent in the file.
+-- The model named `name` in the file `file` of `content/`, named without its extension, such as `nodes-3d/plants`: `mesh`, its mesh of the GPU, `slots`, the names of its materials in the order of its material slots, and `position`, the place of its node in its parent in the file.
 function Models.get(file, name)
     local models = Models.files[file]
     if not models then
@@ -16,7 +16,7 @@ function Models.get(file, name)
     end
     local model = models[name]
     if not model then
-        error(string.format('The file "nodes-3d/%s.glb" holds no model named "%s".', file, name), 2)
+        error(string.format('The file "%s.glb" holds no model named "%s".', file, name), 2)
     end
     return model
 end
@@ -31,7 +31,7 @@ function Models.materials(model, materials)
 end
 
 function Models.read(file)
-    local document = gltf.read(string.format('nodes-3d/%s.glb', file))
+    local document = gltf.read(file .. '.glb')
     local models = {}
     for _, node in ipairs(document.nodes) do
         if node.mesh then

@@ -1,9 +1,10 @@
--- The same sea of Gerstner waves on both sides, where a light crate bobs, a heavy one sinks and a boat with a light crate in its hold rides the waves with the floor of its hold under the water line: in the first pane the water fills the hold, so it floats the cargo off the floor of the hold, in the second an exclusion that moves with the boat keeps the water out of the hold, so the cargo rests on its floor. The person sets the height of the waves and the density of the water, drops more cargo into the holds, grabs the boats and the crates, throws balls and builds both seas again.
+-- The same sea of Gerstner waves on both sides, where a light crate of wood bobs, an iron weight sinks and a work boat with a light crate in its hold rides the waves with the floor of its hold under the water line: in the first pane the water fills the hold, so it floats the cargo off the floor of the hold, in the second an exclusion that moves with the boat keeps the water out of the hold, so the cargo rests on its floor. The person sets the height of the waves and the density of the water, drops more cargo into the holds, grabs the boats, the crates and the weights, throws balls and builds both seas again.
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
+local Models = require('harness.models')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Water = haylen.class('Water3D', PhysicsView3D)
@@ -24,7 +25,7 @@ Water.slack = 0.03
 Water.cargoHalf = 0.15
 Water.maxCargo = 4
 
--- The boat: a floor of ballast between two tanks of air at its ends and two thin side walls, so it floats with its floor under the water line and its tanks high above it. The parts list the size, the position and the density of each box.
+-- The boat, the cargo and the crates are models of `content/physics-3d/water.glb`, which `tools/physics-3d/write-models.py` builds in Blender over the shapes of their bodies. The boat: a floor of ballast between two tanks of air at its ends and two thin side walls, so it floats with its floor under the water line and its tanks high above it. The parts list the size, the position and the density of each box.
 Water.parts = {
     {size = {1.4, 0.1, 1}, position = {0, -0.2, 0}, density = 2500},
     {size = {0.3, 0.7, 1}, position = {-0.85, 0.1, 0}, density = 100},
@@ -48,6 +49,9 @@ function Water:enter()
     end
     self.hull = physics3d.newCompound(children)
     self.cargoShape = physics3d.newBox({Water.cargoHalf * 2, Water.cargoHalf * 2, Water.cargoHalf * 2}, {density = 200})
+    self.crateShape = physics3d.newBox({0.5, 0.5, 0.5}, {density = 400})
+    self.weightShape = physics3d.newCylinder(0.4, 0.2, {density = 2500})
+    self.looks = self:models()
     self:build()
     self:look({pitch = math.rad(45), bounds = Water.subject})
     self:frame{
@@ -73,8 +77,8 @@ function Water:build()
         local world = physics3d.newWorld({owner = self})
         local boat = world:addBody({shape = self.hull, position = {1.5, 0, 0}, sleepEnabled = false})
         local cargo = world:addBody({shape = self.cargoShape, position = {1.5, 0, 0}, sleepEnabled = false})
-        local light = world:addBody({shape = physics3d.newBox({0.5, 0.5, 0.5}, {density = 400}), position = {-3, 0.5, 0}, sleepEnabled = false})
-        local heavy = world:addBody({shape = physics3d.newBox({0.4, 0.4, 0.4}, {density = 2500}), position = {-1.5, 0.5, 0}})
+        local light = world:addBody({shape = self.crateShape, position = {-3, 0.5, 0}, sleepEnabled = false})
+        local heavy = world:addBody({shape = self.weightShape, position = {-1.5, 0.5, 0}})
         local options = {kind = 'buoyancy', position = {0, -2, 0}, size = {9, 4, 6}, linearDrag = 0.5, angularDrag = 0.05, density = self.density, waves = self:waves()}
         if index == 2 then
             options.exclusions = {{body = boat, position = Water.hold.position, size = Water.hold.size}}
@@ -83,15 +87,38 @@ function Water:build()
         local bed = world:addBody({type = 'static', shape = physics3d.newBox({9, 0.2, 6}), position = {0, -4.1, 0}})
         local half = {world = world, sea = sea, boat = boat, cargo = cargo, extra = {}, pane = index, lowestFloat = math.huge, highestFloat = -math.huge, farthest = 0, samples = 0}
         self:show(bed, {pane = half.pane, color = 'ground'})
-        self:showAll({light, heavy}, {pane = half.pane})
-        self:show(boat, {shape = self.hull, pane = half.pane})
-        self:show(cargo, {pane = half.pane, color = 'accent'})
+        self:showModel(light, 'crate', half.pane)
+        self:showModel(heavy, 'weight', half.pane)
+        self:showModel(boat, 'boat', half.pane)
+        self:showModel(cargo, 'cargo', half.pane)
         self:showWater(sea, {pane = half.pane, x = -4.5, z = -3, width = 9, depth = 6, columns = 96, rows = 64})
         self:reach(world, {pane = index})
         self.halves[index] = half
     end
     self.time = 0
     self.worstTilt = 0
+end
+
+-- The model of each kind of body with the materials of its parts: the boat with a blue hull, a deck of planks and pale rails, the cargo of the holds in the yellow of the accent with a frame of wood, the light crate of wood and the iron weight.
+function Water:models()
+    local wood = self:material('wood')
+    local looks = {
+        boat = {model = Models.get('physics-3d/water', 'WorkBoat'), parts = {hull = self:material('body'), deck = wood, rail = self:material('stone')}},
+        cargo = {model = Models.get('physics-3d/water', 'Cargo'), parts = {panel = self:material('accent'), frame = wood}},
+        crate = {model = Models.get('physics-3d/water', 'FloatCrate'), parts = {panel = wood, frame = self:material('scenery')}},
+        weight = {model = Models.get('physics-3d/water', 'Weight'), parts = {iron = self:material('rubber')}},
+    }
+    for _, look in pairs(looks) do
+        look.mesh = look.model.mesh
+        look.materials = Models.materials(look.model, look.parts)
+    end
+    return looks
+end
+
+-- Shows a body of a pane as the model of its kind.
+function Water:showModel(body, kind, pane)
+    local look = self.looks[kind]
+    self:show(body, {pane = pane, mesh = look.mesh, materials = look.materials})
 end
 
 -- The waves of the sea, a long swell of the height of the control and a short ripple a quarter as high.
@@ -122,7 +149,7 @@ function Water:dropCargo()
             local above = half.boat.position + half.boat.rotation:rotate(m.vec3((math.random() - 0.5) * 0.6, 1, 0))
             local crate = half.world:addBody({shape = self.cargoShape, position = above, sleepEnabled = false})
             half.extra[#half.extra + 1] = crate
-            self:show(crate, {shape = self.cargoShape, pane = half.pane, color = 'accent'})
+            self:showModel(crate, 'cargo', half.pane)
         end
     end
     self:changed()

@@ -6,7 +6,7 @@ local m = require('haylen.math')
 local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
-local Models = require('categories.nodes-3d.models')
+local Models = require('harness.models')
 local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
@@ -84,7 +84,7 @@ end
 
 -- The bird of `bird.glb`, which flies along negative z, in three coats for the flock and a bright one for the first bird.
 function ManyNodes:makeBirds()
-    local bird = Models.get('bird', 'Bird')
+    local bird = Models.get('nodes-3d/bird', 'Bird')
     local beak = parts.material('sun')
     self.birdMesh = bird.mesh
     self.birdMaterials = {
