@@ -25,6 +25,8 @@ void WheeledVehicle3DBinding::readWheels(lua_State* L, int index, Vehicle::Optio
         lua::Table::readField(L, -1, "maxSteerAngle", wheel.maxSteerAngle);
         lua::Table::readField(L, -1, "maxBrakeTorque", wheel.maxBrakeTorque);
         lua::Table::readField(L, -1, "maxHandBrakeTorque", wheel.maxHandBrakeTorque);
+        lua::Table::readField(L, -1, "longitudinalFriction", wheel.longitudinalFriction);
+        lua::Table::readField(L, -1, "lateralFriction", wheel.lateralFriction);
         options.wheels.push_back(wheel);
         lua_pop(L, 1);
     }

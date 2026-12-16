@@ -2,6 +2,10 @@
 
 #include <Jolt/Physics/Vehicle/MotorcycleController.h>
 
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
 #include "3d/physics/jolt/Converter.hpp"
 #include "3d/physics/jolt/VehicleConstraintBuilder3D.hpp"
 
@@ -16,6 +20,9 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
         joltWheel->mMaxSteerAngle = wheel.maxSteerAngle;
         joltWheel->mMaxBrakeTorque = wheel.maxBrakeTorque;
         joltWheel->mMaxHandBrakeTorque = wheel.maxHandBrakeTorque;
+        setCurve(joltWheel->mLongitudinalFriction, wheel.longitudinalFriction, 1.0F);
+        setCurve(joltWheel->mLateralFriction, wheel.lateralFriction, kDegreesPerRadian);
+        tires.push_back({.longitudinalPeak = getPeak(wheel.longitudinalFriction), .lateralPeak = getPeak(wheel.lateralFriction)});
         settings.mWheels.push_back(joltWheel.GetPtr());
     }
 
@@ -61,6 +68,14 @@ WheeledConstraint3D::WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body&
     controller->mDifferentialLimitedSlipRatio = options.differentialLimitedSlipRatio;
     settings.mController = controller.GetPtr();
     constraint = VehicleConstraintBuilder3D::add(system, chassis, settings);
+    // clang-format off
+    constraint->SetCombineFriction([this](JPH::uint wheelIndex, float& longitudinal, float& lateral, const JPH::Body& ground, const JPH::SubShapeID&) {
+        combineFriction(wheelIndex, longitudinal, lateral, ground);
+    });
+    getController().SetTireMaxImpulseCallback([this](JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction, float, float, float) {
+        limitTire(wheelIndex, longitudinal, lateral, suspensionImpulse, longitudinalFriction, lateralFriction);
+    });
+    // clang-format on
 }
 
 WheeledConstraint3D::~WheeledConstraint3D() {
@@ -69,6 +84,45 @@ WheeledConstraint3D::~WheeledConstraint3D() {
 
 JPH::WheeledVehicleController& WheeledConstraint3D::getController() const {
     return *static_cast<JPH::WheeledVehicleController*>(constraint->GetController());
+}
+
+// The slip angles of the curves of Jolt are in degrees.
+void WheeledConstraint3D::setCurve(JPH::LinearCurve& target, const std::vector<math::Vec2>& points, float slipScale) {
+    target.Clear();
+    target.Reserve(static_cast<JPH::uint>(points.size()));
+    for (const math::Vec2 point : points) {
+        target.AddPoint(point.x * slipScale, point.y);
+    }
+}
+
+float WheeledConstraint3D::getPeak(const std::vector<math::Vec2>& points) {
+    const auto friction = [](math::Vec2 point) { return point.y; };
+    return std::ranges::max(points, {}, friction).y;
+}
+
+// A tire grips the ground with the geometric mean of its friction and the friction of the ground, and the wheel keeps the friction of the ground for the ellipse of its grip.
+void WheeledConstraint3D::combineFriction(JPH::uint wheelIndex, float& longitudinal, float& lateral, const JPH::Body& ground) {
+    Tire& tire = tires[wheelIndex];
+    tire.ground = ground.GetFriction();
+    longitudinal = std::sqrt(longitudinal * tire.ground);
+    lateral = std::sqrt(lateral * tire.ground);
+}
+
+// A tire pushes the ground with at most the peak of each of its frictions times its load, and both pushes together stay within the ellipse of those peaks. The solver works the impulse along the wheel out first, so the impulse across the wheel keeps what the impulse along it left of the ellipse.
+void WheeledConstraint3D::limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction) const {
+    longitudinal = longitudinalFriction * suspensionImpulse;
+    lateral = lateralFriction * suspensionImpulse;
+
+    const Tire& tire = tires[wheelIndex];
+    const float longitudinalGrip = std::sqrt(tire.longitudinalPeak * tire.ground) * suspensionImpulse;
+    if (longitudinalGrip <= 0.0F) {
+        return;
+    }
+
+    const auto& wheel = static_cast<const JPH::WheelWV&>(*constraint->GetWheel(wheelIndex));
+    const float used = std::min(std::abs(wheel.GetLongitudinalLambda()) / longitudinalGrip, 1.0F);
+    const float lateralGrip = std::sqrt(tire.lateralPeak * tire.ground) * suspensionImpulse;
+    lateral = std::min(lateral, lateralGrip * std::sqrt(1.0F - used * used));
 }
 
 // An input that moves the vehicle wakes the chassis, which a sleeping vehicle would not feel otherwise.

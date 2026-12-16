@@ -1081,6 +1081,10 @@ Each wheel takes these keys:
 | `radius`, `width` | number | `0.3`, `0.1` | The size of the wheel in meters. |
 | `maxSteerAngle` | number | 35 degrees in radians | How far the wheel steers at rest, from 0 for a wheel that does not steer to a quarter turn. |
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The most the brake and the hand brake hold the wheel, in newton meters. |
+| `longitudinalFriction` | list | `{{0, 0}, {0.06, 1.2}, {0.2, 1}}` | The friction of the tire along the wheel, a curve of `{slip, friction}` points or `Vec2` values over the slip ratio, 0 while the tire rolls with the ground and 1 when it slides locked. |
+| `lateralFriction` | list | `{{0, 0}, {0.05, 1.2}, {0.35, 1}}` | The friction of the tire across the wheel, a curve of `{slip, friction}` points over the slip angle in radians. |
+
+The points of a friction curve join with straight lines, and the curve stays flat past its first and last points. The defaults are a road tire, which peaks at 1.2 just past a small slip and slides at 1. The friction of the ground combines with the curve, and the tire pushes the ground with at most that friction times its load, whichever way it pushes: what drives or brakes the wheel takes its share first, and the grip across the wheel keeps what is left of the ellipse of the two frictions, as the [guide](../3d/physics.md#tires) explains.
 
 - No wheels raise `A 3D vehicle needs at least one wheel.`, and a missing list raises `A 3D vehicle needs the option "wheels", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.`.
 - A wheel whose position is not finite, whose directions are zero, whose radius or `suspensionFrequency` is not above zero, whose `suspensionMaxLength` is below its `suspensionMinLength` or whose sizes or `suspensionDamping` are negative raises `The wheels of a 3D vehicle need finite positions, directions that are not zero, a radius and a "suspensionFrequency" above zero, a "suspensionMaxLength" of at least the "suspensionMinLength" and sizes and a "suspensionDamping" of zero or more.`, and negative brakes or a steering past a quarter turn raise `The "maxBrakeTorque" and "maxHandBrakeTorque" of the wheels of a 3D vehicle must be finite numbers of zero or more, and their "maxSteerAngle" an angle from 0 to a quarter turn, in radians.`.
@@ -1089,6 +1093,7 @@ Each wheel takes these keys:
 - No differential, a differential out of range or shares of the engine that do not add up to 1 raise `A 3D vehicle needs at least one differential, each with a "ratio" above zero, a "leftRightSplit" from 0 to 1, a "limitedSlipRatio" above 1 and an "engineTorqueRatio" of zero or more, and the "engineTorqueRatio" values of its differentials, their shares of the engine, must add up to 1.`, and a `differentialLimitedSlipRatio` of 1 or less raises `The "differentialLimitedSlipRatio" of a 3D vehicle must be a number above 1.`.
 - An anti-roll bar with a negative stiffness raises `The anti-roll bars of a 3D vehicle need a "stiffness" of zero or more.`.
 - A `steeringSpeed` or `highSpeed` that is not above zero, or a `highSpeedLock` outside 0 to 1, raises `The "steeringSpeed" and "highSpeed" of a 3D vehicle must be finite numbers above zero, and its "highSpeedLock" a share from 0 to 1.`.
+- A friction curve without points, with a slip or a friction below zero, or whose slips do not grow from each point to the next raises `The "longitudinalFriction" and "lateralFriction" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.`.
 - A motorcycle of another number of wheels raises `A 3D motorcycle needs two wheels, the front wheel first.`.
 - A world that holds `maxBodies` bodies already raises `The 3D physics world holds "maxBodies" bodies already.` with what to do.
 
@@ -1277,11 +1282,11 @@ The properties of the `vehicleWheel` component of a child of a vehicle node. The
 | `suspensionFrequency`, `suspensionDamping` | number | `1.5`, `0.5` | The stiffness of the spring in hertz and its damping ratio. |
 | `maxSteerAngle` | number | `0` | How far the wheel steers in radians, `0` for a wheel that does not steer. |
 | `maxBrakeTorque`, `maxHandBrakeTorque` | number | `1500`, `4000` | The torque of the brake and of the hand brake in newton meters. |
-| `longitudinalFriction`, `lateralFriction` | number | `4`, `2` | The grip of the tire along and across its direction. |
+| `longitudinalFriction`, `lateralFriction` | list or number | `nil` | The friction along and across the wheel: for a tire a curve of `{slip, friction}` points, over the slip ratio along the wheel and the slip angle in radians across it, as the wheels of [`world:addWheeledVehicle`](#worldaddwheeledvehicleoptions) take, and for a wheel of a track one number, as the wheels of [`world:addTrackedVehicle`](#worldaddtrackedvehicleoptions) take. Without it the wheel grips as a road tire or a track. |
 | `driven` | boolean | `false` | Whether the engine turns the wheel. A vehicle on tracks needs one driven wheel on each track. |
 | `track` | string | `'none'` | The track of the wheel of a vehicle on tracks, `'left'` or `'right'`. |
 
-Another key raises `A vehicle wheel has no property "<key>".`.
+Another key raises `A vehicle wheel has no property "<key>".`, and a friction that is neither a list nor a number raises `The vehicle wheel property "lateralFriction" takes a curve of {slip, friction} points for a tire, one number for a wheel of a track, or nil for the friction of a road tire or of a track.`. A tire whose friction is a number, or a wheel of a track whose friction is a list, does not build, with `The "lateralFriction" of a tire is a curve of {slip, friction} points, such as {{0, 0}, {0.05, 1.2}, {0.35, 1}}.` or `The "lateralFriction" of a wheel of a track is one number.` as the reason.
 
 ### Vehicle3D properties
 

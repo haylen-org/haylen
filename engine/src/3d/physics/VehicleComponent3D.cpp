@@ -265,7 +265,10 @@ WheeledVehicle3D::Options VehicleComponent3D::Pool::wheeledOptions(const Vehicle
 
     for (const BuiltWheel& built : vehicle.wheels) {
         const VehicleWheelComponent3D::Wheel& wheel = built.wheel;
-        options.wheels.push_back({.position = built.position, .suspensionMinLength = wheel.suspensionMinLength, .suspensionMaxLength = wheel.suspensionMaxLength, .suspensionFrequency = wheel.suspensionFrequency, .suspensionDamping = wheel.suspensionDamping, .radius = wheel.radius, .width = wheel.width, .maxSteerAngle = wheel.maxSteerAngle, .maxBrakeTorque = wheel.maxBrakeTorque, .maxHandBrakeTorque = wheel.maxHandBrakeTorque});
+        WheeledVehicle3D::Wheel tire{.position = built.position, .suspensionMinLength = wheel.suspensionMinLength, .suspensionMaxLength = wheel.suspensionMaxLength, .suspensionFrequency = wheel.suspensionFrequency, .suspensionDamping = wheel.suspensionDamping, .radius = wheel.radius, .width = wheel.width, .maxSteerAngle = wheel.maxSteerAngle, .maxBrakeTorque = wheel.maxBrakeTorque, .maxHandBrakeTorque = wheel.maxHandBrakeTorque};
+        readTireFriction("longitudinalFriction", wheel.longitudinalFriction, tire.longitudinalFriction);
+        readTireFriction("lateralFriction", wheel.lateralFriction, tire.lateralFriction);
+        options.wheels.push_back(std::move(tire));
     }
 
     std::vector<bool> paired(vehicle.wheels.size(), false);
@@ -318,7 +321,10 @@ TrackedVehicle3D::Options VehicleComponent3D::Pool::trackedOptions(const Vehicle
     std::optional<std::size_t> rightDriven;
     for (std::size_t index = 0; index < vehicle.wheels.size(); ++index) {
         const VehicleWheelComponent3D::Wheel& wheel = vehicle.wheels[index].wheel;
-        options.wheels.push_back({.position = vehicle.wheels[index].position, .suspensionMinLength = wheel.suspensionMinLength, .suspensionMaxLength = wheel.suspensionMaxLength, .suspensionFrequency = wheel.suspensionFrequency, .suspensionDamping = wheel.suspensionDamping, .radius = wheel.radius, .width = wheel.width, .longitudinalFriction = wheel.longitudinalFriction, .lateralFriction = wheel.lateralFriction});
+        TrackedVehicle3D::Wheel trackWheel{.position = vehicle.wheels[index].position, .suspensionMinLength = wheel.suspensionMinLength, .suspensionMaxLength = wheel.suspensionMaxLength, .suspensionFrequency = wheel.suspensionFrequency, .suspensionDamping = wheel.suspensionDamping, .radius = wheel.radius, .width = wheel.width};
+        readTrackFriction("longitudinalFriction", wheel.longitudinalFriction, trackWheel.longitudinalFriction);
+        readTrackFriction("lateralFriction", wheel.lateralFriction, trackWheel.lateralFriction);
+        options.wheels.push_back(trackWheel);
         if (wheel.track == VehicleWheelComponent3D::Track::None) {
             throw std::invalid_argument("Every wheel of a vehicle on tracks names its \"track\", \"left\" or \"right\".");
         }
@@ -338,6 +344,34 @@ TrackedVehicle3D::Options VehicleComponent3D::Pool::trackedOptions(const Vehicle
     options.leftTrack.drivenWheel = *leftDriven;
     options.rightTrack.drivenWheel = *rightDriven;
     return options;
+}
+
+void VehicleComponent3D::Pool::readTireFriction(std::string_view property, const core::Json& value, std::vector<math::Vec2>& target) {
+    if (value.is_null()) {
+        return;
+    }
+
+    const auto isPoint = [](const core::Json& point) { return point.is_array() && point.size() == 2 && point[0].is_number() && point[1].is_number(); };
+    if (!value.is_array() || !std::ranges::all_of(value, isPoint)) {
+        throw std::invalid_argument("The \"" + std::string(property) + "\" of a tire is a curve of {slip, friction} points, such as {{0, 0}, {0.05, 1.2}, {0.35, 1}}.");
+    }
+
+    target.clear();
+    for (const core::Json& point : value) {
+        target.push_back({point[0].get<float>(), point[1].get<float>()});
+    }
+}
+
+void VehicleComponent3D::Pool::readTrackFriction(std::string_view property, const core::Json& value, float& target) {
+    if (value.is_null()) {
+        return;
+    }
+
+    if (!value.is_number()) {
+        throw std::invalid_argument("The \"" + std::string(property) + "\" of a wheel of a track is one number.");
+    }
+
+    target = value.get<float>();
 }
 
 void VehicleComponent3D::Pool::place(Vehicle& vehicle) const {

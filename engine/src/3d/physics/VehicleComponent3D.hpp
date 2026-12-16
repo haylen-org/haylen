@@ -26,6 +26,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -118,6 +119,9 @@ class VehicleComponent3D final : public nodes3d::ComponentType3D {
         void build(Vehicle& vehicle, const std::shared_ptr<World>& world) const;
         [[nodiscard]] WheeledVehicle3D::Options wheeledOptions(const Vehicle& vehicle, const World& world) const;
         [[nodiscard]] TrackedVehicle3D::Options trackedOptions(const Vehicle& vehicle, const World& world) const;
+        // Reads the friction of a wheel from its property: a curve of {slip, friction} points for a tire, one number for a wheel of a track, and null keeps the friction it has.
+        static void readTireFriction(std::string_view property, const core::Json& value, std::vector<math::Vec2>& target);
+        static void readTrackFriction(std::string_view property, const core::Json& value, float& target);
         // Places the node of the vehicle where its chassis is, blended between the last two steps in a world that interpolates, and the models of its wheels where the wheels ride.
         void place(Vehicle& vehicle) const;
 

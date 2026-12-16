@@ -13,6 +13,7 @@
 #include "haylen/3d/physics/VehicleWheelState3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::physics3d {
@@ -24,6 +25,7 @@ class WheeledVehicleMotion3D;
 class WheeledVehicle3D final {
   public:
     // A wheel, attached at `position` of the chassis, where its suspension starts, and travelling along `suspensionDirection` between the two lengths in meters, as a spring of the frequency in hertz and the damping ratio. The wheel turns around `steeringAxis` up to `maxSteerAngle` radians, and its brakes give at most the torques in newton meters. Directions are in the space of the chassis.
+    // The friction of the tire is two curves of points, each a slip and the friction at that slip, joined by straight lines and flat past their ends: `longitudinalFriction` along the wheel over the slip ratio, 0 while the tire rolls with the ground and 1 when it slides locked, and `lateralFriction` across it over the slip angle in radians. The defaults are a road tire, which peaks at 1.2 just past a small slip and slides at 1. The friction of the ground combines with the curve, and the tire pushes the ground with at most that friction times its load, whichever way it pushes: what drives or brakes the wheel takes its share first, and the grip across the wheel keeps what is left of the ellipse of the two frictions, so a wheel that spins or locks slides sideways.
     struct Wheel {
         math::Vec3 position{};
         math::Vec3 suspensionDirection{0.0F, -1.0F, 0.0F};
@@ -39,6 +41,8 @@ class WheeledVehicle3D final {
         float maxSteerAngle = 35.0F * math::Math::kPi / 180.0F;
         float maxBrakeTorque = 1500.0F;
         float maxHandBrakeTorque = 4000.0F;
+        std::vector<math::Vec2> longitudinalFriction{{0.0F, 0.0F}, {0.06F, 1.2F}, {0.2F, 1.0F}};
+        std::vector<math::Vec2> lateralFriction{{0.0F, 0.0F}, {0.05F, 1.2F}, {0.35F, 1.0F}};
     };
 
     // A differential between two wheels, by their indexes in the list of wheels, or of one wheel, which takes all its torque, as the rear wheel of a motorcycle does: its ratio, the share of the torque that goes to the left wheel, how much faster one wheel may spin than the other before the differential locks, and the share of the torque of the engine that it takes. A vehicle has at least one differential, and the shares of the engine of its differentials add up to 1.
@@ -141,6 +145,7 @@ class WheeledVehicle3D final {
 
     void check(const Options& value) const;
     static void checkDifferentials(const Options& value);
+    [[nodiscard]] static bool isFrictionCurve(const std::vector<math::Vec2>& points);
     void requireLive() const;
     void steer(float deltaSeconds);
 

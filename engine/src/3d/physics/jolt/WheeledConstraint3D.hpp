@@ -7,12 +7,15 @@
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 
 #include <cstddef>
+#include <vector>
 
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics3d::jolt {
 
-// The motion of a wheeled vehicle by a vehicle constraint of Jolt, with the controller of wheels or, for a motorcycle, of a motorcycle, which Jolt runs as a step listener of the physics system before every collision step.
+// The motion of a wheeled vehicle by a vehicle constraint of Jolt, with the controller of wheels or, for a motorcycle, of a motorcycle, which Jolt runs as a step listener of the physics system before every collision step. Its tires grip within the ellipse of their two frictions.
 class WheeledConstraint3D final : public WheeledVehicleMotion3D {
   public:
     WheeledConstraint3D(JPH::PhysicsSystem& physics, JPH::Body& chassis, const WheeledVehicle3D::Options& options);
@@ -28,10 +31,23 @@ class WheeledConstraint3D final : public WheeledVehicleMotion3D {
     [[nodiscard]] VehicleWheelState3D getWheel(std::size_t index) const override;
 
   private:
+    struct Tire {
+        float longitudinalPeak = 0.0F;
+        float lateralPeak = 0.0F;
+        float ground = 0.0F;
+    };
+
+    static constexpr float kDegreesPerRadian = 180.0F / math::Math::kPi;
+
+    static void setCurve(JPH::LinearCurve& target, const std::vector<math::Vec2>& points, float slipScale);
+    [[nodiscard]] static float getPeak(const std::vector<math::Vec2>& points);
     [[nodiscard]] JPH::WheeledVehicleController& getController() const;
+    void combineFriction(JPH::uint wheelIndex, float& longitudinal, float& lateral, const JPH::Body& ground);
+    void limitTire(JPH::uint wheelIndex, float& longitudinal, float& lateral, float suspensionImpulse, float longitudinalFriction, float lateralFriction) const;
 
     JPH::PhysicsSystem& system;
     JPH::Ref<JPH::VehicleConstraint> constraint;
+    std::vector<Tire> tires;
 };
 
 } // namespace haylen::physics3d::jolt

@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "3d/physics/jolt/Backend.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
@@ -14,6 +15,7 @@
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
 #include "haylen/3d/physics/World.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Vec2.hpp"
 
 namespace haylen::physics3d {
 
@@ -41,6 +43,78 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         options.differentials.push_back({.leftWheel = 0, .rightWheel = 1});
         options.antiRollBars = {{.leftWheel = 0, .rightWheel = 1}, {.leftWheel = 2, .rightWheel = 3}};
         return options;
+    }
+
+    // Which wheels of a car the engine drives.
+    enum class Layout {
+        Front,
+        Rear,
+        All,
+    };
+
+    // How a vehicle takes a hard turn: the least that its up points up, the largest angle between where it heads and where it goes, and how far it turned around its up.
+    struct Turn {
+        float lowest = 1.0F;
+        float slide = 0.0F;
+        float turned = 0.0F;
+    };
+
+    // A road car of 1300 kilograms at its real size, with its center of mass 0.47 meters above the ground over a track of 1.6 meters, whose front wheels steer and whose layout says which wheels drive. The rear tires take the lateral friction when it is given.
+    [[nodiscard]] WheeledVehicle3D::Options roadCar(Layout layout, const std::vector<math::Vec2>& rearLateral = {}) const {
+        WheeledVehicle3D::Options options{.shape = make(CollisionShape3D::Box{.size = {1.6F, 0.6F, 4.2F}}), .position = {0.0F, 0.7F, 0.0F}, .mass = 1300.0F, .centerOfMass = math::Vec3{0.0F, -0.15F, 0.0F}};
+        for (const math::Vec3 position : {math::Vec3{-0.8F, -0.1F, -1.35F}, math::Vec3{0.8F, -0.1F, -1.35F}, math::Vec3{-0.8F, -0.1F, 1.35F}, math::Vec3{0.8F, -0.1F, 1.35F}}) {
+            const bool front = position.z < 0.0F;
+            WheeledVehicle3D::Wheel wheel{.position = position, .suspensionMinLength = 0.1F, .suspensionMaxLength = 0.3F, .radius = 0.33F, .width = 0.22F, .maxSteerAngle = front ? 0.5F : 0.0F};
+            if (!front && !rearLateral.empty()) {
+                wheel.lateralFriction = rearLateral;
+            }
+            options.wheels.push_back(wheel);
+        }
+
+        const WheeledVehicle3D::Differential frontAxle{.leftWheel = 0, .rightWheel = 1};
+        const WheeledVehicle3D::Differential rearAxle{.leftWheel = 2, .rightWheel = 3};
+        options.differentials = layout == Layout::Front ? std::vector{frontAxle} : layout == Layout::Rear ? std::vector{rearAxle} : std::vector{frontAxle, rearAxle};
+        for (WheeledVehicle3D::Differential& differential : options.differentials) {
+            differential.engineTorqueRatio = 1.0F / static_cast<float>(options.differentials.size());
+        }
+
+        options.antiRollBars = {{.leftWheel = 0, .rightWheel = 1}, {.leftWheel = 2, .rightWheel = 3}};
+        return options;
+    }
+
+    // Drives the car straight up to the speed in meters per second, then holds the full lock to the right with the throttle for five seconds.
+    [[nodiscard]] Turn turnHard(const WheeledVehicle3D::Options& options, float speed, float throttle) {
+        World world({}, backend);
+        addFloor(world);
+        WheeledVehicle3D vehicle(world, options);
+        drive(world, vehicle, WheeledVehicle3D::Input{}, 60);
+        vehicle.setInput({.forward = 1.0F});
+        for (int step = 0; step < 900 && vehicle.getBody().getLinearVelocity().getLength() < speed; ++step) {
+            world.step(kStep);
+        }
+
+        vehicle.setInput({.forward = throttle, .right = 1.0F});
+        return follow(world, vehicle, 300);
+    }
+
+    // Steps the world and records how the vehicle takes the turn it is in.
+    template <typename Vehicle> [[nodiscard]] static Turn follow(World& world, const Vehicle& vehicle, int steps) {
+        Turn turn;
+        for (int step = 0; step < steps; ++step) {
+            world.step(kStep);
+            const Body body = vehicle.getBody();
+            const math::Vec3 velocity = body.getLinearVelocity();
+            const float along = math::Vec3::dot(velocity, body.getRotation().rotate(math::Vec3::forward()));
+            const float across = math::Vec3::dot(velocity, body.getRotation().rotate({1.0F, 0.0F, 0.0F}));
+            if (velocity.getLength() > 1.0F) {
+                turn.slide = std::max(turn.slide, std::abs(std::atan2(across, std::abs(along))));
+            }
+
+            turn.lowest = std::min(turn.lowest, uprightness(vehicle));
+            turn.turned += body.getAngularVelocity().y * kStep;
+        }
+
+        return turn;
     }
 
     // A motorcycle of two wheels, the front one first, that faces negative z and drives its rear wheel.
@@ -263,6 +337,67 @@ TEST_F(PhysicsVehicle3DTest, StaysOnItsWheelsAtFullThrottleAndAFullLock) {
     }
 }
 
+// The drive takes its share of the grip of the front tires first, so a car whose front wheels drive and steer slides wide at its full lock with the throttle open, and never spins or rolls over.
+TEST_F(PhysicsVehicle3DTest, SlidesWideAtAFullLockWithFrontWheelDrive) {
+    for (const float speed : {8.0F, 14.0F}) {
+        for (const float throttle : {0.5F, 1.0F}) {
+            const Turn turn = turnHard(roadCar(Layout::Front), speed, throttle);
+            SCOPED_TRACE(testing::Message() << speed << " meters per second, throttle " << throttle);
+            EXPECT_GT(turn.lowest, 0.9F);
+            EXPECT_LT(turn.slide, 0.3F);
+            EXPECT_LT(turn.turned, -1.0F);
+        }
+    }
+}
+
+// The power takes its share of the grip of the rear tires, so a car whose rear wheels drive turns tighter under the throttle than one whose front wheels drive. It holds its full lock off the throttle and at a part throttle, swings its rear out only once the full throttle spins its rear wheels, and never rolls over.
+TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithRearWheelDriveUntilTheFullThrottleSwingsItsRearOut) {
+    const Turn front = turnHard(roadCar(Layout::Front), 8.0F, 0.5F);
+    const Turn rear = turnHard(roadCar(Layout::Rear), 8.0F, 0.5F);
+    EXPECT_LT(rear.turned, front.turned);
+
+    for (const float speed : {8.0F, 14.0F}) {
+        for (const float throttle : {0.0F, 0.3F}) {
+            const Turn turn = turnHard(roadCar(Layout::Rear), speed, throttle);
+            SCOPED_TRACE(testing::Message() << speed << " meters per second, throttle " << throttle);
+            EXPECT_GT(turn.lowest, 0.9F);
+            EXPECT_LT(turn.slide, 0.3F);
+            EXPECT_LT(turn.turned, -1.0F);
+        }
+    }
+
+    const Turn power = turnHard(roadCar(Layout::Rear), 8.0F, 1.0F);
+    EXPECT_GT(power.lowest, 0.9F);
+    EXPECT_GT(power.slide, 1.0F);
+}
+
+// Rear tires that grip more across the wheel than the front ones, as a road car takes them, keep a car whose rear wheels drive from spinning at half throttle at its full lock, where the same car on the same tires all around swings its rear out.
+TEST_F(PhysicsVehicle3DTest, HoldsTheRearOfARearWheelDriveCarOnRearTiresThatGripMore) {
+    const std::vector<math::Vec2> rearTire{{0.0F, 0.0F}, {0.05F, 1.4F}, {0.35F, 1.2F}};
+    for (const float speed : {8.0F, 14.0F}) {
+        const Turn plain = turnHard(roadCar(Layout::Rear), speed, 0.5F);
+        const Turn gripped = turnHard(roadCar(Layout::Rear, rearTire), speed, 0.5F);
+        SCOPED_TRACE(testing::Message() << speed << " meters per second");
+        EXPECT_GT(plain.slide, 0.75F);
+        EXPECT_GT(gripped.lowest, 0.9F);
+        EXPECT_LT(gripped.slide, 0.75F);
+        EXPECT_LT(gripped.turned, -1.0F);
+    }
+}
+
+// A car that drives all four wheels shares the drive between both axles, so it holds its full lock with the throttle open on the same tires all around.
+TEST_F(PhysicsVehicle3DTest, HoldsAFullLockWithAllWheelDrive) {
+    for (const float speed : {8.0F, 14.0F}) {
+        for (const float throttle : {0.5F, 1.0F}) {
+            const Turn turn = turnHard(roadCar(Layout::All), speed, throttle);
+            SCOPED_TRACE(testing::Message() << speed << " meters per second, throttle " << throttle);
+            EXPECT_GT(turn.lowest, 0.9F);
+            EXPECT_LT(turn.slide, 0.3F);
+            EXPECT_LT(turn.turned, -1.0F);
+        }
+    }
+}
+
 TEST_F(PhysicsVehicle3DTest, RidesAMotorcycleUprightAndLeansIntoItsTurns) {
     World world({}, backend);
     addFloor(world);
@@ -381,6 +516,23 @@ TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleOnTheSpotWhenItsTracksRunOpposi
     EXPECT_LT(turned, -1.0F);
     EXPECT_LT(sideways.getLength(), 1.0F);
     EXPECT_GT(uprightness(vehicle), 0.98F);
+}
+
+// A tank at its top speed that slows one track and then runs it backward turns hard on the friction of its tracks, sliding across the ground instead of rolling over.
+TEST_F(PhysicsVehicle3DTest, TurnsATrackedVehicleHardAtSpeedWithoutRolling) {
+    World world({}, backend);
+    addFloor(world);
+    TrackedVehicle3D vehicle(world, tank());
+    drive(world, vehicle, TrackedVehicle3D::Input{}, 60);
+    drive(world, vehicle, TrackedVehicle3D::Input{.forward = 1.0F}, 600);
+    ASSERT_GT(vehicle.getBody().getLinearVelocity().getLength(), 4.0F);
+
+    vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = 0.2F});
+    const Turn slowed = follow(world, vehicle, 180);
+    vehicle.setInput({.forward = 1.0F, .leftRatio = 1.0F, .rightRatio = -1.0F});
+    const Turn reversed = follow(world, vehicle, 180);
+    EXPECT_GT(std::min(slowed.lowest, reversed.lowest), 0.95F);
+    EXPECT_LT(slowed.turned + reversed.turned, -1.5F);
 }
 
 // A ramp of 30 degrees takes more than the engine of the car gives its wheels, while the tank grips it with its tracks and climbs.

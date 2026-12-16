@@ -5,6 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "3d/physics/VehicleHelper3D.hpp"
 #include "haylen/3d/physics/WheeledVehicleMotion3D.hpp"
@@ -58,6 +59,10 @@ void WheeledVehicle3D::check(const Options& value) const {
         if (!wheel.steeringAxis.isFinite() || wheel.steeringAxis.isZero()) {
             throw std::invalid_argument("The \"steeringAxis\" of a wheel of a 3D vehicle must be a finite direction that is not zero.");
         }
+
+        if (!isFrictionCurve(wheel.longitudinalFriction) || !isFrictionCurve(wheel.lateralFriction)) {
+            throw std::invalid_argument("The \"longitudinalFriction\" and \"lateralFriction\" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.");
+        }
     }
 
     const auto inRange = [&value](std::size_t index) { return index < value.wheels.size(); };
@@ -104,6 +109,12 @@ void WheeledVehicle3D::checkDifferentials(const Options& value) {
     if (!(value.differentialLimitedSlipRatio > 1.0F)) {
         throw std::invalid_argument("The \"differentialLimitedSlipRatio\" of a 3D vehicle must be a number above 1.");
     }
+}
+
+bool WheeledVehicle3D::isFrictionCurve(const std::vector<math::Vec2>& points) {
+    const auto valid = [](math::Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y) && point.x >= 0.0F && point.y >= 0.0F; };
+    const auto growing = [](math::Vec2 lhs, math::Vec2 rhs) { return lhs.x >= rhs.x; };
+    return !points.empty() && std::ranges::all_of(points, valid) && std::ranges::adjacent_find(points, growing) == points.end();
 }
 
 void WheeledVehicle3D::requireLive() const {

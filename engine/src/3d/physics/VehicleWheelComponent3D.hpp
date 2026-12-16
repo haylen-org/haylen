@@ -28,7 +28,7 @@ class VehicleWheelComponent3D final : public nodes3d::ComponentType3D {
         Right,
     };
 
-    // A wheel as its properties set it, with the meanings of `WheeledVehicle3D::Wheel` and `TrackedVehicle3D::Wheel`: whether the engine drives it and which track it runs in.
+    // A wheel as its properties set it, with the meanings of `WheeledVehicle3D::Wheel` and `TrackedVehicle3D::Wheel`: whether the engine drives it and which track it runs in. Its frictions are the curves of a tire, the numbers of a wheel of a track, or null for the friction of a road tire or of a track, which the vehicle reads as it builds.
     struct Wheel {
         float radius = 0.3F;
         float width = 0.1F;
@@ -39,8 +39,8 @@ class VehicleWheelComponent3D final : public nodes3d::ComponentType3D {
         float maxSteerAngle = 0.0F;
         float maxBrakeTorque = 1500.0F;
         float maxHandBrakeTorque = 4000.0F;
-        float longitudinalFriction = 4.0F;
-        float lateralFriction = 2.0F;
+        core::Json longitudinalFriction{};
+        core::Json lateralFriction{};
         bool driven = false;
         Track track = Track::None;
 
@@ -48,7 +48,10 @@ class VehicleWheelComponent3D final : public nodes3d::ComponentType3D {
     };
 
     // The properties of a wheel that are numbers, by their names.
-    static constexpr std::array<std::pair<std::string_view, float Wheel::*>, 11> kNumbers{{{"radius", &Wheel::radius}, {"width", &Wheel::width}, {"suspensionMinLength", &Wheel::suspensionMinLength}, {"suspensionMaxLength", &Wheel::suspensionMaxLength}, {"suspensionFrequency", &Wheel::suspensionFrequency}, {"suspensionDamping", &Wheel::suspensionDamping}, {"maxSteerAngle", &Wheel::maxSteerAngle}, {"maxBrakeTorque", &Wheel::maxBrakeTorque}, {"maxHandBrakeTorque", &Wheel::maxHandBrakeTorque}, {"longitudinalFriction", &Wheel::longitudinalFriction}, {"lateralFriction", &Wheel::lateralFriction}}};
+    static constexpr std::array<std::pair<std::string_view, float Wheel::*>, 9> kNumbers{{{"radius", &Wheel::radius}, {"width", &Wheel::width}, {"suspensionMinLength", &Wheel::suspensionMinLength}, {"suspensionMaxLength", &Wheel::suspensionMaxLength}, {"suspensionFrequency", &Wheel::suspensionFrequency}, {"suspensionDamping", &Wheel::suspensionDamping}, {"maxSteerAngle", &Wheel::maxSteerAngle}, {"maxBrakeTorque", &Wheel::maxBrakeTorque}, {"maxHandBrakeTorque", &Wheel::maxHandBrakeTorque}}};
+
+    // The properties of a wheel that hold its friction, by their names.
+    static constexpr std::array<std::pair<std::string_view, core::Json Wheel::*>, 2> kFrictions{{{"longitudinalFriction", &Wheel::longitudinalFriction}, {"lateralFriction", &Wheel::lateralFriction}}};
 
     class Pool final : public nodes3d::ComponentPool3D {
       public:

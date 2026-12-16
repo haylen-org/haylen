@@ -407,11 +407,38 @@ function scene:fixedUpdate(seconds)
 end
 ```
 
+### Tires
+
+A tire grips the ground by its friction, and its friction depends on how much it slips. The slip ratio says how much faster or slower the tire turns than the ground passes under it, from 0 while it rolls with the ground to 1 when it is locked and slides. The slip angle says how far the ground passes under it across its direction, in radians. Each wheel of a `WheeledVehicle3D` holds two friction curves: `longitudinalFriction` over the slip ratio and `lateralFriction` over the slip angle, each a list of `{slip, friction}` points joined by straight lines. The default is a road tire. Its friction climbs to 1.2 at a slip ratio of 0.06 or a slip angle of 0.05 radians, about 3 degrees, and falls to 1 once the tire slides. The friction of the ground combines with the curve, so the same tire grips less on ice than on asphalt.
+
+A tire pushes the ground with at most the peak of each of its frictions times the load on it, and both pushes together stay within the ellipse of those two peaks. The force that drives or brakes the wheel takes its share of the ellipse first, and the grip across the wheel keeps what is left. So a tire that rolls under a little drive still grips across almost all it can, while a wheel that spins under power or locks under the brake slides sideways, as a real tire does. A car with front-wheel drive that turns at its full lock with the throttle open slides wide instead of spinning or rolling over. A car with rear-wheel drive turns tighter under the throttle and holds its full lock off the throttle and at a part throttle, while the full throttle spins its rear wheels and swings its rear out, and so does the hand brake.
+
+Road cars are set up to slide wide before their rear lets go, which keeps them calm in the hands of a driver. A car with rear-wheel drive gets that from rear tires that hold a little more across the wheel than the front ones, as the wider rear tires of a road car do:
+
+```lua
+local rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
+local car = world:addWheeledVehicle({
+    shape = physics3d.newBox({1.8, 0.6, 4}),
+    position = {0, 1, 0},
+    centerOfMass = {0, -0.3, 0},
+    wheels = {
+        {position = {-0.9, -0.3, -1.4}},
+        {position = {0.9, -0.3, -1.4}},
+        {position = {-0.9, -0.3, 1.4}, maxSteerAngle = 0, lateralFriction = rearTire},
+        {position = {0.9, -0.3, 1.4}, maxSteerAngle = 0, lateralFriction = rearTire},
+    },
+    differentials = {{leftWheel = 3, rightWheel = 4}},
+    antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
+})
+```
+
+A drift car takes the same curves on every wheel, or rear tires that grip less, and an arcade car takes higher curves on every wheel. The [reference](../lua-api/physics3d.md#worldaddwheeledvehicleoptions) lists the keys of a wheel.
+
 ### Vehicles made of nodes
 
 A car of a scene is often a tree of 3D nodes: a node for the body with the model of the chassis, and a node at each wheel with the model of the tire. The `vehicle` component turns such a tree into a vehicle without code that copies poses. Its node is the chassis, and each child node with a `vehicleWheel` component is a wheel, placed where the suspension holds it. The component builds the vehicle in the world that the tree is attached to with `physics3d.attachTree(tree, world)`, and after every update of the scene it moves its node to the chassis and turns the children of each wheel node, the models, as the wheel spins, steers and rides its suspension. So the wheel nodes keep their places, and a tree that is saved and loaded again builds the same vehicle.
 
-The component reads its wheels from its children. Two wheels at the same distance along the length of the chassis are an axle, the left one at the lower `x`. A driven axle gets a differential, a lone driven wheel, such as the rear wheel of a motorcycle, gets one of its own, and the engine splits its torque evenly among them. Each axle gets an anti-roll bar of `antiRollStiffness`. A vehicle whose `drive` is `'tracks'` runs on two tracks instead: each wheel names its `track`, `'left'` or `'right'`, and the driven wheel of each track. A change of a property, a wheel added or removed, or another world builds the vehicle again, and a rebuild in the same world keeps the chassis where it is and moving as fast as it was.
+The component reads its wheels from its children. Two wheels at the same distance along the length of the chassis are an axle, the left one at the lower `x`. A driven axle gets a differential, a lone driven wheel, such as the rear wheel of a motorcycle, gets one of its own, and the engine splits its torque evenly among them. Each axle gets an anti-roll bar of `antiRollStiffness`. A wheel takes the friction curves of its tire in `longitudinalFriction` and `lateralFriction`, as the [tires](#tires) of a `WheeledVehicle3D` do, and grips as a road tire without them. A vehicle whose `drive` is `'tracks'` runs on two tracks instead: each wheel names its `track`, `'left'` or `'right'`, and the driven wheel of each track, and takes one number for each friction of its track. A change of a property, a wheel added or removed, or another world builds the vehicle again, and a rebuild in the same world keeps the chassis where it is and moving as fast as it was.
 
 ```lua
 local m = require('haylen.math')
@@ -424,9 +451,11 @@ physics3d.attachTree(tree, world)
 
 local car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
 local chassis = car:addComponent('vehicle', {size = m.vec3(1.8, 0.6, 4), mass = 1300})
+local rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
 for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, false}, {0.9, 1.4, false}}) do
+    local front = place[3]
     local wheel = car:add({name = 'wheel' .. index, position = m.vec3(place[1], -0.3, place[2])})
-    wheel:addComponent('vehicleWheel', {radius = 0.4, driven = not place[3], maxSteerAngle = place[3] and 0.5 or 0})
+    wheel:addComponent('vehicleWheel', {radius = 0.4, driven = not front, maxSteerAngle = front and 0.5 or 0, lateralFriction = not front and rearTire or nil})
 end
 local vehicle = physics3d.vehicle(chassis)
 
