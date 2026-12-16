@@ -2968,7 +2968,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** O pós por visão existe em Lua e C++ e o G3D-025 agora mostra as chamadas do efeito escolhido sem conflito de nome com a lente da engine, mas faltam `camera.post`, máscaras, materiais de pós próprios e as transições 3D.
+- **Progress:** Sem trabalho novo nesta rodada: camera.post com ajustes por câmera, máscaras por camada e stencil, materiais de pós próprios em pontos fixos e as transições 3D seguem abertos. O camera.post precisa de um ponto de extensão novo, já que hoje os efeitos guardam suas opções por efeito registrado.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -3666,7 +3666,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** No ramo `3d-render` os shaders de superfície do 3D escrevem a profundidade dos pontos que movem (`f341e198d`) e o shader de superfície de um material recarrega no lugar (`b54576f2e`). Faltam os shaders crus de vértice e fragmento e as anotações para o inspetor, que pedem uma mudança no compilador de shaders.
+- **Progress:** A branch 3d-render-2 (f0221f6bb) leva o rebase do 3d-render na main e corrige os storage buffers de um shader recarregado, a escrita da imagem de luzes do nível portátil numa região por quadro e o deslocamento de 64 bits do ShadowPlanner3D nos alvos de 32 bits. O compilador de shaders ganhou as tags @property (formato 9), cuja release espera um runner macOS. Ao publicar, o repin e as propriedades para os inspetores entram juntos, já testados (4519 testes, GPU, web, GCC e projeto de testes). Os shaders crus de vértice e fragmento ainda não começaram.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
