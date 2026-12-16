@@ -15443,7 +15443,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** No ramo carplay-dashboard (5d7654e3f) o teste de UI do CarPlay passa duas vezes seguidas no Mac alugado: a execução liga a tela do CarPlay pelo menu do Simulator e o teste se liga ao app que o CarPlay abriu, e confere o começo só pelo carro, a prévia das rotas, o Dashboard sem viagem com os atalhos, o toque no atalho, a viagem guiada e o Dashboard com a viagem; o Go da prévia aberta pelo atalho não recebe o toque, e um agente investiga se é falha do plugin antes de aceitar o teste; a bateria completa de CI roda agora.
+- **Progress:** No ramo carplay-dashboard (cc8cbb9ff) o atalho do Dashboard traz o app para a tela do carro abrindo o esquema de URL do app pela cena do Dashboard, como a Apple documenta, já que o CarPlay mantém o Dashboard na frente e a prévia ficava numa cena escondida; o teste de UI toca o Go da prévia aberta pelo atalho e passa duas vezes seguidas, e falha sem a correção; a bateria completa de CI roda agora. No Android, o plugin car-app do haylen-plugins mostra o mapa no emulador do Android Automotive com teste de UI, e falta a prova do Android Auto projetado do telefone.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
