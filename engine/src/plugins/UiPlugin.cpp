@@ -369,7 +369,7 @@ void UiPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext
     const bool known = !catalog.getLanguage().empty();
     const text::Direction resolved = direction == text::Direction::Auto ? (known ? catalog.getDirection(catalog.getLanguage()) : text::Direction::LeftToRight) : direction;
     context->setBaseWriting(resolved, catalog.getLanguage());
-    focus.update(navigationInput, engine.getInput().getLastDevice(), engine.getWindow().hasPointerDevice());
+    focus.update(navigationInput, engine.getInput().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
     // The actions of screen readers reach the elements of the last frame, which the tree forgets once it starts the elements of this one.
     platform::Accessibility& accessibility = engine.getAccessibility();

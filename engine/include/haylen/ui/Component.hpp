@@ -730,7 +730,7 @@ class Component {
     static void popStyles(Context& context, int count);
     [[nodiscard]] int pushText(Context& context, bool drawing);
     [[nodiscard]] int popText(Context& context);
-    [[nodiscard]] static bool isPointerOver(const math::Rect& bounds);
+    [[nodiscard]] static bool isPointerOver(const Context& context, const math::Rect& bounds);
     [[nodiscard]] static constexpr std::uint16_t toBit(Notice notice) noexcept {
         return static_cast<std::uint16_t>(1U << static_cast<unsigned>(notice));
     }

@@ -915,6 +915,8 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/ImageLibrary.cpp
   src/ui/input/GestureArena.cpp
   src/ui/input/InputRouter.cpp
+  src/ui/input/PointerFrame.cpp
+  src/ui/input/PointerQueue.cpp
   src/ui/KindDescriptor.cpp
   src/ui/layers/DebugLayer.cpp
   src/ui/layers/GuiLayer.cpp

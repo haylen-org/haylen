@@ -8,6 +8,7 @@
 
 #include <imgui_internal.h>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -102,7 +103,7 @@ void Carousel::render(Context& context, const math::Rect& bounds) {
 
     if (swipe.isPressed()) {
         context.keepDrag(ImGui::GetItemID());
-        dragged += ImGui::GetIO().MouseDelta.x;
+        dragged += context.getBackend().getPointer().getMotion().x;
         waited = 0.0F;
     } else if (dragged != 0.0F) {
         if (std::fabs(dragged) > area.width * kSwipeShare) {

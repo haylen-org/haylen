@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
@@ -85,7 +86,7 @@ void Splitter::render(Context& context, const math::Rect& bounds) {
 
     if (state.isPressed()) {
         context.keepDrag(ImGui::GetItemID());
-        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        const math::Vec2 mouse = context.getBackend().getPointer().getLastPosition();
         const float offset = vertical ? mouse.y - bounds.y : (context.isRightToLeft() ? bounds.getRight() - mouse.x : mouse.x - bounds.x);
         ratio = std::clamp((offset - gutter * 0.5F) / std::max(1.0F, span - gutter), kMinRatio, kMaxRatio);
         dragging = true;
