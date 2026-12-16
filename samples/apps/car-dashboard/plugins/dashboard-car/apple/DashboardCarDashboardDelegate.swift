@@ -5,7 +5,7 @@ import UIKit
 @objc(DashboardCarDashboardDelegate)
 final class DashboardCarDashboardDelegate: UIResponder, CPTemplateApplicationDashboardSceneDelegate {
     func templateApplicationDashboardScene(_ templateApplicationDashboardScene: CPTemplateApplicationDashboardScene, didConnect dashboardController: CPDashboardController, to window: UIWindow) {
-        DashboardCarNavigator.shared.connectDashboard(dashboardController, window: window)
+        DashboardCarNavigator.shared.connectDashboard(dashboardController, window: window, scene: templateApplicationDashboardScene)
     }
 
     func templateApplicationDashboardScene(_ templateApplicationDashboardScene: CPTemplateApplicationDashboardScene, didDisconnect dashboardController: CPDashboardController, from window: UIWindow) {

@@ -53,7 +53,7 @@ Each view holds the engine with the reason `car` from the moment its scene conne
 - The day and night of the car become the appearance of the display: the content style of the scene of the car display and of the cluster, and the style of the window of the Dashboard, whose scene tells none.
 - The display shows the app while its scene is in the foreground, also while the phone is locked.
 
-In the Dashboard, CarPlay shows the map of an app only while the app guides a trip or offers shortcuts there, and the icon of the app otherwise. So the plugin hands the `CPDashboardController` of the Dashboard a `CPDashboardButton` for each of the first two trips, with the name and the summary of the trip, and a tap on one opens the app on the car display with the previews of the trips and that trip selected, also when the car display connects only after the tap.
+In the Dashboard, CarPlay shows the map of an app only while the app guides a trip or offers shortcuts there, and the icon of the app otherwise. So the plugin hands the `CPDashboardController` of the Dashboard a `CPDashboardButton` for each of the first two trips, with the name and the summary of the trip, and a tap on one opens the app on the car display with the previews of the trips and that trip selected, also when the car display connects only after the tap. CarPlay runs the handler of a shortcut while it keeps showing its Dashboard, so the plugin opens the URL of its scheme `urlScheme` through `open` of the scene of the Dashboard, and CarPlay answers by bringing the app to the car display, as a CarPlay scene opens a URL in CarPlay while the app opens it on the phone.
 
 On the car display:
 
@@ -85,6 +85,7 @@ The plugin declares everything CarPlay needs in its `plugin.json`, so the app on
 
 - The scenes of CarPlay, as [scenes of plugins](../../../../../docs/platform/plugins.md#scenes-of-plugins) describes: an `appleScene` of the role `CPTemplateApplicationSceneSessionRoleApplication` with the delegate `DashboardCarSceneDelegate` for the car display, of the role `CPTemplateApplicationDashboardSceneSessionRoleApplication` with `DashboardCarDashboardDelegate` for the Dashboard and of the role `CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication` with `DashboardCarClusterDelegate` for the instrument cluster.
 - The keys `CPSupportsDashboardNavigationScene` and `CPSupportsInstrumentClusterNavigationScene` of `UIApplicationSceneManifest`, through an `infoPlist` contribution, which tell CarPlay that the app draws its map in the Dashboard and in the cluster.
+- The URL scheme of the parameter `urlScheme`, `haylencar` unless the app gives another one, in `CFBundleURLTypes` through the same `infoPlist` contribution, through which a shortcut of the Dashboard brings the app to the car display.
 - The entitlement `com.apple.developer.carplay-maps`, in Debug and Release alike, and the frameworks `CarPlay.framework` and `MapKit.framework`.
 
 The iOS Simulator honors the entitlement, so the car display works there without a grant. A build for a device signs only with a provisioning profile that holds the entitlement, which Apple grants to a navigation app on request. Apple granted it to the bundle identifier `com.haylen.cardashboard` of the sample, so a device build signed with a profile that holds it runs the car display on a car or on the CarPlay Simulator.

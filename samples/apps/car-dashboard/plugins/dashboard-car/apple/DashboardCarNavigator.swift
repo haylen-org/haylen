@@ -1,5 +1,6 @@
 import CarPlay
 import MapKit
+import os
 import UIKit
 
 // The car displays of the dashboard on CarPlay: on the car display, a map template over the map that the app draws, with buttons whose images the app renders, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. The navigation bar and the map buttons hide a few seconds after the last touch and come back with a tap, as in the leading navigation apps, so the map fills the display. The Dashboard and the instrument cluster of CarPlay show the map that the app draws there, under the maneuvers that CarPlay shows of the guidance. It keeps what the app sent, so a car display that connects later shows it at once.
@@ -68,11 +69,13 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     // CarPlay shows at most two shortcuts in the Dashboard.
     private static let shortcutCount = 2
     private static let shortcutImage = UIImage(systemName: "arrow.triangle.turn.up.right.diamond.fill")!
+    private nonisolated static let logger = Logger(subsystem: "com.haylen.plugins.dashboard-car", category: "carplay")
 
     var context: HaylenPluginContext?
 
     private var interfaceController: CPInterfaceController?
     private var dashboard: CPDashboardController?
+    private var dashboardScene: CPTemplateApplicationDashboardScene?
     private var pendingPreview: Int?
     private var maps: [DashboardCarMapController.Surface: DashboardCarMapController] = [:]
     private var panning = false
@@ -126,15 +129,17 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
     }
 
     // The Dashboard shows the map of the app with the shortcuts to its trips.
-    func connectDashboard(_ controller: CPDashboardController, window: UIWindow) {
+    func connectDashboard(_ controller: CPDashboardController, window: UIWindow, scene: CPTemplateApplicationDashboardScene) {
         showMap(on: .dashboard, in: window, style: nil)
         dashboard = controller
+        dashboardScene = scene
         updateShortcuts()
     }
 
     func disconnectDashboard() {
         removeMap(of: .dashboard)
         dashboard = nil
+        dashboardScene = nil
     }
 
     // Shows the map of the app in the window of a scene of CarPlay, with the content style of the scene, or nil for a scene that tells none.
@@ -401,14 +406,27 @@ final class DashboardCarNavigator: NSObject, CPMapTemplateDelegate {
         }
 
         dashboard.shortcutButtons = trips.prefix(Self.shortcutCount).map { trip in
-            CPDashboardButton(titleVariants: [trip.name], subtitleVariants: [trip.summary], image: Self.shortcutImage) { [weak self] _ in self?.preview(trip.id) }
+            CPDashboardButton(titleVariants: [trip.name], subtitleVariants: [trip.summary], image: Self.shortcutImage) { [weak self] _ in self?.openShortcut(trip.id) }
         }
     }
 
-    // CarPlay opens the app on the car display for a shortcut of the Dashboard, so the preview waits for the map template when the car display connects only after the tap.
-    private func preview(_ trip: Int) {
+    // A shortcut runs while CarPlay keeps showing its Dashboard, so it previews its trip and opens the URL of the app from the scene of the Dashboard, which CarPlay answers by bringing the app to the car display. The preview waits for the map template when the car display connects only after the tap.
+    private func openShortcut(_ trip: Int) {
         pendingPreview = trip
         showPendingPreview()
+        guard let dashboardScene, let scheme = context?.config["urlScheme"] as? String else {
+            return
+        }
+        guard let url = URL(string: "\(scheme)://") else {
+            Self.logger.error("The parameter \"urlScheme\" of the plugin \"dashboard-car\" holds \"\(scheme, privacy: .public)\", which is no URL scheme. Give it letters, digits, \"+\", \"-\" and \".\" alone, starting with a letter.")
+            return
+        }
+
+        dashboardScene.open(url, options: nil) { opened in
+            if !opened {
+                Self.logger.error("CarPlay did not open the app on the car display for the shortcut of the trip \(trip). The app must declare the URL scheme \"\(scheme, privacy: .public)\" of the parameter \"urlScheme\" of the plugin \"dashboard-car\".")
+            }
+        }
     }
 
     private func showPendingPreview() {
