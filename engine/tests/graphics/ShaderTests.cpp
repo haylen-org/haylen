@@ -383,6 +383,17 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     EXPECT_EQ(package->getDecodedChunkCount(), 1U);
 }
 
+// A shader that reloads takes the storage buffers of its new contents, which a renderer binds again.
+TEST_F(ShaderTest, TakesTheStorageBuffersOfTheContentsItReloads) {
+    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    EXPECT_TRUE(shader.getStorageBuffers().empty());
+
+    Contents fresh = test::ShaderPackages::small();
+    addStorage(fresh);
+    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
+    EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"haylen_records"});
+}
+
 // Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
 TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "mesh3d.shader");
