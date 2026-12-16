@@ -1,4 +1,4 @@
--- The app that the Native Demo plugin starts without a window, as a car starts the app of its display, through the service that a test binds on Android and through the launch argument "--hold-engine" on iOS: an autoload that draws a fixed color on the display of the service, loops a sound and hands the plugin a report of what it does four times a second, which the UI tests of Android read through the service. Once a window joins the app, the report shows in a line at the bottom of the window, which the UI tests of iOS read. The report keeps the token of the engine, so a test tells that an activity that comes later joins the same engine.
+-- The app that the Native Demo plugin starts without a window, as a car starts the app of its display, through the service that a test binds on Android and through the launch argument "--hold-engine" on iOS: an autoload that draws a fixed color on the display of the service, loops a sound and hands the plugin a report of what it does four times a second, numbered in order, which the UI tests of Android read through the service. Once a window joins the app, the report shows in a line at the bottom of the window, which the UI tests of iOS read. The report keeps the token of the engine, so a test tells that an activity that comes later joins the same engine.
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 local demo = require('native-demo')
@@ -10,7 +10,7 @@ local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
-local windowless = {processMode = 'always', display = 'native-demo.service', color = '#FF2A9D8F', attached = 0, detached = 0}
+local windowless = {processMode = 'always', display = 'native-demo.service', color = '#FF2A9D8F', attached = 0, detached = 0, reports = 0}
 
 function windowless:start()
     self.token = string.format('%d-%d', os.time(), math.random(1, 1000000000))
@@ -55,9 +55,11 @@ end
 
 function windowless:report()
     local output = self.output
+    self.reports = self.reports + 1
     self:show()
     demo.engineReport({
         token = self.token,
+        sequence = self.reports,
         reason = haylen.launchReason(),
         startedWithWindow = self.startedWithWindow,
         attached = window.attached(),
