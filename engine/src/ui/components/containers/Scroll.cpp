@@ -211,7 +211,7 @@ void Scroll::render(Context& context, const math::Rect& bounds) {
             }
         }
 
-        const bool touched = (underPointer && (wheeled || ImGui::IsMouseDown(ImGuiMouseButton_Left))) || ImGui::GetActiveID() != 0;
+        const bool touched = (underPointer && (wheeled || context.getBackend().getPointer().isDown())) || ImGui::GetActiveID() != 0;
         idle = touched ? 0.0F : idle + context.getDeltaSeconds();
         scroller.update(context.getDeltaSeconds());
 

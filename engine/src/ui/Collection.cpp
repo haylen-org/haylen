@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -1263,8 +1264,8 @@ void Collection::drawContent(Context& context, const math::Rect& bounds) {
 
 // The wheel moves the collection along its axis while its gesture belongs to it, and a finger that drags along its axis takes over from the control it pressed, unless that control edits text.
 void Collection::takeInput(Context& context) {
-    const ImGuiIO& io = ImGui::GetIO();
-    const bool underPointer = ImGui::IsWindowHovered() && viewport.contains(math::Vec2{io.MousePos.x, io.MousePos.y});
+    const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
+    const bool underPointer = ImGui::IsWindowHovered() && pointer && viewport.contains(*pointer);
     idle += delta;
     followWheel(context, underPointer);
     followPress(context, underPointer);
@@ -1378,24 +1379,22 @@ double Collection::toOffset(float fingerMotion) const noexcept {
 
 // The mouse lifts an item it drags past a small distance, and a finger lifts the item it holds still for a long press, since a finger that moves at once scrolls.
 bool Collection::takeLift(Context& context) {
-    const ImGuiIO& io = ImGui::GetIO();
+    const PointerFrame& pointer = context.getBackend().getPointer();
     const std::optional<std::size_t> index = pressCandidate.empty() ? std::nullopt : findCellIndex(pressCandidate);
     if (!index) {
         return false;
     }
 
-    const ImVec2 moved = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
-    const float distance = std::sqrt(moved.x * moved.x + moved.y * moved.y);
-    const bool touch = io.MouseSource == ImGuiMouseSource_TouchScreen;
-    const bool longPress = distance < ScrollArbiter::kDragSlop && io.MouseDownDuration[0] >= context.getMetric(Theme::Metric::LongPressDuration);
+    const float distance = pointer.getTravel().getLength();
+    const bool touch = pointer.isTouch();
+    const bool longPress = distance < ScrollArbiter::kDragSlop && pointer.getButton().heldSeconds >= context.getMetric(Theme::Metric::LongPressDuration);
     const bool lifting = touch ? longPress : distance >= ScrollArbiter::kDragSlop;
     if (!lifting) {
         return false;
     }
 
     const CollectionCell& cell = *findCell(*index);
-    const math::Vec2 pressPoint{io.MouseClickedPos[0].x, io.MouseClickedPos[0].y};
-    lift = Lift{.index = *index, .item = cell.item, .grab = pressPoint - cell.placed.getMin()};
+    lift = Lift{.index = *index, .item = cell.item, .grab = pointer.getButton().start - cell.placed.getMin()};
     pressCandidate.clear();
     pendingScroll.reset();
 
@@ -1408,8 +1407,8 @@ bool Collection::takeLift(Context& context) {
 }
 
 void Collection::finishLift(Context& context) {
-    const ImVec2 pointer = ImGui::GetIO().MousePos;
-    const std::optional<std::size_t> target = findItemAt({pointer.x, pointer.y});
+    const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
+    const std::optional<std::size_t> target = findItemAt(pointer);
     const Lift lifted = *std::exchange(lift, std::nullopt);
     if (target && *target != lifted.index) {
         context.emit(*this, Reordered{.item = lifted.item, .from = lifted.index + 1, .to = *target + 1});
@@ -1475,8 +1474,8 @@ bool Collection::drawLifted(Context& context, ImGuiID reveal) {
 
     DrawList& under = context.getFrameDrawList();
     Painter underPainter(under);
-    const ImVec2 pointer = ImGui::GetIO().MousePos;
-    if (const std::optional<std::size_t> target = findItemAt({pointer.x, pointer.y}); target && *target != lift->index) {
+    const math::Vec2 pointer = context.getBackend().getPointer().getLastPosition();
+    if (const std::optional<std::size_t> target = findItemAt(pointer); target && *target != lift->index) {
         paintDropMark(underPainter, context, getItemRect(*target), *target < lift->index);
     }
 
@@ -1761,8 +1760,9 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
     ImGui::PopID();
 
     // The item a press starts on is the one a drag lifts, which the press of a control inside its cell does not hide.
-    const math::Vec2 pointer{ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y};
-    const bool pressedHere = ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && rect.contains(pointer) && viewport.contains(pointer);
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const std::optional<math::Vec2> place = pointer.getPosition();
+    const bool pressedHere = pointer.hasBegun() && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && place && rect.contains(*place) && viewport.contains(*place);
     if (reorderable && !lift && pressedHere) {
         pressCandidate = cell.item;
     }

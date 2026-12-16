@@ -101,11 +101,12 @@ int TextEditor::callback(ImGuiInputTextCallbackData* data) {
 // ImGui places the caret by its own glyphs, which know no shaping or direction, so the caret moves again here by the shaped text: a press, or the tap of a finger that began the editing, puts it at the character under the pointer, a second press selects the word there, a drag of the mouse selects up to the pointer, and the arrow keys move it one character on screen. Word jumps with a modifier key keep the reading order of ImGui.
 void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& editing) {
     const ImGuiIO& io = ImGui::GetIO();
-    const math::Vec2 pointer{io.MousePos.x, io.MousePos.y};
-    const math::Vec2 point = editing.tap.value_or(pointer);
-    const bool pressed = editing.tap.has_value() || (ImGui::IsMouseClicked(0) && editing.bounds.contains(pointer));
-    const math::Vec2 pressPoint{io.MouseClickedPos[0].x, io.MouseClickedPos[0].y};
-    const bool dragged = io.MouseSource != ImGuiMouseSource_TouchScreen && ImGui::IsMouseDragging(0) && editing.bounds.contains(pressPoint) && io.MouseClickedCount[0] == 1;
+    const PointerFrame& frame = editing.context->getBackend().getPointer();
+    const PointerFrame::Button& press = frame.getButton();
+    const std::optional<math::Vec2> pointer = frame.getPosition();
+    const math::Vec2 point = editing.tap.value_or(frame.getLastPosition());
+    const bool pressed = editing.tap.has_value() || (press.began && pointer && editing.bounds.contains(*pointer));
+    const bool dragged = !frame.isTouch() && frame.isDragging(input::MouseButton::Left, io.MouseDragThreshold) && editing.bounds.contains(press.start) && press.clicks == 1;
     const bool arrows = editing.cursor >= 0 && !io.KeyCtrl && !io.KeyAlt && !io.KeySuper;
     const bool left = arrows && ImGui::IsKeyPressed(ImGuiKey_LeftArrow);
     const bool right = arrows && ImGui::IsKeyPressed(ImGuiKey_RightArrow);
@@ -134,7 +135,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     if (pressed) {
         editing.session->notePress();
         const int caret = toBytes(field.hitTest(point - origin));
-        if (!editing.tap && io.MouseClickedCount[0] == 2) {
+        if (!editing.tap && press.clicks == 2) {
             const auto [begin, end] = field.getWord(toPosition(buffer, caret));
             select(toBytes(begin), toBytes(end));
             return;
@@ -145,7 +146,7 @@ void TextEditor::placeCaret(ImGuiInputTextCallbackData& data, const Editing& edi
     }
 
     if (dragged) {
-        select(data.SelectionStart, toBytes(field.hitTest(pointer - origin)));
+        select(data.SelectionStart, toBytes(field.hitTest(frame.getLastPosition() - origin)));
         return;
     }
 
@@ -198,12 +199,12 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 0.0F);
 
     ImGuiStorage& storage = *ImGui::GetStateStorage();
-    const ImGuiIO& io = ImGui::GetIO();
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const PointerFrame::Button& left = pointer.getButton();
     const ImGuiID tapped = ImGui::GetID("##tapped");
     const ImGuiID tapX = ImGui::GetID("##tapX");
     const ImGuiID tapY = ImGui::GetID("##tapY");
-    const math::Vec2 pressPoint{io.MouseClickedPos[0].x, io.MouseClickedPos[0].y};
-    const bool fingerPress = !focused && io.MouseSource == ImGuiMouseSource_TouchScreen && (io.MouseDown[0] || io.MouseReleased[0]) && editing.bounds.contains(pressPoint);
+    const bool fingerPress = !focused && pointer.isTouch() && (left.down || left.lifted) && editing.bounds.contains(left.start);
 
     // The focus reaches the field a frame or two after it is asked for, so the tap waits until the field edits and places the caret in the frame the editing starts.
     if (storage.GetBool(tapped) && focused) {
@@ -224,9 +225,10 @@ TextEditor::Input TextEditor::edit(Context& context, std::string& value, const O
     Input input;
     if (fingerPress) {
         if (ImGui::InvisibleButton("##press", ImGuiConverter::toImVec2(geometry.inner.getSize()))) {
+            const math::Vec2 place = pointer.getLastPosition();
             storage.SetBool(tapped, true);
-            storage.SetFloat(tapX, io.MousePos.x);
-            storage.SetFloat(tapY, io.MousePos.y);
+            storage.SetFloat(tapX, place.x);
+            storage.SetFloat(tapY, place.y);
         }
 
         // While another field edits, a finger reaches ImGui only as a tap, so its press and its tap keep the native input of that field until this one takes the focus.
@@ -269,7 +271,7 @@ math::Vec2 TextEditor::scrollText(const Editing& editing, const Options& options
     const float cover = editing.multiline ? context.getBackend().getKeyboardCover(geometry.area) : 0.0F;
     const float reach = overflow + cover;
     if (editing.multiline) {
-        const bool hovered = ImGui::IsMouseHoveringRect(ImGuiConverter::toImVec2(editing.bounds.getMin()), ImGuiConverter::toImVec2(editing.bounds.getMax()));
+        const bool hovered = context.getBackend().isPointerIn(editing.bounds);
         scroll.y = static_cast<float>(options.scrolling->lines.update(context, id, editing.bounds, reach, geometry.area.height, hovered));
     }
 

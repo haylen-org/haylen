@@ -1,9 +1,11 @@
 #include "ui/components/inputs/PlayArea.hpp"
 
 #include <algorithm>
+#include <optional>
 
 #include <imgui_internal.h>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
@@ -30,8 +32,9 @@ void PlayArea::render(Context& context, const math::Rect&) {
     context.getFocus().addPlayArea(itemId, bounds);
 
     const ImGuiContext& state = *GImGui;
-    const bool pressed = ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) || ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
-    const bool here = pressed && state.HoveredIdPreviousFrame == 0 && state.OpenPopupStack.Size == 0 && ImGui::IsWindowHovered() && bounds.contains(math::Vec2{state.IO.MousePos.x, state.IO.MousePos.y});
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const std::optional<math::Vec2> place = pointer.getPosition();
+    const bool here = pointer.hasAnyBegun() && state.HoveredIdPreviousFrame == 0 && state.OpenPopupStack.Size == 0 && ImGui::IsWindowHovered() && place && bounds.contains(*place);
     if (takeFocusRequest() || here) {
         Widgets::focusItem(context);
     }

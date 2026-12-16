@@ -792,7 +792,7 @@ void Component::draw(Context& context) {
         context.beginIgnoringPointer();
     }
 
-    if (common.cursor && isPointerOver(bounds)) {
+    if (common.cursor && isPointerOver(context, bounds)) {
         context.getBackend().setCursor(*common.cursor);
     }
 
@@ -1103,13 +1103,13 @@ std::optional<FocusDirection> Component::takeFocusDirection(Context& context) co
 }
 
 // The pointer is over a node inside the visible clip of the window being drawn, while no window above it takes the pointer.
-bool Component::isPointerOver(const math::Rect& bounds) {
-    return ImGui::IsMouseHoveringRect(ImGuiConverter::toImVec2(bounds.getMin()), ImGuiConverter::toImVec2(bounds.getMax())) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+bool Component::isPointerOver(const Context& context, const math::Rect& bounds) {
+    return context.getBackend().isPointerIn(bounds) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 }
 
 // Every listening node under the pointer reports it, in the visible part of the node and while no window above takes the pointer.
 void Component::reportPointer(Context& context, const math::Rect& bounds) {
-    const bool over = isPointerOver(bounds);
+    const bool over = isPointerOver(context, bounds);
     if (over != hovered) {
         hovered = over;
 
@@ -1130,11 +1130,11 @@ void Component::reportPointer(Context& context, const math::Rect& bounds) {
 
 // A press that starts over the node follows its button wherever the pointer goes, until the button lets go.
 void Component::reportPress(Context& context, bool over) {
-    const ImGuiIO& io = ImGui::GetIO();
-    const math::Vec2 point = context.toDesign(math::Vec2{io.MousePos.x, io.MousePos.y});
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const math::Vec2 point = context.toDesign(pointer.getLastPosition());
     if (!pressedButton) {
         for (int button = 0; button < static_cast<int>(input::Controls::kMouseButtonCount); ++button) {
-            if (!over || !ImGui::IsMouseClicked(button)) {
+            if (!over || !pointer.hasBegun(static_cast<input::MouseButton>(button))) {
                 continue;
             }
 
@@ -1151,9 +1151,10 @@ void Component::reportPress(Context& context, bool over) {
     }
 
     const int button = *pressedButton;
-    if (ImGui::IsMouseDown(button)) {
-        if (isListening(Notice::Drag) && (io.MouseDelta.x != 0.0F || io.MouseDelta.y != 0.0F)) {
-            context.emit(*this, Dragged{.x = point.x, .y = point.y, .deltaX = io.MouseDelta.x, .deltaY = io.MouseDelta.y, .button = std::string(getButtonName(button))});
+    if (pointer.isDown(static_cast<input::MouseButton>(button))) {
+        const math::Vec2 motion = pointer.getMotion();
+        if (isListening(Notice::Drag) && !motion.isZero()) {
+            context.emit(*this, Dragged{.x = point.x, .y = point.y, .deltaX = motion.x, .deltaY = motion.y, .button = std::string(getButtonName(button))});
         }
 
         return;
@@ -1185,7 +1186,7 @@ void Component::reportFocus(Context& context, FocusNavigator::Notice notice) {
 }
 
 void Component::drawTooltip(Context& context, const math::Rect& bounds) {
-    if (common.tooltip.isEmpty() || !isPointerOver(bounds)) {
+    if (common.tooltip.isEmpty() || !isPointerOver(context, bounds)) {
         hoverStarted = -1.0;
         return;
     }
@@ -1267,7 +1268,8 @@ void Component::noticeStoppedDrawing(Context& context) {
         }
 
         if (const std::optional<int> button = std::exchange(pressedButton, std::nullopt); button && isListening(Notice::Release)) {
-            const math::Vec2 point = context.toDesign(math::Vec2{ImGui::GetIO().MousePos.x, ImGui::GetIO().MousePos.y});
+            const PointerFrame& pointer = context.getBackend().getPointer();
+            const math::Vec2 point = context.toDesign(pointer.getLastPosition());
             context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false});
         }
 

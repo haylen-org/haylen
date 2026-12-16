@@ -9,6 +9,7 @@
 #include <imgui_internal.h>
 
 #include "haylen/ui/AccessibilityTree.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
@@ -178,7 +179,8 @@ bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math:
         return false;
     }
 
-    const float pointer = state.IO.MousePos.x;
+    const PointerFrame& frame = context.getBackend().getPointer();
+    const float pointer = frame.getLastPosition().x;
     if (ImGui::ItemHoverable(box, itemId, state.LastItemData.ItemFlags) && ImGui::IsMouseClicked(0, ImGuiInputFlags_None, itemId)) {
         ImGui::SetKeyOwner(ImGuiKey_MouseLeft, itemId);
         ImGui::SetActiveID(itemId, window);
@@ -200,7 +202,7 @@ bool RangeSlider::follow(Context& context, const math::Rect& bounds, const math:
         return false;
     }
 
-    if (!state.IO.MouseDown[0]) {
+    if (!frame.isDown()) {
         ImGui::ClearActiveID();
         return false;
     }

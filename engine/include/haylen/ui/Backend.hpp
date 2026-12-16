@@ -28,6 +28,7 @@
 #include "haylen/ui/NavigationInput.hpp"
 #include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/paint/NodeEffect.hpp"
@@ -50,6 +51,7 @@ class Input;
 
 namespace haylen::ui {
 
+class PointerQueue;
 class ScrollArbiter;
 class TextSession;
 
@@ -75,7 +77,7 @@ class Backend final {
     Backend(const Backend&) = delete;
     Backend& operator=(const Backend&) = delete;
 
-    // Feed ImGui a pointer, a key or text that the input router handed the ImGui layer. The mouse and a pen drive the pointer of ImGui, and the first finger down drives it until it lifts.
+    // Feed ImGui a pointer, a key or text that the input router handed the ImGui layer. The mouse and a pen drive the pointer of the UI, and the first finger down drives it until it lifts. Each frame takes the pointer inputs that ImGui reads in it, which fill the pointer frame too.
     void handlePointer(const PointerEvent& event);
     void handleKey(const KeyEvent& event);
     void handleText(const TextEvent& event);
@@ -125,6 +127,14 @@ class Backend final {
     [[nodiscard]] float getPointsPerUnit() const noexcept {
         return pointsPerUnit;
     }
+
+    // The pointer of the UI in the current frame, which the components read their presses, drags and releases from.
+    [[nodiscard]] const PointerFrame& getPointer() const noexcept {
+        return pointer;
+    }
+
+    // Whether the pointer stands inside an area in UI units and inside the clip of the window being built, which hides what a scroll area scrolled out of sight.
+    [[nodiscard]] bool isPointerIn(const math::Rect& area) const;
 
     // The gestures of the wheels, the trackpads and the fingers that scroll the areas of the UI.
     [[nodiscard]] ScrollArbiter& getScrollArbiter() noexcept {
@@ -328,16 +338,6 @@ class Backend final {
         std::size_t index = 0;
     };
 
-    // An input of the mouse for ImGui: a position or the steps of a wheel in `value`, or a button that goes down or up where the mouse stands at `value`.
-    struct MouseInput {
-        enum class Kind : std::uint8_t { Position, Button, Wheel };
-
-        Kind kind = Kind::Position;
-        math::Vec2 value;
-        int button = 0;
-        bool down = false;
-    };
-
     // App textures shown by the UI get identifiers with the top bit set, so they never collide with the atlas textures ImGui asks for.
     static constexpr ImTextureID kAppTextureBit = ImTextureID{1} << 63U;
     static constexpr float kBaseFontSize = 28.0F;
@@ -379,8 +379,8 @@ class Backend final {
     [[nodiscard]] const Face& findFace(std::string_view name, bool bold, bool italic) const;
     void handleMouse(const PointerEvent& event);
     void handleTouch(const PointerEvent& event);
-    void addMouse(const MouseInput& input);
-    static void feedMouse(const MouseInput& input);
+    void pushPointer(const PointerFrame::Input& input, bool tap = false);
+    void takePointerInputs(float seconds);
     void handleTextAction(const TextEvent& event);
     void feedGamepad(const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld);
 
@@ -406,6 +406,11 @@ class Backend final {
     std::unique_ptr<Recovery> recovery;
     std::unique_ptr<TextSession> textSession;
     std::unique_ptr<ScrollArbiter> scrollArbiter;
+    std::unique_ptr<PointerQueue> pointerQueue;
+    PointerFrame pointer;
+
+    // Whether the finger that lifted in this frame taps, which a finger that travelled past the slop or shared the screen never does.
+    std::optional<bool> liftedTap;
     ImGuiContext* imguiContext = nullptr;
     std::vector<std::vector<std::uint8_t>> fontData;
     std::map<std::string, Typeface, std::less<>> fonts;
@@ -472,10 +477,7 @@ class Backend final {
     std::vector<ImGuiID> immediateWindows;
     std::optional<std::uint64_t> primaryTouch;
     bool touchShared = false;
-    std::vector<bool> queuedTouchTaps;
-    std::vector<MouseInput> heldMouse;
     std::uint64_t pressCount = 0;
-    int heldSince = 0;
     std::optional<math::Vec2> pointerPosition;
     std::string clipboard;
     platform::Window::Cursor cursor = platform::Window::Cursor::Default;
