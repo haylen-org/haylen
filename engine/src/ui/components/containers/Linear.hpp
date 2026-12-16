@@ -59,6 +59,9 @@ class Linear : public Component {
   private:
     static constexpr double kMaxGap = 10000.0;
 
+    // How far a measured width may pass the width it was measured at and still count as fitting, which covers the rounding of the sums of a layout.
+    static constexpr float kFitSlack = 0.01F;
+
     enum class Justify : std::uint8_t {
         Start,
         Center,
@@ -91,6 +94,8 @@ class Linear : public Component {
     [[nodiscard]] float boundLength(const Component& child, float length) const noexcept;
     [[nodiscard]] math::Vec2 measureWrapped(LayoutContext& layout, float inner);
     void breakLines(LayoutContext& layout, float inner);
+    [[nodiscard]] bool showsContent(LayoutContext& layout, std::size_t first, std::size_t last, float available, float gap);
+    [[nodiscard]] static bool fitsContent(LayoutContext& layout, Component& child, float width);
     [[nodiscard]] float measureLine(LayoutContext& layout, std::size_t first, std::size_t last) const;
 
     // The longest distance from the top of a child that aligns by its baseline to its baseline in a line, where a child without text counts its bottom as its baseline.
