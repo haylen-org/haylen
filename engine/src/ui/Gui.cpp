@@ -494,6 +494,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
     const RecordingScope recording(context, displayList);
     context.getFocus().beginGui(*this);
     motions->advance(context);
+    motions->setDrawnArea(area);
 
     // The width class and the orientation of the area in points of the screen hold for every node of the GUI, and the area of the GUI around it holds again afterwards.
     const StyleKey outerArea = context.getAreaConditions();
@@ -670,8 +671,8 @@ void Gui::collectShared(Component& component, std::vector<Component*>& found) {
     }
 }
 
-void Gui::shareFrom(Component& node, const math::Rect& source, float share) {
-    motions->shareFrom(node, source, share);
+void Gui::shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share) {
+    motions->shareFrom(node, source, area, share);
 }
 
 void Gui::setSharedHidden(Component& node, bool hidden) {

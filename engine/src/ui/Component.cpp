@@ -803,6 +803,12 @@ void Component::draw(Context& context) {
         context.takePointer(bounds);
     }
 
+    // A shared element that flies between two screens draws with what lies inside it above both screens.
+    const std::optional<math::Rect> flight = motionSlot != MotionSet::kNoSlot ? motions->findFlightArea(*this) : std::nullopt;
+    if (flight) {
+        context.beginFlight(*flight);
+    }
+
     const bool clips = common.overflow == Overflow::Clip;
     if (clips) {
         context.pushClip(bounds);
@@ -819,6 +825,10 @@ void Component::draw(Context& context) {
 
     if (clips) {
         context.popClip();
+    }
+
+    if (flight) {
+        context.endFlight();
     }
 
     if (raised) {
