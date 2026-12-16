@@ -110,7 +110,7 @@ function ThemeTokens:columns()
     end
     return layout.columns{
         layout.section('Tokens on screen', {grow = 1, align = 'stretch', gap = 16,
-            ui.row{gap = 16, align = 'stretch', children = cards},
+            ui.row{gap = 16, lineGap = 16, wrap = true, align = 'stretch', children = cards},
             ui.row{id = 'brand', gap = 12, style = {background = 'palette.brand', padding = 'space.medium', radius = 'radius.large'},
                 ui.label{text = 'Brand', style = {font = 'type.headlineSmall', color = 'onAccent'}, maxTextScale = 1.5},
                 ui.badge{text = 'palette.brand', tone = 'accent'},
