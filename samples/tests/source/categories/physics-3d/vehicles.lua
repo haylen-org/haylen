@@ -350,7 +350,8 @@ function Vehicles:codeText()
         for _, point in ipairs(Vehicles.rearTire) do
             points[#points + 1] = string.format('{%g, %g}', point[1], point[2])
         end
-        wheel = string.format("rearWheel:addComponent('vehicleWheel', {radius = %g, driven = true, lateralFriction = {%s}})", kind.wheel.radius, table.concat(points, ', '))
+        local tire = string.format('local rearTire = {%s}', table.concat(points, ', '))
+        wheel = tire .. '\n' .. string.format("rearWheel:addComponent('vehicleWheel', {radius = %g, driven = true, lateralFriction = rearTire})", kind.wheel.radius)
     end
     return table.concat({
         'physics3d.attachTree(tree, world)',
