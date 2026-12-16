@@ -24,6 +24,7 @@ namespace haylen::ui {
 class Component;
 class Gui;
 class NavigationInput;
+class PointerFrame;
 
 // Moves the keyboard, gamepad and remote focus between the controls of mounted GUIs. Controls register as targets while they draw, and at the start of the next frame the navigation actions move the focus among them, press the focused control or go back, following explicit neighbors, focus scopes and wrap options. The focus stays inside the GUI that holds it and inside a popup, such as a dialog, that holds it, and a GUI that stops drawing, such as the GUI of a covered scene, gets its focus back once it draws again. A play area is a target that stands for the game: while it holds the focus the directions, accept and menu belong to the app, and Tab or `uiFocus` move the focus to the controls of its GUI and back.
 class FocusNavigator final {
@@ -66,7 +67,7 @@ class FocusNavigator final {
     static constexpr std::size_t kHistoryLimit = 32;
 
     // Reads the navigation actions, which the backend hands ImGui as gamepad keys, and moves, presses or cancels among the targets of the last frame. It runs after ImGui starts the frame and before GUIs draw.
-    void update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice);
+    void update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer);
 
     void beginDraw();
     void beginGui(const Gui& gui);

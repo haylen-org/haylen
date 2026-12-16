@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -29,11 +30,14 @@
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "platform/headless/HeadlessHost.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/DamagedFonts.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/FontCollection.hpp"
@@ -69,6 +73,35 @@ class BackendTest : public ::testing::Test {
         }
 
         return test::FontCollection::read(name);
+    }
+
+    void touch(PointerEvent::Kind kind, math::Vec2 position) {
+        backend.handlePointer({.id = 1, .kind = kind, .device = PointerEvent::Device::Touch, .position = position, .framebufferPosition = position});
+    }
+
+    // The pointer frame of the backend reads what the items of ImGui read in the frame: the place, the motion, the device and every button with its press, release, time held, place of the press and count of quick presses.
+    void expectPointerAgreesWithImGui() const {
+        const ImGuiIO& io = ImGui::GetIO();
+        const PointerFrame& pointer = backend.getPointer();
+        const std::optional<math::Vec2> position = pointer.getPosition();
+        ASSERT_EQ(position.has_value(), ImGui::IsMousePosValid());
+        if (position) {
+            EXPECT_EQ(*position, (math::Vec2{io.MousePos.x, io.MousePos.y}));
+        }
+
+        EXPECT_EQ(pointer.getMotion(), (math::Vec2{io.MouseDelta.x, io.MouseDelta.y}));
+        EXPECT_EQ(pointer.isTouch(), io.MouseSource == ImGuiMouseSource_TouchScreen);
+        for (std::size_t index = 0; index < PointerFrame::kButtonCount; ++index) {
+            const PointerFrame::Button& button = pointer.getButton(static_cast<input::MouseButton>(index));
+            EXPECT_EQ(button.down, io.MouseDown[index]) << index;
+            EXPECT_EQ(button.began, io.MouseClicked[index]) << index;
+            EXPECT_EQ(button.lifted, io.MouseReleased[index]) << index;
+            EXPECT_FLOAT_EQ(button.heldSeconds, io.MouseDownDuration[index]) << index;
+            EXPECT_EQ(button.clicks, io.MouseClickedCount[index]) << index;
+            if (button.down || button.lifted) {
+                EXPECT_EQ(button.start, (math::Vec2{io.MouseClickedPos[index].x, io.MouseClickedPos[index].y})) << index;
+            }
+        }
     }
 
     static void beginWindow(const char* name, math::Vec2 position, ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration) {
@@ -388,6 +421,132 @@ TEST_F(BackendTest, DrawsDamagedFontsAsMissingGlyphs) {
     EXPECT_GT(backend.getFont("itself")->GetFontBaked(24.0F)->GetCharAdvance(U'A'), 0.0F);
     EXPECT_FALSE(backend.getFont("moved")->GetFontBaked(24.0F)->FindGlyph(U'A')->Visible);
     EXPECT_FALSE(backend.getFont("counted")->IsGlyphInFont(U'A'));
+}
+
+// Every input of the pointer, whichever way the inputs of one frame mix, reaches the pointer frame in the same frame as it reaches the items of ImGui.
+TEST_F(BackendTest, ReadsThePointerInTheFramesThatImGuiReadsIt) {
+    int clicks = 0;
+    // clang-format off
+    const auto build = [&] {
+        expectPointerAgreesWithImGui();
+        beginWindow("menu", {100.0F, 100.0F});
+        clicks += ImGui::Button("Play", {200.0F, 60.0F}) ? 1 : 0;
+        ImGui::End();
+    };
+    const auto frames = [&](int count) {
+        for (int index = 0; index < count; ++index) {
+            frame(build);
+        }
+    };
+    // clang-format on
+
+    send(PointerEvent::Kind::Move, {150.5F, 130.5F});
+    frames(2);
+    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
+    send(PointerEvent::Kind::Move, {170.0F, 140.0F});
+    send(PointerEvent::Kind::Move, {180.0F, 150.0F});
+    send(PointerEvent::Kind::Up, {180.0F, 150.0F});
+    frames(4);
+    backend.handleKey({.key = input::Key::A});
+    send(PointerEvent::Kind::Move, {190.0F, 150.0F});
+    backend.handleKey({.key = input::Key::A, .down = false});
+    send(PointerEvent::Kind::Wheel, {190.0F, 150.0F});
+    frames(4);
+    backend.handlePointer({.kind = PointerEvent::Kind::Down, .position = {200.0F, 140.0F}, .framebufferPosition = {200.0F, 140.0F}, .button = input::MouseButton::Right});
+    backend.handlePointer({.kind = PointerEvent::Kind::Up, .position = {200.0F, 140.0F}, .framebufferPosition = {200.0F, 140.0F}, .button = input::MouseButton::Right});
+    send(PointerEvent::Kind::Leave);
+    frames(4);
+    touch(PointerEvent::Kind::Down, {160.0F, 130.0F});
+    touch(PointerEvent::Kind::Move, {161.0F, 131.0F});
+    touch(PointerEvent::Kind::Up, {161.0F, 131.0F});
+    frames(5);
+    EXPECT_EQ(clicks, 2);
+}
+
+// A press and a release that come between two frames press in one frame and let go in the next, so the item clicks once and the components see the press.
+TEST_F(BackendTest, SpreadsAPressAndAReleaseOfOneFrameOverTwoFrames) {
+    int clicks = 0;
+    // clang-format off
+    const auto build = [&] {
+        beginWindow("menu", {100.0F, 100.0F});
+        clicks += ImGui::Button("Play", {200.0F, 60.0F}) ? 1 : 0;
+        ImGui::End();
+    };
+    // clang-format on
+
+    frame(build);
+    send(PointerEvent::Kind::Move, {150.0F, 130.0F});
+    frame(build);
+    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
+    send(PointerEvent::Kind::Up, {150.0F, 130.0F});
+    frame(build);
+    EXPECT_TRUE(backend.getPointer().hasBegun());
+    EXPECT_FALSE(backend.getPointer().hasLifted());
+    EXPECT_EQ(backend.getPointer().getButton().clicks, 1);
+    frame(build);
+    EXPECT_TRUE(backend.getPointer().hasLifted());
+    EXPECT_EQ(clicks, 1);
+}
+
+// A press where the pointer only arrives, as the click of a pen or a remote desktop that moves and presses at once, lands in the frame after the pointer arrived, so the item under the pointer hovers first and takes the press.
+TEST_F(BackendTest, HoversWhereAPressArrivesBeforeThePressLands) {
+    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
+    frame([] {});
+    EXPECT_EQ(backend.getPointer().getPosition(), (math::Vec2{150.0F, 130.0F}));
+    EXPECT_FALSE(backend.getPointer().isDown());
+    frame([] {});
+    EXPECT_TRUE(backend.getPointer().hasBegun());
+}
+
+// A left press with the Control key of a Mac reads as a right press in the pointer frame, as ImGui reads it, and lets go as a right press after the key went up.
+TEST_F(BackendTest, ReadsALeftPressWithControlOfAMacAsARightPress) {
+    // clang-format off
+    const auto build = [this] {
+        expectPointerAgreesWithImGui();
+    };
+    // clang-format on
+
+    frame([] { ImGui::GetIO().ConfigMacOSXBehaviors = true; });
+    send(PointerEvent::Kind::Move, {150.0F, 130.0F});
+    frame(build);
+    backend.handleKey({.key = input::Key::LeftControl, .modifiers = {.control = true}});
+    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
+    frame(build);
+    EXPECT_TRUE(backend.getPointer().hasBegun(input::MouseButton::Right));
+    EXPECT_FALSE(backend.getPointer().isDown(input::MouseButton::Left));
+    backend.handleKey({.key = input::Key::LeftControl, .down = false});
+    frame(build);
+    send(PointerEvent::Kind::Up, {150.0F, 130.0F});
+    frame(build);
+    EXPECT_TRUE(backend.getPointer().hasLifted(input::MouseButton::Right));
+    send(PointerEvent::Kind::Down, {150.0F, 130.0F});
+    frame(build);
+    EXPECT_TRUE(backend.getPointer().hasBegun(input::MouseButton::Left));
+}
+
+// Frames that move, press and release the pointer as other frames did allocate nothing for its inputs.
+TEST_F(BackendTest, AllocatesNothingForThePointerOnceWarm) {
+    // clang-format off
+    const auto build = [] {
+        beginWindow("menu", {100.0F, 100.0F});
+        ImGui::Button("Play", {200.0F, 60.0F});
+        ImGui::End();
+    };
+    // Each frame moves the pointer, presses, moves it while pressed or lets go, as a person can.
+    const auto frames = [&](int count) {
+        constexpr std::array kKinds{PointerEvent::Kind::Move, PointerEvent::Kind::Down, PointerEvent::Kind::Move, PointerEvent::Kind::Up};
+        for (int index = 0; index < count; ++index) {
+            const math::Vec2 place{150.0F + static_cast<float>((index / 2) % 3), 130.0F};
+            send(kKinds[static_cast<std::size_t>(index % 4)], place);
+            frame(build);
+        }
+    };
+    // clang-format on
+
+    frames(20);
+    const test::AllocationTracker tracker;
+    frames(40);
+    EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
 } // namespace haylen::ui
