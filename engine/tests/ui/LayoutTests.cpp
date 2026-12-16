@@ -249,7 +249,7 @@ TEST_F(LayoutTest, WrapsRowsIntoLines) {
     EXPECT_THROW(gui->set("row", {{"wrap", "yes"}}), std::invalid_argument);
 }
 
-// A child that grows stays on its line while its minimum width fits, however wide its content is, and takes the room the line leaves.
+// A child that grows stays on its line while its minimum width fits when its content is wider than the whole row, which no line shows whole, and takes the room the line leaves.
 TEST_F(LayoutTest, WrapsAGrowingChildOnlyWhenItsMinimumWidthDoesNotFit) {
     // clang-format off
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "id": "row", "width": 1000, "wrap": true, "gap": 20, "children": [
@@ -265,6 +265,27 @@ TEST_F(LayoutTest, WrapsAGrowingChildOnlyWhenItsMinimumWidthDoesNotFit) {
     frames();
     EXPECT_EQ(getBounds(*gui, "growing").getMin(), math::Vec2(0.0F, 100.0F + 20.0F));
     EXPECT_EQ(getBounds(*gui, "growing").width, 1000.0F);
+}
+
+// A child that would leave a child that grows too narrow for its content, such as cards whose titles grow with the text size of the system, starts a line of its own, and the children of each line share its room.
+TEST_F(LayoutTest, WrapsAChildThatWouldSqueezeTheContentOfAGrowingChild) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "row", "id": "row", "width": 500, "wrap": true, "gap": 20, "lineGap": 10, "children": [
+        {"kind": "column", "id": "a", "grow": 1, "children": [{"kind": "spacer", "id": "content", "width": 200, "height": 50}]},
+        {"kind": "column", "id": "b", "grow": 1, "children": [{"kind": "spacer", "width": 200, "height": 50}]},
+        {"kind": "column", "id": "c", "grow": 1, "children": [{"kind": "spacer", "width": 200, "height": 50}]}
+    ]}]})");
+    // clang-format on
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{0.0F, 0.0F, 240.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "b"), (math::Rect{260.0F, 0.0F, 240.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "c"), (math::Rect{0.0F, 60.0F, 500.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "row").height, 110.0F);
+
+    gui->set("content", {{"width", 260}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "a"), (math::Rect{0.0F, 0.0F, 500.0F, 50.0F}));
+    EXPECT_EQ(getBounds(*gui, "b").getMin(), math::Vec2(0.0F, 60.0F));
+    EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(260.0F, 60.0F));
 }
 
 // The lines of a wrapped row share the height the row has beyond their own, so children that stretch fill it.
