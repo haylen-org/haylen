@@ -1,4 +1,4 @@
-# XcodeGen spec of the UI test runner of apps, which "haylen app test" generates into the folder that "HAYLEN_UI_RUNNER" names with the Swift tests of the folder that "HAYLEN_UI_TESTS" names, the folder "ui-tests/apple" of the app. The runner takes the bundle identifier that "HAYLEN_UI_BUNDLE" names, the identifier of the app with ".uitests", so the runners of two apps never replace each other on a device. The Info.plist of each runner names the app it drives, "HAYLEN_UI_APP", and the folder of its screenshots, "HAYLEN_UI_OUTPUT", so the runner needs nothing from the command that runs it, as on a farm of devices. The runner of the Mac drives a macOS or a Mac Catalyst app, both apps of the Mac, which it launches from the bundle that "HAYLEN_UI_APP_PATH" names, since a Mac installs no app for the tests, and it keeps its screenshots in its result bundle, since its sandbox lets it write nowhere else. It reads the input source that the run selected for a test in the file that "HAYLEN_UI_INPUT_SOURCE" names.
+# XcodeGen spec of the UI test runner of apps, which "haylen app test" generates into the folder that "HAYLEN_UI_RUNNER" names with the Swift tests of the folder that "HAYLEN_UI_TESTS" names, the folder "ui-tests/apple" of the app. The runner takes the bundle identifier that "HAYLEN_UI_BUNDLE" names, the identifier of the app with ".uitests", so the runners of two apps never replace each other on a device. The Info.plist of each runner names the app it drives, "HAYLEN_UI_APP", and the folder of its screenshots, "HAYLEN_UI_OUTPUT", so the runner needs nothing from the command that runs it, as on a farm of devices. The runner of the Mac drives a macOS or a Mac Catalyst app, both apps of the Mac, which it launches from the bundle that "HAYLEN_UI_APP_PATH" names, since a Mac installs no app for the tests, and it keeps its screenshots in its result bundle, since its sandbox lets it write nowhere else. It reads the input source that the run selected for a test in the file that "HAYLEN_UI_INPUT_SOURCE" names. The runner of a simulator reads the content size category that the run set for a test in the file that "HAYLEN_UI_CONTENT_SIZE" names, which is empty on a device.
 name: HaylenUITests
 options:
   deploymentTarget:
@@ -22,6 +22,7 @@ targets:
       properties: &properties
         HaylenUIApp: ${HAYLEN_UI_APP}
         HaylenUIOutput: ${HAYLEN_UI_OUTPUT}
+        HaylenUIContentSize: ${HAYLEN_UI_CONTENT_SIZE}
     sources: &sources
       - support
       - path: ${HAYLEN_UI_TESTS}

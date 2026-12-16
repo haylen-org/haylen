@@ -49,10 +49,14 @@ class AppleUiTestsTest:
             "HAYLEN_UI_APP_PATH": "",
             "HAYLEN_UI_OUTPUT": "/build/screenshots",
             "HAYLEN_UI_INPUT_SOURCE": "",
+            "HAYLEN_UI_CONTENT_SIZE": "",
         }
+        simulator = AppleUiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots", simulator=True)
+        assert simulator["HAYLEN_UI_CONTENT_SIZE"] == str(Path("/build/runner/content-size"))
         mac = AppleUiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots", Path("/build/products/Tests.app"))
         assert mac["HAYLEN_UI_APP_PATH"] == "/build/products/Tests.app"
         assert mac["HAYLEN_UI_INPUT_SOURCE"] == str(Path("/build/runner/input-source"))
+        assert mac["HAYLEN_UI_CONTENT_SIZE"] == ""
 
     @staticmethod
     def export(recorded: RecordedCommands, attachments: Path, command: list, **options: object) -> None:
@@ -103,6 +107,7 @@ class AppleUiTestsTest:
         app.mkdir()
         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.app.tests", "CFBundleExecutable": "Tests"}))
         product = types.SimpleNamespace(path=app, prepared=types.SimpleNamespace(product=types.SimpleNamespace(app=types.SimpleNamespace(platforms={}))))
+        (tmp_path / "runner").mkdir()
         name = AppleUiTests(recorded.context).run_on_simulator(product, "ios-simulator", "PHONE", tmp_path / "runner", tmp_path / "screenshots", [])
         assert name == "iPhone 18 Pro"
 

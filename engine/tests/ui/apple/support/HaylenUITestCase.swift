@@ -79,6 +79,10 @@ class HaylenUITestCase: XCTestCase {
         if changedInputSources {
             restoreInputSources()
         }
+#else
+        if changedContentSize {
+            restoreContentSize()
+        }
 #endif
 #if !os(visionOS)
         if simulatesLocation {
@@ -361,6 +365,41 @@ class HaylenUITestCase: XCTestCase {
     func pressKeys(_ codes: [UInt16]) {
         print("HaylenPressKeys: \(codes.map(String.init).joined(separator: " "))")
         fflush(stdout)
+    }
+#else
+    // Whether the test changed the content size category of the simulator, which the end of the test gives back.
+    var changedContentSize = false
+
+    // Sets the content size category of the simulator until the test ends, by the name that "xcrun simctl ui" gives it, such as "accessibility-extra-extra-extra-large", which the app hears as a change of the text size in Settings. XCUITest has no API for the text size and a runner inside a simulator runs no tool of the Mac, so the test asks "haylen app test" in a line of its output, the run sets the category and the test waits until the run reports it in its file. Only a person changes the text size of a device, in its Settings, so there the test skips.
+    func setContentSize(_ size: String, file: StaticString = #filePath, line: UInt = #line) throws {
+#if !targetEnvironment(simulator)
+        throw XCTSkip("Only a person changes the text size of a device, in its Settings, so the test runs on a simulator, whose text size the run sets.")
+#else
+        print("HaylenContentSize: \(size)")
+        fflush(stdout)
+        changedContentSize = true
+        waitForContentSize(size, "The run does not set the content size \"\(size)\" of the simulator.", file: file, line: line)
+#endif
+    }
+
+    // Gives the simulator back the content size category it had before the test changed it.
+    func restoreContentSize(file: StaticString = #filePath, line: UInt = #line) {
+        print("HaylenRestoreContentSize")
+        fflush(stdout)
+        waitForContentSize("", "The run does not give the simulator back its content size after the test.", file: file, line: line)
+        changedContentSize = false
+    }
+
+    // Waits until the file of the run names the content size category, or names none once the simulator has its own back.
+    func waitForContentSize(_ size: String, _ message: String, file: StaticString, line: UInt) {
+        guard let path = Self.info["HaylenUIContentSize"] as? String, !path.isEmpty else {
+            XCTFail("Build the UI tests with \"haylen app test\", which names the file of the content size of the run.", file: file, line: line)
+            return
+        }
+
+        waitUntil(message, file: file, line: line) {
+            (try? String(contentsOfFile: path, encoding: .utf8)) == size
+        }
     }
 #endif
 
