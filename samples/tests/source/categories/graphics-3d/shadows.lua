@@ -15,13 +15,13 @@ Shadows.cascades = {{id = '1', text = '1 cascade'}, {id = '2', text = '2 cascade
 Shadows.yaw = math.rad(-20)
 Shadows.pitch = math.rad(32)
 
--- The point the sun and the spot shine toward, the heights the spot and the lamp move at, the side of a crate, how many crates the plinth holds before the oldest moves, and the box of the scene that the camera frames.
+-- The point the sun and the spot shine toward, the heights the spot and the lamp start at, the side of a crate, how many crates the plinth holds before the oldest moves, and the box of the scene that the camera frames, which holds the lights that the person drags as they start.
 Shadows.center = m.vec3(0, 0.4, 0)
-Shadows.spotHeight = 4
+Shadows.spotHeight = 3
 Shadows.lampHeight = 0.9
 Shadows.crateSize = 0.6
 Shadows.crateCount = 6
-Shadows.bounds = m.box({-2.7, 0, -1.4}, {2.7, 2.1, 2.5})
+Shadows.bounds = m.box({-2.7, 0, -1.4}, {2.7, 3, 2.5})
 
 Shadows.code = [[
 sun.shadowCascades = 4
@@ -50,7 +50,7 @@ function Shadows:enter()
 
     self.lights = {
         sun = rig.sun,
-        spot = world:addLight({type = 'spot', color = {r = 0.6, g = 0.85, b = 1, a = 1}, intensity = 80, range = 12, innerConeAngle = 0.25, outerConeAngle = 0.5, castsShadows = true, position = m.vec3(-1.5, Shadows.spotHeight, 2)}),
+        spot = world:addLight({type = 'spot', color = {r = 0.6, g = 0.85, b = 1, a = 1}, intensity = 55, range = 12, innerConeAngle = 0.25, outerConeAngle = 0.5, castsShadows = true, position = m.vec3(-1.5, Shadows.spotHeight, 2)}),
         lamp = world:addLight({type = 'point', color = {r = 1, g = 0.62, b = 0.32, a = 1}, intensity = 15, range = 6, castsShadows = true, position = m.vec3(1.6, Shadows.lampHeight, -0.1)}),
     }
     self.lights.sun.shadowCascades = 4

@@ -348,7 +348,7 @@ function Stage3D:update(dt)
     self:checkFraming()
 end
 
--- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, and whether every label found a place clear of the others, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, or whose labels crowd it.
+-- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, whether every label found a place clear of the others and whether every handle that stands where the test put it shows its whole ring, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, whose labels crowd it or whose handles start out of sight.
 function Stage3D:checkFraming()
     local orbit = self.orbit
     if not self.subjectBounds or orbit.framings == self.stageFramings then
@@ -366,6 +366,8 @@ function Stage3D:checkFraming()
         crowded = crowded or self.stageLabels:isCrowded(index)
     end
     self.results:set('stageLabels', crowded and 'fail' or 'pass', 'The labels stand clear of each other', crowded and 'A label found no place beside what it names that no other label takes.' or 'Every label stands beside what it names, clear of the others.')
+    local hidden = self.input:hiddenHandles()
+    self.results:set('stageHandles', #hidden > 0 and 'fail' or 'pass', 'The handles show whole', #hidden > 0 and string.format('The ring of the handle %s leaves the free view.', table.concat(hidden, ', ')) or 'Every handle shows its whole ring in the free view.')
     local free = orbit.panes[1].free
     local covered = self:screenBox(self.subjectBounds, 1)
     local name = 'The camera frames the subject'
