@@ -1,4 +1,4 @@
--- The vehicles of 3D physics at their real size in meters, each a model built in Blender over the shapes of its physics, on one course with a pond: a car with rear-wheel drive, a motorcycle with its rider that leans into its turns and a tank on its tracks, each a tree of 3D nodes whose `vehicle` component builds the vehicle from its wheel nodes, and a motorboat that a `Boat3D` drives on the water of the pond. The person picks the vehicle to drive and drives it with the keyboard, a gamepad, the touch controls or a remote, over two bumps and up a ramp onto a deck or across the pond, brakes, turns the grip of the ground from ice to rubber, grabs a vehicle by its body and throws balls at it, while the others wait with their brakes on. The code card shows the calls of the vehicle that the person drives.
+-- The vehicles of 3D physics at their real size in meters, each a model built in Blender over the shapes of its physics, on one course with a pond: a car with rear-wheel drive, a motorcycle with its rider that leans into its turns and a tank on its tracks, each a tree of 3D nodes whose `vehicle` component builds the vehicle from its wheel nodes, and a motorboat that a `Boat3D` drives on the water of the pond. The person picks the vehicle to drive, which the camera follows, and drives it with the keyboard, a gamepad, the touch controls or a remote, over two bumps and up a ramp onto a deck or across the pond, brakes, turns the grip of the ground from ice to rubber, grabs a vehicle by its body and throws balls at it, while the others wait with their brakes on. The code card shows the calls of the vehicle that the person drives.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
@@ -33,7 +33,7 @@ function Vehicles.trackWheels()
     return wheels
 end
 
--- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track. A car of 1.3 tonnes with its mass low and its rear wheels driven, a motorcycle of 300 kilograms with its rider, and a tank of 12 tonnes.
+-- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track. A car of 1.3 tonnes with its mass low and its rear wheels driven, a motorcycle of 300 kilograms with its rider, whose mass lies at the bottom of its chassis, so its lean holds it upright while it stands, and a tank of 12 tonnes.
 Vehicles.kinds = {
     car = {
         model = 'Car', wheelModel = 'CarWheel', start = {-10, 0.8, -8.5},
@@ -43,8 +43,8 @@ Vehicles.kinds = {
     },
     motorcycle = {
         model = 'Motorcycle', wheelModel = 'MotorcycleWheel', start = {-10, 0.8, -5.5},
-        vehicle = {size = m.vec3(0.4, 0.6, 1.6), mass = 300, centerOfMass = m.vec3(0, -0.1, 0), maxTorque = 80, lean = true},
-        wheel = {height = -0.1, radius = 0.32, width = 0.13, suspensionMinLength = 0.1, suspensionMaxLength = 0.3},
+        vehicle = {size = m.vec3(0.4, 0.6, 1.6), mass = 300, centerOfMass = m.vec3(0, -0.3, 0), maxTorque = 80, lean = true},
+        wheel = {height = 0, radius = 0.32, width = 0.13, suspensionMinLength = 0.2, suspensionMaxLength = 0.45},
         wheels = {{x = 0, z = -0.75, steer = 0.4}, {x = 0, z = 0.75, driven = true}},
     },
     tank = {
@@ -60,7 +60,9 @@ Vehicles.boat = {start = {-6, -0.1, 7}, size = {1.5, 0.6, 3.9}, center = {0, -0.
 
 -- The course: land from z -12 to 2 with its top at the level 0 and a pond beside it from z 2 to 12, whose water lies 0.3 meters under the land.
 Vehicles.half = 14
-Vehicles.bounds = m.box({-14, -1.6, -12}, {14, 1.2, 12})
+
+-- The half size of the box that the camera frames around the vehicle that the person drives and follows it with, the vehicle with the ground it drives over next.
+Vehicles.around = m.vec3(6, 1.5, 6)
 
 -- Where the vehicles that drive by themselves turn back, before the walls at each end.
 Vehicles.turn = 7
@@ -73,7 +75,7 @@ function Vehicles:enter()
     self.grip = 1
     self.picked = 'car'
     self:build()
-    self:look({yaw = math.rad(-25), pitch = math.rad(40), bounds = Vehicles.bounds})
+    self:look({yaw = math.rad(-25), pitch = math.rad(40), bounds = self:pickedBounds()})
 
     self:frame({
         code = self:codeText(),
@@ -136,7 +138,7 @@ function Vehicles:course()
         self:addStatic(physics3d.newBox({4, 0.2, 10}), {3, 0.5, -6}, 'wood', m.fromAxisAngle({0, 0, 1}, math.rad(15))),
         self:addStatic(physics3d.newBox({5.9, 1, 10}), {7.85, 0.5, -6}, 'wood'),
     }
-    for _, x in ipairs({-6, -4}) do
+    for _, x in ipairs({-4, -2}) do
         statics[#statics + 1] = self:addStatic(physics3d.newCylinder(14, 0.25), {x, 0, -5}, 'stone', m.fromAxisAngle({1, 0, 0}, math.pi / 2))
     end
     return statics
@@ -213,6 +215,20 @@ function Vehicles:pick(name)
     self.picked = name
     self.heading = 1
     self:setCode(self:codeText())
+    self:look({bounds = self:pickedBounds()})
+end
+
+-- The point on the ground under the vehicle that the person drives, from the node of a vehicle, which its chassis moves once it built, or from the body of the boat.
+function Vehicles:pickedMiddle()
+    local ride = self.rides[self.picked]
+    local position = ride and ride.node.worldPosition or self.boat.body.position
+    return m.vec3(position.x, 0, position.z)
+end
+
+-- The box around the vehicle that the person drives, which the camera frames and follows.
+function Vehicles:pickedBounds()
+    local middle = self:pickedMiddle()
+    return m.box(middle - Vehicles.around, middle + Vehicles.around)
 end
 
 -- The tires and the tracks grip as the friction of the ground lets them, from ice to rubber.
@@ -234,6 +250,7 @@ end
 
 function Vehicles:update(dt)
     Vehicles.super.update(self, dt)
+    self.orbit:moveSubject(self:pickedMiddle())
     if input.pressed('reset') then
         self:build()
     end
