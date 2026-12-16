@@ -119,24 +119,26 @@ float SegmentedControl::layOut(Context& context, float width) {
 
     words.clear();
     float longest = 0.0F;
-    for (const ChoiceItem& item : items) {
-        words.push_back(getLongestWord(context, context.getText(item.text)));
+    float rest = 0.0F;
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        words.push_back(getLongestWord(context, context.getText(items[index].text)));
         longest += words.back();
+        rest += widths[index] - words.back();
     }
 
-    labelScale = longest > 0.0F ? std::min(kMinLabelScale, room / longest) : kMinLabelScale;
+    const float wordsRoom = std::max(0.0F, room - kWordRoom * count);
+    labelScale = longest > 0.0F ? std::min(kMinLabelScale, wordsRoom / longest) : kMinLabelScale;
     labelsWrap = true;
-    const float spare = std::max(0.0F, room - longest * labelScale);
-    const float rest = labels - longest;
+    const float spare = std::max(0.0F, wordsRoom - longest * labelScale);
     for (std::size_t index = 0; index < widths.size(); ++index) {
         const float share = rest > 0.0F ? (widths[index] - words[index]) / rest : 1.0F / count;
-        widths[index] = words[index] * labelScale + spare * share + padding * 2.0F;
+        widths[index] = words[index] * labelScale + kWordRoom + spare * share + padding * 2.0F;
     }
 
     return padding;
 }
 
-// The longest run of a label between its spaces at the full size of its font, which its segment keeps room for so the word never breaks.
+// The longest run of a label between its spaces at the full size of its font, which its segment keeps room for at the scale of the labels so the word never breaks.
 float SegmentedControl::getLongestWord(Context& context, std::string_view label) {
     float longest = 0.0F;
     while (!label.empty()) {
@@ -145,7 +147,7 @@ float SegmentedControl::getLongestWord(Context& context, std::string_view label)
         label = end == std::string_view::npos ? std::string_view() : label.substr(end + 1);
     }
 
-    return longest + 1.0F;
+    return longest;
 }
 
 // A label takes the scale of the layout and wraps in the room of its segment only once the labels are at their least scale, so a label that fits never wraps on the rounding of its width.
