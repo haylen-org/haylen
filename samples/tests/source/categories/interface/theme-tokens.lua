@@ -121,7 +121,7 @@ function ThemeTokens:columns()
         }),
         ui.column{grow = 1, align = 'stretch', gap = 24,
             self.results:view('Text size'),
-            layout.section('The theme file', {grow = 1, height = 0, align = 'stretch', ui.scroll{grow = 1, height = 0, ui.label{id = 'file', font = 'monospace', text = ''}}}),
+            layout.section('The theme file', {align = 'stretch', ui.scroll{maxHeight = 240, ui.label{id = 'file', font = 'monospace', text = ''}}}),
         },
     }
 end
