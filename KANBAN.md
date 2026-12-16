@@ -15440,7 +15440,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** No ramo carplay-dashboard (cc8cbb9ff) o atalho do Dashboard traz o app para a tela do carro abrindo o esquema de URL do app pela cena do Dashboard, como a Apple documenta, já que o CarPlay mantém o Dashboard na frente e a prévia ficava numa cena escondida; o teste de UI toca o Go da prévia aberta pelo atalho e passa duas vezes seguidas, e falha sem a correção; a bateria completa de CI roda agora. No Android, o plugin car-app do haylen-plugins mostra o mapa no emulador do Android Automotive com teste de UI, e falta a prova do Android Auto projetado do telefone.
+- **Progress:** No ramo carplay-dashboard (cc8cbb9ff) o atalho do Dashboard traz o app para a tela do carro, com teste de UI que passa duas vezes e falha sem a correção. No Android, o plugin car-app mostra o mapa no emulador do Android Automotive com teste de UI. O Android Auto projetado do telefone está bloqueado num emulador: a imagem com Google Play traz o Android Auto só como stub, sem modo de desenvolvedor nem servidor de unidade principal, e a página oficial do DHU manda entrar na Play Store e atualizar o app, o que exige uma conta Google. O DHU já roda sem tela no Linux, então falta só o lado do telefone, que espera a escolha do dono entre um telefone real com o Android Auto, o AWS Device Farm ou o teste dele no carro.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
