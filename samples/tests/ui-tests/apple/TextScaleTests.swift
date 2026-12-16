@@ -25,6 +25,8 @@ final class TextScaleTests: TestProjectCase {
     static let measure = /(\w+) of ([0-9.]+) points draws at ([0-9.]+) points within ([0-9.]+) points/
     // How far a size may lie from the size of the system, as a share of it, besides the size that one pixel of the line stands for.
     static let tolerance = 0.01
+    // The display scale of the traits that the test reads the metrics of the text styles with.
+    static let metricsDisplayScale = 1000.0
     static let textCheck = "The text follows the text size of the system"
 
     override var code: String {
@@ -44,9 +46,9 @@ final class TextScaleTests: TestProjectCase {
         }
     }
 
-    // The size that UIKit gives text of a size in a text style at a content size, which the metrics of the style scale for that content size, as every custom size of an app takes. The font that "scaledFont(for:)" makes rounds its size to whole points even at the default content size, so the size it gives text of 9.68 points is 10 points, and the test compares with the scaled size of the text instead.
+    // The size that UIKit gives text of a size in a text style at a content size, which the metrics of the style scale for that content size, as every custom size of an app takes. The font that "scaledFont(for:)" makes rounds its size to whole points even at the default content size, and the value that the metrics scale rounds to the pixels of the display scale of the traits, a third of a point on the simulator, so the test reads the metrics at a display scale whose pixels lie far below the pixel of the line.
     func systemSize(_ points: Double, style: UIFont.TextStyle, at category: UIContentSizeCategory) -> Double {
-        let traits = UITraitCollection(preferredContentSizeCategory: category)
+        let traits = UITraitCollection(traitsFrom: [UITraitCollection(preferredContentSizeCategory: category), UITraitCollection(displayScale: Self.metricsDisplayScale)])
         return UIFontMetrics(forTextStyle: style).scaledValue(for: points, compatibleWith: traits)
     }
 
