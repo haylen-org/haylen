@@ -1524,6 +1524,7 @@ A `Shader` is a custom shader that `haylen app shaders` compiled from the Haylen
 | `uniforms` | table | read | The uniforms of the own blocks of the shader that materials set, in order, each as `{name = 'time', type = 'float', count = 1}`. The type is a GLSL type, and the count is the number of elements of an array and 1 otherwise. |
 | `textures` | table | read | The names of the own textures of the shader that materials set. |
 | `storageBuffers` | table | read | The names of the own [storage buffers](../graphics/rhi.md#storage-buffers) that the programs of the shader read, which a renderer of a plugin binds through the graphics device. A material takes no shader that reads one and raises `The shader "<name>" reads the storage buffer "<buffer>", which no material binds.`, followed by how a renderer of a plugin draws it. |
+| `properties` | table | read | What the `@property` tags of the source say about its uniforms and textures for inspectors and editors, in order, each as `{name = 'tint', color = true, range = {minimum = 0, maximum = 2}, options = {'off', 'on'}, unit = 'm', group = 'Look'}`, where `color` is always there and every other key only when the tag gives it. The [shader guide](../graphics/shaders.md#properties-for-inspectors) explains the tags. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1534,6 +1535,11 @@ for _, uniform in ipairs(shader.uniforms) do
     print(uniform.name, uniform.type, uniform.count)
 end
 print(table.concat(shader.textures, ', '))
+for _, property in ipairs(shader.properties) do
+    if property.range then
+        print(property.name, property.range.minimum, property.range.maximum, property.unit)
+    end
+end
 ```
 
 ## VectorImage

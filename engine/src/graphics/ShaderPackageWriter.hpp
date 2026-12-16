@@ -30,6 +30,7 @@ class ShaderPackageWriter final {
     struct Contents {
         std::string name{};
         std::vector<ShaderPackage::Feature> features{};
+        std::vector<ShaderPackage::Property> properties{};
         std::vector<std::uint8_t> targets{};
         std::vector<Source> sources{};
         std::vector<ShaderPackage::Layout> layouts{};

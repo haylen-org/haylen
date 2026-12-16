@@ -685,6 +685,52 @@ int GraphicsBinding::shaderTextures(lua_State* L) {
     return 1;
 }
 
+// Lists the properties that the source describes its uniforms and textures with for inspectors, each as `{name = 'tint', color = true, range = {minimum = 0, maximum = 2}, options = {'off', 'on'}, unit = 'm', group = 'Look'}`, without the keys that its tag leaves out.
+int GraphicsBinding::shaderProperties(lua_State* L) {
+    const std::vector<haylen::graphics::Shader::Property>& properties = lua::Userdata::check<haylen::graphics::Shader>(L, 1).getProperties();
+    lua_createtable(L, static_cast<int>(properties.size()), 0);
+    for (std::size_t index = 0; index < properties.size(); ++index) {
+        const haylen::graphics::Shader::Property& property = properties[index];
+        lua_createtable(L, 0, 6);
+        lua::Stack::push(L, property.name);
+        lua_setfield(L, -2, "name");
+        lua::Stack::push(L, property.color);
+        lua_setfield(L, -2, "color");
+        if (property.range) {
+            lua_createtable(L, 0, 2);
+            lua::Stack::push(L, property.range->minimum);
+            lua_setfield(L, -2, "minimum");
+            lua::Stack::push(L, property.range->maximum);
+            lua_setfield(L, -2, "maximum");
+            lua_setfield(L, -2, "range");
+        }
+
+        if (!property.options.empty()) {
+            lua_createtable(L, static_cast<int>(property.options.size()), 0);
+            for (std::size_t option = 0; option < property.options.size(); ++option) {
+                lua::Stack::push(L, property.options[option]);
+                lua_rawseti(L, -2, static_cast<lua_Integer>(option + 1));
+            }
+
+            lua_setfield(L, -2, "options");
+        }
+
+        if (!property.unit.empty()) {
+            lua::Stack::push(L, property.unit);
+            lua_setfield(L, -2, "unit");
+        }
+
+        if (!property.group.empty()) {
+            lua::Stack::push(L, property.group);
+            lua_setfield(L, -2, "group");
+        }
+
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
 // Lists the storage buffers that the programs of the shader read besides those of the shader library, which a renderer of a plugin binds.
 int GraphicsBinding::shaderStorageBuffers(lua_State* L) {
     const std::vector<std::string>& buffers = lua::Userdata::check<haylen::graphics::Shader>(L, 1).getStorageBuffers();
@@ -866,7 +912,7 @@ void GraphicsBinding::install(lua_State* L) {
         .meta("__eq", &lua::Userdata::equal<haylen::graphics::RenderTarget>)
         .install();
     // clang-format on
-    lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
+    lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterize", &lua::Binding::native<&rasterizeVector>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
     FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);

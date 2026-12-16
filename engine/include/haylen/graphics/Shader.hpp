@@ -58,6 +58,21 @@ class Shader final {
         bool multisampled = false;
     };
 
+    // What the source says about one of its uniforms or textures for the inspectors and editors of materials through its `@property` tag: whether a vector is a color, the smallest and largest value of its numbers, the names of the values of an integer, the unit of its numbers and the group it shows in, each empty where the tag leaves it out.
+    struct Property {
+        struct Range {
+            float minimum = 0.0F;
+            float maximum = 0.0F;
+        };
+
+        std::string name;
+        bool color = false;
+        std::optional<Range> range;
+        std::vector<std::string> options;
+        std::string unit;
+        std::string group;
+    };
+
     // A program of the shader made on the GPU device, with the size of the uniform block at every bind slot, zero where it has none, and the bind slots it declares, which draws fill and leave the others empty: its uniform blocks, its textures, and every sampler it declares with the texture whose sampler it takes.
     struct Program {
         GpuObject<gpu::Device::Program> program;
@@ -93,6 +108,10 @@ class Shader final {
     // The storage buffers that the programs read besides those of the shader library, by their names, which the renderer that draws the shader binds and no material does.
     [[nodiscard]] const std::vector<std::string>& getStorageBuffers() const;
     [[nodiscard]] const Uniform* findUniform(std::string_view name) const;
+
+    // The properties that the source describes its uniforms and textures with, in the order it gives them.
+    [[nodiscard]] const std::vector<Property>& getProperties() const;
+    [[nodiscard]] const Property* findProperty(std::string_view name) const;
     [[nodiscard]] const TextureSlot* findTexture(std::string_view name) const;
     [[nodiscard]] bool hasProgram(std::string_view name) const;
 

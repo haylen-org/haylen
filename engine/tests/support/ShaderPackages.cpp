@@ -1,7 +1,11 @@
 #include "support/ShaderPackages.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <stdexcept>
 #include <utility>
+
+#include <zstd.h>
 
 #include "haylen/2d/graphics/Material.hpp"
 
@@ -75,6 +79,50 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::material(std::string_vie
 
 std::vector<std::uint8_t> ShaderPackages::write(const graphics::ShaderPackageWriter::Contents& contents) {
     return graphics::ShaderPackageWriter::write(contents);
+}
+
+// The header holds the size of the compressed index at byte 12 and its decompressed length at byte 16, each in four bytes, the lowest first.
+std::vector<std::uint8_t> ShaderPackages::index(const std::vector<std::uint8_t>& package) {
+    const std::uint32_t packed = readWord(package, 12);
+    const std::uint32_t length = readWord(package, 16);
+    std::vector<std::uint8_t> decoded(length);
+    const std::size_t written = ZSTD_decompress(decoded.data(), decoded.size(), package.data() + graphics::ShaderPackage::kHeaderSize, packed);
+    if (ZSTD_isError(written) != 0U || written != length) {
+        throw std::runtime_error("The index of the test shader package does not decompress.");
+    }
+
+    return decoded;
+}
+
+std::vector<std::uint8_t> ShaderPackages::withIndex(const std::vector<std::uint8_t>& package, const std::vector<std::uint8_t>& index) {
+    const std::uint32_t packed = readWord(package, 12);
+    std::vector<std::uint8_t> compressed(ZSTD_compressBound(index.size()));
+    const std::size_t size = ZSTD_compress(compressed.data(), compressed.size(), index.data(), index.size(), 1);
+    if (ZSTD_isError(size) != 0U) {
+        throw std::runtime_error("The index of the test shader package does not compress.");
+    }
+
+    std::vector<std::uint8_t> changed(package.begin(), package.begin() + 12);
+    writeWord(changed, static_cast<std::uint32_t>(size));
+    writeWord(changed, static_cast<std::uint32_t>(index.size()));
+    changed.insert(changed.end(), compressed.begin(), compressed.begin() + static_cast<std::ptrdiff_t>(size));
+    changed.insert(changed.end(), package.begin() + graphics::ShaderPackage::kHeaderSize + packed, package.end());
+    return changed;
+}
+
+std::uint32_t ShaderPackages::readWord(const std::vector<std::uint8_t>& bytes, std::size_t offset) {
+    std::uint32_t value = 0;
+    for (std::size_t shift = 0; shift < 4; ++shift) {
+        value |= static_cast<std::uint32_t>(bytes.at(offset + shift)) << (8 * shift);
+    }
+
+    return value;
+}
+
+void ShaderPackages::writeWord(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
+    for (std::size_t shift = 0; shift < 4; ++shift) {
+        bytes.push_back(static_cast<std::uint8_t>(value >> (8 * shift)));
+    }
 }
 
 std::vector<std::byte> ShaderPackages::bytes(std::string_view text) {

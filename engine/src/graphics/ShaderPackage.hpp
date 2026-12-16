@@ -19,7 +19,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 8;
+    static constexpr std::uint32_t kVersion = 9;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The targets in the order the format numbers them, the last one written by the shader tool of a port.
@@ -33,6 +33,21 @@ class ShaderPackage final {
     struct Feature {
         std::string name{};
         std::vector<std::string> defines{};
+    };
+
+    // What the source says about a member of a uniform block or a texture for the inspectors of materials, with the bits of its flags that the format gives a color and a range.
+    struct Property {
+        static constexpr std::uint8_t kColorFlag = 1;
+        static constexpr std::uint8_t kRangeFlag = 2;
+
+        std::string name{};
+        bool color = false;
+        bool ranged = false;
+        float minimum = 0.0F;
+        float maximum = 0.0F;
+        std::vector<std::string> options{};
+        std::string unit{};
+        std::string group{};
     };
 
     struct Attribute {
@@ -166,6 +181,9 @@ class ShaderPackage final {
     [[nodiscard]] const std::vector<Feature>& getFeatures() const noexcept {
         return features;
     }
+    [[nodiscard]] const std::vector<Property>& getProperties() const noexcept {
+        return properties;
+    }
     [[nodiscard]] const std::vector<std::uint8_t>& getTargets() const noexcept {
         return targets;
     }
@@ -226,6 +244,7 @@ class ShaderPackage final {
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static Layout readLayout(Cursor& index);
     [[nodiscard]] static Interface readInterface(Cursor& index);
+    [[nodiscard]] static Property readProperty(Cursor& index);
     [[nodiscard]] Program readProgram(Cursor& index) const;
     [[nodiscard]] std::size_t readSource(Cursor& index, std::uint8_t target) const;
     void readIndex(std::span<const std::uint8_t> index, std::size_t area);
@@ -234,6 +253,7 @@ class ShaderPackage final {
     std::size_t chunkArea = 0;
     std::string name;
     std::vector<Feature> features;
+    std::vector<Property> properties;
     std::vector<std::uint8_t> targets;
     std::vector<Chunk> chunks;
     std::vector<Source> sources;

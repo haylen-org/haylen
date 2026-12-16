@@ -142,6 +142,7 @@ struct ShaderResource {
     std::vector<Shader::Uniform> uniforms;
     std::vector<Shader::TextureSlot> textures;
     std::vector<std::string> storageBuffers;
+    std::vector<Shader::Property> properties;
     // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
     struct NameHash {
         using is_transparent = void;

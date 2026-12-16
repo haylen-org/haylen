@@ -99,6 +99,16 @@ const Shader::Uniform* Shader::findUniform(std::string_view name) const {
     return found == uniforms.end() ? nullptr : &*found;
 }
 
+const std::vector<Shader::Property>& Shader::getProperties() const {
+    return getChecked().properties;
+}
+
+const Shader::Property* Shader::findProperty(std::string_view name) const {
+    const std::vector<Property>& properties = getChecked().properties;
+    const auto found = std::ranges::find(properties, name, &Property::name);
+    return found == properties.end() ? nullptr : &*found;
+}
+
 const Shader::TextureSlot* Shader::findTexture(std::string_view name) const {
     const std::vector<TextureSlot>& textures = getChecked().textures;
     const auto found = std::find_if(textures.begin(), textures.end(), [name](const TextureSlot& texture) { return texture.name == name; });
@@ -215,6 +225,7 @@ void Shader::replace(const Shader& fresh) {
     target.uniforms = source.uniforms;
     target.textures = source.textures;
     target.storageBuffers = source.storageBuffers;
+    target.properties = source.properties;
     target.package = source.package;
     target.layouts = source.layouts;
     target.interfaces = source.interfaces;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -31,7 +32,15 @@ class ShaderPackages final {
     [[nodiscard]] static graphics::ShaderPackageWriter::Contents material(std::string_view name, const graphics::ShaderPackage::Layout& layout);
 
     [[nodiscard]] static std::vector<std::uint8_t> write(const graphics::ShaderPackageWriter::Contents& contents);
+
+    // The decompressed index of a package, and the package with another index in its place, for the tests of hostile bytes that the writer never writes.
+    [[nodiscard]] static std::vector<std::uint8_t> index(const std::vector<std::uint8_t>& package);
+    [[nodiscard]] static std::vector<std::uint8_t> withIndex(const std::vector<std::uint8_t>& package, const std::vector<std::uint8_t>& index);
     [[nodiscard]] static std::vector<std::byte> bytes(std::string_view text);
+
+  private:
+    [[nodiscard]] static std::uint32_t readWord(const std::vector<std::uint8_t>& bytes, std::size_t offset);
+    static void writeWord(std::vector<std::uint8_t>& bytes, std::uint32_t value);
 };
 
 } // namespace haylen::test

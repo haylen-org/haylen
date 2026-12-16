@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -218,6 +219,28 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
     EXPECT_EQ(mask->slot, 1);
     EXPECT_EQ(shader.findTexture("sprite_texture"), nullptr);
 
+    // The properties describe the uniforms and the texture of the source as its tags give them, for inspectors.
+    ASSERT_EQ(shader.getProperties().size(), 4U);
+    const graphics::Shader::Property* tint = shader.findProperty("tint");
+    const graphics::Shader::Property* strength = shader.findProperty("strength");
+    const graphics::Shader::Property* stepsProperty = shader.findProperty("steps");
+    const graphics::Shader::Property* maskProperty = shader.findProperty("mask_texture");
+    ASSERT_NE(tint, nullptr);
+    ASSERT_NE(strength, nullptr);
+    ASSERT_NE(stepsProperty, nullptr);
+    ASSERT_NE(maskProperty, nullptr);
+    EXPECT_TRUE(tint->color);
+    EXPECT_EQ(tint->group, "Tint look");
+    EXPECT_FALSE(tint->range.has_value());
+    ASSERT_TRUE(strength->range.has_value());
+    EXPECT_FLOAT_EQ(strength->range->minimum, 0.0F);
+    EXPECT_FLOAT_EQ(strength->range->maximum, 2.5F);
+    EXPECT_EQ(strength->unit, "x");
+    EXPECT_FALSE(strength->color);
+    EXPECT_EQ(stepsProperty->options, (std::vector<std::string>{"one", "two", "three"}));
+    EXPECT_EQ(maskProperty->group, "Masks");
+    EXPECT_EQ(shader.findProperty("offset"), nullptr);
+
     EXPECT_EQ(graphics::Shader::uniformTypeFromName("ivec3"), Type::IVec3);
     EXPECT_EQ(graphics::Shader::uniformTypeName(Type::Mat4), "mat4");
     EXPECT_EQ(graphics::Shader::getComponentCount(Type::Mat4), 16);
@@ -383,6 +406,42 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     EXPECT_EQ(package->getDecodedChunkCount(), 1U);
 }
 
+// The properties of a package reach the shader as they are, its flags hold no bit the format does not know, and a range holds two finite numbers, the smaller first.
+TEST_F(ShaderTest, ReadsThePropertiesOfAPackageAndRefusesDamagedOnes) {
+    Contents contents = test::ShaderPackages::small();
+    contents.properties = {{.name = "tint", .color = true, .ranged = true, .minimum = -1.0F, .maximum = 4.0F, .unit = "nits", .group = "Look"}, {.name = "mask", .options = {"off", "on"}}};
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    ASSERT_EQ(shader.getProperties().size(), 2U);
+    const graphics::Shader::Property& tint = shader.getProperties()[0];
+    EXPECT_EQ(tint.name, "tint");
+    EXPECT_TRUE(tint.color);
+    ASSERT_TRUE(tint.range.has_value());
+    EXPECT_FLOAT_EQ(tint.range->minimum, -1.0F);
+    EXPECT_FLOAT_EQ(tint.range->maximum, 4.0F);
+    EXPECT_EQ(tint.unit, "nits");
+    EXPECT_EQ(tint.group, "Look");
+    EXPECT_EQ(shader.getProperties()[1].options, (std::vector<std::string>{"off", "on"}));
+
+    // A package that keeps some programs keeps every property.
+    const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read(test::ShaderPackages::write(contents));
+    const Contents kept = graphics::ShaderPackageWriter::keep(*package, [](const graphics::ShaderPackage::Program& program) { return program.name == "sprite"; });
+    EXPECT_EQ(kept.properties.size(), 2U);
+
+    EXPECT_EQ(changeError([](Contents& changed) { changed.properties = {{.name = "tint", .ranged = true, .minimum = 2.0F, .maximum = 1.0F}}; }), Problem::Structure);
+    EXPECT_EQ(changeError([](Contents& changed) { changed.properties = {{.name = "tint", .ranged = true, .minimum = 0.0F, .maximum = std::numeric_limits<float>::infinity()}}; }), Problem::Structure);
+
+    // The flags of the first property follow the name of the package, the count of its features and of its properties, and the name of the property.
+    Contents flagged = test::ShaderPackages::small();
+    flagged.properties = {{.name = "tint"}};
+    const std::vector<std::uint8_t> written = test::ShaderPackages::write(flagged);
+    std::vector<std::uint8_t> index = test::ShaderPackages::index(written);
+    const std::size_t flags = 2 + flagged.name.size() + 1 + 2 + 2 + 4;
+    ASSERT_EQ(index.at(flags), 0U);
+    EXPECT_EQ(readError(test::ShaderPackages::withIndex(written, index)), std::nullopt);
+    index[flags] = 4;
+    EXPECT_EQ(readError(test::ShaderPackages::withIndex(written, index)), Problem::Structure);
+}
+
 // A shader that reloads takes the storage buffers of its new contents, which a renderer binds again.
 TEST_F(ShaderTest, TakesTheStorageBuffersOfTheContentsItReloads) {
     graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
@@ -393,6 +452,18 @@ TEST_F(ShaderTest, TakesTheStorageBuffersOfTheContentsItReloads) {
     layout(fresh).storageBuffers[0].name = "records";
     shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
     EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"records"});
+}
+
+// A shader that reloads takes the properties of its new contents, which an inspector reads again.
+TEST_F(ShaderTest, TakesThePropertiesOfTheContentsItReloads) {
+    graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    EXPECT_TRUE(shader.getProperties().empty());
+
+    Contents fresh = test::ShaderPackages::small();
+    fresh.properties = {{.name = "tint", .color = true}};
+    shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
+    ASSERT_EQ(shader.getProperties().size(), 1U);
+    EXPECT_TRUE(shader.getProperties()[0].color);
 }
 
 // Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
