@@ -103,7 +103,7 @@ end
 function Water:models()
     local wood = self:material('wood')
     local looks = {
-        boat = {model = Models.get('physics-3d/water', 'WorkBoat'), parts = {hull = self:material('body'), deck = wood, rail = self:material('stone')}},
+        boat = {model = Models.get('physics-3d/water', 'WorkBoat'), parts = {hull = self:material('stone'), deck = wood, rail = self:material('scenery')}},
         cargo = {model = Models.get('physics-3d/water', 'Cargo'), parts = {panel = self:material('accent'), frame = wood}},
         crate = {model = Models.get('physics-3d/water', 'FloatCrate'), parts = {panel = wood, frame = self:material('scenery')}},
         weight = {model = Models.get('physics-3d/water', 'Weight'), parts = {iron = self:material('rubber')}},
