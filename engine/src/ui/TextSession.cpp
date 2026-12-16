@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "haylen/core/Utf8.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
@@ -85,11 +86,11 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
         return;
     }
 
-    // The field was drawn moved by the offset of the last frame, so its place without the offset decides how far the UI must move, and the field never leaves the top of the screen.
+    // The field was drawn moved up by the lift of its GUI in the last frame, so its place without the lift decides how far the UI must move, and the field never leaves the top of the screen.
     float target = 0.0F;
     if (active != 0 && !keyboard.isEmpty()) {
-        const float top = bounds.getTop() + keyboardOffset;
-        const float overlap = bounds.getBottom() + keyboardOffset + kKeyboardMargin - keyboard.getTop();
+        const float top = bounds.getTop() + fieldLift;
+        const float overlap = bounds.getBottom() + fieldLift + kKeyboardMargin - keyboard.getTop();
         target = std::clamp(overlap, 0.0F, std::max(0.0F, top - kKeyboardMargin));
     }
 
@@ -99,12 +100,12 @@ void TextSession::beginFrame(const graphics::Viewport& frameViewport, float uiSc
         keyboardLift = target;
     }
 
-    // The layout places nodes on whole units, so the UI moves by whole units too, and the place of the field without the offset then stays the same whatever the offset is, instead of following the rounding of its own lift.
-    keyboardOffset = std::round(keyboardLift);
+    // The lift moves what the GUIs draw and never their layout, so the field moves by exactly the offset and its place without the offset stays the same whatever the offset is. It moves by whole pixels of the screen, so every edge stays on the pixel where the layout put it.
+    keyboardOffset = LayoutContext::roundTo(keyboardLift, frameViewport.getPixelsPerUnit().y * uiScale);
 }
 
-void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, const platform::TextInput::Options& fieldOptions) {
-    fields.push_back({.id = id, .bounds = fieldBounds, .options = fieldOptions});
+void TextSession::addField(ImGuiID id, const math::Rect& fieldBounds, float lift, const platform::TextInput::Options& fieldOptions) {
+    fields.push_back({.id = id, .bounds = fieldBounds, .lift = lift, .options = fieldOptions});
 }
 
 void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
@@ -128,6 +129,7 @@ void TextSession::synchronize(ImGuiInputTextCallbackData& data) {
 
     options = entry->options;
     bounds = entry->bounds;
+    fieldLift = entry->lift;
     activeThisFrame = true;
 
     // An edit made against an older revision, or in a frame where ImGui itself changed the text, answers a text the field no longer shows.

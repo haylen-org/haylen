@@ -550,7 +550,7 @@ TEST_F(TextInputTest, LiftsTheFocusedFieldAboveTheKeyboard) {
     EXPECT_EQ(test::LuaUiFixture::getComponent(*gui, "name").getBounds(), resting);
 }
 
-// The layout places nodes on whole units, so a keyboard whose top falls between two units leaves the lifted field still instead of flipping it between them frame after frame.
+// A keyboard whose top falls between two units leaves the lifted field still instead of flipping it between them frame after frame.
 TEST_F(TextInputTest, HoldsTheLiftedFieldStillOverAKeyboardBetweenTwoUnits) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "spacer", "height": 900}, {"kind": "textField", "id": "name"}]})");
     focus(*gui, "name");
@@ -563,6 +563,32 @@ TEST_F(TextInputTest, HoldsTheLiftedFieldStillOverAKeyboardBetweenTwoUnits) {
     for (int frame = 0; frame < 30; ++frame) {
         fixture.frames(1);
         ASSERT_EQ(test::LuaUiFixture::getComponent(*gui, "name").getBounds(), lifted) << "The field moves in frame " << frame << " after the lift settled.";
+    }
+}
+
+// On a dense screen a pixel spans a fraction of a unit, and the layout places nodes on whole units and their edges on whole pixels, so a layout moved by the lift would not move the field by the lift. The lift moves what the GUIs draw instead, so a field that the keyboard covers settles at 30 frames per second wherever the top of the keyboard lies, and then holds still, as the form of a page on a phone in landscape shows it.
+TEST_F(TextInputTest, HoldsTheLiftedFieldStillOnADenseScreen) {
+    fixture.host().setDpiScale(3.0F);
+    fixture.host().resize({874.0F, 402.0F});
+    fixture.frames(2);
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "padding": 24, "gap": 12, "children": [
+        {"kind": "label", "text": "Text fields", "font": "heading"},
+        {"kind": "row", "gap": 16, "children": [{"kind": "formField", "label": "Island", "help": "Return key", "grow": 1, "children": [{"kind": "textField", "id": "name"}]}, {"kind": "formField", "label": "Crew", "grow": 1, "children": [{"kind": "textField", "id": "crew"}]}]}]})");
+    // clang-format on
+    focus(*gui, "name");
+    const haylen::math::Rect resting = getPublished().bounds;
+    const haylen::math::Vec2 screen = getEngine().getViewport().getFramebufferSize();
+
+    for (int step = 0; step < 60; ++step) {
+        const float top = resting.y + 1.7F * static_cast<float>(step);
+        send({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, top, screen.x, screen.y - top}});
+        fixture.frames(30, 1.0 / 30.0);
+        const haylen::math::Rect settled = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
+        for (int frame = 0; frame < 10; ++frame) {
+            fixture.frames(1, 1.0 / 30.0);
+            ASSERT_EQ(test::LuaUiFixture::getComponent(*gui, "name").getBounds(), settled) << "The field moves in frame " << frame << " over a keyboard whose top lies at " << top << " pixels.";
+        }
     }
 }
 
