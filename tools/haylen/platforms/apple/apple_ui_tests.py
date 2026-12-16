@@ -21,6 +21,7 @@ from haylen.pipeline.ui_test_folder import UiTestFolder
 from haylen.pipeline.ui_test_run import UiTestRun
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.mac_keyboard import MacKeyboard
+from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
 from haylen.platforms.apple.simulator_menu import SimulatorMenu
 from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
@@ -49,6 +50,7 @@ class AppleUiTests:
     MAC_SCHEME = "macOS"
     MAC_NAME = "this Mac"
     INPUT_SOURCE_FILE = "input-source"
+    CONTENT_SIZE_FILE = "content-size"
     # The longest that one UI test runs before xcodebuild stops it, so a gesture that the system never finishes fails the test instead of the run waiting forever.
     TEST_SECONDS = 600
     # The folder of the screenshots in the container of the runner on a device, which the run copies back.
@@ -98,10 +100,11 @@ class AppleUiTests:
         return ["-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
 
     @staticmethod
-    def generation(environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, bundle: Path | None = None) -> dict[str, str]:
-        """The environment of XcodeGen, which writes the tests of the app into the project of the runner, its bundle identifier after the app, and the identifier of the app, the bundle that the runner of the Mac launches and the folder of the screenshots into the Info.plist of the runner."""
+    def generation(environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, bundle: Path | None = None, simulator: bool = False) -> dict[str, str]:
+        """The environment of XcodeGen, which writes the tests of the app into the project of the runner, its bundle identifier after the app, and the identifier of the app, the bundle that the runner of the Mac launches, the folder of the screenshots and, on a simulator, the file of its content size into the Info.plist of the runner."""
         app = "" if bundle is None else str(bundle)
         input_source = "" if bundle is None else str(AppleUiTests.input_source_file(runner))
+        content_size = str(AppleUiTests.content_size_file(runner)) if simulator else ""
         return {
             **environment,
             "HAYLEN_UI_TESTS": str(tests),
@@ -111,12 +114,18 @@ class AppleUiTests:
             "HAYLEN_UI_APP_PATH": app,
             "HAYLEN_UI_OUTPUT": output,
             "HAYLEN_UI_INPUT_SOURCE": input_source,
+            "HAYLEN_UI_CONTENT_SIZE": content_size,
         }
 
     @staticmethod
     def input_source_file(runner: Path) -> Path:
         """The file where the run of the Mac writes the input source that it selected for a test, which the runner reads in its sandbox to know that the selection happened."""
         return runner / AppleUiTests.INPUT_SOURCE_FILE
+
+    @staticmethod
+    def content_size_file(runner: Path) -> Path:
+        """The file where a simulator run writes the content size category that it set for a test, which the runner reads to know that the simulator has it."""
+        return runner / AppleUiTests.CONTENT_SIZE_FILE
 
     @staticmethod
     def mac_destination() -> str:
@@ -163,7 +172,7 @@ class AppleUiTests:
         screenshots = AppleUiTests.DEVICE_OUTPUT if platform in AppleUiTests.DEVICES else str(output)
         bundle = product.path if platform in AppleUiTests.MACS else None
         generate = [XcodeGen.path(self.context), "generate", "--quiet", "--spec", AppleUiTests.PROJECT / "project.yml", "--project", runner]
-        self.context.process.run(generate, env=AppleUiTests.generation(self.context.environment, tests, runner, identifier, screenshots, bundle))
+        self.context.process.run(generate, env=AppleUiTests.generation(self.context.environment, tests, runner, identifier, screenshots, bundle, platform in AppleUiTests.PLATFORMS))
 
         if request.device_farm:
             return self.run_on_farm(product, runner, request.device_farm, UiTestFolder.farm_output(folder, "device-farm-ios"))
@@ -211,11 +220,13 @@ class AppleUiTests:
         if phone:
             self.set_keyboard_minimization(udid, False)
 
-        answer = functools.partial(self.answer_on_simulator, results, udid, simulator["name"], info["CFBundleIdentifier"])
+        content_size = SimulatorContentSize(self.context.process, udid, AppleUiTests.content_size_file(runner))
+        answer = functools.partial(self.answer_on_simulator, results, content_size, udid, simulator["name"], info["CFBundleIdentifier"])
         try:
             with UnifiedLog(self.context, info["CFBundleExecutable"], ["xcrun", "simctl", "spawn", udid]) as errors:
                 UiTestRun(self.context, answer=answer).run(AppleUiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         finally:
+            content_size.settle(simulator["name"])
             if phone:
                 self.set_keyboard_minimization(udid, minimization)
             for identifier in (info["CFBundleIdentifier"], AppleUiTests.runner(info["CFBundleIdentifier"])):
@@ -224,9 +235,10 @@ class AppleUiTests:
         if errors:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
-    def answer_on_simulator(self, results: UiTestResults, udid: str, name: str, identifier: str, line: str) -> None:
-        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, and connects the CarPlay display again or locks the simulator when a test asks for it."""
+    def answer_on_simulator(self, results: UiTestResults, content_size: SimulatorContentSize, udid: str, name: str, identifier: str, line: str) -> None:
+        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, sets the content size of the simulator that a test asks for, and connects the CarPlay display again or locks the simulator when a test asks for it."""
         results.record(line)
+        content_size.answer(line)
         if UiTestResults.FAILURE.search(line):
             self.sample_app(udid, identifier, results.folder)
         SimulatorMenu(self.context.process).answer(line, name)
