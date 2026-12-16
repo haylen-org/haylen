@@ -9,12 +9,16 @@ namespace haylen::test {
 // The shaders of apps that the tests of shaders, materials and tone mappings compile, the way apps compile theirs.
 class MaterialShaders final {
   public:
-    // A material with uniform blocks of every kind of member, floats and integers in blocks of their own, and a texture of its own.
+    // A material with uniform blocks of every kind of member, floats and integers in blocks of their own, a texture of its own, and properties that describe some of them for inspectors.
     // clang-format off
     static constexpr const char* kTintSource = R"(@include haylen/material.glsl
 
 @fs tint_fs
 @include_block haylen_fragment
+@property tint color group="Tint look"
+@property strength range=0,2.5 unit=x group="Tint look"
+@property steps options=one,two,three
+@property mask_texture group=Masks
 layout(binding=1) uniform tint_params {
     vec4 tint;
     float strength;

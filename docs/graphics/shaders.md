@@ -393,6 +393,40 @@ scene.push({
 })
 ```
 
+### Properties for inspectors
+
+A `@property` tag of the source describes a uniform or a texture of the shader for the tools that show the values of a material, such as an inspector or an editor: `color` marks a `vec3` or `vec4` as a color, `range=<min>,<max>` gives the smallest and largest value of a number, `options=<a>,<b>,...` names the values of an `int` from 0 up, `unit=<text>` gives the unit of a number and `group=<text>` the group a property shows in, with a text that holds spaces in double quotes. A texture takes only `group`. The compiler checks every tag against the declarations of the stage and stores the properties in the package, and the engine reads them with the rest of the index, so a tool never reads the source. The property `shader.properties` lists them in Lua, and `graphics::Shader::getProperties` and `findProperty` in C++. The [language guide](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/language.md#properties) lists every rule.
+
+```glsl
+@fs glow_fs
+@include_block haylen_fragment
+@property glow_color color group="Rim light"
+@property glow_strength range=0,8 unit=x group="Rim light"
+@property glow_mode options=off,add,multiply
+layout(binding=1) uniform glow_params {
+    vec4 glow_color;
+    float glow_strength;
+    int glow_mode;
+};
+
+void main() {
+    vec4 base = haylen_base(uv);
+    vec3 glow = glow_color.rgb * glow_strength;
+    vec3 glowing = glow_mode == 1 ? base.rgb + glow : base.rgb * glow;
+    haylen_output(vec4(glow_mode == 0 ? base.rgb : glowing, base.a));
+}
+@end
+```
+
+```lua
+local assets = require('haylen.assets')
+
+local shader = assets.shader('shaders/glow.shader')
+for _, property in ipairs(shader.properties) do
+    print(property.name, property.color, property.range and property.range.maximum, property.unit, property.group)
+end
+```
+
 ## Post-processing
 
 The engine already offers bloom, blur, chromatic aberration, pixelation, distortion, a color lookup texture, the vignette and the other adjustments of `postProcess` without a shader, as the [rendering guide](../2d/graphics.md#post-processing) explains. Materials add the passes it lacks.
@@ -467,7 +501,7 @@ local glow = graphics2d.newMaterial(assets.shader('shaders/inner-glow.shader'), 
 
 ## The .shader file
 
-A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 8 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, each reflection and each interface of a target once, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
+A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 9 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, the [properties](#properties-for-inspectors) of its uniforms and textures, each reflection and each interface of a target once, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
 
 
 The engine reads the index of the file on a worker thread and keeps the chunks of code compressed. The first time a draw uses a program, the queue of preparations decodes the chunks of its stages for the shader language of the GPU device, and the engine creates the program on the frame thread from them. It creates the pipelines for each blend mode and kind of target the same way. Once the file is read, the frame thread hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
@@ -476,12 +510,13 @@ The shaders of the engine are packages of the same format. The engine compiles t
 
 Reading the file also checks it, so a damaged or hand-edited file fails at once instead of when a draw uses it. The file must follow these rules:
 
-- It is a version 8 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
+- It is a version 9 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
 - Every attribute, uniform block, texture and sampler fits the binding slots of every GPU device, and no two uniform blocks, textures or samplers of a program share a slot. Every binding number is in range.
 - Every uniform block takes a multiple of 16 bytes, and every uniform of a block fits inside it.
 - Every storage buffer holds whole words before its array and in each record of its array, takes a slot from 0 to 7 that no other storage buffer of its program takes, and appears only in the code of the languages that read storage buffers, each of which binds it.
 - Every stage names a source of the file, and every pair names a texture and a sampler that its program declares.
 - A program writes one to four colors.
+- Every property gives its flags only the color and the range, and a range two finite numbers, the smaller first.
 - The names of stages, texture types, sample types, sampler types and targets are ones the compiler writes.
 - The GLSL targets name every uniform block of the program, which they read as a uniform block of the `std140` layout.
 - Every program reads each block of the material with the slot and size that the file gives it.

@@ -1,6 +1,8 @@
 #include "graphics/ShaderPackage.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <cmath>
 
 #include <zstd.h>
 
@@ -90,6 +92,15 @@ void ShaderPackage::readIndex(std::span<const std::uint8_t> index, std::size_t a
         }
 
         features.push_back(std::move(read));
+    }
+
+    const std::uint16_t propertyCount = cursor.readShort();
+    if (propertyCount > index.size() / 8) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    for (std::uint16_t property = 0; property < propertyCount; ++property) {
+        properties.push_back(readProperty(cursor));
     }
 
     const std::uint8_t targetCount = cursor.readByte();
@@ -326,6 +337,34 @@ ShaderPackage::SourceBytes ShaderPackage::getSource(std::size_t index) const {
 std::size_t ShaderPackage::getDecodedChunkCount() const {
     const std::scoped_lock lock(decoding);
     return static_cast<std::size_t>(std::ranges::count_if(decoded, [](const auto& chunk) { return chunk != nullptr; }));
+}
+
+// A property keeps the numbers of its range only when its flags give it one, and its flags hold no bit that the format does not know.
+ShaderPackage::Property ShaderPackage::readProperty(Cursor& index) {
+    Property read{.name = index.readString()};
+    const std::uint8_t flags = index.readByte();
+    if ((flags & ~(Property::kColorFlag | Property::kRangeFlag)) != 0) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    read.color = (flags & Property::kColorFlag) != 0;
+    read.ranged = (flags & Property::kRangeFlag) != 0;
+    if (read.ranged) {
+        read.minimum = std::bit_cast<float>(index.readWord());
+        read.maximum = std::bit_cast<float>(index.readWord());
+        if (!std::isfinite(read.minimum) || !std::isfinite(read.maximum) || read.minimum >= read.maximum) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+    }
+
+    const std::uint8_t options = index.readByte();
+    for (std::uint8_t option = 0; option < options; ++option) {
+        read.options.push_back(index.readString());
+    }
+
+    read.unit = index.readString();
+    read.group = index.readString();
+    return read;
 }
 
 std::vector<std::string_view> ShaderPackage::getFeatureNames(std::uint64_t key) const {
