@@ -71,11 +71,12 @@ class EngineServiceTests : HaylenUiTestCase() {
         return report
     }
 
-    // The output of the app plays: its voice is active and its cursor moves while the engine stays the same.
+    // The output of the app plays: its voice is active and its cursor moves while the engine stays the same. The app writes its report in its frames, which a loaded device may hold back for longer than the wait, so the report after the wait is the first one that the app wrote once the wait ended.
     private fun expectPlaying(client: Client, token: String, attached: Boolean) {
         val before = client.ask().first
         Thread.sleep(PLAYING_WAIT)
-        val after = client.ask().first
+        val waited = client.ask().first.getInt("sequence")
+        val after = expectReport(client, "The app writes no report after the one numbered $waited") { report -> report.getInt("sequence") > waited }
         assertEquals("The engine changed while the voice played. The report reads $after.", token, after.getString("token"))
         assertEquals("The app has a window that it should not have, or lacks one. The report reads $after.", attached, after.getBoolean("attached"))
         assertEquals("The audio output does not run. The report reads $after.", "running", after.getString("audio"))
