@@ -1,7 +1,10 @@
 -- The tokens of a theme live: a panel picks the palette, the density, the scale of elevation and the look, dark, light, high contrast or forced colors, switches through an animated transition, and a card prints the part of the theme file that the panel changed.
+local accessibility = require('haylen.accessibility')
 local haylen = require('haylen')
 local ui = require('haylen.ui')
+local window = require('haylen.window')
 
+local Results = require('harness.results')
 local Test = require('harness.test')
 local layout = require('categories.interface.layout')
 local StylePlayground = require('categories.interface.style-playground')
@@ -31,6 +34,12 @@ ThemeTokens.elevations = {
     {id = 'deep', text = 'Deep', levels = {{2, 6, 0.4}, {6, 16, 0.5}, {12, 32, 0.6}}, tint = 0.1},
 }
 
+-- The labels that measure the text of three families of the type scale, which the UI scales by the curve of the text size of the system.
+ThemeTokens.samples = {{role = 'body', name = 'Body', node = 'size-body'}, {role = 'title', name = 'title', node = 'size-title'}, {role = 'caption', name = 'caption', node = 'size-caption'}}
+
+-- How far the size that a label draws at may lie from the size of the system, as a share of that size, besides the size that one pixel of its line stands for, since a line takes whole pixels.
+ThemeTokens.sizeTolerance = 0.01
+
 -- The colors that a contrast theme of a system forces, which the look "Forced colors" gives the UI as the system would.
 ThemeTokens.forcedColors = {canvas = '#000000', canvasText = '#FFFFFF', linkText = '#FFFF00', grayText = '#3FF23F', highlight = '#1AEBFF', highlightText = '#000000', buttonFace = '#000000', buttonText = '#FFFFFF'}
 
@@ -41,6 +50,8 @@ function ThemeTokens:init(entry)
 end
 
 function ThemeTokens:enter()
+    self.results = Results(self.entry.code)
+    self.textSizes = nil
     self:frame{
         hint = 'The panel builds a theme from tokens and switches to it, through a transition of the duration and the easing of the theme while "Animate" is on. The card on the right prints the part of the theme file that the panel changed.',
         code = ThemeTokens.code,
@@ -48,7 +59,39 @@ function ThemeTokens:enter()
         content = {self:columns()},
         controls = self:controls(),
     }
+    self.results:show(self.gui)
     self:apply()
+end
+
+function ThemeTokens:update(dt)
+    ThemeTokens.super.update(self, dt)
+    self:checkTextSizes()
+end
+
+-- Measures the size that each sample label draws its text at, from the height of its line and the line of its font role at the size of the theme, in points of the screen, and checks it against the size that the system gives text of that size. The UI tests compare the line with the sizes of the system itself.
+function ThemeTokens:checkTextSizes()
+    local _, scale, points = ui.scale()
+    local parts = {}
+    local follows = true
+    for index, sample in ipairs(ThemeTokens.samples) do
+        local bounds = self.gui:bounds(sample.node)
+        if bounds == nil then
+            return
+        end
+        local font = ui.themeFont(sample.role)
+        local size = font.size * points
+        local drawn = font.size * bounds.height / scale / font.lineHeight * points
+        local pixel = font.size / font.lineHeight / window.dpiScale()
+        local system = accessibility.scaleText(size, sample.role)
+        follows = follows and math.abs(drawn - system) <= system * ThemeTokens.sizeTolerance + pixel
+        parts[index] = string.format('%s of %.2f points draws at %.2f points within %.2f points', sample.name, size, drawn, pixel)
+    end
+    local detail = table.concat(parts, ', ') .. '.'
+    if detail == self.textSizes then
+        return
+    end
+    self.textSizes = detail
+    self.results:set('text', follows and 'pass' or 'fail', 'The text follows the text size of the system', detail)
 end
 
 function ThemeTokens:exit()
@@ -74,8 +117,12 @@ function ThemeTokens:columns()
             },
             ui.row{gap = 12, wrap = true, ui.button{text = 'Default'}, ui.button{text = 'Primary', variant = 'primary'}, ui.toggle{text = 'Toggle', checked = true}},
             ui.slider{value = 0.6, align = 'stretch'},
+            ui.row{gap = 16, alignItems = 'end', ui.label{id = 'size-body', text = 'Body', font = 'body'}, ui.label{id = 'size-title', text = 'Title', font = 'title'}, ui.label{id = 'size-caption', text = 'Caption', font = 'caption'}},
         }),
-        layout.section('The theme file', {grow = 1, align = 'stretch', ui.label{id = 'file', font = 'monospace', text = ''}}),
+        ui.column{grow = 1, align = 'stretch', gap = 24,
+            self.results:view('Text size'),
+            layout.section('The theme file', {grow = 1, height = 0, align = 'stretch', ui.scroll{grow = 1, height = 0, ui.label{id = 'file', font = 'monospace', text = ''}}}),
+        },
     }
 end
 
