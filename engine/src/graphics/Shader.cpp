@@ -214,6 +214,7 @@ void Shader::replace(const Shader& fresh) {
     target.blocks = source.blocks;
     target.uniforms = source.uniforms;
     target.textures = source.textures;
+    target.storageBuffers = source.storageBuffers;
     target.package = source.package;
     target.layouts = source.layouts;
     target.interfaces = source.interfaces;
