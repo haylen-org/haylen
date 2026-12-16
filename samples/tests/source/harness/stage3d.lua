@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
+local input = require('haylen.input')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
@@ -224,7 +225,7 @@ function Stage3D:needBand()
     end
 end
 
--- Mounts the frame with the play area as the first focus, and loads the actions of the stage, the orbit view and the test. The table `options` takes what `Test:frame` takes and `actions`, the actions of the test, `move = false` for a test whose own actions take the directions, such as one that drives a character, `act`, the sentence of what the action does, which the hint names, and `orbit`, the options of `OrbitView.actions`. The overlays of the options, which need an `id`, leave the part of the view they cover out of the framing. A test with handles or an action gets the stepper `Move` at the top of its panel.
+-- Mounts the frame with the play area as the first focus, and loads the actions of the stage, the orbit view and the test. The table `options` takes what `Test:frame` takes and `actions`, the actions of the test, `move = false` for a test whose own actions take the directions, such as one that drives a character, `act`, the sentence of what the action does, which the hint names, and `orbit`, the options of `OrbitView.actions`. The overlays of the options, which need an `id`, leave the part of the view they cover out of the framing while they show, so a touch control with `touchOnly` counts only while the last input came from a touch screen. A test with handles or an action gets the stepper `Move` at the top of its panel.
 function Stage3D:frame(options)
     options.play = true
     local stageInput = self.input
@@ -242,7 +243,7 @@ function Stage3D:frame(options)
         if not node.id then
             error(string.format('The test %s hands the 3D stage an overlay without an "id". Give every overlay an id, so the camera frames the subject clear of it.', self.entry.code), 2)
         end
-        self.stageOverlays[#self.stageOverlays + 1] = node.id
+        self.stageOverlays[#self.stageOverlays + 1] = {id = node.id, touchOnly = node.touchOnly == true}
     end
     options.controls = #controls > 0 and controls or nil
     options.hint = self:hint(options)
@@ -321,11 +322,12 @@ function Stage3D:rayAt(x, y)
     return self:eye(1):ray(x, y), 1
 end
 
--- The rectangles of the screen that the overlays of the test cover now.
+-- The rectangles of the screen that the overlays of the test cover now. A touch control with `touchOnly` hides while the last input came from another device, and its node keeps the rectangle where it last drew, so it covers nothing then.
 function Stage3D:covers()
     local covers = {}
-    for _, id in ipairs(self.stageOverlays) do
-        local rect = self.gui:bounds(id)
+    local touching = input.lastDevice() == 'touch'
+    for _, overlay in ipairs(self.stageOverlays) do
+        local rect = (touching or not overlay.touchOnly) and self.gui:bounds(overlay.id)
         if rect then
             covers[#covers + 1] = rect
         end
