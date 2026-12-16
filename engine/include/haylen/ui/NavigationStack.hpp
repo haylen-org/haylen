@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/Region.hpp"
@@ -84,10 +85,12 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
     friend class Navigation;
     friend class NavigationSplit;
 
-    // A node of the screen that comes that flies from the place of the node of the same `transitionId` in the screen that leaves, which hides meanwhile.
+    // A node of the screen that comes that flies from the place of the node of the same `transitionId` in the screen that leaves, which hides meanwhile, to its own place in the area of the stack at rest.
     struct SharedElement {
         NodeHandle outgoing;
         NodeHandle incoming;
+        math::Rect source;
+        math::Rect area;
     };
 
     struct Change {
@@ -124,7 +127,7 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
 
     [[nodiscard]] float getProgress() const;
 
-    // Pairs the shared elements of the two screens once the change starts to move, moves them with the progress of the change and shows the screens as they are once it ends.
+    // Pairs the shared elements of the two screens once the change starts to move, flies them above both screens with the progress of the change and shows the screens as they are once it ends.
     void pairShared();
     void flyShared();
     static void endShared(const Change& ended);

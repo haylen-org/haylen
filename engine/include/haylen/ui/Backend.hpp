@@ -101,7 +101,7 @@ class Backend final {
     // Ends the frame and draws it with the renderer, leaving out the windows that `renderWindow` drew already.
     void render(graphics2d::Renderer2D& renderer);
 
-    // Draws a window that ended, with its child windows and its popups, before the frame ends, such as the GUIs of a scene that leaves through a transition into an image of its own.
+    // Draws a window that ended before the frame ends, such as the GUIs of a scene that leaves through a transition into an image of its own, with its child windows and the windows that began inside it, its popups and the flights of its shared elements.
     void renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root);
 
     // Keeps every window that begins between the two calls out of `render`, with its child windows, popups and the windows of its components, in a group that `renderDeferred` draws once the frame ended, such as the GUIs of no scene, which reach the screen above a transition, or the windows of the debug tools, which draw in the debug layer.
@@ -394,6 +394,7 @@ class Backend final {
     void updateAtlas(ImTextureData& texture);
     void updateTextures(ImDrawData& data);
     static void collectLists(const ImGuiWindow& window, std::vector<const ImDrawList*>& lists);
+    [[nodiscard]] static bool beganInside(const ImGuiWindow& window, const ImGuiWindow& root) noexcept;
     void drawLists(graphics2d::Renderer2D& renderer, std::span<const ImDrawList* const> lists);
     void drawWindow(const ImGuiWindow& imguiWindow);
     void drawList(const ImDrawList& list);

@@ -133,8 +133,8 @@ class Gui final {
     // Lists the nodes that name a `transitionId`, which a change of screens pairs with the nodes of the same name in the other screen.
     void collectShared(std::vector<Component*>& found) const;
 
-    // Draws a node between a rectangle on the screen and its own place, at a share from 0 at the rectangle to 1 at its place, as a shared element that flies from the screen that leaves.
-    void shareFrom(Component& node, const math::Rect& source, float share);
+    // Draws a node between a rectangle on the screen and the place it takes once its GUI draws in the area at rest, at a share from 0 at the rectangle to 1 at that place, as a shared element that flies from the screen that leaves. The node flies above every GUI, cut to the area, whatever moves or fades its GUI meanwhile.
+    void shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share);
 
     // Hides a node, such as the shared element of the screen that leaves while its pair flies, or shows it again and ends its flight.
     void setSharedHidden(Component& node, bool hidden);

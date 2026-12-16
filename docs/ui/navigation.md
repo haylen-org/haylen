@@ -294,7 +294,7 @@ Code goes to a route the same way. `router:open(location)` builds the whole stat
 
 ## Shared elements
 
-A shared element carries one thing across a change of screens, such as a photo of a grid that grows into the photo of its detail screen. Give the node in each screen the same `transitionId`. When a stack changes screens, the node of the screen that comes flies from the place of its pair to its own place while the transition plays, and the pair of the screen that leaves hides meanwhile. Both nodes return to their screens as they are once the change ends.
+A shared element carries one thing across a change of screens, such as a photo of a grid that grows into the photo of its detail screen. Give the node in each screen the same `transitionId`. When a stack changes screens, the node of the screen that comes flies in a straight line from where its pair drew as the change started to the place it takes once its screen rests, and the pair of the screen that leaves hides meanwhile. The node flies above both screens, whole and cut to the area of the stack, while the screens slide, fade or rise beneath it. Both nodes return to their screens as they are once the change ends.
 
 ```lua
 local haylen = require('haylen')

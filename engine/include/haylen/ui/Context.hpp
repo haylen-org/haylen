@@ -520,6 +520,10 @@ class Context final {
 
     // Starts a window of its own, a popup, a tooltip, a dialog, a message or a window, which keeps its look whatever the transforms of the nodes around it, until `popReshape`.
     void pushPlainReshape();
+
+    // Draws what follows until `endFlight` in the flight window of the window being drawn, above the windows of every GUI, cut to the area and without the transforms of the nodes around it, as a shared element that flies between two screens. The items keep their ids, and the window takes no input.
+    void beginFlight(const math::Rect& area);
+    void endFlight();
     [[nodiscard]] Reshape getReshape() const noexcept;
 
     // Returns the transforms of the nodes that began drawing in the current window. The clip rectangles of the window lie where they apply, since the nodes around the window move its whole draw list onto the screen once they drew it, while the vertices of the node itself move only with the node.
