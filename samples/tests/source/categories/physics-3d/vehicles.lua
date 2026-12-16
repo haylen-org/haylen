@@ -66,7 +66,7 @@ Vehicles.bounds = m.box({-14, -1.6, -12}, {14, 1.2, 12})
 Vehicles.turn = 7
 
 -- The time after which every run checks that each vehicle stands upright on the course and the boat floats upright on the pond.
-Vehicles.checkTime = 2
+Vehicles.checkTime = 1.5
 
 function Vehicles:enter()
     self.autopilot = true
