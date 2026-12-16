@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include <imgui.h>
+
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -291,6 +293,43 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     click(inside);
     scroll(card.getCenter(), {0.0F, 1.0F});
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"inner:blur"}));
+}
+
+// The press, the drag and the release of a node come from the pointer of the UI alone, so a node reports them while Dear ImGui hears none of them.
+TEST_F(NodeEventTest, ReportsAPressADragAndAReleaseThatImGuiNeverHears) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "width": 300, "height": 200}]})", {{"card", {Notice::Press, Notice::Drag, Notice::Release}}});
+    const haylen::math::Vec2 center = getBounds(*gui, "card").getCenter();
+    const haylen::math::Vec2 moved = center + haylen::math::Vec2{30.0F, 0.0F};
+    pointer(haylen::platform::Event::Type::MouseMove, center);
+    frames(2);
+
+    getUi().getBackend().makeCurrent();
+    ImGui::GetIO().AppAcceptingEvents = false;
+    clearEvents();
+    pointer(haylen::platform::Event::Type::MouseDown, center);
+    frames(2);
+    pointer(haylen::platform::Event::Type::MouseMove, moved);
+    frames(2);
+    pointer(haylen::platform::Event::Type::MouseUp, moved);
+    frames(2);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"card:press", "card:drag", "card:release"}));
+    EXPECT_EQ(findLastEvent("drag").value.at("deltaX"), 30.0F);
+}
+
+// A press and a release that come between two frames report the press and then the release a frame later, as the button of the node clicks over the same two frames.
+TEST_F(NodeEventTest, ReportsAPressAndAReleaseOfOneFrameInTwoFrames) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "width": 300, "height": 200}]})", {{"card", {Notice::Press, Notice::Release}}});
+    const haylen::math::Vec2 center = getBounds(*gui, "card").getCenter();
+    pointer(haylen::platform::Event::Type::MouseMove, center);
+    frames(2);
+
+    clearEvents();
+    pointer(haylen::platform::Event::Type::MouseDown, center);
+    pointer(haylen::platform::Event::Type::MouseUp, center);
+    frames(2);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"card:press"}));
+    frames();
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"card:press", "card:release"}));
 }
 
 TEST_F(NodeEventTest, LetsGoOfThePointerWhenANodeStopsDrawing) {
