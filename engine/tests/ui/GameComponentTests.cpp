@@ -767,6 +767,21 @@ TEST_F(GameComponentTest, WrapsTheLabelsOfAVeryNarrowSegmentedControl) {
     }
 }
 
+// A label of one word keeps its word on one line next to labels that wrap, so a short label between longer ones never breaks.
+TEST_F(GameComponentTest, KeepsTheOneWordLabelsOfAWrappingSegmentedControlWhole) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "segmentedControl", "id": "look", "width": 220, "items": [{"id": "dark", "text": "Dark"}, {"id": "light", "text": "Light"}, {"id": "contrast", "text": "High contrast"}, {"id": "forced", "text": "Forced colors"}]}]})");
+    frames(2);
+    const DrawListPlayer::Drawn painted = inspect(getUi());
+    ASSERT_EQ(painted.texts.size(), 4U);
+
+    for (const DrawListPlayer::DrawnText& text : painted.texts) {
+        const std::string_view content = text.content;
+        const std::shared_ptr<const text::Layout> laid = text.family->layout(content, text.style);
+        const std::size_t words = content.find(' ') == std::string_view::npos ? 1U : 2U;
+        EXPECT_EQ(laid->lines.size(), words) << content;
+    }
+}
+
 // Chips round into pills by default, and a theme or a style rounds them less with its chip radius.
 TEST_F(GameComponentTest, RoundsChipsWithTheChipRadius) {
     // clang-format off
