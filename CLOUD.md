@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| 🟢 | 🔶 AWS EC2 | The machine round5 of the round that finishes the cards in doing and testing | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | None, round5 and round6 ended at 08:20 | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-16, while the owner is away and the Mac haylen-batch-mac3 serves the macOS jobs of the queued matrices
+Last updated: 2026-12-16 08:45, after the deletion of round5 and round6, while the owner is away and the Mac haylen-batch-mac3 serves the macOS jobs of the queued matrices
 
 ## 🏃 Running Now
 
@@ -19,8 +19,7 @@ Last updated: 2026-12-16, while the owner is away and the Mac haylen-batch-mac3 
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round5 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge with a disk of 300 GB | On demand, since AWS took back three spot machines of the round today | us-east-1 | 2026-12-15 17:00 | 2026-12-16 08:20, by its shutdown timer, extended at 22:22 for the 3D lines | The 3D renderer and 3D gameplay lines, after the lines storage-buffers, kb425-final, android-car, apple-round-fixes and web-check-bounds | About US$0.85 (estimate) | About US$4.50 (estimate) |
-| 🟢 | round6 | 🐧 Linux, 🌐 Web | c8i.4xlarge with a disk of 300 GB | On demand, since round5 runs at a load of 28 on its 16 vCPUs | us-east-1 | 2026-12-15 22:20 | 2026-12-16 08:20, by its shutdown timer | The GUI blocks line | About US$0.85 (estimate) | Just started |
+| ⚪ | None | — | — | — | — | — | — | Nothing, since the timers of round5 and round6 ended them at 08:20 and the coordinator deleted what they left | — | — |
 
 ### 🟣 Scaleway
 
@@ -103,6 +102,8 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-15 22:20 | round6 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 611 min | About US$8.70 (estimate) | ✅ the GUI blocks line, the landing of the audio, Vulkan names, CarPlay and web bounds lines with 4517 engine tests and the web checks, the fix of the CPM path map (KB-657) with its failing base, and the Direct3D 12 group blur fix with 4512 engine tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
+| 🟢 | 2026-12-15 17:00 | round5 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.4xlarge on demand with a disk of 300 GB in us-east-1 | 948 min | About US$13.40 (estimate) | ✅ the lines storage-buffers, kb425-final, android-car, apple-round-fixes, web-check-bounds, the 3D renderer and 3D gameplay lines and the web captures of the large text of the GUI tests | Compiler cache of the bucket | ✅ ended by its timer, its disk, security group and key pair deleted and proven |
 | 🟢 | 2026-12-15 17:00 | kb425-farm | 📱 AWS Device Farm | 🤖 Android | Pixel 10 and Pixel 11 with Android 17, Pixel 9 and Galaxy S25 with Android 16, in three runs | About 61.9 metered device minutes | About US$10.52 | ✅ the keyboard of KB-425 is lost after a turn on real Android 17 Pixels as on the emulator, and now and then on an Android 16 Pixel with a slow redraw, so the defect belongs to Android | | ✅ every project of the round deleted with its uploads and runs, and the list of projects shows none of them |
 | 🔴 | 2026-12-15 15:50 | round4 | 🔶 AWS EC2 | 🐧 Linux, 🤖 Android | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 61 min | About US$0.30 (estimate) | ❌ taken back by AWS in the middle of the lines kb425-final, android-car and apple-round-fixes, whose work restarts on round5 | Compiler cache of the bucket | ✅ its disk, security group and key pair deleted and proven |
 | 🔴 | 2026-12-15 07:20 | round3 | 🔶 AWS EC2 | 🐧 Linux, 🌐 Web, 🤖 Android, 🎮 GPU | c8i.4xlarge spot with a disk of 300 GB in us-east-1b | 569 min | About US$2.85 (estimate) | ✅ the lines verify-3d, ssgi-3d, carplay and android-keyboard, then taken back by AWS near the end of its timer | Compiler cache of the bucket | ✅ its disk, security group and key pair deleted and proven |
