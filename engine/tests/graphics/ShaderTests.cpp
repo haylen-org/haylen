@@ -390,8 +390,9 @@ TEST_F(ShaderTest, TakesTheStorageBuffersOfTheContentsItReloads) {
 
     Contents fresh = test::ShaderPackages::small();
     addStorage(fresh);
+    layout(fresh).storageBuffers[0].name = "records";
     shader.replace(graphics::Shader::parse(test::ShaderPackages::write(fresh)));
-    EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"haylen_records"});
+    EXPECT_EQ(shader.getStorageBuffers(), std::vector<std::string>{"records"});
 }
 
 // Keeping programs, as the content tool does for the features of 3D of an app, decodes only the chunks that hold their code, and the kept package holds the same code in fewer bytes.
