@@ -312,7 +312,7 @@ class UiPlugin final : public core::Plugin {
     void add(Mounted entry);
     void drawGui(const Mounted& entry, bool inert);
     void drawPresented(const Mounted& entry, ui::Presentation& presentation, const ui::Navigation::Look& look, bool inert);
-    void drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, bool inert, float opacity);
+    void drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity);
     void drawAnchored(const Mounted& entry, bool inert);
     void drawLeader(const ui::GuiAnchor::Leader& leader, math::Vec2 pivot, const std::optional<math::Rect>& clip, float opacity);
     [[nodiscard]] static float getLookOpacity(const ui::Navigation::Look& look) noexcept;

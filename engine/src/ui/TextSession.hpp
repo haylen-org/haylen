@@ -49,8 +49,8 @@ class TextSession final {
         return keyboardLift != keyboardTarget;
     }
 
-    // Declares a text field drawn this frame before its `InputText` call, whose callback synchronizes it.
-    void addField(ImGuiID id, const math::Rect& bounds, const platform::TextInput::Options& options);
+    // Declares a text field drawn this frame before its `InputText` call, whose callback synchronizes it, with the keyboard lift that moved it up from where its GUI laid it out.
+    void addField(ImGuiID id, const math::Rect& bounds, float lift, const platform::TextInput::Options& options);
 
     // Applies an edit of the native field and publishes what ImGui changed, called from the ImGui callback of the focused field.
     void synchronize(ImGuiInputTextCallbackData& data);
@@ -109,6 +109,7 @@ class TextSession final {
     struct Entry {
         ImGuiID id = 0;
         math::Rect bounds;
+        float lift = 0.0F;
         platform::TextInput::Options options;
     };
 
@@ -153,6 +154,7 @@ class TextSession final {
     int compositionStart = -1;
     int compositionEnd = -1;
     math::Rect bounds;
+    float fieldLift = 0.0F;
     math::Rect caretRect;
     platform::TextInput::Options options;
     math::Rect keyboard;

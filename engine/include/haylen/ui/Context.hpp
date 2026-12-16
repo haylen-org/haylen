@@ -497,11 +497,22 @@ class Context final {
         return lastLayoutStats;
     }
 
-    // Moves what the nodes draw next from where the layout placed them, such as the content of a scroll by its offset or the children of a node by its transform, until `popTranslation`, where a translation adds to those around it.
+    // Moves what the nodes draw next from where the layout placed them, such as the content of a scroll by its offset or the children of a node by its transform, until `popTranslation`, where a translation adds to those around it. The translation of a node holds the keyboard lift too, and the unlifted translation leaves it out.
     void pushTranslation(math::Vec2 offset);
     void popTranslation();
     [[nodiscard]] math::Vec2 getTranslation() const noexcept {
+        return translations.back() - math::Vec2{0.0F, keyboardLift};
+    }
+    [[nodiscard]] math::Vec2 getUnliftedTranslation() const noexcept {
         return translations.back();
+    }
+
+    // Moves every node that the GUI being drawn draws up by `value`, so its text field being edited shows above the on-screen keyboard, while its layout keeps every node where it placed it.
+    void setKeyboardLift(float value) noexcept {
+        keyboardLift = value;
+    }
+    [[nodiscard]] float getKeyboardLift() const noexcept {
+        return keyboardLift;
     }
 
     // A touch control marks its area every frame it draws, so a finger that lands on it belongs to the touch controls until it lifts, as `Backend` describes.
@@ -637,6 +648,7 @@ class Context final {
     // The direction and language in effect, from the whole UI at the bottom to the node being drawn at the top.
     std::vector<Writing> writings{Writing{}};
     std::vector<math::Vec2> translations{math::Vec2{}};
+    float keyboardLift = 0.0F;
     LayoutStats layoutStats;
     LayoutStats lastLayoutStats;
     std::uint64_t layoutRevision = 1;

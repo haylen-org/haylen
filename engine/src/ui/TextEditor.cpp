@@ -393,7 +393,7 @@ TextEditor::Result TextEditor::update(Context& context, const math::Rect& bounds
     const bool password = options.input.keyboard == platform::TextInput::Keyboard::Password;
     const bool multiline = options.input.keyboard == platform::TextInput::Keyboard::Multiline;
     TextSession& session = context.getBackend().getTextSession();
-    session.addField(id, bounds, options.input);
+    session.addField(id, bounds, context.getKeyboardLift(), options.input);
 
     // The horizontal scroll of the text lives with the field, and so does whether its text was taller than its area in the last frame, which shows the scroll bar that an editor of many lines asks for from the frame after the text grew, so the area never changes while the text lays out.
     const Theme::Surface surface = focused ? Theme::Surface::FieldFocused : Theme::Surface::Field;

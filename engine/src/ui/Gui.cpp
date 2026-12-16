@@ -520,7 +520,7 @@ void Gui::draw(Context& context, const math::Rect& area, float opacity) {
 // A change of the area, of the screen, of its pixels or of what every node reads lays out the whole GUI, and otherwise the GUI lays out again only the subtrees of the nodes that changed, each in the rectangle it had, so a frame where nothing changed measures and arranges nothing.
 void Gui::layout(Context& context, const math::Rect& area) {
     const Backend& backend = context.getBackend();
-    const Surroundings now{.area = area, .safe = backend.getLiftedSafeRect(), .display = backend.getLiftedDisplayRect(), .density = backend.getDensity(), .revision = context.getLayoutRevision()};
+    const Surroundings now{.area = area, .safe = backend.getSafeRect(), .display = backend.getDisplayRect(), .density = backend.getDensity(), .revision = context.getLayoutRevision()};
     LayoutStats& stats = context.getLayoutStats();
     if (laidOut != now) {
         if (laidOut && laidOut->revision != now.revision) {
