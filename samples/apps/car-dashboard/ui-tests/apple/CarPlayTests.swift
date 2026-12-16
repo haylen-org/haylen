@@ -51,9 +51,11 @@ class CarPlayTests: HaylenUITestCase {
         let shortcut = try shortcutButton(Self.firstTrip, in: templates)
         XCTAssertFalse(showsPlaceholder(map), "The Dashboard must show the map of the app instead of its icon.")
         shortcut.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // CarPlay slides the app with the preview over its Dashboard, which takes every press until it leaves the tree.
+        waitUntil("The shortcut must open the app on the car display.") {
+            !map.exists
+        }
         let go = waitFor(labeled("Go", in: templates))
-        // On the simulator a press on the preview that a shortcut opened does not reach the app, so the test opens the app from the home screen of apps, which keeps the preview.
-        openApp(in: carPlay)
         // The windows of the Dashboard stay in the tree of the templates above the car display, where XCUITest finds no point of the button of the preview to tap, so the test taps its place.
         go.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
