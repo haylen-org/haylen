@@ -715,13 +715,13 @@ void FrameSubmitter::openPass(const gpu::Device::PassDesc& desc, const PassLayou
 }
 
 // A tile GPU loads none of what a pass that discards its target held, and the pixels around the region of such a pass hold whatever the GPU leaves there.
-void FrameSubmitter::beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, bool keeps) {
-    if (!region) {
+void FrameSubmitter::beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, gpu::Device::Load load) {
+    if (!region || load == gpu::Device::Load::Clear) {
         beginOffscreenPass(destination, math::Color::transparent());
         return;
     }
 
-    if (keeps) {
+    if (load == gpu::Device::Load::Keep) {
         beginOffscreenPass(destination, std::nullopt);
         return;
     }
@@ -791,9 +791,9 @@ void FrameSubmitter::composite(const Canvas& canvas, PassTarget2D pass, Stage st
     ++state.stats.drawCalls;
 }
 
-void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region, bool keeps) {
+void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region, gpu::Device::Load load) {
     const math::Vec2 size = source.getSize();
-    beginFilterPass(destination, region, keeps);
+    beginFilterPass(destination, region, load);
     state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     if (region) {
         state.getGpu().applyScissor(*region);
@@ -816,8 +816,8 @@ void FrameSubmitter::filter(const graphics::RenderTarget& source, const graphics
     endPass();
 }
 
-void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, bool keeps) {
-    beginFilterPass(destination, region, keeps);
+void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, gpu::Device::Load load) {
+    beginFilterPass(destination, region, load);
     state.getGpu().applyPipeline(state.getPipeline(Program::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
     if (region) {
         state.getGpu().applyScissor(*region);
@@ -835,7 +835,7 @@ void FrameSubmitter::copy(const graphics::RenderTarget& source, const graphics::
     endPass();
 }
 
-// The blurs of the filter of a group work on the pixels its draws cover alone, so their cost follows that area and not the radius.
+// The blurs of the filter of a group work on the pixels its draws cover alone, so their cost follows that area and not the radius. The group composites the whole first image of each chain over the view of its canvas, so every image of a chain clears around the region, where the blur of the transparent pixels of the group is transparent, instead of holding whatever the GPU or an earlier frame left there.
 void FrameSubmitter::blurGroup(const Canvas& canvas) {
     if (canvas.blurPixels <= 0.0F && canvas.shadowPixels <= 0.0F) {
         return;
@@ -844,11 +844,11 @@ void FrameSubmitter::blurGroup(const Canvas& canvas) {
     GroupTargets& targets = state.groupTargets[canvas.groupTarget];
     const std::optional<math::Rect> region = getDrawnPixels(canvas, state.getPassRect(canvas));
     if (canvas.blurPixels > 0.0F) {
-        blurInto(targets.image, targets.blur, -1.0F, canvas.blurPixels, region);
+        blurInto(targets.image, targets.blur, -1.0F, canvas.blurPixels, region, gpu::Device::Load::Clear);
     }
 
     if (canvas.shadowPixels > 0.0F) {
-        blurInto(targets.image, targets.shadow, -1.0F, canvas.shadowPixels, region);
+        blurInto(targets.image, targets.shadow, -1.0F, canvas.shadowPixels, region, gpu::Device::Load::Clear);
     }
 }
 
@@ -912,24 +912,24 @@ Filter2D::ColorMatrix FrameSubmitter::getGlassGrade(const Glass& glass) noexcept
 }
 
 // Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart and leave no gap for rings, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
-void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region) {
+void FrameSubmitter::blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region, gpu::Device::Load load) {
     const std::size_t level = getBlurLevel(image.getWidth(), image.getHeight(), radius);
     growChain(chain, level + 1, image.getWidth(), image.getHeight());
     const float reach = std::ldexp(radius * chain.front()[0].getSize().x / image.getSize().x, -static_cast<int>(level));
 
     const std::optional<math::Rect> around = region ? std::optional<math::Rect>(region->expanded(kBlurMargin * std::ldexp(1.0F, static_cast<int>(level) + 1))) : std::nullopt;
-    filter(image, chain[0][0], threshold, {}, getChainRegion(around, chain, 0));
+    filter(image, chain[0][0], threshold, {}, getChainRegion(around, chain, 0), load);
 
     for (std::size_t index = 1; index <= level; ++index) {
-        filter(chain[index - 1][0], chain[index][0], -1.0F, {}, getChainRegion(around, chain, index));
+        filter(chain[index - 1][0], chain[index][0], -1.0F, {}, getChainRegion(around, chain, index), load);
     }
 
     const float spacing = std::max(reach * 0.25F, 0.5F);
-    filter(chain[level][0], chain[level][1], -1.0F, {spacing, 0.0F}, getChainRegion(around, chain, level));
-    filter(chain[level][1], chain[level][0], -1.0F, {0.0F, spacing}, getChainRegion(around, chain, level));
+    filter(chain[level][0], chain[level][1], -1.0F, {spacing, 0.0F}, getChainRegion(around, chain, level), load);
+    filter(chain[level][1], chain[level][0], -1.0F, {0.0F, spacing}, getChainRegion(around, chain, level), load);
 
     for (std::size_t index = level; index > 0; --index) {
-        filter(chain[index][0], chain[index - 1][0], -1.0F, {}, getChainRegion(around, chain, index - 1));
+        filter(chain[index][0], chain[index - 1][0], -1.0F, {}, getChainRegion(around, chain, index - 1), load);
     }
 }
 
@@ -1345,11 +1345,12 @@ void FrameSubmitter::prepareGlasses(const Canvas& canvas, std::size_t first, std
 
 void FrameSubmitter::renderBehindGlass(const GlassDraw& draw, const graphics::RenderTarget& image, bool keeps) {
     GlassTargets& targets = state.glassTargets[draw.targets];
+    const gpu::Device::Load load = keeps ? gpu::Device::Load::Keep : gpu::Device::Load::DontCare;
     if (draw.blurPixels > 0.0F) {
         blurInto(image, targets.chain, -1.0F, draw.blurPixels, draw.read);
-        filter(targets.chain.front()[0], targets.image, -1.0F, {}, draw.read, keeps);
+        filter(targets.chain.front()[0], targets.image, -1.0F, {}, draw.read, load);
     } else {
-        copy(image, targets.image, draw.read, keeps);
+        copy(image, targets.image, draw.read, load);
     }
 }
 
