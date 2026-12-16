@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (446 tasks) | DOING (19 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (14 tasks) | DONE (168 tasks, 30 days) |
+| TODO (446 tasks) | DOING (19 tasks) | BLOCKED (3 tasks) | REVIEW (1 task) | TESTING (15 tasks) | DONE (168 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora do Dear ImGui](#kb-477)**<br>🔴 critical · `feature` · 6/10 | **[KB-649 · Recuperar o contexto WebGL2 perdido na web pelo evento de restauração do navegador](#kb-649)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-483 · Bloco 7 da GUI: o modelo de estilo com partes e blocos de estado e de condição](#kb-483)**<br>🔴 critical · `feature` · 9/10 | **[KB-357 · Uma arquitetura de nós só para o 2D e o 3D, com um núcleo comum e componentes abertos](#kb-357)**<br>🟠 high · `refactor` · 9/10 | — | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 | **[KB-603 · Storage buffers só de leitura de ponta a ponta: linguagem de shader, pacote, RHI em todos os devices e o contrato de ports](#kb-603)**<br>🟠 high · `feature` · 8/10 |
@@ -14,11 +14,11 @@
 | **[KB-491 · Bloco 15 da GUI: o foco sobre alvos retidos](#kb-491)**<br>🔴 critical · `refactor` · 7/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 | — | — | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 | **[KB-625 · Itens da engine para o palco 3D: geometria das formas, enquadramento de caixa, limites da órbita, contorno de instâncias e linha guia de âncoras](#kb-625)**<br>🔴 critical · `feature` · 8/10 |
 | **[KB-492 · Bloco 16 da GUI: overlays e o posicionamento dos popups](#kb-492)**<br>🔴 critical · `refactor` · 6/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 | — | — | **[KB-631 · Vidro do G3D-021 sem refração e com sombra totalmente escura, e lupa deslocada do G3D-019](#kb-631)**<br>🟠 high · `bug` · 6/10 | **[KB-598 · Atlas de sombras alocado pela cobertura na tela, com cache das sombras estáticas](#kb-598)**<br>🟡 medium · `feature` · 6/10 |
 | **[KB-493 · Bloco 17 da GUI: apresentações e mensagens nas camadas da GUI própria](#kb-493)**<br>🔴 critical · `refactor` · 7/10 | **[KB-311 · Os relatórios de crash mostram a função, o arquivo e a linha dentro da engine em toda plataforma](#kb-311)**<br>🟠 high · `fix` · 6/10 | — | — | **[KB-652 · O PLG-007 não acusa mudança da área de jogo quando o banner reserva espaço no visionOS](#kb-652)**<br>🟠 high · `bug` · 3/10 | **[KB-553 · As estatísticas de renderização existem com zero antes do primeiro quadro](#kb-553)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-494 · Bloco 18 da GUI: campos de texto sobre o documento com preenchimento automático e edição por toque](#kb-494)**<br>🔴 critical · `improvement` · 9/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | — | — | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | **[KB-487 · Bloco 11 da GUI: camadas e o roteador de input](#kb-487)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-495 · Bloco 19 da GUI: acessibilidade a partir da lista de exibição](#kb-495)**<br>🔴 critical · `refactor` · 7/10 | **[KB-422 · Todo teste de 3D mostra a cena em 3D pelo renderizador 3D](#kb-422)**<br>🟠 high · `improvement` · 7/10 | — | — | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 |
-| **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 | **[KB-425 · O teclado do Android volta depois que o aparelho gira com um campo editando](#kb-425)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-450 · Voltar a um app de paisagem em retrato derruba o app com o erro do viewport da câmera](#kb-450)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 | **[KB-538 · Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies](#kb-538)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-651 · Mapa de transmitância nas sombras de objetos transparentes](#kb-651)**<br>🟡 medium · `feature` · 6/10 | **[KB-449 · O dedo que sai do círculo do joystick virtual passa a mover a câmera junto](#kb-449)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 | **[KB-656 · Uma saída de áudio de plataforma toca o período anterior enquanto para](#kb-656)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-444 · A luz da iluminação global de tela do G3D-013 fica parada numa cena parada](#kb-444)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-494 · Bloco 18 da GUI: campos de texto sobre o documento com preenchimento automático e edição por toque](#kb-494)**<br>🔴 critical · `improvement` · 9/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | — | — | **[KB-653 · O teclado do Safari abre sobre a tela de girar sem toque no GUI-005](#kb-653)**<br>🟠 high · `bug` · 4/10 | **[KB-487 · Bloco 11 da GUI: camadas e o roteador de input](#kb-487)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-495 · Bloco 19 da GUI: acessibilidade a partir da lista de exibição](#kb-495)**<br>🔴 critical · `refactor` · 7/10 | **[KB-422 · Todo teste de 3D mostra a cena em 3D pelo renderizador 3D](#kb-422)**<br>🟠 high · `improvement` · 7/10 | — | — | **[KB-174 · Veículos](#kb-174)**<br>🟡 medium · `feature` · 3/10 | **[KB-452 · Desenhar de novo o ícone de girar a tela com um SVG bem feito](#kb-452)**<br>🟡 medium · `improvement` · 3/10 |
+| **[KB-498 · Bloco 22 da GUI: as janelas de depuração na GUI própria](#kb-498)**<br>🔴 critical · `refactor` · 6/10 | **[KB-425 · O teclado do Android volta depois que o aparelho gira com um campo editando](#kb-425)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 | **[KB-450 · Voltar a um app de paisagem em retrato derruba o app com o erro do viewport da câmera](#kb-450)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-499 · Bloco 23 da GUI: a remoção do Dear ImGui](#kb-499)**<br>🔴 critical · `refactor` · 6/10 | **[KB-538 · Contrato de plugins, bloco 22: o motor sem janela, os papéis de cena e as saídas em superfícies](#kb-538)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-642 · Três testes de GPU 3D passam do limite de espera nos renderizadores por software sob carga](#kb-642)**<br>🟡 medium · `bug` · 4/10 | **[KB-449 · O dedo que sai do círculo do joystick virtual passa a mover a câmera junto](#kb-449)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 | **[KB-656 · Uma saída de áudio de plataforma toca o período anterior enquanto para](#kb-656)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-651 · Mapa de transmitância nas sombras de objetos transparentes](#kb-651)**<br>🟡 medium · `feature` · 6/10 | **[KB-444 · A luz da iluminação global de tela do G3D-013 fica parada numa cena parada](#kb-444)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-628 · Refazer os testes de physics-3d no palco 3D](#kb-628)**<br>🔴 critical · `improvement` · 8/10 | **[KB-099 · Pós por visão em Lua e C++](#kb-099)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-415 · As bibliotecas nativas compilam para o visionOS e o Mac Catalyst, e os testes NAT passam no Apple Vision Pro](#kb-415)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-126 · Materiais com shaders próprios pelo contrato de superfície](#kb-126)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-414 · O app do iPad abre só nas orientações do `haylen.json`](#kb-414)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-650 · Componente de veículo dos nós 3D](#kb-650)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-355 · Nenhum objeto compilado guarda um caminho absoluto da árvore, para o cache do compilador valer entre pastas](#kb-355)**<br>🟠 high · `bug` · 4/10 |
@@ -146,8 +146,8 @@
 | **[KB-636 · A tela de erro desenhou com uma textura de tipo inválido no Windows Debug](#kb-636)**<br>🟠 high · `bug` · 6/10 | — | — | — | — | **[KB-307 · Na web, o canvas do modo de página não acompanha a mudança de densidade da tela](#kb-307)**<br>🟡 medium · `bug` · 3/10 |
 | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | — | — | — | — | **[KB-306 · Um toque ou clique instantâneo num campo às vezes não começa a edição na web](#kb-306)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-648 · Recusar no renderizador 3D um shader de superfície compilado com outra biblioteca de shaders](#kb-648)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-305 · No navegador de desktop com tela de alta densidade, o canvas fica preso no tamanho da janela do haylen.json](#kb-305)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-653 · O teclado do Safari abre sobre a tela de girar sem toque no GUI-005](#kb-653)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-302 · A descoberta dos testes do Linux deixa um arquivo na pasta `engine/tests`](#kb-302)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-654 · A checagem do canvas da web sem adaptador WebGPU travou por seis horas na CI](#kb-654)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-301 · A tela de erro expõe os seus elementos aos leitores de tela no Windows](#kb-301)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-654 · A checagem do canvas da web sem adaptador WebGPU travou por seis horas na CI](#kb-654)**<br>🟠 high · `bug` · 4/10 | — | — | — | — | **[KB-302 · A descoberta dos testes do Linux deixa um arquivo na pasta `engine/tests`](#kb-302)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-657 · Um cache do CPM por link simbólico deixa uma pasta da máquina no binário](#kb-657)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-301 · A tela de erro expõe os seus elementos aos leitores de tela no Windows](#kb-301)**<br>🟡 medium · `bug` · 3/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-300 · A tecla segurada no Windows repete no ritmo do sistema](#kb-300)**<br>🟡 medium · `bug` · 4/10 |
 | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-299 · O foco pedido por uma GUI não tira o foco que a pessoa já deu](#kb-299)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-035 · Plugins internos do 3D em engine/src/plugins/ pelo mesmo contrato plugins::Plugin que o 2D usa](#kb-035)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-298 · A página web aborta depois que o runtime termina, e o executor dos testes de GPU esconde](#kb-298)**<br>🟠 high · `bug` · 4/10 |
@@ -17951,11 +17951,11 @@ No simulador do Apple Vision Pro com visionOS 27.2, o PLG-007 falha nas duas rod
 ### KB-653
 
 - **Title:** O teclado do Safari abre sobre a tela de girar sem toque no GUI-005
-- **Status:** todo
+- **Status:** testing
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** O laço de 113 a 117 era da engine: o levantamento movia as áreas das GUIs e refazia o layout, que arredonda para unidades e pixels inteiros, então numa tela de densidade fracionária o campo nunca andava o deslocamento exato. No ramo `keyboard-lift` (`d86993eb3`) a engine move o que desenha em vez do layout, com o teste `TextInputTest.HoldsTheLiftedFieldStillOnADenseScreen` que falha sem a correção, e os gates do clang e do GCC passaram no round6. No Safari do iPhone 17 surgiu um segundo laço: ao digitar, o Safari rola a página para mostrar o elemento escondido e a medida do teclado conta essa rolagem duas vezes. Decidido: a engine é dona do levantamento também na página, o elemento escondido fica onde a área visível já o mostra num aparelho de toque, e a medida do teclado vem só da visual viewport.
+- **Progress:** No ramo `keyboard-lift` (`f7d530031`) a engine levanta a interface sobre o teclado movendo o que desenha em pixels inteiros, com o teste `TextInputTest.HoldsTheLiftedFieldStillOnADenseScreen`, e numa página de aparelho de toque o elemento de edição escondido fica no topo da área visível, então o Safari não rola a página, e a medida do teclado vem só da visual viewport. No Safari do iOS 27.2 o teste de UI do GUI-005 passou duas vezes no iPhone 17 e duas no iPhone Air: a rolagem fica em 0, o campo fica parado do toque até digitar, e o toque em "Crew size" leva a edição para lá. O Chrome sem janela não dá zoom nem mostra teclado, então a prova da página é o teste de UI no Safari. Os gates passaram no round6, e a matriz completa `49712081013` roda.
 
 #### Description
 
@@ -18042,6 +18042,29 @@ No sanitizador de threads da matriz de `vulkan-object-names`, o teste `AudioTapT
 
 - None
 
+### KB-657
+
+- **Title:** Um cache do CPM por link simbólico deixa uma pasta da máquina no binário
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+
+#### Description
+
+No round6 a pasta `.cache` do clone é um link simbólico, e o `engine/cmake/haylen-release.cmake` mapeia como `deps/` só o caminho real do `CPM_SOURCE_CACHE`, enquanto os compiladores recebem o caminho com o link. Assim o `haylen.wasm` do build de release da web guardou um caminho da máquina vindo do `xatlas.cpp`, e a verificação do release falhou. A correção mapeia o caminho dado e o caminho real quando eles diferem.
+
+#### Acceptance criteria
+
+- [ ] O `haylen-release.cmake` mapeia como `deps/` tanto o caminho dado do cache do CPM quanto o seu caminho real.
+- [ ] Um teste que falha sem a correção mostra que um cache do CPM por link simbólico não deixa pasta da máquina nos objetos de uma dependência.
+- [ ] A verificação do release da web passa num clone cujo cache do CPM é um link simbólico.
+- [ ] O `docs/tools/build.md` descreve os dois caminhos mapeados.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -18066,7 +18089,7 @@ No sanitizador de threads da matriz de `vulkan-object-names`, o teste `AudioTapT
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-657. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-658. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
