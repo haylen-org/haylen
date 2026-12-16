@@ -1,5 +1,6 @@
 #include "audio/HostedOutput.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <utility>
 
@@ -22,7 +23,9 @@ std::optional<std::string> HostedOutput::getFailure() const {
     return playback != nullptr ? playback->getFailure() : std::nullopt;
 }
 
+// The device leaves the samples as they were while it stops, so they start as silence and the output never plays the period before again.
 void HostedOutput::DeviceStream::render(std::span<float> samples) noexcept {
+    std::ranges::fill(samples, 0.0F);
     const ma_uint32 frames = static_cast<ma_uint32>(samples.size() / device->playback.internalChannels);
     ma_device_handle_backend_data_callback(device, samples.data(), nullptr, frames);
 }

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -40,12 +42,12 @@ class AudioTapTest : public MixerFixture {
         }
 
         void start() noexcept override {
-            running = true;
+            stopping = false;
             reader = std::thread([this] { pull(); });
         }
 
         void stop() noexcept override {
-            running = false;
+            stopping = true;
             if (reader.joinable()) {
                 reader.join();
             }
@@ -60,9 +62,13 @@ class AudioTapTest : public MixerFixture {
         }
 
       private:
+        // Each period starts as a value that no mix makes, so a period that the stream leaves unfilled shows in the record. The audio thread of a platform can ask for a period while the engine stops the output, so the reader plays one more period once the stop began.
         void pull() {
             std::vector<float> samples(static_cast<std::size_t>(kPeriod) * format.channels);
-            while (running) {
+            bool last = false;
+            while (!last) {
+                last = stopping;
+                std::ranges::fill(samples, kUnfilled);
                 stream.render(samples);
                 {
                     const std::scoped_lock hold(mutex);
@@ -77,7 +83,7 @@ class AudioTapTest : public MixerFixture {
         port::AudioOutput::Stream& stream;
         std::vector<float>& played;
         std::mutex& mutex;
-        std::atomic<bool> running = false;
+        std::atomic<bool> stopping = false;
         std::thread reader;
     };
 
@@ -95,6 +101,7 @@ class AudioTapTest : public MixerFixture {
     };
 
     static constexpr std::uint32_t kPeriod = 256;
+    static constexpr float kUnfilled = std::numeric_limits<float>::quiet_NaN();
 
     // Reads every frame that waits in the tap.
     [[nodiscard]] static std::vector<float> drain(Tap& tap) {
@@ -262,15 +269,49 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
 
         ASSERT_GE(tap->getAvailableFrames(), kRate / 10);
         heard = drain(*tap);
+
+        // The tap hears each block when the mix makes it, and the output plays it in periods of its own afterwards, so the test waits until the record holds every frame that the tap heard, from the point where the tap opened.
+        const auto half = heard.begin() + static_cast<std::ptrdiff_t>(heard.size() / 2);
+        while (std::chrono::steady_clock::now() < deadline) {
+            {
+                const std::scoped_lock hold(playedMutex);
+                const auto start = std::search(played.begin(), played.end(), heard.begin(), half);
+                if (start != played.end() && played.end() - start >= std::ssize(heard)) {
+                    break;
+                }
+            }
+
+            pulled.update(0.0F);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
     }
 
-    // The tap hears each block when the mix makes it, and the output plays it in periods of its own afterwards, so the comparison waits until the mixer closed its output, whose thread recorded every period it played. From the point where the tap opened, the record then runs frame by frame inside what the tap heard, up to the part of the last block that the output still held when it closed.
     const std::scoped_lock hold(playedMutex);
     const auto half = heard.begin() + static_cast<std::ptrdiff_t>(heard.size() / 2);
     const auto start = std::search(played.begin(), played.end(), heard.begin(), half);
     ASSERT_NE(start, played.end());
-    const auto recorded = std::min(played.end() - start, std::ssize(heard));
-    EXPECT_TRUE(std::equal(start, start + recorded, heard.begin()));
+    ASSERT_GE(played.end() - start, std::ssize(heard));
+    EXPECT_TRUE(std::equal(heard.begin(), heard.end(), start));
+}
+
+// The audio thread of a platform can ask for a period while the engine stops its output, and the stream fills it with silence instead of leaving what the period held before.
+TEST_F(AudioTapTest, FillsEveryPeriodThatItsOutputAsksForWhileItStops) {
+    {
+        Mixer pulled({.device = true, .sampleRate = kRate, .channels = 2, .output = std::make_shared<RecordingOutput>(played, playedMutex)}, jobs);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (pulled.isOutputOpening() && std::chrono::steady_clock::now() < deadline) {
+            pulled.update(0.0F);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        ASSERT_TRUE(pulled.isOutputAvailable());
+        pulled.play(makeTone(toFrames(1.0F)));
+        pulled.update(0.0F);
+    }
+
+    const std::scoped_lock hold(playedMutex);
+    ASSERT_FALSE(played.empty());
+    EXPECT_TRUE(std::ranges::none_of(played, [](float sample) { return std::isnan(sample); }));
 }
 
 } // namespace haylen::audio
