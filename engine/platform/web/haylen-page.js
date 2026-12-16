@@ -1574,17 +1574,19 @@ class HaylenTextFields {
         }
     }
 
-    // The keyboard frame is the part of the canvas below the visible viewport, in framebuffer pixels.
+    // The keyboard frame is the part of the canvas below the visible viewport, in framebuffer pixels. The canvas and the visible viewport are both measured from the top of the document, so a scroll of the page moves both alike and never counts twice.
     reportKeyboard() {
         const viewport = window.visualViewport;
         const drawableWidth = this.page.layout.drawableWidth;
         let frame = [0, 0, 0, 0];
         if (viewport && this.field && Module.canvas) {
             const box = Module.canvas.getBoundingClientRect();
-            const top = Math.max(box.top, viewport.offsetTop + viewport.height);
-            if (box.width > 0 && box.bottom - top >= 1) {
+            const canvasTop = box.top + window.scrollY;
+            const canvasBottom = canvasTop + box.height;
+            const top = Math.max(canvasTop, viewport.pageTop + viewport.height);
+            if (box.width > 0 && canvasBottom - top >= 1) {
                 const scale = drawableWidth / box.width;
-                frame = [0, (top - box.top) * scale, drawableWidth, (box.bottom - top) * scale];
+                frame = [0, (top - canvasTop) * scale, drawableWidth, (canvasBottom - top) * scale];
             }
         }
 
@@ -1632,7 +1634,7 @@ class HaylenTextFields {
         return target;
     }
 
-    // Chooses the keyboard and lays the element over the field.
+    // Chooses the keyboard and places the element.
     configure(target, field) {
         target.setAttribute("inputmode", field.inputMode);
         if (field.enterKeyHint) {
@@ -1644,11 +1646,33 @@ class HaylenTextFields {
         target.setAttribute("autocapitalize", field.autocapitalize);
         target.setAttribute("autocorrect", field.autocorrect ? "on" : "off");
         target.spellcheck = field.autocorrect;
+        this.place(target, field);
+    }
+
+    // The element lies over the field, so the input methods of a desktop open their candidate windows next to it. A phone or a tablet scrolls its page to show the caret of the element that has the focus, while the engine itself lifts the field over the keyboard, so on a phone or a tablet the element lies at the top left of the visible viewport, as large as the field within it, where the browser has nothing to show and never scrolls.
+    place(target, field) {
         const place = this.page.layout.toPage(field.bounds);
+        const viewport = window.visualViewport;
+        if (viewport && this.page.screenOrientation.handheld.matches) {
+            place.left = viewport.offsetLeft;
+            place.top = viewport.offsetTop;
+            place.width = Math.min(place.width, viewport.width);
+            place.height = Math.min(place.height, viewport.height);
+        }
+
         target.style.left = place.left + "px";
         target.style.top = place.top + "px";
         target.style.width = Math.max(place.width, 1) + "px";
         target.style.height = Math.max(place.height, 1) + "px";
+    }
+
+    // The visible viewport changed, so the keyboard covers another part of the canvas and the element of the field that edits follows the viewport.
+    followViewport() {
+        if (this.active && this.field) {
+            this.place(this.active, this.field);
+        }
+
+        this.reportKeyboard();
     }
 
     // Takes the focus from an element without the blur counting as a keyboard that the person closed.
@@ -1811,8 +1835,8 @@ class HaylenTextFields {
         });
 
         if (window.visualViewport) {
-            window.visualViewport.addEventListener("resize", () => this.reportKeyboard());
-            window.visualViewport.addEventListener("scroll", () => this.reportKeyboard());
+            window.visualViewport.addEventListener("resize", () => this.followViewport());
+            window.visualViewport.addEventListener("scroll", () => this.followViewport());
         }
     }
 }
