@@ -15439,7 +15439,7 @@ Faz parte do [KB-365](#kb-365). O sample `samples/apps/music-streaming` toca as 
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
-- **Progress:** No ramo carplay-dashboard (cc8cbb9ff) o atalho do Dashboard traz o app para a tela do carro, com teste de UI que passa duas vezes e falha sem a correção. No Android, o plugin car-app mostra o mapa no emulador do Android Automotive com teste de UI. O Android Auto projetado do telefone está bloqueado num emulador: a imagem com Google Play traz o Android Auto só como stub, sem modo de desenvolvedor nem servidor de unidade principal, e a página oficial do DHU manda entrar na Play Store e atualizar o app, o que exige uma conta Google. O DHU já roda sem tela no Linux, então falta só o lado do telefone, que espera a escolha do dono entre um telefone real com o Android Auto, o AWS Device Farm ou o teste dele no carro.
+- **Progress:** O teste no celular emprestado parou porque o Android Auto está oculto para o usuário daquele aparelho, e nada nosso ficou nele. O APK da amostra de carro, os scripts do head unit (DHU) e o passo a passo estão prontos para a rodada no moto g8 do dono, que só acontece quando o dono estiver com ele e avisar. A pendência de lint `ExportedService` no `CarAppService` segue a exceção das regras do projeto: o serviço é exportado porque o host do sistema se liga a ele, e ele confere quem chama no código, então o aviso é ignorado só nesse elemento, com um comentário que cita a exigência e o link da página da plataforma.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-538](#kb-538), [KB-540](#kb-540)
 
