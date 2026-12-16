@@ -288,6 +288,29 @@ TEST_F(LayoutTest, WrapsAChildThatWouldSqueezeTheContentOfAGrowingChild) {
     EXPECT_EQ(getBounds(*gui, "c").getMin(), math::Vec2(260.0F, 60.0F));
 }
 
+// Text that wraps measures no narrower than its widest word, so cards whose one-word titles no longer fit side by side, as at the largest text sizes, take more lines of the row instead of breaking their words.
+TEST_F(LayoutTest, WrapsCardsWhoseWordsNoLongerFitSideBySide) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "label", "id": "word", "align": "start", "font": "title", "text": "Unbreakable"},
+        {"kind": "card", "id": "single", "align": "start", "children": [{"kind": "label", "font": "title", "text": "Unbreakable"}]},
+        {"kind": "row", "id": "row", "wrap": true, "gap": 20, "lineGap": 10, "children": [
+            {"kind": "card", "id": "a", "grow": 1, "children": [{"kind": "label", "font": "title", "text": "Unbreakable"}]},
+            {"kind": "card", "id": "b", "grow": 1, "children": [{"kind": "label", "font": "title", "text": "Unbreakable"}]},
+            {"kind": "card", "id": "c", "grow": 1, "children": [{"kind": "label", "font": "title", "text": "Unbreakable"}]}
+        ]}
+    ]})");
+    // clang-format on
+    const float card = getBounds(*gui, "single").width;
+    const float word = getBounds(*gui, "word").width;
+    gui->set("row", {{"width", std::ceil(card * 2.5F + 40.0F)}});
+    frames();
+    EXPECT_EQ(getBounds(*gui, "a").y, getBounds(*gui, "b").y);
+    EXPECT_GT(getBounds(*gui, "c").y, getBounds(*gui, "a").y);
+    EXPECT_GE(getBounds(*gui, "a").width, word);
+    EXPECT_EQ(getBounds(*gui, "c").width, getBounds(*gui, "row").width);
+}
+
 // The lines of a wrapped row share the height the row has beyond their own, so children that stretch fill it.
 TEST_F(LayoutTest, StretchesTheLinesOfAWrappedRowOverItsHeight) {
     // clang-format off
