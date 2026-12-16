@@ -125,7 +125,7 @@ function Vehicles:build()
     self.checked = false
 end
 
--- The course of the world: the land and the bed of the pond between four walls, two bumps across the land and a ramp up to a deck.
+-- The course of the world: the land and the bed of the pond between four walls, two speed bumps 10 centimeters high across the land and a ramp up to a deck.
 function Vehicles:course()
     local half = Vehicles.half
     local statics = {
@@ -139,7 +139,7 @@ function Vehicles:course()
         self:addStatic(physics3d.newBox({5.9, 1, 10}), {7.85, 0.5, -6}, 'wood'),
     }
     for _, x in ipairs({-4, -2}) do
-        statics[#statics + 1] = self:addStatic(physics3d.newCylinder(14, 0.25), {x, 0, -5}, 'stone', m.fromAxisAngle({1, 0, 0}, math.pi / 2))
+        statics[#statics + 1] = self:addStatic(physics3d.newCylinder(14, 0.15), {x, -0.05, -5}, 'stone', m.fromAxisAngle({1, 0, 0}, math.pi / 2))
     end
     return statics
 end
@@ -194,7 +194,7 @@ function Vehicles:looks()
     self.partMaterials = {
         Car = {paint = self:material('bad'), glass = glass, light = glow, tail = self:material('bad', {emissive = 2}), trim = rubber},
         Motorcycle = {engine = self:material('scenery'), paint = self:material('good'), seat = rubber, metal = metal, light = glow, rider = self:material('body'), helmet = self:material('stone'), glass = glass, boot = rubber},
-        Tank = {paint = self:material('scenery'), track = rubber, metal = metal},
+        Tank = {paint = self:material('resting'), track = rubber, metal = metal},
         Motorboat = {hull = self:material('stone'), deck = self:material('wood'), glass = glass, seat = self:material('body'), motor = rubber},
         Wheel = {tire = rubber, rim = metal, hub = self:material('scenery')},
     }
