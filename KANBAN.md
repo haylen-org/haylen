@@ -18074,6 +18074,7 @@ No round6 a pasta `.cache` do clone é um link simbólico, e o `engine/cmake/hay
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** O job da CI dá hoje ao emulador todos os núcleos do runner de propósito, porque os serviços das APIs do Google trabalham nos primeiros minutos depois do boot enquanto os testes rodam, então só cortar núcleos troca uma fome pela outra. O custo do desenho por software cresce com os pixels da tela, e o perfil `medium_phone` tem 1080 por 2400. A linha mede, no runner da CI, a tela menor de um perfil de telefone comum contra menos núcleos, e fica com a que deixa as duas partes com CPU sem mudar o que os testes conferem.
 
 #### Description
 
