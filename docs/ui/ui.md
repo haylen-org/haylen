@@ -227,7 +227,7 @@ ui.mount(ui.column{
 
 ### Text that fits
 
-Text measures in whole design units, and it draws with its lines on whole pixels of the screen, wherever its node sits and whatever the scale of the UI, so its strokes stay crisp. So a label, a button or a choice placed at its measured size always shows its whole text, whatever the scaling of the screen. It ends with an ellipsis only when its space is really too small. A label with `minScale` draws smaller instead, which suits a translation that runs long. A button whose label is too wide wraps it and grows taller.
+Text measures in whole design units, and it draws with its lines on whole pixels of the screen, wherever its node sits and whatever the scale of the UI, so its strokes stay crisp. So a label, a button or a choice placed at its measured size always shows its whole text, whatever the scaling of the screen. It ends with an ellipsis only when its space is really too small. Text that wraps measures no narrower than its widest word, so a node too narrow for a word reports the width that the word needs, and a row that wraps moves its cards to more lines instead of breaking the word. A word breaks between its characters only where its node still gets less room. A label with `minScale` draws smaller instead, which suits a translation that runs long. A button whose label is too wide wraps it and grows taller.
 
 Cards and panels add padding from two places. Their own `padding` applies when it is set, and otherwise the theme metric `panelPadding` applies. The `padding` of their [theme surface](#surfaces) always adds on top, so the content clears thick frame borders.
 

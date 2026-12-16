@@ -119,6 +119,9 @@ struct Layout {
     std::vector<Line> lines;
     math::Vec2 size{};
 
+    // The narrowest the text wraps to without breaking inside a word: its widest run from one place a line may break to the next, the joints of paths and names included.
+    float minimumWidth = 0.0F;
+
     // Every line of text, and every row of a table, which counts as one.
     std::size_t lineCount = 0;
 
