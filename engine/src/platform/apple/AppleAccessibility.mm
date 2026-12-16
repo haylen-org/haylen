@@ -64,9 +64,28 @@ UIFontTextStyle AppleAccessibility::getTextStyle(TextCurve::Family family) {
     return UIFontTextStyleBody;
 }
 
-// Each family takes the sizes that the metrics of its text style give the samples at the preferred content size of the app, which is the table of that style for that size.
+// The mutable traits that build a collection exist from iOS 17 and tvOS 17, so an older system joins one collection for each trait, which visionOS never offered.
+UITraitCollection* AppleAccessibility::getMetricsTraits() {
+    const UIContentSizeCategory size = UIApplication.sharedApplication.preferredContentSizeCategory;
+#if !TARGET_OS_VISION
+    if (!@available(iOS 17.0, tvOS 17.0, *)) {
+        UITraitCollection* category = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:size];
+        UITraitCollection* scale = [UITraitCollection traitCollectionWithDisplayScale:kMetricsDisplayScale];
+        return [UITraitCollection traitCollectionWithTraitsFromCollections:@[ category, scale ]];
+    }
+#endif
+
+    // clang-format off
+    return [UITraitCollection traitCollectionWithTraits:^(id<UIMutableTraits> traits) {
+        traits.preferredContentSizeCategory = size;
+        traits.displayScale = kMetricsDisplayScale;
+    }];
+    // clang-format on
+}
+
+// Each family takes the sizes that the metrics of its text style give the samples at the preferred content size of the app, which is the table of that style for that size. The metrics round a scaled value to the pixels of the display scale of their traits, a third of a point on most iPhones, which suits a value of a layout and not the size of text, and which every size between two samples would take on. So the traits name a display scale whose pixels lie far below any pixel of a screen.
 TextCurve AppleAccessibility::readTextCurve() {
-    UITraitCollection* traits = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIApplication.sharedApplication.preferredContentSizeCategory];
+    UITraitCollection* traits = getMetricsTraits();
     TextCurve curve;
     for (const auto& entry : TextCurve::kFamilyNames) {
         const TextCurve::Family family = entry.second;

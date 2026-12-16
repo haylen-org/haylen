@@ -22,8 +22,12 @@ class AppleAccessibility final {
     [[nodiscard]] static AccessibilitySettings read();
 
 #if !TARGET_OS_OSX
+    // The display scale of the traits that the engine reads the metrics of the text styles with.
+    static constexpr CGFloat kMetricsDisplayScale = 1000.0;
+
     // The text style of Dynamic Type whose metrics scale a family of text.
     [[nodiscard]] static UIFontTextStyle getTextStyle(TextCurve::Family family);
+    [[nodiscard]] static UITraitCollection* getMetricsTraits();
     [[nodiscard]] static TextCurve readTextCurve();
 #endif
 };
