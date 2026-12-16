@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -962,6 +963,67 @@ TEST_F(TextInputTest, LiftsAnchoredFieldsWithTheRestOfTheInterface) {
     send({.type = haylen::platform::Event::Type::KeyboardChanged});
     fixture.frames(60);
     EXPECT_EQ(test::LuaUiFixture::getComponent(*gui, "message").getBounds(), resting);
+}
+
+} // namespace haylen::lua::ui
+
+namespace haylen::lua::ui {
+
+TEST(KeyboardLiftProbe, Sweep) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Probe", "identifier": "com.haylen.probe", "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}});
+    fixture.host().getPlatformTextInput().setNative(true);
+    fixture.host().setDpiScale(3.0F);
+    fixture.host().resize({874.0F, 402.0F});
+    fixture.frames(3);
+    auto& uiPlugin = fixture.engine().getService<haylen::plugins::UiPlugin>();
+    // clang-format off
+    const std::string fieldJson = R"({"kind": "formField", "label": "Keyboard", "help": "Return key", "children": [{"kind": "textField", "id": "f%d", "placeholder": "Island name"}]})";
+    // clang-format on
+    std::string grid;
+    for (int index = 0; index < 9; ++index) {
+        std::string one = fieldJson;
+        one.replace(one.find("%d"), 2, std::to_string(index));
+        grid += (index == 0 ? "" : ",") + one;
+    }
+    // clang-format off
+    const std::string json = R"({"kind": "column", "id": "frame", "padding": 24, "gap": 12, "children": [
+        {"kind": "row", "gap": 24, "alignItems": "start", "children": [{"kind": "button", "text": "Back"}, {"kind": "column", "grow": 1, "gap": 4, "children": [{"kind": "label", "text": "Text fields", "font": "heading"}, {"kind": "label", "text": "Text fields with every keyboard and return key, secret fields, text areas and filter fields."}]}]},
+        {"kind": "row", "grow": 1, "gap": 16, "children": [{"kind": "column", "grow": 1, "gap": 12, "align": "stretch", "children": [
+            {"kind": "stack", "id": "region", "grow": 1, "align": "stretch", "children": [{"kind": "scroll", "id": "content", "fill": true, "align": "stretch", "children": [{"kind": "column", "gap": 12, "children": [
+                {"kind": "row", "gap": 24, "grow": 1, "children": [{"kind": "card", "align": "start", "grow": 3, "gap": 12, "children": [{"kind": "label", "text": "Keyboards"}, {"kind": "grid", "columns": 3, "gap": 20, "rowGap": 28, "children": [)" + grid + R"(]}]}]}]}]}]},
+            {"kind": "card", "height": 140, "children": [{"kind": "label", "text": "Code"}]}]}]},
+        {"kind": "label", "text": "Status"},
+        {"kind": "label", "text": "Hint"}]})";
+    // clang-format on
+    auto gui = uiPlugin.createGui(haylen::core::Json::parse(json), haylen::ui::Placement::Safe);
+    uiPlugin.mount(gui);
+    fixture.frames(2);
+    std::printf("density %g scale %g\n", uiPlugin.getBackend().getDensity().y, uiPlugin.getBackend().getScale());
+    for (const char* id : {"f0", "f3", "f6", "content"}) {
+        const auto b = test::LuaUiFixture::getComponent(*gui, id).getBounds();
+        std::printf("%s %g %g %g %g\n", id, b.x, b.y, b.width, b.height);
+    }
+    gui->command(uiPlugin.getContext(), "f0", "focus", haylen::core::Json::object());
+    fixture.frames(2);
+    for (int step = 0; step < 120; ++step) {
+        const float top = 60.0F + static_cast<float>(step) * 5.3F;
+        fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyboardChanged, .keyboardFrame = {0.0F, top, 2622.0F, 1206.0F - top}});
+        fixture.frames(40, 1.0 / 30.0);
+        float low = 1e9F;
+        float high = -1e9F;
+        float lowOffset = 1e9F;
+        float highOffset = -1e9F;
+        for (int frame = 0; frame < 20; ++frame) {
+            fixture.frames(1, 1.0 / 30.0);
+            const float y = test::LuaUiFixture::getComponent(*gui, "f0").getBounds().y;
+            const float offset = uiPlugin.getBackend().getKeyboardOffset();
+            low = std::min(low, y);
+            high = std::max(high, y);
+            lowOffset = std::min(lowOffset, offset);
+            highOffset = std::max(highOffset, offset);
+        }
+        std::printf("top %g field %g..%g offset %g..%g %s\n", top, low, high, lowOffset, highOffset, high != low ? "MOVES" : "");
+    }
 }
 
 } // namespace haylen::lua::ui
