@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -77,22 +78,22 @@ void ContextMenu::render(Context& context, const math::Rect&) {
 
 // Returns where the menu opens this frame: at the pointer for a right click or a long press, below the focused control for `uiMenu`, and below the child for the `open` command. The menu hangs from that point toward the end of the UI.
 std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math::Rect& bounds) {
-    const ImGuiIO& io = ImGui::GetIO();
-    const math::Vec2 pointer{io.MousePos.x, io.MousePos.y};
-    const bool over = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && bounds.contains(pointer);
+    const PointerFrame& frame = context.getBackend().getPointer();
+    const math::Vec2 pointer = frame.getLastPosition();
+    const bool over = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && frame.getPosition() && bounds.contains(pointer);
 
     if (std::exchange(openRequested, false)) {
         return math::Vec2{context.isRightToLeft() ? bounds.getRight() : bounds.x, bounds.getBottom()};
     }
 
-    if (over && ImGui::IsMouseReleased(ImGuiMouseButton_Right)) {
+    if (over && frame.hasLifted(input::MouseButton::Right)) {
         return pointer;
     }
 
     // A finger held still opens the menu once, and the control under it does not take the press as a tap.
-    if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    if (!frame.isDown()) {
         pressHandled = false;
-    } else if (!pressHandled && over && io.MouseSource == ImGuiMouseSource_TouchScreen && io.MouseDownDuration[0] >= context.getMetric(Theme::Metric::LongPressDuration) && !ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+    } else if (!pressHandled && over && frame.isTouch() && frame.getButton().heldSeconds >= context.getMetric(Theme::Metric::LongPressDuration) && !frame.isDragging(input::MouseButton::Left, ImGui::GetIO().MouseDragThreshold)) {
         pressHandled = true;
         ImGui::ClearActiveID();
         return pointer;
