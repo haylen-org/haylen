@@ -63,7 +63,7 @@ end
 function StageInput:addHandle(options)
     local test = self.test
     local pane = options.pane or 1
-    local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = pane, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0}
+    local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = pane, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0, start = options.get()}
     handle.label = test.stageLabels:add({text = options.text, at = options.get(), size = handle.size, ring = StageInput.handleRadius, pane = pane, eye = test:eye(pane)})
     self.handles[#self.handles + 1] = handle
     return handle
@@ -154,6 +154,22 @@ end
 function StageInput:project(handle)
     local x, y, depth = self.test:eye(handle.pane):project(handle.get())
     return x, y, depth > 0
+end
+
+-- The names of the handles that stand where the test put them and whose rings leave the free part of their panes or lie behind their cameras, so the framing check fails a test that starts a handle out of sight.
+function StageInput:hiddenHandles()
+    local hidden = {}
+    local radius = StageInput.handleRadius
+    for _, handle in ipairs(self.handles) do
+        local free = self.test.orbit.panes[handle.pane].free
+        local x, y, front = self:project(handle)
+        local started = (handle.get() - handle.start):length() < 1.0e-4
+        local inside = free and front and x - radius >= free.x and y - radius >= free.y and x + radius <= free.x + free.width and y + radius <= free.y + free.height
+        if started and not inside then
+            hidden[#hidden + 1] = handle.text
+        end
+    end
+    return hidden
 end
 
 -- The handle within reach of a point of the screen, the nearest when several are.
