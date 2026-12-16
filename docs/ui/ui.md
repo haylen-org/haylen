@@ -207,7 +207,7 @@ ui.mount(ui.column{
 
 ### Lines that wrap and grids that fit
 
-A row with `wrap = true` breaks its children into lines, like a row of tags or of shop items. A grid with `minColumnWidth` fits as many columns as its width allows. Both follow the size of the screen, which matters on phones that turn and in the [physical scale mode](#scale-and-screen-density).
+A row with `wrap = true` breaks its children into lines, like a row of tags or of shop items. A child that grows takes a line at its minimum width, and it moves to the next line when it would leave a child that grows on its line too narrow to show its content whole. So a row of cards whose titles grow with the [text size of the system](#accessibility-settings) stacks its cards on more lines instead of cutting their titles, as apps do at the largest text sizes. A child whose content is wider than the whole row stays where its minimum width fits, since no line shows it whole. A grid with `minColumnWidth` fits as many columns as its width allows. Both follow the size of the screen, which matters on phones that turn and in the [physical scale mode](#scale-and-screen-density).
 
 ```lua
 local ui = require('haylen.ui')
