@@ -64,9 +64,10 @@ UIFontTextStyle AppleAccessibility::getTextStyle(TextCurve::Family family) {
     return UIFontTextStyleBody;
 }
 
-// Each family takes the sizes that the metrics of its text style give the samples at the preferred content size of the app, which is the table of that style for that size.
+// Each family takes the sizes that the metrics of its text style give the samples at the preferred content size of the app, which is the table of that style for that size. The metrics round a scaled value to the pixels of the display scale of their traits, a third of a point on most iPhones, which suits a value of a layout and not the size of text, and which every size between two samples would take on. So the traits name a display scale whose pixels lie far below any pixel of a screen.
 TextCurve AppleAccessibility::readTextCurve() {
-    UITraitCollection* traits = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIApplication.sharedApplication.preferredContentSizeCategory];
+    UITraitCollection* category = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIApplication.sharedApplication.preferredContentSizeCategory];
+    UITraitCollection* traits = [UITraitCollection traitCollectionWithTraitsFromCollections:@[ category, [UITraitCollection traitCollectionWithDisplayScale:kMetricsDisplayScale] ]];
     TextCurve curve;
     for (const auto& entry : TextCurve::kFamilyNames) {
         const TextCurve::Family family = entry.second;
