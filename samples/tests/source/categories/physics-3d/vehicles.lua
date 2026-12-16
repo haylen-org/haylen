@@ -1,16 +1,15 @@
--- The vehicles of 3D physics on the same field, driven by the same input: in the first pane a car whose engine drives its wheels through an automatic gearbox and whose suspension rides the bumps, and in the second a tank that its tracks drive and steer. The person drives both with the keyboard, a gamepad, the touch controls or a remote, over two bumps and up a ramp onto a deck, brakes, picks the torque of the engines, turns the grip of the ground from ice to rubber, grabs a vehicle by its body and throws balls at it. The code card shows the calls with the values on screen.
-local graphics3d = require('haylen.graphics3d')
+-- The vehicles of 3D physics at their real size in meters, each a model built in Blender over the shapes of its physics, on one course with a pond: a car with rear-wheel drive, a motorcycle with its rider that leans into its turns and a tank on its tracks, each a tree of 3D nodes whose `vehicle` component builds the vehicle from its wheel nodes, and a motorboat that a `Boat3D` drives on the water of the pond. The person picks the vehicle to drive and drives it with the keyboard, a gamepad, the touch controls or a remote, over two bumps and up a ramp onto a deck or across the pond, brakes, turns the grip of the ground from ice to rubber, grabs a vehicle by its body and throws balls at it, while the others wait with their brakes on. The code card shows the calls of the vehicle that the person drives.
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local nodes3d = require('haylen.nodes3d')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
+local Models = require('harness.models')
 local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Vehicles = haylen.class('Vehicles3D', PhysicsView3D)
-
-Vehicles.panes = 2
 
 Vehicles.actions = {
     {name = 'drive', type = 'vector', up = {'key:w', 'key:up', 'button:dpadUp'}, down = {'key:s', 'key:down', 'button:dpadDown'}, left = {'key:a', 'key:left', 'button:dpadLeft'}, right = {'key:d', 'key:right', 'button:dpadRight'}, bindings = {'stick:left', 'virtualStick:drive'}},
@@ -18,51 +17,75 @@ Vehicles.actions = {
     {name = 'reset', type = 'button', bindings = {'key:r', 'button:west'}},
 }
 
-Vehicles.engines = {{id = '250', text = '250 N m'}, {id = '500', text = '500 N m'}, {id = '1000', text = '1000 N m'}}
+Vehicles.choices = {{id = 'car', text = 'Car'}, {id = 'motorcycle', text = 'Motorcycle'}, {id = 'tank', text = 'Tank'}, {id = 'boat', text = 'Boat'}}
 
--- The chassis of both vehicles faces negative z, so a quarter turn around y points it along positive x, toward the ramp.
+-- Every vehicle faces negative z, so a quarter turn around y points it along positive x, toward the ramp.
 Vehicles.facing = m.fromAxisAngle({0, 1, 0}, -math.pi / 2)
-Vehicles.starts = {m.vec3(-7, 1.2, 0), m.vec3(-7, 1.4, 0)}
 
--- Where the vehicles that drive by themselves turn back, before the wall at each end of the field.
+-- The road wheels of the tank, five on each side, each in its track, with the rearmost wheel of each track driven.
+function Vehicles.trackWheels()
+    local wheels = {}
+    for _, side in ipairs({{x = -1.45, track = 'left'}, {x = 1.45, track = 'right'}}) do
+        for _, z in ipairs({-2.4, -1.2, 0, 1.2, 2.4}) do
+            wheels[#wheels + 1] = {x = side.x, z = z, track = side.track, driven = z == 2.4}
+        end
+    end
+    return wheels
+end
+
+-- The vehicles of nodes: the model of the chassis and of its wheels in `content/physics-3d/vehicles.glb`, where the chassis starts, the properties of its `vehicle` component and its wheels, each at `x`, `z` under the chassis with whether it steers, is driven or runs in a track. A car of 1.3 tonnes with its mass low and its rear wheels driven, a motorcycle of 300 kilograms with its rider, and a tank of 12 tonnes.
+Vehicles.kinds = {
+    car = {
+        model = 'Car', wheelModel = 'CarWheel', start = {-10, 0.8, -8.5},
+        vehicle = {size = m.vec3(1.6, 0.6, 4.2), mass = 1300, centerOfMass = m.vec3(0, -0.15, 0), maxTorque = 300},
+        wheel = {height = -0.1, radius = 0.33, width = 0.22, suspensionMinLength = 0.1, suspensionMaxLength = 0.3},
+        wheels = {{x = -0.8, z = -1.35, steer = 0.5}, {x = 0.8, z = -1.35, steer = 0.5}, {x = -0.8, z = 1.35, driven = true}, {x = 0.8, z = 1.35, driven = true}},
+    },
+    motorcycle = {
+        model = 'Motorcycle', wheelModel = 'MotorcycleWheel', start = {-10, 0.8, -5.5},
+        vehicle = {size = m.vec3(0.4, 0.6, 1.6), mass = 300, centerOfMass = m.vec3(0, -0.1, 0), maxTorque = 80, lean = true},
+        wheel = {height = -0.1, radius = 0.32, width = 0.13, suspensionMinLength = 0.1, suspensionMaxLength = 0.3},
+        wheels = {{x = 0, z = -0.75, steer = 0.4}, {x = 0, z = 0.75, driven = true}},
+    },
+    tank = {
+        model = 'Tank', wheelModel = 'TankWheel', start = {-9, 1.2, -2},
+        vehicle = {size = m.vec3(3.4, 1, 6.4), mass = 12000, centerOfMass = m.vec3(0, -0.3, 0), maxTorque = 1500, drive = 'tracks'},
+        wheel = {height = -0.3, radius = 0.4, width = 0.42, suspensionMinLength = 0.2, suspensionMaxLength = 0.4},
+        wheels = Vehicles.trackWheels(),
+    },
+}
+
+-- The motorboat of 900 kilograms over a box of its hull, which floats with its keel about 0.2 meters under the water, and the propeller under its stern.
+Vehicles.boat = {start = {-6, -0.1, 7}, size = {1.5, 0.6, 3.9}, center = {0, -0.05, 0}, mass = 900, thrustPoint = {0, -0.3, 1.9}, maxThrust = 3000}
+
+-- The course: land from z -12 to 2 with its top at the level 0 and a pond beside it from z 2 to 12, whose water lies 0.3 meters under the land.
+Vehicles.half = 14
+Vehicles.bounds = m.box({-14, -1.6, -12}, {14, 1.2, 12})
+
+-- Where the vehicles that drive by themselves turn back, before the walls at each end.
 Vehicles.turn = 7
 
--- The half size of the field inside its walls, in meters.
-Vehicles.field = 12
-
--- The time after which every run checks that both vehicles stand upright on their field.
-Vehicles.checkTime = 1.5
+-- The time after which every run checks that each vehicle stands upright on the course and the boat floats upright on the pond.
+Vehicles.checkTime = 2
 
 function Vehicles:enter()
     self.autopilot = true
-    self.torque = 500
     self.grip = 1
-    self.wheelMeshes = {}
-    self.halves = {}
-    for index = 1, 2 do
-        local world = physics3d.newWorld({owner = self})
-        local floor, statics = Vehicles.course(world)
-        local half = {world = world, floor = floor, statics = statics, heading = 1, pane = index}
-        self:addVehicle(half, Vehicles.starts[index], Vehicles.facing)
-        self:reach(world, {pane = index})
-        self.halves[index] = half
-    end
-    self:showHalves()
-    self.clock = 0
-    self.checked = false
-    self:look({yaw = math.rad(-25), pitch = math.rad(40), bounds = m.box({-12, 0, -8}, {12, 2, 8})})
+    self.picked = 'car'
+    self:build()
+    self:look({yaw = math.rad(-25), pitch = math.rad(40), bounds = Vehicles.bounds})
 
     self:frame({
         code = self:codeText(),
-        hint = 'Drive with WASD, the arrows, the left stick, the touch stick or the remote, and brake with Space, K, the south button or the touch button. R or the west button starts over. Without input both drive to the deck and back. Press a vehicle and drag it to grab and lift it.',
+        hint = 'Pick a vehicle and drive it with WASD, the arrows, the left stick, the touch stick or the remote, and brake with Space, K, the south button or the touch button. R or the west button starts over. Without input it drives to the far end and back. Press a vehicle and drag it to grab and lift it.',
         move = false,
         act = 'Throw a ball',
         actions = Vehicles.actions,
         controls = {
+            ui.formField{label = 'Vehicle to drive', ui.stepper{id = 'vehicle', items = Vehicles.choices, selected = self.picked, wrap = true, onChange = function(event) self:pick(event.value) end}},
             ui.toggle{id = 'autopilot', text = 'Drive without input', checked = self.autopilot, onChange = function(event) self.autopilot = event.checked end},
-            ui.formField{label = 'Torque of the engines', ui.stepper{id = 'engine', items = Vehicles.engines, selected = '500', wrap = true, onChange = function(event) self:setTorque(tonumber(event.value)) end}},
             ui.formField{label = 'Grip of the ground', ui.slider{id = 'grip', value = self.grip, min = 0.05, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:setGrip(event.value) end}},
-            ui.button{id = 'reset', text = 'Start over', onClick = function() self:restart() end},
+            ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         overlay = {
             ui.touchStick{id = 'driveStick', action = 'drive', radius = 110, mode = 'floating', touchOnly = true, anchor = 'bottomLeft', anchorTo = 'parent', margin = {0, 0, 24, 24}, width = 360, height = 300},
@@ -76,199 +99,240 @@ function Vehicles:exit()
     input.clearVirtual()
 end
 
--- The field of a world: a floor between four walls with two bumps and a ramp up to a deck by the far wall. Returns the floor and the other bodies that never move.
-function Vehicles.course(world)
-    local size = Vehicles.field
-    local floor = world:addBody({type = 'static', shape = physics3d.newBox({size * 2, 0.2, size * 2}), position = {0, -0.1, 0}, friction = 1})
-    local statics = {
-        world:addBody({type = 'static', shape = physics3d.newBox({0.4, 1.5, size * 2}), position = {-size, 0.75, 0}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({0.4, 1.5, size * 2}), position = {size, 0.75, 0}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({size * 2, 1.5, 0.4}), position = {0, 0.75, -size}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({size * 2, 1.5, 0.4}), position = {0, 0.75, size}}),
-    }
-    for _, x in ipairs({-4, -2}) do
-        statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newCylinder(12, 0.25), position = {x, 0, 0}, rotation = m.fromAxisAngle({1, 0, 0}, math.pi / 2)})
+-- Builds the course, the vehicles and the pond again where they start.
+function Vehicles:build()
+    if self.world then
+        self.world:destroy()
+        self.tree:clear()
     end
-    statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newBox({4, 0.2, 12}), position = {3, 0.5, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(15))})
-    statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newBox({5.9, 1, 12}), position = {7.85, 0.5, 0}})
-    for _, body in ipairs(statics) do
-        body.friction = 1
+    self:clear()
+    self.world = physics3d.newWorld({owner = self, interpolate = true})
+    self.tree = nodes3d.newTree()
+    physics3d.attachTree(self.tree, self.world)
+    self.statics = self:course()
+    self.nodeParts = {}
+    self.rides = {}
+    for _, name in ipairs({'car', 'motorcycle', 'tank'}) do
+        self.rides[name] = self:addRide(name)
     end
-    return floor, statics
-end
-
--- Adds the vehicle of a half where it stands, the car in the first world and the tank in the second, with the torque of the engines on screen.
-function Vehicles:addVehicle(half, position, rotation)
-    local wheels = {}
-    if half.pane == 1 then
-        for _, corner in ipairs({{-0.9, -1.4, 0.5}, {0.9, -1.4, 0.5}, {-0.9, 1.4, 0}, {0.9, 1.4, 0}}) do
-            wheels[#wheels + 1] = {position = {corner[1], -0.3, corner[2]}, radius = 0.4, width = 0.3, maxSteerAngle = corner[3]}
-        end
-        half.wheelWidth = 0.3
-        half.vehicle = half.world:addWheeledVehicle({
-            shape = physics3d.newBox({1.8, 0.6, 4}),
-            position = position,
-            rotation = rotation,
-            centerOfMass = {0, -0.3, 0},
-            wheels = wheels,
-            engine = {maxTorque = self.torque},
-            differentials = {{leftWheel = 3, rightWheel = 4}},
-            antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
-            gearbox = {mode = 'automatic'},
-        })
-        return
-    end
-    for _, x in ipairs({-1.4, 1.4}) do
-        for _, z in ipairs({-2, -1, 0, 1, 2}) do
-            wheels[#wheels + 1] = {position = {x, -0.5, z}, radius = 0.4, width = 0.4}
-        end
-    end
-    half.wheelWidth = 0.4
-    half.vehicle = half.world:addTrackedVehicle({
-        shape = physics3d.newBox({2.8, 1, 5}),
-        position = position,
-        rotation = rotation,
-        wheels = wheels,
-        engine = {maxTorque = self.torque},
-        leftTrack = {wheels = {1, 2, 3, 4, 5}, drivenWheel = 5},
-        rightTrack = {wheels = {6, 7, 8, 9, 10}, drivenWheel = 10},
-    })
-end
-
--- Shows the field, the chassis and the wheels of both worlds. Each wheel follows the vehicle that its world holds now, so a vehicle made anew only shows its chassis again.
-function Vehicles:showHalves()
-    for _, half in ipairs(self.halves) do
-        self:show(half.floor, {pane = half.pane, color = 'ground'})
-        self:showAll(half.statics, {pane = half.pane})
-        self:show(half.vehicle.body, {pane = half.pane, color = 'accent'})
-        local mesh = self:wheelMesh(half.wheelWidth)
-        for index = 1, half.vehicle.wheelCount do
-            self:showPart(function()
-                local wheel = half.vehicle:wheel(index)
-                return wheel.position, wheel.rotation
-            end, {mesh = mesh, pane = half.pane, color = 'rubber'})
-        end
-    end
-end
-
--- Makes the vehicle of a half again at the place, with the engine on screen, and shows the chassis of the vehicle it makes.
-function Vehicles:replaceVehicle(half, position, rotation)
-    self:forget(half.vehicle.body)
-    half.vehicle:destroy()
-    self:addVehicle(half, position, rotation)
-    self:show(half.vehicle.body, {pane = half.pane, color = 'accent'})
-end
-
--- The mesh of a wheel of the width, with its axle along `x`, made once for each width.
-function Vehicles:wheelMesh(width)
-    local mesh = self.wheelMeshes[width]
-    if not mesh then
-        local tire = graphics3d.primitives.cylinder({topRadius = 0.4, bottomRadius = 0.4, height = width})
-        mesh = graphics3d.newMesh(graphics3d.meshTools.merge({tire}, {m.compose({0, 0, 0}, m.fromAxisAngle(m.forward(), math.pi / 2))}))
-        self.wheelMeshes[width] = mesh
-    end
-    return mesh
-end
-
--- Puts both vehicles back at the start of the field.
-function Vehicles:restart()
-    for index, half in ipairs(self.halves) do
-        half.heading = 1
-        self:replaceVehicle(half, Vehicles.starts[index], Vehicles.facing)
-    end
+    self:addBoat()
+    self:setGrip(self.grip)
+    self:reach(self.world)
+    self.heading = 1
     self.clock = 0
     self.checked = false
 end
 
--- The engine of a vehicle is fixed once it is made, so both vehicles are made again with the new torque where they stand, moving as they moved.
-function Vehicles:setTorque(value)
-    self.torque = value
-    for _, half in ipairs(self.halves) do
-        local body = half.vehicle.body
-        local position, rotation = body.position, body.rotation
-        local linear, angular = body.linearVelocity, body.angularVelocity
-        self:replaceVehicle(half, position, rotation)
-        half.vehicle.body.linearVelocity = linear
-        half.vehicle.body.angularVelocity = angular
+-- The course of the world: the land and the bed of the pond between four walls, two bumps across the land and a ramp up to a deck.
+function Vehicles:course()
+    local half = Vehicles.half
+    local statics = {
+        self:addStatic(physics3d.newBox({half * 2, 1.6, 14}), {0, -0.8, -5}, 'ground'),
+        self:addStatic(physics3d.newBox({half * 2, 0.2, 10}), {0, -1.7, 7}, 'stone'),
+        self:addStatic(physics3d.newBox({0.4, 2.8, 24.8}), {-half - 0.2, -0.2, 0}, 'scenery'),
+        self:addStatic(physics3d.newBox({0.4, 2.8, 24.8}), {half + 0.2, -0.2, 0}, 'scenery'),
+        self:addStatic(physics3d.newBox({half * 2 + 0.8, 2.8, 0.4}), {0, -0.2, -12.2}, 'scenery'),
+        self:addStatic(physics3d.newBox({half * 2 + 0.8, 2.8, 0.4}), {0, -0.2, 12.2}, 'scenery'),
+        self:addStatic(physics3d.newBox({4, 0.2, 10}), {3, 0.5, -6}, 'wood', m.fromAxisAngle({0, 0, 1}, math.rad(15))),
+        self:addStatic(physics3d.newBox({5.9, 1, 10}), {7.85, 0.5, -6}, 'wood'),
+    }
+    for _, x in ipairs({-6, -4}) do
+        statics[#statics + 1] = self:addStatic(physics3d.newCylinder(14, 0.25), {x, 0, -5}, 'stone', m.fromAxisAngle({1, 0, 0}, math.pi / 2))
     end
+    return statics
 end
 
--- The tires grip as the friction of the ground lets them, from ice to rubber.
+-- Adds a static body of the course in a color of the palette.
+function Vehicles:addStatic(shape, position, color, rotation)
+    local body = self.world:addBody({type = 'static', shape = shape, position = position, rotation = rotation})
+    self:show(body, {color = color})
+    return body
+end
+
+-- Adds a vehicle of nodes: a node for the chassis with the `vehicle` component, a node at each wheel with the `vehicleWheel` component and a node under each wheel for its model, which the component turns as the wheel spins and steers. The models draw where their nodes are.
+function Vehicles:addRide(name)
+    local kind = Vehicles.kinds[name]
+    local root = self.tree:add({name = name, position = m.vec3(kind.start[1], kind.start[2], kind.start[3]), rotation = Vehicles.facing})
+    local chassis = root:addComponent('vehicle', kind.vehicle)
+    local looks = self:looks()
+    self:showNode(root, kind.model, looks[kind.model])
+    for index, place in ipairs(kind.wheels) do
+        local wheel = root:add({name = 'wheel' .. index, position = m.vec3(place.x, kind.wheel.height, place.z)})
+        wheel:addComponent('vehicleWheel', {
+            radius = kind.wheel.radius, width = kind.wheel.width,
+            suspensionMinLength = kind.wheel.suspensionMinLength, suspensionMaxLength = kind.wheel.suspensionMaxLength,
+            maxSteerAngle = place.steer or 0, driven = place.driven or false, track = place.track or 'none',
+        })
+        self:showNode(wheel:add({name = 'model'}), kind.wheelModel, looks.Wheel)
+    end
+    return {node = root, drive = physics3d.vehicle(chassis)}
+end
+
+-- The motorboat, a hull that floats on the water of the pond, which a `Boat3D` drives.
+function Vehicles:addBoat()
+    local spec = Vehicles.boat
+    local size = spec.size
+    local volume = size[1] * size[2] * size[3]
+    local hull = physics3d.newCompound({{shape = physics3d.newBox(size, {density = spec.mass / volume}), position = spec.center}})
+    self.pond = self.world:addForceField({kind = 'buoyancy', position = {0, -0.95, 7}, size = {Vehicles.half * 2, 1.3, 10}, linearDrag = 0.5, angularDrag = 0.05, waves = {{direction = {1, 0.2}, wavelength = 6, amplitude = 0.04, steepness = 0.2}}})
+    local body = self.world:addBody({shape = hull, position = spec.start, rotation = Vehicles.facing})
+    self.boat = self.world:addBoat({body = body, water = self.pond, thrustPoint = spec.thrustPoint, maxThrust = spec.maxThrust})
+    local model = Models.get('physics-3d/vehicles', 'Motorboat')
+    self:show(body, {shape = hull, mesh = model.mesh, materials = Models.materials(model, self:looks().Motorboat)})
+    self:showWater(self.pond, {x = -Vehicles.half, z = -5, width = Vehicles.half * 2, depth = 10, columns = 96, rows = 40})
+end
+
+-- The materials of the parts of each model of `content/physics-3d/vehicles.glb` in the palette of the stage, by the name of the model, made once. The wheels of every vehicle share theirs.
+function Vehicles:looks()
+    if self.partMaterials then
+        return self.partMaterials
+    end
+    local glow = self:material('accent', {emissive = 2})
+    local rubber, metal, glass = self:material('rubber'), self:material('metal'), self:material('glass')
+    self.partMaterials = {
+        Car = {paint = self:material('bad'), glass = glass, light = glow, tail = self:material('bad', {emissive = 2}), trim = rubber},
+        Motorcycle = {engine = self:material('scenery'), paint = self:material('good'), seat = rubber, metal = metal, light = glow, rider = self:material('body'), helmet = self:material('stone'), glass = glass, boot = rubber},
+        Tank = {paint = self:material('scenery'), track = rubber, metal = metal},
+        Motorboat = {hull = self:material('stone'), deck = self:material('wood'), glass = glass, seat = self:material('body'), motor = rubber},
+        Wheel = {tire = rubber, rim = metal, hub = self:material('scenery')},
+    }
+    return self.partMaterials
+end
+
+-- Draws the model named `model` where the node is, with the materials of its parts.
+function Vehicles:showNode(node, model, parts)
+    local found = Models.get('physics-3d/vehicles', model)
+    local entry = self:showPart(function()
+        return node.worldPosition, node.worldRotation
+    end, {mesh = found.mesh, materials = Models.materials(found, parts)})
+    self.nodeParts[#self.nodeParts + 1] = entry
+end
+
+-- Picks the vehicle that the person drives, and the others put their brakes on.
+function Vehicles:pick(name)
+    self.picked = name
+    self.heading = 1
+    self:setCode(self:codeText())
+end
+
+-- The tires and the tracks grip as the friction of the ground lets them, from ice to rubber.
 function Vehicles:setGrip(value)
     self.grip = value
-    for _, half in ipairs(self.halves) do
-        half.floor.friction = value
-        for _, body in ipairs(half.statics) do
-            body.friction = value
-        end
+    for _, body in ipairs(self.statics) do
+        body.friction = value
     end
+    self:setCode(self:codeText())
+end
+
+-- The chassis of the vehicle of a name, or nil before its component built it.
+function Vehicles:chassis(name)
+    if name == 'boat' then
+        return self.boat.body
+    end
+    return self.rides[name].drive.body
 end
 
 function Vehicles:update(dt)
     Vehicles.super.update(self, dt)
     if input.pressed('reset') then
-        self:restart()
+        self:build()
     end
-    self:setCode(self:codeText())
-    local car, tank = self.halves[1].vehicle, self.halves[2].vehicle
-    self:status(string.format('Car %.0f RPM, gear %d, %.0f km/h. Tank %.0f RPM, gear %d, %.0f km/h.', car.rpm, car.gear, car.body.linearVelocity:length() * 3.6, tank.rpm, tank.gear, tank.body.linearVelocity:length() * 3.6))
-    if self.clock >= Vehicles.checkTime and not self.checked then
+    self:status(self:describeRide())
+    if self.clock >= Vehicles.checkTime and not self.checked and not self.touched then
         self.checked = true
-        for index, name in ipairs({'car', 'tank'}) do
-            local body = self.halves[index].vehicle.body
-            local up = body.rotation:rotate(m.vec3(0, 1, 0)).y
-            local onField = math.abs(body.x) < Vehicles.field and math.abs(body.z) < Vehicles.field and body.y > 0 and body.y < 4 and up > 0.7
-            self:check(name, onField, string.format('The %s stays on its field', name), string.format('It stands at %.1f m along and %.1f m up, and its up points %.2f up.', body.x, body.y, up))
+        for _, choice in ipairs(Vehicles.choices) do
+            local body = self:chassis(choice.id)
+            local up = body and body.rotation:rotate(m.vec3(0, 1, 0)).y or 0
+            local inside = body and math.abs(body.x) < Vehicles.half and math.abs(body.z) < 12 and body.y > -1.6 and body.y < 4
+            local name = choice.text:lower()
+            local detail = body and string.format('It stands at %.1f m along, %.1f m up and %.1f m across, and its up points %.2f up.', body.x, body.y, body.z, up) or 'It did not build.'
+            self:check(choice.id, inside and up > 0.7, string.format('The %s stands upright on its course', name), detail)
         end
     end
 end
 
--- The throttle, the steering and the brake: the input, or without input a drive toward the deck that turns back once it passes the place where it turns, and the same toward the near wall.
-function Vehicles:driving(half)
+-- The line of the status: the speed of the vehicle that the person drives, with the revolutions and the gear of its engine.
+function Vehicles:describeRide()
+    local body = self:chassis(self.picked)
+    if not body then
+        return 'The vehicle builds from its nodes.'
+    end
+    local speed = body.linearVelocity:length() * 3.6
+    if self.picked == 'boat' then
+        return string.format('Boat %.0f km/h.', speed)
+    end
+    local drive = self.rides[self.picked].drive
+    return string.format('%s %.0f RPM, gear %d, %.0f km/h.', self.picked:sub(1, 1):upper() .. self.picked:sub(2), drive.rpm, drive.gear, speed)
+end
+
+-- The throttle, the steering and the brake: the input, or without input a drive toward the far end that turns back once it passes the place where it turns, and the same toward the near end.
+function Vehicles:driving()
     local x, y = input.vector('drive')
     if x ~= 0 or y ~= 0 or not self.autopilot then
         return -y, x, input.down('brake') and 1 or 0
     end
-    local along = half.vehicle.body.x
-    if (half.heading > 0 and along > Vehicles.turn) or (half.heading < 0 and along < -Vehicles.turn) then
-        half.heading = -half.heading
+    local body = self:chassis(self.picked)
+    local along = body and body.x or 0
+    if (self.heading > 0 and along > Vehicles.turn) or (self.heading < 0 and along < -Vehicles.turn) then
+        self.heading = -self.heading
     end
-    return half.heading, 0, 0
+    return self.heading, 0, 0
 end
 
--- The car steers its front wheels, and the tank runs its tracks against each other to turn, spinning on the spot without throttle.
+-- The car and the motorcycle steer their front wheels, the tank runs its tracks against each other to turn, spinning on the spot without throttle, and the boat turns its rudder. The vehicles that the person does not drive keep their brakes on.
 function Vehicles:fixedUpdate(step)
     self.clock = self.clock + step
-    for _, half in ipairs(self.halves) do
-        local throttle, steer, brake = self:driving(half)
-        local vehicle = half.vehicle
-        vehicle.brake = brake
-        if half.pane == 1 then
-            vehicle.forward = throttle
-            vehicle.right = steer
+    local throttle, steer, brake = self:driving()
+    for name, ride in pairs(self.rides) do
+        local drive = ride.drive
+        local picked = name == self.picked
+        drive.brake = picked and brake or 1
+        if name == 'tank' then
+            drive.forward = picked and (math.abs(throttle) >= math.abs(steer) and throttle or math.abs(steer)) or 0
+            drive.leftRatio = picked and steer < 0 and -1 or 1
+            drive.rightRatio = picked and steer > 0 and -1 or 1
         else
-            vehicle.forward = math.abs(throttle) >= math.abs(steer) and throttle or math.abs(steer)
-            vehicle.leftRatio = steer < 0 and -1 or 1
-            vehicle.rightRatio = steer > 0 and -1 or 1
+            drive.forward = picked and throttle or 0
+            drive.right = picked and steer or 0
         end
-        half.world:step(step)
     end
+    local sailing = self.picked == 'boat'
+    self.boat.forward = sailing and throttle or 0
+    self.boat.right = sailing and steer or 0
+    self.world:step(step)
 end
 
--- The card shows the car with the torque on screen, how the input drives both vehicles and the grip of the ground.
+-- The component moves the nodes of the vehicles after every update, so their models follow the nodes again just before the views draw.
+function Vehicles:drawViews()
+    for _, entry in ipairs(self.nodeParts) do
+        self:syncShown(entry)
+    end
+    Vehicles.super.drawViews(self)
+end
+
+-- The card shows how the vehicle that the person drives is made and driven, with the grip of the ground.
 function Vehicles:codeText()
+    local steering, grip = "local x, y = input.vector('drive')", string.format('ground.friction = %.2f', self.grip)
+    if self.picked == 'boat' then
+        return table.concat({
+            "local pond = world:addForceField({kind = 'buoyancy', position = {0, -0.95, 7}, size = {28, 1.3, 10}})",
+            'local boat = world:addBoat({body = hull, water = pond, thrustPoint = {0, -0.3, 1.9}, maxThrust = 3000})',
+            steering,
+            'boat.forward, boat.right = -y, x',
+        }, '\n')
+    end
+    local kind = Vehicles.kinds[self.picked]
+    local spec = kind.vehicle
+    local first = kind.wheels[1]
     return table.concat({
-        'local car = world:addWheeledVehicle({shape = physics3d.newBox({1.8, 0.6, 4}), wheels = wheels,',
-        string.format('    engine = {maxTorque = %d}, differentials = {{leftWheel = 3, rightWheel = 4}}})', self.torque),
-        "local x, y = input.vector('drive')",
-        "car.forward, car.right, car.brake = -y, x, input.down('brake') and 1 or 0",
-        'tank.leftRatio, tank.rightRatio = x < 0 and -1 or 1, x > 0 and -1 or 1',
-        string.format('ground.friction = %.2f', self.grip),
+        'physics3d.attachTree(tree, world)',
+        string.format("local chassis = %s:addComponent('vehicle', {size = m.vec3(%g, %g, %g), mass = %d, maxTorque = %d%s})", self.picked, spec.size.x, spec.size.y, spec.size.z, spec.mass, spec.maxTorque, spec.lean and ', lean = true' or spec.drive and ", drive = 'tracks'" or ''),
+        string.format("wheel:addComponent('vehicleWheel', {radius = %g, %s})", kind.wheel.radius, first.track and "track = 'left', driven = true" or 'maxSteerAngle = ' .. first.steer),
+        'local drive = physics3d.vehicle(chassis)',
+        steering,
+        self.picked == 'tank' and 'drive.forward, drive.leftRatio = -y, x < 0 and -1 or 1' or 'drive.forward, drive.right = -y, x',
+        grip,
     }, '\n')
-end
-
-function Vehicles:draw()
-    self:compare('WheeledVehicle3D', 'TrackedVehicle3D')
 end
 
 return Vehicles
