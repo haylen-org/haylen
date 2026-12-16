@@ -82,7 +82,8 @@ class AndroidTestDevice:
         AndroidTestDevice.LOG.parent.mkdir(parents=True, exist_ok=True)
         Folders.remove(AndroidTestDevice.CRASHES)
         self.output = AndroidTestDevice.LOG.open("wb")
-        self.started = time.time()
+        # The file system stamps the crash dumps with a clock of its own, which can trail the clock of Python by a tick, so the start is the stamp of the log it just created.
+        self.started = AndroidTestDevice.LOG.stat().st_mtime
         self.emulator = subprocess.Popen([str(part) for part in command], stdout=self.output, stderr=subprocess.STDOUT)
         try:
             self.wait_for_boot()

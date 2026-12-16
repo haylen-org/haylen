@@ -2,6 +2,7 @@ import functools
 import shlex
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 from typing import BinaryIO
 
@@ -120,7 +121,9 @@ class AndroidGpuTestsTest:
             return "List of devices attached\nemulator-5554\tdevice\n" if listed else "List of devices attached\n"
         return "1" if command[-1] == "sys.boot_completed" else ""
 
-    def test_an_emulator_that_ends_during_the_run_names_its_log_and_keeps_its_crash_dumps(self, tmp_path, monkeypatch):
+    @staticmethod
+    def dying_device(tmp_path: Path, monkeypatch) -> tuple[AndroidTestDevice, Path, RecordedCommands]:
+        """Makes the test device of an emulator that ends when the test says so, with its logs and crash dumps under the folder of the test."""
         crashes = tmp_path / "emu-crash.db"
         (crashes / "completed").mkdir(parents=True)
         monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "crashes", crashes)
@@ -132,6 +135,10 @@ class AndroidGpuTestsTest:
         monkeypatch.setattr(subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 0))
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, AndroidGpuTestsTest.booted_emulator)
         device = AndroidTestDevice(recorded.context, AndroidSdk(recorded.context.environment), None)
+        return device, crashes, recorded
+
+    def test_an_emulator_that_ends_during_the_run_names_its_log_and_keeps_its_crash_dumps(self, tmp_path, monkeypatch):
+        device, crashes, recorded = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
 
         with device as serial:
             assert serial == "emulator-5554"
@@ -143,6 +150,19 @@ class AndroidGpuTestsTest:
         assert "android-emulator-crashes" in output
         assert (tmp_path / "logs" / "android-emulator-crashes" / "hang.dmp").read_bytes() == b"dump"
         assert "Storing crashdata in:" in (tmp_path / "logs" / "android-emulator.log").read_text(encoding="utf-8")
+
+    def test_a_crash_dump_counts_by_the_clock_of_the_file_system_that_stamps_it(self, tmp_path, monkeypatch):
+        """The file system of Linux stamps files with a clock that trails the clock of Python by up to a tick, so a dump that the emulator wrote right after it started must still count."""
+        device, crashes, recorded = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
+        ahead = time.time() + 60
+        monkeypatch.setattr(time, "time", lambda: ahead)
+
+        with device:
+            (crashes / "completed" / "hang.dmp").write_bytes(b"dump")
+            device.emulator.ended = 1
+
+        assert "the crash dumps it wrote are in" in recorded.output.getvalue()
+        assert (tmp_path / "logs" / "android-emulator-crashes" / "hang.dmp").read_bytes() == b"dump"
 
     def test_an_emulator_that_stops_answering_during_the_run_names_its_log(self, tmp_path, monkeypatch):
         monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "crashes", tmp_path / "emu-crash.db")
