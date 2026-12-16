@@ -185,26 +185,46 @@ void DrawListPlayer::playImage(graphics2d::Renderer2D& renderer, const DrawList:
     renderer.draw(graphics2d::Sprite{.texture = image.texture, .source = image.source, .position = image.area.getMin(), .size = image.area.getSize(), .pivot = {}, .color = image.tint});
 }
 
+void DrawListPlayer::take(std::size_t index) {
+    takenOrder.push_back(index);
+}
+
 DrawListPlayer::Drawn DrawListPlayer::inspect() const {
     Drawn drawn;
-    for (const Segment& segment : segments) {
-        drawn.clips.push_back(mapClip(segment, segment.placeClip));
-        if (drawsLayersBefore(segment) && !segment.list->hasLayer(PaintLayer::Highlight)) {
-            collect(segment, segment.layers[static_cast<std::size_t>(PaintLayer::Highlight)], drawn);
+    std::vector<bool> inspected(segments.size(), false);
+    for (const std::size_t index : takenOrder) {
+        if (!inspected.at(index)) {
+            inspected[index] = true;
+            collectSegment(segments[index], drawn);
         }
+    }
 
-        collect(segment, *segment.list, getRange(segment), drawn);
-
-        if (drawsLayersBefore(segment)) {
-            for (const PaintLayer layer : {PaintLayer::Selection, PaintLayer::Caret, PaintLayer::Focus}) {
-                if (!segment.list->hasLayer(layer)) {
-                    collect(segment, segment.layers[static_cast<std::size_t>(layer)], drawn);
-                }
-            }
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        if (!inspected[index]) {
+            collectSegment(segments[index], drawn);
         }
     }
 
     return drawn;
+}
+
+void DrawListPlayer::collectSegment(const Segment& segment, Drawn& drawn) {
+    drawn.clips.push_back(mapClip(segment, segment.placeClip));
+    if (drawsLayersBefore(segment) && !segment.list->hasLayer(PaintLayer::Highlight)) {
+        collect(segment, segment.layers[static_cast<std::size_t>(PaintLayer::Highlight)], drawn);
+    }
+
+    collect(segment, *segment.list, getRange(segment), drawn);
+
+    if (!drawsLayersBefore(segment)) {
+        return;
+    }
+
+    for (const PaintLayer layer : {PaintLayer::Selection, PaintLayer::Caret, PaintLayer::Focus}) {
+        if (!segment.list->hasLayer(layer)) {
+            collect(segment, segment.layers[static_cast<std::size_t>(layer)], drawn);
+        }
+    }
 }
 
 void DrawListPlayer::collect(const Segment& segment, const DrawList& list, Drawn& drawn) {

@@ -249,7 +249,8 @@ void Backend::resetRenderState(const ImDrawList*, const ImDrawCmd*) {}
 // Replays a segment of a draw list at its place among the meshes, inside the clip of its command mapped where the transforms of the nodes around its window put it. Its data lives in the draw list, where ImGui points the command only once the frame ends, so a window drawn before that finds it by its offset.
 void Backend::runSegment(const ImDrawList* list, const ImDrawCmd* command) {
     const auto call = readCall<SegmentCall>(list, command);
-    const Backend& owner = *call.owner;
+    Backend& owner = *call.owner;
+    owner.player.take(call.index);
     const DrawListPlayer::Segment& segment = owner.player.getSegment(call.index);
     const math::Rect clip = DrawListPlayer::mapClip(segment, getClip(*command));
     if (clip.isEmpty()) {
@@ -1368,18 +1369,29 @@ void Backend::render(graphics2d::Renderer2D& renderer) {
     drawLists(renderer, std::span<const ImDrawList* const>(data.CmdLists.Data, static_cast<std::size_t>(data.CmdLists.Size)));
 }
 
+// The windows that began inside the root, such as its popups and the flights of its shared elements, draw over it in the order of the windows.
 void Backend::renderWindow(graphics2d::Renderer2D& renderer, const ImGuiWindow& root) {
     makeCurrent();
     drawnLists.clear();
     collectLists(root, drawnLists);
 
-    for (const ImGuiPopupData& popup : GImGui->OpenPopupStack) {
-        if (popup.Window != nullptr && popup.Window->RootWindowPopupTree == &root && popup.Window != &root) {
-            collectLists(*popup.Window, drawnLists);
+    for (const ImGuiWindow* begun : GImGui->Windows) {
+        if (begun != &root && (begun->Flags & ImGuiWindowFlags_ChildWindow) == 0 && beganInside(*begun, root)) {
+            collectLists(*begun, drawnLists);
         }
     }
 
     drawLists(renderer, drawnLists);
+}
+
+bool Backend::beganInside(const ImGuiWindow& window, const ImGuiWindow& root) noexcept {
+    for (const ImGuiWindow* parent = window.ParentWindowInBeginStack; parent != nullptr; parent = parent->ParentWindowInBeginStack) {
+        if (parent == &root) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void Backend::beginDeferring(const void* group) {

@@ -1,7 +1,9 @@
 #include "haylen/ui/Context.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <iterator>
 #include <limits>
 #include <optional>
@@ -626,6 +628,33 @@ void Context::popReshape() {
 
 void Context::pushPlainReshape() {
     reshapes.push_back({.window = getCurrentWindowId()});
+}
+
+// Each root window has its flight window, which every flight of the frame drawn in it appends to, so its draws stay with the draws of its root, such as the GUIs under a modal presentation.
+void Context::beginFlight(const math::Rect& area) {
+    const ImGuiWindow& outer = *ImGui::GetCurrentWindow();
+    const ImGuiID seed = outer.IDStack.back();
+    std::array<char, 32> name{};
+    std::snprintf(name.data(), name.size(), "##haylen-flight%08X", outer.RootWindow->ID);
+    const math::Rect display = backend.getDisplayRect();
+    ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(display.getMin()));
+    ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(display.getSize()));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0F);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+    ImGui::Begin(name.data(), nullptr, flags);
+    ImGui::PopStyleVar(2);
+    ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+    ImGui::PushOverrideID(seed);
+    ImGui::PushClipRect(ImGuiConverter::toImVec2(area.getMin()), ImGuiConverter::toImVec2(area.getMax()), false);
+    pushPlainReshape();
+}
+
+void Context::endFlight() {
+    popReshape();
+    ImGui::PopClipRect();
+    ImGui::PopID();
+    ImGui::End();
 }
 
 Context::Reshape Context::getReshape() const noexcept {

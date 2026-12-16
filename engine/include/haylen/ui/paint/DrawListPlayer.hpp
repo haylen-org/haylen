@@ -64,7 +64,7 @@ class DrawListPlayer final {
         graphics2d::Renderer2D::Fade edges;
     };
 
-    // What the segments of the frame draw, in UI coordinates and in the order the windows took them, for tools and tests that read where the UI draws.
+    // What the segments of the frame draw, in UI coordinates, in the order the renderer took them and then the segments that no window took, for tools and tests that read where the UI draws.
     struct Drawn {
         std::vector<graphics2d::Shape> shapes;
         std::vector<DrawnText> texts;
@@ -79,6 +79,7 @@ class DrawListPlayer final {
     // Forgets the segments of the last frame, letting go of the lists they kept alive, and keeps their storage.
     void beginFrame() noexcept {
         segments.clear();
+        takenOrder.clear();
     }
 
     // Keeps a segment for the frame and returns its index, which the draw command of its place in a window carries.
@@ -93,6 +94,9 @@ class DrawListPlayer final {
 
     // Returns where a clip of the place of a segment lies in UI coordinates.
     [[nodiscard]] static math::Rect mapClip(const Segment& segment, const math::Rect& clip) noexcept;
+
+    // Notes that the renderer reached a segment at its place among the meshes, whether or not its clip shows any of it.
+    void take(std::size_t index);
 
     // Replays a segment inside the clip of its place, in UI coordinates.
     void play(graphics2d::Renderer2D& renderer, const Segment& segment, const math::Rect& clip) const;
@@ -135,7 +139,10 @@ class DrawListPlayer final {
     [[nodiscard]] static graphics2d::Renderer2D::Fade transformFade(const math::Transform2D& transform, const graphics2d::Renderer2D::Fade& fade) noexcept;
     [[nodiscard]] static float getMagnitude(const math::Transform2D& transform) noexcept;
 
+    static void collectSegment(const Segment& segment, Drawn& drawn);
+
     std::vector<Segment> segments;
+    std::vector<std::size_t> takenOrder;
 };
 
 } // namespace haylen::ui

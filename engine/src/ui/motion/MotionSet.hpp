@@ -60,9 +60,17 @@ class MotionSet final {
     // Slides a node from where it drew, an offset and a scale from its new place, to its new place.
     void moveLayout(Component& node, math::Vec2 offset, math::Vec2 scale, const Transition& transition, bool reduced);
 
-    // Draws a node between the rectangle of its source and its own, at a share from 0 at the source to 1 at its own, as the shared element of a change of screens.
-    void shareFrom(Component& node, const math::Rect& source, float share);
+    // Draws a node between the rectangle of its source and the place it takes in the area of its stack at rest, at a share from 0 at the source to 1 at that place, as the shared element of a change of screens that flies above both screens.
+    void shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share);
     void setHidden(Component& node, bool hidden);
+
+    // The area of the stack at rest of a node that flies, which its flight cuts to, or nothing.
+    [[nodiscard]] std::optional<math::Rect> findFlightArea(const Component& node) const noexcept;
+
+    // The area that the GUI draws in this frame, which a slide or a rise of its screen moves away from the area of its stack at rest.
+    void setDrawnArea(const math::Rect& value) noexcept {
+        drawnArea = value;
+    }
 
     // Lets the node leave the GUI once its motion ends.
     void markDeparting(Component& node);
@@ -110,6 +118,13 @@ class MotionSet final {
         Progress progress;
     };
 
+    // The flight of a shared element: the rectangle of its source as the change started, the area of its stack at rest and the share of the way it flew.
+    struct Flight {
+        math::Rect source;
+        math::Rect area;
+        float share = 0.0F;
+    };
+
     struct Slot {
         Component* node = nullptr;
         ResolvedStyle from;
@@ -124,8 +139,7 @@ class MotionSet final {
         std::vector<float> velocity;
         std::vector<float> previousVelocity;
         LayoutMotion layout;
-        std::optional<math::Rect> shareSource;
-        float share = 1.0F;
+        std::optional<Flight> flight;
         bool styleMoving = false;
         bool held = false;
         bool heldMoving = false;
@@ -152,6 +166,7 @@ class MotionSet final {
     std::vector<std::uint32_t> freeSlots;
     std::vector<float> fromNumbers;
     std::vector<float> toNumbers;
+    math::Rect drawnArea;
 };
 
 } // namespace haylen::ui

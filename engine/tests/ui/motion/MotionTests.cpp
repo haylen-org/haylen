@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -8,6 +9,8 @@
 #include <vector>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/math/Easing.hpp"
+#include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
@@ -246,7 +249,7 @@ TEST_F(MotionTest, KeepsANodeThatLeavesInertAndWithoutFocus) {
     EXPECT_FALSE(hasText("Leave"));
 }
 
-// A push between two screens whose nodes share a transition id flies the node of the screen that comes from the place of the node of the screen that leaves, which turns transparent for the flight. The screens cross fade in place, so the flight alone moves the node.
+// A push between two screens whose nodes share a transition id flies the node of the screen that comes from the place of the node of the screen that leaves, which turns transparent for the flight. The flight draws above the screens, so it shows whole from the start of a cross fade that fades its screen in.
 TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     auto window = mount(R"({"kind": "column", "id": "area", "width": 800, "height": 600, "align": "stretch"})");
     std::vector<std::string> log;
@@ -255,6 +258,7 @@ TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = window, .node = "area"}, grid);
     frames(3);
     const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
+    const float opaque = findDrawnText(getUi(), "Thumb").style.color.a;
 
     stack->push(detail, {.effect = NavigationTransition::Effect::Fade, .duration = 1.0F});
     bool flying = false;
@@ -265,13 +269,49 @@ TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     }
 
     ASSERT_TRUE(flying);
-    const math::Vec2 early = findDrawnText(getUi(), "Photo").origin;
+    const DrawListPlayer::DrawnText early = findDrawnText(getUi(), "Photo");
+    EXPECT_FLOAT_EQ(early.style.color.a, opaque);
     frames(kSettleFrames);
     ASSERT_FALSE(stack->isTransitioning());
     const math::Vec2 own = findDrawnText(getUi(), "Photo").origin;
-    EXPECT_LT(math::Vec2::distance(early, thumb), math::Vec2::distance(own, thumb) * 0.4F);
+    EXPECT_LT(math::Vec2::distance(early.origin, thumb), math::Vec2::distance(own, thumb) * 0.4F);
     EXPECT_GT(math::Vec2::distance(own, thumb), 200.0F);
     EXPECT_EQ(detail->getGui()->getMotionCount(), 0U);
+}
+
+// The shared element of a push with a slide flies in a straight line from where its source drew as the push started to the place it takes once its screen rests, while both screens slide beneath it, and it draws above every node of both screens.
+TEST_F(MotionTest, FliesASharedElementInAnOverlayAboveBothScreens) {
+    auto window = mount(R"({"kind": "column", "id": "area", "width": 800, "height": 600, "align": "stretch"})");
+    std::vector<std::string> log;
+    const auto grid = std::make_shared<test::RecordingScreen>(getUi(), "grid", log, R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "id": "thumb", "text": "Thumb", "width": 120, "height": 40, "transitionId": "hero"}, {"kind": "label", "text": "Grid"}]})");
+    const auto detail = std::make_shared<test::RecordingScreen>(getUi(), "detail", log, R"({"kind": "column", "padding": 300, "children": [{"kind": "label", "id": "photo", "text": "Photo", "width": 120, "height": 40, "transitionId": "hero"}, {"kind": "label", "text": "Caption"}]})");
+    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = window, .node = "area"}, grid);
+    frames(3);
+    const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
+
+    stack->push(detail, {.effect = NavigationTransition::Effect::Slide, .duration = 0.5F, .ease = math::EasingCurve(math::Easing::Type::Linear)});
+    std::vector<math::Vec2> path;
+    for (int step = 0; step < kSettleFrames && stack->isTransitioning(); ++step) {
+        frames(1);
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        const bool thumbHidden = !hasText("Thumb") || findDrawnText(getUi(), "Thumb").style.color.a == 0.0F;
+        if (!stack->isTransitioning() || !thumbHidden) {
+            continue;
+        }
+
+        ASSERT_EQ(drawn.texts.back().content, "Photo");
+        path.push_back(drawn.texts.back().origin);
+    }
+
+    ASSERT_FALSE(stack->isTransitioning());
+    ASSERT_GE(path.size(), 10U);
+    const math::Vec2 own = findDrawnText(getUi(), "Photo").origin;
+    const math::Vec2 way = own - thumb;
+    for (const math::Vec2 point : path) {
+        const math::Vec2 along = point - thumb;
+        const float off = std::fabs(along.x * way.y - along.y * way.x) / way.getLength();
+        EXPECT_LT(off, 1.0F);
+    }
 }
 
 // Reduced motion ends a decorative transition at once, and blends an essential one briefly while its geometry changes at once.
@@ -304,11 +344,12 @@ TEST_F(MotionTest, FliesASharedElementFromItsSource) {
     const math::Vec2 own = findDrawnText(getUi(), "Photo").origin;
     Component& photo = getComponent(*gui, "photo");
     const math::Rect source = photo.getBounds().translated({0.0F, 100.0F});
-    gui->shareFrom(photo, source, 0.0F);
+    const math::Rect area = gui->getRoot().getBounds();
+    gui->shareFrom(photo, source, area, 0.0F);
     frames(1);
     EXPECT_NEAR(findDrawnText(getUi(), "Photo").origin.y, own.y + 100.0F, 1.0F);
 
-    gui->shareFrom(photo, source, 1.0F);
+    gui->shareFrom(photo, source, area, 1.0F);
     frames(1);
     EXPECT_NEAR(findDrawnText(getUi(), "Photo").origin.y, own.y, 1.0F);
 

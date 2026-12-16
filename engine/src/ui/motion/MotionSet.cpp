@@ -173,10 +173,17 @@ void MotionSet::moveLayout(Component& node, math::Vec2 offset, math::Vec2 scale,
     layout.progress = {.running = true};
 }
 
-void MotionSet::shareFrom(Component& node, const math::Rect& source, float share) {
-    Slot& slot = acquire(node);
-    slot.shareSource = source;
-    slot.share = share;
+void MotionSet::shareFrom(Component& node, const math::Rect& source, const math::Rect& area, float share) {
+    acquire(node).flight = Flight{.source = source, .area = area, .share = share};
+}
+
+std::optional<math::Rect> MotionSet::findFlightArea(const Component& node) const noexcept {
+    const Slot* slot = findSlot(node);
+    if (slot == nullptr || !slot->flight) {
+        return std::nullopt;
+    }
+
+    return slot->flight->area;
 }
 
 // Showing a node again and ending its flight gives back its slot once nothing else of it moves.
@@ -188,8 +195,7 @@ void MotionSet::setHidden(Component& node, bool hidden) {
         }
 
         slot->hidden = false;
-        slot->shareSource.reset();
-        slot->share = 1.0F;
+        slot->flight.reset();
         if (isResting(*slot)) {
             releaseSlot(*slot);
         }
@@ -373,15 +379,17 @@ MotionSet::Visual MotionSet::getVisual(const Component& node) const noexcept {
 
     const LayoutMotion& layout = slot->layout;
     Visual visual{.shift = {layout.value[0], layout.value[1]}, .scale = {layout.value[2], layout.value[3]}, .opacity = slot->hidden ? 0.0F : layout.value[4]};
-    if (!slot->shareSource) {
+    if (!slot->flight) {
         return visual;
     }
 
-    // A shared element flies from the rectangle of its source to its own, which it reaches at a share of 1.
+    // A shared element flies from the rectangle of its source to the place it takes once its screen rests in the area of its stack, which it reaches at a share of 1, whatever moves its screen meanwhile.
+    const Flight& flight = *slot->flight;
     const math::Rect& own = node.drawnBounds;
-    const math::Rect& source = *slot->shareSource;
-    const math::Vec2 size = source.getSize() + (own.getSize() - source.getSize()) * slot->share;
-    const math::Vec2 center = source.getCenter() + (own.getCenter() - source.getCenter()) * slot->share;
+    const math::Rect destination = own.translated(flight.area.getMin() - drawnArea.getMin());
+    const math::Rect& source = flight.source;
+    const math::Vec2 size = source.getSize() + (destination.getSize() - source.getSize()) * flight.share;
+    const math::Vec2 center = source.getCenter() + (destination.getCenter() - source.getCenter()) * flight.share;
     visual.shift = visual.shift + (center - own.getCenter());
     if (own.width > 0.0F && own.height > 0.0F) {
         visual.scale = visual.scale * math::Vec2{size.x / own.width, size.y / own.height};
@@ -419,7 +427,7 @@ MotionSet::Slot* MotionSet::findSlot(const Component& node) const noexcept {
 }
 
 bool MotionSet::isResting(const Slot& slot) noexcept {
-    return !slot.styleMoving && !slot.layout.progress.running && !slot.held && !slot.hidden && !slot.shareSource && !slot.departing;
+    return !slot.styleMoving && !slot.layout.progress.running && !slot.held && !slot.hidden && !slot.flight && !slot.departing;
 }
 
 // A slot keeps the storage of its lists and styles for the next node that moves.
@@ -434,8 +442,7 @@ void MotionSet::releaseSlot(Slot& slot) noexcept {
     slot.node = nullptr;
     slot.channels.clear();
     slot.layout = {};
-    slot.shareSource.reset();
-    slot.share = 1.0F;
+    slot.flight.reset();
     slot.styleMoving = false;
     slot.held = false;
     slot.hidden = false;

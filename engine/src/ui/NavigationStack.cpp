@@ -241,14 +241,16 @@ void NavigationStack::advance(float deltaSeconds) {
     flyShared();
 }
 
-// Reduced motion keeps every node in its screen, and a name that the screen that leaves holds more than once pairs its first node.
+// Reduced motion keeps every node in its screen, and a name that the screen that leaves holds more than once pairs its first node. Each flight keeps the place of its source as the change starts and the area of the stack at rest, so the screens move beneath it.
 void NavigationStack::pairShared() {
     const std::shared_ptr<Gui>& from = change->outgoing->getGui();
     const std::shared_ptr<Gui>& to = change->incoming->getGui();
-    if (from == nullptr || to == nullptr || navigation.isMotionReduced()) {
+    const Component* host = region.gui != nullptr ? region.gui->find(region.node) : nullptr;
+    if (from == nullptr || to == nullptr || host == nullptr || navigation.isMotionReduced()) {
         return;
     }
 
+    const math::Rect area = host->getBounds();
     std::vector<Component*> leaving;
     std::vector<Component*> coming;
     from->collectShared(leaving);
@@ -259,22 +261,18 @@ void NavigationStack::pairShared() {
             continue;
         }
 
-        change->shared.push_back({.outgoing = (*source)->getHandle(), .incoming = node->getHandle()});
+        const SharedElement& element = change->shared.emplace_back(SharedElement{.outgoing = (*source)->getHandle(), .incoming = node->getHandle(), .source = (*source)->getBounds(), .area = area});
         from->setSharedHidden(**source, true);
-        to->shareFrom(*node, (*source)->getBounds(), 0.0F);
+        to->shareFrom(*node, element.source, element.area, 0.0F);
     }
 }
 
-// Each element flies from where its hidden pair draws to where it draws itself, so both screens may move meanwhile.
 void NavigationStack::flyShared() {
     const float progress = getProgress();
-    const std::shared_ptr<Gui>& from = change->outgoing->getGui();
     const std::shared_ptr<Gui>& to = change->incoming->getGui();
     for (const SharedElement& element : change->shared) {
-        Component* source = from != nullptr ? from->findNode(element.outgoing) : nullptr;
-        Component* node = to != nullptr ? to->findNode(element.incoming) : nullptr;
-        if (source != nullptr && node != nullptr) {
-            to->shareFrom(*node, source->getBounds(), progress);
+        if (Component* node = to != nullptr ? to->findNode(element.incoming) : nullptr) {
+            to->shareFrom(*node, element.source, element.area, progress);
         }
     }
 }
