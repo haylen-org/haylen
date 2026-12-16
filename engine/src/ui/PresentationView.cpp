@@ -25,8 +25,8 @@ PresentationView::PresentationView(Backend& drawing, Context& drawingContext) : 
 // The anchor of a popover counts only while its node drew in this frame or the last one, so a popover whose control went away floats in the middle.
 Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& gui) {
     Presentation::Frame frame{
-        .display = backend.getLiftedDisplayRect(),
-        .safe = backend.getLiftedSafeRect(),
+        .display = backend.getDisplayRect(),
+        .safe = backend.getSafeRect(),
         .pointsPerUnit = backend.getPointsPerUnit(),
         .radius = context.getMetric(Theme::Metric::PanelRadius),
         .rightToLeft = context.isRightToLeft(),
@@ -35,7 +35,7 @@ Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& g
     if (const std::optional<Region>& anchor = presentation.getOptions().anchor; anchor && anchor->gui) {
         const Component* node = anchor->gui->find(anchor->node);
         if (node != nullptr && node->getDrawnFrame() + 1 >= context.getFrame() && !node->getBounds().isEmpty()) {
-            frame.anchor = node->getBounds();
+            frame.anchor = node->getUnliftedBounds();
         }
     }
 
@@ -46,7 +46,7 @@ Presentation::Frame PresentationView::prepare(Presentation& presentation, Gui& g
 }
 
 math::Vec2 PresentationView::getOffset(const Presentation::Layout& layout, const Navigation::Look& look) const {
-    const math::Rect display = backend.getLiftedDisplayRect();
+    const math::Rect display = backend.getDisplayRect();
     switch (look.effect) {
     case NavigationTransition::Effect::Slide: {
         const float width = layout.surface.isEmpty() ? layout.area.width : layout.surface.width;

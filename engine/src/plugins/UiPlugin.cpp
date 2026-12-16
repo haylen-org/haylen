@@ -573,15 +573,15 @@ void UiPlugin::collectGuis(core::Engine& engine, const core::SceneView& view, bo
     // clang-format on
 }
 
-// The area of a GUI of a region is where the node of its region drew in this frame or the last one, so it follows the GUI of its region in the frame that GUI changes, and it has none while that GUI is gone, hidden or no longer draws the node.
+// The area of a GUI of a region is where the node of its region drew in this frame or the last one, so it follows the GUI of its region in the frame that GUI changes, and it has none while that GUI is gone, hidden or no longer draws the node. Areas leave out the keyboard lift, which moves what the GUIs draw and never where they lay out.
 std::optional<math::Rect> UiPlugin::findArea(const Mounted& entry) const {
     const ui::Backend& drawing = *backend;
     if (entry.gui->getPlacement() == ui::Placement::Safe) {
-        return drawing.getLiftedSafeRect();
+        return drawing.getSafeRect();
     }
 
     if (entry.gui->getPlacement() == ui::Placement::Screen) {
-        return drawing.getLiftedDisplayRect();
+        return drawing.getDisplayRect();
     }
 
     const std::shared_ptr<ui::Gui> host = entry.host.lock();
@@ -594,7 +594,7 @@ std::optional<math::Rect> UiPlugin::findArea(const Mounted& entry) const {
         return std::nullopt;
     }
 
-    return node->getBounds();
+    return node->getUnliftedBounds();
 }
 
 // Collections bind their cells and run their binders before anything draws, where Lua may run. A binder may unmount other GUIs, so the pass walks a copy and skips GUIs that are gone.
@@ -674,9 +674,9 @@ void UiPlugin::drawGui(const Mounted& entry, bool inert) {
         return;
     }
 
-    const math::Rect display = backend->getLiftedDisplayRect();
+    const math::Rect display = backend->getDisplayRect();
     const math::Vec2 offset = getLookOffset(look, *area, display.getBottom() - area->y);
-    drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, inert, getLookOpacity(look));
+    drawScreenGui(entry, look, *area, offset, offset != math::Vec2{} ? std::optional(*area) : std::nullopt, backend->getKeyboardOffset(), inert, getLookOpacity(look));
 }
 
 // An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing while its anchor hides it.
@@ -704,7 +704,7 @@ void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
         drawLeader(*spot.leader, placed.pivot, clip, spot.opacity);
     }
 
-    drawScreenGui(entry, ui::Navigation::Look{.shown = true}, area, {}, clip, inert, spot.opacity);
+    drawScreenGui(entry, ui::Navigation::Look{.shown = true}, area, {}, clip, 0.0F, inert, spot.opacity);
     if (reshaping) {
         context->popReshape();
     }
@@ -755,9 +755,11 @@ void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentatio
     const ui::Presentation::Frame frame = presentationView->prepare(presentation, *entry.gui);
     const ui::Presentation::Layout layout = presentation.getLayout(frame);
     const math::Vec2 offset = presentationView->getOffset(layout, look);
+    const float lift = backend->getKeyboardOffset();
+    const math::Vec2 lifted = offset - math::Vec2{0.0F, lift};
     const bool detached = !presentation.isModal() && !inert;
     if (detached) {
-        const math::Rect surface = layout.surface.translated(offset);
+        const math::Rect surface = layout.surface.translated(lifted);
         std::array<char, 40> name{};
         std::snprintf(name.data(), name.size(), "##haylen-sheet%p", static_cast<const void*>(&presentation));
         ImGui::SetNextWindowPos(ui::ImGuiConverter::toImVec2(surface.getMin()));
@@ -768,21 +770,22 @@ void UiPlugin::drawPresented(const Mounted& entry, ui::Presentation& presentatio
         ImGui::PopStyleVar(2);
     }
 
-    presentationView->drawChrome(presentation, layout, look, offset, !inert);
-    drawScreenGui(entry, look, layout.area, offset, frame.display, inert, getLookOpacity(look));
+    presentationView->drawChrome(presentation, layout, look, lifted, !inert);
+    drawScreenGui(entry, look, layout.area, offset, frame.display, lift, inert, getLookOpacity(look));
     if (detached) {
         ImGui::End();
     }
 }
 
-// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation.
-void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, bool inert, float opacity) {
+// A GUI that moves draws cut to its clip, its area for a screen of a stack and the display for a presentation, and the keyboard lift moves what it draws and its clip up by `lift`, while its layout stays where its area places it.
+void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& look, const math::Rect& area, math::Vec2 offset, const std::optional<math::Rect>& clip, float lift, bool inert, float opacity) {
     if (entry.gui->getRoot().getDrawnFrame() == 0) {
         guiAppeared = true;
     }
 
-    if (clip) {
-        ImGui::PushClipRect(ui::ImGuiConverter::toImVec2(clip->getMin()), ui::ImGuiConverter::toImVec2(clip->getMax()), true);
+    const std::optional<math::Rect> liftedClip = clip ? std::optional(clip->translated({0.0F, -lift})) : std::nullopt;
+    if (liftedClip) {
+        ImGui::PushClipRect(ui::ImGuiConverter::toImVec2(liftedClip->getMin()), ui::ImGuiConverter::toImVec2(liftedClip->getMax()), true);
     }
 
     const bool still = inert || look.inert;
@@ -794,7 +797,9 @@ void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& l
 
     const std::uint64_t waitsBefore = images->getWaits();
     ImGui::PushID(entry.gui.get());
+    context->setKeyboardLift(lift);
     entry.gui->draw(*context, area.translated(offset), opacity);
+    context->setKeyboardLift(0.0F);
     ImGui::PopID();
     if (images->getWaits() != waitsBefore) {
         waitingGuis.push_back(entry.gui.get());
@@ -804,12 +809,12 @@ void UiPlugin::drawScreenGui(const Mounted& entry, const ui::Navigation::Look& l
         focus.suspendTargets(suspended);
         backend->endInert();
     }
-    if (clip) {
+    if (liftedClip) {
         ImGui::PopClipRect();
     }
 
     shownGuis.push_back(entry.gui.get());
-    guiLayer->show(entry.gui, clip, still);
+    guiLayer->show(entry.gui, liftedClip, still);
 }
 
 bool UiPlugin::isComplete(const ui::Gui& gui) const {

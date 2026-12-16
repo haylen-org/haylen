@@ -500,6 +500,7 @@ void Context::beginFrame(double now, float delta) noexcept {
     enclosures.clear();
     layers.resize(1);
     translations.resize(1);
+    keyboardLift = 0.0F;
     lastLayoutStats = layoutStats;
     layoutStats = {};
     messages.beginFrame();

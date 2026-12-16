@@ -739,6 +739,7 @@ void Component::draw(Context& context) {
     const math::Rect bounds = layoutBounds.translated(context.getTranslation() + transform->offset);
     const bool appeared = drawnFrame == 0 || drawnFrame + 1 != context.getFrame();
     drawnBounds = bounds;
+    unliftedBounds = layoutBounds.translated(context.getUnliftedTranslation() + transform->offset);
     drawnFrame = context.getFrame();
 
     ImGui::PushID(static_cast<int>(key.getValue()));
@@ -1041,9 +1042,9 @@ math::Rect Component::getAnchoredBounds(LayoutContext& layout, const math::Rect&
     const Backend& backend = layout.getContext().getBackend();
     math::Rect area = container;
     if (common.anchorArea == Anchor::Area::Safe) {
-        area = backend.getLiftedSafeRect();
+        area = backend.getSafeRect();
     } else if (common.anchorArea == Anchor::Area::Screen) {
-        area = backend.getLiftedDisplayRect();
+        area = backend.getDisplayRect();
     }
 
     return common.anchor.value_or(Anchor{}).place(measure(layout, Constraints::forWidth(area.width)), area);

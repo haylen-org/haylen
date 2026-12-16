@@ -99,7 +99,7 @@ void Window::render(Context& context, const math::Rect&) {
     position = math::Vec2{std::clamp(start.x, safe.x, std::max(safe.x, safe.getRight() - size.x)), std::clamp(start.y, safe.y, std::max(safe.y, safe.getBottom() - header))};
     designPosition = context.toDesign(*position);
     const math::Vec2 placed = *position - math::Vec2{0.0F, context.getBackend().getKeyboardOffset()};
-    setBounds({placed.x, placed.y, size.x, size.y});
+    setBounds({placed.x, placed.y, size.x, size.y}, {position->x, position->y, size.x, size.y});
 
     ImGui::SetNextWindowPos(ImGuiConverter::toImVec2(placed));
     ImGui::SetNextWindowSize(ImGuiConverter::toImVec2(size));

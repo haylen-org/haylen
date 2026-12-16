@@ -457,6 +457,11 @@ class Component {
         return drawnBounds;
     }
 
+    // The rectangle the component was last drawn in without the keyboard lift of its GUI, in UI coordinates, where the GUIs of its region lay out.
+    [[nodiscard]] const math::Rect& getUnliftedBounds() const noexcept {
+        return unliftedBounds;
+    }
+
     // What the node paints, in the coordinates of its layout, and how many times it recorded it, which a frame that paints what the frame before painted leaves as it is.
     [[nodiscard]] const DrawList& getPaint() const noexcept {
         return paintStore->content;
@@ -613,9 +618,10 @@ class Component {
     virtual void saveKeptState(NodeStateStore::State&) const {}
     virtual void restoreKeptState(const NodeStateStore::State&) {}
 
-    // A floating component places itself while it renders and reports that place as the rectangle it was drawn in.
-    void setBounds(const math::Rect& value) noexcept {
+    // A floating component places itself while it renders and reports that place as the rectangle it was drawn in, with the rectangle it takes without the keyboard lift.
+    void setBounds(const math::Rect& value, const math::Rect& unlifted) noexcept {
         drawnBounds = value;
+        unliftedBounds = unlifted;
     }
 
     // The visible children the layout of the component places, which leaves out anchored, floating and absolute children, as a view that allocates nothing.
@@ -767,6 +773,7 @@ class Component {
     // The node that holds this one, which is null for the root of a GUI and of a collection cell.
     Component* parent = nullptr;
     math::Rect drawnBounds;
+    math::Rect unliftedBounds;
 
     // The effects of the node, made the first time they draw and kept, so the effects of a node allocate only once.
     std::shared_ptr<NodeEffect> effect;
