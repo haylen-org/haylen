@@ -30,6 +30,9 @@ Test.codeLines = 6
 Test.codePadding = {16, 24}
 Test.codeLineSpacing = 1.2
 
+-- The largest share that the text size of the system grows the text of the frame around the region by, the header, the code card, the status line and the hints, as the bars of the apps of a system stop growing at the largest sizes. So the region keeps its room on a phone held in landscape while the test inside it grows its text fully.
+Test.frameTextScale = 1.5
+
 Test.ink = '#FFE8EAF2'
 Test.muted = '#FF7A8099'
 Test.line = '#FF2C3147'
@@ -89,7 +92,7 @@ function Test:frame(options)
     end
 
     local children = {
-        ui.row{gap = 24, alignItems = 'start',
+        ui.row{gap = 24, alignItems = 'start', maxTextScale = Test.frameTextScale,
             ui.button{id = 'back', text = 'Back', onClick = function() self:cancel() end},
             ui.column{grow = 1, gap = 4,
                 ui.row{gap = 16, minHeight = ui.themeMetric('controlHeight'), children = Test.titleRow(entry)},
@@ -97,7 +100,7 @@ function Test:frame(options)
             },
         },
         ui.row{grow = 1, gap = 16, children = middle},
-        ui.label{id = 'status', text = '', color = 'accentText', wrap = false, minScale = 0.5, minHeight = ui.themeFont('body').lineHeight},
+        ui.label{id = 'status', text = '', color = 'accentText', wrap = false, minScale = 0.5, minHeight = ui.themeFont('body').lineHeight, maxTextScale = Test.frameTextScale},
         self:footer(options.hint, stage and options.controls ~= nil),
     }
     self.gui = ui.mount(ui.column{id = 'frame', padding = 24, gap = 12, onCancel = function() self:cancel() end, children = children}, {owner = self})
@@ -143,7 +146,7 @@ function Test:codeCard(source)
     self.codeTheme = ui.theme()
     local padding = Test.codePadding
     local height = math.ceil(ui.themeFont('monospace').lineHeight * Test.codeLineSpacing * Test.codeLines) + padding[1] * 2
-    return ui.card{id = 'code-card', height = height, padding = padding, direction = 'leftToRight', ui.scroll{grow = 1, height = 0, ui.richText{id = 'code', text = code.markup(source), font = 'monospace'}}}
+    return ui.card{id = 'code-card', height = height, padding = padding, direction = 'leftToRight', maxTextScale = Test.frameTextScale, ui.scroll{grow = 1, height = 0, ui.richText{id = 'code', text = code.markup(source), font = 'monospace'}}}
 end
 
 -- Shows other code in the card, such as the calls with the values that the controls of the test picked, so the card always matches what the test shows. Code set before the frame of the test exists is the code its card starts with.
@@ -170,7 +173,7 @@ function Test:footer(hint, switches)
         add({'Tab', 'View'}, 'Test and controls')
     end
     add({'Esc', 'B'}, 'Back to the list')
-    return ui.row{gap = 24, alignItems = 'start',
+    return ui.row{gap = 24, alignItems = 'start', maxTextScale = Test.frameTextScale,
         ui.label{text = hint or '', font = 'caption', color = 'textMuted', grow = 1},
         ui.row{gap = 6, children = keys},
     }
