@@ -40,6 +40,7 @@ A `TextLayout` is the result of [`text.layout`](#textlayoutfont-text-style). It 
 | `width` | number | The width of the block. |
 | `height` | number | The height of the block. |
 | `lineCount` | integer | The lines of the text. |
+| `minimumWidth` | number | The narrowest the text wraps to without breaking inside a word: its widest word, where the parts of a path or a hyphenated name count apart. A `maxWidth` narrower than it breaks that word between its characters. |
 | `characterCount` | integer | The characters that the layout places, where a letter with its marks or the letters that a ligature joins count once and a line feed counts none. |
 | `waitingForFonts` | boolean | Whether a character that no font of the text holds waited for a font of the system, so laying the text out again once the font arrives draws it. |
 
@@ -158,6 +159,7 @@ A `TextBuffer` is the text that an editor works on: a document, its selection an
 | `text` | string | The whole text. |
 | `size` | integer | The bytes of the text. |
 | `lineCount` | integer | The lines of the text. |
+| `minimumWidth` | number | The narrowest the text wraps to without breaking inside a word: its widest word, where the parts of a path or a hyphenated name count apart. A `maxWidth` narrower than it breaks that word between its characters. |
 | `selection` | table | The [selection](#selections), which a move of the caret sets and which ends the step of typing it follows. |
 | `canUndo` | boolean | Whether a step can be taken back. |
 | `canRedo` | boolean | Whether a step that was taken back can be done again. |

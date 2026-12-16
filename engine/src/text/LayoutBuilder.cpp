@@ -952,6 +952,7 @@ Layout LayoutBuilder::build() {
     std::size_t glyphs = 0;
     std::size_t characters = 0;
     for (const Block& block : blocks) {
+        layout.minimumWidth = std::max(layout.minimumWidth, block.minimumWidth);
         layout.lineCount += block.table ? block.table->rows.size() : std::max<std::size_t>(block.flow.lines.size(), 1);
         glyphs += block.flow.glyphs.size();
         characters += block.flow.pieces.size() + block.flow.dropCap.size();

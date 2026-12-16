@@ -31,6 +31,7 @@ class LayoutBinding final {
     static int width(lua_State* L);
     static int height(lua_State* L);
     static int lineCount(lua_State* L);
+    static int minimumWidth(lua_State* L);
     static int characterCount(lua_State* L);
     static int waitingForFonts(lua_State* L);
 };
