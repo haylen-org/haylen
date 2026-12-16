@@ -5,6 +5,7 @@
 #include <imgui_internal.h>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
@@ -19,8 +20,8 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     const ImGuiID item = state.LastItemData.ID;
 
     // A drag carries the node and the entry it left, and shows its picture under the pointer. A finger picks the entry up only after it held it for a long press, since a finger that moves at once scrolls the area around it.
-    const ImGuiIO& io = ImGui::GetIO();
-    const bool held = io.MouseSource != ImGuiMouseSource_TouchScreen || io.MouseDownDuration[ImGuiMouseButton_Left] >= context.getMetric(Theme::Metric::LongPressDuration);
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    const bool held = !pointer.isTouch() || pointer.getButton().heldSeconds >= context.getMetric(Theme::Metric::LongPressDuration);
     if (held && ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
         // The payload stays the same through the drag, so only its first frame writes it, and the others keep it fresh for the targets.
         if (state.DragDropPayload.DataFrameCount == -1) {
