@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstddef>
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -286,6 +287,24 @@ TEST_F(GroupTest, BlursAGroupAndCastsItsShadowUnderIt) {
     // A blurred shadow blurs apart from the group, over a radius that holds the blur of the group too.
     EXPECT_GT(both.passes, blurred.passes);
     EXPECT_GT(both.drawCalls, blurred.drawCalls + 1U);
+}
+
+// The group composites the whole image of its blur and of the blur of its shadow, so the blurs, which draw only around the pixels of the group, clear the rest of every image instead of leaving what the GPU or an earlier frame left there.
+TEST_F(GroupTest, ClearsTheImagesOfItsBlursAroundWhatTheyBlur) {
+    (void)renderGroup({.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 6.0F}, makeShadow({4.0F, 6.0F}, 10.0F)})});
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    const gpu::NullDevice::FrameRecord& frame = fixture.host().getGpu().getLastFrame();
+    std::size_t offscreen = 0;
+    for (const gpu::NullDevice::PassRecord& pass : frame.passes) {
+        if (!pass.swapchain) {
+            EXPECT_EQ(pass.load, gpu::Device::Load::Clear);
+            ++offscreen;
+        }
+    }
+
+    // The image of the group and, for the blur and the shadow, at least the shrink to half the size and the blurs along each axis.
+    EXPECT_GE(offscreen, 7U);
 }
 
 // A mask cuts the group by a gradient or a picture, through the shape of a mask that the group draws for it.

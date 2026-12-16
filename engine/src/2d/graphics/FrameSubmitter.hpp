@@ -267,15 +267,15 @@ class FrameSubmitter final {
     void endPass();
     void composite(const Canvas& canvas, PassTarget2D pass, Stage stage);
 
-    // Draws the source into the target with the filter program, which shrinks it to half its size, keeping what passes the threshold when it is not negative, or blurs it along the step in texels of the source, writing only the pixels of the region of the target when it has one.
-    void filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region = std::nullopt, bool keeps = false);
-    void copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region = std::nullopt, bool keeps = false);
+    // Draws the source into the target with the filter program, which shrinks it to half its size, keeping what passes the threshold when it is not negative, or blurs it along the step in texels of the source, writing only the pixels of the region of the target when it has one, around which the target loads as `load` says.
+    void filter(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, float threshold, math::Vec2 step, const std::optional<math::Rect>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
+    void copy(const graphics::RenderTarget& source, const graphics::RenderTarget& destination, const std::optional<math::Rect>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
 
-    // Begins the pass of a filter, which clears the whole destination, discards it around a region that nothing reads outside it, or keeps it around the region.
-    void beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, bool keeps);
+    // Begins the pass of a filter, which clears the whole destination without a region, and around a region clears it to transparent, keeps it, or discards it when nothing reads outside the region.
+    void beginFilterPass(const graphics::RenderTarget& destination, const std::optional<math::Rect>& region, gpu::Device::Load load);
 
-    // Blurs the image over the radius in its pixels into the first target of the chain, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one.
-    void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region = std::nullopt);
+    // Blurs the image over the radius in its pixels into the first target of the chain, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one, with each target of the chain loading as `load` says around the region.
+    void blurInto(const graphics::RenderTarget& image, std::vector<std::array<graphics::RenderTarget, 2>>& chain, float threshold, float radius, const std::optional<math::Rect>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
     void growChain(std::vector<std::array<graphics::RenderTarget, 2>>& chain, std::size_t levels, int width, int height);
 
     // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
