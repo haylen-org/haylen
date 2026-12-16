@@ -94,7 +94,10 @@ TEST_F(ComponentTest, WrapsTextTheSameWayAtItsMeasuredWidth) {
         for (float width = 120.0F; width < 900.0F; width += 7.0F) {
             const haylen::math::Vec2 measured = haylen::ui::Typography::measureParagraph(getUi().getContext(), font, text, width);
             haylen::ui::Context& context = getUi().getContext();
-            EXPECT_EQ(haylen::ui::Typography::layout(context, font, text, haylen::ui::Typography::getStyle(context, font, measured.x))->lines.size(), haylen::ui::Typography::layout(context, font, text, haylen::ui::Typography::getStyle(context, font, width))->lines.size()) << width;
+            const float wrapped = std::max(width, haylen::ui::Typography::layout(context, font, text, haylen::ui::Typography::getStyle(context, font, width))->minimumWidth);
+            const auto drawn = haylen::ui::Typography::layout(context, font, text, haylen::ui::Typography::getStyle(context, font, measured.x));
+            EXPECT_EQ(drawn->lines.size(), haylen::ui::Typography::layout(context, font, text, haylen::ui::Typography::getStyle(context, font, wrapped))->lines.size()) << width;
+            EXPECT_EQ(drawn->size.y, measured.y) << width;
         }
     }
 }

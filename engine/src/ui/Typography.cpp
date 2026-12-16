@@ -34,14 +34,18 @@ std::shared_ptr<const text::Layout> Typography::layout(Context& context, Theme::
     return context.getFontFamily(font)->layout(text, style);
 }
 
-// Widths round up to whole design units, so the sizes a layout adds up and takes apart again stay exact and text drawn at its measured width never wraps. A wrapped paragraph is as wide as its widest line, and never narrower than its widest word, so a node too narrow for a word reports the width the word needs, as a text that does not wrap reports its whole width, and the word breaks between its characters only where the node still gets less.
+// Widths round up to whole design units, so the sizes a layout adds up and takes apart again stay exact and text drawn at its measured width never wraps. A wrapped paragraph is as wide as its widest line, and a width narrower than its widest word measures the paragraph as it wraps at the width of that word, so a node too narrow for a word reports the size the text needs, as a text that does not wrap reports its whole width, and the word breaks between its characters only where the node still gets less.
 math::Vec2 Typography::measure(Context& context, Theme::Font font, std::string_view text, float wrapWidth) {
     if (text.empty()) {
         return {0.0F, getLineHeight(context, font)};
     }
 
-    const std::shared_ptr<const text::Layout> laid = layout(context, font, text, getStyle(context, font, wrapWidth));
-    float width = wrapWidth > 0.0F ? laid->minimumWidth : 0.0F;
+    std::shared_ptr<const text::Layout> laid = layout(context, font, text, getStyle(context, font, wrapWidth));
+    if (wrapWidth > 0.0F && laid->minimumWidth > wrapWidth) {
+        laid = layout(context, font, text, getStyle(context, font, laid->minimumWidth));
+    }
+
+    float width = 0.0F;
     for (const text::Layout::Line& line : laid->lines) {
         width = std::max(width, line.box.width);
     }
