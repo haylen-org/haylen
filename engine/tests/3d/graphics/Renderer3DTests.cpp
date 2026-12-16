@@ -1489,6 +1489,51 @@ TEST(Renderer3DDeviceTest, SendsTheRecordsOfTheRunsOnThePortableTier) {
     EXPECT_EQ(renderer.getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize);
 }
 
+// On the portable tier the records of the lights and the words of their clusters share one data image, which takes the rows that changed in one region a frame, also when the records fill more than one row of it.
+TEST(Renderer3DDeviceTest, WritesTheLightsOfAViewInOneRegionOnThePortableTier) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.maxVertexStorageBuffers = 0;
+        capabilities.maxFragmentStorageBuffers = 0;
+        return std::make_unique<gpu::NullDevice>(gpu::Device::Language::None, capabilities);
+    };
+    // clang-format on
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    Renderer3D& renderer = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer();
+    ASSERT_EQ(renderer.getTier(), Tier3D::Portable);
+
+    MeshData3D data;
+    data.positions = {{-0.1F, -0.1F, 0.0F}, {0.1F, -0.1F, 0.0F}, {0.0F, 0.1F, 0.0F}};
+    data.normals.assign(3, math::Vec3{0.0F, 0.0F, 1.0F});
+    data.indices = {0, 1, 2};
+    const auto world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), data), .materials = {Material3D::create()}}));
+    constexpr int kLights = 300;
+    std::vector<LightInstance3D> lights;
+    for (int index = 0; index < kLights; ++index) {
+        const float x = static_cast<float>(index % 20) * 0.1F - 1.0F;
+        const float y = static_cast<float>(index / 20) * 0.1F - 0.75F;
+        lights.push_back(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {x, y, 0.5F}, .range = 1.0F}));
+    }
+
+    Camera3D camera;
+    camera.position = {0.0F, 0.0F, 4.0F};
+    // clang-format off
+    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getService<plugins::Graphics3DPlugin>().getRenderer().render(world, camera);
+    }));
+    // clang-format on
+    fixture.frames(1);
+    EXPECT_EQ(renderer.getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize + kLights * Renderer3D::kLightRecordSize);
+
+    // A light that moves changes its record and the lists of the clusters it reaches, which go up again in the next frame.
+    world->setLight(lights[0], {.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 0.6F}, .range = 1.0F});
+    fixture.frames(1);
+    EXPECT_GE(renderer.getStats().uploadedBytes, kLights * Renderer3D::kLightRecordSize);
+}
+
 // A device whose buffers serve no storage, as WebGL2 and OpenGL ES 3.0 do, puts the renderer on the portable tier, where the ambient occlusion measures by the points of the hemisphere without a denoiser and the global illumination of the screen falls back to the light of the sky, which the log says once.
 TEST(Renderer3DDeviceTest, RunsTheEffectsOfThePortableTierWhereBuffersServeNoStorage) {
     gpu::NullDevice* device = nullptr;

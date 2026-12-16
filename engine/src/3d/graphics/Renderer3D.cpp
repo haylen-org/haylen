@@ -418,11 +418,11 @@ struct Renderer3D::State {
         std::vector<LightRecord> writtenRecords;
         bool recordsChanged = false;
 
-        // The records and the words of the clusters, in storage buffers on the modern tier, and on the portable tier in one data image, the records in its first rows and the words under them as the floats of their halves, which `clusterHalves` holds for the upload. The words grow to twice their rows while the lists outgrow them.
+        // The records and the words of the clusters, in storage buffers on the modern tier, and on the portable tier in one data image, the records in its first rows and the words under them as the floats of their halves, whose texels `lightPixels` mirrors so that a frame writes the rows that changed in one region. The words grow to twice their rows while the lists outgrow them.
         graphics::Buffer lightRecordsBuffer;
         graphics::Buffer clusterBuffer;
         graphics::GpuObject<gpu::Device::Image> lightImage;
-        std::vector<float> clusterHalves;
+        std::vector<float> lightPixels;
         int clusterRows = 0;
         ShadowPlanner3D::Plan shadows;
         graphics::Buffer shadowsBuffer;
@@ -658,6 +658,7 @@ struct Renderer3D::State {
     static constexpr std::size_t kLightRecordsStorage = 0;
     static constexpr std::size_t kClusterWordsStorage = 1;
     static constexpr std::size_t kLightRecordsPerRow = LightClusters3D::kWidth / 4;
+    static constexpr std::size_t kLightRowFloats = static_cast<std::size_t>(LightClusters3D::kWidth) * 4;
     static constexpr int kLightRows = static_cast<int>(kMaxViewLights / kLightRecordsPerRow);
     static_assert(kLightRows == 4);
 
@@ -959,7 +960,8 @@ struct Renderer3D::State {
     void placeDepth(View& view) const;
     void buildClusters(View& view, std::size_t globals, std::size_t taken) const;
     void prepareClusters(View& view);
-    void writeLightRecords(View& view);
+    [[nodiscard]] int writeLightRecords(View& view);
+    [[nodiscard]] int writeClusterHalves(View& view, int rows);
     void cacheShadows();
     void prepareShadows();
     void prepareMoments();
@@ -2814,6 +2816,7 @@ void Renderer3D::State::prepareClusters(View& view) {
         } else {
             const int height = kLightRows + (view.clusterRows + 1) / 2;
             view.lightImage = device.own(gpu.makeImage({.width = LightClusters3D::kWidth, .height = height, .format = gpu::Device::PixelFormat::Rgba32Float, .kind = gpu::Device::ImageKind::Dynamic, .label = "haylen-lights3d"}));
+            view.lightPixels.assign(static_cast<std::size_t>(height) * kLightRowFloats, 0.0F);
             view.writtenRecords.clear();
         }
 
@@ -2821,55 +2824,71 @@ void Renderer3D::State::prepareClusters(View& view) {
     }
 
     view.recordsChanged = view.writtenRecords != view.lightRecords;
-    if (view.recordsChanged) {
-        writeLightRecords(view);
-    }
-
-    if (!made && !view.clusters.isChanged()) {
-        return;
-    }
-
+    const bool clustersChanged = made || view.clusters.isChanged();
     if (storage) {
-        device.writeBuffer(view.clusterBuffer, 0, view.clusters.getWords());
+        const int recordRows = view.recordsChanged ? writeLightRecords(view) : 0;
+        if (recordRows > 0) {
+            device.writeBuffer(view.lightRecordsBuffer, 0, std::as_bytes(std::span(view.writtenRecords)));
+        }
+
+        if (clustersChanged) {
+            device.writeBuffer(view.clusterBuffer, 0, view.clusters.getWords());
+        }
+
         return;
     }
 
-    // The data image holds two words in a texel, the lower and the upper half of each as a float, and the rows of the words fill whole rows of texels.
-    const std::span<const std::uint16_t> halves = view.clusters.getHalves();
-    const int texelRows = (rows + 1) / 2;
-    view.clusterHalves.resize(static_cast<std::size_t>(texelRows) * LightClusters3D::kWidth * 4);
-    for (std::size_t index = 0; index < halves.size(); ++index) {
-        view.clusterHalves[index] = static_cast<float>(halves[index]);
+    // A dynamic image takes one region of a level in a frame, so the rows of the records and of the words that changed go up together.
+    int firstRow = kLightRows;
+    int endRow = 0;
+    if (view.recordsChanged) {
+        const int recordRows = writeLightRecords(view);
+        firstRow = 0;
+        endRow = recordRows;
     }
 
-    std::fill(view.clusterHalves.begin() + static_cast<std::ptrdiff_t>(halves.size()), view.clusterHalves.end(), 0.0F);
-    composer.addImageWrite({.image = view.lightImage.get(), .region = {0, kLightRows, LightClusters3D::kWidth, texelRows}, .pixels = std::as_bytes(std::span(view.clusterHalves))});
+    if (clustersChanged) {
+        const int texelRows = writeClusterHalves(view, rows);
+        firstRow = std::min(firstRow, kLightRows);
+        endRow = kLightRows + texelRows;
+    }
+
+    if (endRow <= firstRow) {
+        return;
+    }
+
+    const std::span<const float> pixels = std::span(view.lightPixels).subspan(static_cast<std::size_t>(firstRow) * kLightRowFloats, static_cast<std::size_t>(endRow - firstRow) * kLightRowFloats);
+    composer.addImageWrite({.image = view.lightImage.get(), .region = {0, firstRow, LightClusters3D::kWidth, endRow - firstRow}, .pixels = std::as_bytes(pixels)});
 }
 
-// The records of the lights of a view reach the start of its storage buffer, or of its data image as its whole rows and the start of the row after them.
-void Renderer3D::State::writeLightRecords(View& view) {
+// The records of the lights of a view become the ones it holds, and on the portable tier they also fill the first rows of the texels of its data image, with zeros after the last one. This returns the count of the rows of texels that the records take.
+int Renderer3D::State::writeLightRecords(View& view) {
     view.writtenRecords = view.lightRecords;
     const std::span<const std::byte> bytes = std::as_bytes(std::span(view.writtenRecords));
     stats.uploadedBytes += bytes.size();
-    if (bytes.empty()) {
-        return;
-    }
-
+    const int recordRows = static_cast<int>((view.writtenRecords.size() + kLightRecordsPerRow - 1) / kLightRecordsPerRow);
     if (tier == Tier3D::Modern) {
-        device.writeBuffer(view.lightRecordsBuffer, 0, bytes);
-        return;
+        return recordRows;
     }
 
-    const std::size_t rowBytes = kLightRecordsPerRow * sizeof(LightRecord);
-    const std::size_t rows = view.writtenRecords.size() / kLightRecordsPerRow;
-    const std::size_t rest = view.writtenRecords.size() % kLightRecordsPerRow;
-    if (rows > 0) {
-        composer.addImageWrite({.image = view.lightImage.get(), .region = {0, 0, LightClusters3D::kWidth, static_cast<int>(rows)}, .pixels = bytes.first(rows * rowBytes)});
+    std::ranges::copy(bytes, std::as_writable_bytes(std::span(view.lightPixels)).begin());
+    const auto target = view.lightPixels.begin();
+    const std::size_t floats = bytes.size() / sizeof(float);
+    std::fill(target + static_cast<std::ptrdiff_t>(floats), target + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(recordRows) * kLightRowFloats), 0.0F);
+    return recordRows;
+}
+
+// The words of the clusters fill the rows of texels under the records, two words in a texel as the floats of their lower and upper halves, with zeros after the last one, and this returns the count of those rows.
+int Renderer3D::State::writeClusterHalves(View& view, int rows) {
+    const std::span<const std::uint16_t> halves = view.clusters.getHalves();
+    const int texelRows = (rows + 1) / 2;
+    const auto target = view.lightPixels.begin() + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(kLightRows) * kLightRowFloats);
+    for (std::size_t index = 0; index < halves.size(); ++index) {
+        target[static_cast<std::ptrdiff_t>(index)] = static_cast<float>(halves[index]);
     }
 
-    if (rest > 0) {
-        composer.addImageWrite({.image = view.lightImage.get(), .region = {0, static_cast<int>(rows), static_cast<int>(rest * 4), 1}, .pixels = bytes.subspan(rows * rowBytes)});
-    }
+    std::fill(target + static_cast<std::ptrdiff_t>(halves.size()), target + static_cast<std::ptrdiff_t>(static_cast<std::size_t>(texelRows) * kLightRowFloats), 0.0F);
+    return texelRows;
 }
 
 // The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
