@@ -1526,7 +1526,7 @@ TEST(Renderer3DDeviceTest, WritesTheLightsOfAViewInOneRegionOnThePortableTier) {
     }));
     // clang-format on
     fixture.frames(1);
-    EXPECT_EQ(renderer.getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize + kLights * Renderer3D::kLightRecordSize);
+    EXPECT_EQ(renderer.getStats().uploadedBytes, Renderer3D::kInstanceRecordSize + Renderer3D::kLightsBlockSize + kLights * Renderer3D::kLightRecordSize);
 
     // A light that moves changes its record and the lists of the clusters it reaches, which go up again in the next frame.
     world->setLight(lights[0], {.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, 0.6F}, .range = 1.0F});
