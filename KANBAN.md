@@ -13292,7 +13292,7 @@ Portões: os de todo bloco do plano, e a matriz completa do CI no fim deste bloc
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** O modelo de estilo com partes e blocos está na main com testes, mas faltam as capturas da interface antes e depois.
+- **Progress:** No ramo gui-blocks (11d4e5287) com o pacote fixo, GUI-001 a GUI-038, SPR-001 a SPR-024 e EFX-001 a EFX-010 batem com o main pixel a pixel em WebGPU e WebGL2, fora das partes animadas conferidas lado a lado; os testes do motor, os dois sanitizadores, as GPUs e o projeto de testes passam, e a bateria completa de CI roda agora.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-479](#kb-479), [KB-481](#kb-481), [KB-482](#kb-482)
 
@@ -13336,7 +13336,7 @@ Portões: os de todo bloco do plano, com as capturas de `interface` iguais antes
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Tokens e temas com as preferências de acessibilidade estão na main (ThemeTokenTest.KeepsTheFocusAndTheScrollWhenTheThemeReloads verde), mas falta testar a retenção da seleção, os tamanhos no simulador e no emulador e as capturas dos temas.
+- **Progress:** A seleção dos campos e das coleções sobrevive ao recarregar o tema, com testes e captura do GUI-040, no ramo gui-blocks; falta o teste de UI da escala do texto contra os tamanhos do sistema no emulador do Android e no simulador do iOS.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-483](#kb-483)
 
@@ -13380,7 +13380,7 @@ Portões: os de todo bloco do plano.
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** As transições com molas e a animação do layout estão na main, mas faltam o teste do recuo da lista filtrada, inerte e sem foco ao sumir, o elemento compartilhado no NavigationStack, o redesenho onChange e appear e disappear em Lua.
+- **Progress:** No ramo gui-blocks há testes da lista filtrada, do nó que sai inerte, do elemento compartilhado da pilha, dos redesenhos onChange e dos erros de aparecer e sumir em Lua; o elemento compartilhado passa a voar sobre as telas, da posição de origem à posição final, como nos toolkits de referência, e a bateria completa de CI roda agora.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-482](#kb-482), [KB-483](#kb-483)
 
@@ -13424,7 +13424,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** Os efeitos de grupo existem, mas faltam testes de imagem na GPU para filtros, desfoque, sombra projetada e máscaras, e os tempos.
+- **Progress:** Quatro cenas de imagem da GPU, filtros, desfoque e sombras, máscaras e cantos arredondados, passam em Vulkan, OpenGL, WebGPU e WebGL2 no ramo gui-blocks; faltam o Metal e o Direct3D na bateria de CI e os tempos de GPU num Adreno 610.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-481](#kb-481), [KB-483](#kb-483)
 
@@ -13557,7 +13557,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** A lista de exibição com hit test existe, mas ainda há 14 chamadas de itens do ImGui em engine/src/ui, a rolagem usa BeginChild e o GUI-044 não tem carrosséis, menu de toque longo nem slider e stick dentro de área de rolagem.
+- **Progress:** O GUI-044 mostra prateleiras que rolam de lado dentro de uma lista, o menu de pressão longa, um slider e um stick na lista; falta a migração coordenada que tira ItemAdd, ItemHoverable, ButtonBehavior e InvisibleButton dos componentes, as janelas filhas do ImGui das áreas de rolagem e o desenho direto nas telas, com a leitura de pressão, arraste e soltura no caminho de entrada do motor.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-480](#kb-480), [KB-487](#kb-487), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
 
