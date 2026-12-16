@@ -51,7 +51,7 @@ Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
 -- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews`.
-Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'drawBands', 'drawLegend'}
+Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
@@ -382,6 +382,21 @@ function Stage3D:checkFraming()
     local share = math.max(covered.width / free.width, covered.height / free.height)
     local fits = inside and share >= Stage3D.leastFill and share <= Stage3D.mostFill
     self.results:set('stageFraming', fits and 'pass' or 'fail', name, string.format('The subject fills %.0f percent of the free view, inside it %s.', share * 100, inside and 'whole' or 'only in part'))
+    self:checkHiddenOverlays(free, orbit.panes[1].view)
+end
+
+-- Settles, in a test whose overlays are all touch controls with `touchOnly` and while the last input came from another device, whether the camera frames the subject in the whole view, since those controls hide then.
+function Stage3D:checkHiddenOverlays(free, view)
+    if #self.stageOverlays == 0 or input.lastDevice() == 'touch' then
+        return
+    end
+    for _, overlay in ipairs(self.stageOverlays) do
+        if not overlay.touchOnly then
+            return
+        end
+    end
+    local whole = free.x == view.x and free.y == view.y and free.width == view.width and free.height == view.height
+    self.results:set('stageHiddenOverlays', whole and 'pass' or 'fail', 'Hidden touch controls leave the whole view', string.format('The free view is %.0f by %.0f of %.0f by %.0f.', free.width, free.height, view.width, view.height))
 end
 
 -- Draws the worlds through the cameras, then the bands over the panes, the handles, the aim cursor and what the test draws over them in the coordinates of the screen, clipped to the play area, so a handle near its edge never draws over the frame around it.
