@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-15, after the Device Farm round of KB-425
+Last updated: 2026-12-16, while the owner is away and the Mac haylen-batch-mac3 serves the macOS jobs of the queued matrices
 
 ## 🏃 Running Now
 
@@ -26,7 +26,7 @@ Last updated: 2026-12-15, after the Device Farm round of KB-425
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Deleted by the coordinator once its lease ends on 2026-12-16 13:35, after its work | The Apple checks of the cards in doing and testing on a Mac without virtualization, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.16 (estimate) | Just started |
+| 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | Its lease ends on 2026-12-16 13:35, and it stays on hourly billing for the macOS jobs of the queued matrices until the coordinator deletes it on the night of 2026-12-16, when the owner is back | The Apple checks of the cards in doing and testing on a Mac without virtualization, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.16 (estimate) | Just started |
 
 ### 🔷 Azure
 
@@ -57,7 +57,7 @@ Last updated: 2026-12-15, after the Device Farm round of KB-425
 
 | Status | Found on | Service | What is left | Why | Removed on |
 | --- | --- | --- | --- | --- | --- |
-| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a and haylen-mac3-b | The coordinator removes them before it deletes the Mac haylen-batch-mac3, so no run waits for a gone Mac | |
+| 🟡 | 2026-12-15 | 🟣 Scaleway and ⚙️ CI | The repository variable HAYLEN_MAC_RUNNER and the runners haylen-mac3-a and haylen-mac3-b | The variable names the runners again since 2026-12-16 06:38 UTC, so the macOS jobs of the queued matrices run on the Mac. The coordinator removes the variable and then the runners before it deletes the Mac haylen-batch-mac3, and runs again on the image of GitHub any job left waiting for them | |
 
 ## 💰 Budget
 
