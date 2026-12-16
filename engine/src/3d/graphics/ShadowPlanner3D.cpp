@@ -468,7 +468,7 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
 
     sortCasters(tile.casters);
     sortCasters(tile.transparent);
-    return mix(digest + tile.casters.size() + (tile.transparent.size() << 32U));
+    return mix(digest + tile.casters.size() + (static_cast<std::uint64_t>(tile.transparent.size()) << 32U));
 }
 
 // A batched instance draws only its copies, so one without copies casts nothing.
