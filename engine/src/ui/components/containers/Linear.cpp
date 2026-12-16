@@ -158,7 +158,7 @@ math::Vec2 Linear::measureWrapped(LayoutContext& layout, float inner) {
     return {width, height};
 }
 
-// Lines take children while they fit, a child that grows at its minimum width and every other child at its natural width, and a child wider than the whole row takes a line of its own. The children that grow then share the room their line leaves.
+// Lines take children while they fit, a child that grows at its minimum width and every other child at its natural width, and a child wider than the whole row takes a line of its own. A child also starts a line of its own when joining would leave a child that grows on the line too narrow to show its content whole, such as a title that grows with the text size of the system, unless its own content is wider than the whole row, which no line shows whole. The children that grow then share the room their line leaves.
 void Linear::breakLines(LayoutContext& layout, float inner) {
     slots.clear();
     lineStarts.clear();
@@ -167,19 +167,39 @@ void Linear::breakLines(LayoutContext& layout, float inner) {
     for (Component* child : getLayoutChildren()) {
         const bool growing = child->getCommon().grow > 0.0F;
         const float length = growing ? child->boundWidth(child->getCommon().margin.getHorizontal()) : child->measure(layout, Constraints::forWidth(inner)).x;
-        if (slots.empty() || used + spacing + length > inner) {
-            lineStarts.push_back(slots.size());
-            used = length;
-        } else {
+        const bool fits = !slots.empty() && used + spacing + length <= inner;
+        slots.push_back({.child = child, .base = length, .length = length, .growing = growing});
+
+        if (fits && showsContent(layout, lineStarts.back(), slots.size(), inner, spacing)) {
             used += spacing + length;
+            continue;
         }
 
-        slots.push_back({.child = child, .base = length, .length = length, .growing = growing});
+        lineStarts.push_back(slots.size() - 1);
+        used = length;
     }
 
     for (std::size_t line = 0; line < lineStarts.size(); ++line) {
         grow(lineStarts[line], getLineEnd(line), inner, spacing);
     }
+}
+
+// Whether every child that grows on a line shows its content whole at the length it grows to there, leaving out a child whose content is wider than the whole row.
+bool Linear::showsContent(LayoutContext& layout, std::size_t first, std::size_t last, float available, float spacing) {
+    grow(first, last, available, spacing);
+    for (std::size_t index = first; index < last; ++index) {
+        Component& child = *slots[index].child;
+        if (child.getCommon().grow > 0.0F && !fitsContent(layout, child, slots[index].length) && fitsContent(layout, child, available)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// A child measured narrower than its content reports the width its content takes, so its content shows whole at a width when it measures no wider.
+bool Linear::fitsContent(LayoutContext& layout, Component& child, float width) {
+    return child.measure(layout, Constraints::forWidth(width)).x <= width + kFitSlack;
 }
 
 float Linear::measureLine(LayoutContext& layout, std::size_t first, std::size_t last) const {
@@ -217,8 +237,16 @@ std::size_t Linear::getLineEnd(std::size_t line) const noexcept {
     return line + 1 < lineStarts.size() ? lineStarts[line + 1] : slots.size();
 }
 
-// Growing children share the free length by their factors from the length they start from, and a child that its minimum or maximum size stops keeps that size and leaves the rest to the others.
+// Growing children share the free length by their factors from the length they start from, every time from the start, so a line that grows again takes the same lengths, and a child that its minimum or maximum size stops keeps that size and leaves the rest to the others.
 void Linear::grow(std::size_t first, std::size_t last, float available, float spacing) {
+    for (std::size_t index = first; index < last; ++index) {
+        Slot& slot = slots[index];
+        slot.growing = slot.child->getCommon().grow > 0.0F;
+        if (slot.growing) {
+            slot.length = slot.base;
+        }
+    }
+
     while (true) {
         float used = spacing * static_cast<float>(last - first - 1);
         float growth = 0.0F;
