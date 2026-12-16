@@ -9,6 +9,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -192,14 +193,14 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
     hoveredLink = pointed;
 }
 
-void RichText::showHint(Context&, math::Vec2 origin) {
+void RichText::showHint(Context& context, math::Vec2 origin) {
     if (!ImGui::IsWindowHovered()) {
         return;
     }
 
     for (const text::Layout::Area& area : richText->getLayout().hints) {
         const math::Rect rect = area.rect.translated(origin);
-        if (ImGui::IsMouseHoveringRect(ImGuiConverter::toImVec2(rect.getMin()), ImGuiConverter::toImVec2(rect.getMax()))) {
+        if (context.getBackend().isPointerIn(rect)) {
             ImGui::SetTooltip("%s", richText->getDocument().hints[area.index].c_str());
             return;
         }

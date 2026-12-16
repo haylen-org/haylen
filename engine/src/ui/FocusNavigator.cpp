@@ -8,6 +8,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/FocusSearch.hpp"
 
 namespace haylen::ui {
@@ -46,7 +47,7 @@ void FocusNavigator::setFocus(ImGuiID item, ImGuiWindow* window, const math::Rec
     }
 }
 
-void FocusNavigator::update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice) {
+void FocusNavigator::update(const NavigationInput& navigation, input::InputDevice lastDevice, bool hasPointerDevice, const PointerFrame& pointer) {
     ImGuiContext& g = *GImGui;
     lastInput = lastDevice;
     pointerAvailable = hasPointerDevice;
@@ -57,7 +58,7 @@ void FocusNavigator::update(const NavigationInput& navigation, input::InputDevic
     // A player without a pointer only navigates, so the ring always shows, and a pointer press hides it until the player navigates again.
     if (!hasPointerDevice) {
         ringVisible = true;
-    } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) || ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) {
+    } else if (pointer.hasAnyBegun()) {
         ringVisible = false;
     }
 

@@ -1,0 +1,112 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+#include "haylen/input/Controls.hpp"
+#include "haylen/input/MouseButton.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+
+namespace haylen::ui {
+
+// The primary pointer of the UI in one frame, in UI units: the mouse or a pen, or the first finger down until it lifts. The UI backend takes the inputs of each frame from its queue and hands the same inputs to the frame and to Dear ImGui, so the press, the drag and the release that the components read agree with the items of ImGui.
+class PointerFrame final {
+  public:
+    static constexpr std::size_t kButtonCount = input::Controls::kMouseButtonCount;
+
+    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, a button that goes down or up, or a turn of the wheel in the steps of ImGui.
+    struct Input {
+        enum class Kind : std::uint8_t {
+            Position,
+            Button,
+            Wheel,
+        };
+
+        Kind kind = Kind::Position;
+        PointerEvent::Device device = PointerEvent::Device::Mouse;
+        std::optional<math::Vec2> position{};
+        math::Vec2 wheel{};
+        input::MouseButton button = input::MouseButton::Left;
+        bool down = false;
+    };
+
+    // A button in the frame: whether it is down, went down or let go in this frame, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, and in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames.
+    struct Button {
+        bool down = false;
+        bool began = false;
+        bool lifted = false;
+        math::Vec2 start{};
+        float heldSeconds = -1.0F;
+        float travelSquared = 0.0F;
+        int clicks = 0;
+    };
+
+    // Two presses count as one series when the second comes within this time and distance of the first.
+    static constexpr float kClickSeconds = 0.30F;
+    static constexpr float kClickDistance = 6.0F;
+
+    // Where the pointer stands on whole units, as Dear ImGui keeps it, or nothing while it is away.
+    [[nodiscard]] std::optional<math::Vec2> getPosition() const noexcept {
+        return position;
+    }
+
+    // Where the pointer stood last, which stays once it leaves, such as the place a press that the lost focus ended reports.
+    [[nodiscard]] math::Vec2 getLastPosition() const noexcept {
+        return lastPosition;
+    }
+
+    // How far the pointer moved in this frame, which is zero in the frame it appears or leaves.
+    [[nodiscard]] math::Vec2 getMotion() const noexcept {
+        return motion;
+    }
+
+    // The device of the latest input of the pointer.
+    [[nodiscard]] PointerEvent::Device getDevice() const noexcept {
+        return device;
+    }
+    [[nodiscard]] bool isTouch() const noexcept {
+        return device == PointerEvent::Device::Touch;
+    }
+
+    [[nodiscard]] const Button& getButton(input::MouseButton button = input::MouseButton::Left) const noexcept {
+        return buttons[static_cast<std::size_t>(button)];
+    }
+    [[nodiscard]] bool isDown(input::MouseButton button = input::MouseButton::Left) const noexcept {
+        return getButton(button).down;
+    }
+    [[nodiscard]] bool hasBegun(input::MouseButton button = input::MouseButton::Left) const noexcept {
+        return getButton(button).began;
+    }
+    [[nodiscard]] bool hasLifted(input::MouseButton button = input::MouseButton::Left) const noexcept {
+        return getButton(button).lifted;
+    }
+    [[nodiscard]] bool hasAnyBegun() const noexcept;
+    [[nodiscard]] bool isAnyDown() const noexcept;
+
+    // The way from where the button went down to the pointer, while the button is down and in the frame it lets go, and zero otherwise.
+    [[nodiscard]] math::Vec2 getTravel(input::MouseButton button = input::MouseButton::Left) const noexcept;
+
+    // Whether the button is down and the pointer travelled at least a distance from where it went down since then.
+    [[nodiscard]] bool isDragging(input::MouseButton button, float distance) const noexcept;
+
+    // The backend applies the inputs of the frame in their order, clears the pointer when the window lost the focus in the frame, which ends a press without letting it go, and then advances the frame by its time.
+    void apply(const Input& input) noexcept;
+    void clear() noexcept;
+    void advance(float seconds) noexcept;
+
+  private:
+    std::optional<math::Vec2> position;
+    std::optional<math::Vec2> previous;
+    math::Vec2 lastPosition{};
+    math::Vec2 motion{};
+    PointerEvent::Device device = PointerEvent::Device::Mouse;
+    std::array<Button, kButtonCount> buttons{};
+    std::array<double, kButtonCount> pressTimes{};
+    std::array<int, kButtonCount> seriesCounts{};
+    double time = 0.0;
+};
+
+} // namespace haylen::ui

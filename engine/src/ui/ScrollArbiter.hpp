@@ -9,6 +9,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/input/PointerFrame.hpp"
 
 namespace haylen::ui {
 
@@ -51,8 +52,8 @@ class ScrollArbiter final {
 
     void addWheel(math::Vec2 scroll, bool precise, platform::Event::ScrollPhase phase) noexcept;
 
-    // Starts a frame once ImGui has read the pointer of the frame, and settles the gestures from the areas of the frame before.
-    void beginFrame(float seconds);
+    // Starts a frame once the pointer frame of the UI has read the inputs of the frame, and settles the gestures from the areas of the frame before.
+    void beginFrame(float seconds, const PointerFrame& frame);
 
     // The wheel of the frame as it reached the UI, which node events report.
     [[nodiscard]] const Wheel& getWheel() const noexcept {
@@ -75,12 +76,12 @@ class ScrollArbiter final {
         return dragArea != 0;
     }
 
-    // The press of the frame, of the pointer that ImGui follows or of the finger that the UI holds from ImGui.
+    // The press of the frame, of the pointer of the UI or of the finger that the UI holds from it.
     [[nodiscard]] const Press& getPress() const noexcept {
         return press;
     }
 
-    // Holds a finger from ImGui until it shows a tap or a drag, at a point in UI units. The areas follow it as they follow the pointer of ImGui.
+    // Holds a finger from the pointer of the UI until it shows a tap or a drag, at a point in UI units. The areas follow it as they follow the pointer.
     void holdFinger(math::Vec2 point) noexcept;
 
     void moveFinger(math::Vec2 point) noexcept;
@@ -153,15 +154,15 @@ class ScrollArbiter final {
     // Returns the smallest area that offered, among those that can move when any can, so an area inside another wins over it.
     [[nodiscard]] static ImGuiID choose(std::span<const Offer> offers) noexcept;
 
-    // Chooses the area of a gesture among the areas of the frame before.
-    void chooseArea(math::Vec2 pointer);
+    // Chooses the area of a gesture under the pointer among the areas of the frame before.
+    void chooseArea();
 
     // Chooses the area that a dragged item scrolls among the areas of the frame before, with how fast it scrolls.
-    void chooseEdge(math::Vec2 pointer);
+    void chooseEdge(math::Vec2 place);
 
     [[nodiscard]] static bool isEmpty(const Wheel& value) noexcept;
 
-    void readPress();
+    void readPress(const PointerFrame& frame);
 
     // Adds the wheel of the frame to the motion across the gesture and returns whether the gesture turned to the other axis.
     [[nodiscard]] bool trackTurn() noexcept;
@@ -182,7 +183,8 @@ class ScrollArbiter final {
     bool vertical = true;
     ImGuiID wheelArea = 0;
     float quiet = 0.0F;
-    math::Vec2 wheelPointer;
+    std::optional<math::Vec2> pointer;
+    std::optional<math::Vec2> wheelPointer;
     std::vector<Area> areas;
     std::vector<Area> previousAreas;
     std::vector<Offer> wheelOffers;

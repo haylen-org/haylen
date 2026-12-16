@@ -221,8 +221,7 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
     const Widgets::Interaction drag = Widgets::interact(context, grip, 0.0F, "##title", ImGuiButtonFlags_NoNavFocus);
     if (drag.isPressed()) {
         context.keepDrag(ImGui::GetItemID());
-        const ImVec2 delta = ImGui::GetIO().MouseDelta;
-        position = *position + math::Vec2{delta.x, delta.y};
+        position = *position + context.getBackend().getPointer().getMotion();
         dragging = true;
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
     } else if (std::exchange(dragging, false)) {

@@ -86,7 +86,7 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     }
 
     const bool pressed = ImGui::ButtonBehavior(box, id, &hovered, &held, ImGuiButtonFlags_NoNavFocus | ImGuiButtonFlags_PressedOnClick);
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const math::Vec2 mouse = context.getBackend().getPointer().getLastPosition();
     const float along = horizontal ? mouse.x - track.x : mouse.y - track.y;
 
     // A press on the thumb grabs it where it was pressed, and a press elsewhere in the lane moves by one view toward the press.
