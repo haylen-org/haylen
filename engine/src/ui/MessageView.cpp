@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <optional>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -12,6 +13,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/ui/AccessibilityTree.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
 #include "haylen/ui/MessageStack.hpp"
@@ -218,8 +220,8 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
         context.popReshape();
         window.DrawList->PopClipRect();
 
-        const ImVec2 pointer = ImGui::GetIO().MousePos;
-        const bool inside = stack.isHeld(stacked) && stack.getArea(stacked).expanded(spacing).contains(math::Vec2{pointer.x, pointer.y});
+        const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
+        const bool inside = stack.isHeld(stacked) && pointer && stack.getArea(stacked).expanded(spacing).contains(*pointer);
         if (inside || ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) || GImGui->ActiveIdWindow == &window) {
             stack.hold(stacked);
         }
@@ -477,7 +479,7 @@ void MessageView::paintIndicator(Painter& painter, const Message::Content& conte
 // A press on the message that moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place.
 void MessageView::followSwipe(Message& message, float width) {
     if (ImGui::IsItemActive()) {
-        const ImVec2 dragged = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
+        const math::Vec2 dragged = context.getBackend().getPointer().getTravel();
         if (!message.swiping && std::fabs(dragged.x) >= ScrollArbiter::kDragSlop && std::fabs(dragged.x) > std::fabs(dragged.y)) {
             message.swiping = true;
         }

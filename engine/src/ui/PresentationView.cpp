@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <utility>
 
 #include <imgui_internal.h>
@@ -182,7 +183,8 @@ float PresentationView::getDragDistance(const Presentation& presentation, const 
 // A press drags the surface once it travels past the slop along the axis the surface closes on, from where the surface showed, and its speed follows the last moments of the motion. The drag ends when the press lets go, which the next update settles.
 void PresentationView::followDrag(Presentation& presentation, ImGuiID item) {
     if (ImGui::IsItemActive()) {
-        const ImVec2 dragged = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
+        const math::Vec2 travel = context.getBackend().getPointer().getTravel();
+        const ImVec2 dragged{travel.x, travel.y};
         const float along = getDragDistance(presentation, dragged);
         const float across = presentation.getStyle() == Presentation::Style::Drawer ? dragged.y : dragged.x;
         if (!presentation.dragging) {
@@ -202,22 +204,22 @@ void PresentationView::followDrag(Presentation& presentation, ImGuiID item) {
         return;
     }
 
-    if (presentation.dragging && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    if (presentation.dragging && !context.getBackend().getPointer().isDown()) {
         requests.released = presentation.weak_from_this();
     }
 }
 
 // A tap outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, unless a control under the pointer took it.
 void PresentationView::followBackdrop(Presentation& presentation, const math::Rect& surface, const Navigation::Look& look) {
-    if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::GetCurrentContext()->HoveredIdPreviousFrame != 0) {
+    const PointerFrame& pointer = context.getBackend().getPointer();
+    if (!presentation.isModal() || !presentation.isDismissible() || look.inert || !pointer.hasBegun() || ImGui::GetCurrentContext()->HoveredIdPreviousFrame != 0) {
         return;
     }
 
-    const ImVec2 position = ImGui::GetIO().MousePos;
-    const math::Vec2 pointer{position.x, position.y};
+    const std::optional<math::Vec2> position = pointer.getPosition();
     const std::shared_ptr<Gui>& gui = presentation.getScreen()->getGui();
     const math::Rect kept = surface.isEmpty() && gui ? gui->getRoot().getBounds() : surface;
-    if (!kept.contains(pointer)) {
+    if (!position || !kept.contains(*position)) {
         requests.tapped = presentation.weak_from_this();
     }
 }

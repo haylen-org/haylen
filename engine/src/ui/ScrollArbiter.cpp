@@ -53,12 +53,12 @@ ImGuiID ScrollArbiter::choose(std::span<const Offer> offers) noexcept {
     return best != nullptr ? best->area : 0;
 }
 
-void ScrollArbiter::chooseArea(math::Vec2 pointer) {
+void ScrollArbiter::chooseArea() {
     const math::Vec2 motion = waiting.lines.isZero() ? waiting.points : waiting.lines;
     const float toward = vertical ? motion.y : motion.x;
     wheelOffers.clear();
     for (const Area& area : previousAreas) {
-        if (area.horizontal != vertical && area.hovered && area.maximum > 0.0 && area.bounds.contains(pointer)) {
+        if (area.horizontal != vertical && area.hovered && area.maximum > 0.0 && pointer && area.bounds.contains(*pointer)) {
             wheelOffers.push_back({.area = area.id, .size = area.bounds.width * area.bounds.height, .movable = toward > 0.0F ? area.position > 0.0 : area.position < area.maximum});
         }
     }
@@ -67,13 +67,13 @@ void ScrollArbiter::chooseArea(math::Vec2 pointer) {
 }
 
 // An item near the start or the end of an area scrolls it that way, faster the closer it gets, up to full speed at the edge and past it, and among the areas it nears that can move that way the smallest one scrolls, so an area inside another wins over it.
-void ScrollArbiter::chooseEdge(math::Vec2 pointer) {
+void ScrollArbiter::chooseEdge(math::Vec2 place) {
     edgeArea = 0;
     edgeFactor = 0.0F;
     float smallest = 0.0F;
     for (const EdgeArea& area : previousEdgeAreas) {
-        const float along = area.horizontal ? pointer.x - area.bounds.x : pointer.y - area.bounds.y;
-        const float across = area.horizontal ? pointer.y - area.bounds.y : pointer.x - area.bounds.x;
+        const float along = area.horizontal ? place.x - area.bounds.x : place.y - area.bounds.y;
+        const float across = area.horizontal ? place.y - area.bounds.y : place.x - area.bounds.x;
         const float length = area.horizontal ? area.bounds.width : area.bounds.height;
         const float breadth = area.horizontal ? area.bounds.height : area.bounds.width;
         if (area.edge <= 0.0F || across < 0.0F || across > breadth || along < -area.edge || along > length + area.edge) {
@@ -114,17 +114,16 @@ bool ScrollArbiter::releaseFinger() noexcept {
     return finger && !finger->travelled;
 }
 
-void ScrollArbiter::beginFrame(float seconds) {
-    const ImGuiIO& io = ImGui::GetIO();
-    const math::Vec2 pointer{io.MousePos.x, io.MousePos.y};
+void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
+    pointer = frame.getPosition();
     frameSeconds = seconds;
-    readPress();
+    readPress(frame);
 
     edgeAreas.swap(previousEdgeAreas);
     edgeAreas.clear();
     itemDragged = std::exchange(carrying, false) || ImGui::GetDragDropPayload() != nullptr;
-    if (itemDragged) {
-        chooseEdge(pointer);
+    if (itemDragged && pointer) {
+        chooseEdge(*pointer);
     } else {
         edgeArea = 0;
     }
@@ -140,8 +139,8 @@ void ScrollArbiter::beginFrame(float seconds) {
     // A gesture of a trackpad with phases lasts while its fingers are on it or its momentum goes on, until fingers touch it again. A wheel without phases that pauses, that rests while the pointer moves on or that turns to the other axis ends its gesture. The next wheel starts a gesture along the axis it moves most.
     const bool scrolled = !isEmpty(wheel);
     const bool turned = gesture && !phased && scrolled && trackTurn();
-    const bool pointerTravelled = (pointer - wheelPointer).getLengthSquared() > kPointerTravel * kPointerTravel;
-    const bool paused = quiet > kGesturePause || (quiet > kPointerPause && pointerTravelled);
+    const bool pointerMoved = pointer.has_value() != wheelPointer.has_value() || (pointer && (*pointer - *wheelPointer).getLengthSquared() > kPointerTravel * kPointerTravel);
+    const bool paused = quiet > kGesturePause || (quiet > kPointerPause && pointerMoved);
     if (gesture && !fingers && (turned || touched || (phased && wheel.momentum.isZero()) || paused)) {
         gesture = false;
     }
@@ -160,10 +159,10 @@ void ScrollArbiter::beginFrame(float seconds) {
         delivered.lines = start.lines;
         delivered.points = start.points;
         waiting = start;
-        chooseArea(pointer);
+        chooseArea();
         waiting = wheelArea == 0 ? start : Wheel{};
     } else if (!isEmpty(waiting)) {
-        chooseArea(pointer);
+        chooseArea();
         delivered.lines += waiting.lines;
         delivered.points += waiting.points;
         waiting = {};
@@ -187,8 +186,8 @@ void ScrollArbiter::beginFrame(float seconds) {
     dragOffers.clear();
 }
 
-// A held finger never reaches ImGui, so the areas read it here in place of the pointer of ImGui. A press that lifted in this frame keeps where it travelled and how it moved in its last frame, so an area can still take a finger that flicked away.
-void ScrollArbiter::readPress() {
+// A held finger never reaches the pointer of the UI, so the areas read it here in place of the pointer. A press that lifted in this frame keeps where it travelled and how it moved in its last frame, so an area can still take a finger that flicked away.
+void ScrollArbiter::readPress(const PointerFrame& frame) {
     const Press previous = press;
     if (held) {
         press = {.start = held->start, .travel = held->position - held->start, .motion = held->position - held->previous, .began = std::exchange(held->began, false), .down = true, .touch = true};
@@ -196,8 +195,7 @@ void ScrollArbiter::readPress() {
         return;
     }
 
-    const ImGuiIO& io = ImGui::GetIO();
-    const bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    const bool down = frame.isDown();
     if (!down && previous.down) {
         press = previous;
         press.began = false;
@@ -206,17 +204,14 @@ void ScrollArbiter::readPress() {
         return;
     }
 
-    const ImVec2 start = io.MouseClickedPos[ImGuiMouseButton_Left];
-    const ImVec2 travel = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
-    const math::Vec2 motion = down ? math::Vec2{io.MouseDelta.x, io.MouseDelta.y} : math::Vec2{};
-    press = {.start = {start.x, start.y}, .travel = {travel.x, travel.y}, .motion = motion, .began = ImGui::IsMouseClicked(ImGuiMouseButton_Left), .down = down, .touch = io.MouseSource == ImGuiMouseSource_TouchScreen};
+    const math::Vec2 motion = down ? frame.getMotion() : math::Vec2{};
+    press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .began = frame.hasBegun(), .down = down, .touch = frame.isTouch()};
 }
 
 ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ImGuiID area, const math::Rect& bounds, bool horizontal, double position, double maximum, bool hovered) {
     areas.push_back({.id = area, .bounds = bounds, .horizontal = horizontal, .position = position, .maximum = maximum, .hovered = hovered});
 
-    const ImVec2 pointer = ImGui::GetIO().MousePos;
-    AxisWheel result{.touched = touched && hovered && bounds.contains(math::Vec2{pointer.x, pointer.y})};
+    AxisWheel result{.touched = touched && hovered && pointer && bounds.contains(*pointer)};
     if (!gesture || vertical == horizontal || area != wheelArea) {
         return result;
     }
