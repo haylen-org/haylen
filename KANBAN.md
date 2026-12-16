@@ -13332,7 +13332,7 @@ Portões: os de todo bloco do plano, com as capturas de `interface` iguais antes
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** A metade iOS está no ramo `gui-text-ios` (350876b8f, sobre `gui-blocks`): um XCUITest muda o tamanho do texto do simulador com `xcrun simctl ui content_size` e confere em quatro tamanhos os textos do GUI-040 contra `UIFontMetrics`, e passou duas vezes seguidas no Mac. Dois defeitos do motor foram corrigidos: as métricas do iOS chegavam arredondadas aos pixels da tela, e a moldura dos testes crescia até tomar a região no maior tamanho. O `haylen test` passou no Linux (4511 testes). Falta: os três cartões "Level" do GUI-040 cortam a palavra no maior tamanho de acessibilidade, que se corrige no layout do teste antes de pousar, e a matriz completa do CI.
+- **Progress:** O corte "Lev" dos cartões do GUI-040 foi corrigido na raiz do motor no ramo `gui-text-ios` (cff17c87c): `text::Layout` passa a ter `minimumWidth`, a largura da palavra mais larga, também em Lua, um texto com menos espaço que a sua palavra mais larga se mede como quebra nessa largura, e uma linha que quebra passa um filho para a linha seguinte quando ele apertaria o conteúdo de um filho que cresce. Os cartões ficam lado a lado no tamanho padrão e um por linha no maior tamanho, sem palavra cortada. O XCUITest passou duas vezes seguidas nos quatro tamanhos e `haylen test` passou (4513). Falta, antes de pousar com `gui-blocks`: comparar as capturas das categorias de interface antes e depois na web, porque a medida vale para todo texto que quebra, e a matriz completa do CI.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-483](#kb-483)
 
