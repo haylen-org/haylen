@@ -13419,7 +13419,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** Quatro cenas de imagem da GPU, filtros, desfoque e sombras, máscaras e cantos arredondados, passam em Vulkan, OpenGL, WebGPU e WebGL2 no ramo gui-blocks; faltam o Metal e o Direct3D na bateria de CI e os tempos de GPU num Adreno 610.
+- **Progress:** O teste novo de imagem de grupos do ramo `gui-blocks` falhou só no Direct3D 12 do Windows (`group-blur`, 10376 pixels): o desfoque de um grupo abria as imagens da cadeia sem definir o que fica fora da região desfocada, e a composição do grupo lê a imagem inteira, então só funcionava onde a memória vinha zerada. A correção está no ramo `gui-blocks-d3d12` (0f52bea36): as duas cadeias do grupo são limpas em volta da região, e o desenho continua custando só a região. O teste novo `GroupTest.ClearsTheImagesOfItsBlursAroundWhatTheyBlur` falha sem a correção e passa com ela, e `haylen test` passou no Linux (4512). Falta a matriz completa provar o Direct3D 12 no Windows (execução 49731365891).
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-481](#kb-481), [KB-483](#kb-483)
 
