@@ -412,7 +412,7 @@ function Stage3D:render()
     self:draw(self.area)
 end
 
--- Draws the world of each pane over its backdrop through the camera of the pane. A test whose idea is a camera of its own, such as one that follows a car or a control that the test drives, overrides it, paints the backdrop with `self.orbit:drawBackdrop(self.stage)` and draws its cameras over it, made with `OrbitView.newEye` so they keep the conventions of the stage.
+-- Draws the world of each pane through the camera of the pane, which paints the backdrop behind it. A test whose idea is a camera of its own, such as one that follows a car or a control that the test drives, overrides it, paints the background of the screen with `self.orbit:drawBackdrop(self.stage)` and draws its cameras, made with `OrbitView.newEye` so they keep the conventions of the stage and its backdrop.
 function Stage3D:drawViews()
     self.orbit:render(self.stage)
 end
