@@ -28,7 +28,7 @@ class AndroidRuntime final {
     AndroidRuntime(const AndroidRuntime&) = delete;
     AndroidRuntime& operator=(const AndroidRuntime&) = delete;
 
-    // Sets the process up as the library loads: the crash guard, the services of Android, the Java side, which `JNI_OnLoad` reaches while the class loader of the app is in reach, and the start of the app for the holds of the engine. Returns the JNI version, or `JNI_ERR` when the APK lacks a class.
+    // Sets the process up as the library loads: the start of the process with the services of Android, the Java side, which `JNI_OnLoad` reaches while the class loader of the app is in reach, and the start of the app for the holds of the engine. Returns the JNI version, or `JNI_ERR` when the processor lacks an instruction of the build or the APK lacks a class.
     [[nodiscard]] static jint load(JavaVM& vm);
 
     // Attaches a new activity to the app, which starts the frame thread when it does not run.
