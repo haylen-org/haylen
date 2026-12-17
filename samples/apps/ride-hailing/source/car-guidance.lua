@@ -74,7 +74,7 @@ function CarGuidance:refreshTrips()
                 id = id,
                 name = place.name,
                 summary = #streets > 1 and 'Via ' .. streets[1] .. ' and ' .. streets[2] or 'Via ' .. streets[1],
-                details = #streets > 1 and string.format('%d turns', #streets - 1) or 'Straight ahead',
+                details = CarGuidance.turnsText(#streets - 1),
                 distance = length * CarGuidance.metersPerUnit,
                 seconds = CarDrive.secondsFor(length),
                 latitude = -y * CarGuidance.metersPerUnit / CarGuidance.metersPerDegree,
@@ -85,6 +85,15 @@ function CarGuidance:refreshTrips()
     if self.native then
         self.car.setTrips(self.trips)
     end
+end
+
+-- The count of the turns of a trip as the car display shows it.
+function CarGuidance.turnsText(count)
+    if count == 0 then
+        return 'Straight ahead'
+    end
+
+    return count == 1 and '1 turn' or string.format('%d turns', count)
 end
 
 -- The place of the trip of an id.

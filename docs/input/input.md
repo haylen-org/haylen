@@ -458,7 +458,7 @@ local scene = require('haylen.scene')
 
 scene.push({
     event = function(self, e)
-        if e.display == 'dashboard-car.carplay' and e.type == 'mouseScroll' then
+        if e.display == 'rides-car.carplay' and e.type == 'mouseScroll' then
             self.panX, self.panY = (self.panX or 0) + e.scrollX, (self.panY or 0) + e.scrollY
         end
     end,

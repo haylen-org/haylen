@@ -1,9 +1,10 @@
--- The automatic run of the headless platform: it searches a destination, compares the kinds of ride, requests one, follows the whole trip to the rating with its details in a sheet over the map, opens the menu, the trips, a past trip, the wallet and the account, opens links of the scheme and of the web, and requests a second ride that it cancels after the reasons and the alert, logs each step and quits, so an unattended run checks every path of the app.
+-- The automatic run of the headless platform: it checks the maps of the car displays, searches a destination, compares the kinds of ride, requests one, follows the whole trip to the rating with its details in a sheet over the map, opens the menu, the trips, a past trip, the wallet and the account, opens links of the scheme and of the web, and requests a second ride that it cancels after the reasons and the alert, logs each step and quits, so an unattended run checks every path of the app.
 local haylen = require('haylen')
 local log = require('haylen.log')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
+local CarChecks = require('car-checks')
 local Rides = require('rides')
 local Routes = require('routes')
 local Shell = require('shell')
@@ -15,6 +16,7 @@ Tour.interval = 1.5
 function Tour.steps()
     return {
         {'Map', function() end},
+        {'Check the car displays', function() CarChecks.run(Shell.scene, Shell.car) end},
         {'Search a destination', function() Shell.open(require('screens.search')) end},
         {'Type a place', function() local page = Shell.top() page.query = 'museum' page.gui:set('query', {value = 'museum'}) page:refresh() end},
         {'Preview the route', function() Shell.top():pick(Shell.top().shown[1].id) end},
