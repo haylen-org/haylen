@@ -4,14 +4,14 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None, round5 and round6 ended at 08:20 | US$218.90 (Cost Explorer of 2026-12-15, tax included, today not yet posted) | US$310 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | The machine round7 of the 3D lines | US$255.44 (Cost Explorer of 2026-12-17) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the VM is deallocated | US$0.20 (the disk, estimate) | US$10 | 🟢 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds of the streams one at a time behind the lock | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-16 08:45, after the deletion of round5 and round6, while the owner is away and the Mac haylen-batch-mac3 serves the macOS jobs of the queued matrices
+Last updated: 2026-12-17 08:35, at the launch of round7 for the 3D lines
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-16 08:45, after the deletion of round5 and round6, while t
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | — | — | — | — | — | — | Nothing, since the timers of round5 and round6 ended them at 08:20 and the coordinator deleted what they left | — | — |
+| 🟢 | round7 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge with a disk of 400 GB | On demand, shared by the 3D lines and the CarPlay line of the Ride Hailing app | us-east-1 | 2026-12-17 08:30 | 2026-12-17 18:30, by its shutdown timer | The 3D lines and the CarPlay line of the Ride Hailing app | About US$1.70 (estimate) | Just started |
 
 ### 🟣 Scaleway
 
