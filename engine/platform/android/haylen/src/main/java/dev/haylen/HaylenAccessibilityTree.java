@@ -40,6 +40,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static volatile HaylenAccessibilityTree current;
+    // The last tree that the engine handed, which the engine hands again only once it changes, so it outlives the activity and the surface of an activity that the system creates again serves it at once. Only the main thread reaches them.
+    private static Element[] latestElements = new Element[0];
+    private static long latestFocused;
 
     private record Element(long id, String role, String label, String value, String hint, Rect bounds, int states, int actions) {}
 
@@ -62,11 +65,12 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         manager = view.getContext().getSystemService(AccessibilityManager.class);
     }
 
-    // Serves the elements on the surface of the activity from now on, until it detaches. The activity creates its surface before it loads the native library, so it reports whether it wants the tree once the library is loaded.
+    // Serves the elements on the surface of the activity from now on, until it detaches, starting with the last tree that the engine handed. The activity creates its surface before it loads the native library, so it reports whether it wants the tree once the library is loaded.
     static HaylenAccessibilityTree attach(View view) {
         HaylenAccessibilityTree tree = new HaylenAccessibilityTree(view);
         ViewCompat.setAccessibilityDelegate(view, tree);
         tree.manager.addAccessibilityStateChangeListener(tree);
+        tree.show(latestElements, latestFocused);
         current = tree;
         return tree;
     }
@@ -114,6 +118,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
 
         main.post(() -> {
+            latestElements = parsed;
+            latestFocused = focusedId;
             HaylenAccessibilityTree tree = current;
             if (tree != null) {
                 tree.show(parsed, focusedId);

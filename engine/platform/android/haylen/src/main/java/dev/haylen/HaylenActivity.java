@@ -62,6 +62,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static final int STATUS_BAR_HIDDEN = 0;
     private static final int STATUS_BAR_AUTO = 1;
     private static final int STATUS_BAR_DARK = 3;
+    // The status bar before the engine applies one, when the activity shows the status bar of its meta-data.
+    private static final int STATUS_BAR_UNAPPLIED = -1;
 
     // The values of `Window::SystemGestures` in the engine, and the height of each side edge that Android lets an app keep the back gesture off, which `View.setSystemGestureExclusionRects` documents.
     private static final int SYSTEM_GESTURES_SYSTEM = 0;
@@ -86,11 +88,16 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     HaylenOutputs outputs;
     private OnBackPressedCallback backCallback;
     private final HaylenTouchpadSwipe touchpadSwipe = new HaylenTouchpadSwipe();
-    private int statusBar;
+    // The status bar of the meta-data of the activity.
+    private int launchedStatusBar;
     // Whether the app keeps the screen on, which outlives the activity, so an activity that the system creates again keeps the screen on too.
     private static volatile boolean screenKeptOn;
     // How the system gestures at the edges answer, which outlives the activity like the screen that stays on.
     private static volatile int systemGestures = SYSTEM_GESTURES_SYSTEM;
+    // The status bar that the engine applied, which outlives the activity like the screen that stays on.
+    private static volatile int statusBar = STATUS_BAR_UNAPPLIED;
+    // Whether the app takes back, which the engine reports only when it changes, so it outlives the activity like the screen that stays on. Back stays with the app while an app starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
+    private static volatile boolean backCaptured = true;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -133,8 +140,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         getWindow().getDecorView().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutChanged());
         turnScreen.refresh();
 
-        // Back stays with the app while it starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
-        backCallback = new OnBackPressedCallback(true) {
+        backCallback = new OnBackPressedCallback(backCaptured) {
             @Override
             public void handleOnBackPressed() {
                 onBack();
@@ -170,7 +176,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        statusBar = launchStatusBar();
+        launchedStatusBar = launchStatusBar();
         applyStatusBar();
         applySystemGestures();
         applyScreenKeptOn();
@@ -199,13 +205,14 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private void applyStatusBar() {
         Window window = getWindow();
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        if (statusBar == STATUS_BAR_HIDDEN) {
+        int shown = statusBar == STATUS_BAR_UNAPPLIED ? launchedStatusBar : statusBar;
+        if (shown == STATUS_BAR_HIDDEN) {
             controller.hide(WindowInsetsCompat.Type.statusBars());
             return;
         }
 
         controller.show(WindowInsetsCompat.Type.statusBars());
-        controller.setAppearanceLightStatusBars(statusBar == STATUS_BAR_DARK || (statusBar == STATUS_BAR_AUTO && !HaylenSystemState.isDark(getResources().getConfiguration())));
+        controller.setAppearanceLightStatusBars(shown == STATUS_BAR_DARK || (shown == STATUS_BAR_AUTO && !HaylenSystemState.isDark(getResources().getConfiguration())));
     }
 
     // The navigation bar shows while the system takes its gestures at once, and otherwise hides like the status bar, so the first swipe from the bottom or a side only shows the bars for a while and a second swipe acts. The deferred gestures also keep the back gesture off the lower part of the side edges, where the thumbs hold the controls of a game.
@@ -388,15 +395,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine with the value of `Window::StatusBar`, which follows the order of the names in `STATUS_BARS`.
     static void setStatusBar(int value) {
+        statusBar = value;
         HaylenActivity activity = HaylenBridge.activity();
-        if (activity == null) {
-            return;
+        if (activity != null) {
+            activity.runOnUiThread(activity::applyStatusBar);
         }
-
-        activity.runOnUiThread(() -> {
-            activity.statusBar = value;
-            activity.applyStatusBar();
-        });
     }
 
     // Called from the frame thread of the engine with the value of `Window::SystemGestures`.
@@ -419,9 +422,10 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     // Called from the frame thread of the engine whenever the app starts or stops taking the back button, which it takes while it captures back or edits a text field. The back callback takes back while it is enabled, and otherwise Android leaves the app with its predictive back animation.
     static void captureBack(boolean captured) {
+        backCaptured = captured;
         HaylenActivity activity = HaylenBridge.activity();
         if (activity != null) {
-            activity.runOnUiThread(() -> activity.backCallback.setEnabled(captured));
+            activity.runOnUiThread(() -> activity.backCallback.setEnabled(backCaptured));
         }
     }
 
