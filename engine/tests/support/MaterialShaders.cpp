@@ -7,8 +7,11 @@
 #include <Poco/StreamCopier.h>
 
 #include <format>
+#include <memory>
 #include <stdexcept>
 
+#include "graphics/ShaderPackage.hpp"
+#include "graphics/ShaderPackageWriter.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 #include "support/TestPaths.hpp"
@@ -34,6 +37,18 @@ std::vector<std::uint8_t> MaterialShaders::compile(const std::string& name, cons
     }
 
     return TestFiles::read(app.getPath() / "content" / "shaders" / (name + ".shader"));
+}
+
+std::vector<std::uint8_t> MaterialShaders::withGrownLibraryBlock(const std::vector<std::uint8_t>& package, const std::string& block, std::uint32_t bytes) {
+    const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(package);
+    graphics::ShaderPackageWriter::Contents contents = graphics::ShaderPackageWriter::keep(*read, [](const graphics::ShaderPackage::Program&) { return true; });
+    for (graphics::ShaderPackage::Layout& layout : contents.layouts) {
+        for (graphics::ShaderPackage::Block& declared : layout.blocks) {
+            declared.size += declared.name == block ? bytes : 0U;
+        }
+    }
+
+    return graphics::ShaderPackageWriter::write(contents);
 }
 
 // The tint material is compiled once for every test that needs it.

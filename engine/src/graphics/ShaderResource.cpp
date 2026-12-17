@@ -336,6 +336,37 @@ void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
     }
 }
 
+// The bindings of the shader library are those whose names the library owns.
+std::vector<ShaderResource::LibraryBinding> ShaderResource::readLibraryBindings(const LayoutInfo& layout) {
+    using Kind = LibraryBinding::Kind;
+    std::vector<LibraryBinding> library;
+    for (const Block& block : layout.blocks) {
+        if (isEngineBlock(block.name)) {
+            library.push_back({.kind = Kind::Block, .name = block.name, .slot = block.slot, .size = block.size});
+        }
+    }
+
+    for (const StorageInfo& buffer : layout.storageBuffers) {
+        if (isEngineBlock(buffer.name)) {
+            library.push_back({.kind = Kind::StorageBuffer, .name = buffer.name, .slot = buffer.slot, .size = buffer.size, .stride = buffer.stride});
+        }
+    }
+
+    for (const TextureInfo& texture : layout.textures) {
+        if (isEngineTexture(texture.name)) {
+            library.push_back({.kind = Kind::Texture, .name = texture.name, .slot = texture.slot, .type = static_cast<int>(texture.type), .sampleType = static_cast<int>(texture.sampleType)});
+        }
+    }
+
+    for (const SamplerInfo& sampler : layout.samplers) {
+        if (sampler.name.starts_with(kEnginePrefix)) {
+            library.push_back({.kind = Kind::Sampler, .name = sampler.name, .slot = sampler.slot, .type = static_cast<int>(sampler.type)});
+        }
+    }
+
+    return library;
+}
+
 // The reflections and the interfaces are checked once each, however many programs share them, and the programs point at them.
 void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     name = read->getName();
@@ -357,7 +388,13 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {
         layouts.push_back(readLayout(layout));
         readMaterialBindings(layouts.back());
+        layoutLibraries.push_back(readLibraryBindings(layouts.back()));
+        library.insert(library.end(), layoutLibraries.back().begin(), layoutLibraries.back().end());
     }
+
+    std::ranges::sort(library);
+    const auto repeated = std::ranges::unique(library);
+    library.erase(repeated.begin(), repeated.end());
 
     std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t> places;
     for (const ShaderPackage::Program& program : read->getPrograms()) {

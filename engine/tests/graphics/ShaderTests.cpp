@@ -158,6 +158,15 @@ class ShaderTest : public ::testing::Test {
         }
         return {};
     }
+
+    // The small shader whose texture and sampler belong to the shader library, with the name and the type of the texture as a version of the library gives them.
+    [[nodiscard]] static graphics::Shader withLibraryTexture(std::string_view name, std::uint8_t type) {
+        Contents contents = test::ShaderPackages::small();
+        contents.layouts[0].textures[0].name = name;
+        contents.layouts[0].textures[0].type = type;
+        contents.layouts[0].samplers[0].name = "haylen_table_sampler";
+        return graphics::Shader::parse(test::ShaderPackages::write(contents));
+    }
 };
 
 TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
@@ -251,6 +260,21 @@ TEST_F(ShaderTest, CompilesWithAppShadersIntoEveryProgramWithItsReflection) {
 }
 
 // The reader refuses bytes that are no package of this version, and every count, offset and size that points past the bytes it holds, before it allocates for it.
+// A program shares the library of other shaders when one of them declares every binding of the library that it declares with the same name, slot, size and type, so a binding that another version of the library names or types otherwise tells them apart, while the bindings of the shader itself never count.
+TEST_F(ShaderTest, TellsAProgramCompiledWithAnotherVersionOfTheLibrary) {
+    const std::array<graphics::Shader, 2> library{graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small())), withLibraryTexture("haylen_table", 0)};
+    const graphics::Shader own = library[0];
+    const graphics::Shader renamed = withLibraryTexture("haylen_old_table", 0);
+    const graphics::Shader layered = withLibraryTexture("haylen_table", 1);
+
+    EXPECT_TRUE(library[1].sharesLibraryWith("sprite", library));
+    EXPECT_TRUE(own.sharesLibraryWith("sprite", std::span(library).first(1)));
+    EXPECT_FALSE(library[1].sharesLibraryWith("sprite", std::span(library).first(1)));
+    EXPECT_FALSE(renamed.sharesLibraryWith("sprite", library));
+    EXPECT_FALSE(layered.sharesLibraryWith("sprite", library));
+    EXPECT_THROW((void)own.sharesLibraryWith("missing", library), std::invalid_argument);
+}
+
 TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
     const std::vector<std::uint8_t> valid = test::ShaderPackages::write(test::ShaderPackages::small());
     EXPECT_EQ(readError(valid), std::nullopt);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <compare>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -123,6 +124,26 @@ struct ShaderResource {
         [[nodiscard]] const Attribute* findAttribute(std::string_view attribute) const noexcept;
     };
 
+    // A binding of the shader library that a program declares by its name and slot: a uniform block with its size, a storage buffer with its size and stride, a texture with its type and sample type, or a sampler with its type.
+    struct LibraryBinding {
+        enum class Kind : std::uint8_t {
+            Block,
+            StorageBuffer,
+            Texture,
+            Sampler,
+        };
+
+        Kind kind = Kind::Block;
+        std::string name{};
+        int slot = 0;
+        std::uint32_t size = 0;
+        std::uint32_t stride = 0;
+        int type = 0;
+        int sampleType = 0;
+
+        [[nodiscard]] friend auto operator<=>(const LibraryBinding&, const LibraryBinding&) = default;
+    };
+
     // One program of the package: the program of the source it is a variant of, the features of its key and its code for each shader language it was compiled for.
     struct ProgramInfo {
         std::string program{};
@@ -144,6 +165,9 @@ struct ShaderResource {
     std::vector<std::string> storageBuffers;
     std::vector<std::string> readUniforms;
     std::vector<Shader::Property> properties;
+    // The bindings of the shader library that the programs declare, once each and in order, which tell the version of the library that the package was compiled with, and those of each reflection, in the order of `layouts`.
+    std::vector<LibraryBinding> library;
+    std::vector<std::vector<LibraryBinding>> layoutLibraries;
     // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
     struct NameHash {
         using is_transparent = void;
@@ -234,6 +258,7 @@ struct ShaderResource {
     void readMaterialBlocks(const ShaderPackage::Layout& layout);
     void readUsedUniforms(const ShaderPackage::Layout& layout);
     void readMaterialBindings(const LayoutInfo& layout);
+    [[nodiscard]] static std::vector<LibraryBinding> readLibraryBindings(const LayoutInfo& layout);
 
     // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.
     static void decode(const ShaderPackage& package, const Target& target, gpu::Device::Language language);
