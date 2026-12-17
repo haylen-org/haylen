@@ -18145,7 +18145,7 @@ Em 2026-12-17 o dono testou o Car Dashboard num carro real com CarPlay e pediu q
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Causa em investigação: as duas falhas são a primeira página sem SwiftShader do job, logo após um link longo; 500 repetições sob carga no round7 passaram; uma sonda no CI (run 50071752814) abre a página 150 vezes por job e guarda o rastro do protocolo de cada página que não chega ao ready.
+- **Progress:** Causa em investigação: as duas falhas são a primeira página sem SwiftShader do job, logo após um link longo, e a página nunca recebeu um contexto da GPU, parando antes da checagem gráfica do carregador; 500 repetições sob carga no round7 passaram, e na round7 segurar o processo da GPU no começo reproduz o sintoma. Na branch web-ready, a página e o runtime escrevem cada passo do início no console, e as falhas do splash também, com um check novo que falha sem a mudança, o que cumpre o terceiro critério. A causa raiz segue em prova nas sondas da CI.
 
 #### Description
 
