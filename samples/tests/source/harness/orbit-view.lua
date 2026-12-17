@@ -48,8 +48,9 @@ OrbitView.skyIntensity = 3.2
 OrbitView.exposure = 0.35
 OrbitView.toneMapping = 'neutral'
 
--- The backdrop of the panes, a studio sweep from the top down that stays still while the camera turns, painted once into a texture.
+-- The backdrop of the panes, a studio sweep from the top down that stays still while the camera turns, in the colors it shows. Each camera of the stage paints it as the background image of its view, so the light of glows, trails and flares adds over it as it does over the world, and the image holds the light that the exposure and the neutral curve of the stage show as these colors, whose darkest channel the toe of the curve squares.
 OrbitView.backdropStops = {{0, '#FF2A3141'}, {1, '#FF1C212C'}}
+OrbitView.backdropLight = {{0, '#FF464A55'}, {1, '#FF3B3D43'}}
 
 -- The actions that turn, pan and move the camera and frame the subject again while the play area has the focus. A test whose stick or triggers do something else leaves them out.
 function OrbitView.actions(options)
@@ -84,9 +85,6 @@ function OrbitView:init(options)
         local eye = OrbitView.newEye()
         self.panes[index] = {world = world, sky = sky, sun = sun, eye = eye, ownRig = false}
     end
-    local backdrop = graphics.newImage(4, 256)
-    backdrop:fillGradient({angle = math.pi / 2, stops = OrbitView.backdropStops})
-    self.backdrop = graphics.newTexture(backdrop, {filter = 'linear'})
     self.press = nil
     self.pinch = nil
     self.tapped = false
@@ -97,9 +95,10 @@ function OrbitView:init(options)
     end
 end
 
--- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage and ambient occlusion, which clears only the depth, so it draws over the backdrop. The table `options` takes the other properties of a camera, such as `fieldOfView` or `postEffects`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.
+-- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage, ambient occlusion and the backdrop of the stage as the background image of its view. The table `options` takes the other properties of a camera, such as `fieldOfView` or `postEffects`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.
 function OrbitView.newEye(options)
-    local settings = {clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping, effects = {'ambientOcclusion'}}
+    local background = {image = OrbitView.backdropTexture(), fit = 'stretch', intensity = 1 / OrbitView.exposure}
+    local settings = {clear = 'image', background = background, farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping, effects = {'ambientOcclusion'}}
     for key, value in pairs(options or {}) do
         settings[key] = value
     end
@@ -461,7 +460,7 @@ function OrbitView:followPinch(touches, motion)
     self.pinch = {middle = middle, spread = spread}
 end
 
--- Paints the backdrop of each pane and draws its world over it, behind the canvases of the test, which take the stage camera of the harness on top of it.
+-- Draws the world of each pane through its camera, which paints the backdrop behind it, behind the canvases of the test, which take the stage camera of the harness on top of it.
 function OrbitView:render(stage)
     self:drawBackdrop(stage)
     if not stage then
@@ -472,18 +471,28 @@ function OrbitView:render(stage)
     end
 end
 
--- Paints the background of the screen and the backdrop of each pane of the play area `stage`, behind the views that draw over it.
+-- Paints the background of the screen and the caption of each pane of the play area `stage` in the top color of the backdrop, which the view under it starts with.
 function OrbitView:drawBackdrop(stage)
     graphics2d.beginScreen({order = -1})
     local visible = viewport.visibleRect()
     graphics2d.drawRect(visible, ui.themeColor('background'))
-    if not stage then
+    if not stage or self.caption == 0 then
         return
     end
     for _, pane in ipairs(self.panes) do
         local rect = pane.rect or stage
-        graphics2d.draw(self.backdrop, rect.x, rect.y, {width = rect.width, height = rect.height, pivotX = 0, pivotY = 0})
+        graphics2d.drawRect(m.rect(rect.x, rect.y, rect.width, self.caption), OrbitView.backdropStops[1][2])
     end
+end
+
+-- The texture of the light of the backdrop, painted once for the app and shared by every camera of the stage.
+function OrbitView.backdropTexture()
+    if not OrbitView.backdropImage then
+        local sweep = graphics.newImage(4, 256)
+        sweep:fillGradient({angle = math.pi / 2, stops = OrbitView.backdropLight})
+        OrbitView.backdropImage = graphics.newTexture(sweep, {filter = 'linear'})
+    end
+    return OrbitView.backdropImage
 end
 
 -- The ray of the world under a point of the screen through the camera of the pane under it, the first pane when the point lies in none.

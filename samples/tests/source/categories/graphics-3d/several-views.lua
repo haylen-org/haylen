@@ -68,8 +68,7 @@ function SeveralViews:enter()
     self:legend({{'bad', 'Red car'}, {'body', 'Blue car'}})
     self.first = OrbitView.newEye()
     self.second = OrbitView.newEye()
-    -- The view behind the car clears to the backdrop, since the frame around it lies under it.
-    self.rear = OrbitView.newEye({fieldOfView = 0.8, clear = 'color', clearColor = OrbitView.backdropStops[1][2]})
+    self.rear = OrbitView.newEye({fieldOfView = 0.8})
     -- The map looks straight down on the ring through an orthographic projection, with the negative z axis at its top.
     self.map = graphics.newRenderTarget(SeveralViews.mapPixels, SeveralViews.mapPixels, {filter = 'linear'})
     self.above = OrbitView.newEye({projection = 'orthographic', orthographicSize = 21, position = m.vec3(0, 30, 0), clear = 'color', clearColor = OrbitView.backdropStops[2][2]})
@@ -155,7 +154,7 @@ function SeveralViews:update(dt)
     self:status(string.format('Views %d, draw calls %d, map updates %d', rendering.views3D or 0, rendering.drawCalls or 0, self.mapUpdates))
 end
 
--- The views share the view of the play area under the band of the legend, over the backdrop of the stage.
+-- The views share the view of the play area under the band of the legend, each with the backdrop of the stage behind its world.
 function SeveralViews:drawViews()
     local world = self:renderWorld()
     if self.mode == 'minimap' and self.mapDue then
