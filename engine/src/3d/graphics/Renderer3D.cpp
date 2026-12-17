@@ -663,6 +663,36 @@ struct Renderer3D::State {
         std::array<float, 4> settings{};
     };
 
+    // The rows of one image of a scene transition of 3D, which `transition3d.glsl` describes.
+    struct TransitionImageRows {
+        std::array<float, 4> size{};
+        std::array<float, 4> offsets{};
+        std::array<float, 4> depth{};
+        std::array<float, 4> range{};
+    };
+
+    // The block of a scene transition of 3D, whose rows `transition3d.glsl` describes.
+    struct TransitionBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> color{};
+        TransitionImageRows outgoing{};
+        TransitionImageRows incoming{};
+    };
+
+    // A transition of the frame and the area of its destination that it covers.
+    struct TransitionDraw {
+        Transition transition;
+        math::Rect area;
+    };
+
+    // The depth that the last 3D view of a frame wrote into a render target: the numbers that turn it into distances along the camera of that view, and the nearest and the farthest distances of the surfaces that the views of the frame drew there.
+    struct TargetDepth {
+        std::weak_ptr<graphics::RenderTargetResource> target;
+        ViewEffect3D::Reconstruction reconstruction{};
+        float nearest = 0.0F;
+        float farthest = 0.0F;
+    };
+
     // The block of the filter of the light of a view to the size of its area, whose rows `scale3d.glsl` describes.
     struct ScaleBlock {
         std::array<float, 4> settings{};
@@ -712,6 +742,12 @@ struct Renderer3D::State {
     static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
     static constexpr std::size_t kCopySamplerSlot = 11;
     static constexpr std::size_t kNoMask = std::numeric_limits<std::size_t>::max();
+
+    // The entries of the frame in the upper half of their range name the transitions of the frame, in their order, and the ones below it name views.
+    static constexpr std::size_t kTransitionEntry = std::numeric_limits<std::size_t>::max() / 2 + 1;
+
+    // The share of the depth of a scene that the soft edge of a scene transition of 3D spans.
+    static constexpr float kTransitionEdge = 0.06F;
     static constexpr std::size_t kCopySlot = 13;
     static constexpr std::size_t kShadowSlot = 5;
     static constexpr std::size_t kLightDataSlot = 6;
@@ -1123,6 +1159,10 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getResolvePipeline(gpu::Device::PixelFormat format);
     [[nodiscard]] gpu::Device::Pipeline getCasterPipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, gpu::Device::PixelFormat format, int samples, std::string_view label);
     void drawTargetDepth(const View& view);
+    void recordTargetDepth(const View& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest);
+    [[nodiscard]] TransitionImageRows getTransitionRows(const graphics::RenderTarget& image);
+    void compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass);
+    [[nodiscard]] gpu::Device::Pipeline getTransitionPipeline(const graphics::FramePass& pass);
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
@@ -1174,6 +1214,9 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> presentShader;
     std::optional<std::string> presentAdditiveProgram;
     std::optional<graphics::Shader> maskShader;
+    std::optional<graphics::Shader> transitionShader;
+    std::vector<TransitionDraw> transitions;
+    std::vector<TargetDepth> targetDepthRecords;
     std::optional<graphics::Shader> weightedShader;
     bool weighingWarned = false;
     bool transmissionWarned = false;
@@ -3797,18 +3840,52 @@ void Renderer3D::State::drawTargetDepth(const View& view) {
     gpu.applyScissor(clip);
     CasterPass pass{.format = *options.depthFormat, .samples = options.samples, .label = "haylen-depth3d", .view = &view, .stream = &getStream(view), .viewBlock = view.block, .instances = view.world->getInstances()};
     pass.viewBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
+    const math::Vec4 along = view.viewMatrix.getRow(2);
+    float nearest = std::numeric_limits<float>::max();
+    float farthest = 0.0F;
     for (const Draw& draw : view.draws) {
         const Material3D& material = getMaterial(pass.instances.materials[draw.place], pass.instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
         if (getDrawQueue(material) > Queue::Mask) {
             break;
         }
 
-        if (writesDepth(material.getOptions())) {
-            drawCaster(pass, draw);
+        if (!writesDepth(material.getOptions())) {
+            continue;
+        }
+
+        drawCaster(pass, draw);
+        for (std::uint32_t member = 0; member < draw.copies; ++member) {
+            const std::uint32_t place = draw.copies > 1 ? pass.stream->runPlaces[draw.first + member] : draw.place;
+            const math::Sphere& bounds = pass.instances.bounds[place];
+            const float distance = -(along.x * bounds.center.x + along.y * bounds.center.y + along.z * bounds.center.z + along.w);
+            nearest = std::min(nearest, std::max(distance - bounds.radius, 0.0F));
+            farthest = std::max(farthest, distance + bounds.radius);
         }
     }
 
     composer.endPass();
+    recordTargetDepth(view, target, first, nearest, farthest);
+}
+
+// The first view of a frame into a target replaces what the frame before recorded, and the later ones widen the distances that the record spans. The records of targets that no longer exist leave.
+void Renderer3D::State::recordTargetDepth(const View& view, const graphics::RenderTarget& target, bool first, float nearest, float farthest) {
+    std::erase_if(targetDepthRecords, [](const TargetDepth& record) { return record.target.expired(); });
+    auto found = std::ranges::find_if(targetDepthRecords, [&](const TargetDepth& record) { return record.target.lock() == target.getResource(); });
+    if (found == targetDepthRecords.end()) {
+        targetDepthRecords.push_back({.target = target.getResource()});
+        found = std::prev(targetDepthRecords.end());
+    }
+
+    TargetDepth& record = *found;
+    record.reconstruction = makeReconstruction(view);
+    if (first) {
+        record.nearest = nearest;
+        record.farthest = farthest;
+        return;
+    }
+
+    record.nearest = std::min(record.nearest, nearest);
+    record.farthest = std::max(record.farthest, farthest);
 }
 
 // A target keeps its depth from one pass to the next where it has a depth attachment and is not memoryless.
@@ -4457,6 +4534,80 @@ gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t 
     const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass");
     return target;
+}
+
+// The rows of an image of a transition: the numbers of the depth of its record, its nearest and farthest distances, the depth that a pixel without a surface holds, and whether a view filled its depth. A record without a surface spans a meter, which no pixel reads.
+Renderer3D::State::TransitionImageRows Renderer3D::State::getTransitionRows(const graphics::RenderTarget& image) {
+    const float cleared = depth.reversedDepth ? 0.0F : 1.0F;
+    const auto found = std::ranges::find_if(targetDepthRecords, [&](const TargetDepth& record) { return record.target.lock() == image.getResource(); });
+    if (found == targetDepthRecords.end()) {
+        return {.range = {0.0F, 1.0F, cleared, 0.0F}};
+    }
+
+    const bool drew = found->farthest > found->nearest;
+    return {
+        .size = found->reconstruction.size,
+        .offsets = found->reconstruction.offsets,
+        .depth = found->reconstruction.depth,
+        .range = {drew ? found->nearest : 0.0F, drew ? found->farthest : 1.0F, cleared, 1.0F},
+    };
+}
+
+// The transition replaces the pixels of the destination with the mix of its images, so the frame under it shows only through the images.
+void Renderer3D::State::compositeTransition(const TransitionDraw& draw, const graphics::FramePass& pass) {
+    if (!transitionShader) {
+        transitionShader = shaders.get("transition3d");
+        transitionShader->prepare(device);
+    }
+
+    const Transition& transition = draw.transition;
+    const graphics::RenderTarget& outgoing = transition.frames.outgoing;
+    const graphics::RenderTarget& incoming = transition.frames.incoming;
+    gpu::Device& gpu = device.getGpu();
+    gpu.applyViewport(draw.area);
+    gpu.applyScissor(draw.area.intersection(pass.bounds));
+    gpu.applyPipeline(getTransitionPipeline(pass));
+
+    const gpu::Device::Sampler linear = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = outgoing.getTexture().getResource()->getImage();
+    bindings.samplers[0] = linear;
+    bindings.textures[1] = incoming.getTexture().getResource()->getImage();
+    bindings.samplers[1] = linear;
+    bindings.textures[2] = outgoing.getDepthTexture().getResource()->getImage();
+    bindings.samplers[2] = nearest;
+    bindings.textures[3] = incoming.getDepthTexture().getResource()->getImage();
+    bindings.samplers[3] = nearest;
+    gpu.applyBindings(bindings);
+
+    const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(kIdentity, gpu.getPassTurns());
+    const TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
+    const math::Color color = transition.color;
+    const TransitionBlock block{
+        .settings = {static_cast<float>(transition.kind), std::clamp(transition.progress, 0.0F, 1.0F), kTransitionEdge, 0.0F},
+        .color = {color.r, color.g, color.b, color.a},
+        .outgoing = getTransitionRows(outgoing),
+        .incoming = getTransitionRows(incoming),
+    };
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&block, 1)));
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.draw(0, 3, 1);
+    ++stats.drawCalls;
+}
+
+// The pipelines of the transitions live with their program, one for each kind of destination, format and count of samples, and write every channel of an image and the colors of a swapchain that shows no transparency.
+gpu::Device::Pipeline Renderer3D::State::getTransitionPipeline(const graphics::FramePass& pass) {
+    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U);
+    if (const gpu::Device::Pipeline kept = transitionShader->findPipeline(key); kept.isValid()) {
+        return kept;
+    }
+
+    const gpu::Device::ColorTarget color{.format = pass.color, .writeMask = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All};
+    const graphics::Shader::Program& program = transitionShader->getProgram(device, "transition3d");
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-transition3d"}));
+    return transitionShader->keepPipeline(key, std::move(made));
 }
 
 // The effects run in the order that the camera names them, on the G-buffer of the view and the images of the frame before, and write the light of its screen, which its lit surfaces then read.
@@ -6202,6 +6353,25 @@ void Renderer3D::render(std::shared_ptr<RenderWorld3D> world, const Camera3D& ca
     render(std::move(world), camera, ViewOptions{});
 }
 
+// A transition reaches the destination as an entry of its own, which renders no pass of its own before the destination draws. Its images take a depth that the device samples, which the 3D graphics plugin asks for where the device has it.
+void Renderer3D::drawTransition(const Transition& transition) {
+    State& current = *state;
+    if (!current.drawing) {
+        throw std::logic_error("A scene transition of 3D draws only while the frame draws, such as in the render hook of a scene.");
+    }
+
+    if (!transition.frames.outgoing.getDepthTexture().isValid() || !transition.frames.incoming.getDepthTexture().isValid()) {
+        throw std::invalid_argument("The scene transitions of 3D read how far the surfaces of the scenes lie, and this device samples no depth image of the format of 3D views. Use a transition of 2D, such as \"crossFade\", on this device.");
+    }
+
+    if (current.waitsForShaders()) {
+        return;
+    }
+
+    current.transitions.push_back({.transition = transition, .area = current.getDestination(current.composer.getCurrentDestination())});
+    current.composer.addEntry(*this, State::kTransitionEntry + current.transitions.size() - 1, 0);
+}
+
 // Every subcamera is checked before the first one draws, so a group that cannot draw adds no view, and the first subcamera that shows in the destination leads the others.
 void Renderer3D::renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options) {
     State& current = *state;
@@ -6518,6 +6688,10 @@ bool Renderer3D::readsScreen() const {
 }
 
 void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
+    if (entry >= State::kTransitionEntry) {
+        return;
+    }
+
     State::View& view = state->views[entry];
     state->drawShadows(view);
     state->drawSurfaces(view);
@@ -6626,6 +6800,11 @@ void Renderer3D::State::presentColors(const View& view, const graphics::FramePas
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
 void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const graphics::FramePass& pass) {
     State& current = *state;
+    if (entry >= State::kTransitionEntry) {
+        current.compositeTransition(current.transitions[entry - State::kTransitionEntry], pass);
+        return;
+    }
+
     const State::View& view = current.views[entry];
     const math::Rect clip = view.scissor.intersection(pass.bounds);
     if (clip.isEmpty()) {
@@ -6670,6 +6849,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
 void Renderer3D::endFrame() noexcept {
     State& current = *state;
     current.drawing = false;
+    current.transitions.clear();
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         if (current.views[index].capture != 0 && !current.captures.empty()) {
