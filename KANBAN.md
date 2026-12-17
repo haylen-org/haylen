@@ -17970,7 +17970,7 @@ Em 2026-12-17 a linha 3d-graphics-stage viu o teste StreamedSoundTest.EndsAVoice
 - **Type:** improvement
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** O ramo android-relaunch-keeps-app-2 (764fbf96d) espera a correção da câmera de teste do Android: a falha do teste da câmera não vem desta mudança, e sim da lentidão da câmera emulada, que a linha do Android investiga quadro a quadro.
+- **Progress:** O ramo android-relaunch-keeps-app-2 (764fbf96d) espera a correção da câmera de teste do Android: a falha do teste da câmera não vem desta mudança, e sim da lentidão da câmera emulada, que a linha do Android investiga quadro a quadro. A sonda 670c achou um segundo defeito: a atividade reiniciada não mostrava a árvore de acessibilidade, porque o host só manda a árvore, a barra de status e a captura do voltar quando mudam, e os objetos Java que guardam isso nascem de novo com a atividade. A correção (b1d12b6c5) guarda esse estado pelo processo inteiro, entrega a última árvore a uma superfície nova e informa o voltar a cada início de app. O novo teste de UI theStatusBarStaysWhenTheActivityRelaunches falha sem ela. A sonda 670d roda com a correção e a da câmera.
 
 #### Description
 
