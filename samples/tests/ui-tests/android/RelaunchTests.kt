@@ -34,12 +34,12 @@ class RelaunchTests : HaylenUiTestCase() {
                 launchApp(listOf("--test", CODE))
                 waitFor(CODE)
             }
+
+            // The palette of the last round may relaunch the activity at any moment from here, so the test keeps no node or window of it.
+            assertTrue("The palette of the system relaunched the app in no round, so the test did not relaunch it while it started.", countRelaunchesSince(start) > 0)
         } finally {
             restorePalette(saved)
         }
-
-        assertTrue("The palette of the system relaunched the app in no round, so the test did not relaunch it while it started.", countRelaunchesSince(start) > 0)
-        saveScreenshot("relaunched")
     }
 
     // The shell of the runner splits a command at its spaces, so the value of the setting holds none.
