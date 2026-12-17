@@ -16731,7 +16731,7 @@ Em 2026-12-09 o dono viu no demo do site o P3D-017 (Water) cheio de defeitos. A 
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 6
-- **Progress:** As chamadas de desenho seguem as malhas (teste de 600 instâncias numa chamada, 21 chamadas para 4000 brinquedos no benchmark e 47 a 50 no STR-008 nas duas APIs da web) e o posicionamento custa 0,11 ms por quadro, mas faltam o custo da passagem para o Lua com os corpos dormindo contra um orçamento e o quadro médio e o 1% mais lento antes e depois no WebGPU, no WebGL2 e no Metal.
+- **Progress:** As chamadas de desenho seguem as malhas (teste de 600 instâncias numa chamada, 21 chamadas para 4000 brinquedos no benchmark e 47 a 50 no STR-008 nas duas APIs da web) e o posicionamento custa 0,11 ms por quadro, mas faltam o custo da passagem para o Lua com os corpos dormindo contra um orçamento e o quadro médio e o 1% mais lento antes e depois no WebGPU, no WebGL2 e no Metal. Pronto para o trem 3 no ramo 3d-web-perf-2 (587dfc202), rebaseado sobre o trem 2: os testes do engine (4570), o projeto de testes sem janela (572), o GCC sem aviso, o formato, o pytest e a run de push passam.
 
 #### Description
 
@@ -16849,6 +16849,7 @@ Hoje um app passa as posições dos corpos para as instâncias de malha pelo Lua
 - **Type:** improvement
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** Pronto para o trem 3 no ramo 3d-web-perf-2 (587dfc202), rebaseado sobre o trem 2: os testes do engine (4570), o projeto de testes sem janela (572), o GCC sem aviso, o formato, o pytest e a run de push passam.
 
 #### Description
 
