@@ -2,7 +2,11 @@
 
 #include <cstddef>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
@@ -120,8 +124,12 @@ class ContractValues final {
         return {value.a, value.b, value.c, value.d, value.tx, value.ty};
     }
 
-    // The text of a variant stays in the variant, so the converted value lives as long as the variant. An object reaches the contract only as the handle of its registered type, which the type service converts.
+    // The text, the list and the map of a variant stay in the variant, so the converted value lives as long as the variant. An object reaches the contract only as the handle of its registered type, which the type service converts.
     [[nodiscard]] static HaylenVariant toC(const Variant& value) {
+        if (!value.canCross()) {
+            throw ContractError(HAYLEN_RESULT_INVALID, "An object crosses the plugin contract only as the handle of its registered type, which the service \"haylen.core.Types\" gives, also inside a list or a map.");
+        }
+
         HaylenVariant result{};
         switch (value.getKind()) {
         case Variant::Kind::Null:
@@ -163,8 +171,16 @@ class ContractValues final {
             result.kind = HAYLEN_VARIANT_COLOR;
             result.value.color = toC(value.getColor());
             break;
+        case Variant::Kind::List:
+            result.kind = HAYLEN_VARIANT_LIST;
+            result.value.list = value.getContractList();
+            break;
+        case Variant::Kind::Map:
+            result.kind = HAYLEN_VARIANT_MAP;
+            result.value.map = value.getContractMap();
+            break;
         case Variant::Kind::Object:
-            throw ContractError(HAYLEN_RESULT_INVALID, "An object crosses the plugin contract only as the handle of its registered type, which the service \"haylen.core.Types\" gives.");
+            break;
         }
         return result;
     }
@@ -191,8 +207,38 @@ class ContractValues final {
             return Variant::fromQuat(fromC(value.value.quat));
         case HAYLEN_VARIANT_COLOR:
             return Variant::fromColor(fromC(value.value.color));
+        case HAYLEN_VARIANT_LIST:
+            return fromC(value.value.list);
+        case HAYLEN_VARIANT_MAP:
+            return fromC(value.value.map);
         default:
             throw ContractError(HAYLEN_RESULT_INVALID, "A handle reaches C++ as an object only through the service \"haylen.core.Types\", which knows its registered type.");
+        }
+    }
+
+  private:
+    [[nodiscard]] static Variant fromC(const HaylenVariantList& list) {
+        std::vector<Variant> items;
+        items.reserve(list.count);
+        for (std::size_t index = 0; index < list.count; ++index) {
+            items.push_back(fromC(list.items[index]));
+        }
+
+        return Variant::fromList(std::move(items));
+    }
+
+    // The engine sorts the keys of a map that comes from C, and a map that holds a key twice fails as an invalid value.
+    [[nodiscard]] static Variant fromC(const HaylenVariantMap& map) {
+        std::vector<std::pair<std::string, Variant>> entries;
+        entries.reserve(map.count);
+        for (std::size_t index = 0; index < map.count; ++index) {
+            entries.emplace_back(std::string(fromC(map.keys[index])), fromC(map.values[index]));
+        }
+
+        try {
+            return Variant::fromMap(std::move(entries));
+        } catch (const std::invalid_argument& failure) {
+            throw ContractError(HAYLEN_RESULT_INVALID, failure.what());
         }
     }
 };

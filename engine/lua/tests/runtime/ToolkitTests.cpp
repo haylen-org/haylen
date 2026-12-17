@@ -26,6 +26,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/VariantConverter.hpp"
 #include "runtime/ErrorReader.hpp"
 #include "runtime/Owners.hpp"
 #include "runtime/Probe.hpp"
@@ -919,6 +920,30 @@ TEST(OwnersTest, AReleaseEndsTheLifetimeOfTheOwnerAndACollectionEndsTheNextOne) 
     lua_pop(L, 1);
     lua_gc(L, LUA_GCCOLLECT, 0);
     EXPECT_TRUE(collected.isEnded());
+}
+
+// A table of plain data becomes a list or a map and comes back as the same table, so values that Lua, C++ and plugins share hold what scripts pass.
+TEST(VariantConverterTest, MovesListsAndMapsBetweenLuaAndValues) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    // clang-format off
+    lua_pushcfunction(L, [](lua_State* state) -> int {
+        const haylen::core::Variant value = VariantConverter::read(state, 1);
+        VariantConverter::push(state, value);
+        lua::Stack::push(state, haylen::core::Variant::kindName(value.getKind()));
+        return 2;
+    });
+    // clang-format on
+    lua_setglobal(L, "carry");
+
+    EXPECT_EQ(fixture.lua("local value, kind = carry({3, 'gold', {true}}) return kind .. ' ' .. #value .. ' ' .. value[2] .. ' ' .. tostring(value[3][1])"), "list 3 gold true");
+    EXPECT_EQ(fixture.lua("local value, kind = carry({level = 3, tags = {'fast'}}) return kind .. ' ' .. value.level .. ' ' .. value.tags[1]"), "map 3 fast");
+    EXPECT_EQ(fixture.lua("local _, kind = carry({}) return kind"), "list");
+    EXPECT_EQ(fixture.lua("local value, kind = carry(require('haylen.math').vec2(1, 2)) return kind .. ' ' .. value.y"), "vec2 2.0");
+
+    EXPECT_NE(fixture.lua("carry({1, 2, name = 'mixed'})").find("A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both."), std::string::npos);
+    EXPECT_NE(fixture.lua("carry({action = print})").find("not a function"), std::string::npos);
+    EXPECT_NE(fixture.lua("local loop = {} loop.self = loop carry(loop)").find("A value holds tables at most 64 levels deep"), std::string::npos);
 }
 
 } // namespace haylen::lua

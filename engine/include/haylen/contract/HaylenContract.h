@@ -120,9 +120,24 @@ typedef struct HaylenTransform2D {
 } HaylenTransform2D;
 
 // The kinds of value that a variant holds.
-enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10 };
+enum HaylenVariantKind { HAYLEN_VARIANT_NULL = 0, HAYLEN_VARIANT_BOOL = 1, HAYLEN_VARIANT_INTEGER = 2, HAYLEN_VARIANT_NUMBER = 3, HAYLEN_VARIANT_STRING = 4, HAYLEN_VARIANT_VEC2 = 5, HAYLEN_VARIANT_VEC3 = 6, HAYLEN_VARIANT_VEC4 = 7, HAYLEN_VARIANT_QUAT = 8, HAYLEN_VARIANT_COLOR = 9, HAYLEN_VARIANT_HANDLE = 10, HAYLEN_VARIANT_LIST = 11, HAYLEN_VARIANT_MAP = 12 };
 
-// Any value of the kinds of `HaylenVariantKind`, for generic access through the type registry. A handle names its registered type in `type`, which is 0 for the other kinds, and a text is borrowed like every text that crosses.
+struct HaylenVariant;
+
+// The values of a list, in order.
+typedef struct HaylenVariantList {
+    const struct HaylenVariant* items;
+    size_t count;
+} HaylenVariantList;
+
+// The entries of a map, with its keys in ascending byte order, no key twice, and the value of each key at the place of the key.
+typedef struct HaylenVariantMap {
+    const HaylenString* keys;
+    const struct HaylenVariant* values;
+    size_t count;
+} HaylenVariantMap;
+
+// Any value of the kinds of `HaylenVariantKind`, for generic access through the type registry and for the values that a call hands over as they are, such as the parameters of a scene. A handle names its registered type in `type`, which is 0 for the other kinds, and a text, a list and a map are borrowed like every value that crosses, with every value inside them.
 typedef struct HaylenVariant {
     uint32_t kind;
     uint32_t type;
@@ -137,6 +152,8 @@ typedef struct HaylenVariant {
         HaylenQuat quat;
         HaylenColor color;
         HaylenHandle handle;
+        HaylenVariantList list;
+        HaylenVariantMap map;
     } value;
 } HaylenVariant;
 
