@@ -392,8 +392,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             return jpeg.toByteArray()
         }
 
-        // Turns the planes of a YUV frame into RGBA pixels with the coefficients of BT.601.
-        // Copies the planes out of their buffers at once and converts them with whole numbers in arrays, since a call of the buffers for every pixel takes longer than the time between two frames of the camera on a slow device.
+        // Turns the planes of a YUV frame into RGBA pixels with the coefficients of BT.601. It copies each plane out of its buffer at once and converts it in arrays, since a call of the buffers for every pixel takes longer than the time between two frames of the camera on a slow device.
         private fun convert(image: android.media.Image) {
             val (luma, blue, red) = image.planes
             lumaPlane = read(luma.buffer, lumaPlane)
@@ -405,12 +404,13 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
                 val blueRow = (y / 2) * blue.rowStride
                 val redRow = (y / 2) * red.rowStride
                 for (x in 0 until WIDTH) {
-                    val brightness = 298 * ((lumaPlane[lumaRow + x * luma.pixelStride].toInt() and 0xFF) - 16)
+                    val brightness = (lumaPlane[lumaRow + x * luma.pixelStride].toInt() and 0xFF) - 16
                     val u = (bluePlane[blueRow + (x / 2) * blue.pixelStride].toInt() and 0xFF) - 128
                     val v = (redPlane[redRow + (x / 2) * red.pixelStride].toInt() and 0xFF) - 128
-                    converted[out] = channel(brightness + 409 * v)
-                    converted[out + 1] = channel(brightness - 100 * u - 208 * v)
-                    converted[out + 2] = channel(brightness + 516 * u)
+                    val scaled = 1.164f * brightness
+                    converted[out] = clamp(scaled + 1.596f * v)
+                    converted[out + 1] = clamp(scaled - 0.392f * u - 0.813f * v)
+                    converted[out + 2] = clamp(scaled + 2.017f * u)
                     converted[out + 3] = OPAQUE
                     out += 4
                 }
@@ -426,15 +426,15 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             stream.push(pixels, WIDTH, HEIGHT, WIDTH * 4, (System.nanoTime() - opened) / 1e9)
         }
 
-        // The bytes of the buffer in the array, which takes a new array only when the size of the plane changes.
+        // The bytes of the buffer from its start, at the same indices as the buffer, in the array, which takes a new array only when the size of the plane changes.
         private fun read(buffer: ByteBuffer, kept: ByteArray): ByteArray {
+            buffer.rewind()
             val bytes = if (kept.size == buffer.remaining()) kept else ByteArray(buffer.remaining())
             buffer.get(bytes)
             return bytes
         }
 
-        // A channel of the conversion of BT.601, in 256ths, rounded and kept within a byte.
-        private fun channel(value: Int): Byte = ((value + 128) shr 8).coerceIn(0, 255).toByte()
+        private fun clamp(value: Float): Byte = value.toInt().coerceIn(0, 255).toByte()
 
         companion object {
             const val WIDTH = 640
