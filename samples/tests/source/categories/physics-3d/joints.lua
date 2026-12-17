@@ -21,39 +21,39 @@ function Joints:enter()
 
     local world = physics3d.newWorld({owner = self})
     self.world = world
-    self:look({yaw = math.rad(-30), bounds = m.box({-10.8, 0, -0.6}, {10.8, 6.4, 0.6})})
-    self.floor = world:addBody({type = 'static', shape = physics3d.newBox({25, 0.25, 4.5}), position = {0, -0.125, 0}})
+    self:look({yaw = math.rad(-18), bounds = m.box({-8.4, 0, -0.8}, {7.6, 6.4, 0.8})})
+    self.floor = world:addBody({type = 'static', shape = physics3d.newBox({17, 0.25, 4}), position = {0, -0.125, 0}})
     self.statics = {}
     self.links = {}
 
-    self.mill = world:addBody({shape = physics3d.newBox({3.2, 0.3, 0.3}), position = {-9, 4, 0}})
-    self.hinge = world:addJoint('hinge', self.mill, nil, {point = {-9, 4, 0}, axis = {0, 0, 1}})
-    self.millPost = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 4, 0.3}), position = {-9, 2, -0.4}})
+    self.mill = world:addBody({shape = physics3d.newBox({3.2, 0.3, 0.3}), position = {-6.6, 4, 0}})
+    self.hinge = world:addJoint('hinge', self.mill, nil, {point = {-6.6, 4, 0}, axis = {0, 0, 1}})
+    self.millPost = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 4, 0.3}), position = {-6.6, 2, -0.4}})
     self.statics[#self.statics + 1] = self.millPost
 
-    self.pistonBase = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 3, 1}), position = {-4.5, 1.5, 0}})
+    self.pistonBase = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 3, 1}), position = {-3.3, 1.5, 0}})
     self.statics[#self.statics + 1] = self.pistonBase
-    self.piston = world:addBody({shape = physics3d.newBox({0.8, 0.6, 0.6}), position = {-4.5, 2, 0}, gravityScale = 0})
-    self.slider = world:addJoint('slider', self.pistonBase, self.piston, {point = {-4.5, 2, 0}, axis = {0, 1, 0}, lower = -1.5, upper = 1.5})
+    self.piston = world:addBody({shape = physics3d.newBox({0.8, 0.6, 0.6}), position = {-3.3, 2, 0}, gravityScale = 0})
+    self.slider = world:addJoint('slider', self.pistonBase, self.piston, {point = {-3.3, 2, 0}, axis = {0, 1, 0}, lower = -1.5, upper = 1.5})
 
-    local anchor = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = {-0.5, 6, 0}})
+    local anchor = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = {-1, 6, 0}})
     self.statics[#self.statics + 1] = anchor
     local previous = anchor
     for link = 1, 6 do
-        local body = world:addBody({shape = physics3d.newBox({0.5, 0.12, 0.12}), position = {-0.5 + link * 0.5 - 0.25, 6, 0}})
-        world:addJoint('point', previous, body, {point = {-0.5 + (link - 1) * 0.5, 6, 0}})
+        local body = world:addBody({shape = physics3d.newBox({0.5, 0.18, 0.18}), position = {-1 + link * 0.5 - 0.25, 6, 0}})
+        world:addJoint('point', previous, body, {point = {-1 + (link - 1) * 0.5, 6, 0}})
         self.links[#self.links + 1] = body
         previous = body
     end
 
-    local hook = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = {4.5, 6, 0}})
+    local hook = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = {2.8, 6, 0}})
     self.statics[#self.statics + 1] = hook
-    self.weight = world:addBody({shape = physics3d.newSphere(0.4), position = {4.5, 2.5, 0}})
-    self.spring = world:addJoint('distance', hook, self.weight, {point = {4.5, 6, 0}, secondPoint = {4.5, 2.5, 0}, lower = 2.5, upper = 3.5, limitSpring = {frequency = self.frequency, damping = 0.1}})
+    self.weight = world:addBody({shape = physics3d.newSphere(0.4), position = {2.8, 2.5, 0}})
+    self.spring = world:addJoint('distance', hook, self.weight, {point = {2.8, 6, 0}, secondPoint = {2.8, 2.5, 0}, lower = 2.5, upper = 3.5, limitSpring = {frequency = self.frequency, damping = 0.1}})
     self.links[#self.links + 1] = self.weight
-    self.springLine = self:showLine(m.vec3(4.5, 6, 0), self.weight.position, 'soft')
+    self.springLine = self:showLine(m.vec3(2.8, 6, 0), self.weight.position, 'soft')
 
-    self.shelfPost = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 3, 1}), position = {8, 1.5, 0}})
+    self.shelfPost = world:addBody({type = 'static', shape = physics3d.newBox({0.3, 3, 1}), position = {5, 1.5, 0}})
     self.statics[#self.statics + 1] = self.shelfPost
     self.heavyBall = physics3d.newSphere(0.35, {density = 8000})
     self.heavyBalls = {}
@@ -71,10 +71,11 @@ function Joints:enter()
     self:setSpeed(self.speed)
     self:setTarget(self.target)
     self:reach(world)
-    self:label({text = 'Hinge motor', at = m.vec3(-9, 4, 0), around = m.box({-10.6, 2.4, -0.3}, {-7.4, 5.6, 0.3})})
-    self:label({text = 'Slider motor', at = m.vec3(-4.5, 3, 0), around = m.box({-4.9, 0, -0.5}, {-4.1, 3.5, 0.5})})
-    self:label({text = 'Distance spring', at = m.vec3(4.5, 4.5, 0), around = m.box({4, 2, -0.4}, {5, 6.1, 0.4})})
-    self:label({text = 'Fixed joint that breaks', at = m.vec3(8.15, 2.6, 0), around = m.box({7.85, 0, -0.5}, {10.55, 3, 0.5})})
+    self:label({text = 'Hinge motor', at = m.vec3(-6.6, 4, 0), around = m.box({-8.2, 2.4, -0.3}, {-5, 5.6, 0.3})})
+    self:label({text = 'Slider motor', at = m.vec3(-3.3, 3, 0), around = m.box({-3.7, 0, -0.5}, {-2.9, 3.5, 0.5})})
+    self:label({text = 'Chain of point joints', at = m.vec3(-1, 6, 0), around = m.box({-1.3, 2.8, -0.3}, {2, 6.1, 0.3})})
+    self:label({text = 'Distance spring', at = m.vec3(2.8, 4.5, 0), around = m.box({2.3, 2, -0.4}, {3.3, 6.1, 0.4})})
+    self:label({text = 'Fixed joint that breaks', at = m.vec3(5.15, 2.6, 0), around = m.box({4.85, 0, -0.5}, {7.55, 3, 0.5})})
 
     self:frame({
         code = self:codeText(),
@@ -118,7 +119,7 @@ function Joints:buildShelf()
         self:forget(self.shelf)
         self.shelf:destroy()
     end
-    self.shelf = self.world:addBody({shape = physics3d.newBox({2.4, 0.2, 1}), position = {9.35, 2.6, 0}})
+    self.shelf = self.world:addBody({shape = physics3d.newBox({2.4, 0.2, 1}), position = {6.35, 2.6, 0}})
     self:show(self.shelf, {color = 'wood'})
     self.glue = self.world:addJoint('fixed', self.shelfPost, self.shelf, {breakForce = self.breakForce})
 end
@@ -129,7 +130,7 @@ function Joints:dropHeavyBall()
         self:forget(oldest)
         oldest:destroy()
     end
-    local ball = self.world:addBody({shape = self.heavyBall, position = {9.8, 7, 0}})
+    local ball = self.world:addBody({shape = self.heavyBall, position = {6.8, 7, 0}})
     self.heavyBalls[#self.heavyBalls + 1] = ball
     self:show(ball, {shape = self.heavyBall, color = 'metal'})
 end
@@ -156,7 +157,7 @@ end
 
 function Joints:update(dt)
     Joints.super.update(self, dt)
-    self:placeRod(self.springLine, m.vec3(4.5, 6, 0), self.weight.position, PhysicsView3D.lineRadius)
+    self:placeRod(self.springLine, m.vec3(2.8, 6, 0), self.weight.position, PhysicsView3D.lineRadius)
     self:setCode(self:codeText())
     local shelf = self.glue.valid and 'holds' or 'broke'
     self:status(string.format('Windmill %.0f degrees, piston %.2f m, spring %.2f m, shelf %s, breaks %d.', math.deg(self.hinge.angle), self.slider.position, self.spring.length, shelf, self.broken))
