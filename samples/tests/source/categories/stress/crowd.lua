@@ -59,10 +59,8 @@ Crowd.parts = {
 -- The levels of detail of every part: a character far away keeps its shape with fewer faces.
 Crowd.levels = {{segments = 10, rings = 6}, {segments = 6, rings = 4, screenSize = 0.05}, {segments = 4, rings = 3, screenSize = 0.015}}
 
-Crowd.shirts = {
-    {r = 1, g = 0.45, b = 0.4, a = 1}, {r = 1, g = 0.78, b = 0.3, a = 1}, {r = 0.45, g = 0.88, b = 0.62, a = 1},
-    {r = 0.45, g = 0.68, b = 1, a = 1}, {r = 0.75, g = 0.55, b = 1, a = 1}, {r = 0.95, g = 0.95, b = 0.95, a = 1},
-}
+-- The shirts take the colors of the palette of the stage.
+Crowd.shirts = Stage3D.paletteColors({'bad', 'accent', 'good', 'body', 'soft', 'stone'})
 
 Crowd.actions = {
     {name = 'more', type = 'button', bindings = {'key:equal', 'key:keypadAdd', 'button:north'}},
@@ -152,6 +150,7 @@ end
 
 function Crowd:enter()
     local world = self:renderWorld()
+    self:look({bounds = m.box({-Crowd.extent, 0, -Crowd.extent}, {Crowd.extent, 1.5, Crowd.extent})})
     self:buildSquare(world)
     self.meshes = {}
     for name, shape in pairs(Crowd.shapes()) do
@@ -176,7 +175,6 @@ function Crowd:enter()
     self.wanted = Crowd.start
     self.animating = true
     self.callAge = Crowd.callTime
-    self.orbit:frame(m.box({-Crowd.extent, 0, -Crowd.extent}, {Crowd.extent, 1.5, Crowd.extent}))
 
     self.readout = Readout(self, {
         {id = 'walkers', label = 'Walkers'},
@@ -228,20 +226,21 @@ function Crowd:tourSteps()
     }
 end
 
--- The paved square with the fountain and the planters, drawn as meshes, and the same shapes as the geometry that the navigation mesh bakes from.
+-- The square on the plinth with the fountain and the planters, drawn as meshes in the materials of the palette, and the same shapes as the geometry that the navigation mesh bakes from.
 function Crowd:buildSquare(world)
     local extent, height = Crowd.extent, Crowd.obstacleHeight
-    world:add({mesh = shapes.floor(extent * 2 + 6), materials = {graphics3d.newMaterial({baseColor = {r = 0.72, g = 0.68, b = 0.6, a = 1}, roughness = 0.9})}, castsShadows = false})
-    local stone = {0.62, 0.62, 0.66}
-    local water = {0.2, 0.45, 0.8}
-    local fountain = Lathe.mesh({{profile = {
-        {0, 0.7, water}, {Crowd.fountainRadius - 0.3, 0.7, stone}, {Crowd.fountainRadius, height, stone}, {Crowd.fountainRadius, 0, stone},
-    }}, {profile = {{0, 2.2, water}, {0.25, 2.2, stone}, {0.25, 0.7, stone}, {0, 0.7, stone}}}}, {{segments = 24}}, 'stress-fountain')
-    world:add({mesh = fountain, materials = {graphics3d.newMaterial({roughness = 0.6})}})
+    self:ground({size = m.vec2(extent * 2 + 2, extent * 2 + 2)})
+    local white = {1, 1, 1}
+    local basin = Lathe.mesh({{profile = {
+        {0, 0.7, white}, {Crowd.fountainRadius - 0.3, 0.7, white}, {Crowd.fountainRadius, height, white}, {Crowd.fountainRadius, 0, white},
+    }}, {profile = {{0, 2.2, white}, {0.25, 2.2, white}, {0.25, 0.7, white}, {0, 0.7, white}}}}, {{segments = 24}}, 'stress-fountain')
+    local pool = Lathe.mesh({{profile = {{0, 0.78, white}, {Crowd.fountainRadius - 0.3, 0.78, white}}}}, {{segments = 24}}, 'stress-fountain-water')
+    world:add({mesh = basin, materials = {self:material('stone')}})
+    world:add({mesh = pool, materials = {self:material('water')}, castsShadows = false})
     local box = shapes.box(1)
-    local bush = Lathe.mesh({{profile = function(rings) return Lathe.ball(0.95, rings, function() return {0.3, 0.62, 0.28} end) end, center = {0, 1.5, 0}}}, {{segments = 12, rings = 6}}, 'stress-bush')
-    local planterMaterial = graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.42, b = 0.3, a = 1}, roughness = 0.8})
-    local bushMaterial = graphics3d.newMaterial({roughness = 0.9})
+    local bush = Lathe.mesh({{profile = function(rings) return Lathe.ball(0.95, rings, function() return white end) end, center = {0, 1.5, 0}}}, {{segments = 12, rings = 6}}, 'stress-bush')
+    local planterMaterial = self:material('wood')
+    local bushMaterial = self:material('good')
 
     self.geometry = navigation3d.newGeometry()
     local half = extent
