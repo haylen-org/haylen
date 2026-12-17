@@ -8,6 +8,7 @@ local Style = require('style')
 
 Style.register()
 
+local Car = require('car')
 local Covers = require('covers')
 local Shell = require('shell')
 local Tour = require('tour')
@@ -24,6 +25,7 @@ events.on('notice', function(text)
 end)
 
 Shell.start()
+Car.start()
 
 if haylen.platform == 'headless' then
     Tour.start()

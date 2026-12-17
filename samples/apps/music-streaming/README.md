@@ -16,7 +16,7 @@ The commands run from the root of the repository:
 | Browser | `haylen app run samples/apps/music-streaming --target web` |
 | Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/music-streaming` |
 
-On the headless platform the app runs a tour by itself: it plays a mix, opens the player, seeks, picks a shorter song near the end of the one that plays and checks that the time of the old song never counts for the new one, skips, shuffles, repeats, sets the sleep timer, likes a song, shares it, pulls the queue up from half the screen, reorders it and removes a song, scrolls the favorites, opens an artist, adds a song to a playlist and takes one out, searches, opens a genre and the library, makes a playlist and deletes it after the alert, opens links of the scheme and of the web, logs every step and quits.
+On the headless platform the app runs a tour by itself: it plays a mix, opens the player, seeks, picks a shorter song near the end of the one that plays and checks that the time of the old song never counts for the new one, skips, shuffles, repeats, sets the sleep timer, likes a song, shares it, pulls the queue up from half the screen, reorders it and removes a song, scrolls the favorites, opens an artist, adds a song to a playlist and takes one out, searches, opens a genre and the library, makes a playlist and deletes it after the alert, opens links of the scheme and of the web, browses the library of the car and plays a song from it, logs every step and quits.
 
 ## Screens
 
@@ -53,6 +53,16 @@ The links of the scheme `haylenmusic` and of the web host `music.example.com` op
 
 A link to something the library lacks, such as `haylenmusic://artist/9999`, shows a page that says so, and a link that no route matches leaves the app as it is.
 
+## In the car
+
+The local plugin of `plugins/music-car/` shows the library in CarPlay as an audio app and in Android Auto and Android Automotive OS as a media app, with the APIs of each system alone, as its [README](plugins/music-car/README.md) describes. The car shows the playlists and mixes, the newest albums, the most played artists and the genres in four tabs, each folder with its cover, and the songs of a folder, and a song that the driver picks plays the folder from that song. The Now Playing screen of the car, the lock screen, the notification of Android and the buttons of headphones show the song with its cover and send play, pause, next, previous and seeking to the player. The sound keeps playing while the app is in the background or the screen is off, since the plugin declares that the app plays audio there, and the app keeps the player going with `lifecycle.pauseOnBackground` set to `false`.
+
+| Where | How to see it |
+| --- | --- |
+| iPhone simulator | Run the app with `haylen app run samples/apps/music-streaming --target ios-simulator`, then choose I/O > External Displays > CarPlay in the Simulator app. Music Streaming shows among the audio apps of the CarPlay display. |
+| Android Automotive OS emulator | Run the app on an emulator of an Android Automotive OS image with `haylen app run samples/apps/music-streaming --target android --device <serial>`. Music Streaming shows among the media apps of the car. |
+| A car or a head unit | Install a build for the device on the phone and connect it to the car, as the README of the plugin describes. |
+
 ## Controls
 
 | Action | Keyboard and mouse | Gamepad | Touch | TV remote |
@@ -70,8 +80,9 @@ The app follows the [navigation](../../../docs/ui/navigation.md) of the engine, 
 
 - The synthesizer of `source/synth.lua` makes a song from its seed and the sound of its genre: a chord progression on a pad, a bass, a melody with a hook that comes back, and drums, in 12 bars at the tempo of the genre. It renders 16-bit samples at 22,050 hertz inside a job of [`haylen.jobs`](../../../docs/lua-api/jobs.md), which pauses at checkpoints, so making a song never holds up a frame, and [`audio.newSound`](../../../docs/lua-api/audio.md#audionewsoundbytes-options) reads the samples. The plan of a song, which gives its length, costs nothing, so every list shows the real lengths before the songs exist.
 - The visualizer reads the same plan: `Synth.levels` says how loud the kick, the snare, the hats, the bass, the melody and the pad sound at the time the song reached, from the envelopes that render them, so 36 bars follow the music without listening to it. The now playing screen leaves a spacer where the bars go and draws them there with [`haylen.graphics2d`](../../../docs/lua-api/graphics2d.md), from violet at the low end to pink at the high end, rising fast and falling back slowly.
-- The autoload `source/player.lua` keeps the queue, plays a song with `audio.playMusic`, which crossfades from the one before and starts at a position, seeks with `audio.setCursor`, keeps the last six songs and makes the next one ahead of time, and goes on to the next song when one ends. An app shows what plays in the now playing controls of the system through a plugin. Every change emits `playerChanged` on [`haylen.events`](../../../docs/lua-api/events.md).
+- The autoload `source/player.lua` keeps the queue, plays a song with `audio.playMusic`, which crossfades from the one before and starts at a position, seeks with `audio.setCursor`, keeps the last six songs and makes the next one ahead of time, and goes on to the next song when one ends. Next and previous keep a paused song paused. Every change emits `playerChanged` on [`haylen.events`](../../../docs/lua-api/events.md).
 - The covers of `source/covers.lua` are SVG documents made from one of six patterns over a diagonal gradient of the colors of a genre, read with `graphics.newVectorImage` and named with `ui.setImage`, so 368 covers take a few hundred bytes each and rasterize only while they show. The glow behind a screen is a tall texture of `image:fillGradient` that fades from a dark shade of the genre into the night.
+- The module `source/car.lua` hands the car its library through the plugin `music-car`: the car asks for one folder at a time, the app answers with the items of the folder and the PNG pictures of their covers, which [`vectorImage:rasterizeImage`](../../../docs/lua-api/graphics.md) rasterizes from their SVG documents on the task pool without the GPU, so the car gets them while the app has no window, and every `playerChanged` shows the song that plays in the controls of the system and of the car. The commands of the car reach the player as the buttons of the app do. While the app is in the background its frames come ten times a second, so the player gives the jobs that make the songs a share of the time of a frame, and a song takes as long to make in the background as in front.
 - The menu of a song is a `contextMenu` around the row in the template of the cell, so its `select` arrives on the collection with `part` and `cell`, and the queue is a `collection` with `reorderable = true`, whose `reorder` event moves the song in the player.
 - The router of `source/routes.lua`, `ui.router` over the tabs with `restore = true`, turns links into screens, and every screen that the person opens goes through it too with `router:push`, so the router knows the location of each screen, builds the stacks of the tabs and the presentations again after the system ended the app, and gives the location that sharing puts in a link. The player and the queue are routes that present their screens, the player over the whole screen and the queue as a page sheet with the detents `medium` and `large`, as the [navigation guide](../../../docs/ui/navigation.md#sheets-and-their-detents) describes.
 - Sharing is an action sheet of `ui.presentAlert` that points at the share button on a wide window and rises from the bottom of a phone, deleting a playlist asks first in an alert with a destructive action, and a song that leaves a playlist or the queue shows a snackbar of `ui.showMessage` whose `Undo` puts it back where it was, while the other confirmations are toasts at the top. The messages keep inside the middle of the frame through `ui.setMessageArea`, so they never cover the tabs or the player.
@@ -95,7 +106,7 @@ The app follows the [navigation](../../../docs/ui/navigation.md) of the engine, 
 
 ```text
 music-streaming/
-  haylen.json            Window with the status bar in light content, physical UI scale, any orientation, the playback audio session, the player autoload, the plugin of the links and the identifier.
+  haylen.json            Window with the status bar in light content, physical UI scale, any orientation, the playback audio session, the player that goes on in the background, the player autoload, the plugins of the links and of the car and the identifier.
   source/
     main.lua             Registers the theme and the covers, and starts the shell.
     style.lua            The palette, the type scale, the spacing scale, the shapes and the theme.
@@ -107,6 +118,7 @@ music-streaming/
     synth.lua            The synthesizer of the songs and the levels of their voices.
     covers.lua           The covers of the albums and mixes, and the glow of the genres.
     random.lua           The seeded generator of the fake data.
+    car.lua              The library and the player in the car.
     tour.lua             The automatic run of the headless platform.
     data/catalog.lua     The genres, artists, albums, songs, playlists and mixes.
     screens/             Home, search, library, collection, artist, now playing and queue.
@@ -115,6 +127,7 @@ music-streaming/
     images/              The logo and the illustration.
     fonts/               Kanit and its license.
   plugins/
+    music-car/           The local plugin that shows the library and the player in CarPlay and Android Auto.
     music-links/         The local plugin that registers the scheme of the links.
   ui-tests/
     apple/

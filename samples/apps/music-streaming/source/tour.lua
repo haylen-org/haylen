@@ -1,9 +1,11 @@
--- The automatic run of the headless platform: it plays a mix, opens the player, seeks, picks a shorter song, skips, shuffles and repeats, sets the sleep timer, shares the song, pulls the queue up, reorders it and removes a song, browses the favorites, an artist, the search, a genre and the library, adds a song to a playlist and takes one out, makes a playlist and deletes it after the alert, opens links of the scheme and of the web, logs each step and quits, so an unattended run checks every path of the app.
+-- The automatic run of the headless platform: it plays a mix, opens the player, seeks, picks a shorter song, skips, shuffles and repeats, sets the sleep timer, shares the song, pulls the queue up, reorders it and removes a song, browses the favorites, an artist, the search, a genre and the library, adds a song to a playlist and takes one out, makes a playlist and deletes it after the alert, opens links of the scheme and of the web, browses the library of the car and plays a song there, logs each step and quits, so an unattended run checks every path of the app.
+local async = require('async')
 local haylen = require('haylen')
 local log = require('haylen.log')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
+local Car = require('car')
 local Catalog = require('data.catalog')
 local Player = require('player')
 local Routes = require('routes')
@@ -13,6 +15,8 @@ local Widgets = require('widgets')
 local Tour = {}
 
 Tour.interval = 1.5
+-- The promises of the work that the steps start and that the tour waits for before it quits.
+Tour.work = {}
 
 function Tour.steps()
     local linkedSong = Catalog.albums[30].tracks[2]
@@ -59,6 +63,7 @@ function Tour.steps()
         {'Close the queue', function() ui.goBack() end},
         {'Player again', function() Shell.openPlayer() end},
         {'Close it', function() ui.goBack() end},
+        {'Browse the library of the car and play a song there', function() Tour.browseCar() end},
     }
 end
 
@@ -81,19 +86,50 @@ function Tour.pickShorterSong()
     end
 end
 
+-- Builds the lists that the car shows, the tabs and the albums with their pictures and the songs of an album, and plays a song of the album as the driver does, which plays the album from that song.
+function Tour.browseCar()
+    Tour.work[#Tour.work + 1] = async.promise(function()
+        local tabs = Car.items('root')
+        local albums = Car.items('tab-albums')
+        local songs = Car.items(albums[1].id)
+        if #tabs ~= #Car.tabs or #albums ~= Car.folderCount or tabs[1].artwork:sub(2, 4) ~= 'PNG' or albums[1].artwork:sub(2, 4) ~= 'PNG' then
+            error('The car must list every tab and the newest albums with their pictures.')
+        end
+        Car.command({command = 'playItem', item = songs[3].id})
+        if Player.current().id ~= Catalog.find(albums[1].id).tracks[3].id or Player.index ~= 3 then
+            error('A song that the car plays must play its album from that song.')
+        end
+        log.info(string.format('The car lists %d tabs, %d albums and %d songs of "%s".', #tabs, #albums, #songs, albums[1].title))
+        return true
+    end)
+end
+
+-- Quits once the work that the steps started finished, whose failure stops the tour with the error screen.
+function Tour.finish()
+    async.spawn(function()
+        for _, work in ipairs(Tour.work) do
+            local done, failure = work:await()
+            if not done then
+                error(failure, 0)
+            end
+        end
+        log.info('The tour finished.')
+        haylen.quit()
+    end)
+end
+
 function Tour.start()
     local steps = Tour.steps()
     local index = 0
     timer.every(Tour.interval, function()
         index = index + 1
         if index > #steps then
-            log.info('The tour finished.')
-            haylen.quit()
+            Tour.finish()
             return
         end
         log.info(string.format('Step %d of %d: %s.', index, #steps, steps[index][1]))
         steps[index][2]()
-    end, {owner = Tour})
+    end, {owner = Tour, count = #steps + 1})
 end
 
 return Tour

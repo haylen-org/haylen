@@ -24,6 +24,9 @@
     "audio": {
         "iosSession": "playback"
     },
+    "lifecycle": {
+        "pauseOnBackground": false
+    },
     "splash": {
         "background": "#FF0B0A12"
     },
@@ -32,7 +35,8 @@
         "autoloads": ["player"]
     },
     "plugins": {
-        "music-links": {}
+        "music-links": {},
+        "music-car": {}
     },
     "graphics3d": {
         "features": []
