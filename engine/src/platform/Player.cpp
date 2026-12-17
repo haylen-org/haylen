@@ -107,6 +107,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
     const core::AppConfig::Window& window = runtime.pending.config.window;
     runtime.openingSize = {static_cast<float>(window.width), static_cast<float>(window.height)};
     runtime.graphicsApis = runtime.resolveGraphicsApis(options.graphicsApi, window.graphicsApis);
+    runtime.graphics.emplace(runtime.graphicsApis);
     runtime.host->prepare({.transparent = window.transparent, .resizable = window.resizable, .decorated = window.decorated, .alwaysOnTop = window.alwaysOnTop, .shownInTaskbar = window.showInTaskbar}, window.focusable);
 }
 
@@ -171,6 +172,20 @@ void Player::stop() {
     App stopped{.package = std::make_shared<io::MemoryPackage>("stopped"), .config = {}, .application = std::make_unique<StoppedApplication>(), .plugins = std::nullopt, .playing = false};
     stopped.plugins.emplace(core::Engine::createPlugins(*runtime.host, *stopped.application));
     runtime.replace(std::move(stopped));
+}
+
+std::unique_ptr<gpu::Device> Player::openGpuDevice(GraphicsStartup::Window& window) {
+    return getCurrent().graphics->open(window);
+}
+
+bool Player::recoverLostDevice() {
+    if (const std::optional<std::string> failure = getCurrent().graphics->recordLoss()) {
+        fail(*failure);
+        return false;
+    }
+
+    restart();
+    return true;
 }
 
 void Player::end() {
@@ -603,8 +618,14 @@ void Player::leaveFailedStart() {
     host->closeWindow();
 }
 
+// A GPU on which no graphics API starts for the next app ends the app with the reason.
 void Player::launchWhenReady() {
-    if (!host->prepareGpuDevice()) {
+    try {
+        if (!host->prepareGpuDevice()) {
+            return;
+        }
+    } catch (const std::exception& error) {
+        fail(error.what());
         return;
     }
 

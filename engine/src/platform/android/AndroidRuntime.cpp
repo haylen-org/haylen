@@ -123,7 +123,6 @@ void AndroidRuntime::start(GameActivity* first) {
     quitRequested = false;
     quitOrdered = false;
     frameRequested = false;
-    deviceRecovery = {};
     running = true;
     thread = std::thread(&AndroidRuntime::run, this);
 }
@@ -275,7 +274,7 @@ void AndroidRuntime::run() {
     Player::create(static_cast<int>(argv.size()), argv.data(), std::make_unique<AndroidHost>(*this));
     const core::AppConfig::Window& config = Player::getOpeningConfig().window;
     window.setMaxPixelDensity(config.maxPixelDensity);
-    graphics.configure(Player::getGraphicsApis(), {.sampleCount = config.sampleCount, .vsync = config.vsync});
+    graphics.configure({.sampleCount = config.sampleCount, .vsync = config.vsync});
 
     if (starting != nullptr) {
         activity = starting;
@@ -541,20 +540,12 @@ int AndroidRuntime::tick() {
     return pacer.getWaitMilliseconds(getTime());
 }
 
-// A device that stopped working, after a reset of the GPU, a lost context or `VK_ERROR_DEVICE_LOST`, gives way to a new one, made through the order of graphics APIs again, on which the app starts again. A device gets one replacement, and a replacement that stops working too ends the app with the reason.
+// A device that stopped working, after a reset of the GPU, a lost context or `VK_ERROR_DEVICE_LOST`, gives way to a new one, on which the app starts again.
 void AndroidRuntime::replaceLostDevice() {
     const gpu::Device* device = Player::getGpuDevice();
-    if (device == nullptr || !graphics.isLost(*device)) {
-        return;
+    if (device != nullptr && graphics.isLost(*device)) {
+        Player::recoverLostDevice();
     }
-
-    if (const std::optional<std::string> failure = deviceRecovery.recordLoss(device->getApi())) {
-        Player::fail(*failure);
-        return;
-    }
-
-    graphics.loseDevice(device->getApi());
-    Player::restart();
 }
 
 // A quit ends the app and finishes the activity, whose destruction then ends the frame thread, which stops at once without an activity. The process lives on, since an exit would run the destructors of static objects while the threads of Android still use them.

@@ -1199,14 +1199,13 @@ haylen_enable_coverage(haylen-content-writer)
 add_library(haylen-platform STATIC
   src/platform/CrashGuard.cpp
   src/platform/SystemFontReader.cpp
-  src/platform/DeviceRecovery.cpp
-  src/platform/GraphicsApiFallback.cpp
   src/platform/GamepadSlots.cpp
   src/platform/GamepadVendors.cpp
   src/platform/FrameCallbackGate.cpp
   src/platform/FrameRateGate.cpp
   src/platform/FrameTimer.cpp
   src/platform/GraphicsApiOrder.cpp
+  src/platform/GraphicsStartup.cpp
   src/platform/KeyboardTranslator.cpp
   src/platform/PixelDensityCap.cpp
   src/platform/ProcessorCheck.cpp
@@ -1220,7 +1219,6 @@ add_library(haylen-platform STATIC
   src/platform/android/AndroidFramePacer.cpp
   src/platform/android/AndroidGamepadStates.cpp
   src/platform/android/AndroidGlesVersion.cpp
-  src/platform/android/AndroidGraphicsApis.cpp
   src/platform/android/AndroidHandledMessages.cpp
   src/platform/android/AndroidKeyClaims.cpp
   src/platform/android/AndroidYuvImage.cpp

@@ -4,7 +4,7 @@ import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class CanvasCheck {
     // The reason that the runtime logs and the page reports when no graphics API starts, which a page that offers none must give and which is no failure of that page.
-    static kNoGraphicsReason = "No graphics API could start on this machine";
+    static kNoGraphicsReason = "No graphics API could start on this device";
     // The debugging protocol changes the density of the page without the change of its resolution that a browser reports when a window moves to another screen, so the page keeps the media queries of the resolution that it makes, and the check reports that change to them itself once it changed the density.
     static kResolutions = "const pageMatchMedia = window.matchMedia.bind(window); window.haylenResolutionQueries = []; window.matchMedia = (text) => { const list = pageMatchMedia(text); if (text.includes('resolution')) { window.haylenResolutionQueries.push(list); } return list; };";
     static kNoAdapter = "if (window.GPU) { GPU.prototype.requestAdapter = async () => null; }";

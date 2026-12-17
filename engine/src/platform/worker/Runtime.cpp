@@ -64,25 +64,16 @@ int Runtime::run(int argc, char* argv[]) {
 }
 
 std::unique_ptr<gpu::Device> Runtime::createDevice() {
-    if (openedDevice != nullptr) {
-        return std::move(openedDevice);
-    }
-
-    if (recovering) {
-        recovering = false;
-        window.renewGlContext();
-    }
-
-    return gpu::DeviceFactory::create(window.getApi(), window.getSurface(), getDeviceOptions());
+    return std::move(openedDevice);
 }
 
-// The device that replaces a lost one waits until the browser restored the WebGL2 context of the canvas.
 bool Runtime::prepareDevice() {
-    if (recovering && window.isGlContextLost()) {
-        return false;
+    if (openedDevice == nullptr) {
+        StartupWindow target(window);
+        openedDevice = Player::openGpuDevice(target);
     }
 
-    return openedDevice != nullptr || gpu::DeviceFactory::prepare(window.getApi(), getDeviceOptions());
+    return openedDevice != nullptr;
 }
 
 void Runtime::setFrameRate(int framesPerSecond) {
@@ -210,7 +201,6 @@ int Runtime::initialize(int argc, char* argv[]) {
 
     window.setMaxPixelDensity(Player::getOpeningConfig().window.maxPixelDensity);
     platform::NativeWindow::install(&window);
-    apiFallback.emplace(Player::getGraphicsApis(), "No graphics API could start in this browser, so the app cannot draw into its canvas.");
     emscripten_set_main_loop_arg(&Runtime::onFrame, this, 0, false);
     return 0;
 }
@@ -252,54 +242,56 @@ void Runtime::start() {
 }
 
 bool Runtime::openWindow() {
-    FallbackWindow target(window);
-    openedDevice = apiFallback->open(target);
+    StartupWindow target(window);
+    openedDevice = Player::openGpuDevice(target);
     return openedDevice != nullptr;
 }
 
-bool Runtime::FallbackWindow::prepare(gpu::Device::Api api) {
+// The device that replaces a lost one waits until the browser restored the WebGL2 context of the canvas.
+bool Runtime::StartupWindow::prepare(gpu::Device::Api api, bool renewed) {
+    if (renewed && window.isGlContextLost()) {
+        return false;
+    }
+
     return gpu::DeviceFactory::prepare(api, getDeviceOptions());
 }
 
-gpu::Device::Api Runtime::FallbackWindow::getApi() const noexcept {
+gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
     return window.getApi();
 }
 
-void Runtime::FallbackWindow::open(gpu::Device::Api api) {
+void Runtime::StartupWindow::open(gpu::Device::Api api) {
     window.open(Player::getOpeningConfig().window, api);
 }
 
-bool Runtime::FallbackWindow::hasArea() {
+bool Runtime::StartupWindow::hasArea() {
     window.refresh();
     return window.getSurfaceSize().hasArea();
 }
 
-std::unique_ptr<gpu::Device> Runtime::FallbackWindow::createDevice(gpu::Device::Api api) {
+// A context that the browser lost takes no more commands, so the device that replaces a lost one draws through a new context.
+std::unique_ptr<gpu::Device> Runtime::StartupWindow::createDevice(gpu::Device::Api api, bool renewed) {
+    if (renewed) {
+        window.renewGlContext();
+    }
+
     return gpu::DeviceFactory::create(api, window.getSurface(), getDeviceOptions());
 }
 
-void Runtime::FallbackWindow::close() noexcept {
+void Runtime::StartupWindow::close() noexcept {
     window.close();
 }
 
-// A device that stopped working, such as a WebGL2 context that the browser lost, gives way to a new one, which the app starts again on. A device gets one replacement, and a replacement that stops working too ends the app with the reason.
+// A device that stopped working, such as a WebGL2 context that the browser lost, gives way to a new one, which the app starts again on.
 void Runtime::recover() {
     const gpu::Device* device = Player::getGpuDevice();
     if (device == nullptr || !device->isLost()) {
         return;
     }
 
-    if (const std::optional<std::string> failure = deviceRecovery.recordLoss(window.getApi())) {
-        Player::fail(*failure);
-        return;
-    }
-
-    if (window.isGlContextLost()) {
+    if (Player::recoverLostDevice() && window.isGlContextLost()) {
         core::Log::info("The browser lost the WebGL2 context of the canvas, so the app starts again once the browser restores it.");
     }
-
-    recovering = true;
-    Player::restart();
 }
 
 // The events before the app started find no app to hear them.
