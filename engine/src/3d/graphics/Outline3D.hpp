@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 
+#include "3d/graphics/SurfaceMask3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/SurfaceTurn.hpp"
@@ -19,12 +20,11 @@ struct FramePass;
 
 namespace haylen::graphics3d {
 
-// The outlines of the mesh instances of one view in a frame: their styles, the part of the view they reach, the mask that the renderer draws the outlined instances into through the pass `outline` of the surface contract, at the samples of the view, the search along the rows of the mask, and the edge that the view draws over its destination after its image, in the style of the nearest instance at its width, fading over one pixel at its outer side and meeting the smoothed edge of the instance at its inner side. A view without outlines makes none of its images, and a frame that draws the outlines of the frame before allocates nothing.
+// The outlines of the mesh instances of one view in a frame: their styles, the part of the view they reach, the mask that the renderer draws the outlined instances into, the search along the rows of the mask, and the edge that the view draws over its destination after its image, in the style of the nearest instance at its width, fading over one pixel at its outer side and meeting the smoothed edge of the instance at its inner side. A view without outlines makes none of its images, and a frame that draws the outlines of the frame before allocates nothing.
 class Outline3D final {
   public:
     // The most different outlines that one view draws in a frame, which the mask tells apart in the bits of one channel.
     static constexpr std::size_t kMaxStyles = 16;
-    static constexpr gpu::Device::PixelFormat kMaskFormat = gpu::Device::PixelFormat::Rgba8;
 
     // The share of its distance by which a surface of the G-buffer may lie in front of an outlined surface without hiding it, so the surface itself, which the G-buffer holds too, stays in sight.
     static constexpr float kDepthTolerance = 0.01F;
@@ -58,19 +58,15 @@ class Outline3D final {
     // The widest outline of the frame in points of the screen.
     [[nodiscard]] float getWidestWidth() const noexcept;
 
-    // Keeps the mask, its samples, its depth and the image of the search at the size of the view, made again only when the view changes its size or samples.
+    // Keeps the mask and the image of the search at the size of the view, made again only when the view changes its size or samples.
     void prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, gpu::Device::PixelFormat depthFormat);
 
     // Lets go of the images, once the view draws no outline.
     void release() noexcept;
 
-    [[nodiscard]] int getSamples() const noexcept {
-        return samples;
+    [[nodiscard]] const SurfaceMask3D& getMask() const noexcept {
+        return mask;
     }
-
-    // The attachments of the pass that draws the mask: its image of the samples of the view, which resolves into the mask, and a depth that lives for the pass alone, so the nearest outlined surface of each sample wins.
-    [[nodiscard]] gpu::Device::ColorAttachment getMaskAttachment() const noexcept;
-    [[nodiscard]] gpu::Device::DepthStencilAttachment getDepthAttachment(float clearDepth) const noexcept;
 
     // Searches the rows of the mask within the radius of the widest outline in pixels of the view, inside the part of the view that the outlines reach.
     void search(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, float pixelsPerPoint) const;
@@ -106,13 +102,10 @@ class Outline3D final {
     std::size_t count = 0;
     math::Rect bounds{};
     bool bounded = false;
-    graphics::GpuObject<gpu::Device::Image> mask;
-    graphics::GpuObject<gpu::Device::Image> maskSamples;
-    graphics::GpuObject<gpu::Device::Image> depth;
+    SurfaceMask3D mask;
     graphics::GpuObject<gpu::Device::Image> found;
     int width = 0;
     int height = 0;
-    int samples = 0;
 };
 
 } // namespace haylen::graphics3d

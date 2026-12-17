@@ -55,50 +55,27 @@ float Outline3D::getWidestWidth() const noexcept {
 }
 
 void Outline3D::prepare(graphics::Device& device, int viewWidth, int viewHeight, int viewSamples, gpu::Device::PixelFormat depthFormat) {
-    if (mask.isValid() && width == viewWidth && height == viewHeight && samples == viewSamples) {
+    mask.prepare(device, viewWidth, viewHeight, viewSamples, depthFormat);
+    if (found.isValid() && width == viewWidth && height == viewHeight) {
         return;
     }
 
-    gpu::Device& gpu = device.getGpu();
     width = viewWidth;
     height = viewHeight;
-    samples = viewSamples;
-    constexpr auto kTarget = gpu::Device::ImageKind::RenderTarget;
-    mask = device.own(gpu.makeImage({.width = width, .height = height, .format = kMaskFormat, .kind = kTarget, .label = "haylen-outline3d-mask"}));
-    found = device.own(gpu.makeImage({.width = width, .height = height, .format = kMaskFormat, .kind = kTarget, .label = "haylen-outline3d-search"}));
-    depth = device.own(gpu.makeImage({.width = width, .height = height, .sampleCount = samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = true, .label = "haylen-outline3d-depth"}));
-    maskSamples = {};
-    if (samples > 1) {
-        maskSamples = device.own(gpu.makeImage({.width = width, .height = height, .sampleCount = samples, .format = kMaskFormat, .kind = kTarget, .transient = true, .label = "haylen-outline3d-samples"}));
-    }
+    found = device.own(device.getGpu().makeImage({.width = width, .height = height, .format = SurfaceMask3D::kFormat, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-outline3d-search"}));
 }
 
 void Outline3D::release() noexcept {
-    mask = {};
-    maskSamples = {};
-    depth = {};
+    mask.release();
     found = {};
     width = 0;
     height = 0;
-    samples = 0;
-}
-
-gpu::Device::ColorAttachment Outline3D::getMaskAttachment() const noexcept {
-    if (samples > 1) {
-        return {.image = maskSamples.get(), .load = gpu::Device::Load::Clear, .store = gpu::Device::Store::Discard, .clear = math::Color::transparent(), .resolve = mask.get()};
-    }
-
-    return {.image = mask.get(), .load = gpu::Device::Load::Clear, .store = gpu::Device::Store::Store, .clear = math::Color::transparent()};
-}
-
-gpu::Device::DepthStencilAttachment Outline3D::getDepthAttachment(float clearDepth) const noexcept {
-    return {.image = depth.get(), .depthLoad = gpu::Device::Load::Clear, .depthStore = gpu::Device::Store::Discard, .clearDepth = clearDepth};
 }
 
 // The pixels that no search reaches keep the clear color, which says that no covered pixel lies within the radius.
 void Outline3D::search(graphics::Device& device, graphics::FrameComposer& composer, graphics::Shader& shader, float pixelsPerPoint) const {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, 0, "outline3d_search", kMaskFormat, gpu::Device::ColorMask::All);
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, shader, 0, "outline3d_search", SurfaceMask3D::kFormat, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment color{.image = found.get(), .clear = math::Color{1.0F, 0.0F, 1.0F, 0.0F}};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-outline3d-search"});
 
@@ -109,7 +86,7 @@ void Outline3D::search(graphics::Device& device, graphics::FrameComposer& compos
     gpu.applyPipeline(pipeline);
 
     gpu::Device::Bindings bindings;
-    bindings.textures[0] = mask.get();
+    bindings.textures[0] = mask.getImage();
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     gpu.applyBindings(bindings);
 
@@ -141,7 +118,7 @@ bool Outline3D::drawEdge(graphics::Device& device, graphics::Shader& shader, con
     const gpu::Device::Sampler nearest = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     bindings.textures[kSearchSlot] = found.get();
     bindings.samplers[kSearchSlot] = nearest;
-    bindings.textures[kMaskSlot] = mask.get();
+    bindings.textures[kMaskSlot] = mask.getImage();
     bindings.samplers[kMaskSlot] = nearest;
     gpu.applyBindings(bindings);
 
