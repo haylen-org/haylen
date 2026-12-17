@@ -1,9 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Json.hpp"
@@ -11,10 +14,17 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "haylen/plugins/UiPlugin.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/Style.hpp"
 #include "haylen/ui/AnchoredLayout.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
+#include "haylen/ui/Scaling.hpp"
+#include "haylen/ui/layout/Constraints.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -38,6 +48,10 @@ class GuiAnchorTest : public ::testing::Test, public test::UiFixture {
         int asks = 0;
     };
 
+    // The padding of a plate across and down and the widest it grows, in UI units.
+    static constexpr math::Vec2 kPlatePadding{10.0F, 6.0F};
+    static constexpr float kPlateWidth = 240.0F;
+
     // Mounts a button of 100 by 40 units with the id, anchored to the spot.
     std::shared_ptr<Gui> mountAnchored(const std::string& id, const std::shared_ptr<FixedAnchor>& anchor) {
         const std::string json = R"({"kind": "button", "id": ")" + id + R"(", "text": "Tag", "width": 100, "height": 40})";
@@ -50,6 +64,18 @@ class GuiAnchorTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] static std::shared_ptr<FixedAnchor> at(math::Vec2 point, float distance = 1.0F) {
         return std::make_shared<FixedAnchor>(GuiAnchor::Spot{.visible = true, .point = point, .distance = distance});
+    }
+
+    // Mounts a plate of a label beside a point, as a 3D scene names what it shows: a panel that wraps the text of its label past a width, anchored by the middle of its left edge.
+    std::shared_ptr<Gui> mountPlate(std::string_view text, const std::shared_ptr<FixedAnchor>& anchor) {
+        core::Json label{{"kind", "label"}, {"id", "plate"}, {"text", text}, {"font", "caption"}, {"wrap", true}};
+        core::Json plate{{"kind", "panel"}, {"padding", {kPlatePadding.y, kPlatePadding.x}}, {"maxWidth", kPlateWidth}, {"children", core::Json::array({label})}};
+        anchor->spot.pivot = {0.0F, 0.5F};
+        std::shared_ptr<Gui> gui = getUi().createGui(plate, Placement::Screen);
+        gui->setAnchor(anchor);
+        getUi().mount(gui);
+        frames();
+        return gui;
     }
 
     // Runs a frame and counts the instances that the 2D renderer drew in it.
@@ -154,6 +180,44 @@ TEST_F(GuiAnchorTest, CompletesTheFramesWhileAGuiHiddenBeforeItDrewStaysHidden) 
     EXPECT_FALSE(getEngine().isFrameComplete());
     frames();
     EXPECT_TRUE(getEngine().isFrameComplete());
+}
+
+// A plate gives its label at least the pixels the label measured, wherever its anchor puts it and at every scale of the UI, so the label draws as many lines as its text takes at the width the plate offers and every one of them shows. The scale of 25/24 is the one of a design of 1920 by 1080 units on a screen of 2000 by 1125 pixels, where many edges of a node lie in the middle between two pixels.
+TEST_F(GuiAnchorTest, GivesTheLabelOfAPlateThePixelsItMeasuredAtEveryScale) {
+    const std::array<float, 5> scales{1.0F, 25.0F / 24.0F, 1.25F, 1.5F, 3.0F};
+    const std::array<std::string_view, 3> texts{"Sun", "Ball", "A light that grows weaker with the square of its distance"};
+    constexpr int kSteps = 60;
+    const float offeredWidth = kPlateWidth - kPlatePadding.x * 2.0F;
+    for (const float scale : scales) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().x;
+        for (const std::string_view text : texts) {
+            const std::shared_ptr<FixedAnchor> anchor = at({300.0F, 200.0F});
+            const std::shared_ptr<Gui> gui = mountPlate(text, anchor);
+            for (int step = 0; step < kSteps; ++step) {
+                const float shift = static_cast<float>(step) / static_cast<float>(kSteps);
+                anchor->spot.point = {300.0F + shift, 200.0F + shift};
+                frames();
+
+                const std::string where = "The text \"" + std::string(text) + "\" at the scale " + std::to_string(scale) + " and the shift " + std::to_string(shift) + ".";
+                LayoutContext layout(getUi().getContext());
+                const math::Vec2 measured = getComponent(*gui, "plate").measure(layout, Constraints::forWidth(offeredWidth));
+                const math::Rect label = getBounds(*gui, "plate");
+                EXPECT_GE(std::round(label.width * density), std::round(measured.x * density)) << where;
+                EXPECT_GE(std::round(label.height * density), std::round(measured.y * density)) << where;
+
+                const DrawListPlayer::DrawnText drawn = findDrawnText(getUi(), text);
+                const std::shared_ptr<const text::Layout> shown = drawn.family->layout(text, drawn.style);
+                text::Style offered = drawn.style;
+                offered.maxWidth = offeredWidth;
+                EXPECT_EQ(shown->lines.size(), drawn.family->layout(text, offered)->lines.size()) << where;
+                EXPECT_LE(shown->size.y, label.height + 1e-3F) << where;
+            }
+
+            EXPECT_TRUE(getUi().unmount(*gui));
+        }
+    }
 }
 
 TEST_F(GuiAnchorTest, RefusesAnAnchorOnAGuiOfARegion) {
