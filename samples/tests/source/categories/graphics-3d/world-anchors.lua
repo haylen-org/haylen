@@ -50,7 +50,7 @@ function WorldAnchors:enter()
     self.world:add({mesh = graphics3d.newMesh(graphics3d.primitives.octahedron({radius = 0.35})), materials = {gold}, transform = m.compose(m.vec3(kObjective.x, 1.75, kObjective.z))})
     self.world:addLight({type = 'hemisphere', color = {r = 0.8, g = 0.83, b = 0.88, a = 1}, groundColor = {r = 0.52, g = 0.55, b = 0.4, a = 1}, intensity = 3.2})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.96, b = 0.9, a = 1}, intensity = 4.7, direction = m.vec3(-0.4, -1, -0.3), castsShadows = true, shadowCascades = 2, shadowDistance = 40})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 4, 10), clearColor = {r = 0.56, g = 0.72, b = 0.9, a = 1}, exposure = 0.35, toneMapping = 'neutral', effects = {'ambientOcclusion'}})
+    self.eye = graphics3d.newCamera({position = m.vec3(0, 4, 10), clearColor = {r = 0.56, g = 0.72, b = 0.9, a = 1}, exposure = 0.35, post = {toneMapping = 'neutral'}, effects = {'ambientOcclusion'}})
     self:look()
 
     -- Each walker is a rounded body with a head, whose origin lies at the middle of its body, and its name rests just over its head, so the name hides with the head behind the wall.
