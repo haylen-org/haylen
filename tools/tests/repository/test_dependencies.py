@@ -7,7 +7,7 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class DependenciesTest:
-    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, and no sample, template or plugin of the repository brings a library, SDK or script of a third party."""
+    """The dependencies of the engine are pinned and kept in one place: every package that CPM downloads carries the SHA-256 hash of its archive, nlohmann/json resolves before Varn so the build holds one copy of it, every patch of a dependency is documented and keys the source cache of its package, the convex decomposition stays in the content tool, and no sample, template or plugin of the repository brings a library, SDK or script of a third party besides the AndroidX libraries of Google, which are APIs of Android at an exact version."""
 
     DEPENDENCIES = Repository.ENGINE / "cmake" / "haylen-dependencies.cmake"
     PATCHES = Repository.ENGINE / "cmake" / "patches"
@@ -18,6 +18,8 @@ class DependenciesTest:
     PLUGIN_SUFFIXES = (".cmake", ".html", ".java", ".js", ".kt", ".mjs", ".swift")
     # The contributions that bring code from outside the repository into an app.
     THIRD_PARTY_CONTRIBUTIONS = frozenset({"binaryFramework", "gradlePlugin", "mavenRepository", "swiftPackage"})
+    # An AndroidX library of Google, which the Android module of a local plugin of a sample takes at an exact version, as every dependency is pinned.
+    ANDROIDX = re.compile(r"androidx\.[a-z0-9.]+:[a-z0-9-]+:[0-9]+(?:\.[0-9]+)*(?:-[a-z]+[0-9]+)?")
     GRADLE_DEPENDENCY = re.compile(r"""\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|ksp|kapt|classpath)\s*\(\s*["']([^"']+)["']""")
     DOWNLOADS = re.compile(
         r"\b(?:CPMAddPackage|FetchContent_Declare|ExternalProject_Add|file\s*\(\s*DOWNLOAD)\b|\bimport\b[^;\n]*['\"]https?://|<script[^>]+src=['\"]https?://|\bimportScripts\s*\(\s*['\"]https?://"
@@ -94,6 +96,17 @@ class DependenciesTest:
         linking = [name for name in TrackedFiles.names("*CMakeLists.txt", "*.cmake") if "haylen-vhacd" in (Repository.ROOT / name).read_text(encoding="utf-8")]
         assert linking == ["engine/tools/content/CMakeLists.txt"]
 
+    @staticmethod
+    def is_platform(coordinates: str) -> bool:
+        """Whether a Gradle dependency of a plugin of the repository is a library of the engine or an AndroidX library of Google at an exact version."""
+        return coordinates.startswith("dev.haylen:") or DependenciesTest.ANDROIDX.fullmatch(coordinates) is not None
+
+    def test_androidx_libraries_count_as_android_only_at_an_exact_version(self):
+        assert DependenciesTest.is_platform("androidx.car.app:app:1.7.0")
+        assert not DependenciesTest.is_platform("androidx.car.app:app:1.+")
+        assert not DependenciesTest.is_platform("androidx.car.app:app")
+        assert not DependenciesTest.is_platform("com.example:sdk:1.0.0")
+
     def test_no_sample_template_or_plugin_brings_code_of_a_third_party(self):
         bringing = []
         for name in TrackedFiles.names("samples", "templates"):
@@ -103,7 +116,7 @@ class DependenciesTest:
                 types = {contribution.get("type") for contribution in json.loads(text).get("contributions", [])}
                 bringing += [f"{name}: {kind}" for kind in sorted(types & DependenciesTest.THIRD_PARTY_CONTRIBUTIONS)]
             elif path.name.endswith((".gradle.kts", ".gradle")):
-                bringing += [f"{name}: {coordinates}" for coordinates in DependenciesTest.GRADLE_DEPENDENCY.findall(text) if not coordinates.startswith("dev.haylen:")]
+                bringing += [f"{name}: {coordinates}" for coordinates in DependenciesTest.GRADLE_DEPENDENCY.findall(text) if not DependenciesTest.is_platform(coordinates)]
             elif "plugins" in path.parts and (path.suffix in DependenciesTest.PLUGIN_SUFFIXES or path.name == "CMakeLists.txt"):
                 found = DependenciesTest.DOWNLOADS.search(text)
                 if found:
