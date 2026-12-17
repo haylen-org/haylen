@@ -32,6 +32,8 @@ LensEffects.chainItems = {{id = 'none', text = 'No effects'}, {id = 'warm', text
 LensEffects.center = m.vec3(0, 1, 0)
 
 function LensEffects:enter()
+    self:look({bounds = RenderGallery.bounds})
+    self:ground(RenderGallery.plinth)
     self.turnAngle = 0
     self.warm = graphics3d.newBloom({intensity = 0.08, threshold = 1})
     self.flares = graphics3d.newLensFlares({intensity = 1})
@@ -46,7 +48,7 @@ function LensEffects:enter()
     self.suns = {}
     for index = 1, 2 do
         local pane = self.orbit.panes[index]
-        self.galleries[index] = RenderGallery(pane.world)
+        self.galleries[index] = RenderGallery(self, index)
         pane.sun.color = {r = 1, g = 0.86, b = 0.66, a = 1}
         pane.sun.lensFlare = true
         self.suns[index] = LowSun(pane.sun, LensEffects.center, m.vec3(-0.3, -0.16, 0.94))
@@ -54,7 +56,6 @@ function LensEffects:enter()
     end
     self:applyChains()
     self.ballPoint = m.vec3(-1.2, RenderGallery.ballRadius, 0.6)
-    self.orbit:frame(RenderGallery.bounds)
 
     self:addHandle({id = 'sun', text = 'Sun', pane = 2, plane = 'sky', center = LensEffects.center, color = Test.warm, get = function() return self.suns[2]:getPoint() end, set = function(point) self:moveSun(point) end})
     self:addHandle({id = 'ball', text = 'Ball', pane = 2, box = RenderGallery.ballBox, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
@@ -145,16 +146,20 @@ function LensEffects:update(dt)
         gallery:placeBall(self.ballPoint)
     end
     self:showCode()
+    self:showTitles()
     local rendering = debugging.stats().rendering
     self:status(string.format('Sun %d degrees high. Warm glow %s, flares %s, %s on this device. Left runs %d, right runs %d, effects %d.', self.suns[2]:getElevation(), self.offers:describe('warmGlow'), self.offers:describe('sunFlares'), self.flares:support().state, #self:eye(1).post.effects, #self:eye(2).post.effects, rendering.effects3D or 0))
 end
 
-function LensEffects:draw(area)
+-- The title of each pane names what its camera draws with.
+function LensEffects:showTitles()
     local texts = {}
     for index, id in ipairs(self.picks) do
         texts[index] = string.format('%s camera: %s', index == 1 and 'Left' or 'Right', LensEffects.textOf(id))
     end
-    RenderGallery.captions(self, texts)
+    for index, text in ipairs(texts) do
+        self:title(index, text)
+    end
 end
 
 -- The text of a chain by its id.
