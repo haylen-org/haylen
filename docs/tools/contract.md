@@ -53,6 +53,18 @@ A file of the description names its context and lists its entries. A service is 
 
 The key `luaModules` of a context names the Lua modules that bind the context through its generated clients, such as `"luaModules": ["haylen.events", "haylen.types"]` of `core.json`. No two contexts name one module, and the tests `LuaVocabularyTest` hold these modules to the verbs of the Lua API, as the [API policy](api-policy.md#the-verbs-of-the-lua-api) lists them.
 
+A service whose provider a platform may lack, such as the fonts of the system, says why in the key `absent`, a sentence that its client answers with where no plugin provides it. A function of its client that can fail throws `core::ContractError` with `unsupported` and that sentence, and a function that cannot fail returns at once, with a value-initialized result when it returns one. The reference shows the sentence under the service, and a service without the key keeps a client that calls its table.
+
+```json
+{
+  "name": "SystemFonts",
+  "kind": "singleton",
+  "documentation": "The fonts of the system, which draw what the fonts of an app lack.",
+  "absent": "This platform has no fonts of the system for apps.",
+  "functions": []
+}
+```
+
 The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory` and `failed`.
 
 ## Value kinds
@@ -114,7 +126,8 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
-- Every documentation is a sentence that starts with a capital letter or a backtick and ends with a period.
+- A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
+- Every documentation, and the sentence of `absent`, is a sentence that starts with a capital letter or a backtick and ends with a period.
 - Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `quat` or `color`.
 - No two events of the description share a name, which names one type of the type registry, and no two contexts name one Lua module.
 

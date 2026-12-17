@@ -229,6 +229,47 @@ class ContractGeneratorTest:
         assert "`haylen.shapes`" in page
         assert "The event `Shapes.Moved`" in page
 
+    def test_a_service_without_a_provider_answers_with_the_sentence_of_its_description(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        document["services"][0]["absent"] = 'This platform has no "shapes" for apps.'
+        document["services"][0]["functions"][1]["errors"].append("unsupported")
+        document["services"][0]["functions"][3]["errors"] = ["unsupported"]
+        document["services"][0]["functions"][5]["errors"].append("unsupported")
+        description = ContractGeneratorTest.description(tmp_path, [document])
+        assert ContractRules(description).problems() == []
+
+        files = CppLayerWriter(description).files(description.contexts[0][1])
+        client = files["haylen/test/ShapesClient.hpp"]
+        assert '    static constexpr std::string_view kAbsent = "This platform has no \\"shapes\\" for apps.";' in client
+        assert "    [[nodiscard]] std::uint32_t getCount() const noexcept {\n        if (table == nullptr) {\n            return {};\n        }" in client
+        assert (
+            "    void fill(std::span<const uint32_t> indices) const {\n        if (table == nullptr) {\n            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));"
+            in client
+        )
+        assert (
+            "    [[nodiscard]] ShapesClient::Point find(std::string_view label) const {\n        if (table == nullptr) {\n            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));"
+            in client
+        )
+        assert '#include "haylen/core/ContractError.hpp"' in client
+        assert "kAbsent" not in files["haylen/test/PainterClient.hpp"]
+        assert 'Without a provider: This platform has no "shapes" for apps.' in ReferenceWriter(description).page()
+
+    def test_a_service_without_a_provider_lists_unsupported_and_says_why_in_a_sentence(self, tmp_path):
+        document = ContractGeneratorTest.document()
+        document["services"][0]["absent"] = "no shapes here"
+        problems = ContractRules(ContractGeneratorTest.description(tmp_path, [document])).problems()
+        assert problems == [
+            'The file `test.json` gives "test.Shapes" the answer without a provider "no shapes here", which is no sentence. Start it with a capital letter and end it with a period.',
+            'The file `test.json` describes the function "Shapes.find" of a service that answers without a provider, without the error "unsupported", which its client throws where no plugin provides the service. Add "unsupported" to its errors.',
+            'The file `test.json` describes the function "Shapes.getValue" of a service that answers without a provider, without the error "unsupported", which its client throws where no plugin provides the service. Add "unsupported" to its errors.',
+        ]
+
+    def test_a_service_without_the_key_keeps_its_client(self, tmp_path):
+        description = ContractGeneratorTest.description(tmp_path, [ContractGeneratorTest.document()])
+        client = CppLayerWriter(description).files(description.contexts[0][1])["haylen/test/ShapesClient.hpp"]
+        assert "kAbsent" not in client
+        assert "table == nullptr) {" not in client
+
     def test_an_event_that_no_property_holds_and_names_that_repeat_are_refused(self, tmp_path):
         first = ContractGeneratorTest.document()
         first["luaModules"] = ["haylen.shapes"]
@@ -296,7 +337,7 @@ class ContractGeneratorTest:
             'The file `broken.json` gives the parameter "angle" of the function "Things.spin" the type "angle", which is no kind of the contract. Use one of the kinds that `docs/tools/contract.md` lists.',
             'The file `broken.json` describes the enum "Empty" without the names of its values. Add "values" with the name and the documentation of each value.',
             'The file `broken.json` names a field of the struct "Things.Thing" "next", which the C form of every struct keeps for itself. Give the field another name.',
-            'The file `broken.json` documents "broken.Things.store.value" with "a value", which is no sentence. Start it with a capital letter and end it with a period.',
+            'The file `broken.json` gives "broken.Things.store.value" the documentation "a value", which is no sentence. Start it with a capital letter and end it with a period.',
             'The file `broken.json` describes the function "Things.run" without its thread. Add "thread" with "frame", "any", "worker" or "realtime".',
             'The file `broken.json` describes the function "Things.run" without its errors. Add "errors" with the codes it fails with, or an empty list when it cannot fail.',
             'The file `broken.json` describes the function "Things.createThing", which creates or configures something, without an options struct. Take its options in a last parameter "options" of a struct type, so options grow without a new function.',
