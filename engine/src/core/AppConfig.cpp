@@ -24,7 +24,7 @@
 
 namespace haylen::core {
 
-const std::array<std::string_view, 31> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "graphics3d", "physics3d", "native", "engine", "plugins", "category", "kind", "cpp", "platforms"};
+const std::array<std::string_view, 32> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "graphics3d", "physics3d", "native", "engine", "plugins", "category", "kind", "cpp", "platforms"};
 
 const std::array<std::pair<std::string_view, content::Delivery>, 3> AppConfig::kDeliveryNames{{{"required", content::Delivery::Required}, {"prefetch", content::Delivery::Prefetch}, {"onDemand", content::Delivery::OnDemand}}};
 
@@ -865,6 +865,10 @@ AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_
     readValue(document, "", "maxFrameTime", config.maxFrameTime);
     requirePositive(config.fixedRate, "fixedRate");
     requirePositive(config.maxFrameTime, "maxFrameTime");
+    readValue(document, "", "maxFixedSteps", config.maxFixedSteps);
+    if (config.maxFixedSteps < 1 || config.maxFixedSteps > FrameClock::kMaxFixedSteps) {
+        throw std::invalid_argument("The \"maxFixedSteps\" value " + std::to_string(config.maxFixedSteps) + " in \"haylen.json\" is out of range. It is from 1 to " + std::to_string(FrameClock::kMaxFixedSteps) + " fixed steps in a frame.");
+    }
 
     std::string clearColorText;
     readValue(document, "", "clearColor", clearColorText);
@@ -1040,7 +1044,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", graphics::Viewport::scalingPolicyName(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", audio::Session::categoryName(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", audio::OutputSettings::latencyName(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", graphics::Viewport::scalingPolicyName(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"maxFixedSteps", maxFixedSteps}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", audio::Session::categoryName(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", audio::OutputSettings::latencyName(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     for (const auto& [section, value] : sections) {
         document[section] = value;

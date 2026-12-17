@@ -56,6 +56,7 @@ The desktop options of `window` change later through [`haylen.window`](../lua-ap
 | `orientation` | string | `"landscape"` | The orientation of a mobile app: `"landscape"`, `"portrait"` or `"any"`. The Android backend writes it into the manifest of the project that it generates. On iPhones the `Info.plist` lists the orientations of `orientation`, which the app launches in, while an iPad turns and resizes the window of every app, so its `Info.plist` lists every orientation, and the engine keeps the design of an app of one orientation whole in a window of the other shape on iPads and the large screens of Android, as the [orientation guide](../platform/orientation.md#tablets-turn-and-resize-every-window) and the [distribution guide](../tools/distribution.md) describes. Desktop windows and the web ignore it. |
 | `fixedRate` | number | `60` | Fixed updates per second. [`haylen.fixedStep()`](../lua-api/haylen.md#haylenfixedstep) returns the length of one step in seconds. |
 | `maxFrameTime` | number | `0.25` | The longest frame time in seconds that the clock accepts, so a stall never causes a burst of fixed steps. |
+| `maxFixedSteps` | integer | `8` | The most fixed steps that one frame runs, from 1 to 240. A frame that owes more runs this many and drops the rest of its time, so the game slows down instead of every frame taking longer, as the [lifecycle guide](../core/lifecycle.md#fixed-steps) explains. |
 | `clearColor` | string | `"#FF000000"`, or `"#00000000"` for a transparent window | The background color. |
 
 ## Splash screen
@@ -193,6 +194,7 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The value of "<key>" in "haylen.json" must be a whole number from <minimum> to <maximum>.` | A whole number, such as `window.width` or `window.frameRate`, has a fraction, such as `800.5`, or lies outside the numbers it can hold, such as `1e20`. |
 | `The value of "<key>" in "haylen.json" must be a number from <minimum> to <maximum>.` | A number with a fraction, such as `splash.duration`, lies outside the numbers it can hold. |
 | `The value of "<key>" in "haylen.json" must be positive.` | One of `window.width`, `window.height`, `window.sampleCount`, `design.width`, `design.height`, `fixedRate` and `maxFrameTime` is `0` or less. |
+| `The "maxFixedSteps" value <value> in "haylen.json" is out of range. It is from 1 to 240 fixed steps in a frame.` | The most fixed steps of a frame is 0 or more than 240. |
 | `The value of "<key>" in "haylen.json" must be a number of at least 0.` | The `splash.duration` or `splash.fadeOut` is negative or not finite. |
 | `The "window.maxPixelDensity" value in "haylen.json" is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.` | The cap of the pixel density is negative or not finite. |
 | `The "<key>" value "<value>" in "haylen.json" is not a color such as "#RRGGBB" or "#AARRGGBB".` | The `clearColor`, `window.statusBarColor`, `splash.background` or `splash.darkBackground` is not a color. |

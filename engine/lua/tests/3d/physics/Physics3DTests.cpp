@@ -279,9 +279,9 @@ TEST(Physics3DLuaTest, TweensTheTransformOfABodyNatively) {
     )");
     // clang-format on
 
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return string.format('%.1f %.3f', door.x, door.rotation:angle())"), "2.0 0.785");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s', door.x, tostring(gone.valid))"), "4.0 false");
 }

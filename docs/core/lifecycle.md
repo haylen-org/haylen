@@ -16,7 +16,7 @@ Then every frame runs the same stages. The [architecture guide](architecture.md#
 1. In `platform`, the engine gathers what happened since the last frame. It publishes the changes of the window and the events of the plugins of the process, and native replies of the platform bridge, the answers of the system and the links arrive.
 2. In `input`, the input of the player that arrived since the last frame, such as keys and touches, reaches the autoloads first and then the top scene, in the order it arrived, as the [scene reference](../lua-api/scene.md#events) describes. The gamepads, the action map and the gestures update, and the engine publishes the gamepads that connected or disconnected.
 3. In `preUpdate`, assets that finished decoding in the background create their GPU resources, within the upload budget of the frame. Varn's event loop runs, so promises settle and the tasks of `async` and of scenes resume.
-4. In `fixedUpdate`, fixed steps run for the time that passed. For each step, the top scene gets `fixedUpdate`, fixed-step tweens advance, and the autoloads get `fixedUpdate`.
+4. In `fixedUpdate`, fixed steps run for the time that passed, at most `maxFixedSteps` of them, as [fixed steps](#fixed-steps) explains. For each step, the top scene gets `fixedUpdate`, fixed-step tweens advance, and the autoloads get `fixedUpdate`.
 5. In `update` and `lateUpdate`, the frame updates. Timers and tweens advance, and the autoloads get `update`. Then scene loads that finished or failed settle, the pending scene change moves through its phases, the loading view gets `update`, and the top scene gets `update`.
 6. In `render` and `ui`, the frame draws:
     - The visible scenes get `render`, and then the loading view and the autoloads get `render`.
@@ -59,6 +59,17 @@ scene.push({
         end
     end,
 })
+```
+
+### Fixed steps
+
+The fixed steps of the `fixedUpdate` stage run at `fixedRate` of `haylen.json`, 60 times per second by default, so physics and other simulations advance by the same time in every step. Each frame runs as many steps as the time that passed since the last frame holds, cut to `maxFrameTime`. When the steps cost more than the time they simulate, such as a pile of thousands of awake bodies on a slow phone, each frame owes more steps than the one before, and the frames would grow longer and longer. So a frame runs at most `maxFixedSteps` steps, 8 by default, and drops the time beyond them. The scaled time of the frame shrinks by the same amount, so `update`, timers and tweens slow down together with the simulation, and the whole game runs in slow motion until the steps keep up again. The steps keep their fixed length, so a simulation that steps the same way on every platform still does. The field `frame.droppedTime` of [`debug.stats()`](../lua-api/debug.md#debugstats) tells the milliseconds of game time that the current frame dropped.
+
+```json
+{
+    "fixedRate": 60,
+    "maxFixedSteps": 4
+}
 ```
 
 ### The back button

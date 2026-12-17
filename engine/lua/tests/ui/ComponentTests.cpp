@@ -1266,9 +1266,9 @@ TEST_F(ComponentTest, TweensThePropertiesOfANodeByName) {
         tween.to(volume, 1, {value = 8})
     )");
     // clang-format on
-    script.frames(2, 0.25);
+    script.frames(4, 0.125);
     EXPECT_EQ(script.lua("return string.format('%.1f %s %s %s %s', volume.value, volume.kind, volume.id, tostring(volume.visible), tostring(same))"), "4.0 slider volume true true");
-    script.frames(4, 0.25);
+    script.frames(8, 0.125);
     EXPECT_EQ(script.lua("return string.format('%.1f', doc:get('volume').value)"), "8.0");
 
     EXPECT_NE(script.lua("volume.max = -5").find("must be smaller than \"max\""), std::string::npos);

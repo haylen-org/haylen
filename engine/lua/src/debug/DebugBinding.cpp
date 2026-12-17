@@ -184,7 +184,7 @@ int DebugBinding::objectEvents(lua_State* L) {
 void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot) {
     lua_createtable(L, 0, 9);
 
-    lua_createtable(L, 0, 8);
+    lua_createtable(L, 0, 9);
     lua::Stack::push(L, snapshot.frame.fps);
     lua_setfield(L, -2, "fps");
     lua::Stack::push(L, snapshot.frame.milliseconds);
@@ -199,6 +199,8 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "onePercentLow");
     lua::Stack::push(L, snapshot.frame.fixedSteps);
     lua_setfield(L, -2, "fixedSteps");
+    lua::Stack::push(L, snapshot.frame.droppedTime);
+    lua_setfield(L, -2, "droppedTime");
     if (snapshot.frame.inputAge) {
         lua::Stack::push(L, *snapshot.frame.inputAge);
         lua_setfield(L, -2, "inputAge");

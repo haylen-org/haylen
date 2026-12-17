@@ -55,7 +55,7 @@ const char* OverlayWindow::formatBytes(ByteText& text, std::int64_t bytes) noexc
 
 void OverlayWindow::drawFrame(const Stats::Frame& frame) {
     ImGui::TextWrapped("%.0f FPS, %.2f ms average, %.2f ms last frame", frame.fps, frame.average, frame.milliseconds);
-    ImGui::TextWrapped("Fastest %.2f ms, slowest %.2f ms, 1%% low %.2f ms, %u fixed steps", frame.minimum, frame.maximum, frame.onePercentLow, frame.fixedSteps);
+    ImGui::TextWrapped("Fastest %.2f ms, slowest %.2f ms, 1%% low %.2f ms, %u fixed steps, %.2f ms of game time dropped", frame.minimum, frame.maximum, frame.onePercentLow, frame.fixedSteps, frame.droppedTime);
     ImGui::PlotLines("##frames", history.data(), static_cast<int>(history.size()), 0, nullptr, 0.0F, 50.0F, {-1.0F, 80.0F});
 }
 
