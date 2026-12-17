@@ -1,12 +1,17 @@
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
+#include <string>
 
+#include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Frames.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Window.hpp"
@@ -28,9 +33,25 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     graphics::FrameComposer& composer = engine.getFrameComposer();
     renderer = std::make_unique<graphics3d::Renderer3D>(engine.getGraphics(), engine.getJobs(), composer, *shaders);
     composer.addSource(*renderer);
+
+    // The transitions of 3D read the depth of the scenes in the format of 3D views, where the device samples it.
+    const gpu::Device::PixelFormat format = renderer->getDepthFormat();
+    const std::optional<gpu::Device::PixelFormat> depth = engine.getGraphics().getGpu().getCapabilities().getFormat(format).sample ? std::optional(format) : std::nullopt;
+    for (const auto& [name, kind] : graphics3d::SceneTransition3D::kKindNames) {
+        // clang-format off
+        transitions.push_back(engine.getScenes().addEffect(std::string(name), [kind, depth](const core::TransitionEffect::Options& options) {
+            return std::make_shared<graphics3d::SceneTransition3D>(kind, options, depth);
+        }));
+        // clang-format on
+    }
 }
 
 void Graphics3DPlugin::stop(core::Engine& engine) {
+    for (core::Connection& transition : transitions) {
+        transition.disconnect();
+    }
+
+    transitions.clear();
     if (renderer) {
         engine.getFrameComposer().removeSource(*renderer);
     }

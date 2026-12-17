@@ -18,16 +18,19 @@
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/FrameSource.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -100,6 +103,17 @@ class Renderer3D final : public graphics::FrameSource {
     // Draws the world through each subcamera into a view of the destination that covers the viewport of that subcamera, as `render` does, while the views share one preparation of the world through the group camera: the views cull the instances that the group camera cannot see, take the levels of detail, the occluders and the layers that it sees, take the lights that reach its sight, ranked from its position, and read the shadows planned for it, which draw once for every view, and draw their surfaces in the order of their distance from it. Each subcamera keeps its own position, projection, viewport, settings of its image, effects and tone mapping, and lights its surfaces from its own eye. The group camera spans what every subcamera sees, such as a camera between the eyes of a headset with a field of view that holds both, or a camera that holds the panes of a wall of screens. Throws as `render` does, and `std::invalid_argument` for no subcamera or more than `kMaxSubcameras`, a missing subcamera, or a group camera or a subcamera with stereo.
     void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras, const ViewOptions& options);
     void renderGroup(std::shared_ptr<RenderWorld3D> world, const Camera3D& group, std::span<const Camera3D* const> subcameras);
+
+    // A frame of a scene transition of 3D: its kind, the images of the change, the eased progress from 0 to 1 and the color of its edge.
+    struct Transition {
+        SceneTransition3D::Kind kind = SceneTransition3D::Kind::DepthBlend;
+        core::TransitionEffect::Frames frames{};
+        float progress = 0.0F;
+        math::Color color = math::Color::black();
+    };
+
+    // Draws a frame of the transition over the destination that the frame sends its entries to, after the entries before it. Each image takes the distance of its surfaces from the depth that the last 3D view of the frame that drew into it wrote, through the projection of that view, and an image that no 3D view filled lies beyond every surface. Throws `std::logic_error` outside the drawing of a frame.
+    void drawTransition(const Transition& transition);
 
     // The size in pixels of the image that a capture draws, from 1 to `graphics::Image::kMaxSide` on a side, and the most pixels on a side of each tile that draws a part of it, a multiple of `kTileAlignment`, or 0 for the largest tile that the device draws up to `kTileSize`.
     struct CaptureOptions {

@@ -48,6 +48,7 @@
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/3d/graphics/SceneTransition3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
 #include "haylen/3d/graphics/ScreenReflections3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -2312,6 +2313,59 @@ TEST_P(GpuRenderer3DTest, ChangesOnlyThePixelsOfTheMaskOfAnEffect) {
     expectColor(readScene(), kSize * 3 / 4, kSize / 2, halved);
     world->setStencil(right, 2);
     expectColor(readScene(), kSize * 3 / 4, kSize / 2, plain);
+}
+
+// The incoming scene of a transition of 3D comes in from its nearest surfaces: a third of the way through, a blend shows the near wall of the incoming scene on the left and still the outgoing scene where the far wall of the incoming scene lies on the right, and every kind shows the outgoing scene alone at its start and the incoming scene alone at its end.
+TEST_P(GpuRenderer3DTest, BringsTheNearestSurfacesOfTheIncomingSceneInFirst) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which the transitions of 3D read.";
+    }
+
+    const auto unlit = [](std::uint32_t color) { return graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(color)}); };
+    const graphics3d::Mesh3D wall = makeWall(false);
+    static_cast<void>(world->add({.mesh = wall, .materials = {unlit(0xFF0000FFU)}, .transform = math::Mat4::compose({0.0F, 0.0F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    const std::shared_ptr<graphics3d::RenderWorld3D> next = std::make_shared<graphics3d::RenderWorld3D>();
+    static_cast<void>(next->add({.mesh = wall, .materials = {unlit(0x00FF00FFU)}, .transform = math::Mat4::compose({-10.0F, 0.0F, 0.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    static_cast<void>(next->add({.mesh = wall, .materials = {unlit(0x0000FFFFU)}, .transform = math::Mat4::compose({10.0F, 0.0F, -16.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    camera.post.toneMapping = "none";
+
+    const graphics::RenderTarget::Options attachments{.depthFormat = renderer.getDepthFormat(), .depthTexture = true};
+    const graphics::RenderTarget outgoing = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, attachments);
+    const graphics::RenderTarget incoming = fixture->engine().getGraphics().createRenderTarget(kSize, kSize, {}, attachments);
+    // clang-format off
+    const auto read = [&](graphics3d::SceneTransition3D::Kind kind, float progress) {
+        fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([&, kind, progress](core::Engine& engine) {
+            graphics3d::Renderer3D& drawing = engine.getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+            engine.getFrameComposer().beginCapture(outgoing);
+            drawing.render(world, camera);
+            engine.getFrameComposer().endCapture();
+            engine.getFrameComposer().beginCapture(incoming);
+            drawing.render(next, camera);
+            engine.getFrameComposer().endCapture();
+            engine.getFrameComposer().beginCapture(target);
+            drawing.drawTransition({.kind = kind, .frames = {.outgoing = outgoing, .incoming = incoming}, .progress = progress, .color = math::Color::white()});
+            engine.getFrameComposer().endCapture();
+        }, 2));
+        fixture->frames(1);
+        return readTarget(target);
+    };
+    // clang-format on
+    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color green = math::Color::fromHex(0x00FF00FFU);
+    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+
+    const graphics::Image third = read(graphics3d::SceneTransition3D::Kind::DepthBlend, 0.3F);
+    expectColor(third, kSize / 4, kSize / 2, green);
+    expectColor(third, kSize * 3 / 4, kSize / 2, red);
+    for (const auto& [name, kind] : graphics3d::SceneTransition3D::kKindNames) {
+        const graphics::Image start = read(kind, 0.0F);
+        expectColor(start, kSize / 4, kSize / 2, red);
+        expectColor(start, kSize * 3 / 4, kSize / 2, red);
+        const graphics::Image end = read(kind, 1.0F);
+        expectColor(end, kSize / 4, kSize / 2, green);
+        expectColor(end, kSize * 3 / 4, kSize / 2, blue);
+    }
 }
 
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.
