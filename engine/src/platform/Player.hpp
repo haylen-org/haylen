@@ -24,6 +24,7 @@
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
+#include "platform/GraphicsStartup.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/ReportedState.hpp"
 
@@ -75,6 +76,12 @@ class Player final {
 
     // The graphics APIs the window tries in turn until one starts: the one that `--graphics-api` names, or else the ones of `window.graphicsApis` of `haylen.json`, then the other APIs of the build in the order of the platform.
     [[nodiscard]] static const std::vector<gpu::Device::Api>& getGraphicsApis() noexcept;
+
+    // Starts the GPU device of the window through the graphics APIs of `getGraphicsApis`, for the first app and for each device that replaces a lost one, as `GraphicsStartup::open` describes.
+    [[nodiscard]] static std::unique_ptr<gpu::Device> openGpuDevice(GraphicsStartup::Window& window);
+
+    // Replaces the GPU device that the platform layer found lost, on which the app starts again once `openGpuDevice` made the new one, or ends the app with the reason when that device replaced a lost one already. Returns whether the app starts again.
+    static bool recoverLostDevice();
 
     // Starts the app once the window of the platform layer is open.
     static void initialize();
@@ -229,6 +236,7 @@ class Player final {
     std::unique_ptr<NativeHost> host;
     math::Vec2 openingSize;
     std::vector<gpu::Device::Api> graphicsApis;
+    std::optional<GraphicsStartup> graphics;
     App pending;
     std::shared_ptr<io::Package> package;
     std::unique_ptr<core::Engine> engine;
