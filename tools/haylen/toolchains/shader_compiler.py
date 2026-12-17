@@ -24,6 +24,14 @@ class ShaderCompiler:
         return ShaderCompiler.found["compiler"]
 
     @staticmethod
+    def identity(context: ToolingContext) -> bytes:
+        """What names the compiler that compiles: the bytes of the build that `HAYLEN_SHADER_COMPILER` names, or the pin of the release, which names its commit and the SHA-256 of its binaries."""
+        named = context.environment.get(ShaderCompiler.VARIABLE)
+        if named:
+            return ShaderCompiler.path(context).read_bytes()
+        return ShaderCompiler.PIN.read_bytes()
+
+    @staticmethod
     def locate(context: ToolingContext) -> Path:
         named = context.environment.get(ShaderCompiler.VARIABLE)
         if named:

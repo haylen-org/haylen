@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import json
 import re
 import subprocess
@@ -9,12 +10,13 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.platforms.product_folders import ProductFolders
 from haylen.sdk.selected_sdk import SelectedSdk
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
 class AppShaders:
-    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl`, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, whenever a package is older than its source, the sources it may include, the shader library or the pin of the compiler. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
+    """Compiles the shaders under `content/shaders` of an app into `.shader` packages with every variant the engine draws with, which the shader library declares for a material of 2D with the vertex stage `haylen_vs`, a tone mapping of 3D with the vertex stage `haylen_output3d_vs`, a surface of 3D that includes `haylen/surface3d.glsl`, whose library declares its program, or a raw shader of 3D that includes `haylen/raw3d.glsl` and declares the program `raw3d`, for every shader language of the engine, whenever the inputs of a package, which are its source, every source of the app that it may include, the shader library, the compiler and the shader tool of a port, or the package itself differ from what the build folder of the app records for it. The compiler runs on the host, never on the target. When the SDK of the target is the SDK of a port with a shader tool, the host tool `port-shaders` of this machine, the compiler runs the tool on every stage of the language that the port reads and writes the code of the device of the port into the `port` target of the package."""
 
     LIBRARY = Repository.ENGINE / "shaders" / "include"
     # The vertex stages that name the kinds of sources, a material of 2D and a tone mapping of 3D, whose libraries declare the variants of the program of a source.
@@ -28,6 +30,8 @@ class AppShaders:
     # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the file of the SDK that names the shader languages of the port, the first of which the tool reads.
     PORT_TOOL = "port-shaders"
     PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
+    # The record of the packages that the command compiled, in the build folder of the app, with the digest of the inputs and of the package of each source.
+    RECORD = "haylen-shaders.json"
 
     def __init__(self, context: ToolingContext, sdk: SelectedSdk | None = None) -> None:
         self.context = context
@@ -45,12 +49,22 @@ class AppShaders:
         return sources
 
     @staticmethod
-    def newest_input(app: Path) -> float:
-        newest = ShaderCompiler.PIN.stat().st_mtime
-        for path in [*(app / "content" / "shaders").rglob("*.glsl"), *AppShaders.LIBRARY.rglob("*.glsl")]:
-            with contextlib.suppress(FileNotFoundError):
-                newest = max(newest, path.stat().st_mtime)
-        return newest
+    def source_digest(app: Path) -> str:
+        """Hashes the name and the content of every source of the shaders of the app and of the shader library, which any source may include, so a digest changes exactly when one of them changes."""
+        hashed = hashlib.sha256()
+        folders = {"app": app / "content" / "shaders", "library": AppShaders.LIBRARY}
+        for name, folder in folders.items():
+            for path in sorted(folder.rglob("*.glsl")):
+                with contextlib.suppress(FileNotFoundError):
+                    content = path.read_bytes()
+                    hashed.update(f"{name}:{path.relative_to(folder).as_posix()}".encode() + b"\0" + content + b"\0")
+        return hashed.hexdigest()
+
+    @staticmethod
+    def package_digest(output: Path) -> str | None:
+        if not output.is_file():
+            return None
+        return hashlib.sha256(output.read_bytes()).hexdigest()
 
     def port_tool(self) -> Path | None:
         """The shader tool of the SDK of the target for this machine, or nothing when the SDK is no port SDK with one."""
@@ -61,20 +75,51 @@ class AppShaders:
                 return self.sdk.manifest.path(tool.path)
         return None
 
+    def inputs_digest(self, app: Path, port_tool: Path | None) -> str:
+        """Hashes every input that the packages of the app share: the sources of the app and of the shader library, the compiler and the shader tool of a port with the language it reads."""
+        hashed = hashlib.sha256()
+        hashed.update(AppShaders.source_digest(app).encode())
+        hashed.update(ShaderCompiler.identity(self.context))
+        if port_tool is not None:
+            hashed.update(json.dumps(self.port_arguments(port_tool)).encode())
+            hashed.update(port_tool.read_bytes())
+        return hashed.hexdigest()
+
     def update(self, app: Path, force: bool = False) -> list[Path]:
-        """Compiles the shaders of an app that are out of date, or every one with `force`, and returns the compiled sources."""
-        if not (app / "content" / "shaders").is_dir():
+        """Compiles the shaders of an app whose packages are out of date, or every one with `force`, and returns the compiled sources. A package is current when the build folder of the app records the digest of its inputs as they are now and the package as it is now, so a package that a checkout or a person replaced compiles again."""
+        shaders = app / "content" / "shaders"
+        if not shaders.is_dir():
             return []
-        newest = AppShaders.newest_input(app)
+        record_file = ProductFolders.app_folder(app) / AppShaders.RECORD
+        record = AppShaders.read_record(record_file)
         port_tool = self.port_tool()
+        shared = self.inputs_digest(app, port_tool)
+        kept = {}
         compiled = []
         for source in AppShaders.sources(app):
             output = source.with_suffix(".shader")
-            current = output.is_file() and output.stat().st_mtime >= newest
-            if force or not current:
+            name = source.relative_to(shaders).as_posix()
+            inputs = hashlib.sha256(f"{shared}:{name}".encode()).hexdigest()
+            entry = {"inputs": inputs, "package": AppShaders.package_digest(output)}
+            if force or entry["package"] is None or record.get(name) != entry:
                 self.compile(source, output, port_tool)
+                entry["package"] = AppShaders.package_digest(output)
                 compiled.append(source)
+            if entry["package"] is not None:
+                kept[name] = entry
+        if kept != record:
+            record_file.parent.mkdir(parents=True, exist_ok=True)
+            record_file.write_text(json.dumps(kept, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return compiled
+
+    @staticmethod
+    def read_record(record_file: Path) -> dict[str, dict[str, str | None]]:
+        """The record of the packages of the app, empty when the app compiled none here yet or the record is damaged, so every package compiles again."""
+        try:
+            record = json.loads(record_file.read_text(encoding="utf-8"))
+        except FileNotFoundError, json.JSONDecodeError:
+            return {}
+        return record
 
     def compile(self, source: Path, output: Path, port_tool: Path | None) -> None:
         try:

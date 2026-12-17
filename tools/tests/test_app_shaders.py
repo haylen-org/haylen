@@ -1,5 +1,6 @@
 import functools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -31,6 +32,7 @@ class AppShadersTest:
         compiler.write_text(f"#!{sys.executable}\n{AppShadersTest.COMPILER}", encoding="utf-8")
         compiler.chmod(0o755)
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(lambda context: compiler))
+        monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
         app = fixture.app({})
         (app / "content" / "shaders").mkdir(parents=True)
         (app / "content" / "shaders" / "glow.glsl").write_text("@program glow haylen_vs glow_fs\n", encoding="utf-8")
@@ -111,9 +113,77 @@ class AppShadersTest:
         monkeypatch.setattr(subprocess, "run", AppShadersTest.compiler)
 
         assert AppShaders.sources(app) == [shaders / "glow.glsl"]
-        assert AppShaders.newest_input(app) >= (shaders / "glow.glsl").stat().st_mtime
+        digest = AppShaders.source_digest(app)
         AppShaders(fixture.context).compile(gone, gone.with_suffix(".shader"), None)
         assert not gone.with_suffix(".shader").exists()
+        monkeypatch.undo()
+        assert AppShaders.source_digest(app) == digest, "A source that goes away adds nothing to the digest of the sources."
+
+    @staticmethod
+    def library(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> Path:
+        """A shader library of the test, which the tests edit as a change of the engine edits the library of the engine."""
+        library = fixture.folder / "library"
+        (library / "haylen").mkdir(parents=True)
+        (library / "haylen" / "material.glsl").write_text("// The material library of the test.\n", encoding="utf-8")
+        monkeypatch.setattr(AppShaders, "LIBRARY", library)
+        return library
+
+    @staticmethod
+    def pin(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch) -> Path:
+        """A pin of the compiler of the test, which the tests move to another release."""
+        pin = fixture.folder / "haylen-shader-compiler.json"
+        pin.write_text(json.dumps({"version": "1.0.0", "commit": "a" * 40}), encoding="utf-8")
+        monkeypatch.setattr(ShaderCompiler, "PIN", pin)
+        return pin
+
+    @staticmethod
+    def times_ahead(folder: Path) -> None:
+        """Dates every file of a folder an hour ahead, as a checkout that wrote them last does."""
+        for path in folder.rglob("*"):
+            if path.is_file():
+                ahead = path.stat().st_mtime + 3600
+                os.utime(path, (ahead, ahead))
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_package_compiles_again_when_an_input_changes_whatever_the_dates_of_the_files(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        library = AppShadersTest.library(fixture, monkeypatch)
+        pin = AppShadersTest.pin(fixture, monkeypatch)
+        shaders = app / "content" / "shaders"
+        glow = [shaders / "glow.glsl"]
+        assert AppShaders(fixture.context).update(app) == glow
+
+        changes = {
+            "the source": lambda: (shaders / "glow.glsl").write_text("@program glow haylen_vs bright_fs\n", encoding="utf-8"),
+            "a file of the app that it includes": lambda: (shaders / "common.glsl").write_text("// Shared.\n", encoding="utf-8"),
+            "the shader library": lambda: (library / "haylen" / "material.glsl").write_text("// Another library.\n", encoding="utf-8"),
+            "the compiler": lambda: pin.write_text(json.dumps({"version": "1.0.0", "commit": "b" * 40}), encoding="utf-8"),
+            "the package itself": lambda: (shaders / "glow.shader").write_text("A package of another checkout.", encoding="utf-8"),
+        }
+        for change, apply in changes.items():
+            apply()
+            AppShadersTest.times_ahead(shaders)
+            assert AppShaders(fixture.context).update(app) == glow, f"A change of {change} compiles the package again."
+
+        AppShadersTest.times_ahead(library)
+        assert AppShaders(fixture.context).update(app) == [], "A package whose inputs did not change stays as it is, whatever the dates of its files."
+        assert AppShaders(fixture.context, AppShadersTest.port_sdk(fixture)).update(app) == glow, "The shader tool of a port compiles the package again."
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="The compiler of the test is a script with a shebang.")
+    def test_a_package_whose_inputs_did_not_change_never_compiles_again(self, tmp_path, monkeypatch):
+        fixture = ToolingFixture(tmp_path)
+        app = AppShadersTest.app(fixture, monkeypatch)
+        AppShadersTest.library(fixture, monkeypatch)
+        AppShadersTest.pin(fixture, monkeypatch)
+        shaders = app / "content" / "shaders"
+        assert AppShaders(fixture.context).update(app) == [shaders / "glow.glsl"]
+
+        (shaders / "glow.glsl").touch()
+        package = (shaders / "glow.shader").stat().st_mtime - 3600
+        os.utime(shaders / "glow.shader", (package, package))
+        assert AppShaders(fixture.context).update(app) == []
+        assert AppShaders(fixture.context).update(app, force=True) == [shaders / "glow.glsl"]
 
     @staticmethod
     def compiler_path(context: object) -> Path:
