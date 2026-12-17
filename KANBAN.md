@@ -16667,7 +16667,7 @@ Em 2026-12-09 o dono viu no demo do site o A3D-004 (Morph targets) e achou mal f
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Provas comuns: a pilha 3d-stack entrou na main como 2da43de2d. A matriz completa 50047100819 passou nos 38 jobs (o job Tests (macOS) 154365908378 é a nova execução aprovada, 4555 de 4555). Na round7, passaram `haylen test` (4548), GCC sem aviso, ASan (4547 e 1 pulado), TSan (4548), o projeto de testes sem tela (571), as GPUs Vulkan (349, 5 pulados), OpenGL (347, 7 pulados), WebGPU (260, 5 pulados) e WebGL2 (246, 19 pulados) e as checagens da web. No Mac passaram `haylen engine format --check` e o pytest (795, 1 pulado). A pilha trouxe os rótulos do N3D-001, que o progresso esperava do apple-round-fixes. O resto está na branch 3d-nodes-2, cuja matriz começa assim que os gates da round7 terminarem: os cinco testes no plinto e a correção da linha guia com GuiAnchorTest.DrawsTheLeaderToItsPointWhileTheGuiScales. Abertos: o teste sem tela que reproduz o erro antigo do N3D-004 e as capturas no Metal.
+- **Progress:** O erro do N3D-004 foi reproduzido no headless: quando o teste usa como método um nome do palco, o teste para ao iniciar com a mensagem da guarda e a rodada falha. Sem essa mudança o N3D-004 passa, e a rodada headless completa (572 testes sem falha) fica como teste de regressão. Falta a captura no Metal, que roda na mac3.
 
 #### Description
 
@@ -16970,7 +16970,7 @@ A linha do porte achou, no `main`, uma corrida que derruba o SHD-007 no Vulkan c
 - **Type:** improvement
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** Cada teste de graphics-3d que o palco usa foi refeito num commit próprio, 24 ao todo: plinto, paleta, sol com sombras, caixas com bordas arredondadas no lugar das primitivas cinzas, rótulos com linha guia e legendas, revisados em capturas no WebGPU, no WebGL2 e no celular. Os defeitos achados foram resolvidos na raiz: o campo de rochas do G3D-024 solda as posições antes dos níveis de detalhe, a lava do G3D-026 mede a borda F2-F1 e desenha rachaduras que brilham entre as placas, o sol do G3D-017 começa no céu aberto, o nome de Cy no G3D-034 fica logo acima da cabeça atrás de um muro mais alto, e o G3D-007 mostrou que a profundidade logarítmica invertida perdia precisão longe da câmera, corrigida com -log2(d/far)/log2(far/near) e o teste C++ Renderer3DTest.GivesReversedLogarithmicDepthTheStepsOfFloatsNearTheFarPlane, que falha sem a correção. As capturas estão no iCloud em 2026-12-17-3d-graphics-stage. Em aberto: G3D-005 (sala sem teto), G3D-027 (borda do mar no horizonte) e G3D-029 (cometa que aparece como um ponto) e as capturas no Metal, no Vulkan e no Direct3D.
+- **Progress:** No WebGL2 em tela larga estão resolvidos o G3D-005 (sala fechada com teto), o G3D-027 (o mar chega ao céu sem linhas falsas ao longe) e o G3D-029 (o cometa desenha um rastro). Vulkan e Direct3D passam os testes de GPU da matriz. Falta a captura no Metal (mac3), e a do Direct3D espera uma máquina Windows.
 
 #### Description
 
@@ -16992,7 +16992,7 @@ A revisão visual de 2026-12-09 (71 testes, capturas no WebGPU e no WebGL2) julg
 - **Type:** improvement
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** Na branch 3d-physics (sobre a 3d-nodes-2), 16 commits põem no palco os testes P3D 001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016 e 018, cada um com enquadramento de 75 por cento sem tela, e a rodada só de 3D passou 102 testes sem falha. A revisão das capturas no WebGPU e no WebGL2, largas e de celular, corrigiu as bolas que atravessam a parede e somem (007), o chão com borda que mantém as caixas à vista (009), as cortinas penduradas numa armação com o estiramento em centímetros inteiros (015), o rótulo do elevador que segue o elevador (004), o chão pintado como o do palco (006), o chão do tamanho da caminhada (011) e as quedas medidas num poste com marcas a cada metro (014). As 192 capturas de antes e depois estão no iCloud como kb628-*, e a matriz completa é a run 50101501143. Em aberto: as capturas no Metal, a nova captura do N3D-005 no WebGL2 largo, e o P3D-005 e o P3D-017, que são dos KB-615 e KB-616.
+- **Progress:** O N3D-005 foi recapturado no WebGL2 em tela larga: o bando aparece inteiro, com rótulos legíveis e a leitura de 600 nós. Faltam as capturas no Metal (mac3) e as do KB-615 e do KB-616.
 
 #### Description
 
