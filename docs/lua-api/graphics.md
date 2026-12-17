@@ -1596,6 +1596,24 @@ async.spawn(function()
 end)
 ```
 
+### vectorImage:rasterizeImage(scale)
+
+Rasterizes the whole image at `scale`, in pixels per unit of the image, on a worker thread, and returns a promise of an [`Image`](#image) of `ceil(width * scale)` by `ceil(height * scale)` pixels. It needs no graphics device, so the app reads, changes and encodes the pixels of an SVG document wherever it runs, such as the bytes of a PNG file of a picture that a plugin hands the system.
+
+A scale that is not positive, or whose raster has more than [`graphics.maxImageSize()`](#graphicsmaximagesize) pixels on a side, raises `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.`.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+
+local cover = assets.vectorImage('covers/harbor.svg')
+async.spawn(function()
+    local image = cover:rasterizeImage(2):await()
+    local png = image:encodePngAsync():await()
+    print(image.width, image.height, #png .. ' bytes')
+end)
+```
+
 ## Errors
 
 These messages come from the functions and methods of the module.
@@ -1680,4 +1698,5 @@ These messages come from the functions and methods of the module.
 | `The font atlas exceeded the maximum texture size.` | The atlas of a TrueType font is full and cannot grow. |
 | `The bytes are not an SVG document with a size. Give its root element a view box, or a width and a height.` | The text of `graphics.newVectorImage` is not an SVG document with a size. |
 | `A vector image rasterizes at a positive scale whose raster fits the maximum texture size of the device.` | The scale of `vectorImage:rasterize` is not positive or too large. |
+| `A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side.` | The scale of `vectorImage:rasterizeImage` is not positive or too large. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
