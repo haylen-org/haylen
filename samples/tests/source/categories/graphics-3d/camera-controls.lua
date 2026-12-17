@@ -117,7 +117,7 @@ function CameraControls:update(dt)
     self:status(string.format('Camera %.1f, %.1f, %.1f', self.controlled.position.x, self.controlled.position.y, self.controlled.position.z))
 end
 
--- Draws the plaza over the backdrop through the camera that the control of the test moves.
+-- Draws the plaza in front of the backdrop through the camera that the control of the test moves.
 function CameraControls:drawViews()
     local stage = self.stage
     self.orbit:drawBackdrop(stage)
