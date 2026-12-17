@@ -18141,7 +18141,7 @@ Em 2026-12-17 o dono testou o Car Dashboard num carro real com CarPlay e pediu q
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** A falha voltou na matriz 50051208735 do rides-android-auto-5, agora na página do check de tela cheia, com o log da página e do navegador vazios. Uma linha nova, web-ready, procura a causa sob carga na round7 a partir da main.
+- **Progress:** Causa em investigação: as duas falhas são a primeira página sem SwiftShader do job, logo após um link longo; 500 repetições sob carga no round7 passaram; uma sonda no CI (run 50071752814) abre a página 150 vezes por job e guarda o rastro do protocolo de cada página que não chega ao ready.
 
 #### Description
 
