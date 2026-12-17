@@ -1,13 +1,10 @@
 local graphics2d = require('haylen.graphics2d')
 
-local City = require('city')
 local Drive = require('drive')
 local Style = require('style')
 
 local Map = {}
 Map.__index = Map
-
-Map.zoomStep = 1.3
 
 local blocks = {'#FF091C37', '#FF0B2343', '#FF0B1E39', '#FF0C2545', '#FF093229', '#FF082545'}
 local markerStroke = {width = 9, join = 'round', cap = 'round'}
@@ -19,7 +16,6 @@ function Map.new()
     self.northUp = false
     self.clip = {0, 0, 0, 0}
     self.route = {}
-    self.corners = {}
     self.marker = {{0, 0}, {0, 0}, {0, 0}, {0, 0}}
     self.block = {{0, 0}, {0, 0}, {0, 0}, {0, 0}}
     self.path = graphics2d.newPath()
@@ -67,9 +63,9 @@ function Map:drawCity(drive)
             local x, y = (column + 0.5) * grid, (row + 0.5) * grid
             local px, py = self:project(x, y)
             if px + size >= map[1] and px - size <= map[1] + map[3] and py + size >= map[2] and py - size <= map[2] + map[4] then
-                local kind = City.blockKind(column, row)
+                local kind = (column * 7 + row * 3) % #blocks + 1
                 self:drawBlock(x - grid * 0.41, y - grid * 0.41, grid * 0.82, grid * 0.82, blocks[kind])
-                if kind ~= City.park then
+                if kind ~= 5 then
                     for building = 1, 3 do
                         local offset = (building - 2) * grid * 0.2
                         local height = grid * (0.16 + ((column + row + building) % 3) * 0.045)
@@ -94,10 +90,19 @@ function Map:drawCity(drive)
 end
 
 function Map:drawRoute(drive)
-    local route, corners = self.route, self.corners
-    local count = City.routeCorners(drive, math.max(Drive.block, drive.segmentDistance), 5, corners)
-    for index = 1, count do
-        route[index][1], route[index][2] = self:project(corners[index * 2 - 1], corners[index * 2])
+    local route = self.route
+    local x, y = drive.x, drive.y
+    local hx, hy = drive.headingX, drive.headingY
+    local behind = math.max(Drive.block, drive.segmentDistance)
+    route[1][1], route[1][2] = self:project(x - hx * behind, y - hy * behind)
+    local count = math.min(5, #drive.route.blocks - drive.segment + 1) + 1
+    for index = 2, count do
+        local segment = drive.segment + index - 2
+        local length = index == 2 and drive:distanceToTurn() or drive:segmentLength(segment)
+        x, y = x + hx * length, y + hy * length
+        route[index][1], route[index][2] = self:project(x, y)
+        local turn = drive.route.turns[segment]
+        hx, hy = -hy * turn, hx * turn
     end
 
     local path = self.path
