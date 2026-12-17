@@ -76,7 +76,7 @@ struct LensFlares3D::State {
     void loadShader(const Shaders3D& shaders);
     [[nodiscard]] Flares& prepareFlares(std::size_t view, int width, int height);
     void prepareSeen(Seen& seen, int width);
-    void measureSeen(const Frame& frame, const Seen& seen);
+    void measureSeen(const Frame& frame, const Seen& seen, float occlusionRadius);
     [[nodiscard]] gpu::Device::Pipeline getElementPipeline();
     [[nodiscard]] static bool isFlaring(const RenderWorld3D::LightOptions& light) noexcept;
 
@@ -157,7 +157,7 @@ void LensFlares3D::State::prepareSeen(Seen& target, int width) {
 }
 
 // Each light that shows a flare measures, in its texel of the image, the share of the points around it where the depth of the view sees past it.
-void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target) {
+void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, float occlusionRadius) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::ColorAttachment color{.image = target.image.get(), .load = gpu::Device::Load::DontCare};
     frame.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-flare3d-seen-pass"});
@@ -175,7 +175,7 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target) {
         gpu.applyScissor(texel);
         const VisibilityBlock block{
             .light = {placement.device.x, placement.device.y, placement.along, 1.0F},
-            .occlusion = {options.occlusionRadius, frame.farDepth, placement.directional ? 0.0F : 1.0F, 0.0F},
+            .occlusion = {occlusionRadius, frame.farDepth, placement.directional ? 0.0F : 1.0F, 0.0F},
             .reconstruction = frame.reconstruction,
         };
         gpu.applyUniforms(0, std::as_bytes(std::span(&block, 1)));
@@ -241,7 +241,11 @@ PostEffect3D::Stage LensFlares3D::getStage() const noexcept {
 }
 
 // The tiles place every element in the whole image and draw the part of it that falls inside them, while the depth around a light far past a tile lies outside it, so the view of the whole image that a capture draws first measures what it sees of each light, at most `Renderer3D::kExposureSide` pixels on a side.
-std::vector<std::string> LensFlares3D::getTileChanges(int) const {
+void LensFlares3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> LensFlares3D::getTileChanges(int, const PostSettings3D&) const {
     return {std::format("Lens flares fade by what a view of the whole image of at most {} pixels on a side sees of each light, the same in every tile.", Renderer3D::kExposureSide)};
 }
 
@@ -278,7 +282,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     State::Seen& seen = tile.capture != 0 ? current.captureSeen : current.seen;
     if (!part) {
         current.prepareSeen(seen, lights);
-        current.measureSeen(frame, seen);
+        current.measureSeen(frame, seen, pickOptions(frame.settings, current.options).occlusionRadius);
     }
 
     if (!part && tile.capture != 0) {
@@ -302,7 +306,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     const float middleX = 2.0F * (static_cast<float>(tile.x) + width * 0.5F) / static_cast<float>(tile.width) - 1.0F;
     const float middleY = 1.0F - 2.0F * (static_cast<float>(tile.y) + height * 0.5F) / static_cast<float>(tile.height);
     const float aspect = static_cast<float>(tile.width) / static_cast<float>(tile.height);
-    const Options& options = current.options;
+    const Options& options = pickOptions(frame.settings, current.options);
     const math::Vec3 camera = frame.viewMatrix.getAffineInverse().getTranslation();
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     for (std::size_t index = 0; index < current.placements.size(); ++index) {

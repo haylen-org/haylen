@@ -1,9 +1,13 @@
 #pragma once
 
 #include <array>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/PostSettings3D.hpp"
+#include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Rect.hpp"
 
@@ -32,13 +36,14 @@ class Camera3DBinding final {
     [[nodiscard]] static haylen::math::Rect readDestination(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 38> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "depthPrepass", "transparency", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "postEffects", "target"};
+    static constexpr std::array<std::string_view, 33> kFields{"position", "rotation", "projection", "fieldOfView", "fovAxis", "orthographicSize", "edges", "nearPlane", "farPlane", "logarithmicDepth", "physical", "exposure", "autoExposure", "post", "obliquePlane", "viewport", "scissor", "layers", "clear", "clearColor", "background", "depthPrepass", "transparency", "jitter", "antialiasing", "samples", "resolutionScale", "colorFormat", "outputColorSpace", "screen", "stereo", "effects", "target"};
     static constexpr std::array<std::string_view, 4> kEdgeFields{"left", "right", "bottom", "top"};
     static constexpr std::array<std::string_view, 5> kPhysicalFields{"focalLength", "sensor", "aperture", "shutterTime", "iso"};
     static constexpr std::array<std::string_view, 3> kScreenFields{"lowerLeft", "lowerRight", "upperLeft"};
     static constexpr std::array<std::string_view, 3> kBackgroundFields{"image", "fit", "intensity"};
     static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
     static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
+    static constexpr std::array<std::string_view, 6> kPostFields{"effects", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading"};
     static constexpr std::array<std::string_view, 11> kGradingFields{"temperature", "tint", "hue", "saturation", "contrast", "brightness", "lift", "gamma", "gain", "lut", "lutStrength"};
 
     static int getEdges(lua_State* L);
@@ -53,8 +58,12 @@ class Camera3DBinding final {
     static int setStereo(lua_State* L);
     static int getAutoExposure(lua_State* L);
     static int setAutoExposure(lua_State* L);
-    static int getGrading(lua_State* L);
-    static int setGrading(lua_State* L);
+    static void pushGrading(lua_State* L, const haylen::graphics3d::Camera3D::Grading& grading);
+    [[nodiscard]] static haylen::graphics3d::Camera3D::Grading readGrading(lua_State* L, int index);
+    static int getPost(lua_State* L);
+    static int setPost(lua_State* L);
+    static void checkPostKeys(lua_State* L, int index, const std::vector<std::string>& names);
+    [[nodiscard]] static haylen::graphics3d::PostSettings3D readPostSettings(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, const std::string& name);
     static int eyeProjectionMatrix(lua_State* L);
     static int getScissor(lua_State* L);
     static int setScissor(lua_State* L);

@@ -1,4 +1,4 @@
--- Bloom and glow: neon tubes, glowing panels from 2 to 40 times white, a polished ball and a glowing orb at night, whose bright light spreads a glow around itself through a bloom of the camera. The person turns the bloom on and off, sets its intensity, its threshold and the levels that spread it, drags the orb across the floor and sets how bright it glows. The code card shows the calls with the values on screen.
+-- Bloom and glow: neon tubes, glowing panels from 2 to 40 times white, a polished ball and a glowing orb at night, whose bright light spreads a glow around itself through a bloom of the camera. The person turns the bloom on and off, sets the intensity, the threshold and the levels that spread it, which the post chain of the camera gives the bloom as its settings, drags the orb across the floor and sets how bright it glows. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -26,9 +26,9 @@ Bloom.panelBox = m.box({-0.35, -0.35, -0.03}, {0.35, 0.35, 0.03})
 Bloom.orbColor = {r = 0.55, g = 1, b = 0.7, a = 1}
 
 Bloom.code = [[
-local glow = graphics3d.newBloom({intensity = 0.04, threshold = 0.00, levels = 6})
+local glow = graphics3d.newBloom()
 graphics3d.addPostEffect('glow', glow, {owner = self})
-camera.postEffects = {'glow'}
+camera.post = {effects = {'glow'}, glow = {intensity = 0.04, threshold = 0.00, levels = 6}}
 orb.emissiveStrength = 20]]
 
 function Bloom:enter()
@@ -69,7 +69,9 @@ function Bloom:enter()
     eye.antialiasing = 'temporal'
     self.glow = graphics3d.newBloom()
     graphics3d.addPostEffect('glow', self.glow, {owner = self})
-    eye.postEffects = {'glow'}
+    self.blooming = true
+    self.settings = {intensity = self.glow.intensity, threshold = self.glow.threshold, levels = self.glow.levels}
+    self:applyPost()
     self.orbit:frame(m.box({-2.6, 0, -1.4}, {2.6, 2.1, 1.8}))
 
     self:addHandle({id = 'orb', text = 'Orb', box = Bloom.orbBox, color = Test.green, get = function() return self.orbPoint end, set = function(point) self.orbPoint = point end})
@@ -77,13 +79,31 @@ function Bloom:enter()
         hint = 'The panels glow more the brighter they are: the one at twice white barely glows with the physical bloom, which has no threshold, and the one at 40 times white spreads a wide halo. A threshold of 1 keeps everything under white from glowing, so the tubes and the panels glow strongly and the ball only where it mirrors them. More levels spread the glow farther.',
         act = 'Put the orb where you point',
         controls = {
-            ui.toggle{id = 'bloom', text = 'Bloom', checked = true, onChange = function(event) self:eye().postEffects = event.checked and {'glow'} or {} end},
-            ui.formField{label = 'Intensity', ui.slider{id = 'intensity', min = 0, max = 0.3, value = self.glow.intensity, showValue = true, onChange = function(event) self.glow.intensity = event.value end}},
-            ui.formField{label = 'Threshold', ui.slider{id = 'threshold', min = 0, max = 4, value = self.glow.threshold, showValue = true, onChange = function(event) self.glow.threshold = event.value end}},
-            ui.formField{label = 'Levels', ui.stepper{id = 'levels', min = 1, max = 8, value = self.glow.levels, onChange = function(event) self.glow.levels = event.value end}},
+            ui.toggle{id = 'bloom', text = 'Bloom', checked = true, onChange = function(event) self:showBloom(event.checked) end},
+            ui.formField{label = 'Intensity', ui.slider{id = 'intensity', min = 0, max = 0.3, value = self.settings.intensity, showValue = true, onChange = function(event) self:setting('intensity', event.value) end}},
+            ui.formField{label = 'Threshold', ui.slider{id = 'threshold', min = 0, max = 4, value = self.settings.threshold, showValue = true, onChange = function(event) self:setting('threshold', event.value) end}},
+            ui.formField{label = 'Levels', ui.stepper{id = 'levels', min = 1, max = 8, value = self.settings.levels, onChange = function(event) self:setting('levels', event.value) end}},
             ui.formField{label = 'Brightness of the orb', ui.slider{id = 'orb', min = 0, max = 60, step = 1, value = 20, showValue = true, decimals = 0, onChange = function(event) self:brighten(event.value) end}},
         },
     })
+end
+
+-- The post chain of the camera names the bloom while it is on and gives it the settings on screen, so the one bloom of the app keeps its own options for every other camera.
+function Bloom:applyPost()
+    local post = self:eye().post
+    post.effects = self.blooming and {'glow'} or {}
+    post.glow = self.blooming and {intensity = self.settings.intensity, threshold = self.settings.threshold, levels = self.settings.levels} or nil
+    self:eye().post = post
+end
+
+function Bloom:showBloom(shown)
+    self.blooming = shown
+    self:applyPost()
+end
+
+function Bloom:setting(key, value)
+    self.settings[key] = value
+    self:applyPost()
 end
 
 -- The orb lights the floor around it by as much as it glows.
@@ -103,11 +123,11 @@ end
 
 -- The card follows the bloom and the orb on screen, written again only when a value it shows changes.
 function Bloom:showCode()
-    local glow = self.glow
+    local settings = self.settings
     local lines = {
-        string.format('local glow = graphics3d.newBloom({intensity = %.2f, threshold = %.2f, levels = %d})', glow.intensity, glow.threshold, glow.levels),
+        'local glow = graphics3d.newBloom()',
         "graphics3d.addPostEffect('glow', glow, {owner = self})",
-        #self:eye().postEffects > 0 and "camera.postEffects = {'glow'}" or 'camera.postEffects = {}',
+        self.blooming and string.format("camera.post = {effects = {'glow'}, glow = {intensity = %.2f, threshold = %.2f, levels = %d}}", settings.intensity, settings.threshold, settings.levels) or 'camera.post = {effects = {}}',
         string.format('orb.emissiveStrength = %d', math.floor(self.orbMaterial.emissiveStrength + 0.5)),
     }
     local source = table.concat(lines, '\n')

@@ -58,7 +58,7 @@ function TiledCaptures:enter()
     eye.clearColor = {r = 0.55, g = 0.68, b = 0.9, a = 1}
     eye.effects = {'ambientOcclusion'}
     eye.antialiasing = 'smaa'
-    eye.postEffects = {'bloom'}
+    Stage3D.changePost(self:eye(), {effects = {'bloom'}})
     eye.autoExposure = {}
     self.orbit:frame(m.box({-3.5, 0, -2}, {3.5, 1.5, 1.8}))
 

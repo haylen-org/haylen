@@ -193,21 +193,26 @@ PostEffect3D::Stage Bloom3D::getStage() const noexcept {
     return Stage::Lens;
 }
 
-std::vector<std::string> Bloom3D::getTileChanges(int reach) const {
-    const int levels = State::getReachedLevels(state->options, reach);
-    if (levels == state->options.levels) {
+void Bloom3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> Bloom3D::getTileChanges(int reach, const PostSettings3D& settings) const {
+    const Options& options = pickOptions(settings, state->options);
+    const int levels = State::getReachedLevels(options, reach);
+    if (levels == options.levels) {
         return {};
     }
 
-    return {std::format("Bloom spreads through its first {} levels of {}, whose glow stays within {} pixels.", levels, state->options.levels, reach)};
+    return {std::format("Bloom spreads through its first {} levels of {}, whose glow stays within {} pixels.", levels, options.levels, reach)};
 }
 
 // The light shrinks down the chain, each image spreads back over the one before it from the smallest up, and the first image of the chain glows over the light of the view into its output.
 PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
-    State::Chain& chain = current.prepareChain(frame.view, frame.width, frame.height, State::getReachedLevels(current.options, frame.tile.reach));
-    const Options& options = current.options;
+    const Options& options = pickOptions(frame.settings, current.options);
+    State::Chain& chain = current.prepareChain(frame.view, frame.width, frame.height, State::getReachedLevels(options, frame.tile.reach));
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
 
     State::Block block{.settings = {options.threshold, options.knee, frame.compresses ? 1.0F : 0.0F, options.radius}};

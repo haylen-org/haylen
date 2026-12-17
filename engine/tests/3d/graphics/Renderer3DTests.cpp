@@ -23,12 +23,15 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
+#include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/Lens3D.hpp"
 #include "haylen/3d/graphics/LensFlares3D.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/MeshData3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
@@ -207,9 +210,12 @@ class Renderer3DTest : public ::testing::Test {
             return stage;
         }
 
+        void checkSettings(const PostSettings3D&) const override {}
+
         Result render(const Frame& frame) override {
             ++runs;
             name = frame.name;
+            settings = frame.settings;
             light = frame.light;
             output = frame.output;
             gBuffer = frame.depth.isValid() && frame.normals.isValid();
@@ -218,7 +224,7 @@ class Renderer3DTest : public ::testing::Test {
             return {.light = writesOutput ? frame.output : frame.light, .settling = false};
         }
 
-        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+        [[nodiscard]] std::vector<std::string> getTileChanges(int, const PostSettings3D&) const override {
             return {};
         }
 
@@ -227,6 +233,7 @@ class Renderer3DTest : public ::testing::Test {
         Stage stage = Stage::Lens;
         int runs = 0;
         std::string name;
+        PostSettings3D settings;
         gpu::Device::Image light;
         gpu::Device::Image output;
         bool gBuffer = false;
@@ -547,7 +554,7 @@ TEST_F(Renderer3DTest, GivesEveryNewViewTheSameSequenceOfJitterFromItsFirstFrame
 TEST_F(Renderer3DTest, DrawsTheLensFlaresOfTheLightsThatAskForThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}});
-    camera.postEffects = {"lensFlares"};
+    camera.post.effects = {{"lensFlares"}};
     renderWorldEachFrame();
     fixture.frames(1);
     const std::size_t without = getGpu().getLastFrame().passes.size();
@@ -603,7 +610,7 @@ TEST_F(Renderer3DTest, DrawsTheLightShaftsOfTheLightsThatAskForThem) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const LightInstance3D sun = world->addLight({.direction = {0.0F, -0.2F, 1.0F}});
     const LightInstance3D lamp = world->addLight({.type = RenderWorld3D::LightType::Point, .position = {1.0F, 0.0F, -2.0F}});
-    camera.postEffects = {"lightShafts"};
+    camera.post.effects = {{"lightShafts"}};
     renderWorldEachFrame();
     fixture.frames(1);
     const std::size_t without = getGpu().getLastFrame().passes.size();
@@ -655,7 +662,7 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfTheSceneBeforeTheAntialiasing) {
     const core::Connection lensConnection = getRenderer().addPostEffect("grading", lens);
     const core::Connection sceneConnection = getRenderer().addPostEffect("scene", scene);
     camera.antialiasing = "recording";
-    camera.postEffects = {"grading", "scene"};
+    camera.post.effects = {{"grading"}, {"scene"}};
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -680,7 +687,7 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
     const core::Connection firstConnection = getRenderer().addPostEffect("first", first);
     const core::Connection secondConnection = getRenderer().addPostEffect("second", second);
     EXPECT_THROW(static_cast<void>(getRenderer().addPostEffect("bloom", first)), std::invalid_argument);
-    camera.postEffects = {"first", "second"};
+    camera.post.effects = {{"first"}, {"second"}};
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -694,15 +701,15 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
 
     // The G-buffer, the view, its resolve and the image on the screen, and without the G-buffer once no effect reads it.
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 4U);
-    camera.postEffects = {"second"};
+    camera.post.effects = {{"second"}};
     fixture.frames(1);
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 3U);
 
-    camera.postEffects = {"bloom"};
+    camera.post.effects = {{"bloom"}};
     fixture.frames(1);
     EXPECT_GT(getGpu().getLastFrame().passes.size(), 5U);
 
-    camera.postEffects = {"missing"};
+    camera.post.effects = {{"missing"}};
     std::string refusal;
     // clang-format off
     drawEachFrame([&](core::Engine&) {
@@ -715,6 +722,47 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(refusal, "No effect of the lens of 3D views has the name \"missing\". Add the effect with \"addPostEffect\" before a camera names it.");
+}
+
+// Each camera gives an effect of its post chain settings of its own or none, which the effect takes in the views of that camera, the built-in bloom draws the levels of the settings of the camera in place of its own, and a camera whose settings the effect refuses cannot draw, with the name of the effect in the sentence.
+TEST_F(Renderer3DTest, GivesEachEffectTheSettingsThatItsCameraNames) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    const auto recording = std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{}, false);
+    const core::Connection connection = getRenderer().addPostEffect("recording", recording);
+    const PostSettings3D strong = PostSettings3D::of(Bloom3D::Options{.intensity = 0.5F});
+    camera.post.effects = {{.name = "recording", .settings = strong}};
+    renderWorldEachFrame();
+    fixture.frames(1);
+    EXPECT_EQ(recording->settings, strong);
+    EXPECT_FLOAT_EQ(recording->settings.get<Bloom3D::Options>().intensity, 0.5F);
+
+    camera.post.effects = {{"recording"}};
+    fixture.frames(1);
+    EXPECT_TRUE(recording->settings.empty());
+
+    camera.post.effects = {{"bloom"}};
+    fixture.frames(1);
+    const std::size_t ownLevels = getGpu().getLastFrame().passes.size();
+    camera.post.effects = {{.name = "bloom", .settings = PostSettings3D::of(Bloom3D::Options{.levels = 1})}};
+    fixture.frames(1);
+    EXPECT_LT(getGpu().getLastFrame().passes.size(), ownLevels);
+
+    std::string refusal;
+    // clang-format off
+    drawEachFrame([&](core::Engine&) {
+        try {
+            getRenderer().render(world, camera);
+        } catch (const std::invalid_argument& error) {
+            refusal = error.what();
+        }
+    });
+    // clang-format on
+    camera.post.effects = {{.name = "bloom", .settings = PostSettings3D::of(Lens3D::Options{})}};
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The camera gives the effect \"bloom\" settings that it refuses. The settings hold the options of another effect.");
+    camera.post.effects = {{.name = "bloom", .settings = PostSettings3D::of(Bloom3D::Options{.intensity = -1.0F})}};
+    fixture.frames(1);
+    EXPECT_EQ(refusal, "The camera gives the effect \"bloom\" settings that it refuses. The intensity, the threshold and the dirt intensity of a bloom must be finite numbers of at least 0.");
 }
 
 // A view that clears to an image draws it in the sky queue, after its opaque and masked surfaces and before its blended ones, and a camera that clears to an image without one cannot draw.
@@ -1762,7 +1810,7 @@ TEST_F(Renderer3DTest, DrawsAFrameThatRepeatsWithoutAllocating) {
     side.antialiasing = "smaa";
     side.transparency = Camera3D::Transparency::Weighted;
     camera.antialiasing = "temporal";
-    camera.postEffects = {"bloom", "lensFlares", "lightShafts"};
+    camera.post.effects = {{"bloom"}, {"lensFlares"}, {"lightShafts"}};
     camera.depthPrepass = true;
     camera.clear = Camera3D::Clear::Image;
     camera.background.image = fixture.engine().getGraphics().createTexture(4, 4, math::Color::white());
@@ -1956,7 +2004,7 @@ TEST_F(Renderer3DTest, DrawsACaptureInTilesWithAGuardBandAndTellsWhatItChanged) 
 TEST_F(Renderer3DTest, DrawsTheFlaresOfACaptureWhileTheScreenDrawsFlaresOfItsOwn) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Point, .position = {0.0F, 0.0F, -2.0F}, .lensFlare = true}));
-    camera.postEffects = {"lensFlares"};
+    camera.post.effects = {{"lensFlares"}};
     renderWorldEachFrame();
     fixture.frames(1);
 
@@ -2265,7 +2313,7 @@ TEST_F(Renderer3DTest, LeavesOutTheEffectsThatTheDeviceCannotRunAndSaysWhyOnce) 
 TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     const graphics::Shader soft = graphics::Shader::parse(test::MaterialShaders::softTone(), "soft.shader");
-    camera.toneMapping = "soft";
+    camera.post.toneMapping = "soft";
     std::string refusal;
     // clang-format off
     drawEachFrame([&](core::Engine&) {
@@ -2296,7 +2344,7 @@ TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
 
     // Every curve of the engine draws through the same extension point.
     for (const char* curve : {"agx", "aces", "reinhard", "cineon", "neutral", "none"}) {
-        camera.toneMapping = curve;
+        camera.post.toneMapping = curve;
         refusal.clear();
         fixture.frames(1);
         EXPECT_TRUE(refusal.empty()) << curve << ": " << refusal;
@@ -2462,25 +2510,25 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     const core::Connection motionConnection = getRenderer().addPostEffect("readsMotion", std::make_shared<RecordingPostEffect>(PostEffect3D::Needs{.motion = true}, false));
     renderWorldEachFrame();
     // clang-format off
-    const auto passesWith = [this](std::vector<std::string> names) {
-        camera.postEffects = std::move(names);
+    const auto passesWith = [this](std::vector<Camera3D::PostEffect> effects) {
+        camera.post.effects = std::move(effects);
         fixture.frames(1);
         return getGpu().getLastFrame().passes.size();
     };
     // clang-format on
 
     const std::size_t plain = passesWith({});
-    const std::size_t depth = passesWith({"readsDepth"});
-    const std::size_t motion = passesWith({"readsMotion"});
-    EXPECT_EQ(passesWith({"lens"}), plain + 1U);
-    EXPECT_EQ(passesWith({"depthOfField"}), depth + 3U);
-    EXPECT_EQ(passesWith({"radialBlur"}), plain + 1U);
-    EXPECT_EQ(passesWith({"motionBlur"}), motion + 1U);
+    const std::size_t depth = passesWith({{"readsDepth"}});
+    const std::size_t motion = passesWith({{"readsMotion"}});
+    EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);
+    EXPECT_EQ(passesWith({{"depthOfField"}}), depth + 3U);
+    EXPECT_EQ(passesWith({{"radialBlur"}}), plain + 1U);
+    EXPECT_EQ(passesWith({{"motionBlur"}}), motion + 1U);
 
     fixture.host().setAccessibilitySettings({.reducedMotion = true});
-    EXPECT_EQ(passesWith({"motionBlur"}), motion);
-    EXPECT_EQ(passesWith({"radialBlur"}), plain);
-    EXPECT_EQ(passesWith({"lens"}), plain + 1U);
+    EXPECT_EQ(passesWith({{"motionBlur"}}), motion);
+    EXPECT_EQ(passesWith({{"radialBlur"}}), plain);
+    EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);
 }
 
 // A batched instance draws every copy in one draw call, and one whose batch is empty draws nothing.

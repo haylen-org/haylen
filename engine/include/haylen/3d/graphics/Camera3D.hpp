@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/audio/Listener.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -203,6 +204,33 @@ class Camera3D final {
         friend bool operator==(const Background&, const Background&) = default;
     };
 
+    // One effect of the post chain of the view: the name it took with `Renderer3D::addPostEffect`, and the settings that the camera gives it, a value of the options type of the effect, such as `Bloom3D::Options`, which the effect draws the views of the camera with in place of its own options, or none to leave it with its own.
+    struct PostEffect {
+        std::string name;
+        PostSettings3D settings{};
+
+        friend bool operator==(const PostEffect&, const PostEffect&) = default;
+    };
+
+    // The post chain of the view, from its light to the colors it writes. The effects run on the light of the view in order, each a built-in effect or one of a plugin, those of the scene before the antialiasing and those of the lens after it.
+    struct Post {
+        std::vector<PostEffect> effects{};
+
+        // The name of the tone mapping that takes the light of the view, which knows no top, to the colors of the screen, one that `Renderer3D::addToneMapping` added. The renderer offers `agx`, the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, `aces`, the filmic curve of ACES, which gives more contrast and warmer highlights, `reinhard`, the extended curve of Reinhard, which compresses each channel so the white point reaches white, `cineon`, the filmic curve of Cineon, with deep shadows and soft highlights, `neutral`, which keeps the colors of base colors under a light of 1 and compresses only what lies above, and `none`, which keeps exact colors, as an unlit view that must match the colors of an app does, and clips the light at 1 unless the view writes linear colors.
+        std::string toneMapping = "agx";
+
+        // Four numbers that the tone mapping of the view reads as it likes, such as the settings of a curve of an app.
+        math::Vec4 toneSettings{};
+        AgxLook agxLook = AgxLook::Base;
+
+        // The light that the curve of Reinhard takes to white, as a factor of the white of the screen.
+        float whitePoint = 4.0F;
+
+        Grading grading{};
+
+        friend bool operator==(const Post&, const Post&) = default;
+    };
+
     math::Vec3 position{};
     math::Quat rotation = math::Quat::identity();
     Projection projection = Projection::Perspective;
@@ -228,19 +256,7 @@ class Camera3D final {
     // The factor that light takes on its way to the screen when no physical camera gives one.
     float exposure = 1.0F;
 
-    // The name of the tone mapping that takes the light of the view, which knows no top, to the colors of the screen, one that `Renderer3D::addToneMapping` added. The renderer offers `agx`, the curve of AgX, which rolls bright light off toward white and keeps the hues of dim light, `aces`, the filmic curve of ACES, which gives more contrast and warmer highlights, `reinhard`, the extended curve of Reinhard, which compresses each channel so the white point reaches white, `cineon`, the filmic curve of Cineon, with deep shadows and soft highlights, `neutral`, which keeps the colors of base colors under a light of 1 and compresses only what lies above, and `none`, which keeps exact colors, as an unlit view that must match the colors of an app does, and clips the light at 1 unless the view writes linear colors.
-    std::string toneMapping = "agx";
-
-    // Four numbers that the tone mapping of the view reads as it likes, such as the settings of a curve of an app.
-    math::Vec4 toneSettings{};
-    AgxLook agxLook = AgxLook::Base;
-
     std::optional<AutoExposure> autoExposure{};
-
-    // The light that the curve of Reinhard takes to white, as a factor of the white of the screen.
-    float whitePoint = 4.0F;
-
-    Grading grading{};
 
     // A plane of the world that replaces the near plane, so nothing in front of the camera and behind the plane draws, such as the world behind a mirror or a portal. The plane faces away from the camera, which lies behind it.
     std::optional<math::Plane> obliquePlane{};
@@ -291,8 +307,7 @@ class Camera3D final {
     // The names of the effects of the screen that the view runs on its surfaces, in order, such as `ambientOcclusion`, each of which a renderer or a plugin added to the 3D renderer.
     std::vector<std::string> effects{};
 
-    // The names of the effects of the lens that the view runs on its light after its antialiasing, in order, such as `bloom`, each of which a renderer or a plugin added to the 3D renderer.
-    std::vector<std::string> postEffects{};
+    Post post{};
 
     // Starts the history of the views of the camera over in the next frame they draw, as after a cut to another shot, so temporal antialiasing and the effects of the screen take nothing from the frames before.
     void cut() noexcept;

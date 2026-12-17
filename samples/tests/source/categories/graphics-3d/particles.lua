@@ -39,7 +39,7 @@ function Particles:enter()
     self:look({bounds = Particles.bounds, yaw = Particles.yaw, pitch = Particles.pitch})
     self:ground()
     self.world = self:renderWorld()
-    self:eye().postEffects = {'bloom'}
+    Stage3D.changePost(self:eye(), {effects = {'bloom'}})
     self:sparks()
     self:smoke()
     self:comet()

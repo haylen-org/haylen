@@ -35,6 +35,11 @@ class LensFlares3DBinding final {
 
     // The elements are a list of tables with the fields of `kElementFields`, each read with the defaults of `LensFlares3D::Element`.
     [[nodiscard]] static std::vector<haylen::graphics3d::LensFlares3D::Element> readElements(lua_State* L, int index);
+    // Reads the options of lens flares from the table at the index, or the defaults for `nil`, as `newLensFlares` and the settings of `camera.post` take them, and pushes them as that table.
+    [[nodiscard]] static haylen::graphics3d::LensFlares3D::Options readOptions(lua_State* L, int index);
+    static void pushOptions(lua_State* L, const haylen::graphics3d::LensFlares3D::Options& options);
+    static void pushElements(lua_State* L, const std::vector<haylen::graphics3d::LensFlares3D::Element>& elements);
+
     static int getElements(lua_State* L);
     static int setElements(lua_State* L);
 };

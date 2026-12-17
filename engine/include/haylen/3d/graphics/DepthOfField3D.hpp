@@ -40,6 +40,8 @@ class DepthOfField3D final : public PostEffect3D {
 
         // Throws `std::invalid_argument` for a distance or a transition that is not a finite number above 0, a range below 0, a most blur outside 0 to 0.05, blades outside 0 or 3 to 16, or a band outside the image.
         void check() const;
+
+        friend bool operator==(const Options&, const Options&) = default;
     };
 
     // Throws `std::invalid_argument` for options that `Options::check` refuses.
@@ -53,10 +55,11 @@ class DepthOfField3D final : public PostEffect3D {
     [[nodiscard]] Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Stage getStage() const noexcept override;
+    void checkSettings(const PostSettings3D& settings) const override;
 
     // Throws `std::invalid_argument` in the physical mode for a camera without a physical camera.
     Result render(const Frame& frame) override;
-    [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
+    [[nodiscard]] std::vector<std::string> getTileChanges(int reach, const PostSettings3D& settings) const override;
 
   private:
     struct State;

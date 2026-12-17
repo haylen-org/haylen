@@ -109,7 +109,7 @@ local portrait = graphics.newRenderTarget(256, 256, {
     depthTexture = true,
     samples = 4,
 })
-local studio = graphics3d.newCamera({outputColorSpace = 'linear', toneMapping = 'none'})
+local studio = graphics3d.newCamera({outputColorSpace = 'linear', post = {toneMapping = 'none'}})
 local frame = graphics3d.newMaterial({model = 'unlit', baseColorTexture = portrait.texture})
 
 function scene:render()
@@ -330,7 +330,7 @@ The cost is in what mixes light. A translucent surface blends with what lies beh
 local graphics3d = require('haylen.graphics3d')
 
 local minimap = graphics3d.newCamera({colorFormat = 'rg11B10Float'})
-local cheap = graphics3d.newCamera({colorFormat = 'rgba8Srgb', toneMapping = 'aces'})
+local cheap = graphics3d.newCamera({colorFormat = 'rgba8Srgb', post = {toneMapping = 'aces'}})
 ```
 
 ## Automatic exposure
@@ -349,11 +349,11 @@ local camera = graphics3d.newCamera({autoExposure = {minStops = -3, maxStops = 5
 
 Light has no top, while a screen shows colors from black to white. The tone mapping of a camera is the curve that takes the light of its view, after the exposure, to the colors of the screen, as the last step of the view before its image covers the destination. Without a curve, every light above 1 clips to the same flat color, so a surface lit far above white loses its shading and ends in a hard edge where its light falls below 1 near its terminator. A curve rolls bright light off toward white, so the shading of such a surface fades across it.
 
-The `toneMapping` of a camera picks the curve:
+The `toneMapping` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera picks the curve:
 
 - `'agx'`, the default, keeps the hues of dim and middle light and rolls bright light smoothly toward white, so a bright colored light turns paler rather than more saturated, as film and the eye see it. Its `agxLook` grades it further: `'base'` as it is, `'punchy'` with more contrast and saturation, and `'golden'` with warm highlights and calmer colors.
 - `'aces'` gives more contrast and warmer, more saturated highlights, the look of many films and games.
-- `'reinhard'` compresses each channel of the light so that the `whitePoint` of the camera, 4 by default, reaches white, a soft and even curve that rolls bright colors toward white. It clips the light above the white point, so the white point is the brightest light that the view keeps.
+- `'reinhard'` compresses each channel of the light so that the `whitePoint` of the post chain, 4 by default, reaches white, a soft and even curve that rolls bright colors toward white. It clips the light above the white point, so the white point is the brightest light that the view keeps.
 - `'cineon'` follows the curve of a film print, with deep shadows and soft highlights.
 - `'neutral'` keeps every base color under a light of 1 as it is and compresses only the light above, for products and catalogs whose colors must match their samples.
 - `'none'` keeps exact colors, for an unlit view whose colors and background must match the colors of the app around it. It clips the light at 1, unless the view writes `linear` colors, which keep the light above 1 for a render target of floats.
@@ -362,7 +362,7 @@ The clear color of a view lies behind its surfaces in the same light, so the cur
 
 ### Tone mappings of an app
 
-Every curve above is a tone mapping that the renderer adds under its name, and an app or a plugin adds its own the same way with [`graphics3d.addToneMapping`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options). A tone mapping is a shader source under `content/shaders/` that includes `haylen/output3d.glsl` of the shader library and defines one function, `vec3 haylen_tone_map(vec3 light)`, between its two blocks. The function takes light without channels below 0, after the exposure and the grading, in the primaries of the output color space of the camera, and returns linear colors of the output from 0 to 1. The output does everything else: it fits the light into the gamut of the output, clamps what the curve returns, encodes it with the curve of sRGB and runs the grading after the curve. The four numbers of `toneSettings` of the camera reach the function as `tone_settings`, and the library also offers the curves of the engine and `haylen_to_output` and `haylen_from_output`, which move light between the primaries of sRGB and those of the output for a curve that works in primaries of its own.
+Every curve above is a tone mapping that the renderer adds under its name, and an app or a plugin adds its own the same way with [`graphics3d.addToneMapping`](../lua-api/graphics3d.md#graphics3daddtonemappingname-shader-options). A tone mapping is a shader source under `content/shaders/` that includes `haylen/output3d.glsl` of the shader library and defines one function, `vec3 haylen_tone_map(vec3 light)`, between its two blocks. The function takes light without channels below 0, after the exposure and the grading, in the primaries of the output color space of the camera, and returns linear colors of the output from 0 to 1. The output does everything else: it fits the light into the gamut of the output, clamps what the curve returns, encodes it with the curve of sRGB and runs the grading after the curve. The four numbers of `toneSettings` of the post chain of the camera reach the function as `tone_settings`, and the library also offers the curves of the engine and `haylen_to_output` and `haylen_from_output`, which move light between the primaries of sRGB and those of the output for a curve that works in primaries of its own.
 
 ```glsl
 // The file `content/shaders/soft-tone.glsl`.
@@ -389,7 +389,7 @@ local graphics3d = require('haylen.graphics3d')
 local m = require('haylen.math')
 
 graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'))
-local camera = graphics3d.newCamera({toneMapping = 'soft', toneSettings = m.vec4(1.5, 0, 0, 0)})
+local camera = graphics3d.newCamera({post = {toneMapping = 'soft', toneSettings = m.vec4(1.5, 0, 0, 0)}})
 ```
 
 A C++ plugin adds a shader the same way through `Renderer3D::addToneMapping`, so a tone mapping of a plugin reaches every view as a curve of the engine does.
@@ -408,7 +408,7 @@ local camera = graphics3d.newCamera({outputColorSpace = 'displayP3'})
 
 ## Color grading
 
-The `grading` of a camera changes the colors of its view around its curve, and its defaults change nothing, so a camera without a grading keeps its colors exactly. Before the curve, it works on the light of the view:
+The `grading` of the post chain of a camera changes the colors of its view around its curve, and its defaults change nothing, so a camera without a grading keeps its colors exactly. Before the curve, it works on the light of the view:
 
 - `temperature`, in kelvin from 1667 to 25000, is the white balance of a camera: it gives the light of that color temperature the color of light of 6504 kelvin, close to the white of sRGB. A scene under warm lamps of 3200 kelvin takes `temperature = 3200` to look neutral, and a lower temperature than the light of the scene makes the view warmer.
 - `tint`, from -1 to 1, moves the balance from green to magenta.
@@ -427,10 +427,10 @@ local assets = require('haylen.assets')
 local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
 
-local camera = graphics3d.newCamera({toneMapping = 'agx', agxLook = 'punchy'})
-camera.grading = {temperature = 5200, saturation = 1.1, contrast = 1.05, lift = m.vec3(0.02, 0.01, 0.03)}
-local film = graphics3d.newCamera({grading = {lut = assets.load('looks/film.cube'), lutStrength = 0.8}})
-local soft = graphics3d.newCamera({toneMapping = 'reinhard', whitePoint = 6})
+local camera = graphics3d.newCamera({post = {toneMapping = 'agx', agxLook = 'punchy'}})
+camera.post = {agxLook = 'punchy', grading = {temperature = 5200, saturation = 1.1, contrast = 1.05, lift = m.vec3(0.02, 0.01, 0.03)}}
+local film = graphics3d.newCamera({post = {grading = {lut = assets.load('looks/film.cube'), lutStrength = 0.8}}})
+local soft = graphics3d.newCamera({post = {toneMapping = 'reinhard', whitePoint = 6}})
 ```
 
 ```lua
@@ -438,8 +438,8 @@ local m = require('haylen.math')
 local graphics3d = require('haylen.graphics3d')
 
 local camera = graphics3d.newCamera({position = m.vec3(0, 2, 6), exposure = 0.8})
-camera.toneMapping = 'aces'
-local swatches = graphics3d.newCamera({toneMapping = 'none'})
+camera.post = {toneMapping = 'aces'}
+local swatches = graphics3d.newCamera({post = {toneMapping = 'none'}})
 ```
 
 ## Smooth edges
@@ -567,7 +567,18 @@ Each view of a panorama draws 32 pixels past its part, so the effects that read 
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `postEffects` of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
+An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `effects` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
+
+### Settings of each camera
+
+One effect serves every camera that names it, and each camera may give it settings of its own in its `post`, under the name of the effect, so a close view and a map view share one bloom with a glow of their own. The settings are the options of the class of the effect, such as those of `graphics3d.newBloom` for `'bloom'`, and the effect draws the views of that camera with them in place of its own options, while a camera that gives none leaves the effect with its own. The effect checks the settings when the camera takes them, so a wrong value fails at once with the name of the effect.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local close = graphics3d.newCamera({post = {effects = {'bloom', 'lens'}, bloom = {intensity = 0.12, threshold = 1}, lens = {vignette = 0.4}}})
+local map = graphics3d.newCamera({post = {effects = {'bloom'}, bloom = {intensity = 0.02}}})
+```
 
 ### Bloom
 
@@ -576,12 +587,12 @@ Bloom is the glow that bright light spreads around itself as it scatters in a le
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
-camera.postEffects = {'bloom'}
+camera.post = {effects = {'bloom'}}
 
 -- A stronger glow of the light above white only.
 local neon = graphics3d.newBloom({intensity = 0.15, threshold = 1, knee = 0.3})
 graphics3d.addPostEffect('neon', neon, {owner = self})
-camera.postEffects = {'neon'}
+camera.post = {effects = {'neon'}}
 ```
 
 An emissive material glows once its `emissiveStrength` takes it far above white after the exposure, so a sign of strength 20 under an exposure of 1 glows while a lamp shade of strength 2 barely does. Bloom needs images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without the glow, which the log says once.
@@ -595,7 +606,7 @@ local assets = require('haylen.assets')
 local graphics3d = require('haylen.graphics3d')
 
 local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(-1, -0.4, -1), lensFlare = true})
-camera.postEffects = {'bloom', 'lensFlares'}
+camera.post = {effects = {'bloom', 'lensFlares'}}
 
 -- A flare of three elements whose ghosts take an image of the app.
 local ghosts = graphics3d.newLensFlares({intensity = 0.5, elements = {
@@ -616,12 +627,12 @@ Light shafts are the rays that a bright light casts through a dusty or hazy air 
 local graphics3d = require('haylen.graphics3d')
 
 local sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0.2, -0.15, 1), lightShafts = true})
-camera.postEffects = {'lightShafts'}
+camera.post = {effects = {'lightShafts'}}
 
 -- Long shafts from a wide glow around the light.
 local golden = graphics3d.newLightShafts({intensity = 1.5, radius = 0.4, length = 1})
 graphics3d.addPostEffect('goldenShafts', golden, {owner = self})
-camera.postEffects = {'goldenShafts'}
+camera.post = {effects = {'goldenShafts'}}
 ```
 
 The shafts draw into images of half floats that the device draws into, blends and filters, and a view on a device without them shows its light without them, which the log says once.
@@ -643,7 +654,7 @@ local scene = require('haylen.scene')
 local portrait = graphics3d.newDepthOfField({mode = 'physical', blades = 6})
 graphics3d.addPostEffect('portrait', portrait, {owner = self})
 camera.physical = {focalLength = 85, aperture = 1.8}
-camera.postEffects = {'portrait', 'bloom'}
+camera.post = {effects = {'portrait', 'bloom'}}
 
 scene.push({
     update = function(self, dt)
@@ -659,7 +670,7 @@ Motion blur spreads each pixel along the motion of what it shows since the frame
 ```lua
 local graphics3d = require('haylen.graphics3d')
 
-camera.postEffects = {'motionBlur', 'bloom'}
+camera.post = {effects = {'motionBlur', 'bloom'}}
 ```
 
 ### Radial blur
@@ -671,7 +682,7 @@ local graphics3d = require('haylen.graphics3d')
 
 local spin = graphics3d.newRadialBlur({mode = 'spin', strength = 0})
 graphics3d.addPostEffect('spin', spin, {owner = self})
-camera.postEffects = {'spin'}
+camera.post = {effects = {'spin'}}
 
 local function hit()
     spin.strength = 0.3
@@ -687,7 +698,7 @@ local graphics3d = require('haylen.graphics3d')
 
 local film = graphics3d.newLens({distortion = 0.1, chromaticAberration = 0.005, vignette = 0.5, vignetteRoundness = 1, grain = 0.1})
 graphics3d.addPostEffect('film', film, {owner = self})
-camera.postEffects = {'bloom', 'film'}
+camera.post = {effects = {'bloom', 'film'}}
 ```
 
 ### Less motion
@@ -696,7 +707,7 @@ While the person asks the system for less motion, which [`accessibility.settings
 
 ### Effects of the lens of plugins
 
-An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that every built-in effect of the lens implements. An effect tells with `getStage` whether it runs as an effect of the scene, before the antialiasing, or of the lens, and the matrices of the view that it reads place points on its light with the jitter of the frame before the antialiasing and without it after. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view and the name it took, by which it finds its own settings there, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it. The frame also tells whether the person asked for less motion, which an effect that blurs or animates the image follows, and an effect that changes in every frame, such as grain, answers that it is settling, so an app that redraws on change keeps drawing.
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that every built-in effect of the lens implements. An effect tells with `getStage` whether it runs as an effect of the scene, before the antialiasing, or of the lens, and the matrices of the view that it reads place points on its light with the jitter of the frame before the antialiasing and without it after. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view, the name it took, the settings that the camera gives it, empty when it gives none, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it. Its settings are a `PostSettings3D`, a value of the options type of the effect that `PostSettings3D::of` makes, such as `Bloom3D::Options` for a bloom, so a plugin declares a type of its own as the built-in effects do: the effect checks a value with `checkSettings`, which refuses settings of another type or values its options refuse, and draws with `frame.settings` where they are not empty. A plugin lets Lua give its effect settings with `lua::PostEffects3D::add<Effect, Options, read, push>(L)` in the install of its Lua module, the functions that turn its options from and into a Lua table, which every built-in effect adds the same way, and `graphics3d.addPostEffect` then takes the Lua objects of its class. The frame also tells whether the person asked for less motion, which an effect that blurs or animates the image follows, and an effect that changes in every frame, such as grain, answers that it is settling, so an app that redraws on change keeps drawing.
 
 ## Effects of the screen
 

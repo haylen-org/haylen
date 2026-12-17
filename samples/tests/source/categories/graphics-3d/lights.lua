@@ -26,10 +26,11 @@ local lamp = world:addLight({type = 'point', intensity = 20, range = 6})
 lamp.position = m.vec3(2.00, 1.20, 1.00)
 sun.direction = m.vec3(-0.30, -0.89, -0.34)
 spot.position = m.vec3(0.00, 3.50, 1.50)
-camera.toneMapping = 'agx']]
+camera.post = {toneMapping = 'agx'}]]
 
 function Lights:enter()
     local world = self:renderWorld()
+    self.curve = self:eye().post.toneMapping
     local pane = self.orbit.panes[1]
     local sphere = shapes.sphere(0.45)
     world:add({mesh = shapes.floor(12), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
@@ -69,7 +70,7 @@ function Lights:enter()
         controls = {
             ui.row{gap = 12, wrap = true, children = toggles},
             ui.formField{label = 'Lamp brightness', ui.slider{id = 'lampIntensity', min = 0, max = 60, value = 20, showValue = true, onChange = function(event) self.lights.lamp.intensity = event.value end}},
-            ui.formField{label = 'Tone mapping', ui.stepper{id = 'curve', items = Lights.curves, selected = 'agx', wrap = true, onChange = function(event) self:eye().toneMapping = event.value end}},
+            ui.formField{label = 'Tone mapping', ui.stepper{id = 'curve', items = Lights.curves, selected = 'agx', wrap = true, onChange = function(event) self:changeCurve(event.value) end}},
         },
     })
 end
@@ -113,12 +114,18 @@ function Lights:showCode()
         lines[#lines + 1] = string.format('spot.position = m.vec3(%.2f, %.2f, %.2f)', spot.x, spot.y, spot.z)
     end
     lines[#lines + 1] = string.format("sky.visible = %s", tostring(self.lights.sky.visible))
-    lines[#lines + 1] = string.format("camera.toneMapping = '%s'", self:eye().toneMapping)
+    lines[#lines + 1] = string.format("camera.post = {toneMapping = '%s'}", self.curve)
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then
         self.shownCode = source
         self:setCode(source)
     end
+end
+
+-- Gives the view the curve of the tone mapping and keeps it for the card.
+function Lights:changeCurve(curve)
+    self.curve = curve
+    Stage3D.changePost(self:eye(), {toneMapping = curve})
 end
 
 function Lights:update(dt)

@@ -72,7 +72,11 @@ PostEffect3D::Stage MotionBlur3D::getStage() const noexcept {
     return Stage::Lens;
 }
 
-std::vector<std::string> MotionBlur3D::getTileChanges(int reach) const {
+void MotionBlur3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> MotionBlur3D::getTileChanges(int reach, const PostSettings3D&) const {
     if (reach <= 0) {
         return {};
     }
@@ -83,14 +87,15 @@ std::vector<std::string> MotionBlur3D::getTileChanges(int reach) const {
 // A pixel reads the light on both sides of it along half its motion each, so the bound of a tile holds for each half.
 MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     State& current = *state;
-    if (frame.reducedMotion || current.options.intensity == 0.0F) {
+    const Options& options = pickOptions(frame.settings, current.options);
+    if (frame.reducedMotion || options.intensity == 0.0F) {
         return {.light = frame.light, .settling = false};
     }
 
     graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
-    const float longest = current.options.maxLength * static_cast<float>(frame.tile.height);
+    const float longest = options.maxLength * static_cast<float>(frame.tile.height);
     const float bounded = frame.tile.reach > 0 ? std::min(longest, static_cast<float>(frame.tile.reach) * 2.0F) : longest;
-    const State::Block block{.rows = CameraEffect3D::getRows(frame), .settings = {current.options.intensity, bounded, static_cast<float>(current.options.samples), 0.0F}};
+    const State::Block block{.rows = CameraEffect3D::getRows(frame), .settings = {options.intensity, bounded, static_cast<float>(options.samples), 0.0F}};
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = frame.light;

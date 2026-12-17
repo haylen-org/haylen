@@ -281,6 +281,15 @@ function Stage3D:eye(pane)
     return self.orbit.panes[pane or 1].eye
 end
 
+-- Changes the keys of the post chain of the camera that `changes` names, such as its effects, and keeps the others, such as the tone mapping of the stage, since a camera reads and writes its post chain as one table.
+function Stage3D.changePost(camera, changes)
+    local post = camera.post
+    for key, value in pairs(changes) do
+        post[key] = value
+    end
+    camera.post = post
+end
+
 -- The render world of the pane of the index.
 function Stage3D:renderWorld(pane)
     return self.orbit.panes[pane or 1].world

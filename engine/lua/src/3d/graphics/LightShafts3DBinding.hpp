@@ -30,6 +30,10 @@ class LightShafts3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 3> kFields{"intensity", "radius", "length"};
+
+    // Reads the options of light shafts from the table at the index, or the defaults for `nil`, as `newLightShafts` and the settings of `camera.post` take them, and pushes them as that table.
+    [[nodiscard]] static haylen::graphics3d::LightShafts3D::Options readOptions(lua_State* L, int index);
+    static void pushOptions(lua_State* L, const haylen::graphics3d::LightShafts3D::Options& options);
 };
 
 } // namespace haylen::lua::graphics3d

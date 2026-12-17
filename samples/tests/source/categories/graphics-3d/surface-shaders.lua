@@ -36,7 +36,7 @@ function SurfaceShaders:enter()
     self:look({bounds = SurfaceShaders.bounds, yaw = SurfaceShaders.yaw, pitch = SurfaceShaders.pitch})
     self:ground()
     local world = self:renderWorld()
-    self:eye().postEffects = {'bloom'}
+    Stage3D.changePost(self:eye(), {effects = {'bloom'}})
     self.lava = graphics3d.newMaterial({shader = assets.shader('shaders/lava.shader')})
     self.lava:set('lava_glow', {1, 0.3, 0.05, 6})
     self.lava:set('lava_flow', {0.15, 0.05, 0.6, 0})

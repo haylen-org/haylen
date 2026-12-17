@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
+#include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/3d/graphics/Tier3D.hpp"
@@ -23,7 +24,7 @@ class FrameComposer;
 
 namespace haylen::graphics3d {
 
-// An effect that a 3D view runs on its light after it drew its surfaces and before its output: an effect of the scene, such as the shafts of light through a dusty air, on the light that the samples of the frame drew before the antialiasing gathers it, or an effect of the lens, such as the glow of bright light or the flares of a lens, on the light that the antialiasing returns. Views run the effects that the `postEffects` of their camera name under the names they took with `Renderer3D::addPostEffect`, the built-in ones the same way as those of plugins, those of the scene first and then those of the lens, each in the order the camera names them and on the light that the one before returned. The automatic exposure of a view measures its light after the effects of the scene and before those of the lens, so a glow does not darken the view. Every method runs on the frame thread.
+// An effect that a 3D view runs on its light after it drew its surfaces and before its output: an effect of the scene, such as the shafts of light through a dusty air, on the light that the samples of the frame drew before the antialiasing gathers it, or an effect of the lens, such as the glow of bright light or the flares of a lens, on the light that the antialiasing returns. Views run the effects that the `post.effects` of their camera name under the names they took with `Renderer3D::addPostEffect`, the built-in ones the same way as those of plugins, those of the scene first and then those of the lens, each in the order the camera names them and on the light that the one before returned. A camera may give each effect settings of its own, a value of the options type that the effect declares, which the effect draws the views of that camera with in place of its own options. The automatic exposure of a view measures its light after the effects of the scene and before those of the lens, so a glow does not darken the view. Every method runs on the frame thread.
 class PostEffect3D {
   public:
     using Support = ViewEffect3D::Support;
@@ -41,13 +42,14 @@ class PostEffect3D {
         bool motion = false;
     };
 
-    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, by which it finds its own settings there, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. The matrices of the view place points of the world on the light the effect runs on, with the jitter of the frame for an effect of the scene and without it for an effect of the lens, whose light the antialiasing gathered around the middle of each pixel, the numbers of `reconstruction` turn a depth of its depth image into a distance along the camera, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances, surfaces and lights. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. `reducedMotion` is true while the person asked the system for less motion, which an effect that blurs or animates the image follows by holding still or leaving the light as it is.
+    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, the settings that the camera gives it, empty when it gives none, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. The matrices of the view place points of the world on the light the effect runs on, with the jitter of the frame for an effect of the scene and without it for an effect of the lens, whose light the antialiasing gathered around the middle of each pixel, the numbers of `reconstruction` turn a depth of its depth image into a distance along the camera, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances, surfaces and lights. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. `reducedMotion` is true while the person asked the system for less motion, which an effect that blurs or animates the image follows by holding still or leaving the light as it is.
     struct Frame {
         graphics::Device& device;
         graphics::FrameComposer& composer;
         const Shaders3D& shaders;
         const Camera3D& camera;
         std::string_view name;
+        const PostSettings3D& settings;
         Tier3D tier = Tier3D::Modern;
         std::size_t view = 0;
         std::uint64_t frame = 0;
@@ -88,11 +90,27 @@ class PostEffect3D {
     [[nodiscard]] virtual Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const = 0;
     [[nodiscard]] virtual Stage getStage() const noexcept = 0;
 
+    // Throws `std::invalid_argument` for settings that a camera may not give the effect: settings of another type than the options of the effect, or values that its options refuse. The renderer checks the settings of every effect that a camera names when a view of the camera starts.
+    virtual void checkSettings(const PostSettings3D& settings) const = 0;
+
     // Draws the effect on the light of the view and returns the image that holds the result.
     virtual Result render(const Frame& frame) = 0;
 
-    // The sentences that say how the effect draws in the tiles of a capture, where it reads at most `reach` pixels away from a pixel, such as a reach that it cuts there, or none where it draws there as it draws a whole view.
-    [[nodiscard]] virtual std::vector<std::string> getTileChanges(int reach) const = 0;
+    // The sentences that say how the effect draws in the tiles of a capture with the settings of its camera, where it reads at most `reach` pixels away from a pixel, such as a reach that it cuts there, or none where it draws there as it draws a whole view.
+    [[nodiscard]] virtual std::vector<std::string> getTileChanges(int reach, const PostSettings3D& settings) const = 0;
+
+  protected:
+    // Checks settings that hold options of the type with their `check`, and lets empty settings pass.
+    template <typename Options> static void checkOptions(const PostSettings3D& settings) {
+        if (!settings.empty()) {
+            settings.get<Options>().check();
+        }
+    }
+
+    // The options that the settings of a camera hold, or the options of the effect when the camera gives none.
+    template <typename Options> [[nodiscard]] static const Options& pickOptions(const PostSettings3D& settings, const Options& own) {
+        return settings.empty() ? own : settings.get<Options>();
+    }
 };
 
 } // namespace haylen::graphics3d

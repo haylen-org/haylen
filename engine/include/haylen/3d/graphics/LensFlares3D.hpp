@@ -19,6 +19,8 @@ class LensFlares3D final : public PostEffect3D {
         float size = 0.1F;
         math::Color color = math::Color::white();
         graphics::Texture image{};
+
+        friend bool operator==(const Element&, const Element&) = default;
     };
 
     // The share of the light that the flares add to the view, the radius in pixels of the points around a light whose depth tells whether a surface hides it, and the elements of each flare.
@@ -35,6 +37,8 @@ class LensFlares3D final : public PostEffect3D {
 
         // Throws `std::invalid_argument` for an intensity or an occlusion radius that is not a finite number of at least 0, no elements or more than `kMaxElements`, or an element whose distance or size is not finite, whose size is not above 0 or whose image is no flat texture.
         void check() const;
+
+        friend bool operator==(const Options&, const Options&) = default;
     };
 
     // Throws `std::invalid_argument` for options that `Options::check` refuses.
@@ -48,8 +52,9 @@ class LensFlares3D final : public PostEffect3D {
     [[nodiscard]] Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Stage getStage() const noexcept override;
+    void checkSettings(const PostSettings3D& settings) const override;
     Result render(const Frame& frame) override;
-    [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
+    [[nodiscard]] std::vector<std::string> getTileChanges(int reach, const PostSettings3D& settings) const override;
 
   private:
     struct State;

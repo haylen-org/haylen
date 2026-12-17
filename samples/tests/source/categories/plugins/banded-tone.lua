@@ -90,11 +90,10 @@ end
 -- The right camera names its curve of the app while it is offered, and the curve of the left camera while it is not. Both cameras read the same tone settings, which only the curves of the app use.
 function BandedTone:applyCurves()
     local right = self.offers:keepOffered({self.picks[2]})[1] or self.picks[1]
-    local names = {self.picks[1], right}
-    for index, name in ipairs(names) do
+    self.curves = {self.picks[1], right}
+    for index, name in ipairs(self.curves) do
         local eye = self:eye(index)
-        eye.toneMapping = name
-        eye.toneSettings = m.vec4(self.rollOff, self.bandCount, self.softness, 0)
+        Stage3D.changePost(eye, {toneMapping = name, toneSettings = m.vec4(self.rollOff, self.bandCount, self.softness, 0)})
         eye.exposure = self.exposure
     end
 end
@@ -120,9 +119,8 @@ function BandedTone:source()
     local lines = {
         string.format("local bandsOffer = graphics3d.addToneMapping('bands', assets.shader('%s'), {owner = self})", BandedTone.shaders.bands),
         string.format("graphics3d.addToneMapping('softRoll', assets.shader('%s'), {owner = self})", BandedTone.shaders.softRoll),
-        string.format("left.toneMapping = '%s'", self:eye(1).toneMapping),
-        string.format("right.toneMapping = '%s'", self:eye(2).toneMapping),
-        string.format('right.toneSettings = m.vec4(%.1f, %d, %.2f, 0)', self.rollOff, self.bandCount, self.softness),
+        string.format("left.post = {toneMapping = '%s'}", self.curves[1]),
+        string.format("right.post = {toneMapping = '%s', toneSettings = m.vec4(%.1f, %d, %.2f, 0)}", self.curves[2], self.rollOff, self.bandCount, self.softness),
         string.format('for _, camera in ipairs({left, right}) do camera.exposure = %.2f end', self.exposure),
     }
     if not offered then
@@ -147,11 +145,11 @@ function BandedTone:update(dt)
         gallery:placeBall(self.ballPoint)
     end
     self:showCode()
-    self:status(string.format('Left %s, right %s. Banded curve %s, %d bands with edges of %.2f after a roll-off of %.1f, exposure %.2f.', self:eye(1).toneMapping, self:eye(2).toneMapping, self.offers:describe('bands'), self.bandCount, self.softness, self.rollOff, self.exposure))
+    self:status(string.format('Left %s, right %s. Banded curve %s, %d bands with edges of %.2f after a roll-off of %.1f, exposure %.2f.', self.curves[1], self.curves[2], self.offers:describe('bands'), self.bandCount, self.softness, self.rollOff, self.exposure))
 end
 
 function BandedTone:draw(area)
-    RenderGallery.captions(self, {string.format('Left camera: %s', BandedTone.textOf(self:eye(1).toneMapping)), string.format('Right camera: %s', BandedTone.textOf(self:eye(2).toneMapping))})
+    RenderGallery.captions(self, {string.format('Left camera: %s', BandedTone.textOf(self.curves[1])), string.format('Right camera: %s', BandedTone.textOf(self.curves[2]))})
 end
 
 -- The text of a curve by its name.

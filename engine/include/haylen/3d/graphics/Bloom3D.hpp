@@ -27,6 +27,8 @@ class Bloom3D final : public PostEffect3D {
 
         // Throws `std::invalid_argument` for an intensity, a threshold or a dirt intensity that is not a finite number of at least 0, a knee outside 0 to 1, a radius that is not a finite number above 0, levels outside 1 to `kMaxLevels` or a dirt that is no flat texture.
         void check() const;
+
+        friend bool operator==(const Options&, const Options&) = default;
     };
 
     // Throws `std::invalid_argument` for options that `Options::check` refuses.
@@ -40,8 +42,9 @@ class Bloom3D final : public PostEffect3D {
     [[nodiscard]] Support getSupport(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Stage getStage() const noexcept override;
+    void checkSettings(const PostSettings3D& settings) const override;
     Result render(const Frame& frame) override;
-    [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
+    [[nodiscard]] std::vector<std::string> getTileChanges(int reach, const PostSettings3D& settings) const override;
 
   private:
     struct State;

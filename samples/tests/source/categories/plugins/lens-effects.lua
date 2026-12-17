@@ -88,7 +88,7 @@ end
 -- Each camera names the effects of its chain that are still offered, in the order of the chain.
 function LensEffects:applyChains()
     for index, id in ipairs(self.picks) do
-        self:eye(index).postEffects = self.offers:keepOffered(LensEffects.chains[id])
+        Stage3D.changePost(self:eye(index), {effects = self.offers:keepOffered(LensEffects.chains[id])})
     end
 end
 
@@ -117,8 +117,8 @@ function LensEffects:source()
         string.format('local warm = graphics3d.newBloom({intensity = %.2f, threshold = %.1f})', self.warm.intensity, self.warm.threshold),
         string.format("%sgraphics3d.addPostEffect('warmGlow', warm, {owner = self})", paused and 'local warmOffer = ' or ''),
         string.format("local flaresOffer = graphics3d.addPostEffect('sunFlares', graphics3d.newLensFlares({intensity = %.1f}), {owner = self})", self.flares.intensity),
-        'left.postEffects = ' .. RenderGallery.listCode(self:eye(1).postEffects),
-        'right.postEffects = ' .. RenderGallery.listCode(self:eye(2).postEffects),
+        'left.post = {effects = ' .. RenderGallery.listCode(self:eye(1).post.effects) .. '}',
+        'right.post = {effects = ' .. RenderGallery.listCode(self:eye(2).post.effects) .. '}',
     }
     if paused then
         lines[#lines + 1] = 'warmOffer.blocked = true'
@@ -146,7 +146,7 @@ function LensEffects:update(dt)
     end
     self:showCode()
     local rendering = debugging.stats().rendering
-    self:status(string.format('Sun %d degrees high. Warm glow %s, flares %s, %s on this device. Left runs %d, right runs %d, effects %d.', self.suns[2]:getElevation(), self.offers:describe('warmGlow'), self.offers:describe('sunFlares'), self.flares:support().state, #self:eye(1).postEffects, #self:eye(2).postEffects, rendering.effects3D or 0))
+    self:status(string.format('Sun %d degrees high. Warm glow %s, flares %s, %s on this device. Left runs %d, right runs %d, effects %d.', self.suns[2]:getElevation(), self.offers:describe('warmGlow'), self.offers:describe('sunFlares'), self.flares:support().state, #self:eye(1).post.effects, #self:eye(2).post.effects, rendering.effects3D or 0))
 end
 
 function LensEffects:draw(area)
