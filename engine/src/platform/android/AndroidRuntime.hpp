@@ -12,7 +12,6 @@
 #include <string>
 #include <thread>
 
-#include "platform/DeviceRecovery.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/android/AndroidFramePacer.hpp"
 #include "platform/android/AndroidGraphics.hpp"
@@ -156,7 +155,6 @@ class AndroidRuntime final {
     bool stopping = false;
     bool quitRequested = false;
     bool quitOrdered = false;
-    DeviceRecovery deviceRecovery;
 };
 
 } // namespace haylen::platform
