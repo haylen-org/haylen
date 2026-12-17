@@ -18263,7 +18263,7 @@ Na matriz 50009169042 da pilha 3d-stack, o teste TweenManagerTest.ForgetsTagsTha
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
-- **Progress:** A linha 3d-render cuida dele antes do grupo 1 do KB-099, começando pelo teste de GPU de dois quadros parados.
+- **Progress:** A linha 3d-render achou a causa: o Renderer3D trata uma vista como em movimento sempre que ela desenha algum shader de superfície enquanto o tempo do mundo anda, porque um shader de superfície pode mudar com o tempo. O chão de todo teste do palco usa o shader de superfície stage-ground.glsl, que nunca lê o tempo, então nenhuma vista do palco fica parada, o Denoiser3D nunca mantém o resultado e a oclusão horizons gira as fatias para sempre, o mesmo valendo para qualquer app com um shader de superfície próprio. A correção segue o padrão dos motores conhecidos: o compilador de shaders informa na reflexão de cada programa os membros de cada bloco que o programa lê depois de eliminar código morto, o tempo do mundo ganha um membro próprio, e só os programas que leem o tempo mantêm a vista em movimento. Isso pede uma mudança no haylen-shader-compiler e um pin novo, e um teste de GPU com um shader que lê o tempo e outro que não lê.
 
 #### Description
 
