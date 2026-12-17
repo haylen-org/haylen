@@ -693,15 +693,16 @@ void UiPlugin::drawAnchored(const Mounted& entry, bool inert) {
     const math::Vec2 size = entry.gui->measure(*context, backend->getDisplayRect().width);
     const ui::AnchoredLayout::Result placed = ui::AnchoredLayout::place(spot, size, backend->getSafeRect());
     const math::Rect area{placed.pivot.x - spot.pivot.x * size.x, placed.pivot.y - spot.pivot.y * size.y, size.x, size.y};
+    // The leader draws before the scale of the GUI, which shrinks the GUI around its pivot and would pull the end of the leader off the point it names.
+    const std::optional<math::Rect> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect>{spot.area};
+    if (spot.leader && !placed.clamped) {
+        drawLeader(*spot.leader, placed.pivot, clip, spot.opacity);
+    }
+
     const ui::Transform scaled{.scale = {spot.scale, spot.scale}};
     const bool reshaping = scaled.isReshaping();
     if (reshaping) {
         context->pushReshape(scaled, placed.pivot);
-    }
-
-    const std::optional<math::Rect> clip = spot.area.isEmpty() ? std::nullopt : std::optional<math::Rect>{spot.area};
-    if (spot.leader && !placed.clamped) {
-        drawLeader(*spot.leader, placed.pivot, clip, spot.opacity);
     }
 
     drawScreenGui(entry, ui::Navigation::Look{.shown = true}, area, {}, clip, inert, spot.opacity);
