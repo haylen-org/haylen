@@ -14,7 +14,7 @@ local ModelFiles = haylen.class('ModelFiles', Stage3D)
 
 ModelFiles.panes = 2
 ModelFiles.files = {'models-3d/cottage.glb', 'models-3d/cottage/cottage.gltf'}
-ModelFiles.captions = {'One GLB file', 'A .gltf file with its files beside it'}
+ModelFiles.titles = {'One GLB file', 'A .gltf file with its files beside it'}
 
 ModelFiles.code = [[
 local document = gltf.read('models-3d/cottage.glb')
@@ -31,7 +31,11 @@ function ModelFiles:enter()
     self.background = false
     self.results = Results(self.entry.code)
     self:readAll()
-    self.orbit:frame(m.box({-1.6, 0, -1.6}, {1.6, 2, 1.6}))
+    self:look({bounds = m.box({-1.6, 0, -1.6}, {1.6, 2, 1.6})})
+    self:ground()
+    for pane, text in ipairs(ModelFiles.titles) do
+        self:title(pane, text)
+    end
 
     local box = m.box({-1.2, 0, -1.2}, {1.2, 0, 1.2})
     for pane = 1, 2 do
@@ -138,16 +142,6 @@ function ModelFiles:render()
         model:sync()
     end
     ModelFiles.super.render(self)
-end
-
--- Each pane names the form of its file over its view.
-function ModelFiles:draw(area)
-    for pane, text in ipairs(ModelFiles.captions) do
-        local rect = self.orbit.panes[pane].rect
-        if rect then
-            Test.caption(text, rect.x + 12, rect.y + self.caption / 2, {size = 18, color = Test.ink, anchor = {0, 0.5}, wrap = false, maxWidth = rect.width - 24, minScale = 0.5})
-        end
-    end
 end
 
 return ModelFiles
