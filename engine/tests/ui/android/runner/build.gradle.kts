@@ -1,4 +1,4 @@
-// The test APK of the runner, which instruments itself, with the base class of "support" and the Kotlin tests of the folder that "-PhaylenUiTests" names, and which drives the app that "-PhaylenUiApp" names.
+// The test APK of the runner, which instruments itself, with the base class of "support" and the Kotlin tests of the folder that "-PhaylenUiTests" names, and which drives the app that "-PhaylenUiApp" names. It takes the identifier of that app with ".test", as Android names the tests of an app, so the runners of two apps never replace each other on a device.
 plugins {
     id("com.android.test")
 }
@@ -21,6 +21,7 @@ android {
     defaultConfig {
         minSdk = 24
         targetSdk = 37
+        testApplicationId = "$app.test"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["haylenUiApp"] = app
     }

@@ -43,7 +43,9 @@ class UiTests:
     FOLDER = "ui-tests"
     # The folder of the tests of each runner inside the folder of the UI tests, with their language and their files.
     RUNNERS: ClassVar[dict[str, tuple[str, ...]]] = {"apple": ("Swift", "*.swift"), "android": ("Kotlin", "*.kt"), "windows": ("Python", "test_*.py")}
-    RUNNER = "com.haylen.uitests.xctrunner"
+    # The UI tests of an app take its identifier with ".uitests", as Xcode names the UI tests of an app, and Xcode names their runner after them with ".xctrunner", so the runners of two apps never replace each other on a device.
+    BUNDLE_SUFFIX = ".uitests"
+    RUNNER_SUFFIX = ".xctrunner"
     # Each simulator platform of the UI tests with the scheme of the runner and the family of its simulators.
     PLATFORMS: ClassVar[dict[str, tuple[str, ...]]] = {"ios-simulator": ("iOS", "iOS"), "tvos-simulator": ("tvOS", "tvOS"), "visionos-simulator": ("visionOS", "xrOS")}
     # Each device platform of the UI tests with the scheme of the runner.
@@ -85,19 +87,30 @@ class UiTests:
         return command
 
     @staticmethod
+    def bundle(identifier: str) -> str:
+        """The bundle identifier of the UI tests of the app of the identifier."""
+        return f"{identifier}{UiTests.BUNDLE_SUFFIX}"
+
+    @staticmethod
+    def runner(identifier: str) -> str:
+        """The bundle identifier of the runner that Xcode makes from the UI tests of the app of the identifier, which a device installs next to the app."""
+        return f"{UiTests.bundle(identifier)}{UiTests.RUNNER_SUFFIX}"
+
+    @staticmethod
     def signing(team: str) -> list[str]:
         """The settings that sign the runner of a device for the development team of the app, whose profiles Xcode makes as it builds."""
         return ["-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
 
     @staticmethod
     def generation(environment: Mapping[str, str], tests: Path, runner: Path, identifier: str, output: str, bundle: Path | None = None) -> dict[str, str]:
-        """The environment of XcodeGen, which writes the tests of the app into the project of the runner, and the identifier of the app, the bundle that the runner of the Mac launches and the folder of the screenshots into the Info.plist of the runner."""
+        """The environment of XcodeGen, which writes the tests of the app into the project of the runner, its bundle identifier after the app, and the identifier of the app, the bundle that the runner of the Mac launches and the folder of the screenshots into the Info.plist of the runner."""
         app = "" if bundle is None else str(bundle)
         input_source = "" if bundle is None else str(UiTests.input_source_file(runner))
         return {
             **environment,
             "HAYLEN_UI_TESTS": str(tests),
             "HAYLEN_UI_RUNNER": str(runner),
+            "HAYLEN_UI_BUNDLE": UiTests.bundle(identifier),
             "HAYLEN_UI_APP": identifier,
             "HAYLEN_UI_APP_PATH": app,
             "HAYLEN_UI_OUTPUT": output,
@@ -229,7 +242,7 @@ class UiTests:
         finally:
             if phone:
                 self.set_keyboard_minimization(udid, minimization)
-            for identifier in (info["CFBundleIdentifier"], UiTests.RUNNER):
+            for identifier in (info["CFBundleIdentifier"], UiTests.runner(info["CFBundleIdentifier"])):
                 subprocess.run(["xcrun", "simctl", "uninstall", udid, identifier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         if errors:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
@@ -361,9 +374,9 @@ class UiTests:
             results.keep(error, self.context.terminal)
             raise
         finally:
-            copy = [*devicectl, "copy", "from", "--device", target.identifier, "--domain-type", "appDataContainer", "--domain-identifier", UiTests.RUNNER]
+            copy = [*devicectl, "copy", "from", "--device", target.identifier, "--domain-type", "appDataContainer", "--domain-identifier", UiTests.runner(info["CFBundleIdentifier"])]
             subprocess.run([*copy, "--source", UiTests.DEVICE_OUTPUT, "--destination", str(output)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-            for identifier in (info["CFBundleIdentifier"], UiTests.RUNNER):
+            for identifier in (info["CFBundleIdentifier"], UiTests.runner(info["CFBundleIdentifier"])):
                 subprocess.run([*devicectl, "uninstall", "app", "--device", target.identifier, identifier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         results.discard()
         return target.name
