@@ -165,6 +165,26 @@ TEST_F(VectorImageTest, LoadsAndRasterizesFromLua) {
     EXPECT_NE(fixture.lua("return icon:rasterize(1000)").find("fits the maximum texture size"), std::string::npos);
 }
 
+// A raster into an image needs no graphics device, so its pixels and its PNG file come from the task pool alone.
+TEST_F(VectorImageTest, RasterizesIntoAnImageFromLua) {
+    test::LuaFixture fixture({{"content/icons/icon.svg", kIcon}});
+    // clang-format off
+    fixture.runLua(R"(
+        local icon = require('haylen.assets').vectorImage('icons/icon.svg')
+        require('async').spawn(function()
+            local image = icon:rasterizeImage(2):await()
+            local red = image:pixel(10, 10)
+            local png = image:encodePngAsync():await()
+            rasterized = image.width .. ' ' .. image.height .. ' ' .. red.r .. ' ' .. red.g .. ' ' .. png:sub(2, 4)
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return rasterized") != "nil"; }));
+    EXPECT_EQ(fixture.lua("return rasterized"), "80 40 1.0 0.0 PNG");
+    EXPECT_NE(fixture.lua("return require('haylen.assets').vectorImage('icons/icon.svg'):rasterizeImage(0)").find("A vector image rasterizes into an image at a positive scale whose raster has at most 16384 pixels on a side."), std::string::npos);
+    EXPECT_NE(fixture.lua("return require('haylen.assets').vectorImage('icons/icon.svg'):rasterizeImage(1000)").find("at most 16384 pixels"), std::string::npos);
+}
+
 // A raster whose texture finds no room on the device rejects its promise, so the coroutine that waits for it goes on.
 TEST_F(VectorImageTest, RejectsARasterWithoutRoomForItsTexture) {
     test::LuaFixture fixture({{"content/icons/icon.svg", kIcon}});
