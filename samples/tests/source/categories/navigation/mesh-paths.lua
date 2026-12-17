@@ -40,7 +40,11 @@ function MeshPaths:enter()
     self.goal = m.vec3(8, 1.5, -5)
     self:showLevel()
     self:bake()
-    self.orbit:frame(m.box({-12, 0, -8}, {12, 2, 8}))
+    local floor = MeshPaths.floor
+    self:look({bounds = m.box({floor[1], 0, floor[2]}, {floor[3], 2.2, floor[4]})})
+    self:ground({size = m.vec2(floor[3] - floor[1], floor[4] - floor[2])})
+    self:labelLevel()
+    self:legend({{'water', 'Walkable mesh'}, {'accent', 'Path'}})
 
     self:addHandle({id = 'start', text = 'Start', color = Test.green, box = m.box({-12, 0, -8}, {12, 3, 8}), get = function() return self.start end, set = function(point) self:moveEnd('start', point) end})
     self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = m.box({-12, 0, -8}, {12, 3, 8}), get = function() return self.goal end, set = function(point) self:moveEnd('goal', point) end})
@@ -56,16 +60,15 @@ function MeshPaths:enter()
     })
 end
 
--- Draws the ground, the walls, the platform, the ramp and the pillar, and collects the same pieces into the geometry that the mesh bakes from.
+-- Draws the walls, the platform, the ramp and the pillar on the plinth of the stage, whose top is the ground of the yard, and collects the same pieces with the ground into the geometry that the mesh bakes from.
 function MeshPaths:showLevel()
     local world = self:renderWorld()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
-    local stone = NavDrawing.material(NavDrawing.colors.wall)
+    local stone = self:material('stone')
     local ground = MeshPaths.floor
     local corners = {m.vec3(ground[1], 0, ground[2]), m.vec3(ground[1], 0, ground[4]), m.vec3(ground[3], 0, ground[4]), m.vec3(ground[3], 0, ground[2])}
     geometry:addMesh(corners, {1, 2, 3, 1, 3, 4})
-    world:add({mesh = graphics3d.newMesh({positions = corners, indices = {1, 2, 3, 1, 3, 4}, generateNormals = 0.5}), materials = {NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95})}})
     for _, wall in ipairs(MeshPaths.walls) do
         NavDrawing.block(world, box, stone, wall.center, wall.half, geometry)
     end
@@ -85,11 +88,11 @@ function MeshPaths:showLevel()
     world:add({mesh = NavDrawing.cylinder(pillar.radius, pillar.height), materials = {stone}, transform = m.compose(base)})
 
     self.geometry = geometry
-    self.surfaceMaterial = NavDrawing.material(NavDrawing.colors.surface, {model = 'unlit', doubleSided = true})
-    self.route = NavDrawing.Line(world, box, NavDrawing.material(NavDrawing.colors.path, {model = 'unlit'}), 0.14)
+    self.surfaceMaterial = self:material('water', {opacity = 0.5, doubleSided = true})
+    self.route = NavDrawing.Line(world, box, self:material('accent'), 0.14)
     local ball = shapes.sphere(0.3)
-    self.startMarker = world:add({mesh = ball, materials = {NavDrawing.material(NavDrawing.colors.start)}})
-    self.goalMarker = world:add({mesh = ball, materials = {NavDrawing.material(NavDrawing.colors.goal)}})
+    self.startMarker = world:add({mesh = ball, materials = {self:material('good')}})
+    self.goalMarker = world:add({mesh = ball, materials = {self:material('bad')}})
     self.surfaceShown = true
 end
 
@@ -121,6 +124,18 @@ function MeshPaths:plan()
     end
     self.startMarker.transform = m.compose(self.start + m.vec3(0, 0.3, 0))
     self.goalMarker.transform = m.compose(self.goal + m.vec3(0, 0.3, 0))
+end
+
+-- Names the platform, the ramp and the pillar that the mesh keeps the radius of the agent away from.
+function MeshPaths:labelLevel()
+    local platform = MeshPaths.platform
+    local center = m.vec3(platform.center[1], platform.center[2], platform.center[3])
+    local half = m.vec3(platform.half[1], platform.half[2], platform.half[3])
+    self:label({text = 'Platform', at = center + m.vec3(0, half.y, 0), around = m.box(center - half, center + half)})
+    self:label({text = 'Ramp', at = m.vec3(7.5, 0.75, 0.5), size = 1})
+    local pillar = MeshPaths.pillar
+    local base = m.vec3(pillar.position[1], pillar.position[2], pillar.position[3])
+    self:label({text = 'Pillar', at = base + m.vec3(0, pillar.height, 0), around = m.box(base - m.vec3(pillar.radius, 0, pillar.radius), base + m.vec3(pillar.radius, pillar.height, pillar.radius))})
 end
 
 function MeshPaths:setRadius(value)
