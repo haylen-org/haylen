@@ -5,7 +5,7 @@ import pytest
 from haylen.content.content_profile import ContentProfile
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.errors.missing_release_error import MissingReleaseError
-from haylen.platforms.product_folders import ProductFolders
+from haylen.model.product_folders import ProductFolders
 from tests.content.content_fixture import ContentFixture
 from tests.content.recording_content_tool import RecordingContentTool
 

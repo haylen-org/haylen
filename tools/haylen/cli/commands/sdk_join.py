@@ -8,9 +8,9 @@ from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.missing_capability_error import MissingCapabilityError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
-from haylen.platforms.port_capability import PortCapability
-from haylen.platforms.sdk_join_request import SdkJoinRequest
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.model.port_capability import PortCapability
+from haylen.model.sdk_join_request import SdkJoinRequest
+from haylen.model.sdk_manifest import SdkManifest
 
 
 class SdkJoinCommand(Command):

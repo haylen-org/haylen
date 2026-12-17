@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.native.cmake_tree import CMakeTree
+from haylen.cmake.cmake_tree import CMakeTree
 from haylen.toolchains.emscripten import Emscripten
 from tests.support.recorded_commands import RecordedCommands
 
@@ -40,7 +40,7 @@ class EmscriptenTest:
         (tree.folder / Emscripten.MARKER).write_text("1.0.0", encoding="utf-8")
         assert Emscripten.is_stale(tree.folder)
 
-        Emscripten.configure(recorded.context, tree, ["cmake", "-B", tree.folder])
+        tree.configure_for_web(["cmake", "-B", tree.folder])
         assert recorded.commands == [[str(Emscripten.emcmake()), "cmake", "-B", str(tree.folder)]]
         assert not (tree.folder / "object.o").exists()
         (tree.folder / "CMakeCache.txt").write_text("HAYLEN_SHADERC:FILEPATH=haylen-shaderc\n", encoding="utf-8")

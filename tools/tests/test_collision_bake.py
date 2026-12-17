@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.assets.collision_bake import CollisionBake
+from haylen.content.collision_bake import CollisionBake
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from tests.support.tooling_fixture import ToolingFixture
 

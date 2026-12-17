@@ -1,7 +1,7 @@
 from typing import ClassVar
 
-from haylen.core.app_category import AppCategory
-from haylen.core.app_manifest import AppManifest
+from haylen.model.app_category import AppCategory
+from haylen.model.app_manifest import AppManifest
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.ios_devices import IosDevices
 

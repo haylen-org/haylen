@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from haylen.core.errors.build_error import BuildError
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
 
 
 class UiTestRun:

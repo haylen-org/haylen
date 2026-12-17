@@ -6,8 +6,8 @@ from haylen.content.content_profile import ContentProfile
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
+from haylen.model.merged_contribution import MergedContribution
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
-from haylen.plugins.merged_contribution import MergedContribution
 
 
 class AndroidAssetPacksTest:

@@ -1,10 +1,10 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from haylen.core.configuration import Configuration
+from haylen.model.configuration import Configuration
+from haylen.model.product_folders import ProductFolders
+from haylen.native.prefix_maps import PrefixMaps
 from haylen.platforms.apple.apple_backend import AppleBackend
-from haylen.platforms.prefix_maps import PrefixMaps
-from haylen.platforms.product_folders import ProductFolders
 
 
 class PrefixMapsTest:

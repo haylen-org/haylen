@@ -74,22 +74,28 @@ On a terminal, titles are bold after a blue `==>`, commands are dim, successes s
 
 ### The package of the tooling
 
-The package `tools/haylen` holds layers that depend on each other in one direction, over three modules at its top that every layer uses:
+The package `tools/haylen` holds layers that depend on each other in one direction. A module imports only its own package and the packages of the layers below it, and a backend never imports another backend, so what several backends share lies in a layer below them. The layers, from the lowest up:
 
-| Folder or module | What it holds |
+| Layer | What it holds |
 | --- | --- |
-| `terminal.py`, `process.py`, `clock.py` | The output of every command, the tools that it runs as processes, and the clock that bounds its waits, which the tests replace. |
+| `core/` | What every part uses and that knows no platform: the terminal that prints every command, the processes of the tools it runs, the clock that bounds its waits, which the tests replace, the context that every part shares, the typed errors, the folders of the checkout and the JSON Schema checks. |
+| `model/` | The values that the layers and the extensions exchange: `haylen.json`, `plugin.json` and their parts, the targets and their descriptions, the SDK manifest with its slices, the contribution types and values, the requests and the products of each operation, and the reports. |
+| `contract/`, `toolchains/` | The generator of the plugin contract, and each tool that a build needs, how to find it and how to download it when the tooling brings it. |
+| `cmake/` | The CMake trees of apps and of the engine, and the toolchain that configured each tree. |
+| `extensions/` | The contracts `PlatformBackend` and `EnginePort`, their versions and the registry that finds them. |
+| `native/` | The native libraries of the desktops, xcframeworks, ELF files, symbol maps and the maps of the folders of the machine that the compiles of apps write. |
+| `sdk/`, `shaders/` | The installed SDKs, their builds and the choice of the slice of each target, and the shaders of apps. |
+| `resolution/` | The resolution of an app into an immutable project for one target: its plugins with `haylen.lock`, the merge of their contributions and the static linking of native libraries. |
+| `content/` | Protected releases, their keys and the content tool, which also bakes collision hulls and fractures. |
+| `pipeline/` | The one pipeline of prepare, build, verify, run, package and sign, with the preparation of generated projects and the generic verification. |
+| `development/` | The development server of runs. |
+| `platforms/` | One folder per backend with its engine port and its template: `apple`, `android`, `desktop`, `player` and `web`. |
+| `engine/`, `scaffold/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, and the app and plugin that `new` and `plugin new` create. |
 | `cli/` | The command line: the tree of commands, their options and the printing of results. |
-| `core/` | The manifest `haylen.json`, the resolution of an app into an immutable project for one target, the pipeline of prepare, build, verify and run, and the typed errors. |
-| `plugins/` | The plugin manifest, the resolver of plugins, their contributions and `haylen.lock`. |
-| `platforms/` | The contracts `PlatformBackend` and `EnginePort`, the registry that finds them, and one folder per backend with its template, `apple`, `android`, `desktop`, `player` and `web`. |
-| `sdk/` | The manifests of installed SDKs and the choice of the slice of each target. |
-| `native/`, `assets/`, `content/`, `development/` | The CMake trees and native libraries, the shaders of apps, protected releases, and the development server of runs. |
-| `engine/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself. |
-| `toolchains/` | Each tool that a build needs, how to find it and how to download it when the tooling brings it. |
-| `scaffold/`, `schemas/` | The app and plugin that `new` and `plugin new` create, and the JSON Schemas of `haylen.json`, `plugin.json` and `haylen-sdk.json`. |
 
-The core never imports a backend. Backends and engine ports register through the entry point groups `haylen.backends` and `haylen.engine_ports` of `pyproject.toml`, the ones of the repository like any other, and the registry matches them by what they describe, as the [guide to ports](../platform/ports.md) explains. The rules of the code of the package, and the tests that check them, are in the [testing guide](testing.md#the-tests-of-the-tooling).
+The package `schemas/` holds the JSON Schemas of `haylen.json`, `plugin.json` and `haylen-sdk.json` and no code. Only the command line discovers the installed backends and engine ports, and every other part receives the registry or what it found, such as the content tool of this machine, which the pipeline locates once it resolved a product and hands the backend in the product.
+
+No layer below `platforms/` imports a backend. Backends and engine ports register through the entry point groups `haylen.backends` and `haylen.engine_ports` of `pyproject.toml`, the ones of the repository like any other, and the registry matches them by what they describe, as the [guide to ports](../platform/ports.md) explains. The rules of the code of the package, and the tests that check them, are in the [testing guide](testing.md#the-tests-of-the-tooling).
 
 ## Requirements
 

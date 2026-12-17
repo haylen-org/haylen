@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.host import Host
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 from haylen.toolchains.path_tool import PathTool
 
 

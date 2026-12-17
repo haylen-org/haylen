@@ -4,9 +4,9 @@ import zipfile
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
-from haylen.core.app_manifest import AppManifest
-from haylen.core.package_layout import PackageLayout
-from haylen.platforms.verification_check import VerificationCheck
+from haylen.model.app_manifest import AppManifest
+from haylen.model.package_layout import PackageLayout
+from haylen.model.verification_check import VerificationCheck
 from tests.support.tooling_fixture import ToolingFixture
 
 

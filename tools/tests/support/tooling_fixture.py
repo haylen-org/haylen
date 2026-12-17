@@ -2,21 +2,21 @@ import io
 import json
 from pathlib import Path
 
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
-from haylen.core.product_request import ProductRequest
-from haylen.core.project_resolver import ProjectResolver
+from haylen.core.process import Process
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_resolver import PluginResolver
-from haylen.plugins.plugin_source import PluginSource
-from haylen.process import Process
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.product_request import ProductRequest
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.plugin_source import PluginSource
+from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
-from haylen.terminal import Terminal
 from tests.support.fake_backend import FakeBackend
 
 

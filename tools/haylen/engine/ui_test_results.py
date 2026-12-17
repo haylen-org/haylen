@@ -7,7 +7,7 @@ from pathlib import Path
 from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
 
 
 class UiTestResults:

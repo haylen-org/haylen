@@ -7,7 +7,7 @@ import pytest
 
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.platforms.contract import Contract
+from haylen.extensions.contract import Contract
 from tests.support.extension_environment import ExtensionEnvironment
 
 

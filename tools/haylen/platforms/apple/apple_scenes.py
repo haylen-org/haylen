@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
-from haylen.plugins.merged_contribution import MergedContribution
+from haylen.model.merged_contribution import MergedContribution
 
 
 class AppleScenes:

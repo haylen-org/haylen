@@ -3,6 +3,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
@@ -10,10 +11,12 @@ from haylen.core.errors.invalid_contribution_error import InvalidContributionErr
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
-from haylen.core.product_inputs import ProductInputs
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.native.cmake_tree import CMakeTree
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.prefix_maps import PrefixMaps
+from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
@@ -23,9 +26,6 @@ from haylen.platforms.android.android_plugin_parts import AndroidPluginParts
 from haylen.platforms.android.android_splash import AndroidSplash
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.java_properties import JavaProperties
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.prefix_maps import PrefixMaps
-from haylen.platforms.product_folders import ProductFolders
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
 

@@ -1,5 +1,5 @@
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.tooling_context import ToolingContext
-from haylen.engine.engine_tree import EngineTree
 from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.build_tools import BuildTools
 

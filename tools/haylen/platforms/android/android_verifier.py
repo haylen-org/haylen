@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -6,10 +5,15 @@ from haylen.content.protected_release import ProtectedRelease
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
-from haylen.core.configuration import Configuration
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.build_product import BuildProduct
+from haylen.model.configuration import Configuration
+from haylen.model.verification_check import VerificationCheck
+from haylen.model.verification_report import VerificationReport
 from haylen.native.elf_symbols import ElfSymbols
+from haylen.native.machine_folders import MachineFolders
+from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_contributions import AndroidContributions
@@ -20,11 +24,6 @@ from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_native_methods import AndroidNativeMethods
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.elf_library import ElfLibrary
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.machine_folders import MachineFolders
-from haylen.platforms.symbol_resolution import SymbolResolution
-from haylen.platforms.verification_check import VerificationCheck
-from haylen.platforms.verification_report import VerificationReport
 from haylen.toolchains.android_sdk import AndroidSdk
 
 
@@ -39,9 +38,8 @@ class AndroidVerifier:
     # The folder of a bundle where Gradle puts the debug information of the native libraries, which Google Play reads.
     BUNDLE_SYMBOLS = "BUNDLE-METADATA/com.android.tools.build.debugsymbols"
 
-    def __init__(self, context: ToolingContext, releases: Callable[[], ProtectedReleases]) -> None:
+    def __init__(self, context: ToolingContext) -> None:
         self.context = context
-        self.releases = releases
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         resolved = product.prepared.product
@@ -168,7 +166,7 @@ class AndroidVerifier:
         """Inspects the protected release that the APK holds, and checks that the APK and the bundle hold every shard of the asset packs of the project."""
         resolved = product.prepared.product
         source = ReleasePackage.of(resolved)
-        checks = list(self.releases().inspection(source).checks(ReleaseEntry.of_archive(product.path), "assets/app"))
+        checks = list(ProtectedReleases.of(self.context, product.prepared.product).inspection(source).checks(ReleaseEntry.of_archive(product.path), "assets/app"))
         compressed = apk.compressed(ProtectedRelease.SHARD_SUFFIX)
         if compressed:
             checks.append(VerificationCheck.failed("shards", f'The APK holds the shard "{compressed[0]}" compressed, while the runtime reads shards in place.', AndroidVerifier.SOURCE))

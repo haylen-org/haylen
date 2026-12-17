@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.app_colors import AppColors
-from haylen.core.resolved_product import ResolvedProduct
+from haylen.model.app_colors import AppColors
+from haylen.model.resolved_product import ResolvedProduct
 
 
 @dataclass(frozen=True)

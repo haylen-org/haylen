@@ -1,10 +1,10 @@
 from collections.abc import Mapping
 from typing import ClassVar
 
-from haylen.core.app_category import AppCategory
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
-from haylen.core.resolved_product import ResolvedProduct
+from haylen.model.app_category import AppCategory
+from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_template import AndroidTemplate
 

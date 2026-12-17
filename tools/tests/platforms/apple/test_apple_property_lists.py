@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from haylen.core.app_category import AppCategory
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
+from haylen.model.app_category import AppCategory
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest

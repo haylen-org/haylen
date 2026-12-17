@@ -7,12 +7,12 @@ from types import SimpleNamespace
 import pytest
 
 from haylen.core.errors.build_error import BuildError
+from haylen.model.verification_check import VerificationCheck
 from haylen.native.elf_symbols import ElfSymbols
+from haylen.native.symbol_files import SymbolFiles
+from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
-from haylen.platforms.symbol_files import SymbolFiles
-from haylen.platforms.symbol_resolution import SymbolResolution
-from haylen.platforms.verification_check import VerificationCheck
 from haylen.platforms.web.wasm_symbols import WasmSymbols
 from tests.support.recorded_commands import RecordedCommands
 

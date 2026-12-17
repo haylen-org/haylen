@@ -3,7 +3,7 @@ from pathlib import Path
 
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
-from haylen.plugins.plugin_manifest import PluginManifest
+from haylen.model.plugin_manifest import PluginManifest
 
 
 class PluginScaffold:

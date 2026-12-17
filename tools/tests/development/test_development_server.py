@@ -5,11 +5,11 @@ import json
 import threading
 from unittest import mock
 
-from haylen.core.package_layout import PackageLayout
 from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.site_server import SiteServer
 from haylen.development.websocket import WebSocket
+from haylen.model.package_layout import PackageLayout
 from tests.development.development_fixture import DevelopmentFixture
 
 

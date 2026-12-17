@@ -1,19 +1,19 @@
 import json
 from pathlib import Path
 
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.app_manifest import AppManifest
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.served_site import ServedSite
 from haylen.engine.web_checks import WebChecks
 from haylen.engine.web_start_report import WebStartReport
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.product_request import ProductRequest
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.platforms.web.web_project import WebProject
 from haylen.toolchains.emscripten import Emscripten
 

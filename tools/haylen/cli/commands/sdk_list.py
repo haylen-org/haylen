@@ -5,10 +5,10 @@ from pathlib import Path
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_slice import SdkSlice
 from haylen.sdk.sdk_catalog import SdkCatalog
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.sdk_slice import SdkSlice
-from haylen.terminal import Terminal
 
 
 class SdkListCommand(Command):

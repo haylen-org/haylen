@@ -3,18 +3,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.cmake.cmake_tree import CMakeTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.tooling_context import ToolingContext
-from haylen.native.cmake_tree import CMakeTree
-from haylen.native.native_library import NativeLibrary
-from haylen.native.static_linking import StaticLinking
+from haylen.model.native_library import NativeLibrary
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.xc_framework import XcFramework
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_target import AppleTarget
-from haylen.platforms.prefix_maps import PrefixMaps
+from haylen.resolution.static_linking import StaticLinking
 from haylen.toolchains.apple_sdk import AppleSdk
 
 

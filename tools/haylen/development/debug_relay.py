@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import BinaryIO
 
 from haylen.core.errors.development_error import DevelopmentError
-from haylen.core.package_layout import PackageLayout
+from haylen.core.terminal import Terminal
 from haylen.development.debug_message import DebugMessage
 from haylen.development.development_client import DevelopmentClient
 from haylen.development.websocket import WebSocket
-from haylen.terminal import Terminal
+from haylen.model.package_layout import PackageLayout
 
 
 class DebugRelay:

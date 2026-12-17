@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
+from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.engine_tree import EngineTree
+from haylen.cmake.toolchain_identity import ToolchainIdentity
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.engine.engine_tree import EngineTree
-from haylen.native.cmake_tree import CMakeTree
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
-from haylen.toolchains.toolchain_identity import ToolchainIdentity
 from tests.support.recorded_commands import RecordedCommands
 
 

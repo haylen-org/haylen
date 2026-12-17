@@ -3,7 +3,8 @@ from collections.abc import Mapping
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.clock import Clock
+from haylen.cmake.engine_tree import EngineTree
+from haylen.core.clock import Clock
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.engine.android_app_check import AndroidAppCheck
@@ -13,7 +14,6 @@ from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
 from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.engine_tests import EngineTests
-from haylen.engine.engine_tree import EngineTree
 from haylen.engine.gcc_check import GccCheck
 from haylen.engine.mac_app_check import MacAppCheck
 from haylen.engine.port_test import PortTest

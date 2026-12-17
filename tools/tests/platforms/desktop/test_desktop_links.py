@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.model.app_manifest import AppManifest
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_links import DesktopLinks

@@ -3,23 +3,23 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
-from haylen.core.product_request import ProductRequest
-from haylen.core.project_resolver import ProjectResolver
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.platforms.backend_registry import BackendRegistry
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.product_folders import ProductFolders
+from haylen.model.product_request import ProductRequest
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.native.desktop_system import DesktopSystem
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
-from haylen.platforms.desktop.desktop_system import DesktopSystem
 from haylen.platforms.player.player_backend import PlayerBackend
-from haylen.platforms.product_folders import ProductFolders
 from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_port import WebPort
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_resolver import PluginResolver
-from haylen.plugins.plugin_source import PluginSource
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.plugin_source import PluginSource
+from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
 from tests.support.tooling_fixture import ToolingFixture
 

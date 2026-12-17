@@ -1,11 +1,11 @@
 import argparse
 from collections.abc import Mapping
 
-from haylen.assets.app_shaders import AppShaders
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.repository import Repository
+from haylen.shaders.app_shaders import AppShaders
 
 
 class AppShadersCommand(Command):

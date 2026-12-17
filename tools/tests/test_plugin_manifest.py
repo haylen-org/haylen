@@ -1,8 +1,8 @@
 import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.plugins.implementation import Implementation
-from haylen.plugins.plugin_manifest import PluginManifest
+from haylen.model.implementation import Implementation
+from haylen.model.plugin_manifest import PluginManifest
 from tests.support.tooling_fixture import ToolingFixture
 
 

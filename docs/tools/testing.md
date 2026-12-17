@@ -882,9 +882,8 @@ The tooling has its own tests, written for pytest, which uv runs with the locked
 | `tools/tests/repository/` | The rules of the repository, which the next list describes. |
 | `tools/tests/support/` | The shared doubles: `FakeBackend` and `FakePort`, a backend and an engine port of the platform `fake`, `ToolingFixture`, which makes apps, plugins, SDK manifests and a registry in a temporary folder, `RecordedCommands`, a context whose native tools never run, `ManualClock`, a clock that only the test moves, which the checks that bound their waits take instead of the real time, and the readers of tracked files and Markdown pages. |
 
-The test `test_architecture.py` checks the rules that the design of the tooling depends on:
+The tests `ToolingLayersTest` of `test_tooling_layers.py` check that every package of the tooling has its layer, that a module imports only its own package and the layers below it, as the [build guide](build.md#the-package-of-the-tooling) lists them, that no backend imports another, and that only the command line discovers the installed extensions. The test `test_architecture.py` checks the other rules that the design of the tooling depends on:
 
-- The core layers, `haylen.core`, `haylen.plugins`, `haylen.sdk`, `haylen.native` and the contract modules directly in `haylen.platforms`, never import a concrete backend from `haylen.platforms.<name>`.
 - The imports of the package form no cycle.
 - Every Python file of the repository, the scripts of the samples and the actions of CI included, holds its docstring, its imports, one top-level class and, for a script that runs, the `__main__` guard that calls the static `main` of that class, with no free functions, no module-level variables and no function inside a function. Every `__init__.py` is empty, and no file uses `TYPE_CHECKING` or `from __future__`.
 - No Python file outside the tests raises a built-in exception, since expected failures are the typed errors of `haylen.core.errors`, apart from the `SystemExit` with which the command line ends. The doubles of the tests raise the failures of the system and the defects of the parts that they stand in for.

@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.app_identifier import AppIdentifier
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
+from haylen.model.app_identifier import AppIdentifier
+from haylen.model.app_manifest import AppManifest
+from haylen.model.package_layout import PackageLayout
 from haylen.platforms.android.android_project import AndroidProject
 from tests.support.tooling_fixture import ToolingFixture
 

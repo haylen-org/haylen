@@ -4,30 +4,30 @@ import shutil
 from pathlib import Path
 from types import MappingProxyType
 
-from haylen.core.configuration import Configuration
+from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.engine_sdk_tree import EngineSdkTree
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.native.cmake_tree import CMakeTree
-from haylen.native.engine_sdk_tree import EngineSdkTree
+from haylen.extensions.contract import Contract
+from haylen.extensions.engine_port import EnginePort
+from haylen.model.configuration import Configuration
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.port_capability import PortCapability
+from haylen.model.port_description import PortDescription
+from haylen.model.sdk_join_request import SdkJoinRequest
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
+from haylen.model.sdk_slice import SdkSlice
 from haylen.platforms.apple.apple_framework_check import AppleFrameworkCheck
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_symbol_check import AppleSymbolCheck
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.apple_targets import AppleTargets
 from haylen.platforms.apple.xcode_tools import XcodeTools
-from haylen.platforms.contract import Contract
-from haylen.platforms.engine_port import EnginePort
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.port_capability import PortCapability
-from haylen.platforms.port_description import PortDescription
-from haylen.platforms.sdk_join_request import SdkJoinRequest
-from haylen.platforms.sdk_request import SdkRequest
 from haylen.sdk.sdk_folder import SdkFolder
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.sdk_slice import SdkSlice
 from haylen.toolchains.apple_sdk import AppleSdk
 
 

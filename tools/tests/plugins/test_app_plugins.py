@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.build_error import BuildError
-from haylen.plugins.app_plugins import AppPlugins
+from haylen.resolution.app_plugins import AppPlugins
 from tests.support.tooling_fixture import ToolingFixture
 
 

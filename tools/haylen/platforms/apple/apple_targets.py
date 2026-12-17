@@ -1,5 +1,5 @@
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.core.target_environment import TargetEnvironment
+from haylen.model.target_environment import TargetEnvironment
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.toolchains.apple_sdk import AppleSdk
 

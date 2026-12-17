@@ -1,16 +1,16 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.core.target_environment import TargetEnvironment
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.configuration import Configuration
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.target_environment import TargetEnvironment
 from haylen.sdk.sdk_catalog import SdkCatalog
-from haylen.sdk.sdk_manifest import SdkManifest
 
 
 class ContentTool:

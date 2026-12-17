@@ -6,9 +6,9 @@ from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.device import Device
+from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.platforms.device import Device
-from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class AppleDevices:

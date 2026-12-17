@@ -3,13 +3,13 @@ from typing import ClassVar
 
 import pytest
 
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
+from haylen.model.app_manifest import AppManifest
+from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.apple.apple_project import AppleProject
-from haylen.platforms.generated_tree import GeneratedTree
 from tests.platforms.apple.apple_fixture import AppleFixture
 
 

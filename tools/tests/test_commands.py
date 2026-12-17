@@ -13,32 +13,31 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.doctor import DoctorCommand
 from haylen.content.content_tool import ContentTool
-from haylen.content.shader_packages import ShaderPackages
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.missing_capability_error import MissingCapabilityError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.core.target_environment import TargetEnvironment
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.capability import Capability
-from haylen.platforms.device import Device
-from haylen.platforms.platform_description import PlatformDescription
-from haylen.platforms.port_description import PortDescription
-from haylen.platforms.port_target import PortTarget
-from haylen.platforms.preparation_state import PreparationState
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.sdk_request import SdkRequest
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.terminal import Terminal
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.device import Device
+from haylen.model.platform_description import PlatformDescription
+from haylen.model.port_description import PortDescription
+from haylen.model.port_target import PortTarget
+from haylen.model.preparation_state import PreparationState
+from haylen.model.product_folders import ProductFolders
+from haylen.model.product_request import ProductRequest
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
+from haylen.model.target_environment import TargetEnvironment
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.resolution.plugin_lock import PluginLock
 from tests.content.test_content_tool import ContentToolTest
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_port import FakePort
@@ -136,7 +135,7 @@ class CommandsTest:
         """Makes the pipeline measure and write the shader packages of 3D with a recording tool, into the build folders of apps in the folder of the fixture, and returns it."""
         monkeypatch.setattr(Repository, "APPS", fixture.folder / "apps")
         tool = CommandsTest.ShaderTool(fixture.context)
-        monkeypatch.setattr(AppPipeline, "shader_packages", lambda pipeline: ShaderPackages(pipeline.context, tool))
+        monkeypatch.setattr(AppPipeline, "content_tool", lambda pipeline: tool)
         return tool
 
     @staticmethod
@@ -364,6 +363,7 @@ class CommandsTest:
         (app / "source").mkdir()
 
         monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        CommandsTest.shader_tool(fixture, monkeypatch)
         session = CommandSession(fixture.context, False)
         session.registry = fixture.registry()
         resolved = session.pipeline.resolve(ProductRequest(app, "fake", Configuration.DEBUG, Configuration.RELEASE, None), build_sdk=False)
@@ -500,7 +500,9 @@ class CommandsTest:
         session.registry = BackendRegistry(fixture.context, [("HostBackend", lambda: CommandsTest.HostBackend)], [("FakePort", lambda: FakePort), ("HostPort", lambda: port)])
         app = fixture.app({})
         release = ProductRequest(app, "fake", Configuration.RELEASE, Configuration.RELEASE, ("arm64",))
-        session.pipeline.resolve(release, build_sdk=False)
+        # A command that only reads the product stops at the missing content tool with the command that builds it, and builds nothing.
+        with pytest.raises(IncompatibleSdkError, match="haylen sdk build --target fake-host"):
+            session.pipeline.resolve(release, build_sdk=False)
         assert requests == []
 
         # Every build writes the shader packages of 3D with the content tool, so a Debug build builds its SDK too, once.

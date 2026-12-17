@@ -7,7 +7,7 @@ import pytest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.platforms.apple.apple_project import AppleProject
-from haylen.toolchains.apple_simulators import AppleSimulators
+from haylen.platforms.apple.apple_simulators import AppleSimulators
 from tests.platforms.apple.apple_fixture import AppleFixture
 from tests.support.recorded_commands import RecordedCommands
 

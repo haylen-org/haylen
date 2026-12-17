@@ -2,12 +2,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from haylen.core.configuration import Configuration
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
-from haylen.sdk.host_tool import HostTool
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.sdk_slice import SdkSlice
+from haylen.model.configuration import Configuration
+from haylen.model.host_tool import HostTool
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_slice import SdkSlice
 
 
 @dataclass(frozen=True)

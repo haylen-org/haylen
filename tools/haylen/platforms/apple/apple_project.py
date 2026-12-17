@@ -5,13 +5,17 @@ from typing import ClassVar
 
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.configuration import Configuration
+from haylen.model.merged_contribution import MergedContribution
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.prefix_maps import PrefixMaps
+from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.apple.app_extension import AppExtension
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
@@ -24,11 +28,6 @@ from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.prefix_maps import PrefixMaps
-from haylen.platforms.product_folders import ProductFolders
-from haylen.plugins.merged_contribution import MergedContribution
 from haylen.toolchains.xcodegen import XcodeGen
 
 
@@ -155,7 +154,7 @@ class AppleProject:
             self.tree.write_bytes(AppleProject.BOOTSTRAP, AppleProject.DEVELOPMENT_BOOTSTRAP.encode("utf-8"))
             return
 
-        releases = ProtectedReleases.locate(self.context, BackendRegistry.discover(self.context))
+        releases = ProtectedReleases.of(self.context, self.product)
         source = ReleasePackage.of(self.product)
         release = releases.build(source, AppleTarget.RELEASE_PROFILE, self.product.request.previous_release)
         self.tree.copy_folder(AppleProject.PACKAGE, release.shipped)

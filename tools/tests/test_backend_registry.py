@@ -2,12 +2,12 @@ import re
 
 import pytest
 
-from haylen.core.app_kind import AppKind
 from haylen.core.errors.incompatible_extension_error import IncompatibleExtensionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.core.target_environment import TargetEnvironment
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.contract import Contract
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.extensions.contract import Contract
+from haylen.model.app_kind import AppKind
+from haylen.model.target_environment import TargetEnvironment
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_port import FakePort
 from tests.support.tooling_fixture import ToolingFixture

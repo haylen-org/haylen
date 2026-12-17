@@ -2,9 +2,6 @@ import contextlib
 import functools
 from pathlib import Path
 
-from haylen.assets.app_shaders import AppShaders
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -14,7 +11,10 @@ from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.package_handler import PackageHandler
 from haylen.development.run_session import RunSession
-from haylen.platforms.product_folders import ProductFolders
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
+from haylen.model.product_folders import ProductFolders
+from haylen.shaders.app_shaders import AppShaders
 
 
 class PackageServer:

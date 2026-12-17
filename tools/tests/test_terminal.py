@@ -4,7 +4,7 @@ import re
 import shutil
 from pathlib import Path
 
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
 
 
 class TerminalTest:

@@ -14,14 +14,14 @@ import pytest
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.terminal import Terminal
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
 from haylen.engine.ui_test_results import UiTestResults
 from haylen.engine.ui_test_run import UiTestRun
 from haylen.engine.ui_tests import UiTests
-from haylen.engine.unified_log import UnifiedLog
 from haylen.engine.windows_ui_tests import WindowsUiTests
-from haylen.terminal import Terminal
+from haylen.platforms.apple.unified_log import UnifiedLog
 from tests.support.phone_simulator import PhoneSimulator
 from tests.support.recorded_commands import RecordedCommands
 

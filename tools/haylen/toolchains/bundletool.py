@@ -3,7 +3,7 @@ from pathlib import Path
 
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 from haylen.toolchains.download import Download
 
 

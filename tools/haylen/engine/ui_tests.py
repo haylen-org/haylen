@@ -9,16 +9,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.app_manifest import AppManifest
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_ui_tests import AndroidUiTests
@@ -27,13 +22,18 @@ from haylen.engine.mac_keyboard import MacKeyboard
 from haylen.engine.simulator_menu import SimulatorMenu
 from haylen.engine.ui_test_results import UiTestResults
 from haylen.engine.ui_test_run import UiTestRun
-from haylen.engine.unified_log import UnifiedLog
 from haylen.engine.windows_ui_tests import WindowsUiTests
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.configuration import Configuration
+from haylen.model.product_folders import ProductFolders
+from haylen.model.product_request import ProductRequest
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.platforms.apple.apple_devices import AppleDevices
+from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.product_folders import ProductFolders
-from haylen.toolchains.apple_simulators import AppleSimulators
+from haylen.platforms.apple.unified_log import UnifiedLog
 from haylen.toolchains.xcodegen import XcodeGen
 
 
