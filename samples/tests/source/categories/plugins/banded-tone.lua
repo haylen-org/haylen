@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
+local OrbitView = require('harness.orbit-view')
 local RenderGallery = require('categories.plugins.render-gallery')
 local RenderOffers = require('categories.plugins.render-offers')
 local Stage3D = require('harness.stage3d')
@@ -28,6 +29,8 @@ BandedTone.sunDirection = m.vec3(-0.5, -0.7, -0.5)
 BandedTone.sunReach = 4
 
 function BandedTone:enter()
+    self:look({bounds = RenderGallery.bounds})
+    self:ground(RenderGallery.plinth)
     self.turnAngle = 0
     self.offers = RenderOffers(graphics3d.addToneMapping, self, {
         {name = 'bands', value = assets.shader(BandedTone.shaders.bands)},
@@ -36,18 +39,17 @@ function BandedTone:enter()
     self.rollOff = 1.2
     self.bandCount = 4
     self.softness = 0.2
-    self.exposure = 1
+    self.exposure = OrbitView.exposure
     self.picks = {'agx', 'bands'}
     self.galleries = {}
     for index = 1, 2 do
         local pane = self.orbit.panes[index]
-        self.galleries[index] = RenderGallery(pane.world)
+        self.galleries[index] = RenderGallery(self, index)
         self:eye(index).antialiasing = 'temporal'
     end
     self:moveSun(BandedTone.center - BandedTone.sunDirection:normalized() * BandedTone.sunReach)
     self:applyCurves()
     self.ballPoint = m.vec3(-1.2, RenderGallery.ballRadius, 0.6)
-    self.orbit:frame(RenderGallery.bounds)
 
     self:addHandle({id = 'sun', text = 'Sun', pane = 2, plane = 'sky', center = BandedTone.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
     self:addHandle({id = 'ball', text = 'Ball', pane = 2, box = RenderGallery.ballBox, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
@@ -61,7 +63,7 @@ function BandedTone:enter()
             ui.formField{label = 'Roll-off', ui.slider{id = 'rollOff', min = 0.3, max = 3, step = 0.1, value = self.rollOff, showValue = true, decimals = 1, onChange = function(event) self:setTone('rollOff', event.value) end}},
             ui.formField{label = 'Bands', ui.slider{id = 'bands', min = 2, max = 8, step = 1, value = self.bandCount, showValue = true, decimals = 0, onChange = function(event) self:setTone('bandCount', event.value) end}},
             ui.formField{label = 'Edge softness', ui.slider{id = 'softness', min = 0.05, max = 1, step = 0.05, value = self.softness, showValue = true, decimals = 2, onChange = function(event) self:setTone('softness', event.value) end}},
-            ui.formField{label = 'Exposure', ui.slider{id = 'exposure', min = 0.25, max = 4, step = 0.05, value = self.exposure, showValue = true, decimals = 2, onChange = function(event) self:setTone('exposure', event.value) end}},
+            ui.formField{label = 'Exposure', ui.slider{id = 'exposure', min = 0.1, max = 1.5, step = 0.05, value = self.exposure, showValue = true, decimals = 2, onChange = function(event) self:setTone('exposure', event.value) end}},
             ui.toggle{id = 'offered', text = 'Offer the banded curve', checked = true, onChange = function(event) self:setBandsOffered(event.checked) end},
         },
     })
@@ -147,11 +149,14 @@ function BandedTone:update(dt)
         gallery:placeBall(self.ballPoint)
     end
     self:showCode()
+    self:showTitles()
     self:status(string.format('Left %s, right %s. Banded curve %s, %d bands with edges of %.2f after a roll-off of %.1f, exposure %.2f.', self:eye(1).toneMapping, self:eye(2).toneMapping, self.offers:describe('bands'), self.bandCount, self.softness, self.rollOff, self.exposure))
 end
 
-function BandedTone:draw(area)
-    RenderGallery.captions(self, {string.format('Left camera: %s', BandedTone.textOf(self:eye(1).toneMapping)), string.format('Right camera: %s', BandedTone.textOf(self:eye(2).toneMapping))})
+-- The title of each pane names what its camera draws with.
+function BandedTone:showTitles()
+    self:title(1, string.format('Left camera: %s', BandedTone.textOf(self:eye(1).toneMapping)))
+    self:title(2, string.format('Right camera: %s', BandedTone.textOf(self:eye(2).toneMapping)))
 end
 
 -- The text of a curve by its name.
