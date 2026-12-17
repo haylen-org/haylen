@@ -66,10 +66,10 @@ function RenderWorlds:enter()
         masked = graphics3d.newMaterial({roughness = 0.5, alphaMode = 'mask', alphaCutoff = 0.5, doubleSided = true}),
         glass = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.45}, alphaMode = 'blend', roughness = 0.1}),
     }
-    world:add({mesh = shapes.floor(60), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
     self.cubeWorld = world
     self:eye().layers = RenderWorlds.solidLayer | RenderWorlds.glassLayer
     self:build()
+    self:ground({size = m.vec2(18, 18)})
 
     self:addHandle({id = 'rings', text = 'Rings', box = m.box({-8, RenderWorlds.height, -8}, {8, RenderWorlds.height, 8}), get = function() return self.center end, set = function(point) self.center = point end})
     self:frame({
@@ -112,7 +112,7 @@ function RenderWorlds:build()
     end
     self.buffer = collections.newFloatBuffer(16 * self.count)
     local reach = radius + 1
-    self.orbit:frame(m.box({-reach, 0, -reach}, {reach, 1.5, reach}))
+    self:look({bounds = m.box({-reach, 0, -reach}, {reach, 1.5, reach})})
     self:place()
 end
 
