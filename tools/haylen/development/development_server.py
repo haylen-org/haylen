@@ -240,11 +240,11 @@ class DevelopmentServer:
     def watch(self) -> None:
         """Scans the package twice a second until the server closes, compiles the shaders whose sources changed, which the scan then pushes as compiled files, and reports their errors to the apps too."""
         shaders = self.folder / "content" / "shaders"
-        seen = AppShaders.newest_input(self.folder) if shaders.is_dir() else 0.0
+        seen = AppShaders.source_digest(self.folder) if shaders.is_dir() else ""
         while not self.stopped.wait(DevelopmentServer.WATCH_SECONDS):
-            stamp = AppShaders.newest_input(self.folder) if shaders.is_dir() else 0.0
-            if stamp != seen:
-                seen = stamp
+            digest = AppShaders.source_digest(self.folder) if shaders.is_dir() else ""
+            if digest != seen:
+                seen = digest
                 self.compile_shaders()
             with self.scanning:
                 changed, removed = self.scan()

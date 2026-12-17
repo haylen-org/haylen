@@ -159,7 +159,7 @@ Result: `output`, the path of the zip, and `files`, the number of files it holds
 haylen app shaders [app] [--force]
 ```
 
-Compiles every shader under `content/shaders/` of the app into a `.shader` package with the code of every shader language of the engine. It compiles only the shaders whose package is out of date, or every one with `--force`.
+Compiles every shader under `content/shaders/` of the app into a `.shader` package with the code of every shader language of the engine. It compiles only the shaders whose package is out of date, or every one with `--force`. A package is out of date when the digest of its inputs, the source, the other sources of the app, the shader library, the compiler and the shader tool of a port, or the digest of the package itself differs from what `build/apps/<app>-<hash>/haylen-shaders.json` records, as the [shader guide](../graphics/shaders.md#compiling) explains, so the dates of the files never matter.
 
 Result: `sources`, the shader sources, and `compiled`, the packages it wrote.
 
