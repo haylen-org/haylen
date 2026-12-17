@@ -54,7 +54,7 @@ class NetPlugin : public core::Plugin {
 
     NetPlugin(std::string networkRequirement, net::WebSocket::BlockedReason blockedReason);
 
-    static constexpr std::string_view kService = "haylen.net.NetPlugin";
+    static constexpr std::string_view kService = "haylen.net.Net";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

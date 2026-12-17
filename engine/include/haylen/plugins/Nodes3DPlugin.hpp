@@ -15,7 +15,7 @@ namespace haylen::plugins {
 // Holds the registry of the component types of 3D nodes, where built-in types and the types of plugins register, and runs the trees that it follows: their components in the fixed steps, before the scenes update and after them, by the process mode of each tree, and then the update of each tree on the job system, so the world state of every node is current before anything draws.
 class Nodes3DPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.nodes3d.Nodes3DPlugin";
+    static constexpr std::string_view kService = "haylen.nodes3d.Nodes3D";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

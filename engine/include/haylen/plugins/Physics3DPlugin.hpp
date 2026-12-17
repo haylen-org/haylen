@@ -50,7 +50,7 @@ class Physics3DPlugin final : public core::Plugin {
     // Worlds step on at most this many threads unless their settings ask for more.
     static constexpr int kDefaultThreads = 4;
 
-    static constexpr std::string_view kService = "haylen.physics3d.Physics3DPlugin";
+    static constexpr std::string_view kService = "haylen.physics3d.Physics3D";
 
     Physics3DPlugin();
     ~Physics3DPlugin() override;

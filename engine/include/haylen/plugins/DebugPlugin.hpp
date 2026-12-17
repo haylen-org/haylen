@@ -112,7 +112,7 @@ class DebugPlugin final : public core::Plugin {
     DebugPlugin(const DebugPlugin&) = delete;
     DebugPlugin& operator=(const DebugPlugin&) = delete;
 
-    static constexpr std::string_view kService = "haylen.debug.DebugPlugin";
+    static constexpr std::string_view kService = "haylen.debug.Debug";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

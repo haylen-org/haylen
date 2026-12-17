@@ -18,7 +18,7 @@
 namespace haylen::plugins {
 
 void ReturnHoldPlugin::define(core::PluginDefinition& definition) {
-    definition.setId("haylen.returnHold");
+    definition.setId("haylen.platform.return-hold");
     definition.setName("Return hold");
     definition.provide(*this);
     definition.hook<&ReturnHoldPlugin::requestFrames>(core::Stages::kPlatform);

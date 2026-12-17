@@ -19,7 +19,7 @@ namespace haylen::plugins {
 // Owns the save slots, the preferences and the resume state of the app. Preferences load when the engine starts, and unsaved changes are written when the app stops and when it goes to the background, after the listeners of `appBackground` have run. The resume state of the run before loads when the engine starts, the current one is written when the app goes to the background, after those listeners, and removed when the app comes back or stops. Background storage operations run on the I/O pool one at a time, in the order they were queued.
 class StoragePlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.storage.StoragePlugin";
+    static constexpr std::string_view kService = "haylen.storage.Storage";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

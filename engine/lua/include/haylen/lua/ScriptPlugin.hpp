@@ -33,7 +33,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     ScriptPlugin(const ScriptPlugin&) = delete;
     ScriptPlugin& operator=(const ScriptPlugin&) = delete;
 
-    static constexpr std::string_view kService = "haylen.lua.ScriptPlugin";
+    static constexpr std::string_view kService = "haylen.lua.Script";
 
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
