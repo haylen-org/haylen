@@ -1,0 +1,28 @@
+#include "platform/linux/LinuxMain.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string_view>
+
+#include "platform/BoundaryGuard.hpp"
+#include "platform/Process.hpp"
+#include "platform/linux/LinuxServices.hpp"
+#include "platform/sdl/Runtime.hpp"
+
+namespace haylen::platform {
+
+int LinuxMain::run(int argc, char* argv[]) {
+    if (const std::optional<std::string_view> missing = Process::start(&LinuxServices::create)) {
+        std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
+        return EXIT_FAILURE;
+    }
+
+    return sdl::Runtime::run(argc, argv);
+}
+
+} // namespace haylen::platform
+
+int main(int argc, char* argv[]) {
+    return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::LinuxMain::run(argc, argv); });
+}

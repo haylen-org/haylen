@@ -14,7 +14,7 @@ class CrashGuard final {
     static constexpr std::size_t kContextSize = 32768;
     static constexpr std::size_t kPathSize = 4096;
 
-    // Installs the handlers once per process. Every platform runtime calls it as the process starts, before the native parts of plugins load, so a crash reporter that a plugin installs finds the guard and hands each crash on to it.
+    // Installs the handlers once per process. The start of the process, `Process::start`, calls it before the services of the platform and the native parts of plugins load, so a crash reporter that a plugin installs finds the guard and hands each crash on to it.
     static void install();
 
     // Points the handlers at the report file of the app that plays, replacing the file of an earlier app of the process. A path longer than `kPathSize` turns the reports off.

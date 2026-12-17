@@ -24,9 +24,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
-#include "platform/ProcessorCheck.hpp"
 #include "platform/Services.hpp"
 #include "platform/sdl/Hints.hpp"
 #include "platform/sdl/Host.hpp"
@@ -37,8 +35,6 @@
 #include <SDL3/SDL_system.h>
 #include <TargetConditionals.h>
 
-#include "haylen/platform/apple/HaylenMain.h"
-#include "platform/apple/AppleServices.hpp"
 #include "platform/sdl/apple/AppleApplication.hpp"
 #include "platform/sdl/apple/AppleControllerInput.hpp"
 #include "platform/sdl/apple/AppleFramePacer.hpp"
@@ -46,21 +42,13 @@
 #include <emscripten/emscripten.h>
 #elif defined(_WIN32)
 #include <windows.h>
-
-#include "platform/windows/WindowsServices.hpp"
 #else
 #include "platform/linux/LinuxAccessibility.hpp"
-#include "platform/linux/LinuxServices.hpp"
 #endif
 
 namespace haylen::platform::sdl {
 
-int Runtime::run(int argc, char* argv[], port::Services services) {
-    CrashGuard::install();
-    Services::install(std::move(services));
-#if defined(__APPLE__) && TARGET_OS_IPHONE && !TARGET_OS_MACCATALYST
-    Player::getKernel().refuseExit("An app of iOS, iPadOS, tvOS or visionOS ends only when the person or the system ends it.");
-#endif
+int Runtime::run(int argc, char* argv[]) {
     if (!Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
@@ -710,31 +698,6 @@ int Runtime::getRefreshRate() const {
 }
 
 } // namespace haylen::platform::sdl
-
-#if defined(__APPLE__)
-// Apple apps call this from their main function after registering their native HaylenBridge handlers.
-extern "C" int haylen_main(int argc, char* argv[]) {
-    return haylen::platform::BoundaryGuard::run(__func__, EXIT_FAILURE, [&] { return haylen::platform::sdl::Runtime::run(argc, argv, haylen::platform::AppleServices::create()); });
-}
-#elif defined(_WIN32)
-// Windows apps run in the windows subsystem, and SDL reads their command line as UTF-8.
-int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
-    if (const char* missing = haylen::platform::ProcessorCheck::describeMissing(haylen::platform::ProcessorCheck::readFeatures())) {
-        MessageBoxA(nullptr, missing, nullptr, MB_OK | MB_ICONERROR);
-        return 1;
-    }
-
-    return haylen::platform::sdl::Runtime::run(__argc, __argv, haylen::platform::WindowsServices::create());
-}
-#elif !defined(__EMSCRIPTEN__)
-int main(int argc, char* argv[]) {
-    if (!haylen::platform::ProcessorCheck::require()) {
-        return 1;
-    }
-
-    return haylen::platform::sdl::Runtime::run(argc, argv, haylen::platform::LinuxServices::create());
-}
-#endif
 
 #if defined(__EMSCRIPTEN__)
 extern "C" {
