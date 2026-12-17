@@ -25,8 +25,9 @@ MeshBvh.details = {{id = '24', text = '24 cells'}, {id = '48', text = '48 cells'
 MeshBvh.cellSize = 1
 MeshBvh.cellCount = 128
 
--- How far over the terrain the lit triangles draw, so they never fight with it for depth.
+-- How far over the terrain the lit triangles draw, so they never fight with it for depth, and how many meters from each side the hills settle onto the plinth.
 MeshBvh.overlayLift = 0.03
+MeshBvh.edgeSettle = 3
 
 function MeshBvh:enter()
     self.hills = 2.5
@@ -43,7 +44,10 @@ function MeshBvh:enter()
     self:showScene()
     self:buildTerrain()
     self.spot = self:onTerrain(self.spot)
-    self.orbit:frame(m.box({-12, -1, -12}, {12, 6, 12}))
+    local half = MeshBvh.side / 2
+    self:look({bounds = m.box({-half, 0, -half}, {half, 6, half})})
+    self:ground({size = m.vec2(MeshBvh.side, MeshBvh.side)})
+    self:legend({{'bad', 'Laser'}, {'body', 'Hit triangle'}, {'accent', 'Touched'}})
 
     local reach = m.box({-12, 0, -12}, {12, 10, 12})
     self:addHandle({id = 'laser', text = 'Laser', color = Test.red, plane = 'wall', box = reach, get = function() return self.laser end, set = function(point) self.laser = point end})
@@ -72,24 +76,23 @@ end
 -- Makes the materials, the ball, the markers, the lines and the boxes of the voxel walk, which every terrain shares.
 function MeshBvh:showScene()
     local world = self:renderWorld()
-    local unlit = {model = 'unlit', doubleSided = true}
     local box = shapes.box(1)
     local sphere = shapes.sphere(1)
-    self.terrainMaterial = NavDrawing.material({r = 0.56, g = 0.74, b = 0.46, a = 1}, {roughness = 0.9})
-    self.touchedMaterial = NavDrawing.material({r = 1, g = 0.62, b = 0.2, a = 0.7}, unlit)
-    self.hitMaterial = NavDrawing.material({r = 0.35, g = 0.85, b = 1, a = 1}, unlit)
-    local shell = NavDrawing.material({r = 1, g = 0.79, b = 0.24, a = 0.16}, unlit)
+    self.terrainMaterial = self:material('good')
+    self.touchedMaterial = self:material('accent', {opacity = 0.75, doubleSided = true})
+    self.hitMaterial = self:material('body', {doubleSided = true})
+    local shell = self:material('accent', {opacity = 0.16, doubleSided = true})
     self.ballShell = world:add({mesh = sphere, materials = {shell}, castsShadows = false})
     self.boxShell = world:add({mesh = box, materials = {shell}, castsShadows = false, visible = false})
-    self.ballMarker = world:add({mesh = sphere, materials = {NavDrawing.material(NavDrawing.colors.start)}})
-    self.closestMarker = world:add({mesh = sphere, materials = {NavDrawing.material(NavDrawing.colors.goal)}})
-    self.laserMarker = world:add({mesh = sphere, materials = {NavDrawing.material({r = 1, g = 0.35, b = 0.3, a = 1})}})
-    self.beam = NavDrawing.Line(world, box, NavDrawing.material({r = 1, g = 0.3, b = 0.25, a = 1}, {model = 'unlit'}), 0.06)
+    self.ballMarker = world:add({mesh = sphere, materials = {self:material('soft')}})
+    self.closestMarker = world:add({mesh = sphere, materials = {self:material('accent')}})
+    self.laserMarker = world:add({mesh = sphere, materials = {self:material('bad')}})
+    self.beam = NavDrawing.Line(world, box, self:material('bad'), 0.06)
     self.normalLine = NavDrawing.Line(world, box, self.hitMaterial, 0.05)
-    self.reachLine = NavDrawing.Line(world, box, NavDrawing.material(NavDrawing.colors.goal, {model = 'unlit'}), 0.04)
-    self.clearSight = NavDrawing.Line(world, box, NavDrawing.material({r = 0.45, g = 0.9, b = 0.6, a = 1}, {model = 'unlit'}), 0.04)
-    self.blockedSight = NavDrawing.Line(world, box, NavDrawing.material({r = 1, g = 0.4, b = 0.4, a = 1}, {model = 'unlit'}), 0.04)
-    local cellMaterial = NavDrawing.material({r = 0.5, g = 0.7, b = 1, a = 0.14}, unlit)
+    self.reachLine = NavDrawing.Line(world, box, self:material('accent'), 0.04)
+    self.clearSight = NavDrawing.Line(world, box, self:material('resting'), 0.04)
+    self.blockedSight = NavDrawing.Line(world, box, self:material('bad'), 0.04)
+    local cellMaterial = self:material('body', {opacity = 0.14, doubleSided = true})
     self.cells = {}
     self.cellMatrices = collections.newFloatBuffer(MeshBvh.cellCount * 16)
     for index = 1, MeshBvh.cellCount do
@@ -98,12 +101,15 @@ function MeshBvh:showScene()
     self.shownCells = 0
 end
 
--- The height of the hills at a point of the ground, a sum of waves.
+-- The height of the hills at a point of the ground, a sum of waves from 0 up to the height of the hills, which settles to 0 within the last meters of each side, so the terrain meets the top of the plinth all around.
 function MeshBvh:height(x, z)
     local broad = math.sin(x * 0.32) * math.cos(z * 0.28) * 0.6
     local ripples = math.sin(x * 0.9 + 1.3) * math.sin(z * 0.75) * 0.28
     local bumps = math.cos((x + z) * 1.7) * 0.12
-    return (broad + ripples + bumps) * self.hills
+    local half = MeshBvh.side / 2
+    local edge = math.min(half - math.abs(x), half - math.abs(z))
+    local settle = m.smoothstep(0, MeshBvh.edgeSettle, edge)
+    return (broad + ripples + bumps + 1) * 0.5 * self.hills * settle
 end
 
 -- Builds the terrain of the height and the detail on screen into one buffer of positions and one of normals, draws it and builds the hierarchy over its triangles.
