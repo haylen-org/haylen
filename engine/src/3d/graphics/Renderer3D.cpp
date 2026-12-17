@@ -467,6 +467,13 @@ struct Renderer3D::State {
         std::vector<const Camera3D::PostEffect*> postEntries;
         PostEffect3D::Needs postNeeds;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> postImages;
+
+        // The effects of the display and the output that the post chain names, which the view runs on colors of the size of its area in the two images of half floats that they write into in turns, after it drew its output into the first one.
+        bool displays = false;
+        bool runsOutput = false;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 2> displayImages;
+        int displayWidth = 0;
+        int displayHeight = 0;
         int postWidth = 0;
         int postHeight = 0;
         gpu::Device::PixelFormat postFormat = gpu::Device::PixelFormat::Rgba16Float;
@@ -606,6 +613,12 @@ struct Renderer3D::State {
 
     struct ResolveBlock {
         std::array<float, 4> settings{};
+    };
+
+    // The block of the copies of the colors of a view whose camera runs effects of the display or the output, whose rows `present3d.glsl` describes.
+    struct PresentBlock {
+        std::array<float, 4> settings{};
+        std::array<float, 4> area{};
     };
 
     // The block of the filter of the light of a view to the size of its area, whose rows `scale3d.glsl` describes.
@@ -938,7 +951,13 @@ struct Renderer3D::State {
     void checkPostEffects(const Camera3D& camera) const;
     void findPostEffects(View& view);
     void preparePostEffects(View& view);
+    void prepareDisplayImages(View& view);
     void runPostEffects(View& view, PostEffect3D::Stage stage);
+    void drawDisplay(View& view);
+    void drawOutput(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
+    void presentColors(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn);
+    void preparePresentShader();
+    [[nodiscard]] gpu::Device::Pipeline getPresentPipeline(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels);
     void checkToneMapping(const Camera3D& camera) const;
 
     // Adds a value to a registry under a name that no connected value holds, and returns the connection that removes it. A name whose value ended with its owner goes to the new value.
@@ -1048,6 +1067,8 @@ struct Renderer3D::State {
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, bool table, bool adapts);
+    [[nodiscard]] static gpu::Device::ColorTarget makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept;
 
     graphics::Device& device;
     core::JobSystem& jobs;
@@ -1087,6 +1108,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> historyShader;
     std::optional<graphics::Shader> skyShader;
     std::optional<graphics::Shader> scaleShader;
+    std::optional<graphics::Shader> presentShader;
     std::optional<graphics::Shader> weightedShader;
     bool weighingWarned = false;
     bool transmissionWarned = false;
@@ -2186,6 +2208,8 @@ void Renderer3D::State::findPostEffects(View& view) {
     view.postEffects.clear();
     view.postEntries.clear();
     view.postNeeds = {};
+    view.displays = false;
+    view.runsOutput = false;
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     for (const Camera3D::PostEffect& effect : view.camera.post.effects) {
         const std::string& name = effect.name;
@@ -2212,6 +2236,9 @@ void Renderer3D::State::findPostEffects(View& view) {
         view.postNeeds.depth = view.postNeeds.depth || needs.depth;
         view.postNeeds.normals = view.postNeeds.normals || needs.normals;
         view.postNeeds.motion = view.postNeeds.motion || needs.motion;
+        const PostEffect3D::Stage stage = entry.value->getStage();
+        view.displays = view.displays || stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
+        view.runsOutput = view.runsOutput || stage == PostEffect3D::Stage::Output;
         view.postEffects.push_back(entry.value);
         view.postEntries.push_back(&effect);
     }
@@ -2219,6 +2246,7 @@ void Renderer3D::State::findPostEffects(View& view) {
 
 // The two images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects.
 void Renderer3D::State::preparePostEffects(View& view) {
+    prepareDisplayImages(view);
     if (view.postEffects.empty()) {
         view.postImages = {};
         return;
@@ -2237,15 +2265,91 @@ void Renderer3D::State::preparePostEffects(View& view) {
     }
 }
 
+// The two images of the colors of the display keep the size of the area of the view while it runs effects of the display or the output, and leave with them.
+void Renderer3D::State::prepareDisplayImages(View& view) {
+    if (!view.displays) {
+        view.displayImages = {};
+        return;
+    }
+
+    const bool kept = view.displayImages[0].isValid() && view.displayWidth == view.areaWidth && view.displayHeight == view.areaHeight;
+    if (kept) {
+        return;
+    }
+
+    view.displayWidth = view.areaWidth;
+    view.displayHeight = view.areaHeight;
+    for (graphics::GpuObject<gpu::Device::Image>& image : view.displayImages) {
+        image = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d"}));
+    }
+}
+
+// A view with effects of the display draws its output into the first image of its display as linear colors of the display, which its effects of the display take, then encodes them into the other image for its effects of the output, and the composite copies the colors that the last effect returned into the destination.
+void Renderer3D::State::drawDisplay(View& view) {
+    if (!view.displays) {
+        return;
+    }
+
+    const graphics::Texture& table = view.camera.post.grading.lut;
+    OutputBlock block = makeOutputBlock(view);
+    block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
+    block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = view.light;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    if (table.isValid()) {
+        bindings.textures[1] = table.getResource()->getImage();
+        bindings.samplers[1] = table.getResource()->getSampler();
+    }
+
+    if (view.adapts) {
+        const graphics::RenderTarget& exposure = view.lockedExposure.isValid() ? view.lockedExposure : view.adapted[view.adaptedIndex];
+        bindings.textures[2] = exposure.getTexture().getResource()->getImage();
+        bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    }
+
+    const gpu::Device::ColorTarget target{.format = gpu::Device::PixelFormat::Rgba16Float, .writeMask = gpu::Device::ColorMask::All};
+    const gpu::Device::Pipeline tone = getOutputPipeline(target, 1, false, view.tone->value, table.isValid(), view.adapts);
+    const gpu::Device::ColorAttachment shown{.image = view.displayImages[0].get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, shown, view.areaWidth, view.areaHeight, tone, bindings, std::as_bytes(std::span(&block, 1)), "haylen-display3d-pass");
+    view.light = view.displayImages[0].get();
+    runPostEffects(view, PostEffect3D::Stage::Display);
+    if (!view.runsOutput) {
+        return;
+    }
+
+    preparePresentShader();
+    const bool encodes = view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
+    const PresentBlock present{.settings = {0.0F, 0.0F, encodes ? 1.0F : 0.0F, 0.0F}, .area = block.area};
+    gpu::Device::Bindings colors;
+    colors.textures[0] = view.light;
+    colors.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    const gpu::Device::Image other = view.light == view.displayImages[0].get() ? view.displayImages[1].get() : view.displayImages[0].get();
+    const gpu::Device::Pipeline encoding = ScreenPass3D::getPipeline(device, *presentShader, 0, "present3d", gpu::Device::PixelFormat::Rgba16Float, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment encoded{.image = other, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, encoded, view.areaWidth, view.areaHeight, encoding, colors, std::as_bytes(std::span(&present, 1)), "haylen-encode3d-pass");
+    view.light = other;
+    runPostEffects(view, PostEffect3D::Stage::Output);
+}
+
+void Renderer3D::State::preparePresentShader() {
+    if (!presentShader) {
+        presentShader = shaders.get("present3d");
+        presentShader->prepare(device);
+    }
+}
+
 // Each effect of the stage runs on the light that the one before returned and writes into the image of the two that does not hold it, and the next step of the view reads the light of the last. The effects of the scene place points through the projection with the jitter of the frame, which their light holds, and those of the lens through the projection without it.
 void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
+    const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
+    const std::array<graphics::GpuObject<gpu::Device::Image>, 2>& images = shown ? view.displayImages : view.postImages;
     for (std::size_t index = 0; index < view.postEffects.size(); ++index) {
         if (view.postEffects[index]->getStage() != stage) {
             continue;
         }
 
-        const gpu::Device::Image output = view.postImages[0].get() == view.light ? view.postImages[1].get() : view.postImages[0].get();
+        const gpu::Device::Image output = images[0].get() == view.light ? images[1].get() : images[0].get();
         const PostEffect3D::Frame input{
             .device = device,
             .composer = composer,
@@ -2256,11 +2360,11 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .tier = tier,
             .view = static_cast<std::size_t>(&view - views.data()),
             .frame = getEffectFrame(view),
-            .width = view.width,
-            .height = view.height,
-            .format = view.format,
-            .compresses = view.compresses,
-            .exposure = view.exposure,
+            .width = shown ? view.areaWidth : view.width,
+            .height = shown ? view.areaHeight : view.height,
+            .format = shown ? gpu::Device::PixelFormat::Rgba16Float : view.format,
+            .compresses = !shown && view.compresses,
+            .exposure = shown ? 1.0F : view.exposure,
             .light = view.light,
             .output = output,
             .viewMatrix = view.viewMatrix,
@@ -5236,14 +5340,10 @@ Renderer3D::State::OutputSpace Renderer3D::State::getOutputSpace(graphics::Textu
 }
 
 // The pipelines of the output live with the shader of each tone mapping, one for each color table and automatic exposure, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels) {
-    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(channels) << 32U) | (table ? 1ULL << 40U : 0U) | (adapts ? 1ULL << 41U : 0U);
-    if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid()) {
-        return found;
-    }
-
+// The colors of a view reach a swapchain without its alpha unless the pass keeps it, and blend over what lies there unless the view clears to its own colors.
+gpu::Device::ColorTarget Renderer3D::State::makeDestinationTarget(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) noexcept {
     using Factor = gpu::Device::BlendFactor;
+    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
     const gpu::Device::ColorMask written = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All;
     const auto mask = static_cast<gpu::Device::ColorMask>(static_cast<std::uint8_t>(written) & static_cast<std::uint8_t>(channels));
     gpu::Device::ColorTarget color{.format = pass.color, .writeMask = mask};
@@ -5251,11 +5351,38 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::Frame
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
+    return color;
+}
+
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels) {
+    return getOutputPipeline(makeDestinationTarget(pass, over, channels), pass.samples, pass.kind == graphics::FramePass::Kind::Swapchain, tone, table, adapts);
+}
+
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, bool table, bool adapts) {
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (color.blend.enabled ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U) | (table ? 1ULL << 40U : 0U) | (adapts ? 1ULL << 41U : 0U);
+    if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid()) {
+        return found;
+    }
+
     const std::span<const std::string_view> features = table && adapts ? std::span(kOutputFeatures) : table ? std::span(kTableFeature) : adapts ? std::span(kAdaptsFeature) : std::span<const std::string_view>();
     const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), features);
     const graphics::Shader::Program& program = tone.getProgram(device, name.value());
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-output3d"}));
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .label = "haylen-output3d"}));
     return tone.keepPipeline(key, std::move(made));
+}
+
+// The copy into a destination keeps its pipelines in the present shader past those of the encoding, which `ScreenPass3D` keys by their format and channels alone.
+gpu::Device::Pipeline Renderer3D::State::getPresentPipeline(const graphics::FramePass& pass, bool over, gpu::Device::ColorMask channels) {
+    const gpu::Device::ColorTarget color = makeDestinationTarget(pass, over, channels);
+    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
+    const std::uint64_t key = (1ULL << 48U) | (swapchain ? 1U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U);
+    if (const gpu::Device::Pipeline found = presentShader->findPipeline(key); found.isValid()) {
+        return found;
+    }
+
+    const graphics::Shader::Program& program = presentShader->getProgram(device, "present3d");
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-present3d"}));
+    return presentShader->keepPipeline(key, std::move(made));
 }
 
 // The tone mappings of the engine take their names now and their packages the first time a view draws.
@@ -5969,6 +6096,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
 
     state->runPostEffects(view, PostEffect3D::Stage::Lens);
     state->rescale(view);
+    state->drawDisplay(view);
     state->drawTargetDepth(view);
 }
 
@@ -5992,6 +6120,51 @@ bool Renderer3D::isSettling() const noexcept {
     return state->settling;
 }
 
+// The output draws the light of the view through the grading and the tone mapping of its camera into its area of the destination.
+void Renderer3D::State::drawOutput(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
+    gpu::Device& gpu = device.getGpu();
+    const graphics::Texture& table = view.camera.post.grading.lut;
+    gpu.applyPipeline(getOutputPipeline(pass, over, view.tone->value, table.isValid(), view.adapts, view.channels));
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = view.light;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    if (table.isValid()) {
+        bindings.textures[1] = table.getResource()->getImage();
+        bindings.samplers[1] = table.getResource()->getSampler();
+    }
+
+    if (view.adapts) {
+        const graphics::RenderTarget& exposure = view.lockedExposure.isValid() ? view.lockedExposure : view.adapted[view.adaptedIndex];
+        bindings.textures[2] = exposure.getTexture().getResource()->getImage();
+        bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    }
+
+    gpu.applyBindings(bindings);
+    const OutputBlock output = makeOutputBlock(view);
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&output, 1)));
+    gpu.draw(0, 3, 1);
+}
+
+// The colors that the last effect of the display or the output returned reach the area of the view in the destination, encoded there when no effect of the output encoded them.
+void Renderer3D::State::presentColors(const View& view, const graphics::FramePass& pass, bool over, const TurnBlock& turn) {
+    gpu::Device& gpu = device.getGpu();
+    preparePresentShader();
+    gpu.applyPipeline(getPresentPipeline(pass, over, view.channels));
+
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = view.light;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    gpu.applyBindings(bindings);
+
+    const bool encodes = !view.runsOutput && view.camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
+    const PresentBlock present{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), encodes ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
+    gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(&turn, 1)));
+    gpu.applyUniforms(kOutputBlock, std::as_bytes(std::span(&present, 1)));
+    gpu.draw(0, 3, 1);
+}
+
 // The image of the view covers its area of the destination, inside its scissor, replacing what lies there when the view clears to its color or its background image and over it otherwise.
 void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const graphics::FramePass& pass) {
     State& current = *state;
@@ -6004,32 +6177,15 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    const graphics::Texture& table = view.camera.post.grading.lut;
     const bool clearsColor = view.camera.clear == Camera3D::Clear::Color || view.camera.clear == Camera3D::Clear::Image;
-    gpu.applyPipeline(current.getOutputPipeline(pass, !clearsColor, view.tone->value, table.isValid(), view.adapts, view.channels));
-
-    gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.light;
-    bindings.samplers[0] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    if (table.isValid()) {
-        bindings.textures[1] = table.getResource()->getImage();
-        bindings.samplers[1] = table.getResource()->getSampler();
-    }
-
-    if (view.adapts) {
-        const graphics::RenderTarget& exposure = view.lockedExposure.isValid() ? view.lockedExposure : view.adapted[view.adaptedIndex];
-        bindings.textures[2] = exposure.getTexture().getResource()->getImage();
-        bindings.samplers[2] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
-    }
-
-    gpu.applyBindings(bindings);
-
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnBlock turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const State::OutputBlock output = State::makeOutputBlock(view);
-    gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.applyUniforms(State::kOutputBlock, std::as_bytes(std::span(&output, 1)));
-    gpu.draw(0, 3, 1);
+    if (view.displays) {
+        current.presentColors(view, pass, !clearsColor, turn);
+    } else {
+        current.drawOutput(view, pass, !clearsColor, turn);
+    }
+
     ++current.stats.drawCalls;
     if (view.outlineDraws.empty()) {
         return;

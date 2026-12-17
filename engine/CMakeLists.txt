@@ -283,6 +283,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/Outline3D.cpp
   src/3d/graphics/PanoramaCapture3D.cpp
   src/3d/graphics/PlanarCamera3D.cpp
+  src/3d/graphics/PostMaterial3D.cpp
   src/3d/graphics/Primitives3D.cpp
   src/3d/graphics/RadialBlur3D.cpp
   src/3d/graphics/RailControl3D.cpp
@@ -615,6 +616,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/ShaderPackageError.cpp
   src/graphics/ShaderPackage.cpp
   src/graphics/ShaderResource.cpp
+  src/graphics/ShaderValues.cpp
   src/graphics/SvgDocument.cpp
   src/graphics/Texture.cpp
   src/graphics/TextureImage.cpp
@@ -1125,6 +1127,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/present3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/outline3d.glsl")

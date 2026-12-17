@@ -1,10 +1,14 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -14,6 +18,7 @@
 #include "haylen/3d/graphics/Tier3D.hpp"
 #include "haylen/3d/graphics/ViewEffect3D.hpp"
 #include "haylen/3d/graphics/ViewTile3D.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Mat4.hpp"
 
@@ -29,10 +34,12 @@ class PostEffect3D {
   public:
     using Support = ViewEffect3D::Support;
 
-    // Where an effect runs: on the light of the scene before the antialiasing, which gathers what the effect adds over the jitter of its frames as it gathers the surfaces, as light that the air of the scene scatters needs, or on the light that the antialiasing returns, as the effects of the lens do. An effect of the scene answers `settling` in every frame whose light it changes in a view that holds still, such as after a change of its options, so the antialiasing gathers its frames again.
+    // Where an effect runs: on the light of the scene before the antialiasing, which gathers what the effect adds over the jitter of its frames as it gathers the surfaces, as light that the air of the scene scatters needs, on the light that the antialiasing returns, as the effects of the lens do, on the colors of the display after the tone mapping and the grading, linear values of the color space of the output from 0 to 1, or above 1 for an output of linear colors, as a vignette or scanlines of a screen want, or on the colors that the view writes into its destination, encoded as the destination keeps them, as a dither or a palette of a screen want. The effects of the display and the output run at the size of the area of the view, on images of half floats without a compression or an exposure. An effect of the scene answers `settling` in every frame whose light it changes in a view that holds still, such as after a change of its options, so the antialiasing gathers its frames again.
     enum class Stage : std::uint8_t {
         Scene,
         Lens,
+        Display,
+        Output,
     };
 
     // What an effect reads of a view beyond its light, from the G-buffer of the view: the depth of its surfaces, such as to tell where a light hides behind a surface, their normals and roughness, such as to draw their outlines, and the motion of each pixel since the frame before, such as to blur what moves.
@@ -114,3 +121,22 @@ class PostEffect3D {
 };
 
 } // namespace haylen::graphics3d
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::graphics3d::PostEffect3D::Stage> {
+    using Value = haylen::graphics3d::PostEffect3D::Stage;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"scene", Value::Scene}, {"lens", Value::Lens}, {"display", Value::Display}, {"output", Value::Output}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core

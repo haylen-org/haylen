@@ -125,13 +125,14 @@ class AppShadersTest:
         recorded.extend(command)
         return subprocess.CompletedProcess(command, 0, "", "")
 
-    def test_a_material_a_tone_mapping_a_surface_and_a_raw_shader_compile_the_variants_that_their_library_declares(self, tmp_path, monkeypatch):
+    def test_a_material_a_tone_mapping_a_post_material_a_surface_and_a_raw_shader_compile_the_variants_that_their_library_declares(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
         app = fixture.app({})
         shaders = app / "content" / "shaders"
         shaders.mkdir(parents=True)
         (shaders / "soft.glsl").write_text("@program soft haylen_output3d_vs soft_fs\n", encoding="utf-8")
         (shaders / "glow.glsl").write_text("@program glow haylen_vs glow_fs\n", encoding="utf-8")
+        (shaders / "lines.glsl").write_text("@include haylen/post3d.glsl\n@program lines haylen_post3d_vs lines_fs\n", encoding="utf-8")
         (shaders / "other.glsl").write_text("@program other screen_vs other_fs\n", encoding="utf-8")
         (shaders / "lava.glsl").write_text("@include haylen/surface3d.glsl\n@block surface_fragment\n@end\n", encoding="utf-8")
         (shaders / "twice.glsl").write_text("@include haylen/surface3d.glsl\n@program twice haylen_vs twice_fs\n", encoding="utf-8")
@@ -141,13 +142,13 @@ class AppShadersTest:
         monkeypatch.setattr(subprocess, "run", functools.partial(AppShadersTest.record_command, recorded))
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
 
-        assert AppShaders.sources(app) == [shaders / name for name in ("glow.glsl", "lava.glsl", "misnamed.glsl", "other.glsl", "soft.glsl", "stars.glsl", "twice.glsl")]
-        for name in ("soft", "glow", "lava", "stars"):
+        assert AppShaders.sources(app) == [shaders / name for name in ("glow.glsl", "lava.glsl", "lines.glsl", "misnamed.glsl", "other.glsl", "soft.glsl", "stars.glsl", "twice.glsl")]
+        for name in ("soft", "glow", "lines", "lava", "stars"):
             recorded.clear()
             AppShaders(fixture.context).compile(shaders / f"{name}.glsl", shaders / f"{name}.shader", None)
             assert recorded[recorded.index("--include") + 1] == str(AppShaders.LIBRARY)
             assert "--variant" not in recorded
-        with pytest.raises(BuildError, match=re.escape('"haylen_output3d_vs" from "haylen/output3d.glsl"')):
+        with pytest.raises(BuildError, match=re.escape('"haylen_post3d_vs" from "haylen/post3d.glsl"')):
             AppShaders(fixture.context).compile(shaders / "other.glsl", shaders / "other.shader", None)
         with pytest.raises(BuildError, match=re.escape('"haylen/surface3d.glsl" declares the program of every surface shader')):
             AppShaders(fixture.context).compile(shaders / "twice.glsl", shaders / "twice.shader", None)

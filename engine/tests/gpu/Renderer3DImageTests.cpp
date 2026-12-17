@@ -44,6 +44,7 @@
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -2242,6 +2243,40 @@ TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMapp
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {wideRed}}));
     camera.colorFormat = Device::PixelFormat::Rgba16Float;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
+}
+
+// A post material of the display multiplies the linear colors of the display, which the view encodes after it, and one of the output multiplies the encoded colors of the destination, so half of the gray of 0x80 is the encoded half of its linear color at the display and 0x40 at the output. Scanlines at full strength keep the even rows of pixels and darken the odd ones.
+TEST_P(GpuRenderer3DTest, RunsThePostMaterialsOfTheDisplayAndTheOutputOnTheirColors) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostScanlinesShader());
+    const auto display = std::make_shared<graphics3d::PostMaterial3D>(graphics, graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Display});
+    const auto output = std::make_shared<graphics3d::PostMaterial3D>(graphics, graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Output});
+    const math::Color half{0.5F, 0.5F, 0.5F, 1.0F};
+    display->set("tint", half);
+    output->set("tint", half);
+    const core::Connection displayConnection = renderer.addPostEffect("halfDisplay", display);
+    const core::Connection outputConnection = renderer.addPostEffect("halfOutput", output);
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x808080FFU)});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {gray}}));
+    camera.post.toneMapping = "none";
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
+
+    camera.post.effects = {{"halfDisplay"}};
+    const float linear = math::Color::fromHex(0x808080FFU).getLinear().r * 0.5F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({linear, linear, linear, 1.0F}));
+
+    camera.post.effects = {{"halfOutput"}};
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x404040FFU));
+
+    const std::array<float, 1> full{1.0F};
+    graphics3d::PostMaterial3D::Settings lines{.shader = shader};
+    lines.values.set(shader, "tint", math::Color::white());
+    lines.values.set(shader, "strength", full);
+    camera.post.effects = {{.name = "halfOutput", .settings = graphics3d::PostSettings3D::of(lines)}};
+    const graphics::Image striped = readScene();
+    expectColor(striped, kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
+    expectColor(striped, kSize / 2, kSize / 2 + 1, math::Color::black());
 }
 
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.

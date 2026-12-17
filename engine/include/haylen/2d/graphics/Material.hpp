@@ -35,7 +35,7 @@ class Material final {
     }
     [[nodiscard]] const graphics::Shader& getShader() const;
 
-    // Sets a uniform by name: a number fills a `float` or `int`, a vector fills a `vec2`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a transform fills a `mat4`. Throws `std::invalid_argument` when the shader has no such uniform or the value does not fit its type.
+    // Sets a uniform by name: a number fills a `float` or `int`, a vector fills a `vec2`, a color fills a `vec3` with its red, green and blue or a `vec4` with all four, and a transform fills a `mat4`. Throws `std::invalid_argument` when the shader has no such uniform, the value does not fit its type or a number is not finite.
     void set(std::string_view name, float value);
     void set(std::string_view name, math::Vec2 value);
     void set(std::string_view name, math::Color value);
@@ -58,7 +58,6 @@ class Material final {
 
   private:
     [[nodiscard]] MaterialResource& getChecked() const;
-    [[nodiscard]] const graphics::Shader::Uniform& findUniform(std::string_view name) const;
 
     std::shared_ptr<MaterialResource> resource;
 };

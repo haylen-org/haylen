@@ -125,7 +125,7 @@ haylen app shaders my-game
 haylen app shaders my-game --force
 ```
 
-A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material or `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app). Otherwise the command stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl" or "haylen_output3d_vs" from "haylen/output3d.glsl".`. A tone mapping compiles into the four variants that `haylen/output3d.glsl` declares: the program itself, `<program>_lut` with the feature `lut`, `<program>_auto` with the feature `auto` and `<program>_lut_auto` with both. A material compiles into the ten variants that `haylen/material.glsl` declares: one for each kind of draw, and each also with the feature `lit` for lit canvases. The library declares them with `@feature` and `@variants *`, so the command passes no variant to the compiler.
+A source declares exactly one `@program`, whose vertex shader is `haylen_vs` for a material, `haylen_output3d_vs` for a [tone mapping of 3D](../3d/rendering.md#tone-mappings-of-an-app) or `haylen_post3d_vs` for a [post material of 3D](../3d/rendering.md#post-materials), or it is a surface or a raw shader of 3D. Otherwise the command stops with `The shader <path> must declare exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/output3d.glsl" or "haylen_post3d_vs" from "haylen/post3d.glsl", include "haylen/surface3d.glsl" for a surface of 3D, or include "haylen/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D.`. A post material compiles into its program alone. A tone mapping compiles into the four variants that `haylen/output3d.glsl` declares: the program itself, `<program>_lut` with the feature `lut`, `<program>_auto` with the feature `auto` and `<program>_lut_auto` with both. A material compiles into the ten variants that `haylen/material.glsl` declares: one for each kind of draw, and each also with the feature `lit` for lit canvases. The library declares them with `@feature` and `@variants *`, so the command passes no variant to the compiler.
 
 | Variant of a program `ripple` | Defines | Draws |
 | --- | --- | --- |
@@ -281,6 +281,14 @@ The file `haylen/output3d.glsl` holds the output of a 3D view, which every tone 
 | `grade_blue.a` | `float` | The `whitePoint` of the post chain of the camera. |
 | `haylen_to_output(vec3 light)`, `haylen_from_output(vec3 light)` | `vec3` | Light moved from the primaries of sRGB to those of the output color space of the camera, and back. |
 | `haylen_encode_srgb(vec3 linear)` | `vec3` | Linear colors encoded with the curve of sRGB. |
+
+The file `haylen/post3d.glsl` holds the library of the post materials of 3D, as the [rendering guide](../3d/rendering.md#post-materials) explains. A post material declares its program with the vertex stage `haylen_post3d_vs`, pastes `haylen_post3d_fragment` into its fragment stage, declares its own uniform blocks from binding 2 and its own textures from binding 1, defines `vec4 haylen_post(HaylenPost p)` and pastes `haylen_post3d_main` after it. The fragment block declares these names:
+
+| Name | Kind | Meaning |
+| --- | --- | --- |
+| `HaylenPost` | struct | What the material reads of a pixel: `uv`, its place on the image from 0 at the top-left corner to 1, `pixel`, its place in pixels, `size`, the size of the image in pixels, and `color`, the color of the image there. |
+| `haylen_post_read(vec2 place)` | `vec4` | The color of the image at a place from 0 to 1, filtered between its pixels, such as to read the pixels around the one the material draws. |
+| `haylen_post_size` | `vec4` | The size of the image in pixels in its first two numbers and 1 over it in its last two. |
 
 The file `haylen/screen.glsl` holds the vertex stage `screen_vs` of the programs that cover the viewport with one triangle, with its body in the block `haylen_screen_vertex`, which `haylen_output3d_vs` pastes in. It hands the fragment stage `uv`, from 0 at the top-left corner of the viewport to 1 at the bottom-right one.
 
