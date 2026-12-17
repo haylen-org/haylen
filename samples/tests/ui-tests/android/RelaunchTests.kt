@@ -6,12 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-// The activity relaunches, as it does when the system applies a new palette of colors to every app: the app shows its test after every relaunch while it starts, and a relaunch while it runs keeps its state, here the small app that PLT-007 launched.
+// The activity relaunches, as it does when the system applies a new palette of colors to every app: the app shows its test after every relaunch while it starts, and a relaunch while it runs keeps its state, here the small app that PLT-007 launched, and what the app asked of the window, here the status bar that SAF-005 shows while "haylen.json" hides it.
 class RelaunchTests : HaylenUiTestCase() {
     companion object {
         const val CODE = "PLT-007"
         const val LAUNCH = "Launch the small app"
         const val LAUNCHED = "This app was launched by another app"
+        const val STATUS_BAR_CODE = "SAF-005"
+        const val STATUS_BAR_SHOWN = "The status bar is shown with light content over the %s color, and the safe area starts "
+        const val NO_STATUS_BAR = " starts 0 units "
+        const val PAPER = "Paper"
         // The setting of the palette of the system, which System UI applies to every app as a theme overlay that relaunches their activities.
         const val PALETTE_SETTING = "theme_customization_overlay_packages"
         val PALETTES = listOf("FF1E88E5", "FF43A047", "FFE53935", "FFFDD835")
@@ -64,6 +68,33 @@ class RelaunchTests : HaylenUiTestCase() {
             saveScreenshot("relaunch-kept-state")
         } finally {
             restorePalette(saved)
+        }
+    }
+
+    @Test
+    fun theStatusBarStaysWhenTheActivityRelaunches() {
+        assumeTrue("The palette of the system exists from Android 12, so an earlier version never relaunches the app for it.", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        launchApp(listOf("--test", STATUS_BAR_CODE))
+        waitForStatusBar("night")
+
+        val saved = device.executeShellCommand("settings get secure $PALETTE_SETTING").trim()
+        val start = System.currentTimeMillis()
+        try {
+            setPalette(PALETTES.first { !saved.contains(it) })
+            waitUntil("The activity of the app does not relaunch after the palette of the system changed.") { countRelaunchesSince(start) > 0 }
+            waitUntil("The activity that the palette relaunched does not resume.") { countSince(start) { RESUME.containsMatchIn(it) } > 0 }
+            // Another color behind the bar makes the app read the safe area of the relaunched window, which the line that the app wrote before the relaunch cannot stand for.
+            tap(PAPER)
+            waitForStatusBar("paper")
+        } finally {
+            restorePalette(saved)
+        }
+    }
+
+    // The safe area starts below the status bar only while the window shows it.
+    private fun waitForStatusBar(color: String) {
+        waitUntil("The window does not show the status bar that the app shows over the $color color.") {
+            labelOf(elementStartingWith(STATUS_BAR_SHOWN.format(color)))?.contains(NO_STATUS_BAR) == false
         }
     }
 
