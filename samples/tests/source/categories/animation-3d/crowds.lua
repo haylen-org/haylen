@@ -184,10 +184,10 @@ function Crowds:setCount(count)
         end
         self.characters[index] = character
     end
-    self.instances = {}
+    self.instances = world:newInstanceList()
     for _, character in ipairs(self.characters) do
         for _, instance in ipairs(character.instances) do
-            self.instances[#self.instances + 1] = instance
+            self.instances:add(instance)
         end
     end
     self.transforms = collections.newFloatBuffer(#self.instances * 16)

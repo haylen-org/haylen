@@ -79,7 +79,7 @@ end
 
 ManyMeshes.code = [[
 local top = graphics3d.newMesh({positions = p, normals = n, colors = c, indices = i, lods = {{screenSize = 0.05, submeshes = {middle}}, {screenSize = 0.015, submeshes = {far}}}})
-toys[index] = world:add({mesh = top, materials = {plastic}, tint = coral})
+toys:add(world:add({mesh = top, materials = {plastic}, tint = coral}))  -- A list of world:newInstanceList().
 buffer[base + 1], buffer[base + 3], buffer[base + 9], buffer[base + 11] = c, -s, s, c  -- Turned around y.
 world:setTransforms(toys, buffer)  -- 20,000 toys, 16 floats each.
 print(debug.stats().rendering.instances3D, debug.stats().rendering.culled3D)]]
@@ -102,7 +102,7 @@ function ManyMeshes:enter()
 
     self.random = m.random(5)
     self.buffer = collections.newFloatBuffer(16 * ManyMeshes.maximum)
-    self.toys = {}
+    self.toys = self:renderWorld():newInstanceList()
     self.places = {x = {}, z = {}, phase = {}, spin = {}, scale = {}, lift = {}, bob = {}}
     self.motion = 'every'
     self.useLods = true
@@ -192,9 +192,8 @@ end
 -- Removes the toys added last, so the field shrinks toward its middle.
 function ManyMeshes:removeToys(count)
     local world = self:renderWorld()
-    for index = #self.toys, math.max(1, #self.toys - count + 1), -1 do
-        world:remove(self.toys[index])
-        self.toys[index] = nil
+    for _ = 1, math.min(count, #self.toys) do
+        world:remove(self.toys:remove())
     end
     self:showCode()
 end
@@ -302,7 +301,7 @@ function ManyMeshes:showCode()
     else
         lines[1] = 'local top = graphics3d.newMesh({positions = p, normals = n, colors = c, indices = i})  -- One level only.'
     end
-    lines[2] = 'toys[index] = world:add({mesh = top, materials = {plastic}, tint = coral})'
+    lines[2] = 'toys:add(world:add({mesh = top, materials = {plastic}, tint = coral}))  -- A list of world:newInstanceList().'
     if self.motion == 'still' then
         lines[3] = '-- Still: no matrix changes, so nothing is handed over.'
     else

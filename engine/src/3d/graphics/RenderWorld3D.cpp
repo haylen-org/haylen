@@ -34,6 +34,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     bounds.emplace_back();
     scales.emplace_back();
     sheared.push_back(0);
+    placements.emplace_back();
     tints.push_back(options.tint);
     layers.push_back(options.layers);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
@@ -84,6 +85,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     transforms.pop_back();
     scales.pop_back();
     sheared.pop_back();
+    placements.pop_back();
     bounds.pop_back();
     tints.pop_back();
     layers.pop_back();
@@ -183,7 +185,15 @@ void RenderWorld3D::writeTransforms(std::span<const MeshInstance3D> instances, s
 
     for (std::size_t index = 0; index < instances.size(); ++index) {
         const std::uint32_t place = instanceSlots.getPlace(instances[index].slot);
-        placeTransform(place, composeTransform(values.subspan(index * kTransformFloats, kTransformFloats), scales[place], options.scale));
+        const std::span<const float> source = values.subspan(index * kTransformFloats, kTransformFloats);
+        Placement& last = placements[place];
+        if (last.factor == options.scale && std::ranges::equal(source, last.values)) {
+            continue;
+        }
+
+        std::ranges::copy(source, last.values.begin());
+        last.factor = options.scale;
+        placeTransform(place, composeTransform(source, scales[place], options.scale));
     }
 }
 
@@ -752,6 +762,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     transforms[to] = transforms[from];
     scales[to] = scales[from];
     sheared[to] = sheared[from];
+    placements[to] = placements[from];
     bounds[to] = bounds[from];
     tints[to] = tints[from];
     layers[to] = layers[from];
@@ -796,6 +807,7 @@ void RenderWorld3D::holdScale(std::uint32_t place, const math::Mat4& value) noex
     scales[place] = linear.getDeterminant() < 0.0F ? math::Vec3{-scale.x, scale.y, scale.z} : scale;
     const bool square = isSquare(axes[0], axes[1], scale.x * scale.y) && isSquare(axes[0], axes[2], scale.x * scale.z) && isSquare(axes[1], axes[2], scale.y * scale.z);
     sheared[place] = value.isAffine() && square ? 0 : 1;
+    placements[place].factor = 0.0F;
 }
 
 // Two axes meet at a right angle when their dot product is a negligible share of the product of their lengths.

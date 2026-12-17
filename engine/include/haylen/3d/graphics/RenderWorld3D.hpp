@@ -212,7 +212,7 @@ class RenderWorld3D final {
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const math::Mat4> values);
     void setTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values);
 
-    // Places many instances at once from seven floats for each handle, in the order of `kTransformFloats`, so the transforms that `physics3d::World::readTransforms` or `nodes3d::NodeTree3D::readTransforms` write place the instances as they are. Each instance takes the position times the scale of the options and the normalized rotation and keeps its scale, the one of the last matrix that `add`, `setTransform`, `setTransforms` or `teleport` gave it times the scale of the options, so an instance whose position and rotation hold still keeps its transform exactly. Throws `std::invalid_argument` for a scale of the options that is not finite or not above 0, unless the values hold seven floats for each handle, for a handle that names no instance, for an instance whose last matrix held a shear, which a position and a rotation cannot keep, and for a position that is not finite or a rotation that is not finite or has a length of 0, before it moves any instance.
+    // Places many instances at once from seven floats for each handle, in the order of `kTransformFloats`, so the transforms that `physics3d::World::readTransforms` or `nodes3d::NodeTree3D::readTransforms` write place the instances as they are. Each instance takes the position times the scale of the options and the normalized rotation and keeps its scale, the one of the last matrix that `add`, `setTransform`, `setTransforms` or `teleport` gave it times the scale of the options, so an instance whose position and rotation hold still keeps its transform exactly, and an instance that takes the floats and the scale of its last placement again is left as it is without composing its matrix. Throws `std::invalid_argument` for a scale of the options that is not finite or not above 0, unless the values hold seven floats for each handle, for a handle that names no instance, for an instance whose last matrix held a shear, which a position and a rotation cannot keep, and for a position that is not finite or a rotation that is not finite or has a length of 0, before it moves any instance.
     void writeTransforms(std::span<const MeshInstance3D> instances, std::span<const float> values, const TransformOptions& options);
 
     // Moves the instance to the transform without motion, as a jump to another place, so the views that follow the motion of their surfaces, such as temporal antialiasing and the effects of the screen, take it as new where it lands instead of smearing it from where it was. A teleport to the transform that the instance holds changes nothing, so a view that stands still keeps its history.
@@ -357,6 +357,12 @@ class RenderWorld3D final {
     }
 
   private:
+    // The seven floats and the scale of the options of the last `writeTransforms` that placed an instance, so a later call that hands the same values over, such as for a body at rest, skips the instance without composing its matrix. A factor of 0 marks an instance that a matrix placed since.
+    struct Placement {
+        std::array<float, kTransformFloats> values{};
+        float factor = 0.0F;
+    };
+
     // The handles of the entries of one kind, which name a slot and its generation while the entries themselves lie dense in their arrays: the slot of the entry at each place, the place of each slot, or `kFreeSlot`, the generation of each slot, and the slots that wait for a new entry.
     struct Slots {
         static constexpr std::uint32_t kFreeSlot = 0xFFFFFFFFU;
@@ -429,6 +435,7 @@ class RenderWorld3D final {
     std::vector<math::Mat4> transforms;
     std::vector<math::Vec3> scales;
     std::vector<std::uint8_t> sheared;
+    std::vector<Placement> placements;
     std::vector<math::Sphere> bounds;
     std::vector<math::Color> tints;
     std::vector<std::uint32_t> layers;

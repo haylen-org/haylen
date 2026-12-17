@@ -243,6 +243,24 @@ TEST_F(RenderWorld3DTest, WritesPositionsAndRotationsAndKeepsTheScaleOfEachInsta
     EXPECT_TRUE(world.getChanged().empty());
 }
 
+// The same seven floats again leave an instance as it is, unless a matrix placed it since, which the next placement replaces even with the floats it had before, while an instance that a removal moved keeps the floats of its own.
+TEST_F(RenderWorld3DTest, PlacesAgainTheInstancesThatAMatrixMovedSinceTheirLastFloats) {
+    const MeshInstance3D gone = addAt(0.0F);
+    const MeshInstance3D crate = addAt(0.0F);
+    const std::array values{1.0F, 2.0F, 3.0F, 0.0F, 0.0F, 0.0F, 1.0F};
+    const std::array instances{crate};
+    world.writeTransforms(instances, values, {});
+
+    world.setTransform(crate, placedAt(9.0F));
+    world.writeTransforms(instances, values, {});
+    EXPECT_EQ(world.getTransform(crate), math::Mat4::compose({1.0F, 2.0F, 3.0F}, math::Quat{}, {1.0F, 1.0F, 1.0F}));
+
+    world.teleport(crate, placedAt(7.0F));
+    world.remove(gone);
+    world.writeTransforms(instances, values, {});
+    EXPECT_EQ(world.getTransform(crate), math::Mat4::compose({1.0F, 2.0F, 3.0F}, math::Quat{}, {1.0F, 1.0F, 1.0F}));
+}
+
 // A world built in centimeters reaches a scene in meters through a scale that moves the positions and sizes the instances by the same factor, while the scale that each instance keeps stays its own.
 TEST_F(RenderWorld3DTest, WritesTheTransformsOfAWorldAtAnotherScale) {
     const MeshInstance3D crate = world.add({.mesh = mesh, .materials = {material}, .transform = placedAt(0.0F, {2.0F, 1.0F, 1.0F})});

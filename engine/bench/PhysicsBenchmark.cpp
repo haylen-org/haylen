@@ -101,6 +101,7 @@ class PhysicsBenchmark final {
         measureSync();
         measureDebugDraw(engine, host, gpu);
         measureLuaEvents(engine);
+        measureLuaHandOver3D(engine);
         engine.stop();
         return 0;
     }
@@ -582,6 +583,68 @@ class PhysicsBenchmark final {
         std::printf("%-62s %12.0f %8d\n", "Events that reached Lua", lua_tonumber(L, -1), 240);
         lua_pop(L, 1);
         (void)runLua(L, "quietWorld, busyWorld = nil, nil collectgarbage()");
+    }
+    // Hands 4000 3D bodies over to the mesh instances of a render world from Lua, as a frame of a game does, while they rest and while they move. Only the hand-over is timed, not the steps between.
+    static void measureLuaHandOver3D(core::Engine& engine) {
+        lua_State* L = engine.getService<lua::ScriptPlugin>().getState();
+        // clang-format off
+        const char* setup = R"(
+            local physics3d = require('haylen.physics3d')
+            local graphics3d = require('haylen.graphics3d')
+            local collections = require('haylen.collections')
+            handOverWorld = physics3d.newWorld({threads = 1, interpolate = true, maxBodies = 4100, gravity = {0, 0, 0}})
+            handOverView = graphics3d.newRenderWorld()
+            local shape = physics3d.newBox({0.5, 0.5, 0.5})
+            local mesh = graphics3d.newMesh({positions = shape:triangles()})
+            local material = graphics3d.newMaterial()
+            handOverBodies, handOverMeshes = handOverWorld:newBodyList(), handOverView:newInstanceList()
+            for index = 0, 3999 do
+                handOverBodies:add(handOverWorld:addBody({shape = shape, position = {index % 64, index // 64, 0}}))
+                handOverMeshes:add(handOverView:add({mesh = mesh, materials = {material}}))
+            end
+            handOverPlaces = collections.newFloatBuffer(7 * 4000)
+            function handOver()
+                handOverWorld:readTransforms(handOverBodies, handOverPlaces, 1, true)
+                handOverView:writeTransforms(handOverMeshes, handOverPlaces)
+            end
+            function handOverWake()
+                for index = 1, #handOverBodies do
+                    handOverBodies[index].linearVelocity = {0, 0, 1}
+                end
+            end
+        )";
+        // clang-format on
+        if (!runLua(L, setup)) {
+            return;
+        }
+
+        for (const bool moving : {false, true}) {
+            if (moving && !runLua(L, "handOverWake()")) {
+                return;
+            }
+
+            constexpr int kRuns = 240;
+            double total = 0.0;
+            for (int run = 0; run < kRuns; ++run) {
+                if (moving && !runLua(L, "handOverWorld:step(1 / 60)")) {
+                    return;
+                }
+
+                lua_getglobal(L, "handOver");
+                const auto start = std::chrono::steady_clock::now();
+                const int status = lua_pcall(L, 0, 0, 0);
+                total += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                if (status != LUA_OK) {
+                    std::fprintf(stderr, "%s\n", lua_tostring(L, -1));
+                    lua_pop(L, 1);
+                    return;
+                }
+            }
+
+            report(moving ? "Hand-over of 4000 moving 3D bodies to meshes from Lua" : "Hand-over of 4000 3D bodies at rest to meshes from Lua", total / kRuns, kRuns);
+        }
+
+        (void)runLua(L, "handOverWorld, handOverView, handOverBodies, handOverMeshes = nil, nil, nil, nil collectgarbage()");
     }
 };
 

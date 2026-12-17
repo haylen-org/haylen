@@ -93,7 +93,7 @@ function MeshBvh:showScene()
     self.clearSight = NavDrawing.Line(world, box, self:material('resting'), 0.04)
     self.blockedSight = NavDrawing.Line(world, box, self:material('bad'), 0.04)
     local cellMaterial = self:material('body', {opacity = 0.14, doubleSided = true})
-    self.cells = {}
+    self.cells = world:newInstanceList()
     self.cellMatrices = collections.newFloatBuffer(MeshBvh.cellCount * 16)
     for index = 1, MeshBvh.cellCount do
         self.cells[index] = world:add({mesh = box, materials = {cellMaterial}, castsShadows = false, visible = false})

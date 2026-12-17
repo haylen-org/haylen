@@ -295,7 +295,7 @@ TEST(Physics3DLuaTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
         collections = require('haylen.collections')
         world = physics3d.newWorld({gravity = {0, 0, 0}, interpolate = true})
         ball = physics3d.newSphere(0.5)
-        bodies = {}
+        bodies = world:newBodyList()
         for i = 1, 3 do bodies[i] = world:addBody({shape = ball, position = {i, 0, 0}, linearVelocity = {0, 6, 0}, linearDamping = 0}) end
         world:step(1 / 60)
         world:step(1 / 60)
@@ -312,6 +312,39 @@ TEST(Physics3DLuaTest, ReadsAndWritesTheTransformsOfManyBodiesThroughABuffer) {
     EXPECT_EQ(fixture.lua("return string.format('%.1f %s', bodies[3].x, tostring(world.interpolate))"), "9.0 true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:readTransforms(bodies, collections.newFloatBuffer(20)) end) return message:match('Body.*')"), "Body transforms take seven floats for each body.");
     EXPECT_EQ(fixture.lua("local x, rotation = bodies[1]:renderTransform() return string.format('%.1f %.1f', x.x, rotation.w)"), "1.0 1.0");
+}
+
+// A list of bodies reads like an array of Lua and holds only live bodies of its world, so the bulk calls read it in place.
+TEST(Physics3DLuaTest, KeepsTheBodiesOfAListInOrder) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        collections = require('haylen.collections')
+        world = physics3d.newWorld({gravity = {0, 0, 0}})
+        ball = physics3d.newSphere(0.5)
+        made = {}
+        for i = 1, 4 do made[i] = world:addBody({shape = ball, position = {i, 0, 0}}) end
+        bodies = world:newBodyList({made[1], made[2]})
+        bodies:add(made[3])
+        bodies[#bodies + 1] = made[4]
+        removed = bodies:remove(2)
+        last = bodies:remove()
+        bodies[2] = made[2]
+        walked = 0
+        for _, body in ipairs(bodies) do walked = walked + body.x end
+        buffer = collections.newFloatBuffer(14)
+        world:readTransforms(bodies, buffer)
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return string.format('%d %.0f %.0f %.0f %.0f %.0f %s', #bodies, removed.x, last.x, walked, buffer[1], buffer[8], tostring(bodies[3]))"), "2 2 4 3 1 2 nil");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies:add(physics3d.newWorld():addBody({shape = ball})) end) return message:match('This.*')"), "This 3D body belongs to another 3D physics world.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:readTransforms(physics3d.newWorld():newBodyList(), buffer) end) return message:match('This.*')"), "This list of bodies belongs to another 3D physics world.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies[2] = nil end) return message:match('A list.*')"), "A list holds no nil. Take a value out with \"remove\".");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies[5] = made[1] end) return message:match('The list.*')"), "The list holds 2 values, so a value goes at a position from 1 to 3.");
+    EXPECT_EQ(fixture.lua("made[2]:destroy() local ok, message = pcall(function() world:readTransforms(bodies, buffer) end) return message:match('Body.*')"), "Body transforms need live bodies of this world.");
+    EXPECT_EQ(fixture.lua("bodies:clear() local ok, message = pcall(function() bodies:remove() end) return #bodies .. ' ' .. message:match('The list.*')"), "0 The list is empty, so it has nothing to remove.");
 }
 
 TEST(Physics3DLuaTest, ChangesTheChildrenOfTheOwnCompoundOfABody) {

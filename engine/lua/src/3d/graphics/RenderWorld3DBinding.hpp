@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/lua/HandleList.hpp"
 #include "haylen/lua/Userdata.hpp"
 
 struct lua_State;
@@ -50,6 +51,9 @@ class RenderWorld3DBinding final {
     // The world of the instance at the index, which stays on the stack while the reference is in use.
     [[nodiscard]] static haylen::graphics3d::RenderWorld3D& pushWorldOf(lua_State* L, int index);
 
+    // Returns the mesh instance at `value`, and raises an error unless the world at `world` holds it.
+    [[nodiscard]] static haylen::graphics3d::MeshInstance3D checkInstance(lua_State* L, int world, int value);
+
   private:
     // The morph weights of calls from Lua, which every call reuses.
     inline static std::vector<float> weights;
@@ -81,6 +85,7 @@ class RenderWorld3DBinding final {
     static int setMaxDistance(lua_State* L);
     template <typename Handle, auto Contains> static int contains(lua_State* L);
     [[nodiscard]] static std::span<const haylen::graphics3d::MeshInstance3D> readInstances(lua_State* L, int index);
+    static int newInstanceList(lua_State* L);
     [[nodiscard]] static std::span<const float> readPlaces(lua_State* L, int index, std::size_t instances, std::size_t floats);
     static int setTransforms(lua_State* L);
     static int writeTransforms(lua_State* L);
@@ -133,9 +138,18 @@ class RenderWorld3DBinding final {
     // The properties of an occluder, which read and write one field of its options in its world.
     template <auto Field> static int getOccluderField(lua_State* L);
     template <auto Field> static int setOccluderField(lua_State* L);
-
-    // The handles of the last list of instances that a call placed, which the frame thread reuses.
-    inline static std::vector<haylen::graphics3d::MeshInstance3D> handles;
 };
 
+// The list of mesh instances that `world:newInstanceList` makes and that `world:setTransforms` and `world:writeTransforms` read in place.
+using InstanceList3D = lua::HandleList<haylen::graphics3d::MeshInstance3D, &RenderWorld3DBinding::checkInstance>;
+
 } // namespace haylen::lua::graphics3d
+
+namespace haylen::lua {
+
+template <> struct Type<graphics3d::InstanceList3D> {
+    static constexpr const char* name = "haylen.InstanceList3D";
+    using Storage = graphics3d::InstanceList3D;
+};
+
+} // namespace haylen::lua

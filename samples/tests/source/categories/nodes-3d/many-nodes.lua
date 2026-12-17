@@ -53,7 +53,7 @@ function ManyNodes:enter()
     self.tourTime = 0
     self.labelTime = 0
     self.birds = {}
-    self.instances = {}
+    self.instances = self:renderWorld():newInstanceList()
     self.locals = {}
     self.matrices = {}
 
@@ -125,7 +125,7 @@ function ManyNodes:setCount(count)
     local world = self:renderWorld()
     while #self.birds > count do
         table.remove(self.birds):destroy()
-        world:remove(table.remove(self.instances))
+        world:remove(self.instances:remove())
     end
     while #self.birds < count do
         local index = #self.birds + 1
