@@ -1,4 +1,4 @@
--- Many meshes: a meadow of tens of thousands of toys, spinning tops on the grass and gems and balls that float over it, laid out from the middle outward. Each kind is one mesh with three levels of detail, the toys turn and bob every frame from one float buffer that one call hands to the render world, and the camera draws only the toys inside its view. The panel adds and removes toys twenty thousand at a time, picks how many toys move each frame, and turns the levels of detail and the shadows of the sun on and off, so the cost of each part shows in the readout, and a tap sends a wave through the meadow.
+-- Many meshes: a field of tens of thousands of toys on the plinth of the stage, spinning tops on it and gems and balls that float over it, laid out from the middle outward. Each kind is one mesh with three levels of detail, the toys turn and bob every frame from one float buffer that one call hands to the render world, and the camera draws only the toys inside its view. The panel adds and removes toys twenty thousand at a time, picks how many toys move each frame, and turns the levels of detail and the shadows of the sun on and off, so the cost of each part shows in the readout, and a tap sends a wave through the field.
 local collections = require('haylen.collections')
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
@@ -11,7 +11,6 @@ local Lathe = require('categories.stress.lathe')
 local Readout = require('categories.stress.readout')
 local Stage3D = require('harness.stage3d')
 local Tour = require('categories.stress.tour')
-local shapes = require('categories.graphics-3d.shapes')
 
 local ManyMeshes = haylen.class('ManyMeshes', Stage3D)
 
@@ -22,7 +21,7 @@ ManyMeshes.start = 20000
 ManyMeshes.step = 20000
 ManyMeshes.maximum = 100000
 
--- The toys lie on a spiral of the golden angle, so they keep one spacing in meters however many there are, and the meadow grows outward as toys join it.
+-- The toys lie on a spiral of the golden angle, so they keep one spacing in meters however many there are, and the field grows outward as toys join it.
 ManyMeshes.goldenAngle = math.pi * (3 - math.sqrt(5))
 ManyMeshes.spacing = 0.95
 
@@ -32,15 +31,13 @@ ManyMeshes.waveWidth = 3
 ManyMeshes.waveHeight = 0.9
 ManyMeshes.waveReach = 70
 
-ManyMeshes.tints = {
-    {r = 1, g = 0.45, b = 0.4, a = 1}, {r = 1, g = 0.78, b = 0.3, a = 1}, {r = 0.45, g = 0.88, b = 0.62, a = 1},
-    {r = 0.45, g = 0.68, b = 1, a = 1}, {r = 0.75, g = 0.55, b = 1, a = 1}, {r = 1, g = 0.62, b = 0.45, a = 1},
-}
+-- The toys take the colors of the palette of the stage.
+ManyMeshes.tints = Stage3D.paletteColors({'bad', 'accent', 'good', 'body', 'soft', 'wood'})
 
 ManyMeshes.motions = {{id = 'every', text = 'Every frame'}, {id = 'half', text = 'Half each frame'}, {id = 'still', text = 'Still'}}
 ManyMeshes.names = {every = 'every toy every frame', half = 'half the toys each frame', still = 'still'}
 ManyMeshes.help = {
-    every = 'Every toy turns and bobs every frame, which costs the Lua work of the whole meadow.',
+    every = 'Every toy turns and bobs every frame, which costs the Lua work of the whole field.',
     half = 'Half the toys move in each frame, the other half in the next, which halves the Lua work.',
     still = 'Nothing moves and nothing is handed over, which leaves only what drawing and culling cost.',
 }
@@ -52,7 +49,7 @@ ManyMeshes.levels = {
     ball = {{segments = 20, rings = 10}, {segments = 10, rings = 6, screenSize = 0.05}, {segments = 6, rings = 4, screenSize = 0.015}},
 }
 
--- How each kind stands: the height of its middle over the grass and how far it bobs.
+-- How each kind stands: the height of its middle over the plinth and how far it bobs.
 ManyMeshes.kinds = {
     {name = 'top', lift = 0, bob = 0},
     {name = 'gem', lift = 0.55, bob = 0.18},
@@ -88,8 +85,9 @@ world:setTransforms(toys, buffer)  -- 20,000 toys, 16 floats each.
 print(debug.stats().rendering.instances3D, debug.stats().rendering.culled3D)]]
 
 function ManyMeshes:enter()
-    local world = self:renderWorld()
-    world:add({mesh = shapes.floor(680), materials = {graphics3d.newMaterial({baseColor = {r = 0.36, g = 0.6, b = 0.32, a = 1}, roughness = 0.95})}, castsShadows = false})
+    self:look({bounds = m.box({-22, 0, -22}, {22, 1.5, 22})})
+    local field = 2 * ManyMeshes.spacing * math.sqrt(ManyMeshes.maximum) + 2 * Stage3D.plinthRoom
+    self:ground({size = m.vec2(field, field), center = m.vec2(0, 0)})
     self.materials = {
         top = graphics3d.newMaterial({roughness = 0.45}),
         gem = graphics3d.newMaterial({roughness = 0.15}),
@@ -111,7 +109,6 @@ function ManyMeshes:enter()
     self.clock = 0
     self.frameIndex = 0
     self:addToys(ManyMeshes.start)
-    self.orbit:frame(m.box({-22, 0, -22}, {22, 1.5, 22}))
 
     self.readout = Readout(self, {
         {id = 'toys', label = 'Toys'},
@@ -192,7 +189,7 @@ function ManyMeshes:addToys(count)
     self:showCode()
 end
 
--- Removes the toys added last, so the meadow shrinks toward its middle.
+-- Removes the toys added last, so the field shrinks toward its middle.
 function ManyMeshes:removeToys(count)
     local world = self:renderWorld()
     for index = #self.toys, math.max(1, #self.toys - count + 1), -1 do
@@ -240,7 +237,7 @@ function ManyMeshes:startWave(x, z)
     self.wave = {x = x, z = z, age = 0, front = 0, fade = 1}
 end
 
--- A tap or the action button sends a wave out from the point of the grass under it.
+-- A tap or the action button sends a wave out from the point of the plinth under it.
 function ManyMeshes:act(ray)
     local hit = ray:cast(m.planeFromPoint(m.vec3(0, 1, 0), m.vec3(0, 0, 0)))
     if hit then
