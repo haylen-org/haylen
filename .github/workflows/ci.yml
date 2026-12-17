@@ -1,6 +1,6 @@
 name: CI
 
-# The workflow only tests: it publishes nothing, and tags and releases start no run. A push or a pull request runs the small set: the format and the tests of the tooling, and the engine tests on Linux and macOS. A run started by hand runs the full matrix, every SDK and slice, every platform, the GPU tests, the sanitizers, the test project, the fuzzers and the checks of releases, at the end of each block of work. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The workflow only tests: it publishes nothing, and tags and releases start no run. A push or a pull request runs the small set: the format and the tests of the tooling, and the engine tests on Linux and macOS. A run started by hand with the scope "full", the default, runs the full matrix, every SDK and slice, every platform, the GPU tests, the sanitizers, the test project, the fuzzers and the checks of releases, which gates each train and runs at the end of each block of work. A run started by hand with the scope "linux" runs only the jobs of the full matrix that run on Linux runners, which gates a line of work. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
   push:
     branches: ["**"]
@@ -8,6 +8,12 @@ on:
   pull_request:
     paths-ignore: ["**.md", "docs/**", "extras/**"]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: The jobs of the run, the full matrix of a train or the Linux jobs that gate a line.
+        type: choice
+        options: [full, linux]
+        default: full
 
 # A newer push to the same branch or pull request supersedes the run in progress. A run started by hand has a group of its own, so no push cancels it and it cancels nothing.
 concurrency:
@@ -86,7 +92,7 @@ jobs:
       - uses: ./.github/actions/caches
 
   windows-sdk:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Windows SDK
     runs-on: windows-latest
     timeout-minutes: 135
@@ -170,7 +176,7 @@ jobs:
 
   # The slices of "Haylen.xcframework" compile with the architectures that the SDK ships in parallel jobs, one slice each, and the Apple job joins them. The slices of the iOS and tvOS simulators, which the UI tests take, build in a job of their own that comes first, so the UI tests start once those two slices are built.
   apple-simulator-slices:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Apple slice
     strategy:
       fail-fast: false
@@ -186,7 +192,7 @@ jobs:
           slice: ${{ matrix.slice }}
 
   apple-slices:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Apple slice
     strategy:
       fail-fast: false
@@ -202,7 +208,7 @@ jobs:
 
   # The desktop SDK of macOS, whose content tool builds the protected releases of the Apple job.
   macos-sdk:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 90
@@ -228,7 +234,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["Linux", "macOS", "Windows"]' || '["Linux", "macOS"]') }}
+        system: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["Linux", "macOS"]' || inputs.scope == 'linux' && '["Linux"]' || '["Linux", "macOS", "Windows"]') }}
     runs-on: ${{ matrix.system == 'macOS' && (github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27') || fromJSON('{"Linux":"ubuntu-latest","Windows":"windows-latest"}')[matrix.system] }}
     timeout-minutes: 195
     steps:
@@ -527,7 +533,7 @@ jobs:
       - uses: ./.github/actions/caches
 
   windows-apps:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Windows apps
     needs: windows-sdk
     runs-on: windows-latest
@@ -640,7 +646,7 @@ jobs:
 
   # The UI tests of the test project on the iOS and tvOS simulators, which answer the prompts of the system, tap the notifications from the app, the Home Screen and a closed app, and press the remote of the TV.
   apple-ui:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Apple UI tests
     needs: apple-simulator-slices
     runs-on: xcode-27
@@ -676,7 +682,7 @@ jobs:
 
   # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Tiny Island as a macOS and as a Mac Catalyst app, and the quit of Tiny Island on macOS.
   apple-mac-ui:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Mac UI tests
     needs: apple-slices
     runs-on: xcode-27
@@ -721,7 +727,7 @@ jobs:
 
   # The joined Apple SDK, the starter apps for the iOS simulator against it, the quit of the starter app on macOS and Mac Catalyst, and the start of the protected web release of the test project on WebGPU, which Chrome draws through Metal.
   apple:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Apple
     needs: [apple-simulator-slices, apple-slices, macos-sdk, web-sdk]
     runs-on: xcode-27
