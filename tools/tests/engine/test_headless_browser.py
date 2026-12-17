@@ -138,6 +138,19 @@ class HeadlessBrowserTest:
         arguments = seen.read_text(encoding="utf-8").splitlines()
         assert {"--disable-background-networking", "--disable-component-update", "--disable-features=OptimizationHints,OptimizationGuideModelDownloading"} <= set(arguments)
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
+    def test_opts_every_browser_into_the_webgl_of_swiftshader(self, tmp_path):
+        # Chrome draws WebGL2 through SwiftShader only with the flag, so a page of a check whose browser takes no flags of its own finds no graphics API on a runner of continuous integration.
+        chrome = tmp_path / "chrome"
+        seen = tmp_path / "arguments"
+        chrome.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{seen}"\nexit 1\n', encoding="utf-8")
+        chrome.chmod(0o755)
+        context = RecordedCommands(tmp_path, {**os.environ, "HAYLEN_CHROME": str(chrome)}).context
+
+        with pytest.raises(BuildError), HeadlessBrowser(context, [], "the test"):
+            pass
+        assert "--enable-unsafe-swiftshader" in seen.read_text(encoding="utf-8").splitlines()
+
     def test_composites_through_the_vulkan_of_swiftshader_only_on_linux(self, monkeypatch):
         # Chrome on Linux has no shared image for the swapchain of a WebGPU canvas while ANGLE runs on SwiftShader, so it takes the device of a page that presents WebGPU away.
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "linux"))
@@ -149,7 +162,7 @@ class HeadlessBrowserTest:
 
         for system in ("macos", "windows"):
             monkeypatch.setattr(Host, "system", staticmethod(lambda system=system: system))
-            assert HeadlessBrowser.software_gpu() == ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
+            assert HeadlessBrowser.software_gpu() == ("--enable-unsafe-webgpu", "--use-angle=swiftshader")
 
     @pytest.mark.skipif(sys.platform == "win32", reason="The browser of the test is a shell script.")
     def test_points_the_vulkan_loader_only_at_the_swiftshader_of_chrome_on_linux(self, tmp_path, monkeypatch):
