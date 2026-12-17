@@ -12,12 +12,14 @@ local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local Parents = haylen.class('Parents3D', Stage3D)
 
 Parents.yaw = math.rad(-30)
 Parents.pitch = math.rad(15)
+
+-- The box of the crane and of the reach of its jib, which the camera frames whole.
+Parents.bounds = m.box({-3.4, 0, -3.4}, {3.4, 5.3, 3.4})
 
 -- The height of the jib over the turret, the drop of the trolley under the jib, the shortest and longest run of the trolley and the side of the crate, in meters.
 Parents.jibHeight = 3.3
@@ -61,7 +63,8 @@ function Parents:enter()
 
     local world = self:renderWorld()
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
+    self:look({bounds = Parents.bounds})
+    self:ground()
     self:build()
     self.cables = {}
     for index = 1, 2 do
@@ -78,7 +81,6 @@ function Parents:enter()
     self:startPhase('lift')
 
     self:addHandle({id = 'crane', text = 'Crane', color = Test.green, box = m.box({-1.5, 0, -1.5}, {1.5, 0, 1.5}), get = function() return self.crane.position end, set = function(point) self.crane.position = m.vec3(point.x, 0, point.z) end})
-    self.orbit:frame(m.box({-3.4, 0, -3.4}, {3.4, 5.3, 3.4}))
     self:makeLabels()
 
     self:frame({
