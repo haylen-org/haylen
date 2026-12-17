@@ -108,7 +108,7 @@ class AndroidRuntime final {
     void handleMessages();
     void handle(AndroidMessageQueue::Signal signal);
     void attachActivity(GameActivity& attached);
-    void detachActivity(GameActivity& detached);
+    void detachActivity(const AndroidMessageQueue::Detached& detached);
     void openWindow(const AndroidMessageQueue::Window& message);
     void closeWindow();
     void requestFrame();
