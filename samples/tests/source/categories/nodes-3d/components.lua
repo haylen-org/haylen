@@ -10,7 +10,6 @@ local Models = require('harness.models')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local Components = haylen.class('Components3D', Stage3D)
 
@@ -22,6 +21,9 @@ Components.pitch = math.rad(14)
 
 -- How far each windmill stands from the middle, in meters, so the sails of the two never cross in the view.
 Components.spacing = 2.4
+
+-- The box of both windmills with their sails, which the camera frames whole.
+Components.bounds = m.box({-Components.spacing - 1.7, 0, -0.9}, {Components.spacing + 1.7, 4.1, 1.2})
 
 -- The box around the foot of a windmill that its tower and its sails fill, which its label stays off.
 Components.millBox = m.box({-1.7, 0, -0.9}, {1.7, 4.1, 1.2})
@@ -53,7 +55,8 @@ function Components:enter()
 
     local world = self:renderWorld()
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
+    self:look({bounds = Components.bounds})
+    self:ground()
     self:makeLooks()
     self.mill = self:build(self.millTree, 'Mill', m.vec3(-Components.spacing, 0, 0))
     self.copy = self:build(self.copyTree, 'Copy', m.vec3(Components.spacing, 0, 0))
@@ -64,7 +67,6 @@ function Components:enter()
     -- Each label stands under its windmill, clear of the tower and the sails.
     self.millLabel = self:label({node = self.mill, text = '', box = Components.millBox, side = 'below'})
     self.copyLabel = self:label({node = self.copy, text = '', box = Components.millBox, side = 'below'})
-    self.orbit:frame(m.box({-Components.spacing - 1.7, -1.2, -0.9}, {Components.spacing + 1.7, 4.1, 1.2}))
 
     self:frame({
         hint = 'A component is a behavior that a node carries, here an animator that turns the sails. The test saves the components of the left windmill and loads them onto the right one, then pauses the game: each windmill lives in a tree with its own process mode. Take over with any control: set the animator by name, take it off, change the modes or pause the game.',

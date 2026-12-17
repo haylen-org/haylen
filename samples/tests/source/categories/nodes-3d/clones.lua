@@ -12,7 +12,6 @@ local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local primitives = graphics3d.primitives
 
@@ -20,6 +19,9 @@ local Clones = haylen.class('Clones3D', Stage3D)
 
 Clones.yaw = math.rad(-22)
 Clones.pitch = math.rad(26)
+
+-- The box of the pedestal, the street and the copies around it, which the camera frames whole.
+Clones.bounds = m.box({-4.3, 0, -2.0}, {3.6, 3.0, 2.1})
 
 Clones.sourceItems = {{id = 'prefab', text = 'The prefab'}, {id = 'last', text = 'The last copy'}}
 Clones.parents = {{id = 'street', text = 'Under the street'}, {id = 'root', text = 'At the root'}}
@@ -58,7 +60,8 @@ function Clones:enter()
     local world = self:renderWorld()
     self.world = world
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
+    self:look({bounds = Clones.bounds})
+    self:ground()
     self.street = self.tree:add({name = 'Street', position = Clones.streetHome})
     self.meshes:add(self.street, Props.roundedBox(m.vec3(5.4, 0.06, 1.3), 0.03), parts.material('ink', {roughness = 0.9}), m.compose({0, 0.03, 0}))
     self.meshes:add(self.street, Props.roundedBox(m.vec3(5.4, 0.08, 0.5), 0.03), parts.material('stone', {roughness = 0.9}), m.compose({0, 0.05, -0.42}))
@@ -83,7 +86,6 @@ function Clones:enter()
     self.from, self.parent = 'prefab', 'street'
 
     self:addHandle({id = 'street', text = 'Street', color = Test.green, box = m.box({-1.5, 0, -1.6}, {1.5, 0, 1.0}), get = function() return self.street.position end, set = function(point) self:moveStreet(point) end})
-    self.orbit:frame(m.box({-4.3, 0, -2.0}, {3.6, 3.0, 2.1}))
 
     self:frame({
         hint = 'The prefab is a lantern made once and kept off, so it neither shows nor swings, and every lantern on the street is a clone of it. Tap the ground to clone it there, clone the last copy to see its swing go on from its time, and drag the street: the copies under it ride along, and the copies at the root stay.',
