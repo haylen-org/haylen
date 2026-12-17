@@ -2767,7 +2767,7 @@ void Renderer3D::State::placeDepth(View& view) const {
     const float farValue = depth.reversedDepth ? 0.0F : 1.0F;
     const float scale = (farValue * farW - nearValue * nearW) / (farPlane - nearPlane);
     view.block.clipDepth = {scale, nearValue * nearW - scale * nearPlane, 0.0F, 0.0F};
-    view.logDepth = {1.0F / nearPlane, 1.0F / std::log2(farPlane / nearPlane), depth.reversedDepth ? 1.0F : 0.0F, 0.0F};
+    view.logDepth = {1.0F / nearPlane, 1.0F / std::log2(farPlane / nearPlane), depth.reversedDepth ? 1.0F : 0.0F, 1.0F / farPlane};
 
     // A fragment takes its distance from the w of clip space, which the reciprocal of the w of its position holds and which grows with the distance through every projection that takes logarithmic depth.
     view.fragmentDistance = {projection[15] / projection[11], -1.0F / projection[11], 0.0F, 0.0F};
