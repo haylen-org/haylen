@@ -18,13 +18,21 @@ CarMap.labelPoints = 16
 CarMap.maxLabels = 7
 -- How many streets on each side of the car the map tries to name.
 CarMap.streetReach = 2
--- The room in points between a name and the edges of the free part of the display, the car and the other names.
+-- The room in points between a new name and the edges of the free part of the display, the car and the other names, and the smaller room that a name that already shows keeps, so a name that just found its place does not lose it to the next small move of the camera.
 CarMap.labelMargin = 12
+CarMap.keptMargin = 3
 -- The most places along a street that a new name tries, one every few points of the street on the display.
 CarMap.labelSamples = 160
 CarMap.labelStep = 4
 -- A name along a street turns over to stay upright only once its street leans this far past the vertical, in radians, so a name on a street that the camera turns through the vertical does not flip back and forth.
 CarMap.flipMargin = 0.2
+-- How long a name that lost its place waits before it looks for a new one, how long a name that found no place waits before it looks again, which spares the search of every frame, and how long a name takes to fade in, in seconds.
+CarMap.relocateDelay = 0.6
+CarMap.searchDelay = 0.25
+CarMap.fadeSeconds = 0.25
+-- How far up the display a street runs, as the share of its direction, for a name that looks for a place on it to go near the top of its stretch, and how far in points below the top of the stretch that name goes, so the turns of the camera do not push it out at once.
+CarMap.uprightStreet = 0.5
+CarMap.topInset = 60
 -- How many units of the city the longer side of the free part spans on a straight road and at most near a turn, how near a turn the camera starts to close in, where in the free part the turn stays, as a share of its height from the top, and how much road past the turn stays in view.
 CarMap.straightUnits = 630
 CarMap.turnUnits = 290
@@ -95,15 +103,16 @@ function CarMap:init(drive, zoom, guidance)
 
     self.candidates, self.candidateCount = {}, 0
     for index = 1, CarMap.maxLabels * 4 do
-        self.candidates[index] = {text = '', kind = 'street', ax = 0, ay = 0, bx = 0, by = 0, beside = false, point = false, raise = 0, placed = false}
+        self.candidates[index] = {text = '', kind = 'street', ax = 0, ay = 0, bx = 0, by = 0, from = 0, to = 0, beside = false, point = false, raise = 0, placed = false}
     end
-    self.anchors = {}
+    self.anchors, self.waits = {}, {}
     self.labels, self.labelCount = {}, 0
     for index = 1, CarMap.maxLabels do
         self.labels[index] = {text = '', kind = 'street', x = 0, y = 0, rotation = 0, ux = 1, uy = 0, half = 0, thick = 0}
     end
 
     self.labelStyle = {size = 0, outlineWidth = 0, anchor = {0.5, 0.5}, rotation = 0}
+    self.labelColor, self.haloColor = m.color('#FFFFFFFF'), m.color('#FFFFFFFF')
     self.measureStyle = {size = 0}
     self.drivenStroke = {width = 0, join = 'round', cap = 'round'}
     self.casingStroke = {width = 0, join = 'round', cap = 'round'}
@@ -188,7 +197,7 @@ function CarMap:layout(dt, width, height, scale, area, display)
     local units = self:targetUnits() / self.zoomLevel.zoom
     self.units = self.units + (units - self.units) * (1 - math.exp(-dt * CarMap.zoomRate))
     self:placeCamera()
-    self:placeLabels()
+    self:placeLabels(dt)
 end
 
 -- Returns how many units the longer side of the free part spans: the span of a straight road, and near a turn of the guidance the span that keeps the turn in the upper part of the free part, which closes in on the turn as the car comes near it.
@@ -277,12 +286,15 @@ function CarMap:inArea(x, y, margin)
     return x >= self.areaX + margin and x <= self.areaX + self.areaWidth - margin and y >= self.areaY + margin and y <= self.areaY + self.areaHeight - margin
 end
 
--- Lays out the names in two passes. Every name that showed in the frame before keeps its place while it still fits there, and only then the other names look for a place, so a name never moves because the camera turned or because another name wanted its place.
-function CarMap:placeLabels()
+-- Lays out the names in two passes. Every name that showed in the frame before keeps its place while it still fits there, and only then the other names look for a place, so a name never moves because the camera turned or because another name wanted its place. A name that no longer fits where it was hides, waits a moment and then fades in at its new place, so a name that the camera pushes out while it turns never hops from place to place.
+function CarMap:placeLabels(dt)
     self.candidateCount = 0
     self:collectCandidates()
     self.labelCount = 0
-    local anchors = self.anchors
+    local anchors, waits = self.anchors, self.waits
+    for text, wait in pairs(waits) do
+        waits[text] = wait > dt and wait - dt or nil
+    end
     for index = 1, self.candidateCount do
         local candidate = self.candidates[index]
         local anchor = anchors[candidate.text]
@@ -290,42 +302,48 @@ function CarMap:placeLabels()
     end
     for index = 1, self.candidateCount do
         local candidate = self.candidates[index]
-        if not candidate.placed then
+        local text = candidate.text
+        if not candidate.placed and anchors[text] == nil and waits[text] == nil then
             candidate.placed = self:search(candidate)
+            waits[text] = not candidate.placed and CarMap.searchDelay or nil
         end
     end
 
-    -- A name that found no place forgets the place it had, so it looks for the best place when it comes back.
+    -- A name that lost its place forgets it and waits before it looks for a new one, and the names that show fade in.
     for _, anchor in pairs(anchors) do
         anchor.used = false
     end
     for index = 1, self.candidateCount do
         local candidate = self.candidates[index]
         if candidate.placed then
-            anchors[candidate.text].used = true
+            local anchor = anchors[candidate.text]
+            anchor.used = true
+            anchor.alpha = math.min(1, anchor.alpha + dt / CarMap.fadeSeconds)
         end
     end
     for text, anchor in pairs(anchors) do
         if not anchor.used then
             anchors[text] = nil
+            waits[text] = CarMap.relocateDelay
         end
     end
 end
 
--- Collects the names that the map tries, in their order: for a previewed trip, its destination, its streets and the river, and otherwise the streets of the route ahead and its destination while the car drives a trip, then the river and the streets around the car, the street of the car first.
+-- Collects the names that the map tries, in their order: for a previewed trip, its destination, its streets and the river, and otherwise the streets that the route turns onto and its destination while the car drives a trip, then the river and the streets around the car, the street of the car first.
+-- The street of the car goes on its line, where it lasts while the car drives, never beside the route ahead, which ends at the next turn.
 function CarMap:collectCandidates()
     local guidance = self.guidance
     local trip = self.previewTrip and guidance.routes[self.previewTrip]
     if trip then
         self:addPointCandidate(guidance:place(self.previewTrip).name, trip[#trip - 1], trip[#trip])
-        self:addRouteCandidates(trip)
+        self:addRouteCandidates(trip, 1)
         self:addRiverCandidate()
         return
     end
 
     if self:isGuiding() then
         local route = self:routeAhead()
-        self:addRouteCandidates(route)
+        self:addRouteCandidates(route, 2)
         self:addPointCandidate(guidance:place(guidance.guidedTrip).name, route[#route - 1], route[#route])
     end
     self:addRiverCandidate()
@@ -363,12 +381,13 @@ function CarMap:nextCandidate(text)
     return candidate
 end
 
--- Adds a name along a straight part of the city from a to b, on its line, or beside it for a street of a route, so the name never covers the route.
-function CarMap:addSegmentCandidate(text, kind, ax, ay, bx, by, beside)
+-- Adds a name along a straight line of the city from a to b, on the line, or beside it for a street of a route, so the name never covers the route. A new place of the name lies between `from` and `to` units along the line, the part of it in view, while a name that shows keeps its place anywhere on the line.
+function CarMap:addSegmentCandidate(text, kind, ax, ay, bx, by, beside, from, to)
     local candidate = text and self:nextCandidate(text)
     if candidate then
         candidate.kind, candidate.point, candidate.beside = kind, false, beside
         candidate.ax, candidate.ay, candidate.bx, candidate.by = ax, ay, bx, by
+        candidate.from, candidate.to = from or 0, to or math.abs(bx - ax) + math.abs(by - ay)
     end
 end
 
@@ -381,21 +400,23 @@ function CarMap:addPointCandidate(text, x, y)
     end
 end
 
-function CarMap:addRouteCandidates(route)
+-- Adds the streets of the straight parts of a route from the part of the index `first`.
+function CarMap:addRouteCandidates(route, first)
     local city = Rides.city
-    for index = 1, #route / 2 - 1 do
+    for index = first, #route / 2 - 1 do
         local base = index * 2 - 1
         local ax, ay, bx, by = route[base], route[base + 1], route[base + 2], route[base + 3]
         self:addSegmentCandidate(city:streetAlong(ax, ay, bx, by), 'street', ax, ay, bx, by, true)
     end
 end
 
--- Adds the name of the river along its middle, around the middle of the view.
+-- Adds the name of the river along its middle, which takes a new place around the middle of the view.
 function CarMap:addRiverCandidate()
-    local top, bottom = Rides.city:riverBand()
+    local city = Rides.city
+    local top, bottom = city:riverBand()
     local middle = (top + bottom) * 0.5
     if math.abs(middle - self.centerY) < self.reach then
-        self:addSegmentCandidate(City.riverName, 'water', self.centerX - self.reach, middle, self.centerX + self.reach, middle, false)
+        self:addSegmentCandidate(City.riverName, 'water', 0, middle, city.width, middle, false, self.centerX - self.reach, self.centerX + self.reach)
     end
 end
 
@@ -416,7 +437,7 @@ function CarMap:addStreetCandidates()
     end
 end
 
--- Adds one street of the grid along the part of it in view. A street that is no avenue ends at the river, so its name stays on the bank of the middle of the view.
+-- Adds one street of the grid, whose name takes a new place in the part of it in view. A street that is no avenue ends at the river, so its name stays on the bank of the middle of the view.
 function CarMap:addStreetCandidate(vertical, index)
     local city = Rides.city
     if index < 0 or index > City.blocks or (not vertical and index == City.riverRow) then
@@ -426,26 +447,21 @@ function CarMap:addStreetCandidate(vertical, index)
     local reach = self.reach
     if not vertical then
         local y = city.rows[index]
-        local first, last = math.max(0, self.centerX - reach), math.min(city.width, self.centerX + reach)
-        if last > first then
-            self:addSegmentCandidate(City.streetName(false, index), 'street', first, y, last, y, false)
-        end
+        self:addSegmentCandidate(City.streetName(false, index), 'street', 0, y, city.width, y, false, self.centerX - reach, self.centerX + reach)
         return
     end
 
     local x = city.columns[index]
-    local first, last = math.max(0, self.centerY - reach), math.min(city.height, self.centerY + reach)
+    local first, last = 0, city.height
     if not city:isAvenue(index) then
         local top, bottom = city:riverBand()
         if self.centerY < top then
-            last = math.min(last, top)
+            last = top
         else
-            first = math.max(first, bottom)
+            first = bottom
         end
     end
-    if last > first then
-        self:addSegmentCandidate(City.streetName(true, index), 'street', x, first, x, last, false)
-    end
+    self:addSegmentCandidate(City.streetName(true, index), 'street', x, first, x, last, false, self.centerY - reach - first, self.centerY + reach - first)
 end
 
 -- Returns the index of the line of the grid nearest to a coordinate.
@@ -467,7 +483,7 @@ end
 
 -- Places a name where it showed in the frame before, at `anchor`, its point of the city with the side of its street, and returns whether it still fits there.
 function CarMap:keep(candidate, anchor)
-    local margin = CarMap.labelMargin * self.scale
+    local margin = CarMap.keptMargin * self.scale
     local width, height = self:measure(candidate.text)
     local half, thick = width * 0.5, height * 0.5
     local x, y = self:project(anchor.x, anchor.y)
@@ -511,7 +527,7 @@ function CarMap:search(candidate)
             return false
         end
 
-        self.anchors[candidate.text] = {x = candidate.ax, y = candidate.ay, side = 0, flip = false}
+        self.anchors[candidate.text] = {x = candidate.ax, y = candidate.ay, side = 0, flip = false, alpha = 0}
         return true
     end
 
@@ -519,6 +535,11 @@ function CarMap:search(candidate)
     local bx, by = self:project(candidate.bx, candidate.by)
     local length = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
     if length <= half * 2 then
+        return false
+    end
+
+    local from, to = math.max(half, candidate.from * self.zoom), math.min(length - half, candidate.to * self.zoom)
+    if to <= from then
         return false
     end
 
@@ -531,11 +552,12 @@ function CarMap:search(candidate)
 
     for _ = 1, candidate.beside and 2 or 1 do
         local nx, ny = self:besideOffset(candidate, ux, uy, thick, side)
-        local found, along = self:findStretch(ax + nx, ay + ny, ux, uy, length, half, thick, margin)
-        if found then
+        local first, last = self:findStretch(ax + nx, ay + ny, ux, uy, from, to, half, thick, margin)
+        if first then
+            local along = self:pickPlace(first, last, uy)
             local share = along / length
             local flip = CarMap.upright(ux, uy, nil, 0)
-            self.anchors[candidate.text] = {x = candidate.ax + (candidate.bx - candidate.ax) * share, y = candidate.ay + (candidate.by - candidate.ay) * share, side = side, flip = flip}
+            self.anchors[candidate.text] = {x = candidate.ax + (candidate.bx - candidate.ax) * share, y = candidate.ay + (candidate.by - candidate.ay) * share, side = side, flip = flip, alpha = 0}
             self:addLabel(candidate, ax + ux * along + nx, ay + uy * along + ny, ux, uy, flip, half, thick)
             return true
         end
@@ -555,9 +577,18 @@ function CarMap:besideOffset(candidate, ux, uy, thick, side)
     return -uy * away * side, ux * away * side
 end
 
--- Returns whether a name fits somewhere along a line from a point, and how far along the line lies the middle of the longest stretch where it fits.
-function CarMap:findStretch(ax, ay, ux, uy, length, half, thick, margin)
-    local first, last = half, length - half
+-- Returns where along a stretch from `first` to `last` a new name goes. While the camera follows the car, the map moves down the display, so a name along a street that runs up the display goes near the top of its stretch, where it stays longest before the car or the bottom edge reaches it, and any other name goes to the middle of its stretch.
+function CarMap:pickPlace(first, last, uy)
+    if self.overview > 0 or math.abs(uy) < CarMap.uprightStreet then
+        return (first + last) * 0.5
+    end
+
+    local inset = math.min(CarMap.topInset * self.scale, (last - first) * 0.5)
+    return uy < 0 and last - inset or first + inset
+end
+
+-- Returns how far along a line from a point, between `first` and `last`, the longest stretch where a name fits starts and ends, or `nil` where it fits nowhere.
+function CarMap:findStretch(ax, ay, ux, uy, first, last, half, thick, margin)
     local steps = math.max(1, math.min(CarMap.labelSamples, math.ceil((last - first) / (CarMap.labelStep * self.scale))))
     local runStart, bestStart, bestEnd = nil, nil, nil
     for step = 0, steps + 1 do
@@ -574,11 +605,7 @@ function CarMap:findStretch(ax, ay, ux, uy, length, half, thick, margin)
         end
     end
 
-    if not bestStart then
-        return false, 0
-    end
-
-    return true, (bestStart + bestEnd) * 0.5
+    return bestStart, bestEnd
 end
 
 function CarMap:tryPoint(candidate, x, y, half, thick, margin)
@@ -840,12 +867,16 @@ end
 -- Draws the names in the color of their kind, streets, places and water, each with a halo that keeps it legible over the map.
 function CarMap:drawLabels()
     local style, colors = self.labelStyle, self.colors
+    local color, halo = self.labelColor, self.haloColor
     style.size = CarMap.labelPoints * self.scale
     style.outlineWidth = 3 * self.scale
-    style.outlineColor = colors.halo
+    style.color, style.outlineColor = color, halo
     for index = 1, self.labelCount do
         local label = self.labels[index]
-        style.color = label.kind == 'water' and colors.waterLabel or colors.label
+        local alpha = self.anchors[label.text].alpha
+        local ink = label.kind == 'water' and colors.waterLabel or colors.label
+        color.r, color.g, color.b, color.a = ink.r, ink.g, ink.b, ink.a * alpha
+        halo.r, halo.g, halo.b, halo.a = colors.halo.r, colors.halo.g, colors.halo.b, colors.halo.a * alpha
         style.rotation = label.rotation
         graphics2d.drawText(self.font, label.text, label.x, label.y, style)
     end

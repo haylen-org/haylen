@@ -264,7 +264,7 @@ scene.push({
         local _, scroll = input.mouseScroll()
         self.camera:zoomAt(1 + scroll * 0.1, input.mousePosition())
         -- A pan of the car display moves its map, which the window never hears.
-        local panX, panY = input.mouseScroll('dashboard-car.carplay')
+        local panX, panY = input.mouseScroll('rides-car.carplay')
         self.panX, self.panY = (self.panX or 0) + panX * 40, (self.panY or 0) + panY * 40
     end,
 })

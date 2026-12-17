@@ -15,8 +15,22 @@ The commands run from the root of the repository:
 | Android device or emulator | `haylen app run samples/apps/ride-hailing --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/ride-hailing --target web` |
 | Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/ride-hailing` |
+| iOS CarPlay test | `haylen test --ui samples/apps/ride-hailing --target ios-simulator` |
 
-On the headless platform the app runs a tour by itself: it searches a destination, compares the kinds of ride, requests one, follows the trip through the search, the driver on the way, the messages, the safety tools and the ride with its details in a sheet over the map, rates it with a tip, opens the menu, the trips, a past trip, the wallet and the account, opens links of the scheme and of the web, and requests a second ride that it cancels after the reasons and the alert, logs every step and quits.
+On the headless platform the app runs a tour by itself: it checks the trips, the guidance, the camera, the street names and the drawing of the maps of the car displays, searches a destination, compares the kinds of ride, requests one, follows the trip through the search, the driver on the way, the messages, the safety tools and the ride with its details in a sheet over the map, rates it with a tip, opens the menu, the trips, a past trip, the wallet and the account, opens links of the scheme and of the web, and requests a second ride that it cancels after the reasons and the alert, logs every step and quits.
+
+## CarPlay
+
+On iOS the app also shows its city on CarPlay through its local plugin [`rides-car`](plugins/rides-car/README.md), the way the leading navigation apps do. The app draws its own map on the whole car display, where CarPlay draws its map template, its panels and its buttons over it, in the Dashboard of CarPlay and in the instrument cluster of a car that has one, where CarPlay draws the next maneuver over it. The plugin adds each of them as a [display of the engine](../../../docs/platform/displays.md#displays-from-plugins) and holds the engine while CarPlay shows them, so the maps draw also while the phone shows another app or sleeps, and when the driver opens the app from the car before the phone. The module `source/car-display.lua` opens an output on each display as it connects, with a map of `source/car-map.lua` of its own, whose camera, names and night follow its display, and which draws:
+
+- the city of the phone, with its traffic, its river and its bridges, under the route of the guidance with a casing and chevrons, the square pin of the destination and the car of the driver in the yellow of the app
+- a camera that turns with the car and keeps more of the road ahead in view, closes in on the next turn as the car comes near it, glides when CarPlay shows or hides its panels and its bar, shows the whole trip north up beside the panel with room for the name of its destination while the driver previews it, and moves with a pan of CarPlay until `Done` brings it back to the car
+- the names of the streets, the river and the destination, which keep their place in the city while they still fit in the free part of the display, so they move only with the map while the car drives and turns, and once one no longer fits there it hides for a moment and fades in at a new place
+- a day palette of the map of the phone and a calm night palette of dark blocks, muted avenues and a yellow route, which take the content style of CarPlay at once and cross over half a second when it changes
+
+The car of the driver waits at the corner of the rider. The trips go from the car to the saved places and to a station, a museum and a stadium of the city, and the module `source/car-guidance.lua` turns the route of the trip that the driver starts into its turns onto the named streets of the city and its arrival, with the lanes of each turn, and sends the distance and the time left as the car of `source/car-drive.lua` drives at city speed. A trip that arrives or that the driver ends leaves the car at a corner, from where the next trips start. CarPlay takes buttons only from its templates and gives the map no touch, so the engine renders the images of every button in the look of the app in `source/car-buttons.lua`: white badges with an ink glyph by day and dark badges with a yellow glyph by night for the zoom and pan buttons, and glyphs for the buttons of the bar, which CarPlay tints like its own symbols.
+
+To see it in the iOS Simulator, run the app on an iPhone simulator of iOS 18, open that simulator in the Simulator app of Xcode 26, attach its CarPlay display with I/O > External Displays > CarPlay and open Ride Hailing there. Its home button moves between the home screen of apps and the Dashboard, which shows the map of the app with the guidance, or with shortcuts to the first two trips while nothing guides. The plugin declares the entitlement `com.apple.developer.carplay-maps`, which the simulator honors, while a device needs a provisioning profile with that entitlement. Apple granted it to the bundle identifier `com.haylen.rides`, so a device run with a profile that holds it shows the car display on a real car. The [plugin](plugins/rides-car/README.md#limits) lists the limits of the CarPlay simulator, and `ui-tests/apple/CarPlayTests.swift` connects the car again, opens the app on the car display, previews the trips, opens one from the Dashboard and follows its guidance with the phone on its Home Screen.
 
 ## Screens
 
@@ -88,7 +102,7 @@ The app follows the [navigation](../../../docs/ui/navigation.md) of the engine. 
 
 ```text
 ride-hailing/
-  haylen.json               Window with the status bar in dark content, physical UI scale, any orientation, the rides autoload and the identifier.
+  haylen.json               Window with the status bar in dark content, physical UI scale, any orientation, the rides autoload, the plugin of the car and the identifier.
   source/
     main.lua             Registers the theme and starts the shell.
     style.lua            The palette of the screens and of the map, the type scale, the spacing scale, the shapes and the theme.
@@ -98,11 +112,19 @@ ride-hailing/
     rides.lua            The kinds of ride, the trip in progress, the past trips and the wallet, an autoload.
     traffic.lua          The cars of the city.
     map-view.lua         The camera and the drawing of the map.
-    city.lua             The city: its blocks, its routes and its drawing.
+    city.lua             The city: its blocks, its named streets, its routes and its drawing.
     random.lua           The seeded generator of the fake data.
     tour.lua             The automatic run of the headless platform.
+    car-display.lua      The maps of the displays of the car, their outputs and the zoom of the buttons of CarPlay.
+    car-drive.lua        The car of the driver on the car display.
+    car-guidance.lua     The trips, maneuvers and progress that the car display shows.
+    car-map.lua          The map of a display of the car with its camera, street names and palettes.
+    car-buttons.lua      The images of the buttons of the car display.
+    car-checks.lua       The checks of the car displays that the tour runs.
     data/places.lua      The places of the city and the saved places.
     screens/             Map, search, ride, trip, menu, trips, trip details, wallet and account.
+  plugins/rides-car/       The scenes of the car display, the Dashboard and the instrument cluster of CarPlay, the map template, the trip previews and the navigation session on iOS.
+  ui-tests/apple/          The CarPlay test.
   content/
     rides/               The vehicles of the kinds of ride.
     icons/               The icons.
