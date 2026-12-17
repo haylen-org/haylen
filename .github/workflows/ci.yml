@@ -457,25 +457,27 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # The device profile has a back camera alone, and the camera test of the test project starts the front camera too. The device takes every core of the runner instead of the two it starts with, since the services of the Google APIs work through the first minutes after the boot while the tests run.
+      # The device profile has a back camera alone, and the camera test of the test project starts the front camera too. The tooling starts the emulator with half the cores of the runner, so the renderer of the emulator, which draws on the processor of the runner, keeps the other half.
       - name: Create the virtual device
         run: |
           mkdir -p "$ANDROID_AVD_HOME" && echo no | avdmanager create avd --name haylen-ui-tests --device medium_phone --package "system-images;android-37.0;google_apis;x86_64"
-          sed -i '/^hw.camera.front=/d; /^hw.cpu.ncore=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
+          sed -i '/^hw.camera.front=/d' "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
           echo "hw.camera.front=emulated" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
-          echo "hw.cpu.ncore=$(nproc)" >> "$ANDROID_AVD_HOME/haylen-ui-tests.avd/config.ini"
       - name: Create an upload key
         run: uv run --locked haylen --verbose app sign samples/tests --target android
       - name: Start the protected release
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target android --app samples/tests --config Release
       - name: UI tests on the emulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target android
-      - name: Keep the results of the UI tests
+      # A failed step keeps the output of the emulator, the log of the device and the records of the system about apps that stopped responding or crashed, which the start and the UI tests write into "build/logs", with the screenshots of the UI tests.
+      - name: Keep the logs and the results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: android-ui-results
-          path: build/apps/*/ui-tests/android
+          path: |
+            build/logs/android-*
+            build/apps/*/ui-tests/android
           retention-days: 3
           if-no-files-found: ignore
       - uses: ./.github/actions/compiler-cache
