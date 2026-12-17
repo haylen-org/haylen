@@ -12,7 +12,7 @@ namespace haylen::plugins {
 // Connects the replies and events of native code and the actions of screen readers to the app while it runs, keeps the textures of the video streams that the app draws current at the start of every frame.
 class PlatformPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.platform.PlatformPlugin";
+    static constexpr std::string_view kService = "haylen.platform.Platform";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

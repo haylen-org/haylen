@@ -101,7 +101,7 @@ class EngineTest : public ::testing::Test {
         explicit FailingStartPlugin(int& stopCount) : stops(stopCount) {}
 
         void define(haylen::core::PluginDefinition& definition) override {
-            definition.setId("test.failingStart");
+            definition.setId("test.failing-start");
             definition.setName("Failing start");
         }
         void start(haylen::core::Engine&) override {

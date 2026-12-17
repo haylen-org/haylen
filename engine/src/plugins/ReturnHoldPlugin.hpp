@@ -16,7 +16,7 @@ class ReturnHoldPlugin final : public core::Plugin {
   public:
     explicit ReturnHoldPlugin(platform::Host& platformHost) noexcept : host(platformHost) {}
 
-    static constexpr std::string_view kService = "haylen.platform.ReturnHoldPlugin";
+    static constexpr std::string_view kService = "haylen.platform.ReturnHold";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

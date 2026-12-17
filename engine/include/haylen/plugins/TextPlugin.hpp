@@ -35,7 +35,7 @@ class TextPlugin final : public core::Plugin {
   public:
     explicit TextPlugin(platform::Host& platformHost) : host(platformHost) {}
 
-    static constexpr std::string_view kService = "haylen.text.TextPlugin";
+    static constexpr std::string_view kService = "haylen.text.Text";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

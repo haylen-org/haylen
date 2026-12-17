@@ -19,7 +19,7 @@ class VideoPlugin final : public core::Plugin {
   public:
     explicit VideoPlugin(platform::Host& platformHost) : host(platformHost) {}
 
-    static constexpr std::string_view kService = "haylen.video.VideoPlugin";
+    static constexpr std::string_view kService = "haylen.video.Video";
 
     void define(core::PluginDefinition& definition) override;
     void stop(core::Engine& engine) override;

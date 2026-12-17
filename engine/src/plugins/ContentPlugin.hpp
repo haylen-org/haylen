@@ -18,7 +18,7 @@ class ContentPlugin final : public core::Plugin {
     ContentPlugin();
     ~ContentPlugin() override;
 
-    static constexpr std::string_view kService = "haylen.content.ContentPlugin";
+    static constexpr std::string_view kService = "haylen.content.Content";
 
     void define(core::PluginDefinition& definition) override;
 

@@ -509,7 +509,7 @@ A plugin is the usual home for C++ handlers, because its `start` runs with every
 class CloudSavePlugin final : public haylen::core::Plugin {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
-        definition.setId("app.cloudSave");
+        definition.setId("app.cloud-save");
     }
 
     void start(haylen::core::Engine& engine) override {

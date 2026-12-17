@@ -31,7 +31,7 @@ namespace haylen::plugins {
 // Registers the `tiled` asset type for `.tmj` maps, the `tiledWorld` type for `.world` files and the `tiledRules` type for automapping rules.
 class TiledPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.tiled.TiledPlugin";
+    static constexpr std::string_view kService = "haylen.tiled.Tiled";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;
