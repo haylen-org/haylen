@@ -1,12 +1,10 @@
--- A small village of the glTF models of the test project on a meadow, which the tests of the category share: four cottages that face the square in the middle and a windmill behind them whose sails turn through the animation of its file. Each building keeps its name, where it stands and the box it fills, which tests use to label it and to find what stands in front of it.
+-- A small village of the glTF models of the test project, which the tests of the category share on the plinth of the 3D stage: four cottages that face the square in the middle and a windmill behind them whose sails turn through the animation of its file. Each building keeps its name, where it stands and the box it fills, which tests use to label it and to find what stands in front of it.
 local animation3d = require('haylen.animation3d')
-local graphics3d = require('haylen.graphics3d')
 local gltf = require('haylen.gltf')
 local haylen = require('haylen')
 local m = require('haylen.math')
 
 local Model = require('categories.models-3d.model')
-local shapes = require('categories.graphics-3d.shapes')
 
 local Village = haylen.class('Village')
 
@@ -19,15 +17,13 @@ Village.buildings = {
     {name = 'Mill', file = 'models-3d/windmill.glb', position = m.vec3(0, 0, -4.5), turns = 0, half = m.vec3(0.8, 3.4, 0.9)},
 }
 
--- The side of the meadow in meters, and its height, a little under the ground of the files, so the two never draw at one depth.
+-- The side in meters of the square that the village stands in, which its plinth and its map span.
 Village.size = 14
-Village.meadowHeight = -0.1
 
 -- The table `options` takes the `world` that shows the village.
 function Village:init(options)
     local world = options.world
     self.world = world
-    self.meadow = world:add({mesh = shapes.floor(Village.size), materials = {graphics3d.newMaterial({baseColor = {r = 0.42, g = 0.66, b = 0.3, a = 1}, roughness = 1})}, transform = m.compose({0, Village.meadowHeight, 0})})
     self.documents = {}
     self.buildings = {}
     for _, building in ipairs(Village.buildings) do
@@ -80,10 +76,14 @@ function Village:sync()
     end
 end
 
--- The box of the whole village.
+-- The box of the buildings of the village.
 function Village.bounds()
-    local half = Village.size / 2
-    return m.box({-half, 0, -half}, {half, 3.4, half})
+    return m.box({-3.9, 0, -5.5}, {3.9, 3.4, 3.6})
+end
+
+-- The options of the plinth of the stage under the square of the village, which the map of the village spans.
+function Village.plinth()
+    return {size = m.vec2(Village.size, Village.size), center = m.vec2(0, 0)}
 end
 
 return Village
