@@ -49,7 +49,9 @@ function Animators:enter()
 
     local world = self:renderWorld()
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(12), materials = {parts.material('grass')}})
+    -- The plinth holds the longest row of clones, so it never grows under the camera.
+    local reach = Animators.maxRobots * Animators.spacing / 2 + 0.6
+    self:ground({size = m.vec2(reach * 2, 2.4), center = m.vec2(0, 0)})
     self.marker = world:add({mesh = parts.cylinder(), materials = {graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.sun})}, castsShadows = false})
 
     local robot = self.tree:add({name = 'Robot', tags = {'robot'}})
@@ -65,7 +67,6 @@ function Animators:enter()
     self:adopt(robot)
     self.selected = self.robots[1]
     self:arrange()
-    self.orbit:frame(m.box({-3.4, 0, -0.8}, {3.4, 1.6, 0.8}))
 
     self:frame({
         hint = 'Each robot is a tree of nodes with an animator that plays one clip on its head, arms, body and antenna. The clips also hold the glow of the bulb, which the test reads, and beep events that flash it. Tap a robot to drive it with the controls, and clone it into robots that go on from its time.',
@@ -177,11 +178,13 @@ function Animators:beep(robot)
     self.beeps = self.beeps + 1
 end
 
--- Stands the robots in a row across the stage.
+-- Stands the robots in a row around the middle, and frames the row.
 function Animators:arrange()
     for index, robot in ipairs(self.robots) do
         robot.root.position = m.vec3((index - (#self.robots + 1) / 2) * Animators.spacing, 0, 0)
     end
+    local reach = #self.robots * Animators.spacing / 2
+    self:look({bounds = m.box({-reach, 0, -0.5}, {reach, 1.6, 0.5})})
 end
 
 -- A clone copies the robot with its animator, which shares its clips, goes on from its time and keeps playing on its own.
