@@ -1,5 +1,4 @@
 -- Links of a navigation mesh across gaps that its surface does not cover: a cliff whose top the ground reaches only through a ladder that the bake placed, a jump down that goes one way and a pair of teleport pads that the test adds while it runs. Two walkers of a crowd head for the goal that the person drags or taps: the gold one crosses every link by its kind on its own, and the blue one waits at the start of a link until its climb ends, the way an app plays an animation. The person turns each link on and off. The code card shows the calls with the values on screen.
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
@@ -28,21 +27,21 @@ Links.links = {
 -- How long the blue walker takes to climb a link before the test lets it go on.
 Links.climbTime = 1
 
--- The colors of the walkers and of the links, in sRGB.
-Links.colors = {
-    gold = {r = 1, g = 0.79, b = 0.24, a = 1},
-    blue = {r = 0.45, g = 0.65, b = 1, a = 1},
-    ladder = {r = 0.55, g = 0.36, b = 0.22, a = 1},
-    jump = {r = 1, g = 0.5, b = 0.3, a = 1},
-    teleport = {r = 0.3, g = 1, b = 0.85, a = 1},
-}
+-- The names of the palette of the stage that paint the walkers and the links.
+Links.paints = {gold = 'accent', blue = 'body', ladder = 'wood', jump = 'bad', teleport = 'good'}
 
 function Links:enter()
     self.goal = m.vec3(5, 3, -1)
     self.ids = {}
     self.last = 'No walker took a link yet'
     self:showLevel()
-    self.orbit:frame(m.box({-10, 0, -6}, {8, 3, 6}))
+    self:look({bounds = m.box({-10, 0, -6}, {8, 3.2, 6})})
+    self:ground({size = m.vec2(18, 12), center = m.vec2(-1, 0)})
+    self:label({text = 'Ladder', at = m.vec3(-0.12, 3.1, Links.links[1].from.z), size = 0.5})
+    self:label({text = 'Jump down', at = m.vec3(-0.6, 1.8, 2.5), size = 0.5})
+    self:label({text = 'Teleport', at = Links.links[3].from, size = 0.6})
+    self:label({text = 'Teleport', at = Links.links[3].to, size = 0.6})
+    self:legend({{'accent', 'Gold walker'}, {'body', 'Blue walker'}})
 
     self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = m.box({-10, 0, -6}, {8, 3, 6}), get = function() return self.goal end, set = function(point) self:moveGoal(point) end})
     local toggles = {}
@@ -57,14 +56,14 @@ function Links:enter()
     })
 end
 
--- Draws the ground and the cliff and bakes them with the ladder, adds the jump and the teleport to the mesh, and starts the walkers.
+-- Draws the cliff on the plinth of the stage, whose top is the ground, and bakes them with the ladder, adds the jump and the teleport to the mesh, and starts the walkers.
 function Links:showLevel()
     local world = self:renderWorld()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
     self.box = box
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Links.floor.center, Links.floor.half, geometry)
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.wall), Links.cliff.center, Links.cliff.half, geometry)
+    geometry:addBox(m.obb(Links.floor.center, nil, Links.floor.half))
+    NavDrawing.block(world, box, self:material('stone'), Links.cliff.center, Links.cliff.half, geometry)
     local ladder = Links.links[1]
     geometry:addLink(ladder.from, ladder.to, ladder.options)
     self.mesh = navigation3d.build(geometry, {agentRadius = 0.4, tileSize = 16})
@@ -73,7 +72,7 @@ function Links:showLevel()
         local link = Links.links[index]
         self.ids[link.key] = self.mesh:addLink(link.from, link.to, link.options)
     end
-    NavDrawing.surface(world, self.mesh, NavDrawing.material(NavDrawing.colors.surface, {model = 'unlit', doubleSided = true}))
+    NavDrawing.surface(world, self.mesh, self:material('water', {opacity = 0.5, doubleSided = true}))
     self.picker = spatial3d.newMeshBvh(self.mesh:triangles())
     self:showLinks(world)
 
@@ -82,20 +81,20 @@ function Links:showLevel()
     self.walkers = {}
     for index, walker in ipairs({{key = 'gold', text = 'Gold', traversal = 'automatic'}, {key = 'blue', text = 'Blue', traversal = 'manual'}}) do
         walker.id = self.crowd:addAgent({position = m.vec3(-6, 0, 3 - index * 2), radius = 0.4, maxSpeed = 3, linkTraversal = walker.traversal})
-        walker.instance = world:add({mesh = body, materials = {NavDrawing.material(Links.colors[walker.key])}})
+        walker.instance = world:add({mesh = body, materials = {self:material(Links.paints[walker.key])}})
         walker.climb = nil
         self.crowd:setTarget(walker.id, self.goal)
         self.walkers[index] = walker
     end
-    self.route = NavDrawing.Line(world, box, NavDrawing.material(NavDrawing.colors.path, {model = 'unlit'}), 0.1)
-    self.goalMarker = world:add({mesh = shapes.sphere(0.3), materials = {NavDrawing.material(NavDrawing.colors.goal)}})
+    self.route = NavDrawing.Line(world, box, self:material('accent'), 0.1)
+    self.goalMarker = world:add({mesh = shapes.sphere(0.3), materials = {self:material('bad')}})
 end
 
 -- Each link shows what crosses it: the rails and rungs of the ladder, the arc of the jump and the two pads of the teleport.
 function Links:showLinks(world)
     self.linkParts = {}
     local ladder = Links.links[1]
-    local wood = NavDrawing.material(Links.colors.ladder)
+    local wood = self:material(Links.paints.ladder)
     local parts = {}
     for _, side in ipairs({-0.45, 0.45}) do
         parts[#parts + 1] = world:add({mesh = self.box, materials = {wood}, transform = m.compose({-0.12, 1.5, ladder.from.z + side}, nil, {0.1, 3.2, 0.1})})
@@ -111,13 +110,13 @@ function Links:showLinks(world)
         local share = step / 12
         arc[#arc + 1] = jump.from + (jump.to - jump.from) * share + m.vec3(0, math.sin(share * math.pi) * 1.2, 0)
     end
-    local line = NavDrawing.Line(world, self.box, NavDrawing.material(Links.colors.jump, {model = 'unlit'}), 0.08)
+    local line = NavDrawing.Line(world, self.box, self:material(Links.paints.jump), 0.08)
     line:show(arc)
     self.linkParts.jump = line.legs
 
     local teleport = Links.links[3]
     local pad = NavDrawing.cylinder(0.6, 0.06)
-    local glow = graphics3d.newMaterial({baseColor = Links.colors.teleport, emissiveColor = Links.colors.teleport, emissiveStrength = 2, roughness = 0.4})
+    local glow = self:material(Links.paints.teleport, {emissive = 2})
     self.linkParts.teleport = {
         world:add({mesh = pad, materials = {glow}, transform = m.compose(teleport.from)}),
         world:add({mesh = pad, materials = {glow}, transform = m.compose(teleport.to)}),
