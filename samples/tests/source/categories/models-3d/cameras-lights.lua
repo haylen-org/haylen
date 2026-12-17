@@ -11,10 +11,17 @@ local Stage3D = require('harness.stage3d')
 local CamerasLights = haylen.class('CamerasLights', Stage3D)
 
 CamerasLights.file = 'models-3d/campsite.glb'
+CamerasLights.bounds = m.box({-2.6, 0, -2.4}, {2.6, 2.2, 2.4})
+
+-- The grass of the campsite reaches 10 cm under the origin of the file, so the campsite stands that much higher to lie on the plinth instead of sinking into it.
+CamerasLights.lift = 0.1
 
 -- The light of the sky at dusk and by day.
 CamerasLights.dusk = 0.12
 CamerasLights.day = 0.9
+
+-- How far from the camera, in meters, the daylight sun casts its shadows.
+CamerasLights.shadowDistance = 30
 
 CamerasLights.code = [[
 local source = document.nodes[11] -- "Fire Camera"
@@ -25,12 +32,9 @@ camera.rotation = node.worldRotation
 local lights = document.extensions.KHR_lights_punctual.lights]]
 
 function CamerasLights:enter()
-    local pane = self.orbit.panes[1]
     self.document = gltf.read(CamerasLights.file)
-    self.model = Model(self.document, {world = pane.world})
+    self.model = Model(self.document, {world = self:renderWorld(), position = m.vec3(0, CamerasLights.lift, 0)})
     self.model:addLights()
-    pane.sun.visible = false
-    pane.sky.intensity = CamerasLights.dusk
 
     -- Every node of the file with a camera is a view the person looks through.
     local items = {{id = 'orbit', text = 'Orbit'}}
@@ -42,7 +46,15 @@ function CamerasLights:enter()
         end
     end
     self.looking = 'orbit'
-    self.orbit:frame(m.box({-2.6, 0, -2.4}, {2.6, 2.2, 2.4}))
+    self:look({bounds = CamerasLights.bounds})
+    self:ground()
+
+    -- The campsite lies at dusk, so the sun of the stage starts off and the sky dim, and the sun that the daylight brings back shadows the whole campsite.
+    self.lighting = self:rig()
+    self.lighting.sun.visible = false
+    self.lighting.sun.shadowCascades = 2
+    self.lighting.sun.shadowDistance = CamerasLights.shadowDistance
+    self.lighting.sky.intensity = CamerasLights.dusk
 
     local toggles = {}
     for index, entry in ipairs(self.model.lights) do
@@ -60,9 +72,8 @@ function CamerasLights:enter()
 end
 
 function CamerasLights:daylight(on)
-    local pane = self.orbit.panes[1]
-    pane.sun.visible = on
-    pane.sky.intensity = on and CamerasLights.day or CamerasLights.dusk
+    self.lighting.sun.visible = on
+    self.lighting.sky.intensity = on and CamerasLights.day or CamerasLights.dusk
 end
 
 -- Looks through a camera of the file, or back through the orbit of the test with its own lens.
@@ -74,7 +85,7 @@ function CamerasLights:lookThrough(id)
         eye.fieldOfView = OrbitView.fieldOfView
         eye.nearPlane = 0.1
         eye.farPlane = 400
-        self.orbit:frame(self.orbit.bounds)
+        self:look({bounds = CamerasLights.bounds})
     elseif view.camera.type == 'orthographic' then
         local lens = view.camera.orthographic
         eye.projection = 'orthographic'
