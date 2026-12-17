@@ -1,4 +1,4 @@
--- The made-up city the drivers ride through: a grid of blocks with streets, avenues, a river with bridges, parks and buildings, generated from a seed, with the shortest routes between its corners and the drawing of the map with graphics2d.
+-- The made-up city the drivers ride through: a grid of blocks with named streets and avenues, a river with bridges, parks and buildings, generated from a seed, with the shortest routes between its corners and the drawing of the map with graphics2d.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 
@@ -13,6 +13,10 @@ City.avenue = 40
 City.riverRow = 9
 City.riverWidth = 120
 City.avenueEvery = 4
+City.riverName = 'Silver River'
+-- The names of the streets that run north and south, from west to east, and of the streets that run west and east, from north to south, by the index of their line. Every fourth one is an avenue, and the river takes the place of the tenth row.
+City.columnNames = {[0] = 'Harbor Avenue', 'Copper Street', 'Lantern Way', 'Hill Street', 'Market Avenue', 'Bridge Street', 'Garden Row', 'Cedar Street', 'Central Avenue', 'Willow Street', 'Station Street', 'Orchard Street', 'Maple Avenue', 'Bell Street', 'Fern Street', 'Mill Street', 'North Avenue'}
+City.rowNames = {[0] = 'Sunset Avenue', 'Pine Street', 'Rose Street', 'Oak Street', 'Park Avenue', 'Elm Street', 'Ivy Street', 'Bay Street', 'Riverside Avenue', City.riverName, 'Quay Street', 'Ash Street', 'Museum Avenue', 'Linden Street', 'Birch Street', 'Spruce Street', 'South Avenue'}
 
 function City:init(seed)
     self.random = Random(seed)
@@ -94,6 +98,34 @@ function City:buildLots(x, y, width, height)
             }
         end
     end
+end
+
+-- The name of the street along a line of the grid: a column for a street that runs north and south, a row otherwise.
+function City.streetName(vertical, index)
+    return vertical and City.columnNames[index] or City.rowNames[index]
+end
+
+-- The index of the line of the grid at a coordinate, a column for an x and a row for a y, or nil between lines.
+function City:lineAt(vertical, coordinate)
+    local lines = vertical and self.columns or self.rows
+    for index = 0, City.blocks do
+        if math.abs(lines[index] - coordinate) < 0.5 then
+            return index
+        end
+    end
+end
+
+-- The name of the street that a straight part of a route runs along, from one corner to the next.
+function City:streetAlong(ax, ay, bx, by)
+    local vertical = math.abs(bx - ax) < math.abs(by - ay)
+    local index = self:lineAt(vertical, vertical and ax or ay)
+    return index and City.streetName(vertical, index)
+end
+
+-- The top and the bottom of the river in world units.
+function City:riverBand()
+    local middle = self.rows[City.riverRow]
+    return middle - City.riverWidth / 2, middle + City.riverWidth / 2
 end
 
 -- The point of the corner at a column and a row of the street grid.
