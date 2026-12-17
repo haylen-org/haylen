@@ -24,16 +24,24 @@ local panel = world:addLight({type = 'rectangle', intensity = 30, range = 12,
 panel.direction = m.vec3(0, -0.97, -0.25)
 panel.widthAxis = m.vec3(1, 0, 0)]]
 
+-- The three strips of the floor from left to right, each with its roughness and its name, and how thick they stand on the plinth in meters.
+RectangleLights.finishes = {{roughness = 0.9, text = 'Rough'}, {roughness = 0.12, text = 'Polished'}, {roughness = 0.45, text = 'In between'}}
+RectangleLights.stripHeight = 0.03
+
 function RectangleLights:enter()
+    self:look({bounds = m.box({-3, 0, -2.6}, {3, 2.4, 2.6}), yaw = RectangleLights.yaw, pitch = RectangleLights.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
-    local strip = shapes.floor(2)
-    for index, roughness in ipairs({0.9, 0.12, 0.45}) do
-        local material = graphics3d.newMaterial({baseColor = {r = 0.42, g = 0.44, b = 0.48, a = 1}, roughness = roughness})
-        world:add({mesh = strip, materials = {material}, transform = m.compose({(index - 2) * 2, 0, 0}, nil, {1, 1, 2.6})})
+    self:ground()
+    local strip = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(2, RectangleLights.stripHeight, 2.6), radius = 0.01, segments = 2}))
+    for index, finish in ipairs(RectangleLights.finishes) do
+        local material = graphics3d.newMaterial({baseColor = {r = 0.42, g = 0.44, b = 0.48, a = 1}, roughness = finish.roughness})
+        local x = (index - 2) * 2
+        world:add({mesh = strip, materials = {material}, transform = m.compose({x, RectangleLights.stripHeight / 2, 0})})
+        self:label({text = finish.text, at = m.vec3(x, RectangleLights.stripHeight, 1.3)})
     end
     local copper = graphics3d.newMaterial({baseColor = {r = 0.95, g = 0.64, b = 0.54, a = 1}, metallic = 1, roughness = 0.3})
-    world:add({mesh = shapes.sphere(0.5), materials = {copper}, transform = m.compose({0, 0.5, -1.4})})
+    world:add({mesh = shapes.sphere(0.5), materials = {copper}, transform = m.compose({0, RectangleLights.stripHeight + 0.5, -1.4})})
 
     -- The panel shows as a glowing quad on the side that the light leaves, which dims with the light.
     self.glow = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 1, g = 0.95, b = 0.85, a = 1}, doubleSided = true})
@@ -45,7 +53,6 @@ function RectangleLights:enter()
     self.turn = 0
     self.tilt = math.rad(15)
     self:aim()
-    self.orbit:frame(m.box({-3, 0, -2.6}, {3, 2.4, 2.6}))
 
     self:addHandle({id = 'panel', text = 'Panel', color = Test.warm, box = RectangleLights.reach, get = function() return self.panel.position end, set = function(point) self:movePanel(point) end})
     self:frame({
