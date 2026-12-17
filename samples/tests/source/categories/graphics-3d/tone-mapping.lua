@@ -44,14 +44,14 @@ camera.exposure = 1.00
 camera.grading = nil]]
 
 function ToneMapping:enter()
+    self:look({bounds = m.box({-3.8, 0, -1.2}, {3.8, 2.9, 1.6})})
     -- The soft curve of the test project joins the curves of the engine for as long as the test lasts.
     graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
-    local floor = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.53, b = 0.5, a = 1}, roughness = 0.85})
-    world:add({mesh = shapes.floor(14), materials = {floor}})
+    self:ground()
     -- The panels glow from a quarter of white to 32 times white, each twice the one before.
-    local panel = shapes.box(1)
+    local panel = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     for index = 1, 8 do
         local glow = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, roughness = 1, emissiveColor = {r = 1, g = 0.62, b = 0.3, a = 1}, emissiveStrength = 0.25 * 2 ^ (index - 1)})
         world:add({mesh = panel, materials = {glow}, transform = m.compose({(index - 4.5) * 0.9, 1.6, -1}, nil, {0.7, 0.7, 0.1})})
@@ -65,7 +65,7 @@ function ToneMapping:enter()
     end
     pane.sun.intensity = 4
     pane.sun.direction = m.vec3(-1, -2, -1.5)
-    self.sunPoint = ToneMapping.center - pane.sun.direction:normalized() * 5
+    self.sunPoint = ToneMapping.center - pane.sun.direction:normalized() * 2.6
 
     self.right = {curve = 'agx', grading = 'none'}
     self.left = {curve = 'none'}
@@ -75,7 +75,6 @@ function ToneMapping:enter()
     end
     self.before.toneMapping = 'none'
     self:showLabels()
-    self.orbit:frame(m.box({-3.8, 0, -1.2}, {3.8, 2, 1.4}))
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = ToneMapping.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
     self:frame({
