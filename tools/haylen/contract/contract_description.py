@@ -65,13 +65,13 @@ class ContractDescription:
     def index(self, file: str, document: dict[str, Any]) -> None:
         context = document["context"]
         self.add(ContractEntry("context", context, None, context, document, file))
-        for category, key in (("enum", "enums"), ("struct", "structs"), ("event", "events")):
+        for category, key in (("enum", "enums"), ("struct", "structs")):
             for item in document.get(key, []):
                 self.add(ContractEntry(category, context, None, item["name"], item, file))
         for category, key in (("interface", "interfaces"), ("service", "services")):
             for holder in document.get(key, []):
                 self.add(ContractEntry(category, context, None, holder["name"], holder, file))
-                for nested_category, nested_key in (("enum", "enums"), ("struct", "structs")):
+                for nested_category, nested_key in (("enum", "enums"), ("struct", "structs"), ("event", "events")):
                     for item in holder.get(nested_key, []):
                         self.add(ContractEntry(nested_category, context, holder["name"], item["name"], item, file))
 
@@ -103,20 +103,24 @@ class ContractDescription:
         found: list[tuple[ContractType | None, str, str | None, str]] = []
         for _, holder in self.holders(document):
             name = holder["name"]
-            for struct in holder.get("structs", []):
-                for field in struct["fields"]:
-                    found.append((ContractType.parse(field["type"]), field["type"], name, f'the field "{field["name"]}" of the struct "{name}.{struct["name"]}"'))
+            for key, word in (("structs", "struct"), ("events", "event")):
+                for struct in holder.get(key, []):
+                    for field in struct["fields"]:
+                        found.append((ContractType.parse(field["type"]), field["type"], name, f'the field "{field["name"]}" of the {word} "{name}.{struct["name"]}"'))
             for function in holder.get("functions", []):
                 place = f'the function "{name}.{function["name"]}"'
                 for parameter in function["parameters"]:
                     found.append((ContractType.parse(parameter["type"]), parameter["type"], name, f'the parameter "{parameter["name"]}" of {place}'))
                 if "returns" in function:
                     found.append((ContractType.parse(function["returns"]["type"]), function["returns"]["type"], name, f"the result of {place}"))
-        for key in ("structs", "events"):
-            for struct in document.get(key, []):
-                for field in struct["fields"]:
-                    found.append((ContractType.parse(field["type"]), field["type"], None, f'the field "{field["name"]}" of "{struct["name"]}"'))
+        for struct in document.get("structs", []):
+            for field in struct["fields"]:
+                found.append((ContractType.parse(field["type"]), field["type"], None, f'the field "{field["name"]}" of "{struct["name"]}"'))
         return found
+
+    def events(self) -> list[ContractEntry]:
+        """Every event of the description, each nested in the service that publishes it."""
+        return [entry for entry in self.entries.values() if entry.category == "event"]
 
     def holds_variant(self, context: str, owner: str | None, parsed: ContractType | None) -> bool:
         """Whether a value of a type holds a variant, directly or in a field of a struct, whose conversion to C++ may fail."""

@@ -163,6 +163,7 @@ set(HAYLEN_TEST_SOURCES
   core/Base64Tests.cpp
   core/ContainerTests.cpp
   core/ContractLayerTests.cpp
+  core/ContractRegistryTests.cpp
   core/CoreTests.cpp
   core/EngineEventsTests.cpp
   core/EventBusTests.cpp
@@ -480,6 +481,9 @@ set_target_properties(haylen-test-c-plugin PROPERTIES C_STANDARD 11 C_STANDARD_R
 target_include_directories(haylen-test-c-plugin PUBLIC "${CMAKE_CURRENT_LIST_DIR}/data/contract/c-plugin" PRIVATE "${HAYLEN_ENGINE_DIR}/include")
 haylen_enable_warnings(haylen-test-c-plugin)
 target_link_libraries(haylen-tests PRIVATE haylen-test-c-plugin)
+
+# The layers that "haylen engine contract" generates from the description of the tests in data/contract/description, which the tests of the events and registries of a description include.
+target_include_directories(haylen-tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/data/contract/include")
 
 include("${CMAKE_CURRENT_LIST_DIR}/gpu/gpu-tests.cmake")
 
