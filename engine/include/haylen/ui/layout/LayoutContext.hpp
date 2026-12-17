@@ -45,6 +45,9 @@ class LayoutContext final {
     [[nodiscard]] static float ceilTo(float value, float pixels) noexcept;
 
   private:
+    // The share of a pixel under the middle between two pixels within which an edge counts as lying in the middle. The density of a screen, such as 25/24 pixels in a unit, and the sums of the edges in units carry the error of floats, so an edge that lies in the middle arrives a sliver under it or over it, and the slack stays far below what shows and far above that sliver.
+    static constexpr float kPixelSlack = 1.0F / 64.0F;
+
     Context& context;
     LayoutStats& stats;
     math::Vec2 density;
