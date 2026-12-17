@@ -1,6 +1,5 @@
 -- A circling voice: a small speaker flies around the head of a listener at the height of the ears, and the gains of the left and the right ear swing as it passes each side. The person sets the radius and the speed of the circle and drags the ring in front of the listener to turn the head, and the swing follows the turn. The checks read the mix of the voice through `audio.spatialMix`.
 local audio = require('haylen.audio')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -9,13 +8,15 @@ local AudioStage3D = require('categories.audio-3d.audio-stage')
 local Results = require('harness.results')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 local sounds = require('categories.audio.sounds')
 
 local Circling = haylen.class('Circling', AudioStage3D)
 
 Circling.yaw = math.rad(-20)
-Circling.pitch = math.rad(38)
+Circling.pitch = math.rad(30)
+
+-- The box of the figure of the listener, which its label stays off.
+Circling.figureBox = m.box({-0.25, 0, -0.25}, {0.25, 1.8, 0.25})
 
 -- How far in front of the listener the ring that turns the head lies, and the number of dots that mark the circle on the floor.
 Circling.facingReach = 1.5
@@ -26,7 +27,7 @@ Circling.panTolerance = 0.01
 Circling.sideShare = 0.5
 
 function Circling:enter()
-    self.radius = 3
+    self.radius = 2.5
     self.speed = 120
     self.angle = 0
     self.facing = m.vec3(0, 0, -1)
@@ -35,11 +36,11 @@ function Circling:enter()
     self.heardSides = {}
     self.results = Results(self.entry.code)
 
-    self:addGround(16)
     self.figure = self:addFigure()
     self.speaker = self:addSpeaker(0.35)
     local world = self:renderWorld()
-    local dot, mark = shapes.sphere(1), graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.cream})
+    local dot = parts.cylinder()
+    local mark = self:material('scenery')
     self.marks = {}
     for index = 1, Circling.dots do
         self.marks[index] = world:add({mesh = dot, materials = {mark}, castsShadows = false})
@@ -48,17 +49,34 @@ function Circling:enter()
     audio.setListener(self.listener)
     self.voice = self:play(sounds.get('audio/generated/pluck-loop.wav'), {loop = true, position = self:voicePosition()})
     self:placeScene()
-    self.orbit:frame(m.box({-4, 0, -4}, {4, 2, 4}))
+    self:frameCircle()
+    self:label({text = 'Listener', at = self.listener.position + m.vec3(0, 0.2, 0), around = Circling.figureBox, side = 'left'})
+    self.voiceLabel = self:label({text = 'Voice', at = self:voicePosition(), size = 0.3})
 
-    self:addHandle({id = 'facing', text = 'Facing', color = Test.warm, box = m.box({-6, 0.05, -6}, {6, 0.05, 6}), get = function() return self.origin + self.facing * Circling.facingReach + m.vec3(0, 0.05, 0) end, set = function(point) self:turn(point) end})
+    self:addHandle({id = 'facing', text = 'Facing', color = Test.warm, box = m.box({-Circling.facingReach, 0.05, -Circling.facingReach}, {Circling.facingReach, 0.05, Circling.facingReach}), get = function() return self.origin + self.facing * Circling.facingReach + m.vec3(0, 0.05, 0) end, set = function(point) self:turn(point) end})
     self:frame({
         hint = 'The voice circles the head, and each ear hears it louder on its own side: the right ear while it passes on the right, the left ear on the left, both alike in front and behind. Drag the ring Facing to turn the head, and the swing turns with it. The distance stays the same, so the gain and the pitch hold.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Radius, in meters', ui.slider{id = 'radius', min = 1, max = 8, step = 0.5, value = self.radius, showValue = true, decimals = 1, onChange = function(event) self.radius = event.value end}},
+            ui.formField{label = 'Radius, in meters', ui.slider{id = 'radius', min = 1, max = 8, step = 0.5, value = self.radius, showValue = true, decimals = 1, onChange = function(event) self:setRadius(event.value) end}},
             ui.formField{label = 'Speed, in degrees a second', ui.slider{id = 'speed', min = 0, max = 360, step = 10, value = self.speed, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end}},
         },
     })
+end
+
+-- The circle of the voice with the listener in its middle, which the camera frames whole on a plinth with room around it, again whenever the radius changes.
+function Circling:frameCircle()
+    local reach = self.radius + 0.3
+    self:look({bounds = m.box({-reach, 0, -reach}, {reach, AudioStage3D.earHeight + 0.3, reach})})
+    if self.plinth then
+        self:renderWorld():remove(self.plinth)
+    end
+    self.plinth = self:ground()
+end
+
+function Circling:setRadius(value)
+    self.radius = value
+    self:frameCircle()
 end
 
 -- Where the voice flies now, around the head at the height of the ears.
@@ -81,7 +99,10 @@ function Circling:placeScene()
     self:placeSpeaker(self.speaker, at, self.listener.position - at)
     for index, dot in ipairs(self.marks) do
         local angle = (index - 1) / Circling.dots * math.pi * 2
-        dot.transform = m.compose({math.cos(angle) * self.radius, 0.02, math.sin(angle) * self.radius}, nil, {0.04, 0.02, 0.04})
+        dot.transform = m.compose({math.cos(angle) * self.radius, 0.005, math.sin(angle) * self.radius}, nil, {0.09, 0.01, 0.09})
+    end
+    if self.voiceLabel then
+        self.moveLabel(self.voiceLabel, at)
     end
 end
 
@@ -108,7 +129,7 @@ function Circling:source()
     local at = self:voicePosition()
     local mix = audio.spatialMix(self.voice)
     local lines = {
-        'local voice = audio.play(pluck, {loop = true, position = m.vec3(3, 1.6, 0)})',
+        string.format('local voice = audio.play(pluck, {loop = true, position = m.vec3(%.1f, 1.6, 0)})', self.radius),
         string.format('audio.setListener({position = m.vec3(0, 1.6, 0), forward = m.vec3(%.2f, 0, %.2f)})', self.facing.x, self.facing.z),
         string.format('audio.setPosition(voice, %.1f, 1.6, %.1f) -- %d degrees a second on %.1f meters.', at.x, at.z, self.speed, self.radius),
         string.format('local mix = audio.spatialMix(voice) -- Left %.2f, right %.2f.', mix and mix.left or 0, mix and mix.right or 0),

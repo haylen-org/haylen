@@ -28,13 +28,16 @@ Distance.chartRange = 45
 -- The box of a post around its top, which the label of its distance stays off.
 Distance.postBox = m.box({-0.06, -0.6, -0.06}, {0.06, 0, 0.06})
 
+-- The box of the figure of the listener, which its label stays off.
+Distance.figureBox = m.box({-0.25, 0, -0.25}, {0.25, 1.8, 0.25})
+
 -- The points of the curve of the chart, and the largest gap between the gain of the mix and the gain that a check expects that still passes.
 Distance.curveSteps = 90
 Distance.gainTolerance = 0.001
 
--- The size of the chart on the screen and the room around its plot for its title and its labels.
-Distance.chartWidth = 380
-Distance.chartHeight = 250
+-- The size of the room of the chart on the screen and the room around its plot for its title and its labels.
+Distance.chartWidth = 340
+Distance.chartHeight = 230
 Distance.chartPadding = {left = 56, right = 20, top = 44, bottom = 44}
 
 function Distance:enter()
@@ -46,23 +49,24 @@ function Distance:enter()
     self.reported = {}
     self.results = Results(self.entry.code)
 
-    self:addGround(Distance.trackLength + 16, m.vec3(0, 0, -Distance.trackLength / 2))
+    self:look({bounds = m.box({-1.6, 0, -Distance.trackLength - 0.5}, {1.6, AudioStage3D.earHeight + 0.3, 0.5})})
+    self:ground()
     local world = self:renderWorld()
     local block = shapes.box(1)
-    local post = parts.material('stone')
+    local post = self:material('wood')
     for distance = Distance.postGap, Distance.trackLength, Distance.postGap do
         local at = m.vec3(1.4, 0.3, -distance)
         world:add({mesh = block, materials = {post}, transform = m.compose(at, nil, {0.12, 0.6, 0.12})})
         self:label({text = string.format('%d m', distance), at = at + m.vec3(0, 0.3, 0), box = Distance.postBox, side = 'above'})
     end
-    world:add({mesh = block, materials = {parts.material('stone', {roughness = 0.95})}, transform = m.compose({0, 0.01, -Distance.trackLength / 2}, nil, {1.6, 0.02, Distance.trackLength})})
-    self.stand = world:add({mesh = parts.cylinder(), materials = {parts.material('ink')}})
+    world:add({mesh = block, materials = {self:material('scenery')}, transform = m.compose({0, 0.01, -Distance.trackLength / 2}, nil, {1.6, 0.02, Distance.trackLength})})
+    self.stand = world:add({mesh = parts.cylinder(), materials = {self:material('metal')}})
     self.speaker = self:addSpeaker(0.5)
     self.listener = self:placeFigure(self:addFigure(), self.origin, m.vec3(0, 0, -1))
     audio.setListener(self.listener)
     self.voice = self:play(sounds.track('audio/music/calm-loop.mp3'), {loop = true, position = self.speakerAt})
     self:placeSpeakerOnStand()
-    self.orbit:frame(m.box({-3, 0, -24}, {3, 2, 1}))
+    self:label({text = 'Listener', at = self.listener.position + m.vec3(0, 0.2, 0), around = Distance.figureBox, side = 'left'})
 
     self:addHandle({id = 'speaker', text = 'Speaker', color = Test.warm, box = m.box({-3, self.speakerAt.y, -Distance.trackLength}, {3, self.speakerAt.y, -0.3}), get = function() return self.speakerAt end, set = function(point) self:moveSpeaker(point) end})
     local settings = audio.spatialization('world')
@@ -75,6 +79,7 @@ function Distance:enter()
             ui.formField{label = 'Maximum distance, in meters', ui.slider{id = 'maxDistance', min = 6, max = 60, step = 1, value = settings.maxDistance, showValue = true, decimals = 0, onChange = function(event) self:apply({maxDistance = event.value}) end}},
             ui.formField{label = 'Rolloff', ui.slider{id = 'rolloff', min = 0.1, max = 4, step = 0.1, value = settings.rolloff, showValue = true, decimals = 1, onChange = function(event) self:apply({rolloff = event.value}) end}},
         },
+        overlay = {AudioStage3D.chartRoom('gainChart', Distance.chartWidth, Distance.chartHeight)},
     })
 end
 
@@ -191,18 +196,16 @@ function Distance:curve(plot)
     return points
 end
 
--- The chart of the gain by distance in the lower right corner of the play area, with the reference and the maximum distance and the speaker on the curve.
+-- The chart of the gain by distance in its room in the lower right corner of the view, with the reference and the maximum distance and the speaker on the curve.
 function Distance:drawChart()
-    local stage = self.stage
-    local width = math.min(Distance.chartWidth, stage.width - 32)
-    local height = Distance.chartHeight
-    local x, y = stage.x + stage.width - 16 - width, stage.y + stage.height - 16 - height
+    local area = self:drawChartPlate('gainChart', 'Gain by distance')
+    if not area then
+        return
+    end
     local padding = Distance.chartPadding
-    local plot = {x = x + padding.left, y = y + padding.top, width = width - padding.left - padding.right, height = height - padding.top - padding.bottom}
+    local plot = {x = area.x + padding.left, y = area.y + padding.top, width = area.width - padding.left - padding.right, height = area.height - padding.top - padding.bottom}
     local settings = audio.spatialization('world')
 
-    graphics2d.drawShape({x, y, width, height}, {radius = 16, color = '#E0141824', borderWidth = 2, borderColor = Test.line, layer = 40})
-    Test.caption('Gain by distance', x + 18, y + 12, {size = 20, color = Test.ink, wrap = false, layer = 41})
     graphics2d.drawLine(plot.x, plot.y, plot.x, plot.y + plot.height, 2, Test.muted, {layer = 41})
     graphics2d.drawLine(plot.x, plot.y + plot.height, plot.x + plot.width, plot.y + plot.height, 2, Test.muted, {layer = 41})
     Test.caption('1', plot.x - 10, plot.y, {size = 16, color = Test.muted, anchor = {1, 0.5}, wrap = false, layer = 41})
