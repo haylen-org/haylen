@@ -25,19 +25,25 @@ local mirror = graphics3d.newScreenReflections({maxRoughness = 0.6, distance = 1
 graphics3d.addEffect('floorReflections', mirror, {owner = self})
 camera.effects = {'floorReflections'}]]
 
+-- How thick the polished slab under the scene stands, in meters.
+ScreenReflections.slabHeight = 0.12
+
 function ScreenReflections:enter()
+    self:look({bounds = m.box({-1.6, 0, -1.4}, {1.6, 1.8, 1.4}), yaw = ScreenReflections.yaw, pitch = ScreenReflections.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     self.floorMaterial = graphics3d.newMaterial({baseColor = {r = 0.08, g = 0.08, b = 0.1, a = 1}, roughness = 0.05})
-    world:add({mesh = shapes.floor(12), materials = {self.floorMaterial}})
+    local primitives = graphics3d.primitives
+    local slab = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(4.4, ScreenReflections.slabHeight, 3.6), radius = 0.04, segments = 3}))
+    world:add({mesh = slab, materials = {self.floorMaterial}, transform = m.compose({0, -ScreenReflections.slabHeight / 2, 0})})
     local colors = {{r = 1, g = 0.35, b = 0.2, a = 1}, {r = 0.3, g = 0.9, b = 0.5, a = 1}, {r = 0.3, g = 0.55, b = 1, a = 1}}
-    local pillar = shapes.box(0.3)
+    local pillar = graphics3d.newMesh(primitives.cylinder({topRadius = 0.13, bottomRadius = 0.13, height = 1.8, radialSegments = 32}))
     for index, color in ipairs(colors) do
         local glow = graphics3d.newMaterial({model = 'unlit', baseColor = color})
-        world:add({mesh = pillar, materials = {glow}, transform = m.compose({-1.8 + index * 0.9, 0.9, -1.2}, nil, {1, 6, 1})})
+        world:add({mesh = pillar, materials = {glow}, transform = m.compose({-1.8 + index * 0.9, 0.9, -1.2})})
     end
-    local cube = shapes.box(0.5)
-    local clay = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.6, b = 0.35, a = 1}, roughness = 0.6})
+    local cube = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.5, 0.5, 0.5), radius = 0.04, segments = 3}))
+    local clay = self:material('wood')
     self.cubes = {}
     for index = 0, 1 do
         self.cubes[#self.cubes + 1] = world:add({mesh = cube, materials = {clay}, transform = m.compose({-1 + index * 2, 0.25, 0.4})})
@@ -55,7 +61,6 @@ function ScreenReflections:enter()
     self:setLabels('Without reflections', 'With reflections')
     self.time = 0
     self.turning = true
-    self.orbit:frame(m.box({-1.6, 0, -1.4}, {1.6, 1.8, 1.4}))
 
     self:addHandle({id = 'orb', text = 'Orb', color = Test.warm, get = function() return self.orbPoint end, set = function(point) self:moveOrb(point) end})
     self:frame({
