@@ -61,16 +61,16 @@ function Transparency.boxes(parts)
 end
 
 function Transparency:enter()
+    self:look({bounds = m.box({-2.9, 0, -1}, {2.7, 1.8, 2}), yaw = Transparency.yaw, pitch = Transparency.pitch})
     self.alpha = 0.5
     local world = self:renderWorld()
-    local stone = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.52, b = 0.48, a = 1}, roughness = 0.9})
     local pane = graphics3d.newMaterial({baseColor = {r = 1, g = 1, b = 1, a = 0.45}, roughness = 0.1, alphaMode = 'blend', doubleSided = true})
     local amber = graphics3d.newMaterial({baseColor = {r = 1, g = 0.7, b = 0.2, a = 0.5}, roughness = 0.2, alphaMode = 'blend', doubleSided = true})
     local violet = graphics3d.newMaterial({baseColor = {r = 0.6, g = 0.3, b = 1, a = 0.5}, roughness = 0.2, alphaMode = 'blend', doubleSided = true})
     self.glass = graphics3d.newMaterial({baseColor = {r = 0.75, g = 0.9, b = 1, a = 0.3}, roughness = 0.05, alphaMode = 'blend', doubleSided = true})
     self.ghost = graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.95, b = 1, a = self.alpha}, roughness = 0.4, alphaMode = 'blend', depthWrite = 'prepass'})
     self.balls = graphics3d.newMaterial({baseColor = {r = Transparency.ballColor.r, g = Transparency.ballColor.g, b = Transparency.ballColor.b, a = self.alpha}, roughness = 0.6, alphaMode = 'hashed'})
-    world:add({mesh = shapes.floor(12), materials = {stone}})
+    self:ground()
 
     local plate = Transparency.boxes({{size = {1.1, 1.1, 0.02}, place = {0, 0, 0}}})
     local tints = {{r = 1, g = 0.3, b = 0.3, a = 1}, {r = 0.3, g = 1, b = 0.4, a = 1}, {r = 0.35, g = 0.5, b = 1, a = 1}}
@@ -93,7 +93,6 @@ function Transparency:enter()
     eye.clear = 'color'
     eye.clearColor = {r = 0.2, g = 0.24, b = 0.3, a = 1}
     eye.antialiasing = 'temporal'
-    self.orbit:frame(m.box({-2.9, 0, -1}, {2.7, 1.8, 2}))
 
     self:addHandle({id = 'ghost', text = 'Ghost', box = Transparency.room, color = Test.violet, get = function() return self.ghostPoint end, set = function(point) self.ghostPoint = point end})
     self:addHandle({id = 'ball', text = 'Glass ball', box = Transparency.room, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
