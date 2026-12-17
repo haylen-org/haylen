@@ -26,7 +26,7 @@ Antialiasing.scaleNames = {[0.5] = 'half resolution', [1] = 'native resolution',
 Antialiasing.sky = {r = 0.62, g = 0.76, b = 0.94, a = 1}
 
 -- The height the frame turns at, the part of the ground it stays over, and the radius of the ball.
-Antialiasing.frameHeight = 1.1
+Antialiasing.frameHeight = 1.3
 Antialiasing.frameBox = m.box({-3, Antialiasing.frameHeight, -2}, {3, Antialiasing.frameHeight, 2})
 Antialiasing.ballRadius = 0.35
 
@@ -43,6 +43,7 @@ function Antialiasing:enter()
     self.method = 'temporal'
     self.framePoint = m.vec3(1.4, Antialiasing.frameHeight, -0.6)
     self.ballPoint = m.vec3(-1.5, Antialiasing.ballRadius, 0.6)
+    self:look({bounds = m.box({-3.5, 0, -4.5}, {3.5, 1.8, 1.2}), yaw = Antialiasing.yaw, pitch = Antialiasing.pitch})
     self.scenes = {self:build(self:renderWorld(1)), self:build(self:renderWorld(2))}
     graphics3d.addAntialiasing('stairs', graphics3d.newSmaa({diagonalSteps = 0}), {owner = self})
     for index = 1, 2 do
@@ -52,7 +53,6 @@ function Antialiasing:enter()
         eye.samples = 1
     end
     self:eye(2).antialiasing = 'temporal'
-    self.orbit:frame(m.box({-3.5, 0, -4.5}, {3.5, 1.8, 1.2}))
 
     self:addHandle({id = 'frame', text = 'Frame', pane = 2, box = Antialiasing.frameBox, color = Test.warm, get = function() return self.framePoint end, set = function(point) self.framePoint = point end})
     self:frame({
@@ -73,10 +73,10 @@ function Antialiasing:build(world)
     local ground = graphics3d.newMaterial({baseColor = {r = 0.42, g = 0.5, b = 0.36, a = 1}, roughness = 0.9})
     local wood = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.38, b = 0.24, a = 1}, roughness = 0.7})
     local wire = graphics3d.newMaterial({baseColor = {r = 0.12, g = 0.12, b = 0.14, a = 1}, metallic = 1, roughness = 0.35})
-    local brass = graphics3d.newMaterial({baseColor = {r = 0.95, g = 0.75, b = 0.4, a = 1}, metallic = 1, roughness = 0.25})
+    local yellow = graphics3d.newMaterial({baseColor = m.color('#FFFFC93C'), roughness = 0.45})
     local paint = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.2, b = 0.18, a = 1}, roughness = 0.4})
     world:add({mesh = shapes.floor(16), materials = {ground}})
-    local post = shapes.box(1)
+    local post = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     for index = 0, 23 do
         world:add({mesh = post, materials = {wood}, transform = m.compose({-6 + index * 0.5, 0.5, -2.5 - index * 0.1}, nil, {0.05, 1, 0.05})})
     end
@@ -85,7 +85,7 @@ function Antialiasing:build(world)
     end
     local bars = {}
     for index = 1, 4 do
-        bars[index] = world:add({mesh = post, materials = {brass}})
+        bars[index] = world:add({mesh = post, materials = {yellow}})
     end
     local ball = world:add({mesh = shapes.sphere(Antialiasing.ballRadius), materials = {paint}, transform = m.compose(self.ballPoint)})
     return {world = world, bars = bars, ball = ball}
@@ -99,7 +99,7 @@ end
 -- The four bars of a square frame that turns around its middle above the ground.
 function Antialiasing:placeFrame()
     local turn = m.fromAxisAngle(m.vec3(0.2, 1, 0.1):normalized(), self.turn)
-    local bars = {{m.vec3(0, 0.45, 0), {0.9, 0.025, 0.025}}, {m.vec3(0, -0.45, 0), {0.9, 0.025, 0.025}}, {m.vec3(0.45, 0, 0), {0.025, 0.9, 0.025}}, {m.vec3(-0.45, 0, 0), {0.025, 0.9, 0.025}}}
+    local bars = {{m.vec3(0, 0.7, 0), {1.4, 0.03, 0.03}}, {m.vec3(0, -0.7, 0), {1.4, 0.03, 0.03}}, {m.vec3(0.7, 0, 0), {0.03, 1.4, 0.03}}, {m.vec3(-0.7, 0, 0), {0.03, 1.4, 0.03}}}
     for _, scene in ipairs(self.scenes) do
         for index, bar in ipairs(bars) do
             scene.bars[index].transform = m.compose(self.framePoint + turn:rotate(bar[1]), turn, bar[2])
