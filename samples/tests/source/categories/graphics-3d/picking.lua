@@ -38,18 +38,32 @@ Picking.spacing = 1.4
 Picking.rowSpacing = 1.7
 
 Picking.code = [[
-local rock = graphics3d.meshTools.generateLods(data, {levels = 2, ratio = 0.3, maxError = 0.02, screenSize = 0.14})
+local rock = graphics3d.meshTools.generateLods(graphics3d.meshTools.weld(data), {levels = 2, ratio = 0.3, maxError = 0.05, screenSize = 0.14})
 local mesh = graphics3d.newMesh({positions = points, indices = indices, lods = levels, pickable = true})
 local instance = world:add({mesh = mesh, materials = {fine, middle, coarse}, lodBias = 1, maxDistance = 12})
 local hit = world:raycast(m.ray3d(post, direction), {layers = 1})
 hit.instance.materials = {fineLit, middleLit, coarseLit}
 print(hit.instance.lodLevel, hit.point, hit.distance)]]
 
--- A rock with three levels of detail, whose levels each name a material of their own, so the colors show which level draws. Each level keeps the surface within a few centimeters of the mesh, so a coarser level draws the same rock with fewer triangles.
+-- The seed of the noise that shapes the rocks, how far the noise pushes the surface in and out as a share of the radius, and how many bumps cross a rock.
+Picking.rockSeed = 11
+Picking.roughness = 0.22
+Picking.bumps = 1.1
+
+-- A rock with three levels of detail, whose levels each name a material of their own, so the colors show which level draws. The rock is a sphere of even triangles whose surface the noise pushes in and out into lumps and hollows, welded so its triangles share their corners and simplify. Each level keeps the surface within a few centimeters of the mesh, so a coarser level draws the same rock with fewer triangles.
 function Picking.rock()
     local tools = graphics3d.meshTools
-    local data = graphics3d.primitives.sphere({radius = 0.35, widthSegments = 24, heightSegments = 16})
-    local detailed = tools.generateLods(data, {levels = 2, ratio = 0.3, maxError = 0.02, screenSize = 0.14})
+    local sphere = graphics3d.primitives.icosphere({radius = 0.35, subdivisions = 5})
+    local noise = m.noise3d(Picking.rockSeed)
+    local positions = sphere:attribute('position')
+    for index, point in ipairs(positions) do
+        local direction = point:normalized() * Picking.bumps
+        local lump = noise:simplex(direction.x, direction.y, direction.z) * 0.7 + noise:simplex(direction.x * 2.3, direction.y * 2.3, direction.z * 2.3) * 0.3
+        positions[index] = point * (1 + Picking.roughness * lump)
+    end
+    local welded = tools.weld(graphics3d.newMeshData({positions = positions, indices = sphere:indices()}))
+    local data = graphics3d.newMeshData({positions = welded:attribute('position'), indices = welded:indices(), generateNormals = math.pi})
+    local detailed = tools.generateLods(data, {levels = 2, ratio = 0.3, maxError = 0.05, screenSize = 0.14})
     local levels = {}
     for index, level in ipairs(detailed.lods) do
         levels[index] = {screenSize = level.screenSize, submeshes = {{firstIndex = level.submeshes[1].firstIndex, indexCount = level.submeshes[1].indexCount, material = index + 1}}}
@@ -58,10 +72,11 @@ function Picking.rock()
 end
 
 function Picking:enter()
+    self:look({bounds = m.box({-1, 0, -5}, {1, 1.4, 2.5}), yaw = Picking.yaw, pitch = Picking.pitch})
     self.time = 0
     self.post = m.vec3(0, 1.2, 2)
     local world = self:renderWorld()
-    world:add({mesh = shapes.floor(40), materials = {graphics3d.newMaterial({baseColor = {r = 0.3, g = 0.33, b = 0.28, a = 1}, roughness = 0.95})}, layers = 2})
+    self:ground({size = m.vec2(16, 46), center = m.vec2(0, -18)})
 
     -- Each level has a plain material and a lit one, which glows in the same color while the beam hits the rock.
     self.plain, self.lit = {}, {}
@@ -85,9 +100,8 @@ function Picking:enter()
     self.beam = world:add({mesh = shapes.box(1), materials = {beam}, layers = 2, castsShadows = false})
     self.marker = world:add({mesh = shapes.sphere(0.07), materials = {beam}, layers = 2, castsShadows = false, visible = false})
     self.lamp = world:add({mesh = shapes.sphere(0.12), materials = {beam}, layers = 2, castsShadows = false})
-    self.pole = world:add({mesh = shapes.box(1), materials = {graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.55, b = 0.6, a = 1}, metallic = 1, roughness = 0.4})}, layers = 2})
+    self.pole = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3})), materials = {graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.55, b = 0.6, a = 1}, metallic = 1, roughness = 0.4})}, layers = 2})
 
-    self.orbit:frame(m.box({-1, 0, -5}, {1, 1.4, 2.5}))
     local legend = {}
     for _, level in ipairs(Picking.levels) do
         legend[#legend + 1] = {level.hex, level.name}
