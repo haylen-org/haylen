@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `6ff4e4f03669cca6b3cd94df0092adcdcc0ff5725d7d6638fb5e1a5dd9f44d6b`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a19ea750b22a78d2a38fd582c66780f075786f755a14af6bb212121b65b02b32`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -293,6 +293,19 @@ typedef struct HaylenCoreStartHoldsOptions {
 // The id of the type of `HaylenCoreStartHoldsOptions`, the hash of `haylen.core.StartHolds.Options`.
 static const uint64_t HAYLEN_CORE_START_HOLDS_OPTIONS_TYPE = 0xC59DD80028E36473ULL;
 
+// A launch phase of the process.
+enum HaylenCoreEmbeddingPhase { HAYLEN_CORE_EMBEDDING_PHASE_EARLY = 0, HAYLEN_CORE_EMBEDDING_PHASE_PLATFORM = 1, HAYLEN_CORE_EMBEDDING_PHASE_READY = 2 };
+
+// How the player of the process starts.
+typedef struct HaylenCoreEmbeddingOptions {
+    HaylenStruct header;
+    const HaylenString* arguments;
+    size_t argumentsCount;
+} HaylenCoreEmbeddingOptions;
+
+// The id of the type of `HaylenCoreEmbeddingOptions`, the hash of `haylen.core.Embedding.Options`.
+static const uint64_t HAYLEN_CORE_EMBEDDING_OPTIONS_TYPE = 0xD28BA5BF6994602EULL;
+
 // The accessors of the objects of a type that a plugin registers through `Types.add`, which the engine calls with the object in `target`, such as the inspector that lists a property or a tween that animates it. A property and a method are named by their place in the definition of the type.
 typedef struct HaylenCoreTypeAccessorsTable {
     // Reads a property of the object.
@@ -449,6 +462,31 @@ typedef struct HaylenCoreStartHoldsTable {
     // Keeps the app from starting until the owner ends or the bound passes.
     HaylenResult (*hold)(void* self, const HaylenCoreStartHoldsOptions* options, HaylenError* error);
 } HaylenCoreStartHoldsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenCoreEmbeddingTable`.
+static const char HAYLEN_CORE_EMBEDDING_SERVICE[] = "haylen.core.Embedding";
+
+// The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.
+typedef struct HaylenCoreEmbeddingTable {
+    // Starts the plugins of the process and runs every launch phase up to this one that has not run, at the point of the platform that the phase names. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status of `getExitStatus`.
+    bool (*launch)(void* self, uint32_t phase);
+    // Creates the player of the process for the arguments of its command line, the first one being the program, once the window of the runtime exists.
+    HaylenResult (*create)(void* self, const HaylenCoreEmbeddingOptions* options, HaylenError* error);
+    // Starts the first app once the window is open and its graphics device started.
+    HaylenResult (*start)(void* self, HaylenError* error);
+    // Plays one frame of the seconds since the last one, which delivers the events that the platform posted since then first.
+    void (*frame)(void* self, double seconds);
+    // Tells the app that the platform suspends it, such as when it goes to the background, which halts the app as its lifecycle options decide.
+    void (*suspend)(void* self);
+    // Tells the app that the platform resumes it after `suspend`.
+    void (*resume)(void* self);
+    // Ends the app that plays and the player as the window closes.
+    void (*destroy)(void* self);
+    // Stops the plugins of the process in reverse order, where the platform reports the end of the process.
+    void (*shutdown)(void* self);
+    // Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with.
+    int32_t (*getExitStatus)(void* self);
+} HaylenCoreEmbeddingTable;
 
 #ifdef __cplusplus
 }

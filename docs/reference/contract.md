@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 8 of the contract.
+The engine follows version 9 of the contract.
 
 ## The context core
 
@@ -433,6 +433,40 @@ How a hold keeps the start of the app.
 | `owner` | `owner` | The owner whose end ends the hold. |
 | `seconds` | `f64` | The longest the hold keeps the start, after which the log names its reason and the app starts, or 0 for a hold without a bound. |
 | `reason` | `string` | What the hold waits for, in a sentence that the log shows when the bound passes. |
+
+### `haylen.core.Embedding`
+
+A singleton service. The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform. The C++ layer calls it through `core::EmbeddingClient` and implements it through `core::EmbeddingProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `launch(phase: enum<Phase>)` | `bool` | `frame` | None | Starts the plugins of the process and runs every launch phase up to this one that has not run, at the point of the platform that the phase names. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status of `getExitStatus`. |
+| `create(options: struct<Options>)` | Nothing | `frame` | `invalid`, `unsupported` | Creates the player of the process for the arguments of its command line, the first one being the program, once the window of the runtime exists. |
+| `start()` | Nothing | `frame` | `invalid` | Starts the first app once the window is open and its graphics device started. |
+| `frame(seconds: f64)` | Nothing | `frame` | None | Plays one frame of the seconds since the last one, which delivers the events that the platform posted since then first. |
+| `suspend()` | Nothing | `frame` | None | Tells the app that the platform suspends it, such as when it goes to the background, which halts the app as its lifecycle options decide. |
+| `resume()` | Nothing | `frame` | None | Tells the app that the platform resumes it after `suspend`. |
+| `destroy()` | Nothing | `frame` | None | Ends the app that plays and the player as the window closes. |
+| `shutdown()` | Nothing | `frame` | None | Stops the plugins of the process in reverse order, where the platform reports the end of the process. |
+| `getExitStatus()` | `i32` | `any` | None | Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with. |
+
+#### The enum `Embedding.Phase` of core
+
+A launch phase of the process.
+
+| Value | Description |
+| --- | --- |
+| `early` | Before anything else, as the process starts. |
+| `platform` | Once the application object of the platform exists. |
+| `ready` | Right before the first engine starts. |
+
+#### The struct `Embedding.Options` of core
+
+How the player of the process starts.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `arguments` | `list<string>` | The arguments of the command line, the program first. |
 
 ## The context platform
 
