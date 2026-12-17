@@ -219,10 +219,15 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         return graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
     }
 
-    // A material of the surface shader that draws a sphere of the center and the radius in the world inside its mesh in the color, and writes the depth of the points of the sphere in every pass.
-    [[nodiscard]] static graphics3d::Material3D makeMarchedSphere(graphics3d::Material3D::Model model, math::Color color, math::Vec3 center, float radius) {
-        graphics3d::Material3D::Options options{.model = model};
-        options.shader = graphics::Shader::parse(core::EmbeddedFiles::getMarchedSphereShader());
+    // The surface shader and the raw shader that draw a sphere inside their mesh, by the name of each.
+    [[nodiscard]] static std::array<std::pair<std::string_view, graphics::Shader>, 2> getMarchedSphereShaders() {
+        return {{{"surface", graphics::Shader::parse(core::EmbeddedFiles::getMarchedSphereShader())}, {"raw", graphics::Shader::parse(core::EmbeddedFiles::getRawSphereShader())}}};
+    }
+
+    // An unlit material of a shader of `getMarchedSphereShaders` that draws a sphere of the center and the radius in the world inside its mesh in the color, and writes the depth of the points of the sphere in every pass.
+    [[nodiscard]] static graphics3d::Material3D makeMarchedSphere(const graphics::Shader& shader, math::Color color, math::Vec3 center, float radius) {
+        graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+        options.shader = shader;
         graphics3d::Material3D material = graphics3d::Material3D::create(options);
         const std::array colorValues{color.r, color.g, color.b, 1.0F};
         const std::array sphere{center.x, center.y, center.z, radius};
@@ -3118,6 +3123,34 @@ TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture
     EXPECT_NEAR(plain.g, 0.5F, kLightTolerance);
 }
 
+// A raw shader of the app draws its color as it is with the value of its uniform times its texture and moves its vertices by the value of the uniform of its vertex stage, and a texture taken away leaves a white texel in its place.
+TEST_P(GpuRenderer3DTest, DrawsARawShaderWithTheValuesOfItsUniformsAndTexture) {
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getRawPatternShader());
+    graphics3d::Material3D material = graphics3d::Material3D::create(options);
+    const std::array tint{1.0F, 0.5F, 0.0F, 1.0F};
+    material.set("test_tint", tint);
+    material.setTexture("test_texture", makeFlat({0.5F, 1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
+
+    const math::Color textured = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(textured.r, 0.5F, kLightTolerance);
+    EXPECT_NEAR(textured.g, 0.5F, kLightTolerance);
+    EXPECT_NEAR(textured.b, 0.0F, kLightTolerance);
+
+    material.setTexture("test_texture", {});
+    const math::Color plain = readScene().getPixel(kSize / 2, kSize / 2).getLinear();
+    EXPECT_NEAR(plain.r, 1.0F, kLightTolerance);
+    EXPECT_NEAR(plain.g, 0.5F, kLightTolerance);
+
+    // The wall of 20 meters moved 10 meters along x starts in the middle of the view and leaves its left half to the black of the clear color.
+    const std::array push{10.0F, 0.0F, 0.0F, 0.0F};
+    material.set("test_push", push);
+    const graphics::Image moved = readScene();
+    EXPECT_NEAR(moved.getPixel(kSize - 2, kSize / 2).getLinear().r, 1.0F, kLightTolerance);
+    EXPECT_NEAR(moved.getPixel(1, kSize / 2).getLinear().r, 0.0F, kLightTolerance) << "The vertex stage moves the wall by the uniform.";
+}
+
 // A masked surface shader that moves its vertices casts the shadow of the part its texture keeps where its vertex hook moved it, so the floor stays lit under the part it cuts and under the place it moved from.
 TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
     if (!castsShadows()) {
@@ -3166,26 +3199,29 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfAMovedAndCutSurfaceWhereItShows) {
     EXPECT_GT(lightAt(-2.0F), 0.1F) << "The square casts its shadow from where its vertex hook moved it from.";
 }
 
-// A surface shader that marches the ray of the view to a sphere inside its mesh writes the depth of the sphere, so a wall that cuts the sphere covers the part of the sphere behind it, which the front face of the mesh, in front of the wall, would show otherwise.
-TEST_P(GpuRenderer3DTest, WritesTheDepthOfThePointsThatASurfaceShaderMarchesTo) {
-    addAt(makeWall(false), 0.9F, math::Color{0.0F, 1.0F, 0.0F, 1.0F});
-    static_cast<void>(world->add({.mesh = makeCube(2.0F), .materials = {makeMarchedSphere(graphics3d::Material3D::Model::Unlit, math::Color{1.0F, 0.0F, 0.0F, 1.0F}, {}, 1.0F)}}));
-    const graphics::Image image = readScene();
+// A surface shader and a raw shader that march the ray of the view to a sphere inside their mesh write the depth of the sphere, so a wall that cuts the sphere covers the part of the sphere behind it, which the front face of the mesh, in front of the wall, would show otherwise.
+TEST_P(GpuRenderer3DTest, WritesTheDepthOfThePointsThatAShaderMarchesTo) {
+    for (const auto& [kind, shader] : getMarchedSphereShaders()) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addAt(makeWall(false), 0.9F, math::Color{0.0F, 1.0F, 0.0F, 1.0F});
+        static_cast<void>(world->add({.mesh = makeCube(2.0F), .materials = {makeMarchedSphere(shader, math::Color{1.0F, 0.0F, 0.0F, 1.0F}, {}, 1.0F)}}));
+        const graphics::Image image = readScene();
 
-    // The sphere reaches 1 meter toward the camera at its middle, in front of the wall, and its point 0.6 meters toward the camera lies behind the wall, where the front face of the cube lies in front of it.
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
-    const math::Vec3 middle = camera.project({0.0F, 0.0F, 1.0F}, destination);
-    const math::Vec3 behind = camera.project({0.8F, 0.0F, 0.6F}, destination);
-    const math::Color front = image.getPixel(static_cast<int>(middle.x), static_cast<int>(middle.y)).getLinear();
-    const math::Color cut = image.getPixel(static_cast<int>(behind.x), static_cast<int>(behind.y)).getLinear();
-    EXPECT_NEAR(front.r, 1.0F, kLightTolerance);
-    EXPECT_NEAR(front.g, 0.0F, kLightTolerance);
-    EXPECT_NEAR(cut.r, 0.0F, kLightTolerance) << "The sphere shows through the wall at the depth of the face of its mesh.";
-    EXPECT_NEAR(cut.g, 1.0F, kLightTolerance);
+        // The sphere reaches 1 meter toward the camera at its middle, in front of the wall, and its point 0.6 meters toward the camera lies behind the wall, where the front face of the cube lies in front of it.
+        const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+        const math::Vec3 middle = camera.project({0.0F, 0.0F, 1.0F}, destination);
+        const math::Vec3 behind = camera.project({0.8F, 0.0F, 0.6F}, destination);
+        const math::Color front = image.getPixel(static_cast<int>(middle.x), static_cast<int>(middle.y)).getLinear();
+        const math::Color cut = image.getPixel(static_cast<int>(behind.x), static_cast<int>(behind.y)).getLinear();
+        EXPECT_NEAR(front.r, 1.0F, kLightTolerance) << "with the " << kind << " shader";
+        EXPECT_NEAR(front.g, 0.0F, kLightTolerance) << "with the " << kind << " shader";
+        EXPECT_NEAR(cut.r, 0.0F, kLightTolerance) << "The sphere of the " << kind << " shader shows through the wall at the depth of the face of its mesh.";
+        EXPECT_NEAR(cut.g, 1.0F, kLightTolerance) << "with the " << kind << " shader";
+    }
 }
 
-// A surface shader that marches the ray of each pass to a sphere inside its mesh casts the shadow of the sphere, whose depth the shadow map takes along the rays of the light, so the floor that the sphere rises through stays lit where the light passes over the sphere, inside the shadow that the faces of the mesh would cast.
-TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatASurfaceShaderMarchesTo) {
+// A surface shader and a raw shader that march the ray of each pass to a sphere inside their mesh cast the shadow of the sphere, whose depth the shadow map takes along the rays of the light, so the floor that the sphere rises through stays lit where the light passes over the sphere, inside the shadow that the faces of the mesh would cast.
+TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatAShaderMarchesTo) {
     if (!castsShadows()) {
         GTEST_SKIP() << kNoShadows;
     }
@@ -3194,31 +3230,79 @@ TEST_P(GpuRenderer3DTest, CastsTheShadowOfThePointsThatASurfaceShaderMarchesTo) 
     floorData.positions = {{-20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, 20.0F}, {20.0F, 0.0F, -20.0F}, {-20.0F, 0.0F, -20.0F}};
     floorData.normals.assign(4, {0.0F, 1.0F, 0.0F});
     floorData.indices = {0, 1, 2, 0, 2, 3};
-    addLit(graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData), math::Mat4::identity());
-
-    // A sphere of 2 meters whose center lies 0.6 meters under the floor, inside a cube of 4 meters around it, and a low sun along x.
-    const math::Vec3 center{0.0F, -0.6F, 0.0F};
-    const graphics3d::Material3D sphere = makeMarchedSphere(graphics3d::Material3D::Model::Lit, kGray, center, 2.0F);
-    static_cast<void>(world->add({.mesh = makeCube(4.0F), .materials = {sphere}, .transform = math::Mat4::compose(center, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{2.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true}));
+    const graphics3d::Mesh3D floor = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), floorData);
     camera.position = {2.0F, 6.0F, 8.0F};
     camera.lookAt({3.0F, 0.0F, 0.0F});
-    const graphics::Image image = readScene();
+    for (const auto& [kind, shader] : getMarchedSphereShaders()) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addLit(floor, math::Mat4::identity());
 
-    // The light that passes over the sphere reaches the floor from 3.27 meters along x, so the floor at 4 meters takes the light of the floor at 6 meters, which nothing shades. The floor at (-1.8, 0, 1.5) lies inside the cube and outside the sphere, 0.22 meters behind the face of the cube that the light crosses first and 0.58 meters in front of the sphere along the light, so only the depth of the sphere leaves it lit.
-    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+        // A sphere of 2 meters whose center lies 0.6 meters under the floor, inside a cube of 4 meters around it, and a low sun along x.
+        const math::Vec3 center{0.0F, -0.6F, 0.0F};
+        const graphics3d::Material3D sphere = makeMarchedSphere(shader, kGray, center, 2.0F);
+        static_cast<void>(world->add({.mesh = makeCube(4.0F), .materials = {sphere}, .transform = math::Mat4::compose(center, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{2.0F, -1.0F, 0.0F}.getNormalized(), .castsShadows = true}));
+        const graphics::Image image = readScene();
+
+        // The light that passes over the sphere reaches the floor from 3.27 meters along x, so the floor at 4 meters takes the light of the floor at 6 meters, which nothing shades. The floor at (-1.8, 0, 1.5) lies inside the cube and outside the sphere, 0.22 meters behind the face of the cube that the light crosses first and 0.58 meters in front of the sphere along the light, so only the depth of the sphere leaves it lit.
+        const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+        // clang-format off
+        const auto lightAt = [&](math::Vec3 point) {
+            const math::Vec3 pixel = camera.project(point, destination);
+            EXPECT_TRUE(destination.contains(math::Vec2{pixel.x, pixel.y}));
+            return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+        };
+        // clang-format on
+        const float full = lightAt({6.0F, 0.0F, 0.0F});
+        EXPECT_GT(full, 0.05F) << "with the " << kind << " shader";
+        EXPECT_LT(lightAt({2.6F, 0.0F, 0.0F}), full * 0.1F) << "with the " << kind << " shader";
+        EXPECT_NEAR(lightAt({4.0F, 0.0F, 0.0F}), full, full * 0.1F) << "with the " << kind << " shader";
+        EXPECT_NEAR(lightAt({-1.8F, 0.0F, 1.5F}), full, full * 0.1F) << "The sphere of the " << kind << " shader casts the depth of the faces of its mesh.";
+    }
+}
+
+// A shader that marches to a sphere writes the depth and the normal of its points into the G-buffer, so the ambient occlusion of every method darkens the floor beside the sphere inside its cube as it darkens the floor beside a mesh of the same sphere. The sphere is red and the light is read in green, so the floor there shows only when the depth of the sphere, not the faces of its cube, hides it, and the radius of the occlusion reaches past the side of the sphere, whose points the horizons weigh less toward the end of the radius.
+TEST_P(GpuRenderer3DTest, DarkensTheFloorBesideTheSphereThatAShaderMarchesTo) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    camera.position = {0.0F, 5.0F, 0.5F};
+    camera.lookAt({});
+    camera.samples = 1;
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    for (const auto method : {graphics3d::AmbientOcclusion3D::Method::Hemisphere, graphics3d::AmbientOcclusion3D::Method::Horizons}) {
+        methods.push_back(renderer.addEffect(std::string(core::EnumNames<graphics3d::AmbientOcclusion3D::Method>::name(method)), std::make_shared<graphics3d::AmbientOcclusion3D>(graphics, graphics3d::AmbientOcclusion3D::Options{.radius = 1.0F, .method = method})));
+    }
+
+    // A sphere of 0.4 meters that rests on the floor, once as a mesh and once marched inside a cube of 1.2 meters, whose faces cover the floor 0.2 meters past the side of the sphere.
+    const math::Vec3 center{0.0F, 0.4F, 0.0F};
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
+    const math::Vec3 beside = camera.project({0.55F, 0.0F, 0.0F}, destination);
     // clang-format off
-    const auto lightAt = [&](math::Vec3 point) {
-        const math::Vec3 pixel = camera.project(point, destination);
-        EXPECT_TRUE(destination.contains(math::Vec2{pixel.x, pixel.y}));
-        return readLight(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
+    const auto lightBeside = [&](const graphics3d::RenderWorld3D::InstanceOptions& sphere, std::string_view method) {
+        world = std::make_shared<graphics3d::RenderWorld3D>();
+        addLit(makeWall(true), math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {1.0F, 1.0F, 1.0F}));
+        static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = math::Math::kPi}));
+        static_cast<void>(world->add(sphere));
+        camera.effects.clear();
+        if (!method.empty()) {
+            camera.effects = {std::string(method)};
+        }
+        return readLight(readScene({}, kSettleFrames), static_cast<int>(beside.x), static_cast<int>(beside.y));
     };
     // clang-format on
-    const float full = lightAt({6.0F, 0.0F, 0.0F});
-    EXPECT_GT(full, 0.05F);
-    EXPECT_LT(lightAt({2.6F, 0.0F, 0.0F}), full * 0.1F);
-    EXPECT_NEAR(lightAt({4.0F, 0.0F, 0.0F}), full, full * 0.1F);
-    EXPECT_NEAR(lightAt({-1.8F, 0.0F, 1.5F}), full, full * 0.1F) << "The sphere casts the depth of the faces of its mesh.";
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::RenderWorld3D::InstanceOptions mesh{.mesh = makeSphere(0.4F), .materials = {red}, .transform = math::Mat4::compose(center, math::Quat::identity(), {1.0F, 1.0F, 1.0F})};
+    for (const auto& [kind, shader] : getMarchedSphereShaders()) {
+        const graphics3d::RenderWorld3D::InstanceOptions marched{.mesh = makeCube(1.2F), .materials = {makeMarchedSphere(shader, math::Color{1.0F, 0.0F, 0.0F, 1.0F}, center, 0.4F)}, .transform = mesh.transform};
+        const float open = lightBeside(marched, {});
+        EXPECT_GT(open, 0.1F) << "The floor beside the sphere of the " << kind << " shader does not show through its cube.";
+        for (const std::string_view method : {"hemisphere", "horizons"}) {
+            const float occluded = lightBeside(marched, method);
+            EXPECT_LT(occluded, open * 0.95F) << "by " << method << " with the " << kind << " shader";
+            EXPECT_NEAR(occluded, lightBeside(mesh, method), 0.01F) << "by " << method << " with the " << kind << " shader";
+        }
+    }
 }
 
 // A blade of the foliage surface of the engine bends along its wind by its height, so its tip leaves its place and its root stays.

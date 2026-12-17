@@ -190,7 +190,7 @@ void Material3D::setTexture(std::string_view name, graphics::Texture texture) {
     }
 
     if (texture.isValid() && texture.getType() != slot->type) {
-        throw std::invalid_argument(std::format("The texture \"{}\" of the surface shader \"{}\" takes a texture of the kind \"{}\", not one of \"{}\".", name, shader.getName(), graphics::Texture::typeName(slot->type), graphics::Texture::typeName(texture.getType())));
+        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes a texture of the kind \"{}\", not one of \"{}\".", name, shader.getName(), graphics::Texture::typeName(slot->type), graphics::Texture::typeName(texture.getType())));
     }
 
     // A texture set every frame, such as the images that a terrain surface keeps, takes the place of the last one without allocating.
@@ -322,6 +322,10 @@ void Material3D::check(const Options& options) {
         checkShader(options.shader);
     }
 
+    if (isRawShader(options.shader)) {
+        checkRaw(options);
+    }
+
     checkTexture(options.baseColorTexture, "base color");
     checkTexture(options.metallicRoughnessTexture, "metallic and roughness");
     checkTexture(options.normalTexture, "normal");
@@ -332,11 +336,11 @@ void Material3D::check(const Options& options) {
     checkData(options.occlusionTexture, "occlusion");
 }
 
-// A surface shader holds the program of the surface contract and binds only flat, layered, cube and volume textures that a material sets.
+// A shader of a material holds the program of the surface contract or the program of a raw shader, and binds only flat, layered, cube and volume textures that a material sets.
 void Material3D::checkShader(const graphics::Shader& shader) {
     const std::vector<std::string> programs = shader.getSourcePrograms();
-    if (programs.size() != 1 || programs.front() != kSurfaceProgram) {
-        throw std::invalid_argument(std::format("The shader \"{}\" is no surface shader of 3D. Compile it with \"haylen app shaders\" from a source that includes \"haylen/surface3d.glsl\" and declares no program of its own.", shader.getName()));
+    if (programs.size() != 1 || (programs.front() != kSurfaceProgram && programs.front() != kRawProgram)) {
+        throw std::invalid_argument(std::format("The shader \"{}\" is neither a surface shader nor a raw shader of 3D. Compile it with \"haylen app shaders\" from a source that includes \"haylen/surface3d.glsl\" and declares no program of its own, or that includes \"haylen/raw3d.glsl\" and declares the program \"raw3d\".", shader.getName()));
     }
 
     for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {
@@ -348,6 +352,21 @@ void Material3D::checkShader(const graphics::Shader& shader) {
     if (!shader.getStorageBuffers().empty()) {
         throw std::invalid_argument(std::format("The surface shader \"{}\" reads the storage buffer \"{}\", which no material binds. A material reads only the storage buffers of the shader library, while a renderer of a plugin draws a shader with storage buffers of its own and binds them through the graphics device.", shader.getName(), shader.getStorageBuffers().front()));
     }
+}
+
+// A raw shader draws its color unlit and reads no depth of its view, which a soft surface fades into.
+void Material3D::checkRaw(const Options& options) {
+    if (options.model == Model::Lit) {
+        throw std::invalid_argument(std::format("The raw shader \"{}\" draws its color as it is, without the lights of its world. Set the \"model\" of its material to \"unlit\".", options.shader.getName()));
+    }
+
+    if (options.softDistance > 0.0F) {
+        throw std::invalid_argument(std::format("The raw shader \"{}\" reads no depth of its view, so it does not fade softly. Set the \"softDistance\" of its material to 0.", options.shader.getName()));
+    }
+}
+
+bool Material3D::isRawShader(const graphics::Shader& shader) {
+    return shader.isValid() && shader.getSourcePrograms().front() == kRawProgram;
 }
 
 // The metallic share, the roughness, the normal and the occlusion are values that a surface reads as they are, so a texture of colors would bend them by the curve of sRGB.
