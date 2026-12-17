@@ -6,7 +6,6 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local Stage3D = require('harness.stage3d')
-local shapes = require('categories.graphics-3d.shapes')
 
 local MaterialTextures = haylen.class('MaterialTextures', Stage3D)
 
@@ -107,23 +106,25 @@ function MaterialTextures.makePanel()
 end
 
 function MaterialTextures:enter()
-    local world = self:renderWorld()
-    local pane = self.orbit.panes[1]
     local center = MaterialTextures.center
+    self:look({bounds = m.box({-1.8, 0, -0.2}, {1.8, center.y * 2, 0.6}), yaw = MaterialTextures.yaw, pitch = MaterialTextures.pitch})
+    self:ground({size = m.vec2(6, 4.5), center = m.vec2(0, 0.8)})
+    local world = self:renderWorld()
+    local rig = self:rig()
     self.textures = MaterialTextures.paint()
     self.enabled = {normal = true, surface = true, occlusion = true, glow = true}
     self.glow = 1.5
     self.panel = graphics3d.newMaterial({baseColorTexture = self.textures.color, emissiveColor = {r = 1, g = 1, b = 1, a = 1}})
     self:apply()
-    world:add({mesh = shapes.floor(12), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
     -- The panel hangs on the front of a wall of plain stone, which the camera sees from behind too.
-    local stone = graphics3d.newMaterial({baseColor = {r = 0.45, g = 0.43, b = 0.4, a = 1}, roughness = 0.85})
-    world:add({mesh = shapes.box(1), materials = {stone}, transform = m.compose({0, center.y, 0}, nil, {MaterialTextures.side + 0.4, center.y * 2, 0.14})})
+    local wall = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.01, segments = 2}))
+    world:add({mesh = wall, materials = {self:material('scenery')}, transform = m.compose({0, center.y, 0}, nil, {MaterialTextures.side + 0.4, center.y * 2, 0.14})})
     world:add({mesh = MaterialTextures.makePanel(), materials = {self.panel}, transform = m.compose(center)})
     -- The sun shines low and dim, so the lamp shows the bevels and the strips glow.
-    pane.sun.intensity = 1
+    rig.sun.intensity = 1.6
+    rig.sun.shadowCascades = 2
+    rig.sun.shadowDistance = 12
     self.lamp = world:addLight({type = 'point', color = {r = 1, g = 0.85, b = 0.7, a = 1}, intensity = 10, range = 6, position = m.vec3(1, 2.3, 1.2)})
-    self.orbit:frame(m.box({-1.8, 0, -0.2}, {1.8, center.y * 2, 0.6}))
     self:addHandle({id = 'lamp', text = 'Lamp', plane = 'wall', box = m.box({-2.5, 0.3, 0.4}, {2.5, 3.6, 2.5}), color = '#FFFF9E52', get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
 
     local toggles = {}
