@@ -134,9 +134,12 @@ class Material3D final {
     // Sets a texture of the surface shader by name, or takes it away with an empty texture, which leaves a white texel in its place. Throws as `set` does for a shader without such a texture, and `std::invalid_argument` for a texture of another kind than the shader declares.
     void setTexture(std::string_view name, graphics::Texture texture);
 
-    // The numbers of a uniform, zero until it is set, and the texture set by a name, or an empty texture.
+    // The numbers of a uniform, zero until it is set, and the texture set by a name, or an empty texture. Both throw as `set` and `setTexture` do.
     [[nodiscard]] std::vector<float> get(std::string_view name) const;
     [[nodiscard]] graphics::Texture getTexture(std::string_view name) const;
+
+    // The surface shader whose uniforms and textures the material sets. Throws `std::logic_error` for a material without a surface shader.
+    [[nodiscard]] const graphics::Shader& getValuedShader() const;
 
     // The bytes of the uniform blocks of the surface shader, one after another in the order of `Shader::getBlocks`, each at its size, with the values that fit their uniforms and zeros elsewhere, which the renderer hands each block of a draw. The bytes stay until the values or the shader change.
     [[nodiscard]] std::span<const std::byte> getUniformBytes() const;
@@ -157,7 +160,6 @@ class Material3D final {
     static void checkShader(const graphics::Shader& shader);
     static void checkRaw(const Options& options);
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
-    [[nodiscard]] const graphics::Shader::Uniform& findUniform(std::string_view name) const;
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);
     [[nodiscard]] static bool isFinite(math::Color color) noexcept;

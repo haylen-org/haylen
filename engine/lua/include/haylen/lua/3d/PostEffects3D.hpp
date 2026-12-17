@@ -20,6 +20,11 @@ class PostEffects3D final {
         add(L, typeid(Effect), typeid(Settings), {.test = &testEffect<Effect>, .read = &readErased<Settings, ReadSettings>, .push = &pushErased<Settings, PushSettings>});
     }
 
+    // Adds the Lua class of an effect whose settings depend on the effect itself, such as the values of the shader of a post material, whose reader takes the effect that the settings are for.
+    template <typename Effect, typename Settings, Settings (*ReadSettings)(lua_State*, int, const Effect&), void (*PushSettings)(lua_State*, const Settings&)> static void add(lua_State* L) {
+        add(L, typeid(Effect), typeid(Settings), {.test = &testEffect<Effect>, .read = &readEffectErased<Effect, Settings, ReadSettings>, .push = &pushErased<Settings, PushSettings>});
+    }
+
     // The effect of any added class at the index, which raises an argument error for any other value.
     [[nodiscard]] static std::shared_ptr<haylen::graphics3d::PostEffect3D> check(lua_State* L, int index);
 
@@ -32,7 +37,7 @@ class PostEffects3D final {
   private:
     struct Functions {
         std::shared_ptr<haylen::graphics3d::PostEffect3D> (*test)(lua_State* L, int index);
-        haylen::graphics3d::PostSettings3D (*read)(lua_State* L, int index);
+        haylen::graphics3d::PostSettings3D (*read)(lua_State* L, int index, const haylen::graphics3d::PostEffect3D& effect);
         void (*push)(lua_State* L, const haylen::graphics3d::PostSettings3D& settings);
     };
 
@@ -47,8 +52,13 @@ class PostEffects3D final {
         return Userdata::checkShared<Effect>(L, index);
     }
 
-    template <typename Settings, Settings (*ReadSettings)(lua_State*, int)> static haylen::graphics3d::PostSettings3D readErased(lua_State* L, int index) {
+    template <typename Settings, Settings (*ReadSettings)(lua_State*, int)> static haylen::graphics3d::PostSettings3D readErased(lua_State* L, int index, const haylen::graphics3d::PostEffect3D&) {
         return haylen::graphics3d::PostSettings3D::of(ReadSettings(L, index));
+    }
+
+    // The registry finds the functions by the type of the effect, so the effect is of the class that added them.
+    template <typename Effect, typename Settings, Settings (*ReadSettings)(lua_State*, int, const Effect&)> static haylen::graphics3d::PostSettings3D readEffectErased(lua_State* L, int index, const haylen::graphics3d::PostEffect3D& effect) {
+        return haylen::graphics3d::PostSettings3D::of(ReadSettings(L, index, static_cast<const Effect&>(effect)));
     }
 
     template <typename Settings, void (*PushSettings)(lua_State*, const Settings&)> static void pushErased(lua_State* L, const haylen::graphics3d::PostSettings3D& settings) {
