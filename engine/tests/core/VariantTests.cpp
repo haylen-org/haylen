@@ -5,12 +5,17 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "support/AllocationTracker.hpp"
 
 namespace haylen::core {
 
@@ -59,6 +64,84 @@ TEST(VariantTest, NamesTheKindItHoldsWhenReadAsAnother) {
     EXPECT_EQ(Variant::kindName(Variant::Kind::Vec2), "vec2");
     EXPECT_EQ(Variant::kindFromName("color"), Variant::Kind::Color);
     EXPECT_FALSE(Variant::kindFromName("table").has_value());
+}
+
+// A list keeps its values in order and a map keeps its values by key, in ascending order of the keys, and both compare by what they hold.
+TEST(VariantTest, HoldsListsAndMapsOfValues) {
+    const Variant list = Variant::fromList({Variant::fromInteger(3), Variant::fromString("gold"), Variant::fromList({Variant::fromBool(true)})});
+    ASSERT_EQ(list.getKind(), Variant::Kind::List);
+    ASSERT_EQ(list.getList().size(), 3U);
+    EXPECT_EQ(list.getList()[1].getString(), "gold");
+    EXPECT_TRUE(list.getList()[2].getList()[0].getBool());
+
+    const Variant map = Variant::fromMap({{"score", Variant::fromInteger(10)}, {"level", Variant::fromInteger(3)}, {"path", list}});
+    ASSERT_EQ(map.getKind(), Variant::Kind::Map);
+    EXPECT_EQ(std::vector<std::string>(map.getKeys().begin(), map.getKeys().end()), (std::vector<std::string>{"level", "path", "score"}));
+    const Variant* level = map.find("level");
+    ASSERT_NE(level, nullptr);
+    EXPECT_EQ(level->getInteger(), 3);
+    EXPECT_EQ(map.find("lives"), nullptr);
+
+    const Variant same = Variant::fromMap({{"path", list}, {"level", Variant::fromInteger(3)}, {"score", Variant::fromInteger(10)}});
+    EXPECT_EQ(map, same);
+    EXPECT_NE(map, Variant::fromMap({{"level", Variant::fromInteger(4)}}));
+    EXPECT_TRUE(Variant::fromList({}).getList().empty());
+
+    EXPECT_THROW((void)list.getKeys(), std::invalid_argument);
+    EXPECT_THROW((void)map.getList(), std::invalid_argument);
+    try {
+        (void)Variant::fromMap({{"level", Variant::fromInteger(1)}, {"level", Variant::fromInteger(2)}});
+        FAIL() << "A map holds a key twice.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "A map holds the key \"level\" twice.");
+    }
+
+    EXPECT_EQ(Variant::kindFromName("list"), Variant::Kind::List);
+    EXPECT_EQ(Variant::kindName(Variant::Kind::Map), "map");
+}
+
+// Tools copy values of every kind many times a frame, so only making a text, a list or a map allocates.
+TEST(VariantTest, CopiesValuesWithoutAllocating) {
+    const Variant list = Variant::fromList({Variant::fromNumber(1.0), Variant::fromString("a text longer than the inline room of a string")});
+    const Variant map = Variant::fromMap({{"list", list}});
+
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 100; ++frame) {
+        const Variant number = Variant::fromNumber(static_cast<double>(frame));
+        const Variant vector = Variant::fromVec3({1.0F, 2.0F, 3.0F});
+        const Variant copiedList = list;
+        const Variant copiedMap = map;
+        static_cast<void>(number.getNumber() + vector.getVec3().x);
+        static_cast<void>(copiedList.getList()[0].getNumber());
+        static_cast<void>(copiedMap.find("list"));
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// The C form of a list or a map is made with it, so handing one to the plugin contract copies nothing, and a value from C comes back the same.
+TEST(VariantTest, CrossesTheContractWithListsAndMaps) {
+    const Variant map = Variant::fromMap({{"tags", Variant::fromList({Variant::fromString("fast"), Variant::fromVec2({1.0F, 2.0F})})}, {"level", Variant::fromInteger(3)}});
+
+    const HaylenVariant converted = ContractValues::toC(map);
+    ASSERT_EQ(converted.kind, static_cast<std::uint32_t>(HAYLEN_VARIANT_MAP));
+    ASSERT_EQ(converted.value.map.count, 2U);
+    EXPECT_EQ(ContractValues::fromC(converted.value.map.keys[0]), "level");
+    EXPECT_EQ(converted.value.map.values[1].kind, static_cast<std::uint32_t>(HAYLEN_VARIANT_LIST));
+    EXPECT_EQ(converted.value.map.values[1].value.list.items, map.getValues()[1].getContractList().items);
+    EXPECT_EQ(ContractValues::fromC(converted), map);
+
+    math::Vec3 target;
+    const Variant holding = Variant::fromList({Variant::fromList({Variant::of(&target)})});
+    EXPECT_FALSE(holding.canCross());
+    EXPECT_THROW((void)ContractValues::toC(holding), ContractError);
+
+    const HaylenString keys[] = {ContractValues::toC(std::string_view("level")), ContractValues::toC(std::string_view("level"))};
+    const HaylenVariant values[] = {ContractValues::toC(Variant::fromInteger(1)), ContractValues::toC(Variant::fromInteger(2))};
+    HaylenVariant twice{};
+    twice.kind = HAYLEN_VARIANT_MAP;
+    twice.value.map = {.keys = keys, .values = values, .count = 2};
+    EXPECT_THROW((void)ContractValues::fromC(twice), ContractError);
 }
 
 } // namespace haylen::core

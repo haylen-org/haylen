@@ -515,6 +515,14 @@
             {
               "name": "color",
               "documentation": "A color."
+            },
+            {
+              "name": "list",
+              "documentation": "A list of values in order."
+            },
+            {
+              "name": "map",
+              "documentation": "Values by text keys."
             }
           ]
         },
