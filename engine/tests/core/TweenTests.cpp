@@ -128,6 +128,21 @@ TEST(TweenPropertyTest, ResolvesModesWhenItBegins) {
 }
 
 // A `Vec3` travels in a straight line, a rotation turns by slerp along the shorter way at an even speed, and HDR colors keep their light above 1.
+// A list or a map has no value between two of its own, so a tween of one fails with a sentence that names its kind.
+TEST(VariantMathTest, RefusesListsAndMaps) {
+    const Variant list = Variant::fromList({Variant::fromNumber(1.0)});
+    try {
+        (void)VariantMath::mix(list, list, 0.5F, VariantMath::Interpolation::Linear);
+        FAIL() << "A tween travels between two lists.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "A tween cannot travel between two values of the kind \"list\", which has no value between two of its own. Tween the numbers, vectors, colors, rotations or texts inside it instead.");
+    }
+
+    const Variant map = Variant::fromMap({{"x", Variant::fromNumber(1.0)}});
+    EXPECT_THROW((void)VariantMath::add(map, map, 1.0F), std::invalid_argument);
+    EXPECT_FALSE(VariantMath::isAnimatable(Variant::Kind::Map));
+}
+
 TEST(VariantMathTest, MixesVectorsRotationsAndHdrColorsOf3D) {
     using Interpolation = VariantMath::Interpolation;
     const math::Vec3 middle = VariantMath::mix(Variant::of(math::Vec3{0.0F, 2.0F, -4.0F}), Variant::of(math::Vec3{2.0F, 4.0F, 0.0F}), 0.5F, Interpolation::Linear).getVec3();

@@ -3,14 +3,18 @@
 #include <array>
 #include <concepts>
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
 #include <variant>
+#include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
@@ -20,7 +24,7 @@
 
 namespace haylen::core {
 
-// A small value of one kind that the type registry reads and writes, such as the zoom of a camera, the width of a resized window or the scene that loaded. An enum travels as an integer, and the property that holds it knows its names. An object is a reference to something that lives elsewhere, valid while the call that hands it out runs. Copying a value of any kind but a string allocates nothing.
+// A value of one kind that the type registry reads and writes, such as the zoom of a camera, the width of a resized window or the scene that loaded, and that calls hand over as it is, such as the parameters of a scene. An enum travels as an integer, and the property that holds it knows its names. An object is a reference to something that lives elsewhere, valid while the call that hands it out runs. A list holds values in order and a map holds values by text keys, and both are immutable and shared by their copies. Making and copying a value of any kind but a string, a list and a map allocates nothing, and copying a list or a map allocates nothing either.
 class Variant final {
   public:
     enum class Kind : std::uint8_t {
@@ -35,6 +39,8 @@ class Variant final {
         Quat,
         Color,
         Object,
+        List,
+        Map,
     };
 
     // A reference to an object of a C++ type that a value reads but never changes, such as the scene of an event. A null pointer refers to no object.
@@ -45,7 +51,7 @@ class Variant final {
         [[nodiscard]] bool operator==(const Object&) const noexcept = default;
     };
 
-    static constexpr std::array<std::pair<std::string_view, Kind>, 11> kKindNames{{
+    static constexpr std::array<std::pair<std::string_view, Kind>, 13> kKindNames{{
         {"null", Kind::Null},
         {"bool", Kind::Bool},
         {"integer", Kind::Integer},
@@ -57,6 +63,8 @@ class Variant final {
         {"quat", Kind::Quat},
         {"color", Kind::Color},
         {"object", Kind::Object},
+        {"list", Kind::List},
+        {"map", Kind::Map},
     }};
 
     Variant() = default;
@@ -71,6 +79,10 @@ class Variant final {
     [[nodiscard]] static Variant fromQuat(math::Quat value) noexcept;
     [[nodiscard]] static Variant fromColor(math::Color value) noexcept;
     [[nodiscard]] static Variant fromObject(Object value) noexcept;
+    [[nodiscard]] static Variant fromList(std::vector<Variant> items);
+
+    // Makes a map of the entries, which it keeps in ascending byte order of their keys. Throws `std::invalid_argument` for a key that two entries share.
+    [[nodiscard]] static Variant fromMap(std::vector<std::pair<std::string, Variant>> entries);
 
     [[nodiscard]] Kind getKind() const noexcept {
         return static_cast<Kind>(data.index());
@@ -90,6 +102,21 @@ class Variant final {
     [[nodiscard]] math::Quat getQuat() const;
     [[nodiscard]] math::Color getColor() const;
     [[nodiscard]] Object getObject() const;
+    [[nodiscard]] std::span<const Variant> getList() const;
+
+    // The keys of a map in ascending byte order, and its values at the places of their keys.
+    [[nodiscard]] std::span<const std::string> getKeys() const;
+    [[nodiscard]] std::span<const Variant> getValues() const;
+
+    // Returns the value of the key of a map, or null when the map has no such key. Throws `std::invalid_argument` for a value that is no map.
+    [[nodiscard]] const Variant* find(std::string_view key) const;
+
+    // Whether the value crosses the plugin contract as it is: every value but an object, which crosses only as the handle of its registered type, and a list or a map that holds one.
+    [[nodiscard]] bool canCross() const noexcept;
+
+    // The C form of the items of a list or of the keys and values of a map, which the value made once and keeps, so a list or a map crosses the plugin contract without a copy. A value that cannot cross holds null in it.
+    [[nodiscard]] HaylenVariantList getContractList() const;
+    [[nodiscard]] HaylenVariantMap getContractMap() const;
 
     // Returns the kind that holds values of the C++ type, or nothing for a type that no kind holds. Every arithmetic type is a number or an integer, an enum with names is an integer, a pointer to a class is an object, and an optional value is the kind of its value, which an empty optional reads as null.
     template <typename Value> [[nodiscard]] static constexpr std::optional<Kind> kindOf() noexcept {
@@ -203,7 +230,27 @@ class Variant final {
     [[nodiscard]] bool operator==(const Variant&) const = default;
 
   private:
-    using Data = std::variant<std::monostate, bool, std::int64_t, double, std::string, math::Vec2, math::Vec3, math::Vec4, math::Quat, math::Color, Object>;
+    // The values of a list or a map with their C form, which the list or the map and its copies share.
+    struct Collection;
+
+    // A list and a map hold their collection, and two of them are equal when their keys and values are.
+    struct List {
+        std::shared_ptr<const Collection> collection;
+
+        friend bool operator==(const List& first, const List& second) {
+            return isEqual(*first.collection, *second.collection);
+        }
+    };
+
+    struct Map {
+        std::shared_ptr<const Collection> collection;
+
+        friend bool operator==(const Map& first, const Map& second) {
+            return isEqual(*first.collection, *second.collection);
+        }
+    };
+
+    using Data = std::variant<std::monostate, bool, std::int64_t, double, std::string, math::Vec2, math::Vec3, math::Vec4, math::Quat, math::Color, Object, List, Map>;
 
     explicit Variant(Data value) noexcept : data(std::move(value)) {}
 
@@ -227,6 +274,9 @@ class Variant final {
     [[noreturn]] static void throwOutOfRange(std::int64_t value);
     [[noreturn]] static void throwOutOfRange(std::uint64_t value);
     static void requireObjectType(const Object& object, const std::type_info& expected);
+    [[nodiscard]] static bool isEqual(const Collection& first, const Collection& second);
+    [[nodiscard]] static std::shared_ptr<const Collection> makeCollection(std::vector<std::string> keys, std::vector<Variant> values);
+    [[nodiscard]] const Collection& getCollection(Kind expected) const;
 
     Data data;
 };

@@ -447,6 +447,8 @@ bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const hay
     case haylen::core::Variant::Kind::Integer:
     case haylen::core::Variant::Kind::Vec4:
     case haylen::core::Variant::Kind::Object:
+    case haylen::core::Variant::Kind::List:
+    case haylen::core::Variant::Kind::Map:
         break;
     }
 
@@ -494,6 +496,8 @@ haylen::core::Variant TweenBinding::readLike(lua_State* L, int index, const hayl
     case haylen::core::Variant::Kind::Integer:
     case haylen::core::Variant::Kind::Vec4:
     case haylen::core::Variant::Kind::Object:
+    case haylen::core::Variant::Kind::List:
+    case haylen::core::Variant::Kind::Map:
         break;
     }
 

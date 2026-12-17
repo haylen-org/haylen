@@ -2,12 +2,17 @@
 
 #include <lua.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 
 namespace haylen::lua {
 
@@ -48,6 +53,27 @@ void VariantConverter::push(lua_State* L, const haylen::core::Variant& value) {
     case haylen::core::Variant::Kind::Object:
         pushObject(L, value.getObject());
         return;
+    case haylen::core::Variant::Kind::List: {
+        const std::span<const haylen::core::Variant> items = value.getList();
+        luaL_checkstack(L, 2, "The list is too deep to show.");
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t index = 0; index < items.size(); ++index) {
+            push(L, items[index]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
+        }
+        return;
+    }
+    case haylen::core::Variant::Kind::Map: {
+        const std::span<const std::string> keys = value.getKeys();
+        const std::span<const haylen::core::Variant> values = value.getValues();
+        luaL_checkstack(L, 2, "The map is too deep to show.");
+        lua_createtable(L, 0, static_cast<int>(keys.size()));
+        for (std::size_t index = 0; index < keys.size(); ++index) {
+            push(L, values[index]);
+            lua_setfield(L, -2, keys[index].c_str());
+        }
+        return;
+    }
     }
 }
 
@@ -76,6 +102,15 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
         return haylen::core::Variant::fromQuat(lua::Stack::read<haylen::math::Quat>(L, index));
     case haylen::core::Variant::Kind::Color:
         return haylen::core::Variant::fromColor(lua::Stack::read<haylen::math::Color>(L, index));
+    case haylen::core::Variant::Kind::List:
+        luaL_checktype(L, index, LUA_TTABLE);
+        if (!isSequence(L, index)) {
+            luaL_error(L, "Expected a list, a table with the keys 1 to its length.");
+        }
+        return readList(L, index, 0);
+    case haylen::core::Variant::Kind::Map:
+        luaL_checktype(L, index, LUA_TTABLE);
+        return readMap(L, index, 0);
     default:
         break;
     }
@@ -94,6 +129,112 @@ haylen::core::Variant VariantConverter::read(lua_State* L, int index, haylen::co
         luaL_error(L, "Expected a boolean, a number or a string, got a %s.", luaL_typename(L, index));
         return {};
     }
+}
+
+haylen::core::Variant VariantConverter::read(lua_State* L, int index) {
+    return readValue(L, lua_absindex(L, index), 0);
+}
+
+haylen::core::Variant VariantConverter::readValue(lua_State* L, int index, int depth) {
+    switch (lua_type(L, index)) {
+    case LUA_TNIL:
+        return {};
+    case LUA_TBOOLEAN:
+        return haylen::core::Variant::fromBool(lua_toboolean(L, index) != 0);
+    case LUA_TNUMBER:
+        if (lua_isinteger(L, index) != 0) {
+            return haylen::core::Variant::fromInteger(static_cast<std::int64_t>(lua_tointeger(L, index)));
+        }
+        return haylen::core::Variant::fromNumber(static_cast<double>(lua_tonumber(L, index)));
+    case LUA_TSTRING:
+        return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
+    case LUA_TTABLE:
+        return readTable(L, index, depth);
+    default:
+        break;
+    }
+
+    if (const haylen::math::Vec2* value = lua::Userdata::test<haylen::math::Vec2>(L, index)) {
+        return haylen::core::Variant::fromVec2(*value);
+    }
+    if (const haylen::math::Vec3* value = lua::Userdata::test<haylen::math::Vec3>(L, index)) {
+        return haylen::core::Variant::fromVec3(*value);
+    }
+    if (const haylen::math::Vec4* value = lua::Userdata::test<haylen::math::Vec4>(L, index)) {
+        return haylen::core::Variant::fromVec4(*value);
+    }
+    if (const haylen::math::Quat* value = lua::Userdata::test<haylen::math::Quat>(L, index)) {
+        return haylen::core::Variant::fromQuat(*value);
+    }
+    if (const haylen::math::Color* value = lua::Userdata::test<haylen::math::Color>(L, index)) {
+        return haylen::core::Variant::fromColor(*value);
+    }
+
+    luaL_error(L, "A value holds nil, booleans, numbers, strings, vectors, rotations, colors and tables of them, not a %s.", luaL_typename(L, index));
+    return {};
+}
+
+// An empty table is an empty list, the table with the keys 1 to its length is a list, and a table whose keys are all strings is a map.
+haylen::core::Variant VariantConverter::readTable(lua_State* L, int index, int depth) {
+    if (depth >= kMaxDepth) {
+        luaL_error(L, "A value holds tables at most %d levels deep, and a table that holds itself goes deeper.", kMaxDepth);
+    }
+
+    if (isSequence(L, index)) {
+        return readList(L, index, depth);
+    }
+
+    return readMap(L, index, depth);
+}
+
+haylen::core::Variant VariantConverter::readList(lua_State* L, int index, int depth) {
+    const auto length = static_cast<std::size_t>(lua_rawlen(L, index));
+    std::vector<haylen::core::Variant> items;
+    items.reserve(length);
+    luaL_checkstack(L, 1, "The list is too deep to read.");
+    for (std::size_t position = 1; position <= length; ++position) {
+        lua_rawgeti(L, index, static_cast<lua_Integer>(position));
+        items.push_back(readValue(L, lua_gettop(L), depth + 1));
+        lua_pop(L, 1);
+    }
+
+    return haylen::core::Variant::fromList(std::move(items));
+}
+
+haylen::core::Variant VariantConverter::readMap(lua_State* L, int index, int depth) {
+    std::vector<std::pair<std::string, haylen::core::Variant>> entries;
+    luaL_checkstack(L, 2, "The map is too deep to read.");
+    lua_pushnil(L);
+    while (lua_next(L, index) != 0) {
+        if (lua_type(L, -2) != LUA_TSTRING) {
+            luaL_error(L, "A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.");
+        }
+
+        std::string key = lua::Stack::read<std::string>(L, -2);
+        entries.emplace_back(std::move(key), readValue(L, lua_gettop(L), depth + 1));
+        lua_pop(L, 1);
+    }
+
+    return haylen::core::Variant::fromMap(std::move(entries));
+}
+
+// The length of a table counts its sequence, so a table is a sequence when it holds exactly as many keys as its length.
+bool VariantConverter::isSequence(lua_State* L, int index) {
+    const lua_Unsigned length = lua_rawlen(L, index);
+    lua_Unsigned keys = 0;
+    luaL_checkstack(L, 2, "The table is too deep to read.");
+    lua_pushnil(L);
+    while (lua_next(L, index) != 0) {
+        lua_pop(L, 1);
+        if (lua_type(L, -1) != LUA_TNUMBER || lua_isinteger(L, -1) == 0) {
+            lua_pop(L, 1);
+            return false;
+        }
+
+        ++keys;
+    }
+
+    return keys == length;
 }
 
 void VariantConverter::pushFields(lua_State* L, const haylen::core::TypeDescriptor& type, const void* object) {

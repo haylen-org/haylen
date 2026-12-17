@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7b1283fbf2963cf55d055d68c08ed4559444a88da15f42a50a53cd90d40e46d3`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `314489791959b821ca9a9726ee2f02507760ccb338f246b280d42e007a453b8e`.
 #pragma once
 
 #include <algorithm>
@@ -39,6 +39,8 @@ class TypesClient final {
         Vec4,
         Quat,
         Color,
+        List,
+        Map,
     };
 
     // Whether tools write a property.
@@ -259,7 +261,7 @@ template <> struct EnumNames<haylen::core::TypesClient::Category> {
 template <> struct EnumNames<haylen::core::TypesClient::Kind> {
     using Value = haylen::core::TypesClient::Kind;
 
-    static constexpr std::array<std::pair<std::string_view, Value>, 9> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}}};
+    static constexpr std::array<std::pair<std::string_view, Value>, 11> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}}};
 
     static std::optional<Value> fromName(std::string_view name) {
         const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
