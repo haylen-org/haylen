@@ -80,7 +80,8 @@ void EngineFixture::launch(std::unique_ptr<core::Application> application) {
         application = makeApplication();
     }
 
-    core::PluginSet plugins = core::Engine::createPlugins(headlessHost, *application);
+    const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*playedPackage);
+    core::PluginSet plugins = core::Engine::createPlugins(headlessHost, *application, enginePlugins);
     core::AppConfig config = core::AppConfig::fromPackage(*playedPackage, plugins.getConfigSections());
 
     application->configure(config);

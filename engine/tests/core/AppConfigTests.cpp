@@ -280,6 +280,24 @@ TEST_F(AppConfigTest, DeliversThePreloadGroupsThatRulesName) {
     EXPECT_NE(refusalOfPackage(R"({"content": {"groups": "/groups.json"}})", asia).find("must name a file relative to the \"content\" folder"), std::string::npos);
 }
 
+TEST_F(AppConfigTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
+    const AppConfig config = AppConfig::fromJson(Json::parse(R"({"engine": {"remove": ["haylen.physics3d", "haylen.video"], "choose": {"haylen.physics2d.Backends": "my-physics"}}})"));
+    EXPECT_EQ(config.engine.remove, (std::vector<std::string>{"haylen.physics3d", "haylen.video"}));
+    EXPECT_EQ(config.engine.choose.at("haylen.physics2d.Backends"), "my-physics");
+    EXPECT_EQ(AppConfig::fromJson(config.toJson()).engine, config.engine);
+    EXPECT_EQ(AppConfig::fromJson(Json::object()).engine, AppConfig::EnginePlugins{});
+
+    io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(R"({"engine": {"remove": ["haylen.video"]}})")}}, kLocation);
+    EXPECT_EQ(AppConfig::readEnginePlugins(package).remove, std::vector<std::string>{"haylen.video"});
+
+    EXPECT_EQ(refusal(R"({"engine": []})"), "The \"engine\" section of \"haylen.json\" must be an object with the optional keys \"remove\" and \"choose\".");
+    EXPECT_EQ(refusal(R"({"engine": {"keep": []}})"), "Unknown key \"keep\" in the \"engine\" section of \"haylen.json\".");
+    EXPECT_EQ(refusal(R"({"engine": {"remove": "haylen.video"}})"), "The \"engine.remove\" list of \"haylen.json\" must be a list of plugin ids, such as [\"haylen.video\"].");
+    EXPECT_EQ(refusal(R"({"engine": {"remove": [""]}})"), "The \"engine.remove\" list of \"haylen.json\" must be a list of plugin ids, such as [\"haylen.video\"].");
+    EXPECT_EQ(refusal(R"({"engine": {"remove": ["haylen.video", "haylen.video"]}})"), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"haylen.video\" twice. Name it once.");
+    EXPECT_EQ(refusal(R"({"engine": {"choose": {"haylen.physics2d.Backends": 3}}})"), "The \"engine.choose\" section of \"haylen.json\" must name a plugin for each service, such as {\"haylen.physics2d.Backends\": \"my-physics\"}.");
+}
+
 TEST_F(AppConfigTest, ReadsThePluginsOfTheApp) {
     const AppConfig config = AppConfig::fromJson(Json::parse(R"({"plugins": {"ads": {"parameters": {"testMode": true, "placements": ["top"]}}, "camera": {"path": "../plugins/camera"}, "share": {"git": "https://example.com/share.git", "ref": "1.0.0"}, "cloud-analytics": {}}})"));
     EXPECT_EQ(config.plugins.size(), 4U);

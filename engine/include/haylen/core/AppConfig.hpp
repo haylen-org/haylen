@@ -213,6 +213,17 @@ struct AppConfig {
     // The plugins the app uses by id.
     std::map<std::string, Plugin> plugins;
 
+    // The plugins of the engine that the app removes, such as `haylen.video`, and the plugin that it chooses for each service that several plugins provide, which the engine applies to the plugin set of the app before any plugin starts and before any Lua runs.
+    struct EnginePlugins {
+        std::vector<std::string> remove;
+        std::map<std::string, std::string, std::less<>> choose;
+
+        friend bool operator==(const EnginePlugins&, const EnginePlugins&) = default;
+    };
+
+    // The `engine` section of `haylen.json`.
+    EnginePlugins engine;
+
     // The sections of `haylen.json` that the application reads itself, such as the `lua` section of a Lua app, by name and as `haylen.json` wrote them.
     std::map<std::string, Json, std::less<>> sections;
 
@@ -224,6 +235,9 @@ struct AppConfig {
 
     // Reads only the plugins that `haylen.json` of the package lists, as `fromPackage` checks them, for a runtime that loads their native parts before it creates the application.
     [[nodiscard]] static std::map<std::string, Plugin> readPlugins(const io::Package& package);
+
+    // Reads only the `engine` section of `haylen.json` of the package, as `fromPackage` checks it, which the plugin set of the app follows before the plugins read their sections.
+    [[nodiscard]] static EnginePlugins readEnginePlugins(const io::Package& package);
     [[nodiscard]] Json toJson() const;
 
     [[nodiscard]] static std::optional<content::Delivery> deliveryFromName(std::string_view name) noexcept;
@@ -233,7 +247,7 @@ struct AppConfig {
     static constexpr std::uint32_t kMaxBuild = 2'100'000'000;
 
   private:
-    static const std::array<std::string_view, 30> kKeys;
+    static const std::array<std::string_view, 31> kKeys;
     static const std::array<std::pair<std::string_view, content::Delivery>, 3> kDeliveryNames;
     static const std::array<std::string_view, 10> kCategoryNames;
 
@@ -245,6 +259,7 @@ struct AppConfig {
     [[nodiscard]] static math::Color readColor(const Json& object, std::string_view section, const char* key);
     static void readKeys(const Json& document, std::span<const std::string_view> applicationSections, AppConfig& config);
     static void readPlugins(const Json& section, AppConfig& config);
+    [[nodiscard]] static EnginePlugins readEngine(const Json& section);
     static void requirePluginManifests(const io::Package& package, const AppConfig& config);
     [[nodiscard]] static Plugin readPlugin(const std::string& id, const Json& entry);
     static void readPluginText(const Json& entry, const std::string& id, const char* key, std::string& target);
