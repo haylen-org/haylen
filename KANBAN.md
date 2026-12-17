@@ -18164,7 +18164,7 @@ Na matriz 49800694772 do branch 3d-gameplay-gizmo-3, o job Web (2/2) falhou porq
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** O dono habilitou o CarPlay Audio App no App ID com.haylen.music. Um agente faz o plugin local de áudio do carro do Music Streaming, com as APIs do CarPlay e do MediaPlayer no iOS e o serviço de navegação de mídia no Android, provado no simulador de CarPlay e no head unit de desktop com o moto g8 plus do dono.
+- **Progress:** As duas provas passaram. No simulador de CarPlay o Music Streaming aparece entre os apps do carro com as abas de playlists, álbuns, artistas e gêneros com capas, as músicas de cada álbum e o Now Playing que toca, pausa, avança e volta, e as músicas seguem sozinhas com o iPhone na tela inicial. No emulador do Android Automotive OS a central de mídia mostra os álbuns com capas, as músicas de um álbum e o Now Playing que segue tocando depois do Home. O sample mantém a pausa ao avançar ou voltar, como os players de música. Faltam o commit, os gates finais, a matriz e a instalação no iPhone.
 
 #### Description
 
