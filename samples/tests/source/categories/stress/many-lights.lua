@@ -37,12 +37,9 @@ ManyLights.outerCone = 0.6
 -- The lanterns that a tap calls gather around the point for this many seconds, then drift home.
 ManyLights.callTime = 6
 
-ManyLights.colors = {
-    {r = 1, g = 0.72, b = 0.36, a = 1}, {r = 1, g = 0.5, b = 0.3, a = 1}, {r = 1, g = 0.86, b = 0.5, a = 1},
-    {r = 0.5, g = 0.8, b = 1, a = 1}, {r = 0.62, g = 1, b = 0.66, a = 1}, {r = 0.9, g = 0.56, b = 1, a = 1},
-}
-
-ManyLights.houseColors = {{r = 0.86, g = 0.8, b = 0.7, a = 1}, {r = 0.7, g = 0.78, b = 0.88, a = 1}, {r = 0.92, g = 0.72, b = 0.62, a = 1}, {r = 0.76, g = 0.86, b = 0.72, a = 1}}
+-- The lanterns glow in the colors of the palette of the stage, and the houses are painted in its names.
+ManyLights.colors = Stage3D.paletteColors({'accent', 'bad', 'wood', 'body', 'good', 'soft'})
+ManyLights.housePaints = {'stone', 'resting', 'wood', 'scenery'}
 
 ManyLights.code = [[
 for index = 1, 200 do
@@ -60,11 +57,14 @@ ManyLights.actions = {
 
 function ManyLights:enter()
     local world = self:renderWorld()
-    local pane = self.orbit.panes[1]
-    pane.sun.intensity = 0.06
-    pane.sun.castsShadows = false
-    pane.sky.intensity = 0.05
-    world:add({mesh = shapes.floor(ManyLights.extent * 2 + 16), materials = {graphics3d.newMaterial({baseColor = {r = 0.5, g = 0.52, b = 0.56, a = 1}, roughness = 0.85})}, castsShadows = false})
+    self:look({bounds = m.box({-ManyLights.extent, 0, -ManyLights.extent}, {ManyLights.extent, 4, ManyLights.extent})})
+    self:ground()
+
+    -- The town lies at night, so the sun and the sky of the stage only hint at its shapes and the lanterns light it.
+    local rig = self:rig()
+    rig.sun.intensity = 0.06
+    rig.sun.castsShadows = false
+    rig.sky.intensity = 0.05
     self:buildTown(world)
 
     self.bulb = Lathe.mesh({{profile = function(rings) return Lathe.ball(1, rings, function() return {1, 1, 1} end) end}}, {{segments = 10, rings = 6}, {segments = 6, rings = 4, screenSize = 0.01}}, 'stress-bulb')
@@ -80,7 +80,6 @@ function ManyLights:enter()
     self.callAge = ManyLights.callTime
     self.lure = m.vec3(0, 0, 0)
     self:setCount(200)
-    self.orbit:frame(m.box({-ManyLights.extent, 0, -ManyLights.extent}, {ManyLights.extent, 4, ManyLights.extent}))
 
     self.readout = Readout(self, {
         {id = 'lanterns', label = 'Lights in the world'},
@@ -131,14 +130,14 @@ function ManyLights:tourSteps()
     }
 end
 
--- Rows of houses with pyramid roofs along the streets of the town, placed once from one float buffer.
+-- Rows of houses with pyramid roofs along the streets of the town on the plinth, placed once from one float buffer.
 function ManyLights:buildTown(world)
     local box = shapes.box(1)
     local roof = Lathe.mesh({{profile = {{0, 1, {1, 1, 1}}, {math.sqrt(2) / 2, 0, {1, 1, 1}}}}}, {{segments = 4}}, 'stress-roof')
-    local roofMaterial = graphics3d.newMaterial({baseColor = {r = 0.66, g = 0.3, b = 0.26, a = 1}, roughness = 0.7})
+    local roofMaterial = self:material('bad')
     local walls = {}
-    for index, color in ipairs(ManyLights.houseColors) do
-        walls[index] = graphics3d.newMaterial({baseColor = color, roughness = 0.8})
+    for index, paint in ipairs(ManyLights.housePaints) do
+        walls[index] = self:material(paint)
     end
     local random = m.random(3)
     local parts, places = {}, {}
