@@ -416,7 +416,7 @@ void AndroidRuntime::attachActivity(GameActivity& attached) {
     Player::handleEvent({.type = Event::Type::WindowAttached});
 }
 
-// An activity that goes while a hold lasts, that relaunches or whose successor already comes leaves the app running without a window, so a relaunch keeps the state of the app. Otherwise the app ends here, while the Java side of the activity that it may still call is there, and the frame thread stops. An older activity that goes after a newer one attached changes nothing.
+// An activity that goes while a hold lasts or whose successor comes leaves the app running without a window. The successor of an activity that relaunches comes at once, so the app waits for it with its state. Otherwise the app ends here, while the Java side of the activity that it may still call is there, and the frame thread stops. An older activity that goes after a newer one attached changes nothing.
 void AndroidRuntime::detachActivity(const AndroidMessageQueue::Detached& detached) {
     if (activity != detached.activity) {
         return;
@@ -425,8 +425,11 @@ void AndroidRuntime::detachActivity(const AndroidMessageQueue::Detached& detache
     activity = nullptr;
     {
         const std::scoped_lock lock(threadMutex);
-        const bool kept = detached.relaunching || Player::getKernel().getEngineHolds().isHeld();
-        if (attaching || (!ended && kept)) {
+        if (detached.relaunching && !ended) {
+            attaching = true;
+        }
+
+        if (attaching || (!ended && Player::getKernel().getEngineHolds().isHeld())) {
             Player::handleEvent({.type = Event::Type::WindowDetached});
             return;
         }
