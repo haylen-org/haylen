@@ -69,4 +69,10 @@ const std::vector<std::uint8_t>& MaterialShaders::rawPattern() {
     return compiled;
 }
 
+// The post scanlines are compiled once for every test that needs them.
+const std::vector<std::uint8_t>& MaterialShaders::postScanlines() {
+    static const std::vector<std::uint8_t> compiled = compile("scanlines", TestFiles::readText(TestPaths::getData() / "shaders" / "post-scanlines.glsl").c_str());
+    return compiled;
+}
+
 } // namespace haylen::test
