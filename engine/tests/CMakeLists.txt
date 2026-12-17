@@ -80,6 +80,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/MeshTools3DTests.cpp
   3d/graphics/PlanarCamera3DTests.cpp
   3d/graphics/Primitives3DTests.cpp
+  3d/graphics/RawShaders3DTests.cpp
   3d/graphics/Renderer3DTests.cpp
   3d/graphics/Renderer3DViewsTests.cpp
   3d/graphics/Shaders3DTests.cpp

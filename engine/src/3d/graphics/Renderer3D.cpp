@@ -848,6 +848,7 @@ struct Renderer3D::State {
     [[nodiscard]] static std::uint32_t getSurfaceBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
     [[nodiscard]] static std::uint32_t getRevealBits(const Mesh3D& mesh, const Material3D& material, std::uint32_t pipelineBits) noexcept;
     [[nodiscard]] static std::uint32_t getCasterVariant(std::uint32_t casterBits) noexcept;
+    [[nodiscard]] static std::string getProgram(const graphics::Shader& shader);
     [[nodiscard]] static std::uint32_t getDeformBits(const Mesh3D& mesh) noexcept;
     [[nodiscard]] static std::optional<IndexRange> getIndexRange(const Mesh3D& mesh, const MeshData3D::Submesh& submesh) noexcept;
     [[nodiscard]] const graphics::Shader& getSurfaceShader(const Material3D& material) const noexcept;
@@ -1430,7 +1431,8 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
         names = "\"none\"";
     }
 
-    throw std::invalid_argument(std::format("The surface shader \"{}\" has no variant with the features {}, which a draw of its material needs. Add them to its \"@variants surface3d\" lines, or leave those lines out to take the variants of \"haylen/surface3d.glsl\".", shader.getName(), names));
+    const std::string program = getProgram(shader);
+    throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. Add them to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/{}.glsl\".", shader.getName(), names, program, program));
 }
 
 // The variant of the shader with exactly the features of the bits in the pass, after the check that the app declared the features of 3D it needs, with the features it asked for, which the sentence of a missing variant names.
@@ -1470,7 +1472,7 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
         return std::nullopt;
     }
 
-    std::optional<std::string> variant = shader.findVariant(Material3D::kSurfaceProgram, features);
+    std::optional<std::string> variant = shader.findVariant(getProgram(shader), features);
     if (!variant) {
         return std::nullopt;
     }
@@ -1480,6 +1482,12 @@ std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader
     }
 
     return variant;
+}
+
+// The program of a shader of a material, the surface program or the program of a raw shader.
+std::string Renderer3D::State::getProgram(const graphics::Shader& shader) {
+    std::vector<std::string> programs = shader.getSourcePrograms();
+    return std::move(programs.front());
 }
 
 // The draw block and the blocks of the material go to the slots that the program of the pipeline declares, the blocks of a surface shader of its own in the order of the blocks of the shader, which the bytes of the material follow. The draw block takes the rows of the matrix of the pass that give the w of a point and its depth in the framebuffer, which a device whose clip space runs from -1 to 1 takes to the range from 0 to 1 of the framebuffer, and the eye of the pass, the point that the matrix takes to a w of 0 in the middle of the clip space, which for a pass of parallel rays lies at infinity along the direction in which its depth grows away from it.
@@ -1538,7 +1546,7 @@ void Renderer3D::State::bindMaterialTextures(gpu::Device::Bindings& bindings, co
     for (const graphics::Shader::TextureSlot& slot : shader.getTextures()) {
         const graphics::Texture texture = material.getTextureAt(slot.slot);
         if (!texture.isValid() && slot.type != gpu::Device::TextureType::Flat) {
-            throw std::invalid_argument(std::format("The material of the surface shader \"{}\" has no texture \"{}\". Give the material a texture of that name, since only a flat texture has the white texture in its place.", shader.getName(), slot.name));
+            throw std::invalid_argument(std::format("The material of the shader \"{}\" has no texture \"{}\". Give the material a texture of that name, since only a flat texture has the white texture in its place.", shader.getName(), slot.name));
         }
 
         bindTexture(bindings, static_cast<std::size_t>(slot.slot), texture);
@@ -4611,6 +4619,13 @@ Renderer3D::State::VertexInputs Renderer3D::State::getVertexInputs(const graphic
     const std::span<const int> strides = mesh.getStrides();
     for (std::size_t buffer = 0; buffer < strides.size(); ++buffer) {
         inputs.layouts[buffer] = {.stride = strides[buffer]};
+    }
+
+    // A raw shader reads the attributes it declares, which the mesh has to give.
+    for (const auto& [semantic, name] : kInputs) {
+        if (!mesh.has(semantic) && shader.findAttribute(device, program, name).has_value()) {
+            throw std::invalid_argument(std::format("The shader \"{}\" reads the attribute \"{}\", which the mesh lacks. Read only the attributes that the mesh has, or give the mesh that attribute.", shader.getName(), name));
+        }
     }
 
     for (const Mesh3D::Attribute& attribute : mesh.getAttributes()) {

@@ -51,7 +51,7 @@ lava:set('lava_flow', {0.02, 0.01, 0, 0})
 lava:set('lava_noise', assets.texture('textures/noise.png', {colorSpace = 'linear'}))
 ```
 
-A source that declares a `@program` of its own next to the contract stops the command with `The surface shader <file> declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.`, and a shader that is no surface shader raises `The shader "<name>" is no surface shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own.` in `graphics3d.newMaterial`.
+A source that declares a `@program` of its own next to the contract stops the command with `The surface shader <file> declares a "@program", while "haylen/surface3d.glsl" declares the program of every surface shader. Remove its "@program" line.`, and a shader that is neither a surface shader nor a [raw shader](raw-shaders.md) raises `The shader "<name>" is neither a surface shader nor a raw shader of 3D. Compile it with "haylen app shaders" from a source that includes "haylen/surface3d.glsl" and declares no program of its own, or that includes "haylen/raw3d.glsl" and declares the program "raw3d".` in `graphics3d.newMaterial`.
 
 ## The vertex hook
 
@@ -112,7 +112,7 @@ The library `haylen/sampling3d.glsl`, which the contract includes, gives surface
 
 ## Uniforms and textures of a material
 
-The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its textures with their samplers take the bindings 0 to 4, since the renderer keeps the others for the view, the draw, the lights, the shadows and the light of the screen. A uniform keeps zeros until the material sets it, and a flat texture that the material lacks reads as white, while a missing texture of another kind raises `The material of the surface shader "<name>" has no texture "<texture>". Give the material a texture of that name, since only a flat texture has the white texture in its place.` at its first draw.
+The uniform blocks of a surface shader take the bindings 1, 6 and 7, and its textures with their samplers take the bindings 0 to 4, since the renderer keeps the others for the view, the draw, the lights, the shadows and the light of the screen. A uniform keeps zeros until the material sets it, and a flat texture that the material lacks reads as white, while a missing texture of another kind raises `The material of the shader "<name>" has no texture "<texture>". Give the material a texture of that name, since only a flat texture has the white texture in its place.` at its first draw.
 
 The method `material:set(name, value)` takes a number for a `float` or `int`, a `Vec2` or `Vec3` for a `vec2` or `vec3`, a `Color` for a `vec3` or `vec4`, a `Mat4` for a `mat4`, a list of numbers for an array or any uniform at once, and a texture or `nil` for a texture. The method `material:get(name)` answers in the same forms, as the [reference](../lua-api/graphics3d.md#materialsetname-value) lists. A material keeps the bytes of its blocks between frames, so a frame that changes no value sends nothing.
 
@@ -136,7 +136,7 @@ A source that only draws some of them declares them with `@variants surface3d`, 
 
 An instance with an outline draws its mask with the variant of `outline`, which takes what the G-buffer takes but the motion, so a source that declares its own variants and draws outlined instances declares it too, such as `@variants surface3d (outline) [normal] [uv] [mask] [logdepth]`.
 
-A draw that needs a variant the package lacks raises `The surface shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/surface3d.glsl".` at its first draw.
+A draw that needs a variant the package lacks raises `The shader "<name>" has no variant with the features <features>, which a draw of its material needs. Add them to its "@variants surface3d" lines, or leave those lines out to take the variants of "haylen/surface3d.glsl".` at its first draw.
 
 ## Shapes that a ray marches through
 
