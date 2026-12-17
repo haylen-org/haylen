@@ -1,4 +1,4 @@
--- The devices of a 3D test: the handles that the person selects and drags through the world, each a marker in the world that keeps its size on the screen, the presses of the mouse and the fingers, the stick and the keys that move the aim cursor, the camera or a handle, and the action button that acts at the aim cursor. It keeps its state and its methods apart from the stage, so the methods that a test adds to its stage never take the place of one of them. While the automatic run plays the test, it drags every handle by the path of a press and moves it with the path of the stick, so an unattended run takes every handle through what a person does with it.
+-- The devices of a 3D test: the handles that the person selects and drags through the world, each a marker in the world that keeps its size on the screen and, while it is selected, the move gizmo of the engine whose arrows and squares drag it along the axes of the world, the presses of the mouse and the fingers, the stick and the keys that move the aim cursor, the camera or a handle, and the action button that acts at the aim cursor. It keeps its state and its methods apart from the stage, so the methods that a test adds to its stage never take the place of one of them. While the automatic run plays the test, it drags every handle by the path of a press, moves it with the path of the stick and drags an arrow of its gizmo, so an unattended run takes every handle through what a person does with it.
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -22,6 +22,10 @@ StageInput.markerGlow = 2.6
 StageInput.markerOutline = {color = '#D9101420', width = 1.5, hiddenOpacity = 0.5}
 StageInput.selectedOutline = {color = '#FFFFFFFF', width = 3, hiddenOpacity = 0.7}
 
+-- The length of the arrows of the gizmo of the selected handle in points of the screen, and the share of that length where the automatic run presses an arrow.
+StageInput.gizmoSize = 120
+StageInput.gizmoGrip = 0.75
+
 -- How long a press of the action button may last to count as a tap rather than a hold.
 StageInput.tapTime = 0.3
 
@@ -31,10 +35,12 @@ StageInput.aimTopSpeed = 1.2
 StageInput.turnSpeed = 600
 StageInput.aimRadius = 14
 
--- The frames that the automatic run drags each handle for, then moves it with the stick, and the points of the screen that its drag travels.
+-- The frames that the automatic run drags each handle for, then moves it with the stick, then drags an arrow of its gizmo, and the points of the screen that the drag of the marker and the drag of the arrow travel.
 StageInput.tourDragFrames = 12
 StageInput.tourSteerFrames = 8
+StageInput.tourArrowFrames = 8
 StageInput.tourTravel = m.vec2(90, 40)
+StageInput.tourArrowTravel = 40
 
 -- The actions of the play area that move what the stepper `Move` picks, act and pick the next handle.
 StageInput.actions = {
@@ -60,6 +66,8 @@ function StageInput:init(test)
     self.tour = nil
     self.pressAt = nil
     self.selected = nil
+    self.gizmo = nil
+    self.gizmoHeld = false
     self.markerMesh = nil
     self.markerMaterials = {}
     local orbit = test.orbit
@@ -104,6 +112,57 @@ function StageInput:select(handle)
     if handle then
         handle.marker.outline = StageInput.selectedOutline
     end
+    self:placeGizmo(handle)
+end
+
+-- Puts the move gizmo of the engine on a handle that moves across the ground or a wall, with the arrows of the axes it moves along: `x` and `z` across the ground and every axis on a wall. A handle of the sky, which moves around a point, and no handle hide it.
+function StageInput:placeGizmo(handle)
+    local gizmo = self.gizmo
+    if gizmo then
+        gizmo:release()
+        gizmo.visible = false
+    end
+    self.gizmoHeld = false
+    if not handle or handle.plane == 'sky' then
+        return
+    end
+    gizmo = gizmo or graphics3d.newGizmo({modes = {'move'}, viewMove = false, size = StageInput.gizmoSize})
+    self.gizmo = gizmo
+    gizmo.world = self.test:renderWorld(handle.pane)
+    gizmo.moveAxes = {x = true, y = handle.plane == 'wall', z = true}
+    gizmo.position = handle.get()
+    gizmo.visible = true
+end
+
+-- The gizmo of the selected handle while it shows, and the camera of its pane.
+function StageInput:shownGizmo()
+    local gizmo = self.gizmo
+    if not gizmo or not gizmo.visible or not self.selected then
+        return nil, nil
+    end
+    return gizmo, self.test:eye(self.selected.pane)
+end
+
+-- Keeps the gizmo on the selected handle and lays it out through the camera of its pane, with the handle under the mouse lit.
+function StageInput:followGizmo()
+    local gizmo, eye = self:shownGizmo()
+    if not gizmo then
+        return
+    end
+    if not self.gizmoHeld then
+        gizmo.position = self.selected.get()
+    end
+    if input.lastDevice() == 'mouse' and not self.gizmoHeld then
+        gizmo:hover(eye, input.mousePosition())
+    else
+        gizmo:hover(eye)
+    end
+    gizmo:draw(eye)
+end
+
+-- The options of a press of the gizmo: the wider reach of a finger.
+function StageInput.pressOptions()
+    return {touch = input.lastDevice() == 'touch'}
 end
 
 -- Places the marker of every handle where the handle stands, at the size that keeps its radius on the screen, and hides a marker that lies behind its camera.
@@ -232,13 +291,36 @@ end
 function StageInput:handleAt(x, y)
     local best, bestDistance = nil, StageInput.handleReach
     for _, handle in ipairs(self.handles) do
-        local hx, hy, front = self:project(handle)
-        local distance = math.sqrt((hx - x) ^ 2 + (hy - y) ^ 2)
-        if front and distance < bestDistance then
+        local distance = self:markerDistance(handle, x, y)
+        if distance < bestDistance then
             best, bestDistance = handle, distance
         end
     end
     return best
+end
+
+-- How far a point of the screen lies from the middle of the marker of a handle, endless for a handle behind its camera.
+function StageInput:markerDistance(handle, x, y)
+    local hx, hy, front = self:project(handle)
+    if not front then
+        return math.huge
+    end
+    return math.sqrt((hx - x) ^ 2 + (hy - y) ^ 2)
+end
+
+-- Starts a drag of an arrow or a square of the gizmo of the selected handle under a press in its pane, and tells whether the gizmo took the press.
+function StageInput:pressGizmo(x, y)
+    local gizmo, eye = self:shownGizmo()
+    if not gizmo then
+        return false
+    end
+    local ray, pane = self.test:rayAt(x, y)
+    if pane ~= self.selected.pane or not gizmo:press(eye, ray, StageInput.pressOptions()) then
+        return false
+    end
+    self.dragged = self.selected
+    self.gizmoHeld = true
+    return true
 end
 
 -- Where the ray of the screen meets the surface a handle moves on: the level it stands at, the wall through it that faces the camera, or the sphere around its center.
@@ -268,9 +350,7 @@ end
 
 -- Moves a handle to a point, kept inside its box and, for the sky, above the horizon of its center.
 function StageInput:moveHandle(handle, point)
-    if handle.box then
-        point = m.vec3(m.clamp(point.x, handle.box.min.x, handle.box.max.x), m.clamp(point.y, handle.box.min.y, handle.box.max.y), m.clamp(point.z, handle.box.min.z, handle.box.max.z))
-    end
+    point = StageInput.inBox(handle, point)
     if handle.plane == 'sky' and point.y < handle.center.y + 0.05 then
         local radius = (handle.get() - handle.center):length()
         local flat = m.vec3(point.x - handle.center.x, 0, point.z - handle.center.z)
@@ -279,6 +359,15 @@ function StageInput:moveHandle(handle, point)
     end
     handle.target = point
     handle.set(point)
+end
+
+-- The point inside the box of a handle nearest to a point, or the point itself for a handle without a box.
+function StageInput.inBox(handle, point)
+    local box = handle.box
+    if not box then
+        return point
+    end
+    return m.vec3(m.clamp(point.x, box.min.x, box.max.x), m.clamp(point.y, box.min.y, box.max.y), m.clamp(point.z, box.min.z, box.max.z))
 end
 
 -- Moves a handle by the stick or the keys: across the ground along the turn of the camera, up and across a wall, or around the sky.
@@ -309,6 +398,10 @@ end
 function StageInput:claim(x, y)
     self.pressAt = m.vec2(x, y)
     local handle = self:handleAt(x, y)
+    local onMarker = handle and self:markerDistance(handle, x, y) <= StageInput.handleRadius
+    if not onMarker and self:pressGizmo(x, y) then
+        return true
+    end
     if handle then
         self.dragged = handle
         self:show(StageInput.itemOf(handle))
@@ -325,7 +418,9 @@ end
 function StageInput:drag(x, y)
     self.pressAt = m.vec2(x, y)
     local ray = self.test:rayAt(x, y)
-    if self.dragged then
+    if self.gizmoHeld then
+        self:dragGizmo(ray)
+    elseif self.dragged then
         local point = self:dragPoint(self.dragged, ray)
         if point then
             self:moveHandle(self.dragged, point)
@@ -335,11 +430,23 @@ function StageInput:drag(x, y)
     end
 end
 
+-- Follows the drag of the gizmo to a ray and moves the handle where the gizmo took it, kept inside its box, which the gizmo then follows.
+function StageInput:dragGizmo(ray)
+    local gizmo, eye = self:shownGizmo()
+    if gizmo and gizmo:drag(eye, ray, StageInput.pressOptions()) then
+        self:moveHandle(self.dragged, gizmo.position)
+        gizmo.position = self.dragged.target
+    end
+end
+
 function StageInput:drop(x, y)
     if self.pressing then
         self.test:press(self.test:rayAt(x, y), self.pressing, 'ended', x, y)
     end
-    self.dragged, self.pressing, self.pressAt = nil, nil, nil
+    if self.gizmoHeld and self.gizmo then
+        self.gizmo:release()
+    end
+    self.dragged, self.pressing, self.pressAt, self.gizmoHeld = nil, nil, nil, false
 end
 
 -- The item of the stepper `Move` that nothing selected picks: the aim cursor of a test that acts, else the camera.
@@ -370,6 +477,7 @@ function StageInput:update(dt)
     local test = self.test
     local orbit = test.orbit
     self:followMarkers()
+    self:followGizmo()
     if orbit.tapped and self.selected then
         self:show(self:restingItem())
     elseif orbit.tapped and self.acts then
@@ -442,7 +550,7 @@ function StageInput:isTouring()
     return self.tour == nil or self.handles[self.tour.index] ~= nil
 end
 
--- Takes each handle in turn through a drag of a press over the screen and a move of the stick, one frame at a time, once the play area has a size. The drag of the last handle ends with Back instead of a lift, which lets go of the handle and keeps the test.
+-- Takes each handle in turn through a drag of a press over the screen, a move of the stick and a drag of an arrow of its gizmo, one frame at a time, once the play area has a size. The drag of the marker of the last handle ends with Back instead of a lift, which lets go of the handle and keeps the test.
 function StageInput:followTour(dt)
     if #self.handles == 0 or not self.test.stage then
         return
@@ -455,6 +563,8 @@ function StageInput:followTour(dt)
     end
 
     local dragFrames, steerFrames = StageInput.tourDragFrames, StageInput.tourSteerFrames
+    local arrowFrom = dragFrames + steerFrames + 2
+    local arrowTo = arrowFrom + StageInput.tourArrowFrames
     tour.frame = tour.frame + 1
     if tour.frame == 1 then
         local x, y = self:project(handle)
@@ -476,6 +586,8 @@ function StageInput:followTour(dt)
         end
     elseif tour.frame <= dragFrames + steerFrames + 1 then
         self:steer(handle, -1, 0.5, dt)
+    elseif tour.frame <= arrowTo and handle.plane ~= 'sky' then
+        self:followTourArrow(handle, tour, tour.frame - arrowFrom)
     else
         self:checkTour(handle, tour)
         if tour.index == #self.handles then
@@ -483,6 +595,72 @@ function StageInput:followTour(dt)
         end
         tour.index, tour.frame = tour.index + 1, 0
     end
+end
+
+-- Presses an arrow of the gizmo of the selected handle at the step 0 of the arrow, drags it along the axis toward the middle of the box of the handle over the steps that follow and lifts it at the last step, then settles whether the arrow took the press and moved the handle along its axis alone.
+function StageInput:followTourArrow(handle, tour, step)
+    if step == 0 then
+        local arrow = self:tourArrow(handle)
+        tour.arrow = arrow
+        if not arrow then
+            return
+        end
+        local x, y = self:project(handle)
+        arrow.from = m.vec2(x, y) + arrow.direction * (StageInput.gizmoSize * StageInput.gizmoGrip)
+        arrow.start = StageInput.inBox(handle, handle.get())
+        arrow.claimed = self:claim(arrow.from.x, arrow.from.y) and self.gizmoHeld and self.gizmo.held == arrow.name
+        return
+    end
+    local arrow = tour.arrow
+    if not arrow then
+        return
+    end
+    local at = arrow.from + arrow.direction * (arrow.sign * StageInput.tourArrowTravel * step / StageInput.tourArrowFrames)
+    if step < StageInput.tourArrowFrames then
+        self:drag(at.x, at.y)
+        return
+    end
+    self:drop(at.x, at.y)
+    self:checkTourArrow(handle, arrow)
+end
+
+-- The arrow of the gizmo that the automatic run drags on a handle: the arrow of `x` or `z` that shows longer on the screen among those whose axis the box of the handle leaves room along, with the direction of the arrow on the screen and the sign that carries the handle toward the middle of its box.
+function StageInput:tourArrow(handle)
+    local eye = self.test:eye(handle.pane)
+    local at = handle.get()
+    local x, y = eye:project(at)
+    local reach = (at - eye.position):length() * 0.05
+    local box = handle.box
+    local best = nil
+    for _, axis in ipairs({{name = 'moveX', direction = m.vec3(1, 0, 0)}, {name = 'moveZ', direction = m.vec3(0, 0, 1)}}) do
+        local ax, ay = eye:project(at + axis.direction * reach)
+        local onScreen = m.vec2(ax - x, ay - y)
+        local room = box and (box.max - box.min):dot(axis.direction) or 1
+        if room > 1.0e-3 and onScreen:length() > 1.0e-3 and (not best or onScreen:length() > best.length) then
+            local middle = box and (box.min + box.max) * 0.5 or at
+            local sign = (middle - at):dot(axis.direction) >= 0 and 1 or -1
+            best = {name = axis.name, axis = axis.direction, direction = onScreen:normalized(), length = onScreen:length(), sign = sign}
+        end
+    end
+    return best
+end
+
+-- Settles whether the press of the automatic run took the arrow of the gizmo and its drag moved the handle along the axis of the arrow and along no other axis, from where the handle stands inside its box, since a test may place what the handle moves on a surface of its own near the point it was handed.
+function StageInput:checkTourArrow(handle, arrow)
+    local test = self.test
+    local start = arrow.start
+    local target = handle.target or handle.get()
+    local along = (target - start):dot(arrow.axis)
+    local across = (target - start) - arrow.axis * along
+    local moved = arrow.claimed and StageInput.isFinite(target) and math.abs(along) > 1.0e-4 and across:length() < 1.0e-3
+    local detail
+    if not arrow.claimed then
+        detail = string.format('The press at the arrow %s of the gizmo did not take it.', arrow.name)
+    else
+        detail = string.format('The arrow %s took it from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f).', arrow.name, start.x, start.y, start.z, target.x, target.y, target.z)
+    end
+    test.results = test.results or Results(test.entry.code)
+    test.results:set('stageArrow-' .. handle.id, moved and 'pass' or 'fail', string.format('An arrow of the gizmo moves the handle %s along its axis', handle.text), detail)
 end
 
 -- Settles whether a Back while a handle is selected and nothing is held lets go of the selection and keeps the test, which a later Back leaves.
