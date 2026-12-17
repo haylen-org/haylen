@@ -19,7 +19,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 9;
+    static constexpr std::uint32_t kVersion = 10;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The targets in the order the format numbers them, the last one written by the shader tool of a port.
@@ -56,12 +56,14 @@ class ShaderPackage final {
         std::string type{};
     };
 
+    // A member of a uniform block or a storage buffer, and whether its stage reads it once the compiler left out the code that changes no output of the stage.
     struct Member {
         std::string name{};
         std::string type{};
         std::uint32_t count = 1;
         std::uint32_t offset = 0;
         std::uint32_t stride = 0;
+        bool read = false;
     };
 
     struct Block {

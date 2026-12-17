@@ -295,6 +295,17 @@ void ShaderResource::readMaterialBlocks(const ShaderPackage::Layout& layout) {
     }
 }
 
+// The uniforms that a program reads are the members of its blocks, of the library and of the shader alike, that its compiler marked as read in either stage.
+void ShaderResource::readUsedUniforms(const ShaderPackage::Layout& layout) {
+    for (const ShaderPackage::Block& block : layout.blocks) {
+        for (const ShaderPackage::Member& member : block.members) {
+            if (member.read) {
+                readUniforms.push_back(member.name);
+            }
+        }
+    }
+}
+
 // Materials fill the blocks that the shader library does not own, which every program of the package reads with the same slot and size, and bind the textures it does not own, while the storage buffers that the shader library does not own are for the renderer that draws the shader to bind.
 void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
     for (const StorageInfo& buffer : layout.storageBuffers) {
@@ -335,7 +346,12 @@ void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
 
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {
         readMaterialBlocks(layout);
+        readUsedUniforms(layout);
     }
+
+    std::ranges::sort(readUniforms);
+    const auto repeated = std::ranges::unique(readUniforms);
+    readUniforms.erase(repeated.begin(), repeated.end());
 
     layouts.reserve(read->getLayouts().size());
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {

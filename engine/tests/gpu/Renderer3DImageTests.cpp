@@ -4016,6 +4016,37 @@ TEST_P(GpuRenderer3DTest, KeepsTheImageOfAViewThatAnOrbitControlHoldsStill) {
     expectStillImage("The temporal antialiasing kept changing under an orbit control at rest.");
 }
 
+// A view holds still while the time of its world goes on when no shader of it reads the time, so the ambient occlusion of the horizons, whose slices turn in every frame, gathers into an image that stays under a floor of a surface shader of its own, while a floor whose shader reads the time keeps the view moving in every frame.
+TEST_P(GpuRenderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItReadsTheTime) {
+    constexpr int kSide = 128;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::Material3D::Options options;
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getPushedSurfaceShader());
+    graphics3d::Material3D floor = graphics3d::Material3D::create(options);
+    const std::array tint{0.8F, 0.8F, 0.8F, 1.0F};
+    floor.set("test_tint", tint);
+    const float quarter = math::Math::kPi / 2.0F;
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {floor}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -quarter), {0.2F, 0.2F, 0.2F})}));
+    addLit(makeCube(0.8F), math::Mat4::compose({0.0F, 0.4F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F), {1.0F, 1.0F, 1.0F}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient}));
+    addMethods();
+    camera.position = {0.0F, 2.0F, 3.0F};
+    camera.lookAt({0.0F, 0.3F, 0.0F});
+    camera.samples = 1;
+    camera.effects = {"horizons"};
+    expectStillImage("The ambient occlusion of the horizons over a surface shader that does not read the time kept changing.");
+
+    options.shader = graphics::Shader::parse(core::EmbeddedFiles::getTimedSurfaceShader());
+    floor.setOptions(options);
+    camera.cut();
+    drawScene({}, std::nullopt);
+    fixture->frames(kKeepFrames - 1);
+    const graphics::Image kept = readTarget(target);
+    const graphics::Image next = readTarget(target);
+    ASSERT_EQ(kept.getPixels().size(), next.getPixels().size());
+    EXPECT_GT(countChangedPixels(kept, next), kSide * kSide / 4);
+}
+
 // A change of a material in a view that keeps its image shows at once, since the view no longer holds still and gathers its frames again.
 TEST_P(GpuRenderer3DTest, ShowsAChangedMaterialInAViewThatKeptItsImage) {
     graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = {0.9F, 0.1F, 0.1F, 1.0F}, .roughness = 1.0F});

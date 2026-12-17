@@ -142,6 +142,7 @@ struct ShaderResource {
     std::vector<Shader::Uniform> uniforms;
     std::vector<Shader::TextureSlot> textures;
     std::vector<std::string> storageBuffers;
+    std::vector<std::string> readUniforms;
     std::vector<Shader::Property> properties;
     // Hashes the names of programs as views, so the frame thread finds a program by its name without building a string of it.
     struct NameHash {
@@ -231,6 +232,7 @@ struct ShaderResource {
     [[nodiscard]] ProgramInfo readProgram(const ShaderPackage& read, const ShaderPackage::Program& program, std::map<std::tuple<std::size_t, std::size_t, std::uint8_t>, std::size_t>& places);
     [[nodiscard]] std::optional<Target> findTarget(const ProgramInfo& program, const gpu::Device& device) const noexcept;
     void readMaterialBlocks(const ShaderPackage::Layout& layout);
+    void readUsedUniforms(const ShaderPackage::Layout& layout);
     void readMaterialBindings(const LayoutInfo& layout);
 
     // Decodes the sources of the stages of a program, which checks that a SPIR-V module or the code of a port holds whole words.

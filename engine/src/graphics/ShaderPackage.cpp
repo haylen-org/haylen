@@ -232,7 +232,13 @@ std::vector<ShaderPackage::Member> ShaderPackage::readMembers(Cursor& index) {
         std::string type = index.readString();
         const std::uint32_t elements = index.readWord();
         const std::uint32_t offset = index.readWord();
-        members.push_back({.name = std::move(memberName), .type = std::move(type), .count = elements, .offset = offset, .stride = index.readWord()});
+        const std::uint32_t stride = index.readWord();
+        const std::uint8_t read = index.readByte();
+        if (read > 1) {
+            throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+        }
+
+        members.push_back({.name = std::move(memberName), .type = std::move(type), .count = elements, .offset = offset, .stride = stride, .read = read == 1});
     }
 
     return members;

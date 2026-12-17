@@ -76,6 +76,7 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/t
 # The surface shader of the image tests of 3D compiles into every variant that the surface contract declares, the way `haylen app shaders` compiles the surface shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/pushed-surface.glsl" SYMBOL getPushedSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/marched-sphere.glsl" SYMBOL getMarchedSphereShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/timed-surface.glsl" SYMBOL getTimedSurfaceShader)
 # The raw shaders of the image tests of 3D compile into the variants that the raw library declares, or that their sources declare, the way `haylen app shaders` compiles the raw shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/raw-pattern.glsl" SYMBOL getRawPatternShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-sphere.glsl" SYMBOL getRawSphereShader)

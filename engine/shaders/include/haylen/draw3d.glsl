@@ -1,6 +1,6 @@
 // The blocks that every program that draws the meshes of 3D views shares, the surface contract of `haylen/surface3d.glsl` and the raw shaders of `haylen/raw3d.glsl` alike, which a program pastes in with `@include_block`: the block of the view and the data of each instance in its vertex stage, and the block of the draw and the header of the lights of the view in its fragment stage, at the slots where the 3D renderer binds them.
 @block haylen_view_block3d
-// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, the position of the camera with the time of the world in seconds, the right and up axes of the camera with the time of the world in the frame before, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
+// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, the position of the camera, the time of the world in seconds, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
 layout(binding=0) uniform haylen_surface_view {
     mat4 haylen_view_projection;
     vec4 haylen_view_depth_row;
@@ -8,8 +8,10 @@ layout(binding=0) uniform haylen_surface_view {
     mat4 haylen_previous_view_projection;
     vec4 haylen_previous_depth_row;
     vec4 haylen_view_pixels;
-    vec4 haylen_view_eye;
-    vec4 haylen_view_right;
+    vec3 haylen_view_eye;
+    float haylen_view_time;
+    vec3 haylen_view_right;
+    float haylen_view_previous_time;
     vec4 haylen_view_up;
 };
 @end
@@ -85,10 +87,11 @@ mat3 haylen_normal_matrix(mat4 model) {
 @end
 
 @block haylen_draw_block3d
-// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera with the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along.
+// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera and the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along.
 layout(binding=2) uniform haylen_surface_draw {
     vec4 haylen_draw_settings;
-    vec4 haylen_draw_eye;
+    vec3 haylen_draw_eye;
+    float haylen_draw_time;
     vec4 haylen_draw_depth;
     vec4 haylen_draw_outline;
     vec4 haylen_draw_clip_depth;
