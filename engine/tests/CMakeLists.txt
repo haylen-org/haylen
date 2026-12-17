@@ -265,13 +265,11 @@ set(HAYLEN_TEST_SOURCES
   platform/PixelDensityCapTests.cpp
   platform/AndroidGamepadStatesTests.cpp
   platform/AndroidGlesVersionTests.cpp
-  platform/AndroidGraphicsApisTests.cpp
   platform/AndroidHandledMessagesTests.cpp
   platform/AndroidKeyClaimsTests.cpp
   platform/AndroidYuvImageTests.cpp
-  platform/DeviceRecoveryTests.cpp
   platform/FrameTimerTests.cpp
-  platform/GraphicsApiFallbackTests.cpp
+  platform/GraphicsStartupTests.cpp
   platform/GraphicsApiOrderTests.cpp
   platform/KeptEventsTests.cpp
   platform/LaunchOptionsTests.cpp
