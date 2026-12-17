@@ -11,10 +11,9 @@
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "platform/DeviceRecovery.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
-#include "platform/GraphicsApiFallback.hpp"
+#include "platform/GraphicsStartup.hpp"
 #include "platform/Touches.hpp"
 #include "platform/worker/Events.hpp"
 #include "platform/worker/Gamepads.hpp"
@@ -52,7 +51,7 @@ class Runtime final {
         return gamepads;
     }
 
-    // Hands over the GPU device that started with the window, or creates another one for the window, as an app that replaces the last one asks for it, once `prepareDevice` reports its graphics API prepared.
+    // Starts the GPU device of the app through the graphics startup of the player, and hands it over once `prepareDevice` reports it started.
     [[nodiscard]] std::unique_ptr<gpu::Device> createDevice();
     [[nodiscard]] bool prepareDevice();
 
@@ -78,16 +77,16 @@ class Runtime final {
     static void setPageVisible(bool visible);
 
   private:
-    // The window of the runtime as the fallback through the graphics APIs drives it.
-    class FallbackWindow final : public GraphicsApiFallback::Window {
+    // The window of the runtime as the graphics startup drives it.
+    class StartupWindow final : public GraphicsStartup::Window {
       public:
-        explicit FallbackWindow(worker::Window& target) noexcept : window(target) {}
+        explicit StartupWindow(worker::Window& target) noexcept : window(target) {}
 
-        [[nodiscard]] bool prepare(gpu::Device::Api api) override;
+        [[nodiscard]] bool prepare(gpu::Device::Api api, bool renewed) override;
         [[nodiscard]] gpu::Device::Api getApi() const noexcept override;
         void open(gpu::Device::Api api) override;
         [[nodiscard]] bool hasArea() override;
-        [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api) override;
+        [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api, bool renewed) override;
         void close() noexcept override;
 
       private:
@@ -123,12 +122,9 @@ class Runtime final {
     FrameTimer timer;
     FrameRateGate frameRate;
     std::unique_ptr<gpu::Device> openedDevice;
-    std::optional<GraphicsApiFallback> apiFallback;
     bool started = false;
     bool closing = false;
     bool hidden = false;
-    bool recovering = false;
-    DeviceRecovery deviceRecovery;
 
     // The controllers that the page posted last, with the revision of their ids, which the runtime reads again only when the page connected or lost one.
     std::vector<float> gamepadValues = std::vector<float>(kRecordSize * kMaxControllers);

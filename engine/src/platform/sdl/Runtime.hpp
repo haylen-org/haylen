@@ -14,10 +14,9 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/Event.hpp"
-#include "platform/DeviceRecovery.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
-#include "platform/GraphicsApiFallback.hpp"
+#include "platform/GraphicsStartup.hpp"
 #include "platform/sdl/Events.hpp"
 #include "platform/sdl/OutputWindows.hpp"
 #include "platform/sdl/PostedEvents.hpp"
@@ -121,16 +120,16 @@ class Runtime final {
 #endif
 
   private:
-    // The window of the runtime as the fallback through the graphics APIs drives it, which places the window where `haylen.json` puts it on the desktop once it opens.
-    class FallbackWindow final : public GraphicsApiFallback::Window {
+    // The window of the runtime as the graphics startup drives it, which places the window where `haylen.json` puts it on the desktop once it opens.
+    class StartupWindow final : public GraphicsStartup::Window {
       public:
-        explicit FallbackWindow(sdl::Window& target) noexcept : window(target) {}
+        explicit StartupWindow(sdl::Window& target) noexcept : window(target) {}
 
-        [[nodiscard]] bool prepare(gpu::Device::Api api) override;
+        [[nodiscard]] bool prepare(gpu::Device::Api api, bool renewed) override;
         [[nodiscard]] gpu::Device::Api getApi() const noexcept override;
         void open(gpu::Device::Api api) override;
         [[nodiscard]] bool hasArea() override;
-        [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api) override;
+        [[nodiscard]] std::unique_ptr<gpu::Device> createDevice(gpu::Device::Api api, bool renewed) override;
         void close() noexcept override;
 
       private:
@@ -196,18 +195,12 @@ class Runtime final {
     FrameRateGate frameRate;
     std::vector<platform::Event> translated;
     std::unique_ptr<gpu::Device> openedDevice;
-
-    std::optional<GraphicsApiFallback> apiFallback;
     bool transparent = false;
     bool started = false;
     bool closing = false;
 
     // Whether the player of the process exists, which the runtime cleans up as it ends, also before the app started.
     bool playerCreated = false;
-
-    // Whether the device of the app stopped working, until its replacement exists, and what a loss of the device leads to.
-    bool recovering = false;
-    DeviceRecovery deviceRecovery;
 
     // Whether the frames run at the rate of a window that shows nothing, and whether the last frame presented, whose present then paced the iterations.
     bool hidden = false;
