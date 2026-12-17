@@ -42,7 +42,7 @@ class Physics2DPlugin final : public core::Plugin {
         bool blocked = false;
     };
 
-    static constexpr std::string_view kService = "haylen.physics2d.Physics2DPlugin";
+    static constexpr std::string_view kService = "haylen.physics2d.Physics2D";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

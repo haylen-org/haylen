@@ -15,7 +15,7 @@ namespace haylen::lua::plugins {
 // Times every call of the host into the engine of an app in development with the execution budget of the development session, which the script plugin gives the Lua state of the app from before its code runs until the state closed, and gives the code that stops the app the whole budget. Only an app in development has a budget, so an app that ships never hooks its Lua.
 class ExecutionBudgetPlugin final : public haylen::core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.lua.ExecutionBudgetPlugin";
+    static constexpr std::string_view kService = "haylen.lua.ExecutionBudget";
 
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;

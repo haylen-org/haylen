@@ -12,7 +12,7 @@ namespace haylen::plugins {
 // Registers the `navmesh` asset type for `.navmesh` files, which are checked and assembled on a worker thread. It follows the navigation meshes that the app holds and starts the rebuilds of their tiles at the start of every frame on the task pool, so an app that redraws on change draws while a tile waits.
 class Navigation3DPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.navigation3d.Navigation3DPlugin";
+    static constexpr std::string_view kService = "haylen.navigation3d.Navigation3D";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

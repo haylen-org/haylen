@@ -28,7 +28,7 @@ class AppPluginTest : public ::testing::Test {
     // A plugin of an app, which counts the updates it saw.
     class CounterPlugin final : public haylen::core::Plugin {
       public:
-        static constexpr std::string_view kService = "game.CounterPlugin";
+        static constexpr std::string_view kService = "game.Counter";
 
         void define(haylen::core::PluginDefinition& definition) override {
             definition.setId("game.counter");

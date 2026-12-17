@@ -20,7 +20,7 @@
 namespace haylen::plugins {
 
 void HotReloadPlugin::define(core::PluginDefinition& definition) {
-    definition.setId("haylen.hotReload");
+    definition.setId("haylen.development");
     definition.setName("Hot reload");
     definition.provide(*this);
     definition.hook<&HotReloadPlugin::beginFrame>(core::Stages::kPreUpdate);

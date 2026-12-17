@@ -17,7 +17,7 @@ namespace haylen::core {
 class Kernel;
 class PluginScope;
 
-// The plugins that one scope starts, the process or an engine, in the order they were added: the built-ins of the engine, the plugins of the platform and the plugins of the app. The app removes plugins, chooses the provider of a service and adds plugins before any of them starts, and the whole set is checked before the first one starts.
+// The plugins that one scope starts, the process or an engine, in the order they were added: the built-ins of the engine, the plugins of the platform and the plugins of the app. The app removes plugins, chooses the provider of a service and adds plugins before any of them starts, and the whole set is checked before the first one starts. A plugin id is words of lowercase letters, digits and dashes that start with a letter, joined by dots, and only the plugins of the engine, which join through `addBuiltIn`, take the prefix `haylen.`, so a plugin that replaces a built-in provides or wraps its services under an id of its own.
 class PluginSet final {
   public:
     // A plugin set that cannot start, with the problem that tests check and a sentence that names both sides of it.
@@ -35,6 +35,8 @@ class PluginSet final {
             Cycle,
             Scope,
             Stage,
+            Id,
+            Reserved,
         };
 
         Error(Problem value, const std::string& message) : std::runtime_error(message), problem(value) {}
@@ -47,6 +49,9 @@ class PluginSet final {
         Problem problem;
     };
 
+    // The prefix of the ids of the plugins of the engine.
+    static constexpr std::string_view kReservedPrefix = "haylen.";
+
     explicit PluginSet(Kernel& kernel);
     ~PluginSet();
     PluginSet(PluginSet&& other) noexcept;
@@ -54,7 +59,11 @@ class PluginSet final {
     PluginSet(const PluginSet&) = delete;
     PluginSet& operator=(const PluginSet&) = delete;
 
+    // Adds a plugin of C++, whose id cannot take the prefix `haylen.` of the plugins of the engine.
     void add(std::unique_ptr<Plugin> plugin);
+
+    // Adds a plugin of the engine, whose id is `haylen.` and its context, such as `haylen.audio`, with the name of a second plugin of the context after it, such as `haylen.platform.returnHold`. Only the engine adds its built-ins and the plugins of its Lua layer this way.
+    void addBuiltIn(std::unique_ptr<Plugin> plugin);
 
     // Adds a plugin of the contract through its entry, which fills its definition at once, so a plugin built for another version of the contract or with an id that the set holds already fails here.
     void add(std::string_view id, HaylenPluginEntry entry);
@@ -93,7 +102,9 @@ class PluginSet final {
         HaylenNames after{};
     };
 
-    void adopt(std::unique_ptr<Entry> entry);
+    [[nodiscard]] static std::unique_ptr<Entry> describe(std::unique_ptr<Plugin> plugin);
+    void adopt(std::unique_ptr<Entry> entry, bool builtIn);
+    [[nodiscard]] static bool isValidId(std::string_view id) noexcept;
     [[nodiscard]] Entry* find(std::string_view id) const noexcept;
     [[nodiscard]] std::vector<Entry*> findProviders(std::string_view service) const;
 
