@@ -288,7 +288,7 @@ An effect of this kind shows both scenes at once, such as `'crossFade'` or `'sli
 
 ### Built-in effects
 
-The option `effect` names one of these effects, which the 2D renderer offers to the scene manager by their names. The third column tells which values of the option `direction` an effect uses. The effects that cover the screen do it halfway through, at a progress of `0.5`. Every effect follows the eased progress, so `ease` shapes the motion of the effects that move.
+The option `effect` names one of these effects, which the 2D renderer offers to the scene manager by their names, or one of the [effects of 3D](#effects-of-3d). The third column tells which values of the option `direction` an effect uses. The effects that cover the screen do it halfway through, at a progress of `0.5`. Every effect follows the eased progress, so `ease` shapes the motion of the effects that move.
 
 | Effect | What it shows | Direction | Kind |
 | --- | --- | --- | --- |
@@ -338,6 +338,34 @@ scene.push(level('Map', '#FF1B3A5E'), {effect = 'pageTurn', direction = 'left', 
 scene.pop({effect = 'iris', color = '#FF000000', duration = 0.6})
 scene.replace(level('Boss', '#FF5E1B1B'), {effect = 'fadeTiles', direction = 'upRight', duration = 0.7})
 ```
+
+### Effects of 3D
+
+The 3D renderer offers three more effects, which read how far the surfaces of the scenes lie from their cameras as well as their colors. A change through one of them makes its images with a depth texture in the format of 3D views, which the 3D views of both scenes fill as they draw. So the incoming scene takes the screen surface by surface by its distance, from the nearest surfaces to the farthest, and the sky and a scene without a 3D view come last. Each one shows both scenes and takes no `direction`. The [3D rendering guide](../3d/rendering.md#scene-transitions-of-3d) explains how they measure the distance.
+
+| Effect | What it shows | Color | Kind |
+| --- | --- | --- | --- |
+| `'depthBlend'` | The incoming scene comes in from its nearest surfaces to its farthest ones through a soft edge. | Not used. | Shows both scenes. |
+| `'depthWipe'` | A front sweeps through the depth of the scenes, from the nearest surfaces to the farthest, and uncovers the incoming scene behind a glowing edge. | The color of the edge, whose alpha sets how strongly it glows. | Shows both scenes. |
+| `'depthDissolve'` | The pixels of the incoming scene come in in random order, the nearest surfaces first. | Not used. | Shows both scenes. |
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+local scene = require('haylen.scene')
+
+local function place(world, camera)
+    return {
+        render = function(self)
+            graphics3d.render(world, camera)
+        end,
+    }
+end
+
+scene.replace(place(harbor, harborCamera), {effect = 'depthWipe', color = '#FFFFC870', duration = 1.2, ease = 'sineInOut'})
+scene.push(place(market, marketCamera), {effect = 'depthDissolve', duration = 0.8})
+```
+
+A device that samples no depth image of the format of 3D views cannot measure the distances, so a change through one of these effects raises `The scene transitions of 3D read how far the surfaces of the scenes lie, and this device samples no depth image of the format of 3D views. Use a transition of 2D, such as "crossFade", on this device.` there. Every device of the supported platforms samples it.
 
 ### Custom effects
 

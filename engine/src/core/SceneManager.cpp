@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <exception>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -626,7 +627,7 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
     }
 
     // The scenes that leave the stack start exiting, the top scene hears that the transition takes it off the screen, and the next scene loads during the out phase unless the replaced scene unloads first.
-    prepareImages();
+    prepareImages(*effect);
     change->phase = Phase::Out;
 
     for (std::size_t level = keep; level < stack.size(); ++level) {
@@ -836,7 +837,7 @@ void SceneManager::restoreScenes(const std::shared_ptr<Change>& change) {
 void SceneManager::switchScenes(const std::shared_ptr<Change>& change) {
     const TransitionEffect* effect = change->options.transition.effect.get();
     if (effect != nullptr) {
-        prepareImages();
+        prepareImages(*effect);
         copyVisible(outgoing);
         change->exited = false;
     }
@@ -1139,18 +1140,20 @@ bool SceneManager::isShowingBothScenes() const noexcept {
     return isEffectShown() && !pending->covering;
 }
 
-// Both images have the pixel size of the viewport, so a captured frame looks the same as the screen would.
-void SceneManager::prepareImages() {
+// Both images have the pixel size of the viewport, so a captured frame looks the same as the screen would, and keep the depth that the effect reads in a texture.
+void SceneManager::prepareImages(const TransitionEffect& effect) {
     const math::Rect& pixels = engine->getViewport().getPixelRect();
     const int width = std::max(1, static_cast<int>(std::lround(pixels.width)));
     const int height = std::max(1, static_cast<int>(std::lround(pixels.height)));
-    if (outgoingImage.isValid() && outgoingImage.getWidth() == width && outgoingImage.getHeight() == height) {
+    const std::optional<gpu::Device::PixelFormat> depthFormat = effect.getDepthFormat();
+    if (outgoingImage.isValid() && outgoingImage.getWidth() == width && outgoingImage.getHeight() == height && outgoingImage.getOptions().depthFormat == depthFormat) {
         return;
     }
 
     const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear};
-    outgoingImage = engine->getGraphics().createRenderTarget(width, height, options);
-    incomingImage = engine->getGraphics().createRenderTarget(width, height, options);
+    const graphics::RenderTarget::Options attachments{.depthFormat = depthFormat, .depthTexture = depthFormat.has_value()};
+    outgoingImage = engine->getGraphics().createRenderTarget(width, height, options, attachments);
+    incomingImage = engine->getGraphics().createRenderTarget(width, height, options, attachments);
 }
 
 // The image of a fading loading view has the size of the other images, which the views of the frame prepared.
@@ -1178,8 +1181,8 @@ void SceneManager::prepareViews() {
         return;
     }
 
-    prepareImages();
     const std::shared_ptr<Change> change = pending;
+    prepareImages(*change->options.transition.effect);
     switch (change->phase) {
     case Phase::Out:
         resetViews(3);
