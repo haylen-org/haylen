@@ -23,7 +23,7 @@ Returns every display of the device as a list of tables, in the order of the pla
 | `primary` | boolean | `true` for the primary display: the main monitor of a desktop and the built-in screen of a phone or a tablet. |
 | `modes` | list | The modes that the display can run in, each a table with `width` and `height` in pixels, `refreshRate` and `scale`. The function [`window.setFullscreen`](window.md#windowsetfullscreenenabled-options) takes one for exclusive fullscreen. The list is empty where the platform has no modes, as on the web. |
 | `origin` | string | `'system'` for a display of the device, or `'plugin'` for a display that a plugin provides, as [displays from plugins](../platform/displays.md#displays-from-plugins) describes. |
-| `plugin` | string or `nil` | The id of the plugin that provides the display, such as `'dashboard-car'`. |
+| `plugin` | string or `nil` | The id of the plugin that provides the display, such as `'rides-car'`. |
 | `appearance` | string or `nil` | `'light'` or `'dark'` for a display that tells which colors it shows, such as the night mode of a car, and `nil` where the display does not tell. |
 
 The displays of a desktop share the points of the desktop, from the top left corner of the primary display, as the [desktop guide](../platform/desktop.md#desktop-points) explains. Each display of a phone, a tablet, a TV or Android has its own points from its own top left corner. Browsers place their screens in CSS pixels of the screen space of the device.
