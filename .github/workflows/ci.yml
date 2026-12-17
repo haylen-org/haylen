@@ -224,6 +224,9 @@ jobs:
           name: macos-sdk
           folder: build/sdk/desktop-release
           upload: "true"
+      - uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -271,6 +274,9 @@ jobs:
       - name: GPU tests on Metal
         if: github.event_name == 'workflow_dispatch' && runner.os == 'macOS'
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --gpu --graphics-api metal
+      - uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -676,6 +682,9 @@ jobs:
           path: build/engine/*-simulator-ui-tests/results
           retention-days: 3
           if-no-files-found: ignore
+      - uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -721,6 +730,9 @@ jobs:
           path: build/engine/*-ui-tests/results
           retention-days: 3
           if-no-files-found: ignore
+      - uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches
@@ -765,6 +777,9 @@ jobs:
       - uses: ./.github/actions/browser
       - name: Start the protected web release on WebGPU
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target web --app samples/tests --config Release --graphics-api webGpu
+      - uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - uses: ./.github/actions/compiler-cache
         if: always()
       - uses: ./.github/actions/caches

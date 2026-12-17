@@ -23,6 +23,9 @@ runs:
         folder: build/slices/${{ inputs.slice }}
         upload: "true"
 
+    - uses: ./.github/actions/crash-reports
+      if: failure()
+
     - uses: ./.github/actions/compiler-cache
       if: always()
 
