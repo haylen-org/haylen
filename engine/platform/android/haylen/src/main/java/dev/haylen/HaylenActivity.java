@@ -1,6 +1,7 @@
 package dev.haylen;
 
 import android.Manifest;
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.UiModeManager;
 import android.content.ClipData;
@@ -317,7 +318,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         return super.dispatchGenericMotionEvent(event);
     }
 
-    // The activity leaves the engine inside `GameActivity`, which ends the app unless a plugin holds the engine, while the bridge, the text input and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
+    // The activity leaves the engine inside `GameActivity`, which ends the app unless a plugin holds the engine or the activity relaunches, while the bridge, the text input and the listeners it may still use are attached. The plugins hear of it next, and the views they left over the app go with the activity.
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -569,6 +570,11 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         }
 
         return encoded;
+    }
+
+    // Called from the native side of `GameActivity` on the main thread while the activity is destroyed, which keeps the app that runs when the system makes the activity again at once.
+    static boolean isRelaunching(Activity activity) {
+        return activity.isChangingConfigurations();
     }
 
     // Called by `HaylenLinkActivity` on the main thread while no activity runs.
