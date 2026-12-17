@@ -1,15 +1,22 @@
 #include "haylen/port/Player.hpp"
 
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "platform/Player.hpp"
-#include "platform/Services.hpp"
+#include "platform/Process.hpp"
 #include "port/PortHost.hpp"
 
 namespace haylen::port {
 
+// A port starts its process in the order of every platform, so it checks the processor and captures native crashes too.
 void Player::installServices(Services services) {
-    platform::Services::install(std::move(services));
+    if (const std::optional<std::string_view> missing = platform::Process::start([&services] { return std::move(services); })) {
+        throw std::runtime_error(std::string(*missing));
+    }
 }
 
 bool Player::launchProcess(core::Kernel::Phase phase) {
