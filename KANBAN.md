@@ -17052,7 +17052,7 @@ Em 2026-12-09 o dono viu no demo do site o A3D-004 (Morph targets) e achou mal f
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** As correções do verify-3d estão no main (520aed813): os testes N3D mostram o conceito e o N3D-004 roda sem erro na web e no headless; faltam um teste de regressão que reproduza o erro antigo do N3D-004, os rótulos do N3D-001, que o ramo apple-round-fixes corrige, e as capturas no Metal.
+- **Progress:** Na branch 3d-nodes (sobre a 3d-stack), os cinco testes N3D passam a usar o palco: cada um chama self:look com a caixa do seu assunto e self:ground, o plinto com a grade substitui a grama até o horizonte, e a câmera enquadra o alcance do guindaste, o jardim, os dois moinhos, a rua com o prefab e a caixa da revoada. Sem tela, os cinco passam o enquadramento de 75 por cento, os rótulos livres e as alças inteiras, e o N3D-004 arrasta a alça da rua e volta à lista. Um defeito do motor apareceu no caminho: o UiPlugin desenhava a linha guia de uma âncora dentro da escala da GUI, então a linha e o ponto de um rótulo com scaleDistance eram puxados para o rótulo; agora a linha vai até o seu ponto, com o teste GuiAnchorTest.DrawsTheLeaderToItsPointWhileTheGuiScales que falha sem a correção. As capturas de antes e depois no WebGPU e no WebGL2 estão no iCloud como kb614-*, e os gates de GCC, GPU, web e projeto 3D rodam na round7 antes da matriz. As capturas em Metal esperam um lote no Mac.
 
 #### Description
 
