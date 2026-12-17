@@ -1354,6 +1354,140 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Embedding",
+      "kind": "singleton",
+      "documentation": "The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.",
+      "enums": [
+        {
+          "name": "Phase",
+          "documentation": "A launch phase of the process.",
+          "values": [
+            {
+              "name": "early",
+              "documentation": "Before anything else, as the process starts."
+            },
+            {
+              "name": "platform",
+              "documentation": "Once the application object of the platform exists."
+            },
+            {
+              "name": "ready",
+              "documentation": "Right before the first engine starts."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How the player of the process starts.",
+          "fields": [
+            {
+              "name": "arguments",
+              "type": "list<string>",
+              "documentation": "The arguments of the command line, the program first."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "launch",
+          "documentation": "Starts the plugins of the process and runs every launch phase up to this one that has not run, at the point of the platform that the phase names. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status of `getExitStatus`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "phase",
+              "type": "enum<Phase>",
+              "documentation": "The last phase to run."
+            }
+          ],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether the process goes on."
+          }
+        },
+        {
+          "name": "create",
+          "documentation": "Creates the player of the process for the arguments of its command line, the first one being the program, once the window of the runtime exists.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "How the player starts."
+            }
+          ]
+        },
+        {
+          "name": "start",
+          "documentation": "Starts the first app once the window is open and its graphics device started.",
+          "thread": "frame",
+          "errors": [
+            "invalid"
+          ],
+          "parameters": []
+        },
+        {
+          "name": "frame",
+          "documentation": "Plays one frame of the seconds since the last one, which delivers the events that the platform posted since then first.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "seconds",
+              "type": "f64",
+              "documentation": "The seconds since the last frame."
+            }
+          ]
+        },
+        {
+          "name": "suspend",
+          "documentation": "Tells the app that the platform suspends it, such as when it goes to the background, which halts the app as its lifecycle options decide.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "resume",
+          "documentation": "Tells the app that the platform resumes it after `suspend`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "destroy",
+          "documentation": "Ends the app that plays and the player as the window closes.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "shutdown",
+          "documentation": "Stops the plugins of the process in reverse order, where the platform reports the end of the process.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": []
+        },
+        {
+          "name": "getExitStatus",
+          "documentation": "Returns the status that the last app quit with, or 1 when the engine could not start, which the process exits with.",
+          "thread": "any",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "i32",
+            "documentation": "The exit status of the process."
+          }
+        }
+      ]
     }
   ],
   "interfaces": [
