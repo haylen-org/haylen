@@ -4,7 +4,10 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -22,16 +25,21 @@
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/3d/graphics/Wind3D.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/math/GerstnerWaves3D.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Obb.hpp"
 #include "haylen/math/Quat.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "haylen/plugins/Graphics3DPlugin.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MaterialShaders.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::graphics3d {
 
@@ -98,12 +106,106 @@ class SurfaceShaders3DTest : public ::testing::Test {
         // clang-format on
     }
 
+    // A surface shader of an app as a person writes it and then edits it while the app runs, where the edit puts a new uniform before the color, so its block lays the color out at another place.
+    // clang-format off
+    static constexpr const char* kGlowSource = R"(@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+layout(binding=6) uniform glow3d_material {
+    vec4 glow_color;
+};
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = glow_color.rgb;
+}
+@end
+
+@variants surface3d [uv] [color]
+)";
+    static constexpr const char* kEditedGlowSource = R"(@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+layout(binding=6) uniform glow3d_material {
+    vec4 glow_strength;
+    vec4 glow_color;
+};
+
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.base_color = glow_color.rgb;
+    s.emission = glow_color.rgb * glow_strength.x;
+}
+@end
+
+@variants surface3d [uv] [color]
+)";
+    // A surface shader that moves the points it shows toward the eye of each pass and writes their depth, which declares `fragdepth` in every variant.
+    static constexpr const char* kMovedSource = R"(@include haylen/surface3d.glsl
+
+@block surface_vertex
+void haylen_vertex(inout HaylenVertex v) {
+}
+@end
+
+@block surface_fragment
+void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    s.position = f.world_position - f.ray_direction * 0.1;
+}
+@end
+
+@variants surface3d [normal] [uv] [color] (fragdepth)
+@variants surface3d (caster) [normal] (fragdepth)
+)";
+    // clang-format on
+
+    // The floats of each draw block that the draws of the last frame fed their programs.
+    [[nodiscard]] std::vector<std::vector<float>> getLastDrawBlocks() {
+        std::vector<std::vector<float>> blocks;
+        for (const gpu::NullDevice::DrawRecord& draw : getGpu().getLastDraws()) {
+            for (const auto& [slot, bytes] : draw.uniforms) {
+                if (slot == kDrawBlock) {
+                    std::vector<float>& values = blocks.emplace_back(bytes.size() / sizeof(float));
+                    std::memcpy(values.data(), bytes.data(), values.size() * sizeof(float));
+                }
+            }
+        }
+
+        return blocks;
+    }
+
+    // The floats of the material block that the last draw of the last frame fed its program.
+    [[nodiscard]] std::vector<float> getLastMaterialBlock() {
+        std::vector<float> values;
+        for (const gpu::NullDevice::DrawRecord& draw : getGpu().getLastDraws()) {
+            for (const auto& [slot, bytes] : draw.uniforms) {
+                if (slot == kMaterialBlock) {
+                    values.resize(bytes.size() / sizeof(float));
+                    std::memcpy(values.data(), bytes.data(), values.size() * sizeof(float));
+                }
+            }
+        }
+
+        return values;
+    }
+
+    static constexpr int kDrawBlock = 2;
+    static constexpr int kMaterialBlock = 6;
+
     test::EngineFixture fixture;
     Camera3D camera;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
 };
 
-// Every surface shader of the engine draws in a lit view with a light that casts shadows, so each holds the variants of the views and of the shadow maps that the contract declares, but the trail, which blends and casts no shadow.
+// Every surface shader of the engine draws in a lit view with a light that casts shadows, so each holds the variants of the views and of the shadow maps that the contract declares, and the trail, which blends, casts into the transmittance map.
 TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
     const Mesh3D quad = makeQuad();
     for (const auto& [name, package] : Shaders3D::kSurfaces) {
@@ -122,7 +224,7 @@ TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsInALitViewWithShadows) {
     EXPECT_GE(draws, static_cast<int>(Shaders3D::kSurfaces.size()) * 2 - 1);
 }
 
-// Every surface shader of the engine draws in a lit view whose lights soften their shadows by the size of their source, through the moments of their depths or both at once, so each holds the variants of the soft filters and its caster writes the moments, but the trail, which blends and casts no shadow.
+// Every surface shader of the engine draws in a lit view whose lights soften their shadows by the size of their source, through the moments of their depths or both at once, so each holds the variants of the soft filters and its caster writes the moments, while the trail, which blends, casts into the transmittance map under every filter.
 TEST_F(SurfaceShaders3DTest, EverySurfaceDrawsUnderTheSoftFiltersOfItsShadows) {
     using Filter = RenderWorld3D::ShadowFilter;
     const Mesh3D quad = makeQuad();
@@ -283,6 +385,87 @@ TEST_F(SurfaceShaders3DTest, TheQuadOfAnImpostorStandsOnItsRoot) {
     EXPECT_FLOAT_EQ(box.max.y, 1.0F);
     EXPECT_FLOAT_EQ(box.min.x, -0.5F);
     EXPECT_FLOAT_EQ(box.max.x, 0.5F);
+}
+
+// A surface shader that a person edits while the app runs reloads in place: its materials keep the values that still fit its uniforms, lay them out as its new blocks do and draw with its new programs from the next frame, and a reload that fails keeps the last good shader drawing.
+TEST_F(SurfaceShaders3DTest, ReloadsTheSurfaceShaderOfAMaterialInPlace) {
+    const std::vector<std::uint8_t> written = test::MaterialShaders::compile("glow", kGlowSource);
+    const std::vector<std::uint8_t> edited = test::MaterialShaders::compile("glow", kEditedGlowSource);
+    fixture.package().setFile("content/shaders/glow.shader", written);
+    assets::Manager& assets = fixture.engine().getAssets();
+    const graphics::Shader shader = assets.shader("shaders/glow.shader");
+    Material3D material = Material3D::create({.model = Material3D::Model::Unlit, .shader = shader});
+    const std::array<float, 4> color{0.25F, 0.5F, 0.75F, 1.0F};
+    material.set("glow_color", std::span<const float>(color));
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {material}}));
+    renderWorldEachFrame();
+    getGpu().setRecordingDraws(true);
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.25F, 0.5F, 0.75F, 1.0F}));
+
+    fixture.package().setFile("content/shaders/glow.shader", edited);
+    EXPECT_EQ(assets.reload("shaders/glow.shader"), (assets::Manager::Reload{.inPlace = 1}));
+    EXPECT_EQ(shader.getVersion(), 2U);
+    EXPECT_EQ(material.get("glow_color"), (std::vector<float>{0.25F, 0.5F, 0.75F, 1.0F}));
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));
+
+    fixture.package().setFile("content/shaders/glow.shader", test::TestFiles::bytes("{}"));
+    EXPECT_THROW((void)assets.reload("shaders/glow.shader"), std::invalid_argument);
+    EXPECT_EQ(shader.getVersion(), 2U);
+    ASSERT_NO_THROW(fixture.frames(2));
+    EXPECT_EQ(getLastMaterialBlock(), (std::vector<float>{0.0F, 0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F}));
+}
+
+// A surface shader that writes the depth of the points it moves draws with the variants of `fragdepth` in every pass, and its draws take the rows of the matrix of the pass that give the w and the depth of a point and the eye of the pass: the camera of the view, and the direction of the sun along the parallel rays of its shadow map.
+TEST_F(SurfaceShaders3DTest, GivesASurfaceThatWritesItsDepthTheDepthAndTheEyeOfEachPass) {
+    fixture.package().setFile("content/shaders/moved.shader", test::MaterialShaders::compile("moved", kMovedSource));
+    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/moved.shader");
+    const std::vector<std::string_view> features = shader.getFeatures();
+    EXPECT_NE(std::ranges::find(features, "fragdepth"), features.end());
+    EXPECT_EQ(std::ranges::find(features, "lit"), features.end()) << "A feature that no variant takes is no feature of the package.";
+
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.model = Material3D::Model::Unlit, .shader = shader})}}));
+    const math::Vec3 sun = math::Vec3{0.3F, -1.0F, -0.2F}.getNormalized();
+    static_cast<void>(world->addLight({.direction = sun, .castsShadows = true}));
+    camera.position = {0.0F, 0.0F, 4.0F};
+    renderWorldEachFrame();
+    getGpu().setRecordingDraws(true);
+    ASSERT_NO_THROW(fixture.frames(2));
+
+    // The block holds the settings, the eye, the depth numbers and the outline, then the row of the depth, the row of the w and the eye of the pass.
+    // clang-format off
+    const auto apply = [](const std::vector<float>& block, std::size_t row, math::Vec3 point) {
+        return block[row] * point.x + block[row + 1] * point.y + block[row + 2] * point.z + block[row + 3];
+    };
+    // clang-format on
+    bool seenFromCamera = false;
+    bool seenFromSun = false;
+    for (const std::vector<float>& block : getLastDrawBlocks()) {
+        ASSERT_EQ(block.size(), 28U);
+        if (block[27] == 1.0F) {
+            seenFromCamera = true;
+            EXPECT_NEAR(block[24], 0.0F, 1e-3F);
+            EXPECT_NEAR(block[25], 0.0F, 1e-3F);
+            EXPECT_NEAR(block[26], 4.0F, 1e-3F);
+            EXPECT_NEAR(apply(block, 20, {0.0F, 0.0F, 2.0F}), 2.0F, 1e-3F) << "The w of a point is its distance along the camera.";
+
+            const math::Vec3 nearPoint{0.0F, 0.0F, 4.0F - camera.nearPlane};
+            const math::Vec3 farPoint{0.0F, 0.0F, 4.0F - camera.farPlane};
+            const float nearDepth = apply(block, 16, nearPoint) / apply(block, 20, nearPoint);
+            const float farDepth = apply(block, 16, farPoint) / apply(block, 20, farPoint);
+            EXPECT_NEAR(std::min(nearDepth, farDepth), 0.0F, 1e-3F) << "The depth of a point runs from 0 to 1 in the framebuffer of every device.";
+            EXPECT_NEAR(std::max(nearDepth, farDepth), 1.0F, 1e-3F);
+        } else if (block[27] == 0.0F) {
+            seenFromSun = true;
+            EXPECT_NEAR(block[24], sun.x, 1e-3F);
+            EXPECT_NEAR(block[25], sun.y, 1e-3F);
+            EXPECT_NEAR(block[26], sun.z, 1e-3F);
+        }
+    }
+
+    EXPECT_TRUE(seenFromCamera);
+    EXPECT_TRUE(seenFromSun);
 }
 
 } // namespace haylen::graphics3d

@@ -1,6 +1,7 @@
 #include "graphics/ShaderPackageWriter.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <format>
 #include <iterator>
 #include <stdexcept>
@@ -61,6 +62,24 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         for (const std::string& define : feature.defines) {
             index.writeString(define);
         }
+    }
+
+    index.writeCount(contents.properties.size(), 2);
+    for (const ShaderPackage::Property& property : contents.properties) {
+        index.writeString(property.name);
+        index.writeByte(static_cast<std::uint8_t>((property.color ? ShaderPackage::Property::kColorFlag : 0U) | (property.ranged ? ShaderPackage::Property::kRangeFlag : 0U)));
+        if (property.ranged) {
+            index.writeCount(std::bit_cast<std::uint32_t>(property.minimum), 4);
+            index.writeCount(std::bit_cast<std::uint32_t>(property.maximum), 4);
+        }
+
+        index.writeCount(property.options.size(), 1);
+        for (const std::string& option : property.options) {
+            index.writeString(option);
+        }
+
+        index.writeString(property.unit);
+        index.writeString(property.group);
     }
 
     index.writeCount(contents.targets.size(), 1);
@@ -277,7 +296,7 @@ std::vector<std::size_t> ShaderPackageWriter::renumber(const std::vector<bool>& 
 
 // The kept items keep their order, so the codes of each target stay together, and only the chunks that hold the kept sources decode.
 ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts) {
-    Contents kept{.name = package.getName(), .features = package.getFeatures(), .targets = package.getTargets()};
+    Contents kept{.name = package.getName(), .features = package.getFeatures(), .properties = package.getProperties(), .targets = package.getTargets()};
     std::ranges::copy_if(package.getPrograms(), std::back_inserter(kept.programs), accepts);
     if (kept.programs.empty()) {
         throw std::invalid_argument(std::format("The shader package \"{}\" keeps no program.", kept.name));

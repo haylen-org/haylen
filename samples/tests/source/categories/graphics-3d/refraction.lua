@@ -76,7 +76,7 @@ function Refraction:enter()
 
     self:addHandle({id = 'ball', text = 'Glass', box = Refraction.room, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
     self:frame({
-        hint = 'Solid glass turns the bars and the tiles behind it upside down like a lens, and a higher index of refraction bends them more. Thin glass, with a thickness of 0, shows them as they are, a rough glass blurs them as frosted ice does, and a tint darkens the light where it crosses more of the ball.',
+        hint = 'Solid glass turns the bars and the tiles behind it upside down like a lens, and a higher index of refraction bends them more. Thin glass, with a thickness of 0, shows them as they are, a rough glass blurs them as frosted ice does, and a tint darkens the light where it crosses more of the ball. Its shadow lets the light through as the glass does, pale under clear glass and blue under the tint.',
         act = 'Roll the glass where you point',
         controls = {
             ui.formField{label = 'Kind', ui.stepper{id = 'kind', items = items, selected = 'glass', wrap = true, onChange = function(event) self:pick(event.value) end}},

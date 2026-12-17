@@ -25,7 +25,7 @@ class Features3D final {
         std::array<std::string_view, 2> keptBy{};
     };
 
-    static constexpr std::array<ShaderFeature, 17> kShaderFeatures{{
+    static constexpr std::array<ShaderFeature, 18> kShaderFeatures{{
         {"caster", {"shadows"}},
         {"color", {"vertexColors"}},
         {"gbuffer", {"screenEffects", "transmission"}},
@@ -43,6 +43,7 @@ class Features3D final {
         {"skin", {"skinning"}},
         {"tangent", {"materialTextures"}},
         {"transmission", {"transmission"}},
+        {"transmittance", {"shadows"}},
     }};
 
     // A shader package of 3D, which the folder `haylen-shaders` of a package holds, with the features of an app that the whole package needs, none for a package that every app that draws in 3D carries, such as the trail, whose every variant reads the tangents and the colors of its strip.

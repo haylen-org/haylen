@@ -37,14 +37,14 @@ OrbitView.tapSlop = 8
 -- The room between two panes, in the units of the screen.
 OrbitView.gap = 8
 
--- The light rig of every pane: a warm sun that casts the shadows, 45 degrees to the left of the starting camera and 50 degrees above the horizon, a fill of a neutral sky over a warm bounce of the ground, and the exposure and tone mapping that keep base colors as they are.
+-- The light rig of every pane: a warm sun that casts the shadows, 45 degrees to the left of the starting camera and 50 degrees above the horizon, a fill of a neutral sky over a warm bounce of the ground, and the exposure and tone mapping, which together show a floor in the sun in its base color. The fill gives the shade about two fifths of the light of a lit floor, as a studio fill does, so shadows read as shade with their colors and never sink into the toe of the tone mapping, which turns the darkest light black.
 OrbitView.sunColor = {r = 1, g = 0.96, b = 0.9, a = 1}
-OrbitView.sunIntensity = 3
+OrbitView.sunIntensity = 4.7
 OrbitView.sunTurn = math.rad(45)
 OrbitView.sunHeight = math.rad(50)
 OrbitView.skyColor = {r = 0.8, g = 0.83, b = 0.88, a = 1}
-OrbitView.groundColor = {r = 0.42, g = 0.39, b = 0.35, a = 1}
-OrbitView.skyIntensity = 0.9
+OrbitView.groundColor = {r = 0.72, g = 0.68, b = 0.62, a = 1}
+OrbitView.skyIntensity = 3.2
 OrbitView.exposure = 0.35
 OrbitView.toneMapping = 'neutral'
 

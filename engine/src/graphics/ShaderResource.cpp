@@ -328,6 +328,11 @@ void ShaderResource::readMaterialBindings(const LayoutInfo& layout) {
 // The reflections and the interfaces are checked once each, however many programs share them, and the programs point at them.
 void ShaderResource::read(std::shared_ptr<const ShaderPackage> read) {
     name = read->getName();
+    for (const ShaderPackage::Property& property : read->getProperties()) {
+        const std::optional<Shader::Property::Range> range = property.ranged ? std::optional(Shader::Property::Range{.minimum = property.minimum, .maximum = property.maximum}) : std::nullopt;
+        properties.push_back({.name = property.name, .color = property.color, .range = range, .options = property.options, .unit = property.unit, .group = property.group});
+    }
+
     for (const ShaderPackage::Layout& layout : read->getLayouts()) {
         readMaterialBlocks(layout);
     }

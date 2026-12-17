@@ -1,6 +1,8 @@
 #include "haylen/graphics/Shader.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 
@@ -97,6 +99,16 @@ const Shader::Uniform* Shader::findUniform(std::string_view name) const {
     return found == uniforms.end() ? nullptr : &*found;
 }
 
+const std::vector<Shader::Property>& Shader::getProperties() const {
+    return getChecked().properties;
+}
+
+const Shader::Property* Shader::findProperty(std::string_view name) const {
+    const std::vector<Property>& properties = getChecked().properties;
+    const auto found = std::ranges::find(properties, name, &Property::name);
+    return found == properties.end() ? nullptr : &*found;
+}
+
 const Shader::TextureSlot* Shader::findTexture(std::string_view name) const {
     const std::vector<TextureSlot>& textures = getChecked().textures;
     const auto found = std::find_if(textures.begin(), textures.end(), [name](const TextureSlot& texture) { return texture.name == name; });
@@ -131,9 +143,18 @@ std::optional<std::string> Shader::findVariant(std::string_view program, std::sp
 }
 
 std::vector<std::string_view> Shader::getFeatures() const {
+    const ShaderResource& shader = getChecked();
+    std::uint64_t taken = 0;
+    for (const auto& [name, info] : shader.programs) {
+        taken |= info.key;
+    }
+
     std::vector<std::string_view> names;
-    for (const ShaderPackage::Feature& feature : getChecked().package->getFeatures()) {
-        names.emplace_back(feature.name);
+    const std::vector<ShaderPackage::Feature>& declared = shader.package->getFeatures();
+    for (std::size_t index = 0; index < declared.size(); ++index) {
+        if ((taken & (std::uint64_t{1} << index)) != 0) {
+            names.emplace_back(declared[index].name);
+        }
     }
 
     return names;
@@ -203,6 +224,8 @@ void Shader::replace(const Shader& fresh) {
     target.blocks = source.blocks;
     target.uniforms = source.uniforms;
     target.textures = source.textures;
+    target.storageBuffers = source.storageBuffers;
+    target.properties = source.properties;
     target.package = source.package;
     target.layouts = source.layouts;
     target.interfaces = source.interfaces;

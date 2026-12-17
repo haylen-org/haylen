@@ -5,13 +5,14 @@
 #include <cmath>
 #include <span>
 
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Sphere.hpp"
 #include "haylen/math/Vec4.hpp"
 
 namespace haylen::graphics3d {
 
-ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, int maxImageSize, bool moments) noexcept : depth(convention), momentsDrawn(moments) {
+ShadowPlanner3D::ShadowPlanner3D(const DepthConvention3D& convention, int maxImageSize, bool moments, bool transmittance) noexcept : depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance) {
     // A device whose images stay below the full atlas takes an atlas of half the size, with tiles of half the size.
     if (maxImageSize < atlasWidth) {
         atlasWidth /= 2;
@@ -35,7 +36,7 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
         bits |= kMaskBit;
     }
 
-    // The hooks of a surface shader read the texture coordinates and the colors of the vertices whatever the material, while the standard surface reads them only for the alpha of a mask.
+    // The hooks of a surface shader read the texture coordinates, the colors, the normals and the tangents of the vertices whatever the material, while the standard surface reads only the texture coordinates and the colors, for the alpha of a mask.
     const bool custom = material.hasShader();
     if ((custom || masked) && mesh.has(MeshData3D::Semantic::Uv0) && (custom || options.baseColorTexture.isValid())) {
         bits |= kTextureBit;
@@ -43,6 +44,14 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
 
     if ((custom || masked) && mesh.has(MeshData3D::Semantic::Color)) {
         bits |= kColorBit;
+    }
+
+    if (custom && mesh.has(MeshData3D::Semantic::Normal)) {
+        bits |= kNormalBit;
+    }
+
+    if (custom && mesh.has(MeshData3D::Semantic::Tangent)) {
+        bits |= kTangentBit;
     }
 
     std::uint32_t attributes = 0;
@@ -59,9 +68,23 @@ std::uint32_t ShadowPlanner3D::getCasterBits(const Mesh3D& mesh, const Material3
     return bits | (layout << 4U) | (attributes << 5U) | (wide << 11U) | skin | morph;
 }
 
-bool ShadowPlanner3D::casts(const Material3D& material) noexcept {
+ShadowPlanner3D::Cast ShadowPlanner3D::getCast(const Material3D& material) const noexcept {
     const Material3D::Options& options = material.getOptions();
-    return options.alphaMode != Material3D::AlphaMode::Blend && !options.overlay;
+    if (options.overlay) {
+        return Cast::None;
+    }
+
+    const bool transmits = options.model == Material3D::Model::Lit && options.transmission > 0.0F;
+    const bool blends = options.alphaMode == Material3D::AlphaMode::Blend;
+    if (!transmits && !blends) {
+        return Cast::Depth;
+    }
+
+    if (transmittanceDrawn) {
+        return Cast::Transmittance;
+    }
+
+    return blends ? Cast::None : Cast::Depth;
 }
 
 RenderWorld3D::ShadowFilter ShadowPlanner3D::getFilter(const RenderWorld3D::LightOptions& light) const noexcept {
@@ -167,7 +190,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         float nearest = placed.z + radius;
         const RenderWorld3D::Instances instances = world.getInstances();
         for (std::size_t place = 0; place < instances.meshes.size(); ++place) {
-            if (instances.visible[place] == 0 || instances.castsShadows[place] == 0) {
+            if (!isCasting(instances, place)) {
                 continue;
             }
 
@@ -185,6 +208,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         Slot slot;
         fillTile(tile, slot, light, projection, lightView, getCascadePixels(cascade), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
         static_cast<void>(collectCasters(tile, world, math::Frustum::fromMatrix(tile.viewProjection, depth.depthRange)));
+        markTransmittance(tile, slot);
         setSlot(plan.block, cascade, slot);
         plan.block.splits[cascade] = end;
         start = end;
@@ -301,6 +325,7 @@ std::uint64_t ShadowPlanner3D::prepareLocal(Tile& tile, Slot& slot, const Render
     const float texel = 2.0F * std::tan(fieldOfView * 0.5F) / pixels.width;
     fillTile(tile, slot, light, projection, lightView, pixels, {texel, 1.0F, light.shadowBias, light.shadowNormalBias}, true);
     std::uint64_t digest = collectCasters(tile, world, math::Frustum::fromMatrix(tile.viewProjection, depth.depthRange));
+    markTransmittance(tile, slot);
     digest = mix(digest ^ (static_cast<std::uint64_t>(tile.filter) << 32U | face));
     const std::array<float, 4> shown{tile.blur, pixels.x, pixels.y, pixels.width};
     for (const float value : shown) {
@@ -345,6 +370,13 @@ std::array<float, 4> ShadowPlanner3D::makeFilter(const RenderWorld3D::LightOptio
     }
 
     return {mode, std::tan(light.sourceAngle * 0.5F), depth.reversedDepth ? 1.0F : 0.0F, -scale * depthScale};
+}
+
+// A tile with transparent casters fills its part of the transmittance map, which the mode of its filter tells the lit surfaces to read.
+void ShadowPlanner3D::markTransmittance(const Tile& tile, Slot& slot) noexcept {
+    if (!tile.transparent.empty()) {
+        slot.filter[0] += kTransmittanceMode;
+    }
 }
 
 void ShadowPlanner3D::setSlot(Block& block, std::size_t index, const Slot& slot) noexcept {
@@ -406,9 +438,10 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
     const std::uint32_t moments = tile.filter == RenderWorld3D::ShadowFilter::Vsm || tile.filter == RenderWorld3D::ShadowFilter::Evsm ? kMomentsBit : 0U;
     std::uint64_t digest = 0;
     tile.casters.clear();
+    tile.transparent.clear();
     tile.hooked = false;
     for (std::uint32_t place = 0; place < instances.meshes.size(); ++place) {
-        if (instances.visible[place] == 0 || instances.castsShadows[place] == 0 || frustum.classify(instances.bounds[place]) == math::Frustum::Containment::Outside) {
+        if (!isCasting(instances, place) || frustum.classify(instances.bounds[place]) == math::Frustum::Containment::Outside) {
             continue;
         }
 
@@ -419,18 +452,35 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
         const std::span<const MeshData3D::Submesh> submeshes = mesh.getSubmeshes(level);
         for (std::uint32_t submesh = 0; submesh < submeshes.size(); ++submesh) {
             const Material3D& material = materials[std::min<std::size_t>(submeshes[submesh].material, materials.size() - 1)];
-            if (casts(material)) {
-                const std::uint64_t key = makeKey(getCasterBits(mesh, material) | moments, mesh, material);
-                tile.casters.push_back({.key = key, .place = place, .submesh = submesh, .level = level});
-                tile.hooked = tile.hooked || material.hasShader();
-                digest += digestCaster(instances, place, submesh, level, key);
+            const Cast cast = getCast(material);
+            if (cast == Cast::None) {
+                continue;
             }
+
+            const bool transparent = cast == Cast::Transmittance;
+            const std::uint64_t key = makeKey(getCasterBits(mesh, material) | (transparent ? kTransmittanceBit : moments), mesh, material);
+            std::vector<Caster>& list = transparent ? tile.transparent : tile.casters;
+            list.push_back({.key = key, .place = place, .submesh = submesh, .level = level});
+            tile.hooked = tile.hooked || material.hasShader();
+            digest += digestCaster(instances, place, submesh, level, key, transparent);
         }
     }
 
-    // The casters of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other and draw as one run.
+    sortCasters(tile.casters);
+    sortCasters(tile.transparent);
+    return mix(digest + tile.casters.size() + (static_cast<std::uint64_t>(tile.transparent.size()) << 32U));
+}
+
+// A batched instance draws only its copies, so one without copies casts nothing.
+bool ShadowPlanner3D::isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept {
+    const RenderWorld3D::Batch& batch = instances.batches[place];
+    return instances.visible[place] != 0 && instances.castsShadows[place] != 0 && !(batch.batched && batch.transforms.empty());
+}
+
+// The casters of equal keys go by level of detail and submesh first, so the instances that share a submesh at one level, a mesh and a material lie next to each other and draw as one run.
+void ShadowPlanner3D::sortCasters(std::vector<Caster>& casters) {
     // clang-format off
-    std::ranges::sort(tile.casters, [](const Caster& lhs, const Caster& rhs) {
+    std::ranges::sort(casters, [](const Caster& lhs, const Caster& rhs) {
         if (lhs.key != rhs.key) {
             return lhs.key < rhs.key;
         }
@@ -442,12 +492,10 @@ std::uint64_t ShadowPlanner3D::collectCasters(Tile& tile, const RenderWorld3D& w
         return lhs.submesh != rhs.submesh ? lhs.submesh < rhs.submesh : lhs.place < rhs.place;
     });
     // clang-format on
-
-    return mix(digest + tile.casters.size());
 }
 
-// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, its level of detail, the alpha of its tint, which a masked caster reads, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
-std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key) noexcept {
+// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
+std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept {
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const Material3D& material = materials[std::min<std::size_t>(mesh.getSubmeshes(level)[submesh].material, materials.size() - 1)];
@@ -455,6 +503,13 @@ std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& inst
     digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | material.getVersion()));
     digest = mix(digest ^ (static_cast<std::uint64_t>(submesh) << 32U | level));
     digest = mix(digest ^ std::bit_cast<std::uint32_t>(instances.tints[place].a));
+    if (transparent) {
+        const math::Color tint = instances.tints[place];
+        for (const float value : std::array{tint.r, tint.g, tint.b}) {
+            digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
+        }
+    }
+
     for (const float value : instances.transforms[place].values) {
         digest = mix(digest ^ std::bit_cast<std::uint32_t>(value));
     }

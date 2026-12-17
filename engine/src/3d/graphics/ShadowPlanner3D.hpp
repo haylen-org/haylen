@@ -20,14 +20,14 @@
 
 namespace haylen::graphics3d {
 
-// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas, and in its right half the tiles of spot lights and of the six faces of the cube around each point light, which `ShadowCache3D` places by how much of the screen each light covers and keeps while nothing they show changes, with the casters of each tile and the block that the lit surfaces of the view read. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
+// Plans the shadows of a view of the 3D renderer in one depth image, the shadow atlas: up to four cascades of one directional light in the left half of the atlas, and in its right half the tiles of spot lights and of the six faces of the cube around each point light, which `ShadowCache3D` places by how much of the screen each light covers and keeps while nothing they show changes, with the casters of each tile and the block that the lit surfaces of the view read. Opaque, masked and hashed surfaces cast into the atlas, and transparent ones, transmissive or blended, into the transmittance map over it, which keeps the share of each color of the light that they let through and the depth of the nearest of them, on a device that draws it. The atlas is 4096 by 2048 texels, or half of that on a device whose images take fewer, and every method reads only the view it plans, so the views plan on the job system side by side.
 class ShadowPlanner3D final {
   public:
     static constexpr std::size_t kCascades = static_cast<std::size_t>(RenderWorld3D::kMaxShadowCascades);
     static constexpr std::size_t kMaxLocalTiles = 128;
     static constexpr std::size_t kMaxTiles = kCascades + kMaxLocalTiles;
 
-    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, a skin that bends its mesh, morph targets that move it, and the moments of the variance filters, which it writes as a color.
+    // The bits of the pipeline of a caster, past those of its mesh: an alpha mask, a base color texture and colors of the vertices that its alpha reads, back faces that cast too, a skin that bends its mesh, morph targets that move it, the moments of the variance filters, which it writes as a color, the transmittance map, which a transparent caster writes the light it lets through into, and the normals and tangents of a mesh that the hooks of a surface shader read, which a caster variant without them leaves out.
     static constexpr std::uint32_t kMaskBit = 1;
     static constexpr std::uint32_t kTextureBit = 2;
     static constexpr std::uint32_t kColorBit = 4;
@@ -35,12 +35,25 @@ class ShadowPlanner3D final {
     static constexpr std::uint32_t kSkinBit = 1U << 12U;
     static constexpr std::uint32_t kMorphBit = 1U << 13U;
     static constexpr std::uint32_t kMomentsBit = 1U << 14U;
+    static constexpr std::uint32_t kTransmittanceBit = 1U << 15U;
+    static constexpr std::uint32_t kNormalBit = 1U << 16U;
+    static constexpr std::uint32_t kTangentBit = 1U << 17U;
 
     // The numbers of the filters of the shadows in the first number of the filter of a tile, which the lit surfaces read.
     static constexpr float kPcfMode = 0.0F;
     static constexpr float kPcssMode = 1.0F;
     static constexpr float kVsmMode = 2.0F;
     static constexpr float kEvsmMode = 3.0F;
+
+    // The number that the mode of the filter of a tile adds when its transparent casters fill its part of the transmittance map, which the lit surfaces then read, as `kHaylenTransmittanceMode` of `haylen/lighting3d.glsl`.
+    static constexpr float kTransmittanceMode = 4.0F;
+
+    // Where a surface casts its shadow: nowhere, into the depth of the atlas, or into the transmittance map.
+    enum class Cast : std::uint8_t {
+        None,
+        Depth,
+        Transmittance,
+    };
 
     // The block of the mesh program that holds the shadows of a view, laid out under the std140 rules as `haylen_surface_shadows` of `haylen/lighting3d.glsl`: the direction the camera looks along with the count of the cascades, the far distance of each cascade, the shadow distance with the scales of its fade and of the blend between cascades, the size of a texel of the atlas with 1 when depth is reversed, and for each tile its lookup, the size of its texels with the biases of its light, the rectangle that its lookups stay inside and its filter.
     struct Block {
@@ -75,11 +88,12 @@ class ShadowPlanner3D final {
         std::uint32_t level = 0;
     };
 
-    // A tile of the atlas: the projection of its light, its pixels in the atlas, its casters sorted by pipeline, whether one of them has a surface shader of its own, whose vertex hook may move it with the time of its world or turn it to the camera, its filter with the blur of its moments, and for the moments of a spot or point light its position with 1 over its range, which the casters write the distance from, or 0 for a cascade of the sun, whose casters write their depth.
+    // A tile of the atlas: the projection of its light, its pixels in the atlas, its casters of depth and its transparent casters, each sorted by pipeline, whether one of them has a surface shader of its own, whose vertex hook may move it with the time of its world or turn it to the camera, its filter with the blur of its moments, and for the moments of a spot or point light its position with 1 over its range, which the casters write the distance from, or 0 for a cascade of the sun, whose casters write their depth.
     struct Tile {
         math::Mat4 viewProjection;
         math::Rect pixels;
         std::vector<Caster> casters;
+        std::vector<Caster> transparent;
         bool hooked = false;
         RenderWorld3D::ShadowFilter filter = RenderWorld3D::ShadowFilter::Pcf;
         float blur = 0.0F;
@@ -124,8 +138,8 @@ class ShadowPlanner3D final {
         }
     };
 
-    // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them.
-    ShadowPlanner3D(const DepthConvention3D& depth, int maxImageSize, bool moments) noexcept;
+    // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
+    ShadowPlanner3D(const DepthConvention3D& depth, int maxImageSize, bool moments, bool transmittance) noexcept;
 
     [[nodiscard]] int getAtlasWidth() const noexcept {
         return atlasWidth;
@@ -146,9 +160,14 @@ class ShadowPlanner3D final {
         return maxSpotSize / 2;
     }
 
-    // The bits of the pipeline that a submesh casts its shadow with, and whether it casts one at all, which a blended surface and a surface of the overlay queue do not.
+    // The bits of the pipeline that a submesh casts its shadow with, and where it casts it: a surface of the overlay queue nowhere, a transmissive or blended one into the transmittance map, or on a device without the map into the atlas when it transmits and nowhere when it blends, and every other one into the atlas.
     [[nodiscard]] static std::uint32_t getCasterBits(const Mesh3D& mesh, const Material3D& material) noexcept;
-    [[nodiscard]] static bool casts(const Material3D& material) noexcept;
+    [[nodiscard]] Cast getCast(const Material3D& material) const noexcept;
+
+    // Whether the device draws the transmittance map.
+    [[nodiscard]] bool drawsTransmittance() const noexcept {
+        return transmittanceDrawn;
+    }
 
     // The filter that the shadows of a light take on the device: its own, or the percentage-closer filter for a variance filter on a device without the moments.
     [[nodiscard]] RenderWorld3D::ShadowFilter getFilter(const RenderWorld3D::LightOptions& light) const noexcept;
@@ -170,6 +189,9 @@ class ShadowPlanner3D final {
     static void setSlot(Block& block, std::size_t index, const Slot& slot) noexcept;
 
   private:
+    // Whether the instance at the place casts a shadow: a visible instance that casts shadows, and for a batched instance one with copies.
+    [[nodiscard]] static bool isCasting(const RenderWorld3D::Instances& instances, std::size_t place) noexcept;
+
     // The share of the cascades that follows the growth of the view by distance, against an even split, which keeps near shadows sharp.
     static constexpr float kSplitLambda = 0.75F;
 
@@ -200,7 +222,9 @@ class ShadowPlanner3D final {
     void measureFootprints(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& viewProjection, const math::Mat4& lightView) const;
     [[nodiscard]] static std::uint64_t makeKey(std::uint32_t bits, const Mesh3D& mesh, const Material3D& material) noexcept;
     [[nodiscard]] static std::uint64_t mix(std::uint64_t value) noexcept;
-    [[nodiscard]] static std::uint64_t digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key) noexcept;
+    [[nodiscard]] static std::uint64_t digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) noexcept;
+    static void sortCasters(std::vector<Caster>& casters);
+    static void markTransmittance(const Tile& tile, Slot& slot) noexcept;
 
     [[nodiscard]] math::Rect getCascadePixels(std::size_t cascade) const noexcept;
     [[nodiscard]] math::Mat4 makeLookup(const math::Mat4& viewProjection, const math::Rect& pixels) const noexcept;
@@ -212,6 +236,7 @@ class ShadowPlanner3D final {
 
     DepthConvention3D depth;
     bool momentsDrawn = false;
+    bool transmittanceDrawn = false;
     int atlasWidth = 4096;
     int atlasHeight = 2048;
     int cascadeSize = 1024;
