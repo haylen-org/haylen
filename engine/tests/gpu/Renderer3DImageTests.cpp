@@ -3302,6 +3302,40 @@ TEST_P(GpuRenderer3DTest, DrawsATrailThroughThePointsItsHeadDropped) {
     }
 }
 
+// A lit trail that adds its light turns toward a camera that looks down at it as its head circles under a sun, and brightens the points its head passed while it leaves the middle of its circle dark.
+TEST_P(GpuRenderer3DTest, DrawsALitTrailThatAddsItsLightAlongTheCircleOfItsHead) {
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    particles3d::Trail3D trail(graphics, {.maxPoints = 64, .lifetime = 1.2F, .minDistance = 0.05F, .startWidth = 0.4F, .endWidth = 0.0F, .startColor = {0.5F, 0.8F, 1.0F, 1.0F}, .endColor = {0.2F, 0.3F, 1.0F, 0.0F}});
+    constexpr float kRadius = 1.5F;
+    for (int step = 0; step <= 40; ++step) {
+        const float angle = static_cast<float>(step) * 0.04F;
+        trail.update(1.0F / 60.0F, {std::cos(angle) * kRadius, 0.0F, std::sin(angle) * kRadius});
+    }
+
+    trail.upload(graphics);
+    graphics3d::Material3D::Options options{.alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("trail");
+    graphics3d::Material3D streak = graphics3d::Material3D::create(options);
+    const std::array bright{9.0F, 9.0F, 9.0F, 1.0F};
+    const std::array settings{1.0F, 0.0F, 1.0F, 0.0F};
+    streak.set("trail_color", bright);
+    streak.set("trail_settings", settings);
+    static_cast<void>(world->add({.mesh = trail.getMesh(), .materials = {streak}}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.4F, -1.0F, -0.5F}.getNormalized()}));
+    camera.position = {0.0F, 3.0F, 4.0F};
+    camera.lookAt({0.0F, 0.0F, 0.6F});
+    const graphics::Image image = readScene();
+
+    const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)};
+    for (const float angle : {0.4F, 0.9F, 1.4F}) {
+        const math::Vec3 on = camera.project({std::cos(angle) * kRadius, 0.0F, std::sin(angle) * kRadius}, destination);
+        EXPECT_GT(readLight(image, static_cast<int>(on.x), static_cast<int>(on.y)), 0.5F) << "at " << angle;
+    }
+
+    const math::Vec3 middle = camera.project({0.0F, 0.0F, 0.0F}, destination);
+    EXPECT_LT(readLight(image, static_cast<int>(middle.x), static_cast<int>(middle.y)), 0.01F);
+}
+
 // The water surface of the engine covers the whole view with the light of its waves from above and from below its surface, without holes between its waves or pixels that lose their light.
 TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     constexpr int kCells = 64;
