@@ -304,16 +304,26 @@ class UiTestsTest:
         (tmp_path / "sdk" / "platform-tools" / "adb").write_text("", encoding="utf-8")
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, lambda command: "acceleration = 0:9.77631:0.812349\nOK\n")
         tests = AndroidUiTests(recorded.context, None)
-        assert tests.acceleration("emulator-5554") == "0:9.77631:0.812349"
         for line in ("INSTRUMENTATION_STATUS: test=testA", "INSTRUMENTATION_STATUS: haylenTurn=3", "INSTRUMENTATION_STATUS: haylenTurn=0\r"):
             tests.answer("emulator-5554", line)
+        tests.restore_acceleration("emulator-5554")
         assert [command[-5:] for command in recorded.commands] == [
             ["emulator-5554", "emu", "sensor", "get", "acceleration"],
             ["emu", "sensor", "set", "acceleration", "-9.80665:0:0"],
             ["emu", "sensor", "set", "acceleration", "0:9.80665:0"],
+            ["emu", "sensor", "set", "acceleration", "0:9.77631:0.812349"],
         ]
         assert AndroidUiTests.is_emulator("emulator-5554")
         assert not AndroidUiTests.is_emulator("0061296928")
+
+    def test_the_android_run_leaves_the_accelerometer_alone_while_no_test_turns_the_emulator(self, tmp_path):
+        (tmp_path / "sdk" / "platform-tools").mkdir(parents=True)
+        (tmp_path / "sdk" / "platform-tools" / "adb").write_text("", encoding="utf-8")
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, lambda command: "KO: unknown sensor name\n")
+        tests = AndroidUiTests(recorded.context, None)
+        tests.answer("emulator-5554", "INSTRUMENTATION_STATUS: test=testA")
+        tests.restore_acceleration("emulator-5554")
+        assert recorded.commands == []
 
     def test_the_ios_simulator_run_gives_the_keyboard_minimization_back_the_value_it_had(self, tmp_path):
         recorded = RecordedCommands(tmp_path)
