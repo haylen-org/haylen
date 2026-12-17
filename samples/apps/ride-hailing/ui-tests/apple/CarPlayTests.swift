@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
-// CarPlay starts the app for its Dashboard as its display attaches while the app is installed, without the phone, and gives the Dashboard scene only to that process, so the test connects the car again and attaches to that process for every check. The car display of CarPlay shows the city map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, and previews the trips of the app. The Dashboard shows the map of the app with the shortcuts to its trips, and a shortcut previews its trip on the car display. The trip that the driver starts there is guided with the maneuvers of the Lua route while the phone shows its Home Screen, the Dashboard shows the map of the app with that guidance, and the guidance goes on after the person opens the app on the phone and leaves it for the Home Screen. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
+// CarPlay starts the app for its Dashboard as its display attaches while the app is installed, without the phone, and gives the Dashboard scene only to that process, so the test connects the car again and attaches to that process for every check. The car display of CarPlay shows the city map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, and previews the trips of the app. The Dashboard shows the map of the app with the shortcuts to its trips, and a shortcut previews its trip on the car display. The trip that the driver starts there is guided with the maneuvers of the Lua route while the phone shows its Home Screen, goes on after the person opens the app on the phone and leaves it for the Home Screen, and the Dashboard shows the map of the app with that guidance. When the person ends the app in the app switcher of the phone, CarPlay goes back to its home screen of apps and starts the app again for its scenes, so the app opens again on the car display. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
 class CarPlayTests: HaylenUITestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
@@ -66,26 +66,28 @@ class CarPlayTests: HaylenUITestCase {
         let toTheTurn = templates.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ (m|ft)$")).firstMatch
         waitFor(toTheTurn)
 
-        // The Dashboard of CarPlay shows the map that the app draws on the display of its scene, with the maneuver of the guidance over it.
-        showDashboard(of: carPlay)
-        waitUntil("The Dashboard of CarPlay must show the guidance of the app.") {
-            dashboardShows(startingWith: "Turn left", of: carPlay, in: templates)
-        }
-
-        // The person opens the app on the phone and leaves it for the Home Screen, and the car display keeps the app running: the guidance counts the distance down and moves on to the arrival while the app is in the background on the phone.
-        openApp(in: carPlay)
+        // The person opens the app on the phone and leaves it for the Home Screen, and the car display keeps the app running: the guidance counts the distance down while the app is in the background on the phone.
         app.activate()
         waitUntil("The app must open on the phone.") {
             app.state == .runningForeground
         }
+        // The scene of the car display keeps the app in the foreground, so the phone shows its Home Screen once the icon of the app takes a tap there.
         XCUIDevice.shared.press(.home)
+        let icon = Self.system.icons[Self.appName]
         waitUntil("The app must leave the phone for its Home Screen.") {
-            app.state == .runningBackground
+            icon.exists && icon.isHittable
         }
         let distances = distanceTexts(in: templates)
         waitUntil("The guidance must count the distance down while the app is in the background on the phone.", timeout: Self.driveTimeout) {
             distanceTexts(in: templates) != distances
         }
+
+        // The Dashboard of CarPlay shows the map that the app draws on the display of its scene, with the maneuver of the guidance over it, and the guidance moves on to the arrival on the car display.
+        showDashboard(of: carPlay)
+        waitUntil("The Dashboard of CarPlay must show the guidance of the app.") {
+            dashboardShows(startingWith: "Turn left", of: carPlay, in: templates)
+        }
+        openApp(in: carPlay)
         waitUntil("The guidance does not move on to the arrival once the car turns.", timeout: Self.driveTimeout) {
             !firstTurn.exists && labeled("Arrive at Home", in: templates).exists
         }
@@ -96,6 +98,32 @@ class CarPlayTests: HaylenUITestCase {
         barButton(in: templates)
     }
 
+    // The person ends the app in the app switcher of the phone while its map shows on the car display. CarPlay leaves the app for its home screen of apps and starts the app again in the background for its scenes, and the app that the driver opens again on the car display draws its map and hands over the images of its buttons.
+    func testTheCarOpensTheAppAgainAfterThePhoneEndsIt() throws {
+        let carPlay = XCUIApplication(bundleIdentifier: Self.carPlay)
+        try XCTSkipIf(carPlay.state == .notRunning, "The device has no CarPlay display. Attach the one of a simulator with I/O > External Displays > CarPlay of the Simulator app of Xcode 26.")
+        connectCarPlay()
+        waitUntil("CarPlay did not start the app for its Dashboard after the car connected again.") {
+            app.state == .runningBackground
+        }
+        openApp(in: carPlay)
+        let templates = XCUIApplication(bundleIdentifier: Self.templates)
+        barButton(in: templates)
+
+        app.activate()
+        waitUntil("The app must open on the phone.") {
+            app.state == .runningForeground
+        }
+        endInAppSwitcher()
+        waitUntil("CarPlay must start the app again for its scenes.") {
+            app.state == .runningBackground
+        }
+
+        openApp(in: carPlay)
+        barButton(in: templates)
+        XCTAssertTrue(labeled("CPSMapButton1", in: templates).exists, "The map buttons must show the images of the app that CarPlay started again.")
+    }
+
     // CarPlay keeps the scene of an app whose process ends while its map shows on the car display, and leaves that display blank for every later process of the app, so each test leaves CarPlay on its home screen of apps before the app ends.
     override func tearDownApp() throws {
         let carPlay = XCUIApplication(bundleIdentifier: Self.carPlay)
@@ -103,6 +131,18 @@ class CarPlayTests: HaylenUITestCase {
             showHomeScreen(of: carPlay)
         }
         try super.tearDownApp()
+    }
+
+    // The app switcher of a phone without a home button opens with a slow drag up from the bottom edge that holds for a moment, and a swipe that throws the card of the app up ends its process.
+    func endInAppSwitcher() {
+        let bottom = Self.system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
+        let middle = Self.system.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        bottom.press(forDuration: 0.1, thenDragTo: middle, withVelocity: .slow, thenHoldForDuration: 1)
+        let card = Self.system.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "card:\(identifier!):")).firstMatch
+        waitFor(card).swipeUp(velocity: .fast)
+        waitUntil("The app switcher must end the app.") {
+            !card.exists
+        }
     }
 
     // CarPlay keeps showing the last app it opened, so the test opens the app from the home screen.
