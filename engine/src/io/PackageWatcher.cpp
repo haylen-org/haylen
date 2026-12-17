@@ -9,7 +9,11 @@
 
 namespace haylen::io {
 
-PackageWatcher::PackageWatcher(std::filesystem::path folder) : root(std::move(folder)), files(snapshot()) {}
+PackageWatcher::PackageWatcher(std::filesystem::path folder, Wait wait) : root(std::move(folder)), waitToSettle(std::move(wait)), files(snapshot()) {}
+
+void PackageWatcher::waitSettleTime() {
+    std::this_thread::sleep_for(kSettleTime);
+}
 
 bool PackageWatcher::isWatched(std::string_view path) {
     std::size_t start = 0;
@@ -135,7 +139,7 @@ std::vector<std::string> PackageWatcher::scan() {
         return changed;
     }
 
-    std::this_thread::sleep_for(kSettleTime);
+    waitToSettle();
     // clang-format off
     std::erase_if(changed, [&](const std::string& path) {
         const auto seen = current.find(path);

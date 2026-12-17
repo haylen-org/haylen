@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -17,8 +18,11 @@ class PackageWatcher final {
     // How long a scan that found changes waits before it looks at them again, so a file that an editor or a copy is still writing waits for the next scan.
     static constexpr std::chrono::milliseconds kSettleTime{50};
 
+    // Runs between the two looks of a scan that found changes, waiting `kSettleTime` by default. A test hands a wait of its own that writes files, so a scan meets a file that is still being written at a moment the test chooses.
+    using Wait = std::function<void()>;
+
     // Takes the snapshot that changes count from.
-    explicit PackageWatcher(std::filesystem::path folder);
+    explicit PackageWatcher(std::filesystem::path folder, Wait wait = &PackageWatcher::waitSettleTime);
 
     // Returns the changed paths relative to the folder, in sorted order, leaving out the files that were still changing.
     [[nodiscard]] std::vector<std::string> scan();
@@ -36,10 +40,13 @@ class PackageWatcher final {
         friend bool operator==(const Stamp&, const Stamp&) = default;
     };
 
+    static void waitSettleTime();
+
     [[nodiscard]] std::map<std::string, Stamp> snapshot() const;
     [[nodiscard]] Stamp stamp(const std::string& path) const;
 
     std::filesystem::path root;
+    Wait waitToSettle;
     std::map<std::string, Stamp> files;
 };
 
