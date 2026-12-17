@@ -153,7 +153,7 @@ The table of the `post` of a camera has these keys:
 | `agxLook` | string | `'base'` | The look of `'agx'`: `'base'`, `'punchy'` with more contrast and saturation, or `'golden'` with warm highlights and calmer colors. |
 | `whitePoint` | number | `4` | The light that `'reinhard'` takes to white, 1 or more. |
 | `grading` | table | changes nothing | The grading of the colors of the view, with `temperature`, `tint`, `hue`, `saturation`, `contrast`, `brightness`, `lift`, `gamma`, `gain`, `lut`, a color table of the asset type `colorLut`, and `lutStrength`, as [color grading](../3d/rendering.md#color-grading) describes. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
-| the name of an effect | table | the own options of the effect | The settings that the camera gives an effect that `effects` names, which the effect draws the views of this camera with in place of its own options, so cameras share one effect with settings of their own. The keys are the options of the class of the effect, such as those of [`graphics3d.newBloom`](#graphics3dnewbloomoptions) for `'bloom'`, and a table takes the defaults of those options for what it leaves out. The keys of a [`PostMaterial3D`](#postmaterial3d) are the uniforms and textures of its shader, and a table takes the values of the material for what it leaves out. The effect reads them when the table is set, so a key it does not take raises `Unknown option "<key>".` and a value it refuses raises `The settings of the effect "<name>" in "post" are refused.` with the sentence of the effect. |
+| the name of an effect | table | the own options of the effect | The settings that the camera gives an effect that `effects` names, which the effect draws the views of this camera with in place of its own options, so cameras share one effect with settings of their own. The keys are the options of the class of the effect, such as those of [`graphics3d.newBloom`](#graphics3dnewbloomoptions) for `'bloom'`, and a table takes the defaults of those options for what it leaves out. The keys of a [`PostMaterial3D`](#postmaterial3d) are the uniforms and textures of its shader, and a table takes the values of the material for what it leaves out. The effect reads them when the table is set, so a key it does not take raises `Unknown option "<key>".` and a value it refuses raises `The settings of the effect "<name>" in "post" are refused.` with the sentence of the effect. The key `mask` holds the [mask](#masks-of-the-post-chain) of the pixels the effect changes, and a table with a mask alone leaves the effect with its own options. |
 
 An effect name that is a key of the post chain itself raises `The effect "<name>" has the name of a key of "post". Add the effect with "addPostEffect" under another name.`, a table under a name that `effects` does not name raises `The settings "<name>" of "post" are for an effect that "effects" does not name. Name the effect in "effects" to give it settings.`, another unknown key raises `Unknown option "<key>".`, and settings for a name that no effect of the lens holds raise `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera gives it settings.` An effect of a plugin takes its settings from Lua once its plugin adds its class with `lua::PostEffects3D::add`, as [effects of the lens of plugins](../3d/rendering.md#effects-of-the-lens-of-plugins) describes, and settings for one whose plugin gave them no Lua table raise `The effect of the lens "<name>" takes no settings from Lua, since its plugin gives them no Lua table.`
 
@@ -167,6 +167,26 @@ local post = hero.post
 post.agxLook = 'punchy'
 post.toneMapping = 'agx'
 hero.post = post
+```
+
+### Masks of the post chain
+
+The table of an effect in the `post` of a camera takes `mask`, so the effect changes only some pixels, such as a glow on the lamps alone or a blur on everything but the hero. A pixel belongs to the mask when its nearest opaque or masked surface is an instance whose `layers` share a bit with the layers of the mask and, when the mask names a `stencil`, whose `stencil` equals it. The edges of the mask keep the antialiasing of the view, and the effect mixes its result with what it read by the mask, so the pixels outside it keep their light or colors. Effects that name the same layers and stencil share one mask. The [rendering guide](../3d/rendering.md#masks-of-effects) explains how a view draws them.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `layers` | integer | every layer | The layers of the instances that the mask covers, as bits. |
+| `stencil` | integer | none | The stencil, from 0 to 255, that the instances of the mask must hold, or none to take any stencil. |
+| `invert` | boolean | `false` | Whether the effect changes the pixels that the mask leaves out instead of those it covers. |
+
+A mask that is not a table raises `The mask of the effect "<name>" in "post" must be a table with "layers", "stencil" and "invert".`, and an unknown key raises `Unknown option "<key>".`. A device that samples no depth image of 3D views runs no masked effect, and the log says so once for each effect.
+
+```lua
+local graphics3d = require('haylen.graphics3d')
+
+local lamp = world:add({mesh = lampMesh, materials = {glass}, layers = 2, stencil = 1})
+graphics3d.addPostEffect('glow', graphics3d.newBloom({intensity = 0.4}), {owner = self})
+camera.post = {effects = {'glow'}, glow = {mask = {layers = 2, stencil = 1}}}
 ```
 
 ### graphics3d.newCamera(options)
@@ -1574,6 +1594,7 @@ A mesh placed in a render world, which keeps its world alive. Its properties rea
 | `transform` | `Mat4` | identity | Its world matrix. |
 | `tint` | `Color` | white | The color that multiplies its materials. |
 | `layers` | integer | every layer | The layers whose cameras see it, those that share a bit with the `layers` of the camera. |
+| `stencil` | integer | `0` | A value from 0 to 255 that the [masks of the post chain](#masks-of-the-post-chain) of a camera compare. |
 | `castsShadows` | boolean | `true` | Whether it casts the shadows of the lights that cast them, lighter and tinted for a blended or transmissive material, as the [rendering guide](../3d/rendering.md#shadows-of-transparent-surfaces) explains. |
 | `visible` | boolean | `true` | Whether it draws. |
 | `minDistance` | number | `0` | The distance from the camera in meters, from the center of its `bounds`, under which it does not draw. |
