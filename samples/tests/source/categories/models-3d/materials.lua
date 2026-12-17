@@ -37,7 +37,10 @@ function Materials:enter()
         end
     end
     self.picked = self.spheres[13]
-    self.orbit:frame(m.box({-2, 0, -2}, {2, 0.9, 2}))
+    self:look({bounds = m.box({-2, 0, -2}, {2, 0.9, 2})})
+    self:ground()
+    self:label({node = self:corner(0, 0).node, text = 'Plastic, smooth', size = Materials.radius, side = 'left'})
+    self:label({node = self:corner(1, 1).node, text = 'Metal, rough', size = Materials.radius, side = 'above'})
 
     self:addHandle({id = 'lamp', text = 'Lamp', box = m.box({-2.5, Materials.lampHeight, -2.5}, {2.5, Materials.lampHeight, 2.5}), color = Test.warm, get = function() return self.lamp.position end, set = function(point) self.lamp.position = point end})
     self:frame({
@@ -49,6 +52,19 @@ function Materials:enter()
         },
     })
     self:showCode()
+end
+
+-- The sphere whose material of the file lies nearest to a metallic and a roughness, which names the corners of the grid.
+function Materials:corner(metallic, roughness)
+    local best, nearest = nil, math.huge
+    for _, sphere in ipairs(self.spheres) do
+        local material = sphere.material
+        local distance = math.abs(material.metallicFactor - metallic) + math.abs(material.roughnessFactor - roughness)
+        if distance < nearest then
+            best, nearest = sphere, distance
+        end
+    end
+    return best
 end
 
 -- A tap or the action button picks the sphere that the ray meets first.
