@@ -281,9 +281,9 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         private val newest = ByteArray(WIDTH * HEIGHT * 4)
         private var hasFrame = false
         // The planes of a frame and its pixels, which the thread of the camera fills again for every frame.
-        private var lumaPlane = ByteArray(0)
-        private var bluePlane = ByteArray(0)
-        private var redPlane = ByteArray(0)
+        private val luma = Plane()
+        private val blue = Plane()
+        private val red = Plane()
         private val converted = ByteArray(WIDTH * HEIGHT * 4)
         private var device: CameraDevice? = null
         private val opened = System.nanoTime()
@@ -356,14 +356,21 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             }
         }
 
-        // Takes the newest frame, which frees the buffer of the reader, and converts it while the camera runs.
+        // Takes the newest frame while the camera runs, copies its planes and hands its buffer back to the reader at once, so the camera never waits for a buffer while the frame converts.
         private fun receive(source: ImageReader) {
             val image = source.acquireLatestImage() ?: return
             image.use {
-                if (closed == null) {
-                    convert(it)
+                if (closed != null) {
+                    return
                 }
+
+                val (lumaPlane, bluePlane, redPlane) = it.planes
+                luma.take(lumaPlane)
+                blue.take(bluePlane)
+                red.take(redPlane)
             }
+
+            convert()
         }
 
         private fun answer(failure: String?) {
@@ -392,21 +399,17 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             return jpeg.toByteArray()
         }
 
-        // Turns the planes of a YUV frame into RGBA pixels with the coefficients of BT.601. It copies each plane out of its buffer at once and converts it in arrays, since a call of the buffers for every pixel takes longer than the time between two frames of the camera on a slow device.
-        private fun convert(image: android.media.Image) {
-            val (luma, blue, red) = image.planes
-            lumaPlane = read(luma.buffer, lumaPlane)
-            bluePlane = read(blue.buffer, bluePlane)
-            redPlane = read(red.buffer, redPlane)
+        // Turns the copied planes of a YUV frame into RGBA pixels with the coefficients of BT.601.
+        private fun convert() {
             var out = 0
             for (y in 0 until HEIGHT) {
                 val lumaRow = y * luma.rowStride
                 val blueRow = (y / 2) * blue.rowStride
                 val redRow = (y / 2) * red.rowStride
                 for (x in 0 until WIDTH) {
-                    val brightness = (lumaPlane[lumaRow + x * luma.pixelStride].toInt() and 0xFF) - 16
-                    val u = (bluePlane[blueRow + (x / 2) * blue.pixelStride].toInt() and 0xFF) - 128
-                    val v = (redPlane[redRow + (x / 2) * red.pixelStride].toInt() and 0xFF) - 128
+                    val brightness = (luma.bytes[lumaRow + x * luma.pixelStride].toInt() and 0xFF) - 16
+                    val u = (blue.bytes[blueRow + (x / 2) * blue.pixelStride].toInt() and 0xFF) - 128
+                    val v = (red.bytes[redRow + (x / 2) * red.pixelStride].toInt() and 0xFF) - 128
                     val scaled = 1.164f * brightness
                     converted[out] = clamp(scaled + 1.596f * v)
                     converted[out + 1] = clamp(scaled - 0.392f * u - 0.813f * v)
@@ -426,15 +429,26 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             stream.push(pixels, WIDTH, HEIGHT, WIDTH * 4, (System.nanoTime() - opened) / 1e9)
         }
 
-        // The bytes of the buffer from its start, at the same indices as the buffer, in the array, which takes a new array only when the size of the plane changes.
-        private fun read(buffer: ByteBuffer, kept: ByteArray): ByteArray {
-            buffer.rewind()
-            val bytes = if (kept.size == buffer.remaining()) kept else ByteArray(buffer.remaining())
-            buffer.get(bytes)
-            return bytes
-        }
-
         private fun clamp(value: Float): Byte = value.toInt().coerceIn(0, 255).toByte()
+
+        // A plane of a frame copied out of the buffer of the reader in one bulk read, at the same indices as the buffer, with the strides that find a pixel in it. The array stays from frame to frame while the size of the plane does not change.
+        private class Plane {
+            var bytes = ByteArray(0)
+            var rowStride = 0
+            var pixelStride = 0
+
+            fun take(plane: android.media.Image.Plane) {
+                val buffer = plane.buffer
+                buffer.rewind()
+                if (bytes.size != buffer.remaining()) {
+                    bytes = ByteArray(buffer.remaining())
+                }
+
+                buffer.get(bytes)
+                rowStride = plane.rowStride
+                pixelStride = plane.pixelStride
+            }
+        }
 
         companion object {
             const val WIDTH = 640
