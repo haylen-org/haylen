@@ -204,10 +204,20 @@ class Camera3D final {
         friend bool operator==(const Background&, const Background&) = default;
     };
 
-    // One effect of the post chain of the view: the name it took with `Renderer3D::addPostEffect`, and the settings that the camera gives it, a value of the options type of the effect, such as `Bloom3D::Options`, which the effect draws the views of the camera with in place of its own options, or none to leave it with its own.
+    // The pixels that an effect of the post chain changes: those whose nearest opaque or masked surface belongs to an instance whose layers share a bit with `layers` and, when `stencil` holds a value, whose stencil equals it, or every other pixel with `invert`. The edges of the mask keep the antialiasing of the view, and the effect mixes its result with its input by the mask.
+    struct PostMask {
+        std::uint32_t layers = 0xFFFFFFFFU;
+        std::optional<std::uint8_t> stencil{};
+        bool invert = false;
+
+        friend bool operator==(const PostMask&, const PostMask&) = default;
+    };
+
+    // One effect of the post chain of the view: the name it took with `Renderer3D::addPostEffect`, the settings that the camera gives it, a value of the options type of the effect, such as `Bloom3D::Options`, which the effect draws the views of the camera with in place of its own options, or none to leave it with its own, and the mask of the pixels it changes, or none to change them all.
     struct PostEffect {
         std::string name;
         PostSettings3D settings{};
+        std::optional<PostMask> mask{};
 
         friend bool operator==(const PostEffect&, const PostEffect&) = default;
     };
