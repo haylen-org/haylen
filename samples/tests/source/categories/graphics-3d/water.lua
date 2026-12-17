@@ -18,6 +18,17 @@ local kSeas = {
     storm = {{direction = {1, 0.3}, wavelength = 16, amplitude = 0.7, steepness = 0.85}, {direction = {-0.2, 1}, wavelength = 7, amplitude = 0.25, steepness = 0.8}, {direction = {0.8, -0.5}, wavelength = 3, amplitude = 0.08, steepness = 0.6}},
 }
 
+-- The lift of the crests where the foam starts in each weather, a little under the highest crests, so only the sharp crests foam.
+local kFoamLift = {calm = 0.2, choppy = 0.4, storm = 0.85}
+
+-- The parts of the buoy, each a mesh with its paint, the glow of the lamp and its place above the waterline in meters: a red float, a white band, a red cone and a lamp on top.
+local kBuoyParts = {
+    {shape = {bottomRadius = 0.3, topRadius = 0.24, height = 0.36}, paint = '#FFF0473E', at = 0.02},
+    {shape = {bottomRadius = 0.245, topRadius = 0.245, height = 0.07}, paint = '#FFF2EEE6', at = 0.22},
+    {shape = {bottomRadius = 0.22, topRadius = 0.02, height = 0.42}, paint = '#FFF0473E', at = 0.46},
+    {shape = {bottomRadius = 0.05, topRadius = 0.05, height = 0.08}, paint = '#FFFFC93C', glow = 4, at = 0.69},
+}
+
 local kCode = [[
 local waves = m.gerstnerWaves3d({{direction = {1, 0.2}, wavelength = 10, amplitude = 0.3}})
 local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
@@ -28,14 +39,19 @@ function Water:enter()
     self.world = graphics3d.newRenderWorld()
     self.sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
     self.sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
-    self.sea:set('water_foam', {0.9, 0.95, 1, 0.35})
     self.sea:set('water_surface', {0.05, 0.25, 1.5, 0.4})
     self.sea:set('water_transmission', {0.85, 1.5, 4, 0})
     local sand = graphics3d.newMaterial({baseColor = {r = 0.76, g = 0.68, b = 0.5, a = 1}, roughness = 0.95})
-    local paint = graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.25, b = 0.15, a = 1}, roughness = 0.5})
-    self.world:add({mesh = shapes.floor(40), materials = {sand}, transform = m.compose({0, -1.5, 0})})
-    self.world:add({mesh = outdoors.grid(24, 96), materials = {self.sea}})
-    self.buoy = self.world:add({mesh = shapes.box(0.4), materials = {paint}})
+    self.world:add({mesh = shapes.floor(120), materials = {sand}, transform = m.compose({0, -1.5, 0})})
+    self.world:add({mesh = outdoors.grid(60, 240), materials = {self.sea}})
+    self.buoyParts = {}
+    for index, part in ipairs(kBuoyParts) do
+        local shape = part.shape
+        local mesh = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = shape.topRadius, bottomRadius = shape.bottomRadius, height = shape.height, radialSegments = 32}))
+        local color = m.color(part.paint)
+        local paint = graphics3d.newMaterial({baseColor = color, roughness = 0.5, emissiveColor = part.glow and color, emissiveStrength = part.glow})
+        self.buoyParts[index] = {instance = self.world:add({mesh = mesh, materials = {paint}}), place = m.compose({0, part.at, 0})}
+    end
     self.world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.7, b = 1, a = 1}, groundColor = {r = 0.3, g = 0.28, b = 0.22, a = 1}, intensity = 0.8})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 3, direction = m.vec3(-0.5, -1, -0.8), castsShadows = true})
     self.eye = graphics3d.newCamera({position = m.vec3(0, 2.2, 6), clearColor = {r = 0.55, g = 0.72, b = 0.9, a = 1}})
@@ -54,6 +70,7 @@ end
 
 function Water:weather(name)
     self.waves = m.gerstnerWaves3d(kSeas[name])
+    self.sea:set('water_foam', {0.9, 0.95, 1, kFoamLift[name]})
 end
 
 function Water:update(dt)
@@ -65,7 +82,10 @@ function Water:update(dt)
     local across = m.vec3(normal.z, 0, -normal.x)
     local lean = across:length()
     local turn = lean > 1e-5 and m.fromAxisAngle(across:normalized(), math.asin(math.min(lean, 1))) or nil
-    self.buoy.transform = m.compose({0.8, height, 1.2}, turn)
+    local float = m.compose({0.8, height, 1.2}, turn)
+    for _, part in ipairs(self.buoyParts) do
+        part.instance.transform = float * part.place
+    end
     self:status(string.format('Buoy height %.2f m', height))
 end
 
