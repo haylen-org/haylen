@@ -1,4 +1,4 @@
--- The order of 2D and 3D canvases: four layers that reach the screen by their order, a sky that the 2D renderer paints, the village in 3D through the camera of the view, leaves of the 2D renderer that frame it, and a map of the village in 3D seen from above in a corner. The person gives each layer its order, so the sky can cover the village or the map can sink under the leaves, lets the view of the village clear its color instead of only its depth, and turns the view.
+-- The order of 2D and 3D canvases: four layers that reach the screen by their order, a sky that the 2D renderer paints, the village in 3D through the camera of the view, leaves of the 2D renderer that frame it, and a map of the village in 3D seen from above in a corner. The person gives each layer its order, so the sky can cover the village or the map can sink under the leaves, lets the view of the village clear to its background image instead of only its depth, and turns the view.
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -42,15 +42,16 @@ function CanvasOrder:enter()
     self.mapEye.position = m.vec3(0, 30, 0)
     self.mapEye:lookAt(m.vec3(0, 0, 0), m.vec3(0, 0, -1))
     self.order = {sky = 0, world = 1, leaves = 2, map = 3}
+    self:eye().clear = 'depth'
     self.orbit:frame(Village.bounds())
 
     local controls = {}
     for _, layer in ipairs(CanvasOrder.layers) do
         controls[#controls + 1] = ui.formField{label = string.format('Order of the %s', layer.text:lower()), ui.stepper{id = layer.id, items = CanvasOrder.orders, selected = tostring(self.order[layer.id]), wrap = true, onChange = function(event) self.order[layer.id] = tonumber(event.value) end}}
     end
-    controls[#controls + 1] = ui.toggle{id = 'depthOnly', text = 'The village clears only its depth', checked = true, onChange = function(event) self:eye().clear = event.checked and 'depth' or 'color' end}
+    controls[#controls + 1] = ui.toggle{id = 'depthOnly', text = 'The village clears only its depth', checked = true, onChange = function(event) self:eye().clear = event.checked and 'depth' or 'image' end}
     self:frame({
-        hint = 'Views of 3D and canvases of 2D reach the screen together by their order, the lowest first, and those of one order in the order they began. A view that clears only its depth keeps what lies under it, so the sky shows around the village, while one that clears its color covers everything under it.',
+        hint = 'Views of 3D and canvases of 2D reach the screen together by their order, the lowest first, and those of one order in the order they began. A view that clears only its depth keeps what lies under it, so the sky shows around the village, while one that clears to its background image covers everything under it.',
         controls = controls,
     })
 end
