@@ -10056,7 +10056,7 @@ Achados cobertos: P5, P11 e P12 (regras), A-022, a parte do `.clang-tidy` de T-0
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** A fase P3a da estrutura v2 (um contrato de host) começa no ramo structure-p3a, a partir do corte do kernel e925e6efb, que passou as chamadas de plataforma do Engine.cpp para platform::EnginePlatform.
+- **Progress:** A fase P3a da estrutura v2 (um contrato de host) começa no ramo structure-p3a, a partir do corte do kernel e925e6efb, que passou as chamadas de plataforma do Engine.cpp para platform::EnginePlatform. Bloco A: o processo começa numa só ordem em todas as plataformas, ports inclusive, a partir do arquivo de entrada da sua pasta (375037208), e o dispositivo de GPU começa e é trocado depois de perdido por uma só partida, GraphicsStartup (167c5857f). As notícias da plataforma viram dois serviços de processo, haylen.platform.EventQueue e haylen.platform.SystemState. Os testes rodam no Mac.
 - **Dependencies:** [KB-674](#kb-674); o stream do iOS ([KB-341](#kb-341), [KB-349](#kb-349)), que mexe no `sdl/Host.cpp` e no `sdl/Runtime.cpp`.
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
 
