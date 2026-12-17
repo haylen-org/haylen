@@ -34,7 +34,8 @@ function Textures:enter()
         local at = self.model:find(source.name).worldPosition
         self.blocks[index] = {at = at, label = self:label({at = at, text = source.name, size = 0.5, side = 'below'})}
     end
-    self.orbit:frame(m.box({-2.8, 0, -0.6}, {2.8, 1.2, 0.6}))
+    self:look({bounds = m.box({-2.8, 0, -0.6}, {2.8, 1.2, 0.6})})
+    self:ground()
 
     self:frame({
         hint = 'Nearest keeps every texel of the small picture as a hard square and linear blends them smoothly. Repeat lays three copies of the picture across a face and mirror flips every other copy, so the edges of two copies meet. The fifth block shows the WebP picture of the file, or its gray PNG picture for readers without WebP.',
