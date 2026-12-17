@@ -94,6 +94,7 @@ class FrameClock;
 class Frames;
 class Kernel;
 class FrameQueue;
+class FrameRunner;
 class JobSystem;
 class SceneManager;
 class StartHolds;
@@ -694,52 +695,14 @@ class Engine final {
         [[nodiscard]] static std::atomic<bool>& getClaimed() noexcept;
     };
 
-    // The event loop takes a share of the time of a frame, within bounds, so its tasks and sockets advance every frame without ever holding one up.
-    static constexpr double kPollBudgetShare = 0.25;
-    static constexpr std::chrono::nanoseconds kMinimumPollBudget = std::chrono::milliseconds(1);
-    static constexpr std::chrono::nanoseconds kMaximumPollBudget = std::chrono::milliseconds(8);
-
-    [[nodiscard]] static std::chrono::nanoseconds getPollBudget(double frameSeconds) noexcept;
     [[noreturn]] static void throwMissingService(std::string_view service);
     void startApplication();
-    void applyWindowOptions();
     void leaveErrorScreen();
-    void runPlatformStage(float delta);
-    void runInputStage(float delta, bool halted, bool hidden);
-    void runEventLoop(double frameSeconds);
-    [[nodiscard]] HaylenStageContext makeStageContext(float delta, float step, const SceneView* view) const noexcept;
-    void updateApp(float delta);
-    [[nodiscard]] bool takeRedraw(bool halted);
-    [[nodiscard]] bool isRedrawNeeded(bool halted) const;
     void showError(const core::AppError& error, bool resumable);
-    void publishWindowChanges();
-    void publishGamepadChanges();
-    void publishKeyboard(const math::Rect& value);
-
     void dispatchEvent(const platform::Event& event);
-    void render();
-    [[nodiscard]] bool checkFrameComplete() const;
-    void paintStatusBar(math::Color color);
-    void renderScenes();
-    void setAppState(AppState value);
-    void releaseHeldInput();
-    void refreshForegroundState();
-    void applyWindowAttachment(bool attached);
-    [[nodiscard]] AppState getForegroundState() const noexcept;
-    [[nodiscard]] AppState getWindowState() const noexcept;
-    [[nodiscard]] AppState getSuspendedState() const noexcept;
-    void applyCover();
-    void applyStateMute();
-    void followBackgroundPlayback();
-    void publishLinks();
-    void remapViewport();
-    [[nodiscard]] bool hasWindowArea() const noexcept;
-    [[nodiscard]] math::Vec2 getFramebufferSize() const noexcept;
-    void flushUserData();
-    [[nodiscard]] math::Vec2 getOrientedDesignSize(math::Vec2 framebuffer) const noexcept;
-    [[nodiscard]] bool isWindowOfOtherShape(math::Vec2 framebuffer) const;
-    void showTurnScreen(bool value);
-    [[nodiscard]] math::Insets getSafeAreaInsets() const;
+
+    // The frames of the engine start the app once its holds ended and leave the error screen once the app recovered.
+    friend class FrameRunner;
 
     Claim claim;
     std::unique_ptr<EngineState> state;

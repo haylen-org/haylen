@@ -18,8 +18,10 @@
 
 #include "core/EmbeddedFiles.hpp"
 #include "core/EngineState.hpp"
+#include "core/kernel/FrameRunner.hpp"
 #include "core/kernel/LifetimesService.hpp"
 #include "core/kernel/PluginScope.hpp"
+#include "graphics/ViewportMapping.hpp"
 #include "haylen/audio/Limiter.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/EventsClient.hpp"
@@ -33,16 +35,12 @@
 #include "haylen/core/ProfilerClient.hpp"
 #include "haylen/core/StartHoldsClient.hpp"
 #include "haylen/core/TypesClient.hpp"
-#include "haylen/debug/ProfileScope.hpp"
-#include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/Window.hpp"
-#include "haylen/platform/native/NativeApi.hpp"
+#include "haylen/platform/Outputs.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
-#include "platform/BoundaryGuard.hpp"
-#include "platform/LinkRelay.hpp"
-#include "platform/ScreenRelay.hpp"
+#include "platform/EnginePlatform.hpp"
 #include "plugins/BuiltInPlugins.hpp"
 
 namespace haylen::core {
@@ -97,6 +95,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     EngineState& current = *state;
     ContractChecks::setFrameThread(std::this_thread::get_id());
     registerEvents(current.types);
+    current.frameRunner = std::make_unique<FrameRunner>(*this, current);
 
     // The job system comes first because asset loading, the services and the runtimes of scripts all run on its scheduler. A job runs once, so the app restarts after its failure instead of resuming without what the job would have done.
     // clang-format off
@@ -110,7 +109,6 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     audioSetup.session = current.config.audioSession;
     audioSetup.latency = current.config.audioOutput.latency;
     current.audio = std::make_unique<audio::Mixer>(audioSetup, *current.jobs);
-    host.setBackgroundAudio(current.backgroundAudio);
 
     if (current.config.audioOutput.limiter) {
         current.audio->addBusEffect("master", std::make_shared<audio::Limiter>(audio::Limiter::Settings{}));
@@ -125,27 +123,7 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
         // clang-format on
     }
 
-    // Handlers that native libraries register through the C interface answer before the handlers of the platform.
-    // clang-format off
-    current.platform = std::make_unique<platform::Bridge>(
-        [&host](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-            if (!platform::NativeApi::dispatch(id, method, params, buffers)) {
-                host.dispatchPlatformCall(id, method, params, buffers, views);
-            }
-        },
-        [&host](std::uint64_t id, std::string_view method) {
-            if (!platform::NativeApi::cancel(id, method)) {
-                host.cancelPlatformCall(id);
-            }
-        });
-    // clang-format on
-
-    current.system = std::make_unique<platform::System>(host, current.events, current.graphics->getAdapterName());
-    current.gamepadMotion = std::make_unique<input::GamepadMotion>(host);
-    current.displays = std::make_unique<platform::Displays>(host, current.events);
-    current.outputs = std::make_unique<platform::Outputs>(host, *current.displays, *current.graphics, current.events);
-    current.accessibility = std::make_unique<platform::Accessibility>(host, current.events);
-    current.screens = std::make_unique<platform::Screens>(host, *current.platform, [this] { return getAppState(); });
+    current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
     current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs);
     current.assets = std::make_unique<assets::Manager>(*current.package, *current.jobs, *current.graphics, current.events);
     current.content = std::make_unique<content::ContentManager>(*this, current.package, current.config);
@@ -170,19 +148,12 @@ Engine::Engine(platform::Host& host, std::shared_ptr<io::Package> package, AppCo
     const std::span<const std::uint8_t> font = EmbeddedFiles::getDefaultFont();
     current.defaultFont = std::make_shared<text::TrueTypeFont>(*current.graphics, std::vector<std::uint8_t>(font.begin(), font.end()));
 
-    current.safeAreaSimulation = current.config.debug.safeArea;
-    current.foldSimulation = current.config.debug.fold;
     current.pointerEmulation.setMouseAsTouch(current.config.input.mouseAsTouch);
     current.pointerEmulation.setTouchAsMouse(current.config.input.touchAsMouse);
     current.input.setScrollSpeed(current.config.input.scrollSpeed);
 
-    current.reservedInsets = host.getReservedInsets();
-    current.viewport.update(host.getFramebufferSize(), getOrientedDesignSize(host.getFramebufferSize()), current.config.scaling, getSafeAreaInsets(), host.getDpiScale());
-    current.fullscreen = host.isFullscreen();
-    current.windowPosition = host.getFrame().getPosition();
-    current.orientation = host.getOrientation();
-    current.safeRect = current.viewport.getSafeRect();
-    current.fold = getFold();
+    current.viewportMapping = std::make_unique<graphics::ViewportMapping>(*this, current);
+    current.platform->readWindow();
 
     // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
     LifetimesService& lifetimes = current.kernel.getLifetimes();
@@ -236,21 +207,13 @@ Engine::~Engine() {
     current.assets->cancelAll();
     current.content.reset();
     current.scenes.reset();
-    current.screens.reset();
-    current.platform.reset();
-    current.accessibility.reset();
-    current.system->stopRumbles();
-    current.system.reset();
-    current.gamepadMotion->clear();
-    current.outputs.reset();
-    current.displays.reset();
+    current.platform->shutdown();
     current.jobs->stop();
 
     // The plugins go in reverse order, so a plugin that runs scripts closes their runtime before the plugins it builds on go, and the motion of gamepads, audio and assets outlive it, since its owners still end their requests while it closes.
     current.pluginsService.setScope(nullptr);
     current.plugins.reset();
     current.jobsService.reset();
-    current.gamepadMotion.reset();
     current.audio.reset();
     current.assets.reset();
     current.defaultFont.reset();
@@ -269,7 +232,7 @@ void Engine::start() {
     current.started = true;
     current.starting = true;
 
-    applyWindowOptions();
+    current.platform->applyWindowOptions();
 
     // A plugin or an application that fails to start shows the error screen instead of taking the process down.
     const PhaseScope scope(*this, Phase::Lifecycle);
@@ -304,40 +267,6 @@ void Engine::startApplication() {
 
 StartHolds& Engine::getStartHolds() noexcept {
     return state->startHolds;
-}
-
-// Every start applies the window options of haylen.json again, so an app that restarts from its package gets the window it asks for, with the mouse, the cursor and the keyboard as a new window has them. The position only applies when the window opens, so a restart leaves the window where the player moved it.
-void Engine::applyWindowOptions() {
-    EngineState& current = *state;
-    const AppConfig::Window& window = current.config.window;
-    platform::Host& host = current.host;
-    host.setTransparent(window.transparent && host.canBeTransparent());
-    host.setResizable(window.resizable);
-    host.setDecorated(window.decorated);
-    host.setAlwaysOnTop(window.alwaysOnTop);
-    host.setShowInTaskbar(window.showInTaskbar);
-    host.setFocusable(window.focusable);
-    host.setStatusBar(window.statusBar);
-    host.setSystemGestures(window.systemGestures);
-    host.setExternalDisplays(window.externalDisplays);
-
-    // clang-format off
-    host.setKeepScreenOn(window.keepScreenOn, [](const platform::SystemAnswer& answer) {
-        if (answer.state != platform::SystemAnswer::State::Granted) {
-            Log::warning("The screen follows the settings of the system instead of the \"window.keepScreenOn\" of \"haylen.json\". {}", answer.message);
-        }
-    });
-    // clang-format on
-
-    host.setFrameRate(window.frameRate);
-    host.setMaxPixelDensity(window.maxPixelDensity);
-    current.statusBarColor = window.statusBarColor;
-    host.setMousePassthrough(window.mousePassthrough ? platform::Window::Passthrough::Whole : platform::Window::Passthrough::Off, {});
-
-    // Every platform grants the mode `Normal`, so the mouse goes free without an answer.
-    host.setMouseMode(platform::Window::MouseMode::Normal, {});
-    host.setCursor(platform::Window::Cursor::Default);
-    host.setKeyboardVisible(false);
 }
 
 void Engine::stop() {
@@ -379,438 +308,13 @@ void Engine::stop() {
         attempt([&current, member] { current.events.emit(PluginStopped{.id = member->getId()}); });
     }
 
-    showTurnScreen(false);
+    current.platform->showTurnScreen(false);
 }
 
 void Engine::frame(double frameSeconds) {
     const EntryScope entry(*this, "frame");
-    EngineState& current = *state;
-    if (!current.running) {
-        return;
-    }
-
-    // The failures of realtime entries, such as the callbacks of the audio device, reach the log from the frame, since their threads cannot allocate.
-    platform::BoundaryGuard::reportRealtime();
-
-    // Native UI that covered or uncovered the app since the last frame changes its state before the frame decides whether it is halted, and the screen that the app asked for reaches the platform once the cover holds.
-    try {
-        applyCover();
-        current.screens->present();
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    // A halted app lets no time pass, and an app in the background draws nothing, so it does no GPU work. A covered app draws one frame once the cover began, which shows it covered and stays on screen, and no more while the cover lasts, and an opaque screen of a plugin hides the app, which draws nothing under it. A window without area, such as a canvas that its page hides, shows nothing, so the app draws nothing and lays nothing out until it has an area again.
-    const bool halted = isHalted();
-    const bool hidden = current.appState == AppState::Background;
-    const bool taking = current.host.isTakingFrames();
-    current.drawing = !hidden && taking && !current.hiddenByScreen && !(current.covered && current.coveredFrameDrawn) && hasWindowArea();
-    remapViewport();
-    current.clock.advance(halted ? 0.0 : frameSeconds);
-    const auto delta = static_cast<float>(current.clock.getDelta());
-
-    debug::Profiler& profiler = current.profiler;
-    profiler.beginFrame(frameSeconds);
-    current.frames.beginFrame();
-    current.lifecycleFailed = false;
-
-    try {
-        runPlatformStage(delta);
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    runInputStage(delta, halted, hidden);
-
-    try {
-        if (current.errorScreen) {
-            current.errorScreen->update();
-        }
-
-        // Decoded assets create their GPU resources within the upload budget of the frame, so a burst of loads never stalls it, and before the event loop runs, so the promises they settle resume their coroutines in this frame. An app in the background creates none.
-        if (!hidden && current.assets->finalizePending()) {
-            requestRedraw();
-        }
-
-        runEventLoop(frameSeconds);
-
-        // A frame that an app that redraws on change skips draws nothing and updates nothing, so the picture of the frame before stays on the screen, and it only lets the time of the timers pass and keeps its time out of the fixed steps, so the frame after it neither jumps nor catches up. A change that a frame updated while the window system took no frame draws once it takes frames again.
-        if (taking && std::exchange(current.drawMissed, false)) {
-            requestRedraw();
-        }
-
-        const bool updating = takeRedraw(halted);
-        current.drawMissed = current.drawMissed || (updating && !taking);
-        current.drawing = current.drawing && updating;
-
-        if (!hidden) {
-            current.plugins->runStage(PluginScope::Stage::PreUpdate, makeStageContext(delta, 0.0F, nullptr));
-        }
-
-        if (!current.errorScreen && !halted && updating) {
-            updateApp(delta);
-        } else if (!current.errorScreen && !halted) {
-            current.clock.skipFixedSteps();
-            current.timers.advance(current.clock);
-        }
-
-        current.audio->update(static_cast<float>(current.clock.getUnscaledDelta()));
-        followBackgroundPlayback();
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    if (current.drawing) {
-        render();
-        current.coveredFrameDrawn = current.covered;
-        current.frameComplete = checkFrameComplete();
-    }
-
-    // Deferred signal slots and queued events run last, after everything the frame did, so what they change shows in the next frame.
-    try {
-        if (current.frameQueue.size() > 0) {
-            requestRedraw();
-        }
-
-        current.frameQueue.flush();
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    current.graphics->collectGarbage();
-    current.graphics->followSpareMemory(frameSeconds);
-    current.input.endFrame();
-    current.frames.endFrame(current.drawing);
-    profiler.endFrame();
-}
-
-// An app that waited for its holds starts first, as a lifecycle step, so it hears the news of its first frame. Window changes, the events of the plugins of the process and the replies of the platform arrive before the app updates, and their callbacks may fail like any app code. The replies of the platform settle their promises before the event loop runs, so a coroutine that awaits a native call resumes in the frame its reply reaches, and whatever arrived asks an app that redraws on change for this frame.
-void Engine::runPlatformStage(float delta) {
-    EngineState& current = *state;
-    if (current.recovering) {
-        leaveErrorScreen();
-    }
-
-    if (current.applicationPending && !current.errorScreen && !current.startHolds.isHeld()) {
-        const PhaseScope scope(*this, Phase::Lifecycle);
-        startApplication();
-    }
-
-    publishWindowChanges();
-    if (current.kernel.deliver(current.events)) {
-        requestRedraw();
-    }
-
-    platform::Displays::takeNews(current.displayNews);
-    for (const platform::Event& news : current.displayNews) {
-        handleEvent(news);
-    }
-
-    current.displayNews.clear();
-
-    const debug::ProfileScope scope(current.profiler, "platform");
-    const bool replied = current.platform->pump();
-    const bool answered = current.system->pump();
-    publishLinks();
-    const bool accessed = current.accessibility->pump();
-    current.tweens.setReducedMotion(current.accessibility->getSettings().reducedMotion);
-    const bool ended = current.screens->pump();
-    if (replied || answered || accessed || ended) {
-        requestRedraw();
-    }
-
-    // A screen that ended in the pump uncovers the app before the code that awaited its answer resumes.
-    applyCover();
-    current.plugins->runStage(PluginScope::Stage::Platform, makeStageContext(delta, 0.0F, nullptr));
-}
-
-// The input of the player reaches the listeners of the input and then the top scene in the order it arrived, and every input reaches them also when a listener of an earlier one failed. The gamepads, the action map and the gestures update after it, and the gamepads that connected or disconnected are announced, the ones of the start in the first frame.
-void Engine::runInputStage(float delta, bool halted, bool hidden) {
-    EngineState& current = *state;
-    const debug::ProfileScope scope(current.profiler, "input");
-    std::swap(current.queuedInput, current.deliveredInput);
-    for (const platform::Event& event : current.deliveredInput) {
-        try {
-            current.input.dispatch(event);
-            if (!current.errorScreen) {
-                current.scenes->event(event);
-            }
-        } catch (const std::exception& exception) {
-            reportError(exception);
-        }
-    }
-
-    current.deliveredInput.clear();
-
-    try {
-        current.gamepadMotion->update(!hidden);
-        current.host.pollGamepads(current.gamepads);
-        current.input.updateGamepads(current.gamepads);
-        if (!std::exchange(current.gamepadsPolled, true)) {
-            current.input.hideHeldButtons();
-        }
-
-        current.actions.update(current.input, current.virtualInput, halted || current.scenes->isInputBlocked());
-        current.input.updateTouchDurations(static_cast<float>(current.clock.getUnscaledDelta()));
-        current.gestures.update(current.input, static_cast<float>(current.clock.getUnscaledDelta()));
-        publishGamepadChanges();
-        current.plugins->runStage(PluginScope::Stage::Input, makeStageContext(delta, 0.0F, nullptr));
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-}
-
-void Engine::runEventLoop(double frameSeconds) {
-    EngineState& current = *state;
-    const debug::ProfileScope scope(current.profiler, "scripts");
-    const std::chrono::nanoseconds budget = getPollBudget(frameSeconds);
-    const JobSystem::Poll polled = current.jobs->poll(budget);
-    current.loopPoll = {.budget = budget, .ran = polled.ran, .pending = polled.pending, .idleMilliseconds = polled.idleMilliseconds};
-}
-
-// An app that redraws always needs every frame. The frame that a change or a request of a plugin needs starts the settle of the frames after it, and a frame without a change still draws while the settle lasts. The requests of the plugins are taken in every frame, so none of them outlasts the frame after it.
-bool Engine::takeRedraw(bool halted) {
-    EngineState& current = *state;
-    const bool requested = current.frames.takeRequests();
-    if (current.redraw == platform::Window::Redraw::Always) {
-        return true;
-    }
-
-    const bool needed = requested || isRedrawNeeded(halted);
-    current.redrawRequested = false;
-    current.heardEvents = current.events.getHeardCount();
-    if (needed) {
-        current.settleFrames = kSettleFrames;
-        return true;
-    }
-
-    if (current.settleFrames > 0) {
-        --current.settleFrames;
-        return true;
-    }
-
-    return false;
-}
-
-// The checks run from the cheapest.
-bool Engine::isRedrawNeeded(bool halted) const {
-    const EngineState& current = *state;
-    if (current.redrawRequested || current.loopPoll.ran || current.events.getHeardCount() != current.heardEvents) {
-        return true;
-    }
-
-    if (!current.frameComplete || current.errorScreen || current.applicationPending || current.input.isActive() || current.scenes->isTransitioning()) {
-        return true;
-    }
-
-    if (current.composer->isReadingScreen() || current.graphics->isCapturing() || current.graphics->getPendingReadCount() > 0) {
-        return true;
-    }
-
-    if (!halted && (current.timers.isDue(current.clock) || current.tweens.isAnimating(current.clock))) {
-        return true;
-    }
-
-    return false;
-}
-
-// The fixed steps the clock owes run first, then the frame update of the timers, the tweens, the plugins and the scenes, and last the late update of the plugins.
-void Engine::updateApp(float delta) {
-    EngineState& current = *state;
-    debug::Profiler& profiler = current.profiler;
-    const auto step = static_cast<float>(current.clock.getFixedStep());
-    while (current.clock.consumeFixedStep()) {
-        const debug::ProfileScope scope(profiler, "fixedUpdate");
-        current.actions.beginStep(step);
-        current.scenes->fixedUpdate(current.clock);
-        current.tweens.fixedUpdate(current.clock);
-
-        current.plugins->runStage(PluginScope::Stage::FixedUpdate, makeStageContext(delta, step, nullptr));
-    }
-
-    const debug::ProfileScope scope(profiler, "update");
-    current.timers.update(current.clock);
-    current.tweens.update(current.clock);
-
-    current.plugins->runStage(PluginScope::Stage::Update, makeStageContext(delta, 0.0F, nullptr));
-    current.scenes->update(current.clock);
-    current.plugins->runStage(PluginScope::Stage::LateUpdate, makeStageContext(delta, 0.0F, nullptr));
-}
-
-HaylenStageContext Engine::makeStageContext(float delta, float step, const SceneView* view) const noexcept {
-    return {.header = {}, .stage = 0, .frame = state->clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
-}
-
-void Engine::publishWindowChanges() {
-    EngineState& current = *state;
-    const bool fullscreen = current.host.isFullscreen();
-    if (fullscreen != current.fullscreen) {
-        current.fullscreen = fullscreen;
-        current.events.emit(WindowFullscreenChanged{.fullscreen = fullscreen});
-    }
-
-    const platform::Orientation orientation = current.host.getOrientation();
-    if (orientation != current.orientation) {
-        current.orientation = orientation;
-        current.events.emit(WindowOrientationChanged{.orientation = orientation});
-    }
-
-    const math::Rect safe = current.viewport.getSafeRect();
-    if (safe != current.safeRect) {
-        current.safeRect = safe;
-        current.events.emit(WindowSafeAreaChanged{.x = safe.x, .y = safe.y, .width = safe.width, .height = safe.height});
-    }
-
-    if (std::optional<platform::Fold> fold = getFold(); fold != current.fold) {
-        current.fold = fold;
-        current.events.emit(WindowFoldChanged{.fold = fold});
-    }
-
-    if (current.safeAreaSimulation) {
-        current.safeAreaSimulation->getCutouts(current.host.getFramebufferSize(), current.readCutouts);
-    } else {
-        current.host.getCutouts(current.readCutouts);
-    }
-
-    if (current.readCutouts != current.cutouts) {
-        std::swap(current.readCutouts, current.cutouts);
-        current.events.emit(WindowCutoutsChanged{.cutouts = current.cutouts});
-    }
-}
-
-// Gamepads count from one in the event, as haylen.input counts them.
-void Engine::publishGamepadChanges() {
-    EngineState& current = *state;
-    for (std::size_t index = 0; index < current.gamepads.size(); ++index) {
-        const auto& gamepad = current.gamepads[index];
-        std::optional<std::string>& known = current.gamepadNames[index];
-        if (gamepad.connected == known.has_value()) {
-            continue;
-        }
-
-        const int number = static_cast<int>(index) + 1;
-        if (gamepad.connected) {
-            known = gamepad.name;
-            current.events.emit(GamepadConnected{.gamepad = number, .name = gamepad.name});
-            continue;
-        }
-
-        const std::string name = std::move(*known);
-        known.reset();
-        current.events.emit(GamepadDisconnected{.gamepad = number, .name = name});
-    }
-}
-
-void Engine::render() {
-    EngineState& current = *state;
-    debug::Profiler& profiler = current.profiler;
-    graphics::FrameComposer& composer = *current.composer;
-
-    // Rendering records the entries of every renderer and the composer submits the whole frame at the end. A frame the app asked to read back renders into an image of the pixel size of the viewport, which then covers the screen.
-    current.frames.beginDrawing();
-    composer.beginFrame(current.viewport, current.config.clearColor);
-
-    try {
-        const debug::ProfileScope scope(profiler, "render");
-
-        if (!current.errorScreen) {
-            renderScenes();
-        }
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    if (current.errorScreen) {
-        current.errorScreen->render();
-    }
-
-    if (current.statusBarColor) {
-        paintStatusBar(*current.statusBarColor);
-    }
-
-    try {
-        current.plugins->runStage(PluginScope::Stage::Overlay, makeStageContext(0.0F, 0.0F, nullptr));
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    for (const std::shared_ptr<platform::Output>& output : current.outputs->getAll()) {
-        if (output->getSurface() != 0) {
-            composer.present(output->getTarget(), output->getSurface(), output->getSurfaceSize(), output->getClearColor());
-        }
-    }
-
-    try {
-        const debug::ProfileScope scope(profiler, "submit");
-        composer.setWindowShown(current.windowAttached && !current.windowSuspended);
-        composer.endFrame(current.host.isFrameTransparent());
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    try {
-        composer.processReads();
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    try {
-        current.graphics->processPreparations();
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-
-    try {
-        current.plugins->runStage(PluginScope::Stage::EndFrame, makeStageContext(0.0F, 0.0F, nullptr));
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
-}
-
-// The status bar lies over the top of the screen, so its background covers the part of the visible area under it.
-void Engine::paintStatusBar(math::Color color) {
-    EngineState& current = *state;
-    const graphics::Viewport& viewport = current.viewport;
-    const float covered = current.host.getStatusBarHeight() - viewport.getPixelRect().y;
-    if (covered <= 0.0F) {
-        return;
-    }
-
-    const math::Rect visible = viewport.getVisibleRect();
-    graphics::ScreenCanvas& canvas = getScreenCanvas();
-    canvas.begin({});
-    canvas.drawRect({visible.x, visible.y, visible.width, covered / viewport.getPixelsPerUnit().y}, color);
-}
-
-// Each view renders its scenes, with the drawing of the plugins in the current view and the interface of the plugins in every view. During a transition the views before the last one go into their own images, and the last one draws the effect on the screen before its own scenes.
-void Engine::renderScenes() {
-    EngineState& current = *state;
-    graphics::FrameComposer& composer = *current.composer;
-    SceneManager& scenes = *current.scenes;
-    scenes.prepareViews();
-    current.plugins->runStage(PluginScope::Stage::PrepareRender, makeStageContext(0.0F, 0.0F, nullptr));
-
-    for (const SceneView& view : scenes.getViews()) {
-        if (view.target.isValid()) {
-            composer.beginCapture(view.target, current.config.clearColor);
-        }
-
-        if (view.effect) {
-            scenes.renderTransition(view);
-        }
-
-        scenes.render(view);
-
-        if (view.current) {
-            current.plugins->runStage(PluginScope::Stage::Render, makeStageContext(0.0F, 0.0F, &view));
-        }
-
-        scenes.renderUi(view);
-        current.plugins->runStage(PluginScope::Stage::Ui, makeStageContext(0.0F, 0.0F, &view));
-
-        if (view.target.isValid()) {
-            composer.endCapture();
-        }
+    if (state->running) {
+        state->frameRunner->run(frameSeconds);
     }
 }
 
@@ -824,23 +328,13 @@ void Engine::handleEvent(const platform::Event& event) {
     }
 }
 
-// Every event of the platform may change what the app shows, so it asks an app that redraws on change for the next frame.
+// Every event of the platform may change what the app shows, so it asks an app that redraws on change for the next frame. The reports and the pointers of outputs on other displays belong to the outputs, apart from the input of the window.
 void Engine::dispatchEvent(const platform::Event& event) {
     EngineState& current = *state;
     requestRedraw();
 
-    // The reports and the pointers of outputs on other displays belong to the outputs, apart from the input of the window.
     if (event.output != 0) {
-        try {
-            if (event.type == platform::Event::Type::OutputChanged) {
-                current.outputs->refresh(event.output);
-            } else {
-                current.outputs->receiveInput(event);
-            }
-        } catch (const std::exception& exception) {
-            reportError(exception);
-        }
-
+        runReporting([&current, &event] { current.platform->receive(event); });
         return;
     }
 
@@ -851,306 +345,11 @@ void Engine::dispatchEvent(const platform::Event& event) {
         current.errorScreen->handleEvent(event);
     }
 
-    try {
-        switch (event.type) {
-        case platform::Event::Type::Resized: {
-            // The frame on screen no longer fits the window, so a covered app draws it once more. A window without area keeps the size that the app knows, which hears the next size with an area.
-            current.coveredFrameDrawn = false;
-            if (hasWindowArea()) {
-                const math::Vec2 size = current.host.getFramebufferSize();
-                current.events.emit(WindowResized{.width = size.x, .height = size.y});
-            }
-
-            current.displays->refreshWindowDisplay();
-            break;
-        }
-        case platform::Event::Type::FocusLost:
-            // The releases of what is held go to the window that takes the focus, so nothing stays pressed, also in an app that something else made inactive before.
-            current.focused = false;
-            releaseHeldInput();
-            current.events.emit(WindowFocusLost{});
-            refreshForegroundState();
-            break;
-        case platform::Event::Type::FocusGained:
-            current.focused = true;
-            current.events.emit(WindowFocusGained{});
-            refreshForegroundState();
-            break;
-        case platform::Event::Type::Suspended:
-            current.windowSuspended = true;
-            setAppState(getWindowState());
-            break;
-        case platform::Event::Type::Resumed:
-            current.windowSuspended = false;
-            setAppState(getWindowState());
-            break;
-        case platform::Event::Type::WindowAttached:
-        case platform::Event::Type::WindowDetached:
-            applyWindowAttachment(event.type == platform::Event::Type::WindowAttached);
-            break;
-        case platform::Event::Type::InterruptionBegan:
-            // An interruption of the system, such as a phone call or another app taking the audio focus, makes a foreground app inactive until it ends.
-            current.interrupted = true;
-            refreshForegroundState();
-            current.events.emit(InterruptionBegan{});
-            break;
-        case platform::Event::Type::InterruptionEnded:
-            current.interrupted = false;
-            refreshForegroundState();
-            current.events.emit(InterruptionEnded{});
-            break;
-        case platform::Event::Type::AudioServicesReset:
-            current.events.emit(AudioServicesReset{});
-            break;
-        case platform::Event::Type::KeyboardChanged:
-            publishKeyboard(event.keyboardFrame);
-            break;
-        case platform::Event::Type::TextEdited:
-            current.appTextField.receive(event.textEdit);
-            break;
-        case platform::Event::Type::WindowMoved: {
-            // Platforms report every step of a move, and the app hears each new position once.
-            const math::Vec2 position = current.host.getFrame().getPosition();
-            if (position != current.windowPosition) {
-                current.windowPosition = position;
-                current.events.emit(WindowMoved{.x = position.x, .y = position.y});
-            }
-
-            current.displays->refreshWindowDisplay();
-            break;
-        }
-        case platform::Event::Type::DisplaysChanged:
-            current.displays->refresh();
-            current.outputs->followDisplays();
-            if (current.windowSuspended || !current.windowAttached) {
-                setAppState(getSuspendedState());
-            }
-
-            break;
-        case platform::Event::Type::NetworkChanged: {
-            // The first report publishes the state the app starts in, and later reports publish only changes.
-            const NetworkState reported = event.online ? NetworkState::Online : NetworkState::Offline;
-            if (reported != current.network) {
-                current.network = reported;
-                if (event.online) {
-                    current.events.emit(NetworkOnline{});
-                } else {
-                    current.events.emit(NetworkOffline{});
-                }
-            }
-
-            break;
-        }
-        case platform::Event::Type::QuitRequested:
-            current.events.emit(AppQuitRequested{});
-            break;
-        case platform::Event::Type::LowMemory:
-            // The GPU device gives back what it holds for later once the assets and the listeners of the app released what they could.
-            current.assets->releaseUnused();
-            current.events.emit(AppLowMemory{.level = event.memoryLevel});
-            current.graphics->trim();
-            break;
-        default:
-            break;
-        }
-    } catch (const std::exception& exception) {
-        reportError(exception);
-    }
+    runReporting([&current, &event] { current.platform->receive(event); });
 
     // The listeners of the input and the top scene hear the input of the player in the input stage of the next frame, and every other fact reaches them as an event of the bus.
     if (event.isInput()) {
-        current.queuedInput.push_back(event);
-    }
-}
-
-// The keyboard frame reaches the app in design units, like the safe area. Every empty frame is the same hidden keyboard, wherever the platform places it.
-void Engine::publishKeyboard(const math::Rect& value) {
-    EngineState& current = *state;
-    const math::Rect frame = value.isEmpty() ? math::Rect{} : value;
-    if (frame == current.keyboardFrame) {
-        return;
-    }
-
-    current.keyboardFrame = frame;
-    if (frame.isEmpty()) {
-        current.events.emit(KeyboardHidden{});
-        return;
-    }
-
-    const math::Rect area = math::Rect::fromMinMax(current.viewport.toDesign(frame.getMin()), current.viewport.toDesign(frame.getMax()));
-    current.events.emit(KeyboardShown{.x = area.x, .y = area.y, .width = area.width, .height = area.height});
-}
-
-void Engine::setAppState(AppState value) {
-    EngineState& current = *state;
-    if (current.appState == value) {
-        return;
-    }
-
-    const AppState previous = current.appState;
-    const bool wasHalted = isHalted();
-    current.appState = value;
-
-    // Leaving the foreground releases held input, including on-screen controls, and suspends audio unless the app plays in the background, and coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
-    if (value != AppState::Active) {
-        releaseHeldInput();
-    }
-
-    if (value == AppState::Background && !current.backgroundAudio) {
-        current.audio->suspend();
-    }
-
-    if (previous == AppState::Background) {
-        current.backgroundSilent = false;
-        current.audio->resume();
-        current.clock.skipNextDelta();
-        current.coveredFrameDrawn = false;
-    }
-
-    if (wasHalted && !isHalted()) {
-        current.clock.skipNextDelta();
-    }
-
-    applyStateMute();
-
-    switch (value) {
-    case AppState::Active:
-        current.events.emit(AppActive{});
-        break;
-    case AppState::Inactive:
-        current.events.emit(AppInactive{});
-        break;
-    case AppState::Background:
-        // The platform may end an app in the background without warning, so what the app just saved becomes durable now, also when a listener of the event failed. A storage that the platform keeps from the app holds nothing to save.
-        try {
-            current.events.emit(AppBackground{});
-        } catch (...) {
-            flushUserData();
-            throw;
-        }
-
-        flushUserData();
-        break;
-    }
-}
-
-void Engine::releaseHeldInput() {
-    EngineState& current = *state;
-    current.input.releaseAll();
-    current.pointerEmulation.releaseAll();
-    current.gestures.cancel();
-    current.virtualInput.clear();
-    current.system->stopRumbles();
-}
-
-void Engine::refreshForegroundState() {
-    if (state->appState == AppState::Background) {
-        return;
-    }
-
-    setAppState(getForegroundState());
-}
-
-// An engine that started without a window hears that it has none again when the player replays the state of the platform, which tells the app nothing but sets its state.
-void Engine::applyWindowAttachment(bool attached) {
-    EngineState& current = *state;
-    if (current.windowAttached != attached) {
-        current.windowAttached = attached;
-        remapViewport();
-        requestRedraw();
-        if (attached) {
-            current.events.emit(WindowAttached{});
-        } else {
-            current.events.emit(WindowDetached{});
-        }
-    }
-
-    setAppState(getWindowState());
-}
-
-// An app without a window, or whose window is in the background, is in the background as `getSuspendedState` tells, and in the foreground otherwise.
-Engine::AppState Engine::getWindowState() const noexcept {
-    const EngineState& current = *state;
-    return current.windowAttached && !current.windowSuspended ? getForegroundState() : getSuspendedState();
-}
-
-// A window in the background leaves the app in the background, unless a display that a plugin provides shows the app, such as a car display while the phone is locked, which keeps the app in the foreground without the input of its window.
-Engine::AppState Engine::getSuspendedState() const noexcept {
-    return platform::Displays::hasForegroundProvided() ? AppState::Inactive : AppState::Background;
-}
-
-// An app in the foreground is active only while its window has the focus, no interruption of the system holds it and no native UI of a plugin covers it, also when it comes back from the background.
-Engine::AppState Engine::getForegroundState() const noexcept {
-    const EngineState& current = *state;
-    return current.focused && !current.interrupted && !current.covered ? AppState::Active : AppState::Inactive;
-}
-
-// Covered content must never play under native UI, so a cover halts and mutes the app whatever the lifecycle options say. The covers of the platform, of native libraries and the screen of a plugin all count. The app state changes last, because its listeners may fail.
-void Engine::applyCover() {
-    EngineState& current = *state;
-    const std::optional<platform::ScreenRelay::Screen> screen = platform::ScreenRelay::getShowing();
-    current.hiddenByScreen = screen && screen->opaque;
-    const bool covered = current.host.isAppCovered() || platform::NativeApi::isAppCovered() || screen.has_value();
-    if (covered == current.covered) {
-        return;
-    }
-
-    const bool wasHalted = isHalted();
-    current.covered = covered;
-    if (wasHalted && !isHalted()) {
-        current.clock.skipNextDelta();
-    }
-
-    applyStateMute();
-    refreshForegroundState();
-}
-
-// The links that opened the app wait until it started, so the listeners of its main script hear the link that launched it. The schemes of the links are those of the app that the process installed, so a link ends a launched app, and the app that launched it hears the link once it starts again.
-void Engine::publishLinks() {
-    EngineState& current = *state;
-    if (current.applicationPending) {
-        return;
-    }
-
-    if (isLaunched()) {
-        if (platform::LinkRelay::hasLinks()) {
-            quit();
-        }
-
-        return;
-    }
-
-    for (const std::string& url : platform::LinkRelay::take()) {
-        current.events.emit(LinkOpened{.url = url});
-    }
-}
-
-// An app that plays in the background keeps its output there only while a voice plays, so a platform that runs such apps, as iOS does, suspends the app once its sound ended or paused, and a voice that starts again, such as from the controls of the lock screen, brings the output back.
-void Engine::followBackgroundPlayback() {
-    EngineState& current = *state;
-    if (current.appState != AppState::Background || !current.backgroundAudio) {
-        return;
-    }
-
-    const bool silent = !current.audio->isPlaying();
-    if (silent == current.backgroundSilent) {
-        return;
-    }
-
-    current.backgroundSilent = silent;
-    if (silent) {
-        current.audio->suspend();
-        return;
-    }
-
-    current.audio->resume();
-}
-
-void Engine::applyStateMute() {
-    EngineState& current = *state;
-    const bool mute = current.covered || (current.lifecycle.muteOnFocusLoss && current.appState != AppState::Active);
-    if (mute != current.audio->isOutputMuted()) {
-        current.audio->setOutputMuted(mute);
+        current.frameRunner->queueInput(event);
     }
 }
 
@@ -1175,260 +374,111 @@ bool Engine::isPaused() const noexcept {
 }
 
 Engine::AppState Engine::getAppState() const noexcept {
-    return state->appState;
+    return state->platform->getAppState();
 }
 
 Engine::NetworkState Engine::getNetworkState() const noexcept {
-    return state->network;
+    return state->platform->getNetworkState();
 }
 
 bool Engine::isAppCovered() const noexcept {
-    return state->covered;
+    return state->platform->isAppCovered();
 }
 
 bool Engine::isHalted() const noexcept {
-    const EngineState& current = *state;
-    return current.covered || (current.appState == AppState::Background && current.lifecycle.pauseOnBackground) || (current.appState == AppState::Inactive && current.lifecycle.pauseOnFocusLoss);
+    return state->platform->isHalted();
 }
 
 const AppConfig::Lifecycle& Engine::getLifecycle() const noexcept {
-    return state->lifecycle;
+    return state->platform->getOptions();
 }
 
 void Engine::setLifecycle(const AppConfig::Lifecycle& value) {
-    EngineState& current = *state;
-    const bool wasHalted = isHalted();
-    current.lifecycle = value;
-    if (wasHalted && !isHalted()) {
-        current.clock.skipNextDelta();
-    }
-
-    applyStateMute();
+    state->platform->setOptions(value);
 }
 
-// The output of an app in the background follows the change at once: it stops when the sound may no longer play there, and plays again in the next frame when a voice plays.
 void Engine::setBackgroundAudio(bool value) {
-    EngineState& current = *state;
-    if (value && !current.backgroundAudioDeclared) {
-        throw std::invalid_argument("The app plays in the background only when it declares that to the system, with the mode \"audio\" of \"UIBackgroundModes\" in its \"Info.plist\" on Apple platforms and a service of the type \"mediaPlayback\" in its manifest on Android, which a plugin that plays in the background brings.");
-    }
-
-    if (value == current.backgroundAudio) {
-        return;
-    }
-
-    current.backgroundAudio = value;
-    current.host.setBackgroundAudio(value);
-
-    if (current.appState != AppState::Background) {
-        return;
-    }
-
-    current.backgroundSilent = value;
-    if (!value) {
-        current.audio->suspend();
-    }
+    state->platform->setBackgroundAudio(value);
 }
 
 bool Engine::isBackgroundAudio() const noexcept {
-    return state->backgroundAudio;
+    return state->platform->isBackgroundAudio();
 }
 
 void Engine::setScaling(graphics::Viewport::ScalingPolicy value) {
-    state->config.scaling = value;
-    remapViewport();
+    state->viewportMapping->setScaling(value);
 }
 
 void Engine::setDesignSize(math::Vec2 value) {
-    if (!(value.x > 0.0F) || !(value.y > 0.0F)) {
-        throw std::invalid_argument("The design size needs a positive width and height.");
-    }
-
-    state->config.designSize = value;
-    remapViewport();
-}
-
-// Input positions live in design units, so they move with the viewport whenever it maps the screen differently, such as after a resize or a rotation. A window without area keeps the last mapping, which the app lays out for, until it has an area again.
-void Engine::remapViewport() {
-    EngineState& current = *state;
-    if (!hasWindowArea()) {
-        return;
-    }
-
-    const graphics::Viewport previous = current.viewport;
-    current.reservedInsets = current.host.getReservedInsets();
-    const math::Vec2 framebuffer = getFramebufferSize();
-
-    // A window of the other shape than the orientation of the app shows the whole design, which neither stretches nor leaves the window, and asks the person to turn the device while it fills the screen.
-    const bool otherShape = isWindowOfOtherShape(framebuffer);
-    const graphics::Viewport::ScalingPolicy configured = current.config.scaling;
-    const bool fitting = configured == graphics::Viewport::ScalingPolicy::Fit || configured == graphics::Viewport::ScalingPolicy::PixelPerfect;
-    const graphics::Viewport::ScalingPolicy scaling = otherShape && !fitting ? graphics::Viewport::ScalingPolicy::Fit : configured;
-    current.viewport.update(framebuffer, getOrientedDesignSize(framebuffer), scaling, getSafeAreaInsets(), current.host.getDpiScale());
-    showTurnScreen(otherShape && current.host.isWindowFillingScreen());
-
-    if (current.viewport.getPixelRect() != previous.getPixelRect() || current.viewport.getVisibleRect() != previous.getVisibleRect()) {
-        current.input.followViewport(previous, current.viewport);
-    }
-
-    if (current.viewport.getFramebufferSize() != previous.getFramebufferSize() || current.viewport.getDesignSize() != previous.getDesignSize() || current.viewport.getPixelRect() != previous.getPixelRect() || current.viewport.getSafeRect() != previous.getSafeRect()) {
-        requestRedraw();
-    }
-}
-
-void Engine::flushUserData() {
-    storage::UserStorage& files = *state->storage;
-    if (files.isAvailable()) {
-        files.flush();
-    }
-}
-
-// A window without area, such as a canvas that its page hides, has a framebuffer of no pixels, while an app without a window lays out at the size of its design.
-bool Engine::hasWindowArea() const noexcept {
-    const math::Vec2 framebuffer = getFramebufferSize();
-    return framebuffer.x >= 1.0F && framebuffer.y >= 1.0F;
-}
-
-// An app without a window lays its GUIs out at the size of its design, one pixel for each design unit, so they keep their layout for the window that comes.
-math::Vec2 Engine::getFramebufferSize() const noexcept {
-    const EngineState& current = *state;
-    return current.windowAttached ? current.host.getFramebufferSize() : current.config.designSize;
+    state->viewportMapping->setDesignSize(value);
 }
 
 bool Engine::isWindowAttached() const noexcept {
-    return state->windowAttached;
+    return state->platform->isWindowAttached();
 }
 
 std::string_view Engine::getLaunchReason() const noexcept {
-    return state->host.getLaunchReason();
-}
-
-// An app that turns with the device lays its design out along the screen, so a design taller than wide turns wide on a screen wider than tall, and the app keeps the size of its design units and lays out again as a native app does.
-math::Vec2 Engine::getOrientedDesignSize(math::Vec2 framebuffer) const noexcept {
-    const math::Vec2 design = state->config.designSize;
-    if (state->config.orientation != platform::Orientation::Any) {
-        return design;
-    }
-
-    const bool turned = (framebuffer.x > framebuffer.y && design.x < design.y) || (framebuffer.x < framebuffer.y && design.x > design.y);
-    return turned ? math::Vec2{design.y, design.x} : design;
-}
-
-// The system of a platform such as iPadOS turns and resizes the window whatever orientations the app takes, so the window of an app of one orientation may take the shape of the other one, while a square window fits both.
-bool Engine::isWindowOfOtherShape(math::Vec2 framebuffer) const {
-    const platform::Orientation orientation = state->config.orientation;
-    if (orientation == platform::Orientation::Any || !state->host.isWindowShapeFree()) {
-        return false;
-    }
-
-    return orientation == platform::Orientation::Landscape ? framebuffer.y > framebuffer.x : framebuffer.x > framebuffer.y;
-}
-
-// The turn screen takes the background of the splash, as the launch screen and the turn screen of a web page do.
-void Engine::showTurnScreen(bool value) {
-    EngineState& current = *state;
-    if (value == current.turnScreenShown) {
-        return;
-    }
-
-    current.turnScreenShown = value;
-    if (!value) {
-        current.host.hideTurnScreen();
-        return;
-    }
-
-    const AppConfig::Splash& splash = current.config.splash;
-    current.host.showTurnScreen({.orientation = current.config.orientation, .background = splash.background, .darkBackground = splash.darkBackground});
+    return state->platform->getLaunchReason();
 }
 
 void Engine::setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation> value) {
-    EngineState& current = *state;
-    current.safeAreaSimulation = std::move(value);
-    remapViewport();
+    state->platform->setSafeAreaSimulation(std::move(value));
+    state->viewportMapping->remap();
 }
 
 const std::optional<platform::SafeAreaSimulation>& Engine::getSafeAreaSimulation() const noexcept {
-    return state->safeAreaSimulation;
+    return state->platform->getSafeAreaSimulation();
 }
 
 std::optional<platform::Fold> Engine::getFold() const {
-    const EngineState& current = *state;
-    if (current.foldSimulation) {
-        return current.foldSimulation->getFold(current.host.getFramebufferSize(), current.host.getDpiScale());
-    }
-
-    return current.host.getFold();
+    return state->platform->getFold();
 }
 
 std::span<const math::Rect> Engine::getCutouts() const noexcept {
-    return state->cutouts;
+    return state->platform->getCutouts();
 }
 
 void Engine::setFoldSimulation(std::optional<platform::FoldSimulation> value) {
-    state->foldSimulation = std::move(value);
+    state->platform->setFoldSimulation(std::move(value));
 }
 
 const std::optional<platform::FoldSimulation>& Engine::getFoldSimulation() const noexcept {
-    return state->foldSimulation;
-}
-
-// The screen edges that native views reserve widen the safe area of the device, or the simulated one, edge by edge. An app without a window lays out at the size of its design, which nothing of the screen covers.
-math::Insets Engine::getSafeAreaInsets() const {
-    const EngineState& current = *state;
-    if (!current.windowAttached) {
-        return {};
-    }
-
-    const math::Insets device = current.safeAreaSimulation ? current.safeAreaSimulation->getInsets(current.host.getFramebufferSize(), current.host.getDpiScale()) : current.host.getSafeAreaInsets();
-    const math::Insets& reserved = current.reservedInsets;
-    return {.left = std::max(device.left, reserved.left), .top = std::max(device.top, reserved.top), .right = std::max(device.right, reserved.right), .bottom = std::max(device.bottom, reserved.bottom)};
+    return state->platform->getFoldSimulation();
 }
 
 const math::Insets& Engine::getReservedInsets() const noexcept {
-    return state->reservedInsets;
+    return state->platform->getReservedInsets();
 }
 
 std::vector<platform::AppPlugin> Engine::getAppPlugins() const {
-    const EngineState& current = *state;
-    const std::vector<std::string> loaded = getNativePlugins();
-    std::vector<platform::AppPlugin> all = platform::AppPlugin::readAll(*current.package, current.config.plugins);
-    for (platform::AppPlugin& plugin : all) {
-        plugin.native = std::ranges::binary_search(loaded, plugin.id);
-    }
-
-    return all;
+    return state->platform->getAppPlugins();
 }
 
 std::vector<std::string> Engine::getNativePlugins() const {
-    std::vector<std::string> ids = state->host.getNativePlugins();
-    const std::vector<std::string> declared = platform::NativeApi::getPlugins();
-    ids.insert(ids.end(), declared.begin(), declared.end());
-    std::ranges::sort(ids);
-    ids.erase(std::ranges::unique(ids).begin(), ids.end());
-    return ids;
+    return state->platform->getNativePlugins();
 }
 
 void Engine::setStatusBarColor(std::optional<math::Color> value) noexcept {
-    state->statusBarColor = value;
+    state->platform->setStatusBarColor(value);
 }
 
 std::optional<math::Color> Engine::getStatusBarColor() const noexcept {
-    return state->statusBarColor;
+    return state->platform->getStatusBarColor();
 }
 
 void Engine::setBackLeavesApp(bool value) noexcept {
-    state->backLeavesApp = value;
+    state->platform->setBackLeavesApp(value);
 }
 
 bool Engine::canBackLeaveApp() const noexcept {
-    return state->backLeavesApp;
+    return state->platform->canBackLeaveApp();
 }
 
 // The listeners of the question are code of the app that may fail, and a failure shows the error screen, which takes the press.
 bool Engine::isBackCaptured() {
     const EntryScope entry(*this, "back");
     EngineState& current = *state;
-    if (!current.backLeavesApp || (current.errorScreen && current.recoverable)) {
+    if (!current.platform->canBackLeaveApp() || (current.errorScreen && current.recoverable)) {
         return true;
     }
 
@@ -1441,39 +491,23 @@ bool Engine::isBackCaptured() {
 }
 
 void Engine::setRedraw(platform::Window::Redraw value) noexcept {
-    state->redraw = value;
-    requestRedraw();
+    state->frameRunner->setRedraw(value);
 }
 
 platform::Window::Redraw Engine::getRedraw() const noexcept {
-    return state->redraw;
+    return state->frameRunner->getRedraw();
 }
 
 void Engine::requestRedraw() noexcept {
-    state->redrawRequested = true;
+    state->frameRunner->requestRedraw();
 }
 
 bool Engine::isFrameComplete() const noexcept {
-    return state->frameComplete;
+    return state->frameRunner->isFrameComplete();
 }
 
 bool Engine::isDrawing() const noexcept {
-    return state->drawing;
-}
-
-// The first scene that loads without a loading view leaves the screen to the clear color until it enters.
-bool Engine::checkFrameComplete() const {
-    const EngineState& current = *state;
-    if (current.errorScreen || current.applicationPending) {
-        return true;
-    }
-
-    const SceneManager& scenes = *current.scenes;
-    if (scenes.empty() && scenes.isTransitioning() && !scenes.isLoadingViewShown()) {
-        return false;
-    }
-
-    return !current.frames.isIncomplete();
+    return state->frameRunner->isDrawing();
 }
 
 Engine::PhaseScope::PhaseScope(Engine& owner, Phase value) noexcept : engine(owner), previous(owner.state->phase), exceptions(std::uncaught_exceptions()) {
@@ -1517,11 +551,9 @@ bool Engine::isCancelled() const noexcept {
     return state->cancelled;
 }
 
-// The player reaches the buttons of the error screen with the mouse, also when the app hid, locked or confined it.
 void Engine::showError(const core::AppError& error, bool resumable) {
     EngineState& current = *state;
     current.errorScreen = std::make_unique<ErrorScreen>(*this, error, resumable);
-    current.host.setMouseMode(platform::Window::MouseMode::Normal, {});
 
     Log::error("{}", current.errorScreen->getReport());
     current.errorPhase = current.starting ? std::string_view("startup") : kPhaseNames[static_cast<std::size_t>(current.phase)];
@@ -1529,9 +561,7 @@ void Engine::showError(const core::AppError& error, bool resumable) {
     // An error ends the start of the app, so the errors after a recovery name the phase they happen in.
     current.starting = false;
 
-    const Json report = getErrorRecord();
-    current.host.reportError(report);
-    platform::NativeApi::reportError(report);
+    current.platform->reportError(getErrorRecord());
     current.events.post(AppErrorRaised{.error = current.errorScreen->getError(), .phase = current.errorPhase});
 }
 
@@ -1769,31 +799,31 @@ assets::Manager& Engine::getAssets() noexcept {
 }
 
 platform::Bridge& Engine::getPlatform() noexcept {
-    return *state->platform;
+    return state->platform->getBridge();
 }
 
 input::GamepadMotion& Engine::getGamepadMotion() noexcept {
-    return *state->gamepadMotion;
+    return state->platform->getGamepadMotion();
 }
 
 platform::System& Engine::getSystem() noexcept {
-    return *state->system;
+    return state->platform->getSystem();
 }
 
 platform::Displays& Engine::getDisplays() noexcept {
-    return *state->displays;
+    return state->platform->getDisplays();
 }
 
 platform::Outputs& Engine::getOutputs() noexcept {
-    return *state->outputs;
+    return state->platform->getOutputs();
 }
 
 platform::Accessibility& Engine::getAccessibility() noexcept {
-    return *state->accessibility;
+    return state->platform->getAccessibility();
 }
 
 platform::Screens& Engine::getScreens() noexcept {
-    return *state->screens;
+    return state->platform->getScreens();
 }
 
 Kernel& Engine::getKernel() noexcept {
@@ -1813,12 +843,7 @@ const std::shared_ptr<text::Font>& Engine::getDefaultFont() noexcept {
 }
 
 const Engine::EventLoopPoll& Engine::getEventLoopPoll() const noexcept {
-    return state->loopPoll;
-}
-
-std::chrono::nanoseconds Engine::getPollBudget(double frameSeconds) noexcept {
-    const std::chrono::duration<double> share(frameSeconds * kPollBudgetShare);
-    return std::clamp(std::chrono::duration_cast<std::chrono::nanoseconds>(share), kMinimumPollBudget, kMaximumPollBudget);
+    return state->frameRunner->getEventLoopPoll();
 }
 
 // The events of the engine and of the services it owns register before any service or plugin publishes one.

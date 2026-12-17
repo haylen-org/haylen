@@ -527,6 +527,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/JsonValidator.cpp
   src/core/Kernel.cpp
   src/core/kernel/EventsService.cpp
+  src/core/kernel/FrameRunner.cpp
   src/core/kernel/FramesService.cpp
   src/core/kernel/JobsService.cpp
   src/core/kernel/LifetimesService.cpp
@@ -625,6 +626,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/graphics/Video.cpp
   src/graphics/TransformHandle.cpp
   src/graphics/Viewport.cpp
+  src/graphics/ViewportMapping.cpp
   src/input/ActionMap.cpp
   src/input/ActionMaps.cpp
   src/input/AppTextField.cpp
@@ -754,6 +756,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/Display.cpp
   src/platform/Displays.cpp
   src/platform/DisplaysService.cpp
+  src/platform/EnginePlatform.cpp
   src/platform/Outputs.cpp
   src/platform/Window.cpp
   src/platform/WindowPlacement.cpp
