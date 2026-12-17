@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -24,9 +25,8 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Displays.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
-#include "platform/Services.hpp"
+#include "platform/Process.hpp"
 #include "platform/android/AndroidDisplays.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidHost.hpp"
@@ -41,8 +41,11 @@ AndroidRuntime& AndroidRuntime::instance = *new AndroidRuntime();
 
 // The plugins of the process start as the library loads, and a process that ends before its first app closes the activity where that app would start. From then on every hold of the engine starts the app when no app runs.
 jint AndroidRuntime::load(JavaVM& vm) {
-    CrashGuard::install();
-    Services::install(AndroidServices::create());
+    if (const std::optional<std::string_view> missing = Process::start(&AndroidServices::create)) {
+        core::Log::error("{}", *missing);
+        return JNI_ERR;
+    }
+
     const jint version = JavaBridge::load(&vm);
     Player::launchProcess(core::Kernel::Phase::Early);
     Player::getKernel().getEngineHolds().setWake(&AndroidRuntime::wake);

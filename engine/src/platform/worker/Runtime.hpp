@@ -11,7 +11,6 @@
 #include "gpu/DeviceFactory.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/math/Vec2.hpp"
-#include "haylen/port/Services.hpp"
 #include "platform/DeviceRecovery.hpp"
 #include "platform/FrameRateGate.hpp"
 #include "platform/FrameTimer.hpp"
@@ -37,8 +36,8 @@ class Runtime final {
         Resized,
     };
 
-    // Installs the services of the platform and starts the frames of the command line, and returns at once, while the animation frames of the worker keep running them. Returns 1 when the worker runs no animation frames or the player could not start.
-    static int run(int argc, char* argv[], port::Services services);
+    // Starts the frames of the command line, once the entry of the page started the process, and returns at once, while the animation frames of the worker keep running them. Returns 1 when the worker runs no animation frames or the player could not start.
+    static int run(int argc, char* argv[]);
 
     // The runtime of the worker while its window lives.
     [[nodiscard]] static Runtime* find() noexcept {
