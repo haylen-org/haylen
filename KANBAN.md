@@ -17402,6 +17402,7 @@ A revisão visual de 2026-12-09 julgou P3D-005 com defeito (caixa sobre rodas qu
 - **Type:** improvement
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** Na branch 3d-animation (sobre a 3d-physics), doze commits, um por teste, põem no palco os testes de animation-3d e models-3d, cada um com enquadramento de 75 por cento sem tela. A revisão corrigiu títulos de painel no lugar de legendas desenhadas (A3D-003 e MDL-001), o plinto do tamanho da fileira de clones (A3D-005), o contador inteiro da fonte (A3D-007), o avião de papel azul visível no plinto (A3D-002), a bandeira em pé no punho do boneco com a pegada de cada osso e a checagem que falha com a pose antiga (A3D-006), os cantos da grade de esferas (MDL-002), a luz do entardecer pelo gancho de luz do palco (MDL-004), os rótulos legíveis com legenda do guindaste (MDL-005), os rótulos longe das pás do moinho (MDL-006) e a caixa recusada no vermelho do palco (MDL-007). As 490 capturas estão no iCloud como kb629-*, e a matriz completa é a run 50114439364. Em aberto: as capturas no Metal, e o A3D-004 espera o KB-613.
 
 #### Description
 
