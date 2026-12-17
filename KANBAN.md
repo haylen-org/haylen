@@ -17378,7 +17378,7 @@ A revisão visual de 2026-12-09 (71 testes, capturas no WebGPU e no WebGL2) julg
 - **Type:** improvement
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** Um agente monta a pilha 3d-stack com o gameplay 3D e o gizmo sobre a branch 3d-base, verifica tudo na máquina round7 e então refaz o KB-614 e os testes de physics-3d no palco.
+- **Progress:** Na branch 3d-physics (sobre a 3d-nodes-2), 16 commits põem no palco os testes P3D 001, 002, 003, 004, 006, 007, 008, 009, 010, 011, 012, 013, 014, 015, 016 e 018, cada um com enquadramento de 75 por cento sem tela, e a rodada só de 3D passou 102 testes sem falha. A revisão das capturas no WebGPU e no WebGL2, largas e de celular, corrigiu as bolas que atravessam a parede e somem (007), o chão com borda que mantém as caixas à vista (009), as cortinas penduradas numa armação com o estiramento em centímetros inteiros (015), o rótulo do elevador que segue o elevador (004), o chão pintado como o do palco (006), o chão do tamanho da caminhada (011) e as quedas medidas num poste com marcas a cada metro (014). As 192 capturas de antes e depois estão no iCloud como kb628-*, e a matriz completa é a run 50101501143. Em aberto: as capturas no Metal, a nova captura do N3D-005 no WebGL2 largo, e o P3D-005 e o P3D-017, que são dos KB-615 e KB-616.
 
 #### Description
 
