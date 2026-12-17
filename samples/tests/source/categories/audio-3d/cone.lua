@@ -1,6 +1,5 @@
 -- A sound cone: a speaker on a stand plays music toward the front, and a listener walks around it, which the person can stop and drag anywhere instead. Inside the inner angle of the cone the listener hears the full gain, outside the outer angle the outer gain, and between them a blend. The person sets the inner angle, the outer angle and the outer gain, and dots on the floor around the speaker draw the gain of every direction. The checks read the gain of the mix through `audio.spatialMix`.
 local audio = require('haylen.audio')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -9,31 +8,33 @@ local AudioStage3D = require('categories.audio-3d.audio-stage')
 local Results = require('harness.results')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 local sounds = require('categories.audio.sounds')
 
 local Cone = haylen.class('Cone', AudioStage3D)
 
 Cone.yaw = math.rad(-30)
-Cone.pitch = math.rad(45)
+Cone.pitch = math.rad(32)
 
 -- The speaker stands at the middle and faces along positive `z`, toward the camera.
 Cone.speakerAt = m.vec3(0, AudioStage3D.earHeight, 0)
 Cone.aim = m.vec3(0, 0, 1)
 
 -- The radius and the speed of the walk around the speaker, in meters and in degrees a second.
-Cone.walkRadius = 4
+Cone.walkRadius = 3.6
 Cone.walkSpeed = 90
 
--- The dots of the floor that draw the gain of each direction: how many, how far the dot of no gain and of full gain lie from the speaker, and the colors and the names of the zones inside the inner angle, between the angles and outside the outer angle.
+-- The dots of the floor that draw the gain of each direction: how many, how far the dot of no gain and of full gain lie from the speaker, and the names of the palette and of the zones inside the inner angle, between the angles and outside the outer angle.
 Cone.dots = 72
 Cone.nearest = 0.8
-Cone.farthest = 3.4
-Cone.zoneColors = {inside = {r = 0.44, g = 0.86, b = 0.63, a = 1}, between = {r = 0.95, g = 0.7, b = 0.23, a = 1}, outside = {r = 1, g = 0.54, b = 0.52, a = 1}}
+Cone.farthest = 3
+Cone.zonePaints = {inside = 'good', between = 'accent', outside = 'bad'}
 Cone.zoneNames = {inside = 'inside the inner angle', between = 'between the angles', outside = 'outside the outer angle'}
 
 -- The largest gap between the gain of the mix and the gain that a check expects that still passes.
 Cone.gainTolerance = 0.001
+
+-- The box of the speaker on its stand, which its label stays off.
+Cone.speakerBox = m.box({-0.25, 0, -0.25}, {0.25, 1.9, 0.25})
 
 function Cone:enter()
     self.inner = 60
@@ -46,24 +47,31 @@ function Cone:enter()
     self.zonesHeard = {}
     self.results = Results(self.entry.code)
 
-    self:addGround(16)
+    local reach = Cone.walkRadius + 0.4
+    self:look({bounds = m.box({-reach, 0, -reach}, {reach, AudioStage3D.earHeight + 0.3, reach})})
+    self:ground()
     local world = self:renderWorld()
-    world:add({mesh = parts.cylinder(), materials = {parts.material('ink')}, transform = m.compose({0, 0.7, 0}, nil, {0.06, 1.4, 0.06})})
+    world:add({mesh = parts.cylinder(), materials = {self:material('metal')}, transform = m.compose({0, 0.7, 0}, nil, {0.06, 1.4, 0.06})})
     local speaker = self:addSpeaker(0.5)
     self:placeSpeaker(speaker, Cone.speakerAt, Cone.aim)
-    local dot, white = shapes.sphere(1), graphics3d.newMaterial({model = 'unlit'})
+    local dot = parts.cylinder()
+    self.zoneMaterials = {}
+    for zone, paint in pairs(Cone.zonePaints) do
+        self.zoneMaterials[zone] = self:material(paint)
+    end
     self.marks = {}
     for index = 1, Cone.dots do
-        self.marks[index] = world:add({mesh = dot, materials = {white}, castsShadows = false})
+        self.marks[index] = {zone = 'inside', instance = world:add({mesh = dot, materials = {self.zoneMaterials.inside}, castsShadows = false})}
     end
     self.figure = self:addFigure()
     self.listener = self:placeFigure(self.figure, self.listenerAt, Cone.speakerAt - self.listenerAt)
     audio.setListener(self.listener)
     self.voice = self:play(sounds.track('audio/music/lively-loop.mp3'), {loop = true, position = Cone.speakerAt, direction = Cone.aim, cone = self:cone()})
     self:placeMarks()
-    self.orbit:frame(m.box({-5, 0, -5}, {5, 2, 5}))
+    self:label({text = 'Speaker', at = Cone.speakerAt + m.vec3(0, 0.3, 0), around = Cone.speakerBox, side = 'left'})
+    self:legend({{'good', 'Inner angle'}, {'accent', 'Between'}, {'bad', 'Outer angle'}})
 
-    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box({-7, 0.05, -7}, {7, 0.05, 7}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self:moveListener(point) end})
+    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box({-reach, 0.05, -reach}, {reach, 0.05, reach}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self:moveListener(point) end})
     self:frame({
         hint = 'The speaker sounds at full gain in front, inside the inner angle drawn in green, at the outer gain behind, outside the outer angle drawn in red, and blends between them. The listener walks around it, and dragging the listener stops the walk.',
         code = self:source(),
@@ -145,14 +153,17 @@ function Cone:placeMarks()
     end
     self.marksKey = key
     local inner, outer = math.rad(self.inner) / 2, math.rad(self.outer) / 2
-    for index, dot in ipairs(self.marks) do
+    for index, mark in ipairs(self.marks) do
         local turn = (index - 1) / Cone.dots * math.pi * 2
         local direction = m.vec3(math.sin(turn), 0, math.cos(turn))
         local angle = math.acos(m.clamp(direction:dot(Cone.aim), -1, 1))
         local reach = Cone.nearest + (Cone.farthest - Cone.nearest) * self:coneGain(angle)
-        dot.transform = m.compose(direction * reach + m.vec3(0, 0.03, 0), nil, {0.06, 0.03, 0.06})
         local zone = angle <= inner and 'inside' or (angle >= outer and 'outside' or 'between')
-        dot.tint = Cone.zoneColors[zone]
+        if zone ~= mark.zone then
+            mark.zone = zone
+            mark.instance.materials = {self.zoneMaterials[zone]}
+        end
+        mark.instance.transform = m.compose(direction * reach + m.vec3(0, 0.005, 0), nil, {0.12, 0.01, 0.12})
     end
 end
 

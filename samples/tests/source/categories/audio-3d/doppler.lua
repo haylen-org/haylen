@@ -1,7 +1,6 @@
 -- The Doppler effect: a car hums down a road past a listener at the roadside, and its pitch rises while it comes and falls once it passes. The person sets the speed of the car, drags the listener closer to the road or away from it and hears from the camera instead, while a chart draws the pitch of the last seconds next to the speed of sound of the world. The car gives the mixer its velocity with its place, and the checks read the pitch of the mix through `audio.spatialMix`.
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -18,10 +17,16 @@ local Doppler = haylen.class('Doppler', AudioStage3D)
 Doppler.yaw = math.rad(-15)
 Doppler.pitch = math.rad(22)
 
--- The road runs along `x` at this `z`, and the car drives from one end of it to the other and around again, with its engine at this height, in meters.
+-- The road runs along `x` at this `z` across the plinth, and the car drives from one end of it to the other and around again, with its engine at this height, in meters.
 Doppler.roadZ = -6
-Doppler.roadEnd = 60
+Doppler.roadEnd = 20
 Doppler.engineHeight = 0.6
+
+-- The box of the road and the roadside where the listener stands, which the camera frames and the plinth carries.
+Doppler.bounds = m.box({-Doppler.roadEnd, 0, Doppler.roadZ - 2.5}, {Doppler.roadEnd, 2, 3})
+
+-- The box of the car around its label, which the label stays off.
+Doppler.carBox = m.box({-1.1, -1.2, -0.55}, {1.1, 0.2, 0.55})
 
 -- The radius of the wheels and where they sit on the car, in meters.
 Doppler.wheelRadius = 0.3
@@ -33,9 +38,9 @@ Doppler.historyRate = 30
 Doppler.lowestPitch = 0.75
 Doppler.highestPitch = 1.35
 
--- The size of the chart on the screen and the room around its plot for its title and its labels.
-Doppler.chartWidth = 380
-Doppler.chartHeight = 230
+-- The size of the room of the chart on the screen and the room around its plot for its title and its labels.
+Doppler.chartWidth = 340
+Doppler.chartHeight = 210
 Doppler.chartPadding = {left = 56, right = 20, top = 44, bottom = 36}
 
 -- The largest gap between the pitch of the mix and the pitch that the formula gives that still passes, and how far from 1 a pitch must be to count as a rise or a fall.
@@ -44,7 +49,7 @@ Doppler.shift = 0.005
 
 function Doppler:enter()
     self.speed = 30
-    self.carX = -30
+    self.carX = -Doppler.roadEnd
     self.listenerAt = m.vec3(0, 0, 0)
     self.fromCamera = false
     self.history = {}
@@ -54,7 +59,8 @@ function Doppler:enter()
     self.shiftsHeard = {}
     self.results = Results(self.entry.code)
 
-    self:addGround(140)
+    self:look({bounds = Doppler.bounds})
+    self:ground()
     self:addRoad()
     self.car = self:addCar()
     self.figure = self:addFigure()
@@ -62,9 +68,9 @@ function Doppler:enter()
     audio.setListener(self.listener)
     self.voice = self:play(sounds.get('audio/generated/hum-loop.wav'), {loop = true, position = self:carPosition(), velocity = m.vec3(self.speed, 0, 0)})
     self:placeCar()
-    self.orbit:frame(m.box({-16, 0, -9}, {16, 2, 2}))
+    self.carLabel = self:label({text = 'Car', at = self:carPosition() + m.vec3(0, 0.6, 0), box = Doppler.carBox, side = 'above'})
 
-    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box({-20, 0.05, Doppler.roadZ + 2.5}, {20, 0.05, 6}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self.listenerAt = m.vec3(point.x, 0, point.z) end})
+    self:addHandle({id = 'listener', text = 'Listener', color = Test.warm, box = m.box({-Doppler.roadEnd, 0.05, Doppler.roadZ + 2.5}, {Doppler.roadEnd, 0.05, Doppler.bounds.max.z}), get = function() return self.listenerAt + m.vec3(0, 0.05, 0) end, set = function(point) self.listenerAt = m.vec3(point.x, 0, point.z) end})
     self:frame({
         hint = 'The pitch of the car rises while it comes toward the listener and falls once it drives away, more for a faster car and less for a listener far from the road, as the chart shows. Hear from the camera to put the ears where the view is.',
         code = self:source(),
@@ -72,17 +78,18 @@ function Doppler:enter()
             ui.formField{label = 'Speed of the car, in meters a second', ui.slider{id = 'speed', min = 5, max = 80, step = 5, value = self.speed, showValue = true, decimals = 0, onChange = function(event) self.speed = event.value end}},
             ui.toggle{id = 'camera', text = 'Hear from the camera', checked = self.fromCamera, onChange = function(event) self.fromCamera = event.checked end},
         },
+        overlay = {AudioStage3D.chartRoom('pitchChart', Doppler.chartWidth, Doppler.chartHeight)},
     })
 end
 
--- A dark road with a dashed line down its middle.
+-- A road of slate across the plinth with a dashed line down its middle.
 function Doppler:addRoad()
     local world = self:renderWorld()
     local block = shapes.box(1)
-    local length = Doppler.roadEnd * 2 + 10
-    world:add({mesh = block, materials = {parts.material('ink', {roughness = 0.9})}, transform = m.compose({0, 0.01, Doppler.roadZ}, nil, {length, 0.02, 4})})
-    local paint = parts.material('cream')
-    for x = -Doppler.roadEnd, Doppler.roadEnd, 5 do
+    local length = Doppler.roadEnd * 2 + 1
+    world:add({mesh = block, materials = {self:material('scenery')}, transform = m.compose({0, 0.01, Doppler.roadZ}, nil, {length, 0.02, 4})})
+    local paint = self:material('stone')
+    for x = -Doppler.roadEnd + 2.5, Doppler.roadEnd - 2.5, 5 do
         world:add({mesh = block, materials = {paint}, castsShadows = false, transform = m.compose({x, 0.025, Doppler.roadZ}, nil, {2, 0.01, 0.15})})
     end
 end
@@ -92,16 +99,16 @@ function Doppler:addCar()
     local world = self:renderWorld()
     local block, rod, sphere = shapes.box(1), parts.cylinder(), shapes.sphere(1)
     local car = {
-        body = world:add({mesh = block, materials = {parts.material('coral', {roughness = 0.35})}}),
-        cabin = world:add({mesh = block, materials = {parts.material('pond', {roughness = 0.2})}}),
+        body = world:add({mesh = block, materials = {self:material('bad')}}),
+        cabin = world:add({mesh = block, materials = {self:material('resting')}}),
         lights = {},
         wheels = {},
     }
-    local tire = parts.material('ink', {roughness = 0.8})
+    local tire = self:material('rubber')
     for index = 1, #Doppler.wheels do
         car.wheels[index] = world:add({mesh = rod, materials = {tire}})
     end
-    local glow = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 1, g = 0.95, b = 0.7, a = 1}})
+    local glow = self:material('accent', {emissive = 4})
     for index = 1, 2 do
         car.lights[index] = world:add({mesh = sphere, materials = {glow}, castsShadows = false})
     end
@@ -208,6 +215,7 @@ function Doppler:update(dt)
         self.carX = -Doppler.roadEnd
     end
     self:placeCar()
+    self.moveLabel(self.carLabel, self:carPosition() + m.vec3(0, 0.6, 0))
     local figureListener = self:placeFigure(self.figure, self.listenerAt, m.vec3(0, 0, -1))
     self.listener = self.fromCamera and self:eye():audioListener() or figureListener
     audio.setListener(self.listener)
@@ -226,17 +234,14 @@ function Doppler:update(dt)
     self:status(string.format('The car drives %d m/s, %d km/h, and %s. Speed of sound %d m/s, pitch %.3f.', self.speed, math.floor(self.speed * 3.6 + 0.5), closing > 0 and 'comes closer' or 'drives away', math.floor(speedOfSound + 0.5), mix and mix.pitch or 1))
 end
 
--- The chart of the pitch of the last seconds in the lower right corner of the play area, with the speed of sound in its title.
+-- The chart of the pitch of the last seconds in its room in the lower right corner of the view, with the speed of sound in its title.
 function Doppler:drawChart()
-    local stage = self.stage
-    local width = math.min(Doppler.chartWidth, stage.width - 32)
-    local height = Doppler.chartHeight
-    local x, y = stage.x + stage.width - 16 - width, stage.y + stage.height - 16 - height
+    local area = self:drawChartPlate('pitchChart', string.format('Pitch, sound at %d m/s', math.floor(audio.spatialization('world').speedOfSound + 0.5)))
+    if not area then
+        return
+    end
     local padding = Doppler.chartPadding
-    local plot = {x = x + padding.left, y = y + padding.top, width = width - padding.left - padding.right, height = height - padding.top - padding.bottom}
-
-    graphics2d.drawShape({x, y, width, height}, {radius = 16, color = '#E0141824', borderWidth = 2, borderColor = Test.line, layer = 40})
-    Test.caption(string.format('Pitch, sound at %d m/s', math.floor(audio.spatialization('world').speedOfSound + 0.5)), x + 18, y + 12, {size = 20, color = Test.ink, wrap = false, maxWidth = width - 36, minScale = 0.6, layer = 41})
+    local plot = {x = area.x + padding.left, y = area.y + padding.top, width = area.width - padding.left - padding.right, height = area.height - padding.top - padding.bottom}
     graphics2d.drawLine(plot.x, plot.y, plot.x, plot.y + plot.height, 2, Test.muted, {layer = 41})
     graphics2d.drawLine(plot.x, Doppler.level(plot, 1), plot.x + plot.width, Doppler.level(plot, 1), 2, Test.muted, {layer = 41})
     for _, pitch in ipairs({Doppler.lowestPitch, 1, Doppler.highestPitch}) do

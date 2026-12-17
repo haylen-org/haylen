@@ -1,9 +1,9 @@
--- The base of the tests of 3D audio: a stage of 3D whose sounds preload while the transition covers the screen, with a floor, the figure of a person whose head carries a left ear, a right ear and a nose that points where it faces, and speakers that face a direction. The test puts the listener of audio on the head of the figure, and the base stops the voices of the test and puts the listener back when the test ends.
+-- The base of the tests of 3D audio: the 3D stage with the sounds of the tests, which preload while the transition covers the screen, the figure of a person whose head carries a left ear, a right ear and a nose that points where it faces, speakers that face a direction, and a band over the view with what each ear hears. The test puts the listener of audio on the head of the figure, and the base stops the voices of the test and puts the listener back when the test ends.
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')
 local Stage3D = require('harness.stage3d')
@@ -17,15 +17,17 @@ local AudioStage3D = haylen.class('AudioStage3D', Stage3D)
 AudioStage3D.earHeight = 1.6
 AudioStage3D.headRadius = 0.14
 
--- The colors of the left ear and of the right ear, in sRGB for the meshes and as the colors of 2D for their meters.
-AudioStage3D.leftEar = {r = 0.56, g = 0.69, b = 1, a = 1}
-AudioStage3D.rightEar = {r = 0.95, g = 0.7, b = 0.23, a = 1}
-AudioStage3D.leftInk = Test.accent
-AudioStage3D.rightInk = Test.warm
+-- The names of the palette of the stage that paint the left ear and the right ear, which their meters in the band take too.
+AudioStage3D.leftEar = 'body'
+AudioStage3D.rightEar = 'accent'
+
+-- The width of the pill of each meter in the band, in the units of the screen.
+AudioStage3D.meterWidth = 110
 
 function AudioStage3D:init(entry)
     AudioStage3D.super.init(self, entry)
     self.voices = {}
+    self:needBand()
 end
 
 -- The sounds of the audio tests preload while the transition covers the screen.
@@ -48,22 +50,17 @@ function AudioStage3D:exit()
     audio.setListener({})
 end
 
--- Adds a square floor of the size around the point `center` of the ground, the origin by default, to the world of the first pane.
-function AudioStage3D:addGround(size, center)
-    self:renderWorld():add({mesh = shapes.floor(size), materials = {parts.material('grass', {roughness = 0.9})}, transform = m.compose(center or m.vec3(0, 0, 0))})
-end
-
 -- Adds the figure of a person who listens: a body, a head, a left and a right ear in the colors of their meters, and a nose that shows where the person faces.
 function AudioStage3D:addFigure()
     local world = self:renderWorld()
     local sphere, rod, cone = shapes.sphere(1), parts.cylinder(), parts.cone()
     return {
-        body = world:add({mesh = rod, materials = {parts.material('lilac')}}),
-        neck = world:add({mesh = rod, materials = {parts.material('cream')}}),
-        head = world:add({mesh = sphere, materials = {parts.material('cream')}}),
-        left = world:add({mesh = sphere, materials = {parts.material(AudioStage3D.leftEar)}}),
-        right = world:add({mesh = sphere, materials = {parts.material(AudioStage3D.rightEar)}}),
-        nose = world:add({mesh = cone, materials = {parts.material('coral')}}),
+        body = world:add({mesh = rod, materials = {self:material('soft')}}),
+        neck = world:add({mesh = rod, materials = {self:material('stone')}}),
+        head = world:add({mesh = sphere, materials = {self:material('stone')}}),
+        left = world:add({mesh = sphere, materials = {self:material(AudioStage3D.leftEar)}}),
+        right = world:add({mesh = sphere, materials = {self:material(AudioStage3D.rightEar)}}),
+        nose = world:add({mesh = cone, materials = {self:material('bad')}}),
     }
 end
 
@@ -89,9 +86,9 @@ function AudioStage3D:addSpeaker(size)
     local rod = parts.cylinder()
     return {
         size = size,
-        cabinet = world:add({mesh = shapes.box(1), materials = {parts.material('wood')}}),
-        woofer = world:add({mesh = rod, materials = {parts.material('ink', {roughness = 0.4})}}),
-        tweeter = world:add({mesh = rod, materials = {parts.material('stone', {metallic = 1, roughness = 0.3})}}),
+        cabinet = world:add({mesh = shapes.box(1), materials = {self:material('wood')}}),
+        woofer = world:add({mesh = rod, materials = {self:material('rubber')}}),
+        tweeter = world:add({mesh = rod, materials = {self:material('metal')}}),
     }
 end
 
@@ -106,19 +103,25 @@ function AudioStage3D:placeSpeaker(speaker, position, direction)
     speaker.tweeter.transform = placement * m.compose({0, size * 0.3, -size * 0.3}, facing, {size * 0.18, size * 0.04, size * 0.18})
 end
 
--- Draws a plate at `x`, `y` of the screen with what each ear hears of a voice, from its mix of the last frame.
-function AudioStage3D.drawEars(mix, x, y)
-    local width = 300
-    graphics2d.drawShape({x, y, width, 112}, {radius = 16, color = '#E0141824', borderWidth = 2, borderColor = Test.line, layer = 40})
-    local rows = {{'Left ear', mix and mix.left or 0, AudioStage3D.leftInk}, {'Right ear', mix and mix.right or 0, AudioStage3D.rightInk}}
-    for index, row in ipairs(rows) do
-        local top = y + 14 + (index - 1) * 48
-        Test.caption(string.format('%s %.2f', row[1], row[2]), x + 18, top, {size = 18, color = Test.ink, wrap = false, layer = 41})
-        AudioStage3D.meter(x + 18, top + 24, width - 36, row[2], row[3])
+-- Draws in the band over the view what each ear hears of a voice, from its mix of the last frame: a word with its gain and a pill filled to the gain in the color of the ear.
+function AudioStage3D:drawEars(mix)
+    local rect = self.orbit.panes[1].rect
+    if not rect then
+        return
+    end
+    local middle = rect.y + self.orbit.caption / 2
+    local x = rect.x + 10
+    local rows = {{'Left ear', mix and mix.left or 0, AudioStage3D.leftEar}, {'Right ear', mix and mix.right or 0, AudioStage3D.rightEar}}
+    for _, row in ipairs(rows) do
+        local word = string.format('%s %.2f', row[1], row[2])
+        Test.caption(word, x, middle, {size = 15, color = Test.ink, anchor = {0, 0.5}, wrap = false, layer = 41})
+        x = x + graphics2d.measureText(nil, word, {size = 15}) + 10
+        AudioStage3D.meter(x, middle - 6, AudioStage3D.meterWidth, row[2], Stage3D.legendColor(row[3]))
+        x = x + AudioStage3D.meterWidth + 24
     end
 end
 
--- Draws a pill 12 units tall filled to `value` from 0 to 1 over the plate, whose fill starts as a dot, so both keep round ends.
+-- Draws a pill 12 units tall filled to `value` from 0 to 1, whose fill starts as a dot, so both keep round ends.
 function AudioStage3D.meter(x, y, width, value, color)
     graphics2d.drawShape({x, y, width, 12}, {radius = 6, color = AudioTest.idle, layer = 41})
     if value > 0 then
@@ -126,11 +129,34 @@ function AudioStage3D.meter(x, y, width, value, color)
     end
 end
 
--- The plate and the note that a browser keeps the sound locked, in the top corners of the play area.
+-- Room over the lower right corner of the view for a chart of the test, an empty node of the UI that the overlays of the stage take, so the camera frames the subject clear of it. The test draws the chart over the rectangle that `chartArea` gives.
+function AudioStage3D.chartRoom(id, width, height)
+    return ui.spacer{id = id, anchor = 'bottomRight', anchorTo = 'parent', margin = {0, 16, 16, 0}, width = width, height = height}
+end
+
+-- The rectangle of the screen of the room of a chart, or `nil` before it laid out.
+function AudioStage3D:chartArea(id)
+    return self.gui and self.gui:bounds(id)
+end
+
+-- Draws the plate of a chart over its room with its title, and returns the rectangle of the plate.
+function AudioStage3D:drawChartPlate(id, title)
+    local area = self:chartArea(id)
+    if not area then
+        return nil
+    end
+    graphics2d.drawShape({area.x, area.y, area.width, area.height}, {radius = 16, color = '#E0141824', borderWidth = 2, borderColor = Test.line, layer = 40})
+    Test.caption(title, area.x + 18, area.y + 12, {size = 20, color = Test.ink, wrap = false, maxWidth = area.width - 36, minScale = 0.6, layer = 41})
+    return area
+end
+
+-- What each ear hears in the band, and the note that a browser keeps the sound locked at the right of the band.
 function AudioStage3D:draw()
-    local stage = self.stage
-    AudioStage3D.drawEars(self:heardMix(), stage.x + 16, stage.y + 16)
-    AudioTest.lockNote(stage.x + stage.width - 16, stage.y + 16)
+    self:drawEars(self:heardMix())
+    local rect = self.orbit.panes[1].rect
+    if rect then
+        AudioTest.lockNote(rect.x + rect.width - 10, rect.y + (self.orbit.caption - 44) / 2)
+    end
 end
 
 -- The mix of the voice whose ears the plate shows. Tests name the voice.
