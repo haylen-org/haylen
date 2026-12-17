@@ -22,4 +22,21 @@ TEST(AllocationTrackerTest, CountsEveryFormOfAllocation) {
     ::operator delete(single);
 }
 
+#if defined(__APPLE__)
+// On Apple platforms the tracker finds the code of the GPU driver once for each image that dyld adds, since resolving the caller of every allocation searches the symbols of the large test program each time.
+TEST(AllocationTrackerTest, ResolvesNoImageForAnAllocation) {
+    const AllocationTracker warmUp;
+    const std::size_t resolved = AllocationTracker::getResolvedImages();
+
+    const AllocationTracker tracker;
+    for (int index = 0; index < 1000; ++index) {
+        void* block = ::operator new(sizeof(int));
+        AllocationTracker::keep(block);
+        ::operator delete(block);
+    }
+    EXPECT_EQ(tracker.getTotal(), 1000 * sizeof(int));
+    EXPECT_EQ(AllocationTracker::getResolvedImages(), resolved);
+}
+#endif
+
 } // namespace haylen::test

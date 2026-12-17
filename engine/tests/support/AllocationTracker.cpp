@@ -7,7 +7,11 @@
 #include <string_view>
 
 #if defined(__APPLE__)
+#include <cstdio>
+#include <cstring>
+
 #include <dlfcn.h>
+#include <mach-o/dyld.h>
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 
@@ -34,10 +38,19 @@ namespace haylen::test {
 
 thread_local AllocationTracker* AllocationTracker::active = nullptr;
 const void* volatile AllocationTracker::kept = nullptr;
+#if defined(__APPLE__)
+std::once_flag AllocationTracker::imagesWatched;
+std::mutex AllocationTracker::imagesChanging;
+std::atomic<std::size_t> AllocationTracker::resolvedImages = 0;
+std::array<AllocationTracker::CodeRange, AllocationTracker::kGraphicsImages> AllocationTracker::graphicsCode;
+std::atomic<std::size_t> AllocationTracker::graphicsCount = 0;
+#endif
 
 AllocationTracker::AllocationTracker() noexcept : previous(active) {
 #if defined(__EMSCRIPTEN__)
     haylen_js_deepen_stacks();
+#elif defined(__APPLE__)
+    std::call_once(imagesWatched, &AllocationTracker::watchImages);
 #endif
     active = this;
 }
@@ -82,20 +95,16 @@ bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
 
     return false;
 #elif defined(__APPLE__)
-    Dl_info image{};
-    if (dladdr(caller, &image) == 0 || image.dli_fname == nullptr) {
-        return false;
+    const auto address = reinterpret_cast<std::uintptr_t>(caller);
+    const std::size_t count = graphicsCount.load(std::memory_order_acquire);
+    for (std::size_t slot = 0; slot < count; ++slot) {
+        const CodeRange& code = graphicsCode[slot];
+        if (address >= code.start.load(std::memory_order_acquire) && address < code.end.load(std::memory_order_acquire)) {
+            return true;
+        }
     }
 
-    // The simulators load the system from the root of their runtime, so the folders of the system start inside that root there.
-    std::string_view path(image.dli_fname);
-    const std::size_t system = path.find("/System/Library/");
-    if (system == std::string_view::npos) {
-        return false;
-    }
-
-    path.remove_prefix(system);
-    return path.starts_with("/System/Library/Extensions/") || path.starts_with("/System/Library/PrivateFrameworks/MetalTools.framework/") || path.starts_with("/System/Library/PrivateFrameworks/MTLSim");
+    return false;
 #elif defined(__linux__)
     return isLinuxGraphics(caller);
 #else
@@ -103,6 +112,94 @@ bool AllocationTracker::isSystemGraphics(const void* caller) noexcept {
     return false;
 #endif
 }
+
+#if defined(__APPLE__)
+// Dyld calls the function of added images at once for every image that the process holds, and then for every image that it loads, one call at a time.
+void AllocationTracker::watchImages() noexcept {
+    _dyld_register_func_for_add_image(&AllocationTracker::addImage);
+    _dyld_register_func_for_remove_image(&AllocationTracker::removeImage);
+}
+
+void AllocationTracker::addImage(const mach_header* header, intptr_t slide) noexcept {
+    const char* path = resolveImage(header);
+    if (path == nullptr || !isGraphicsImage(path)) {
+        return;
+    }
+
+    const CodeBounds bounds = getCode(header, slide);
+    const std::lock_guard lock(imagesChanging);
+    const std::size_t slot = graphicsCount.load(std::memory_order_relaxed);
+    if (slot == kGraphicsImages) {
+        std::fprintf(stderr, "The allocation tracker holds the code of at most %zu images of the GPU driver and of the tools of Metal, and the image \"%s\" is one more. Raise \"kGraphicsImages\" of the tracker.\n", kGraphicsImages, path);
+        std::abort();
+    }
+
+    graphicsCode[slot].start.store(bounds.start, std::memory_order_relaxed);
+    graphicsCode[slot].end.store(bounds.end, std::memory_order_relaxed);
+    graphicsCount.store(slot + 1, std::memory_order_release);
+}
+
+void AllocationTracker::removeImage(const mach_header* header, intptr_t slide) noexcept {
+    const CodeBounds bounds = getCode(header, slide);
+    if (bounds.start == 0) {
+        return;
+    }
+
+    const std::lock_guard lock(imagesChanging);
+    const std::size_t count = graphicsCount.load(std::memory_order_relaxed);
+    for (std::size_t slot = 0; slot < count; ++slot) {
+        CodeRange& code = graphicsCode[slot];
+        if (code.start.load(std::memory_order_relaxed) == bounds.start) {
+            code.end.store(0, std::memory_order_relaxed);
+            code.start.store(0, std::memory_order_relaxed);
+        }
+    }
+}
+
+// Every resolution searches the symbols of the image, so the tracker counts them to show that an allocation never pays for one.
+const char* AllocationTracker::resolveImage(const void* address) noexcept {
+    resolvedImages.fetch_add(1, std::memory_order_relaxed);
+    Dl_info image{};
+    if (dladdr(address, &image) == 0) {
+        return nullptr;
+    }
+
+    return image.dli_fname;
+}
+
+// The code of an image lies in its segment "__TEXT", which starts with the header of the image.
+AllocationTracker::CodeBounds AllocationTracker::getCode(const mach_header* header, intptr_t slide) noexcept {
+    if (header->magic != MH_MAGIC_64) {
+        return {};
+    }
+
+    const auto* command = reinterpret_cast<const load_command*>(reinterpret_cast<const mach_header_64*>(header) + 1);
+    for (std::uint32_t index = 0; index < header->ncmds; ++index) {
+        if (command->cmd == LC_SEGMENT_64) {
+            const auto* segment = reinterpret_cast<const segment_command_64*>(command);
+            if (std::strncmp(segment->segname, SEG_TEXT, sizeof(segment->segname)) == 0) {
+                const std::uintptr_t start = static_cast<std::uintptr_t>(segment->vmaddr) + static_cast<std::uintptr_t>(slide);
+                return {.start = start, .end = start + static_cast<std::uintptr_t>(segment->vmsize)};
+            }
+        }
+
+        command = reinterpret_cast<const load_command*>(reinterpret_cast<const char*>(command) + command->cmdsize);
+    }
+
+    return {};
+}
+
+// The simulators load the system from the root of their runtime, so the folders of the system start inside that root there.
+bool AllocationTracker::isGraphicsImage(std::string_view path) noexcept {
+    const std::size_t system = path.find("/System/Library/");
+    if (system == std::string_view::npos) {
+        return false;
+    }
+
+    path.remove_prefix(system);
+    return path.starts_with("/System/Library/Extensions/") || path.starts_with("/System/Library/PrivateFrameworks/MetalTools.framework/") || path.starts_with("/System/Library/PrivateFrameworks/MTLSim");
+}
+#endif
 
 #if defined(__linux__)
 // The libraries of Vulkan often allocate through the functions of the C++ library, which the program may hold itself, so the code that allocates is the first caller outside the program and the C++ library, while the allocations of the engine reach the start of their thread first.
