@@ -22,9 +22,10 @@ StageInput.markerGlow = 2.6
 StageInput.markerOutline = {color = '#D9101420', width = 1.5, hiddenOpacity = 0.5}
 StageInput.selectedOutline = {color = '#FFFFFFFF', width = 3, hiddenOpacity = 0.7}
 
--- The length of the arrows of the gizmo of the selected handle in points of the screen, and the share of that length where the automatic run presses an arrow.
+-- The length of the arrows of the gizmo of the selected handle in points of the screen, the share of that length where the automatic run presses an arrow, and the room in points around the arrows, their cones and squares that the name of the handle stays off.
 StageInput.gizmoSize = 120
 StageInput.gizmoGrip = 0.75
+StageInput.gizmoRoom = 16
 
 -- How long a press of the action button may last to count as a tap rather than a hold.
 StageInput.tapTime = 0.3
@@ -82,6 +83,7 @@ function StageInput:addHandle(options)
     local pane = options.pane or 1
     local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = pane, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0, start = options.get()}
     handle.label = test.stageLabels:add({text = options.text, at = options.get(), size = handle.size, ring = StageInput.handleRadius, pane = pane, eye = test:eye(pane)})
+    handle.labelSide = handle.label.side
     self.markerMesh = self.markerMesh or graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1, widthSegments = 24, heightSegments = 12}))
     handle.marker = test:renderWorld(pane):add({mesh = self.markerMesh, materials = {self:markerMaterial(handle.color)}, transform = m.compose(handle.start), castsShadows = false})
     handle.marker.outline = StageInput.markerOutline
@@ -123,6 +125,8 @@ function StageInput:placeGizmo(handle)
         gizmo.visible = false
     end
     self.gizmoHeld = false
+    self:guardLabel(self.guarded, nil)
+    self.guarded = nil
     if not handle or handle.plane == 'sky' then
         return
     end
@@ -132,6 +136,64 @@ function StageInput:placeGizmo(handle)
     gizmo.moveAxes = {x = true, y = handle.plane == 'wall', z = true}
     gizmo.position = handle.get()
     gizmo.visible = true
+    self.guarded = handle
+end
+
+-- Keeps the name of a handle off the rectangle of the screen `rect`, the arrows of its gizmo, on the side of its marker that the arrows reach least, or lets it go back to its own side for `nil`. The label looks for its place again whenever the side changes, and keeps it while the arrows stay on their sides.
+function StageInput:guardLabel(handle, rect)
+    if not handle then
+        return
+    end
+    local label = handle.label
+    local side = handle.labelSide
+    if rect then
+        local x, y = self:project(handle)
+        local reaches = {right = rect.x + rect.width - x, left = x - rect.x, above = y - rect.y, below = rect.y + rect.height - y}
+        side = label.guard and label.side or 'above'
+        for _, each in ipairs({'above', 'left', 'right', 'below'}) do
+            if not label.guard and reaches[each] < reaches[side] then
+                side = each
+            end
+        end
+    end
+    if side ~= label.side then
+        label.side, label.place = side, nil
+    end
+    label.guard = rect
+end
+
+-- The points of the screen where the gizmo of a handle shows through the camera `eye`: its middle and the tip of each arrow it shows, or `nil` while it lies behind the camera.
+function StageInput:gizmoArrows(handle, eye)
+    local at = self.gizmo.position
+    local x, y, depth = eye:project(at)
+    local ux, uy, upDepth = eye:project(at + eye.up)
+    local perMeter = math.sqrt((ux - x) ^ 2 + (uy - y) ^ 2)
+    if depth <= 0 or upDepth <= 0 or perMeter < 1.0e-6 then
+        return nil
+    end
+    local length = StageInput.gizmoSize / perMeter
+    local axes = {m.vec3(1, 0, 0), m.vec3(0, 0, 1)}
+    if handle.plane == 'wall' then
+        axes[3] = m.vec3(0, 1, 0)
+    end
+    local tips = {}
+    for _, axis in ipairs(axes) do
+        local tx, ty, tipDepth = eye:project(at + axis * length)
+        if tipDepth > 0 then
+            tips[#tips + 1] = m.vec2(tx, ty)
+        end
+    end
+    return m.vec2(x, y), tips
+end
+
+-- The rectangle of the screen around the middle and the arrows of the gizmo, grown by the room that the name of its handle stays off.
+function StageInput.arrowsRect(middle, tips)
+    local left, top, right, bottom = middle.x, middle.y, middle.x, middle.y
+    for _, tip in ipairs(tips) do
+        left, top, right, bottom = math.min(left, tip.x), math.min(top, tip.y), math.max(right, tip.x), math.max(bottom, tip.y)
+    end
+    local room = StageInput.gizmoRoom
+    return m.rect(left - room, top - room, right - left + 2 * room, bottom - top + 2 * room)
 end
 
 -- The gizmo of the selected handle while it shows, and the camera of its pane.
@@ -158,6 +220,8 @@ function StageInput:followGizmo()
         gizmo:hover(eye)
     end
     gizmo:draw(eye)
+    local middle, tips = self:gizmoArrows(self.selected, eye)
+    self:guardLabel(self.selected, middle and StageInput.arrowsRect(middle, tips) or nil)
 end
 
 -- The options of a press of the gizmo: the wider reach of a finger.
@@ -476,8 +540,6 @@ end
 function StageInput:update(dt)
     local test = self.test
     local orbit = test.orbit
-    self:followMarkers()
-    self:followGizmo()
     if orbit.tapped and self.selected then
         self:show(self:restingItem())
     elseif orbit.tapped and self.acts then
@@ -600,6 +662,7 @@ end
 -- Presses an arrow of the gizmo of the selected handle at the step 0 of the arrow, drags it along the axis toward the middle of the box of the handle over the steps that follow and lifts it at the last step, then settles whether the arrow took the press and moved the handle along its axis alone.
 function StageInput:followTourArrow(handle, tour, step)
     if step == 0 then
+        self:checkTourLabel(handle)
         local arrow = self:tourArrow(handle)
         tour.arrow = arrow
         if not arrow then
@@ -622,6 +685,48 @@ function StageInput:followTourArrow(handle, tour, step)
     end
     self:drop(at.x, at.y)
     self:checkTourArrow(handle, arrow)
+end
+
+-- Settles whether the name of the selected handle stands clear of every arrow of its gizmo, which the label drew in the frame before, as a person sees it before they grab an arrow.
+function StageInput:checkTourLabel(handle)
+    local test = self.test
+    local gizmo, eye = self:shownGizmo()
+    local bounds = handle.label.gui:bounds('plate')
+    local middle, tips = nil, nil
+    if gizmo then
+        middle, tips = self:gizmoArrows(handle, eye)
+    end
+    local crossed = nil
+    for _, tip in ipairs(tips or {}) do
+        if bounds and StageInput.crosses(bounds, middle, tip) then
+            crossed = tip
+        end
+    end
+    local clear = gizmo ~= nil and middle ~= nil and bounds ~= nil and crossed == nil
+    local detail
+    if not gizmo or not middle then
+        detail = 'The gizmo of the selected handle did not show.'
+    elseif not bounds then
+        detail = 'The name of the handle did not show.'
+    elseif crossed then
+        detail = string.format('The name at %.0f, %.0f covers the arrow that ends at %.0f, %.0f.', bounds.x, bounds.y, crossed.x, crossed.y)
+    else
+        detail = 'The name stands clear of every arrow of the gizmo.'
+    end
+    test.results = test.results or Results(test.entry.code)
+    test.results:set('stageGizmoLabel-' .. handle.id, clear and 'pass' or 'fail', string.format('The name of the handle %s stands clear of the arrows of its gizmo', handle.text), detail)
+end
+
+-- Whether the segment of the screen from `from` to `to` passes through the rectangle `rect`, checked at points closer together than a point of the screen.
+function StageInput.crosses(rect, from, to)
+    local steps = math.max(1, math.ceil((to - from):length()))
+    for step = 0, steps do
+        local at = from + (to - from) * (step / steps)
+        if at.x >= rect.x and at.y >= rect.y and at.x <= rect.x + rect.width and at.y <= rect.y + rect.height then
+            return true
+        end
+    end
+    return false
 end
 
 -- The arrow of the gizmo that the automatic run drags on a handle: the arrow of `x` or `z` that shows longer on the screen among those whose axis the box of the handle leaves room along, with the direction of the arrow on the screen and the sign that carries the handle toward the middle of its box.
@@ -711,7 +816,14 @@ function StageInput.isFinite(point)
     return math.abs(point.x) + math.abs(point.y) + math.abs(point.z) < math.huge
 end
 
--- Moves the label of every handle to where the handle stands now, so the labels of the stage place its name beside it, clear of the size of the thing and of every other label.
+-- Places the markers, the gizmo of the selected handle and the labels of the handles where the handles stand once the input of the frame moved them, so the labels of the stage place each name beside its handle, clear of the size of the thing, of the arrows of the gizmo and of every other label.
+function StageInput:follow()
+    self:followMarkers()
+    self:followGizmo()
+    self:followLabels()
+end
+
+-- Moves the label of every handle to where the handle stands now.
 function StageInput:followLabels()
     for _, handle in ipairs(self.handles) do
         Labels3D.move(handle.label, handle.get())

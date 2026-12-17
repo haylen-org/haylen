@@ -46,6 +46,7 @@ function Labels3D:add(options)
         box = options.box,
         size = options.size or Labels3D.reach,
         ring = options.ring or 0,
+        guard = nil,
         side = options.side or 'right',
         pane = options.pane or 1,
         visible = true,
@@ -135,7 +136,7 @@ function Labels3D.boxAround(label, point)
     return m.box(point - reach, point + reach)
 end
 
--- The rectangle of the screen that a label keeps clear around the point it names, from the box it names or the box around its point, grown by its ring, with the point on the screen, or `nil` while the point lies behind the camera.
+-- The rectangle of the screen that a label keeps clear around the point it names, from the box it names or the box around its point, grown by its ring and by the rectangle of the screen in its field `guard` while one is set, such as the arrows of the gizmo of a selected handle, with the point on the screen, or `nil` while the point lies behind the camera.
 function Labels3D.keepOf(label, point)
     local eye = label.eye
     local x, y, depth = eye:project(point)
@@ -149,6 +150,11 @@ function Labels3D.keepOf(label, point)
     local ring = label.ring
     local left, top = math.min(covered.x, x - ring), math.min(covered.y, y - ring)
     local right, bottom = math.max(covered.x + covered.width, x + ring), math.max(covered.y + covered.height, y + ring)
+    local guard = label.guard
+    if guard then
+        left, top = math.min(left, guard.x), math.min(top, guard.y)
+        right, bottom = math.max(right, guard.x + guard.width), math.max(bottom, guard.y + guard.height)
+    end
     return m.rect(left, top, right - left, bottom - top), x, y
 end
 
