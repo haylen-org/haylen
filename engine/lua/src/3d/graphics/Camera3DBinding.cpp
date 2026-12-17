@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <optional>
@@ -384,15 +385,39 @@ int Camera3DBinding::getPost(lua_State* L) {
     pushGrading(L, post.grading);
     lua_setfield(L, -2, "grading");
     for (const Camera3D::PostEffect& effect : post.effects) {
-        if (effect.settings.empty()) {
+        if (effect.settings.empty() && !effect.mask) {
             continue;
         }
 
-        lua::PostEffects3D::push(L, effect.settings, effect.name);
+        pushPostEffect(L, effect);
         lua_setfield(L, -2, effect.name.c_str());
     }
 
     return 1;
+}
+
+// The table of an effect holds its settings with its mask under `mask`.
+void Camera3DBinding::pushPostEffect(lua_State* L, const Camera3D::PostEffect& effect) {
+    if (effect.settings.empty()) {
+        lua_createtable(L, 0, 1);
+    } else {
+        lua::PostEffects3D::push(L, effect.settings, effect.name);
+    }
+
+    if (!effect.mask) {
+        return;
+    }
+
+    lua_createtable(L, 0, 3);
+    lua::Stack::push(L, effect.mask->layers);
+    lua_setfield(L, -2, "layers");
+    if (effect.mask->stencil) {
+        lua::Stack::push(L, *effect.mask->stencil);
+        lua_setfield(L, -2, "stencil");
+    }
+    lua::Stack::push(L, effect.mask->invert);
+    lua_setfield(L, -2, "invert");
+    lua_setfield(L, -2, "mask");
 }
 
 // The table takes the defaults of a post chain for what it leaves out, and `nil` takes every default. An effect that the table names takes the settings of the table under its name, which the class of the effect that the renderer offers under that name reads and checks, and its own options without one.
@@ -422,7 +447,7 @@ int Camera3DBinding::setPost(lua_State* L) {
         Camera3D::PostEffect effect{.name = std::move(name)};
         lua_getfield(L, 3, effect.name.c_str());
         if (!lua_isnil(L, -1)) {
-            effect.settings = readPostSettings(L, -1, renderer, effect.name);
+            readPostEffect(L, -1, renderer, effect);
         }
         lua_pop(L, 1);
         post.effects.push_back(std::move(effect));
@@ -463,10 +488,7 @@ void Camera3DBinding::checkPostKeys(lua_State* L, int index, const std::vector<s
 
 // The settings of an effect come from the class of the effect of the name, which reads and checks them.
 haylen::graphics3d::PostSettings3D Camera3DBinding::readPostSettings(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, const std::string& name) {
-    const std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = renderer.findPostEffect(name);
-    if (effect == nullptr) {
-        luaL_error(L, "No effect of the lens of 3D views has the name \"%s\". Add the effect with \"addPostEffect\" before a camera gives it settings.", name.c_str());
-    }
+    const std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = findPostEffect(L, renderer, name);
 
     haylen::graphics3d::PostSettings3D settings = lua::PostEffects3D::read(L, index, *effect, name);
     try {
@@ -476,6 +498,68 @@ haylen::graphics3d::PostSettings3D Camera3DBinding::readPostSettings(lua_State* 
     }
 
     return settings;
+}
+
+std::shared_ptr<haylen::graphics3d::PostEffect3D> Camera3DBinding::findPostEffect(lua_State* L, const haylen::graphics3d::Renderer3D& renderer, const std::string& name) {
+    std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = renderer.findPostEffect(name);
+    if (effect == nullptr) {
+        luaL_error(L, "No effect of the lens of 3D views has the name \"%s\". Add the effect with \"addPostEffect\" before a camera gives it settings.", name.c_str());
+    }
+
+    return effect;
+}
+
+// The table of an effect gives it its settings and, under `mask`, the mask of the pixels it changes. A table that holds only a mask leaves the effect with its own options, and the class of the effect reads the other keys as it reads its options.
+void Camera3DBinding::readPostEffect(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, Camera3D::PostEffect& effect) {
+    const int table = lua_absindex(L, index);
+    if (!lua_istable(L, table)) {
+        effect.settings = readPostSettings(L, table, renderer, effect.name);
+        return;
+    }
+
+    lua_getfield(L, table, "mask");
+    if (!lua_isnil(L, -1)) {
+        effect.mask = readPostMask(L, -1, effect.name);
+    }
+    lua_pop(L, 1);
+
+    lua_newtable(L);
+    bool holdsSettings = false;
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        const bool isMask = lua_type(L, -2) == LUA_TSTRING && std::string_view(lua_tostring(L, -2)) == "mask";
+        if (isMask) {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        lua_pushvalue(L, -2);
+        lua_insert(L, -2);
+        lua_rawset(L, -4);
+        holdsSettings = true;
+    }
+
+    if (holdsSettings || !effect.mask) {
+        effect.settings = readPostSettings(L, -1, renderer, effect.name);
+    } else {
+        static_cast<void>(findPostEffect(L, renderer, effect.name));
+    }
+    lua_pop(L, 1);
+}
+
+// A mask takes every layer, any stencil and the pixels it covers for what its table leaves out.
+Camera3D::PostMask Camera3DBinding::readPostMask(lua_State* L, int index, const std::string& name) {
+    const int table = lua_absindex(L, index);
+    if (!lua_istable(L, table)) {
+        luaL_error(L, "The mask of the effect \"%s\" in \"post\" must be a table with \"layers\", \"stencil\" and \"invert\".", name.c_str());
+    }
+
+    lua::Table::checkFields(L, table, {kMaskFields});
+    Camera3D::PostMask mask;
+    lua::Table::readField(L, table, "layers", mask.layers);
+    lua::Table::readField(L, table, "invert", mask.invert);
+    lua::Table::readField(L, table, "stencil", mask.stencil);
+    return mask;
 }
 
 // Takes the eye and the size of the view in pixels and gives the projection of the eye with the range and direction of depth of the GPU device that draws the app.

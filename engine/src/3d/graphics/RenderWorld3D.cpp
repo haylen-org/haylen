@@ -36,6 +36,7 @@ MeshInstance3D RenderWorld3D::add(const InstanceOptions& options) {
     sheared.push_back(0);
     tints.push_back(options.tint);
     layers.push_back(options.layers);
+    stencils.push_back(options.stencil);
     castsShadows.push_back(options.castsShadows ? 1 : 0);
     visible.push_back(options.visible ? 1 : 0);
     teleported.push_back(0);
@@ -87,6 +88,7 @@ void RenderWorld3D::remove(MeshInstance3D instance) {
     bounds.pop_back();
     tints.pop_back();
     layers.pop_back();
+    stencils.pop_back();
     castsShadows.pop_back();
     visible.pop_back();
     teleported.pop_back();
@@ -221,6 +223,10 @@ void RenderWorld3D::setTint(MeshInstance3D instance, math::Color value) {
 
 void RenderWorld3D::setLayers(MeshInstance3D instance, std::uint32_t value) {
     layers[placeOf(instance)] = value;
+}
+
+void RenderWorld3D::setStencil(MeshInstance3D instance, std::uint8_t value) {
+    stencils[placeOf(instance)] = value;
 }
 
 void RenderWorld3D::setCastsShadows(MeshInstance3D instance, bool value) {
@@ -422,6 +428,10 @@ std::uint32_t RenderWorld3D::getLayers(MeshInstance3D instance) const {
     return layers[placeOf(instance)];
 }
 
+std::uint8_t RenderWorld3D::getStencil(MeshInstance3D instance) const {
+    return stencils[placeOf(instance)];
+}
+
 bool RenderWorld3D::isCastingShadows(MeshInstance3D instance) const {
     return castsShadows[placeOf(instance)] != 0;
 }
@@ -515,7 +525,7 @@ const math::Sphere& RenderWorld3D::getBounds(MeshInstance3D instance) const {
 }
 
 RenderWorld3D::Instances RenderWorld3D::getInstances() const noexcept {
-    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .outlines = outlines};
+    return {.meshes = meshes, .materials = materials, .transforms = transforms, .bounds = bounds, .tints = tints, .layers = layers, .stencils = stencils, .castsShadows = castsShadows, .visible = visible, .slots = instanceSlots.slotOfPlace, .generations = instanceSlots.generationOfSlot, .teleported = teleported, .drawDistances = drawDistances, .lodBiases = lodBiases, .batches = batches, .palettes = palettes, .morphWeights = morphWeights, .deformVersions = deformVersions, .outlines = outlines};
 }
 
 LightInstance3D RenderWorld3D::addLight(const LightOptions& options) {
@@ -755,6 +765,7 @@ void RenderWorld3D::moveInstance(std::uint32_t from, std::uint32_t to) noexcept 
     bounds[to] = bounds[from];
     tints[to] = tints[from];
     layers[to] = layers[from];
+    stencils[to] = stencils[from];
     castsShadows[to] = castsShadows[from];
     visible[to] = visible[from];
     teleported[to] = teleported[from];

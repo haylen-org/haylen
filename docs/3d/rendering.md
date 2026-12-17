@@ -46,7 +46,7 @@ The shaders of 3D compile into many variants, one for each mix of what a surface
 | `logarithmicDepth` | Cameras that spread their depth by the logarithm of the distance. |
 | `materialTextures` | The metallic and roughness, normal, occlusion and emissive textures of lit materials, with the tangents of their meshes. |
 | `morphTargets` | Meshes whose morph targets move their vertices on the GPU by the weights of their instances. |
-| `outlines` | The [outlines](#outlines) of mesh instances, which read the thin G-buffer, so an app that draws them declares `screenEffects` too. |
+| `outlines` | The [outlines](#outlines) of mesh instances and the [masks of effects](#masks-of-effects), which read the thin G-buffer, so an app that draws them declares `screenEffects` too. |
 | `screenEffects` | The thin G-buffer, the motion of each pixel and the effects that read them: ambient occlusion, contact shadows, reflections and global illumination of the screen, and the occlusion of [anchors](anchors.md). |
 | `shadows` | The shadows of lights, with the [shadows of transparent surfaces](#shadows-of-transparent-surfaces). |
 | `skinning` | Meshes whose joints bend their vertices on the GPU by the palettes of their instances. |
@@ -739,6 +739,18 @@ local graphics3d = require('haylen.graphics3d')
 local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'), {stage = 'display', strength = 0.2})
 graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
 camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
+```
+
+### Masks of effects
+
+An effect may change only some pixels of a view, such as a glow on the lamps alone or a palette on everything but the player. The camera gives it a `mask` next to its settings in its `post`: the `layers` and the `stencil` of the instances it covers, or every other pixel with `invert`. Each instance carries a `stencil` from 0 to 255 next to its `layers`, so a mask picks instances by both without moving them to other layers, which the cameras read to see them. A pixel belongs to a mask when its nearest opaque or masked surface is an instance of the mask, so a wall in front of a lamp keeps the glow off.
+
+The view draws each different mask of its effects once in a frame, after its G-buffer: it draws the instances of the mask through the pass of outlines of the surface contract, at the samples of the view, and compares them with the depth of the G-buffer to keep only those in sight, so the edges of the mask keep the antialiasing of the view and a surface shader that moves its vertices or discards pixels shapes the mask as it shapes the surface. A mask for an effect of the scene follows the jitter of the frame, as the light of the scene does, so the antialiasing gathers its edges. After a masked effect, the view mixes the result of the effect with what the effect read by the mask, in an image of its own, so an effect needs to know nothing of masks, and the effects of plugins take one the same way. Since a mask draws through the pass of outlines and reads the G-buffer, an app that lists `graphics3d.features` lists `outlines` and `screenEffects` for its masks, and a device that samples no depth image runs no masked effect and says so in the log once.
+
+```lua
+local lamp = world:add({mesh = lampMesh, materials = {glass}, layers = 2, stencil = 1})
+graphics3d.addPostEffect('glow', graphics3d.newBloom({intensity = 0.4}), {owner = self})
+camera.post = {effects = {'glow', 'palette'}, glow = {mask = {layers = 2, stencil = 1}}, palette = {mask = {layers = 4, invert = true}}}
 ```
 
 ### Less motion
