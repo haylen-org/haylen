@@ -8,7 +8,7 @@ final class RidesCarClusterDelegate: UIResponder, CPTemplateApplicationInstrumen
 
     func templateApplicationInstrumentClusterScene(_ templateApplicationInstrumentClusterScene: CPTemplateApplicationInstrumentClusterScene, didConnect instrumentClusterController: CPInstrumentClusterController) {
         style = templateApplicationInstrumentClusterScene.contentStyle
-        instrumentClusterController.inactiveDescriptionVariants = ["Choose a route on the car display", "Choose a route"]
+        instrumentClusterController.inactiveDescriptionVariants = ["Choose a trip on the car display", "Choose a trip"]
         instrumentClusterController.delegate = self
     }
 
