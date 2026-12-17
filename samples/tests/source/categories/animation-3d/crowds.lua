@@ -10,7 +10,6 @@ local Buddy = require('categories.animation-3d.buddy')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local Crowds = haylen.class('Crowds3D', Stage3D)
 
@@ -27,6 +26,10 @@ Crowds.firstRing = 2.2
 Crowds.ringGap = 1.3
 Crowds.room = 1.1
 
+-- The height of a character and the room around the outer ring that the camera and the plinth keep, in meters.
+Crowds.height = 1.9
+Crowds.margin = 0.7
+
 function Crowds:enter()
     self.buddy = Buddy()
     self.results = Results(self.entry.code)
@@ -35,23 +38,25 @@ function Crowds:enter()
     self.characters = {}
     self.matrices = {}
     self.batch = animation3d.newPoseBatch(self.buddy.skin)
-    self.material = Buddy.material()
+    self.skin = Buddy.material()
     self:makePieces()
 
     local world = self:renderWorld()
-    world:add({mesh = shapes.floor(24), materials = {parts.material('stone')}})
+    -- The plinth holds the largest crowd, so it never grows under the camera.
+    local reach = Crowds.placeOf(Crowds.maxCount) + Crowds.margin * 2
+    self:ground({size = m.vec2(reach * 2, reach * 2), center = m.vec2(0, 0)})
     world:add({mesh = parts.cylinder(), materials = {parts.material('stone')}, transform = m.compose({0, 0.2, 0}, nil, {2.2, 0.4, 2.2})})
     world:add({mesh = parts.cylinder(), materials = {parts.material('pond', {roughness = 0.15})}, transform = m.compose({0, 0.21, 0}, nil, {1.9, 0.4, 1.9})})
     world:add({mesh = parts.cylinder(), materials = {parts.material('stone')}, transform = m.compose({0, 0.7, 0}, nil, {0.3, 1, 0.3})})
 
     self:setCount(Crowds.startCount)
-    self.orbit:frame(m.box({-7, 0, -7}, {7, 2, 7}))
+    self:label({text = 'Fountain', at = m.vec3(0, 1.2, 0), size = 0.4})
 
     self:frame({
         hint = 'One pose batch poses every character in one call and writes their palettes into one buffer. Each piece of a character follows its joint by that palette. Grow the crowd, change its clip and how much the speeds spread, and step it in time or scatter it again.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Characters', ui.slider{id = 'count', min = 1, max = Crowds.maxCount, step = 1, value = Crowds.startCount, showValue = true, onChange = function(event) self:setCount(event.value) end}},
+            ui.formField{label = 'Characters', ui.slider{id = 'count', min = 1, max = Crowds.maxCount, step = 1, value = Crowds.startCount, showValue = true, decimals = 0, onChange = function(event) self:setCount(event.value) end}},
             ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Crowds.clipItems, selected = self.clip, wrap = true, onChange = function(event) self:setClip(event.value) end}},
             ui.formField{label = 'Spread of the speeds', ui.slider{id = 'spread', min = 0, max = 0.5, step = 0.05, value = self.spread, showValue = true, decimals = 2, onChange = function(event) self:setSpread(event.value) end}},
             ui.button{id = 'step', text = 'Step in time', onClick = function() self:setTimes(false) end},
@@ -153,6 +158,12 @@ function Crowds.placeOf(index)
     return radius, (index - first) / seats * 2 * math.pi
 end
 
+-- The box of the plaza out to the ring of the last of `count` characters, which the camera frames.
+function Crowds.plazaBounds(count)
+    local reach = Crowds.placeOf(count) + Crowds.margin
+    return m.box({-reach, 0, -reach}, {reach, Crowds.height, reach})
+end
+
 function Crowds:setCount(count)
     local world = self:renderWorld()
     while #self.characters > count do
@@ -169,7 +180,7 @@ function Crowds:setCount(count)
         local radius, angle = Crowds.placeOf(index)
         local character = {radius = radius, angle = angle, instances = {}}
         for _, piece in ipairs(self.pieces) do
-            character.instances[#character.instances + 1] = world:add({mesh = piece.mesh, materials = {self.material}})
+            character.instances[#character.instances + 1] = world:add({mesh = piece.mesh, materials = {self.skin}})
         end
         self.characters[index] = character
     end
@@ -181,6 +192,7 @@ function Crowds:setCount(count)
     end
     self.transforms = collections.newFloatBuffer(#self.instances * 16)
     self.palettes = collections.newFloatBuffer(count * self.batch.paletteSize)
+    self:look({bounds = Crowds.plazaBounds(count)})
     self:setCode(self:source())
 end
 
