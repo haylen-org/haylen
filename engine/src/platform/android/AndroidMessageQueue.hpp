@@ -1,9 +1,10 @@
 #pragma once
 
+#include "platform/android/AndroidHandledMessages.hpp"
+
 #include <android/native_window.h>
 #include <game-activity/GameActivity.h>
 
-#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -74,9 +75,14 @@ class AndroidMessageQueue final {
     // Whether a waiting message ends the window or the activity, whose callback holds the UI thread until the frame thread handles it.
     [[nodiscard]] bool isEnding();
 
-    // Tells the UI thread that the frame thread handled the messages up to the sequence.
-    void markHandled(std::uint64_t sequence);
-    void waitHandled(std::uint64_t sequence);
+    // Tells the threads that wait that the frame thread handled every message it popped.
+    void markHandled() {
+        handledMessages.markHandled();
+    }
+
+    void waitHandled(std::uint64_t sequence) {
+        handledMessages.waitHandled(sequence);
+    }
 
   private:
     static constexpr std::size_t kInitialCapacity = 64;
@@ -84,12 +90,11 @@ class AndroidMessageQueue final {
     void grow();
 
     std::mutex mutex;
-    std::condition_variable handledChanged;
     std::vector<Message> items;
     std::size_t head = 0;
     std::size_t count = 0;
     std::uint64_t pushed = 0;
-    std::uint64_t handled = 0;
+    AndroidHandledMessages handledMessages;
     int descriptor = -1;
 };
 
