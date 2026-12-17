@@ -5,10 +5,10 @@ from pathlib import Path
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
-from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
-from haylen.model.port_capability import PortCapability
+from haylen.model.operation import Operation
 from haylen.model.sdk_join_request import SdkJoinRequest
 from haylen.model.sdk_manifest import SdkManifest
 
@@ -36,8 +36,8 @@ class SdkJoinCommand(Command):
         if not ports:
             raise UnsupportedTargetError(f'No installed engine port is named "{first.port}", the port that built the SDKs to join.')
         port = ports[0]
-        if PortCapability.JOIN not in port.description.capabilities:
-            raise MissingCapabilityError(f'The engine port "{first.port}" does not join SDKs, so build every slice of its SDK with one "haylen sdk build".')
+        if Operation.JOIN not in port.description.operations:
+            raise MissingOperationError(f'The engine port "{first.port}" does not join SDKs, so build every slice of its SDK with one "haylen sdk build".')
 
         folder = Path(arguments.output).expanduser().resolve() if arguments.output else Repository.SDKS / f"{first.port}-{first.configuration.value.lower()}"
         session.terminal.step(f'Joining {len(manifests)} SDKs of the engine port "{first.port}" in the "{first.configuration.value}" configuration')

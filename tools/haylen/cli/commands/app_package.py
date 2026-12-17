@@ -7,8 +7,8 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.option_values import OptionValues
 from haylen.core.repository import Repository
-from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
+from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.product_folders import ProductFolders
 from haylen.pipeline.report_printer import ReportPrinter
@@ -29,7 +29,7 @@ class AppPackageCommand(Command):
         pipeline = session.pipeline
         request = Arguments.request(arguments, session, arguments.previous_release)
         resolved = pipeline.resolve(request, build_sdk=True)
-        pipeline.require(resolved, Capability.PACKAGE)
+        pipeline.require(resolved, Operation.PACKAGE)
         product = pipeline.build(pipeline.prepare(resolved))
         report = pipeline.verify(product)
         ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")

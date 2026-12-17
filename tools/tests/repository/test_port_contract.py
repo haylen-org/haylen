@@ -1,14 +1,11 @@
 import re
 
 from haylen.core.repository import Repository
-from haylen.native.desktop_system import DesktopSystem
-from haylen.platforms.android.android_platform import AndroidPlatform
-from haylen.platforms.apple.apple_targets import AppleTargets
-from haylen.resolution.static_linking import StaticLinking
+from haylen.model.capability import Capability
 
 
 class PortContractTest:
-    """The engine, its CMake and its tooling name the capabilities of a platform with the one table `port::Contract::kCapabilityNames`, which `haylen_port` reads too, so the capabilities that the engine ports of the tooling declare and that the backends need are always names that the engine knows."""
+    """The engine, its CMake and its tooling name the capabilities of a platform with the one table `port::Contract::kCapabilityNames`, which `haylen_port` reads too, so the capabilities that the engine ports of the tooling declare and that the backends need are exactly the names that the engine knows."""
 
     CONTRACT = Repository.ENGINE / "include" / "haylen" / "port" / "Contract.hpp"
 
@@ -18,13 +15,5 @@ class PortContractTest:
         table = re.search(r"kCapabilityNames\{([^}]*)\}", text)
         return frozenset(re.findall(r'"([A-Za-z]+)"', table.group(1)))
 
-    def test_the_tooling_names_only_capabilities_of_the_contract(self):
-        declared = (
-            DesktopSystem.CAPABILITIES
-            | AndroidPlatform.CAPABILITIES
-            | AppleTargets.MAC_CAPABILITIES
-            | AppleTargets.CATALYST_CAPABILITIES
-            | AppleTargets.MOBILE_CAPABILITIES
-            | {StaticLinking.DYNAMIC_LIBRARIES}
-        )
-        assert sorted(declared - PortContractTest.capability_names()) == []
+    def test_the_tooling_names_the_capabilities_of_the_contract(self):
+        assert sorted(capability.value for capability in Capability) == sorted(PortContractTest.capability_names())

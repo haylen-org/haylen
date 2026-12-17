@@ -16,25 +16,27 @@ from haylen.content.content_tool import ContentTool
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
-from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.backend_registry import BackendRegistry
-from haylen.model.capability import Capability
+from haylen.extensions.contract import Contract
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
+from haylen.model.engine_target import EngineTarget
+from haylen.model.operation import Operation
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.port_description import PortDescription
-from haylen.model.port_target import PortTarget
 from haylen.model.preparation_state import PreparationState
 from haylen.model.product_folders import ProductFolders
 from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
+from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.resolution.plugin_lock import PluginLock
@@ -60,7 +62,7 @@ class CommandsTest:
 
         def describe(self) -> PlatformDescription:
             described = super().describe()
-            return replace(described, capabilities=described.capabilities | {Capability.DEVICES})
+            return replace(described, operations=described.operations | {Operation.DEVICES})
 
         def devices(self) -> tuple[Device, ...]:
             return CommandsTest.DeviceBackend.DEVICES
@@ -83,7 +85,8 @@ class CommandsTest:
         def describe(self) -> PlatformDescription:
             description = super().describe()
             abis = CommandsTest.host_abis()
-            host = replace(FakeBackend.target("fake-host", TargetEnvironment.HOST, dict(abis), (Host.architecture(),)), system=Host.system())
+            fake = FakeBackend.target("fake-host", TargetEnvironment.HOST, dict(abis), (Host.architecture(),))
+            host = replace(fake, target=replace(fake.target, system=Host.system()))
             return replace(description, targets=(*description.targets, host))
 
     class HostPort(FakePort):
@@ -95,8 +98,9 @@ class CommandsTest:
             self.requests = requests
 
         def describe(self) -> PortDescription:
-            target = PortTarget("fake-host-port", Host.system(), TargetEnvironment.HOST, CommandsTest.host_abis(), "fakecc", "libfake", "1.0", (), (), self.CAPABILITIES)
-            return PortDescription("fake-host", 1, "1.0.0", (target,), (), (ContentTool.NAME,))
+            target = Target("fake-host-port", Host.system(), TargetEnvironment.HOST, CommandsTest.host_abis(), "fakecc", "1.0")
+            engine = EngineTarget(target, "libfake", (), (), self.CAPABILITIES)
+            return PortDescription("fake-host", Contract.ENGINE_PORT, "1.0.0", (engine,), (), (ContentTool.NAME,), frozenset())
 
         def build_sdk(self, request: SdkRequest) -> SdkManifest:
             self.requests.append(request)
@@ -174,7 +178,7 @@ class CommandsTest:
         fixture.sdk()
         app = fixture.app({})
         session = CommandsTest.session(fixture, monkeypatch)
-        with pytest.raises(MissingCapabilityError, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
+        with pytest.raises(MissingOperationError, match=re.escape(f'The backend "fake" of "fake" does not {capability} apps.')):
             CommandsTest.run(session, [*words[:2], str(app), *words[2:]])
 
     def test_the_release_that_a_build_follows_needs_the_release_configuration(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -288,7 +292,7 @@ class CommandsTest:
 
         target = described["targets"][0]
         assert list(described) == ["host", "problems", "targets"]
-        assert list(target) == ["target", "backend", "capabilities", "port", "sdk", "tools", "problems", "ready"]
+        assert list(target) == ["target", "backend", "operations", "port", "sdk", "tools", "problems", "ready"]
         assert target["port"].startswith('No installed engine port builds the engine for "fake"')
         assert target["sdk"].endswith("(Release)")
         assert (target["tools"], target["problems"], target["ready"]) == ([], [], True)
@@ -520,5 +524,5 @@ class CommandsTest:
         session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("FakePort", lambda: FakePort)])
         with pytest.raises(IncompatibleSdkError, match="do not join"):
             CommandsTest.run(session, ["sdk", "join", str(release.folder), str(debug.folder)])
-        with pytest.raises(MissingCapabilityError, match='The engine port "fake" does not join SDKs'):
+        with pytest.raises(MissingOperationError, match='The engine port "fake" does not join SDKs'):
             CommandsTest.run(session, ["sdk", "join", str(release.folder), str(fixture.sdk(architectures=("arm64",)).folder)])

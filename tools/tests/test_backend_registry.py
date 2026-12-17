@@ -17,8 +17,8 @@ class BackendRegistryTest:
     def test_finds_a_target_with_its_backend(self, tmp_path):
         registry = ToolingFixture(tmp_path).registry()
         target = registry.target("fake-simulator")
-        assert target.description.environment is TargetEnvironment.SIMULATOR
-        assert target.platform.name == "fake"
+        assert target.target.environment is TargetEnvironment.SIMULATOR
+        assert registry.entry("fake-simulator").description.name == "fake"
 
     def test_refuses_another_contract_version(self, tmp_path):
         registry = ToolingFixture(tmp_path).registry([FakeBackend.variant("OtherContractBackend", CONTRACT=99)])
@@ -43,18 +43,18 @@ class BackendRegistryTest:
     def test_matches_a_port_by_what_it_describes(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         registry = BackendRegistry(fixture.context, [("fake", lambda: FakeBackend)], [("fake", lambda: FakePort)])
-        port, target = registry.port_for(registry.target("fake").description)
+        port, target = registry.port_for(registry.target("fake"))
         assert target.name == "fake-device"
         assert isinstance(port.port, FakePort)
 
         with pytest.raises(UnsupportedTargetError, match=re.escape('No installed engine port builds the engine for "fake-simulator"')):
-            registry.port_for(registry.target("fake-simulator").description)
+            registry.port_for(registry.target("fake-simulator"))
 
     def test_a_port_without_the_capabilities_of_the_backend_does_not_match(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         limited = FakePort.variant("LimitedPort", frozenset())
         registry = BackendRegistry(fixture.context, [("fake", lambda: FakeBackend)], [("limited", lambda: limited)])
-        description = registry.target("fake").description
-        assert BackendRegistry.mismatch(description, limited(fixture.context).describe().targets[0]) == 'It lacks the capabilities "dynamicLibraries" that the backend needs.'
+        target = registry.target("fake")
+        assert limited(fixture.context).describe().targets[0].mismatch(target) == 'It lacks the capabilities "dynamicLibraries" that the backend needs.'
         with pytest.raises(UnsupportedTargetError, match=re.escape('No installed engine port builds the engine for "fake"')):
-            registry.port_for(description)
+            registry.port_for(target)

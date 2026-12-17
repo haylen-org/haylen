@@ -6,9 +6,9 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.repository import Repository
 from haylen.development.server_options import ServerOptions
-from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.operation import Operation
 from haylen.pipeline.report_printer import ReportPrinter
 
 
@@ -28,7 +28,7 @@ class AppRunCommand(Command):
         pipeline = session.pipeline
         request = Arguments.request(arguments, session, arguments.previous_release)
         resolved = pipeline.resolve(request, build_sdk=True)
-        pipeline.require(resolved, Capability.RUN)
+        pipeline.require(resolved, Operation.RUN)
         product = pipeline.build(pipeline.prepare(resolved))
         report = pipeline.verify(product)
         ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")
