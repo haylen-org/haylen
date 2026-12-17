@@ -280,6 +280,11 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         private val pixels = ByteBuffer.allocateDirect(WIDTH * HEIGHT * 4).order(ByteOrder.nativeOrder())
         private val newest = ByteArray(WIDTH * HEIGHT * 4)
         private var hasFrame = false
+        // The planes of a frame and its pixels, which the thread of the camera fills again for every frame.
+        private var lumaPlane = ByteArray(0)
+        private var bluePlane = ByteArray(0)
+        private var redPlane = ByteArray(0)
+        private val converted = ByteArray(WIDTH * HEIGHT * 4)
         private var device: CameraDevice? = null
         private val opened = System.nanoTime()
         // The thread of the camera alone reads and writes these: whether `started` was called, whether the system released the camera and what runs once it did.
@@ -388,36 +393,53 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
         }
 
         // Turns the planes of a YUV frame into RGBA pixels with the coefficients of BT.601.
+        // Copies the planes out of their buffers at once and converts them with whole numbers in arrays, since a call of the buffers for every pixel takes longer than the time between two frames of the camera on a slow device.
         private fun convert(image: android.media.Image) {
             val (luma, blue, red) = image.planes
-            val lumaBytes = luma.buffer
-            val blueBytes = blue.buffer
-            val redBytes = red.buffer
-            pixels.clear()
+            lumaPlane = read(luma.buffer, lumaPlane)
+            bluePlane = read(blue.buffer, bluePlane)
+            redPlane = read(red.buffer, redPlane)
+            var out = 0
             for (y in 0 until HEIGHT) {
+                val lumaRow = y * luma.rowStride
+                val blueRow = (y / 2) * blue.rowStride
+                val redRow = (y / 2) * red.rowStride
                 for (x in 0 until WIDTH) {
-                    val brightness = (lumaBytes.get(y * luma.rowStride + x * luma.pixelStride).toInt() and 0xFF) - 16
-                    val chroma = (y / 2) * blue.rowStride + (x / 2) * blue.pixelStride
-                    val u = (blueBytes.get(chroma).toInt() and 0xFF) - 128
-                    val v = (redBytes.get((y / 2) * red.rowStride + (x / 2) * red.pixelStride).toInt() and 0xFF) - 128
-                    val scaled = 1.164f * brightness
-                    pixels.put(clamp(scaled + 1.596f * v)).put(clamp(scaled - 0.392f * u - 0.813f * v)).put(clamp(scaled + 2.017f * u)).put(255.toByte())
+                    val brightness = 298 * ((lumaPlane[lumaRow + x * luma.pixelStride].toInt() and 0xFF) - 16)
+                    val u = (bluePlane[blueRow + (x / 2) * blue.pixelStride].toInt() and 0xFF) - 128
+                    val v = (redPlane[redRow + (x / 2) * red.pixelStride].toInt() and 0xFF) - 128
+                    converted[out] = channel(brightness + 409 * v)
+                    converted[out + 1] = channel(brightness - 100 * u - 208 * v)
+                    converted[out + 2] = channel(brightness + 516 * u)
+                    converted[out + 3] = OPAQUE
+                    out += 4
                 }
             }
-            pixels.flip()
+
             synchronized(newest) {
-                pixels.get(newest)
+                converted.copyInto(newest)
                 hasFrame = true
             }
-            pixels.rewind()
+            pixels.clear()
+            pixels.put(converted)
+            pixels.flip()
             stream.push(pixels, WIDTH, HEIGHT, WIDTH * 4, (System.nanoTime() - opened) / 1e9)
         }
 
-        private fun clamp(value: Float): Byte = value.toInt().coerceIn(0, 255).toByte()
+        // The bytes of the buffer in the array, which takes a new array only when the size of the plane changes.
+        private fun read(buffer: ByteBuffer, kept: ByteArray): ByteArray {
+            val bytes = if (kept.size == buffer.remaining()) kept else ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            return bytes
+        }
+
+        // A channel of the conversion of BT.601, in 256ths, rounded and kept within a byte.
+        private fun channel(value: Int): Byte = ((value + 128) shr 8).coerceIn(0, 255).toByte()
 
         companion object {
             const val WIDTH = 640
             const val HEIGHT = 480
+            const val OPAQUE: Byte = -1
         }
     }
 
