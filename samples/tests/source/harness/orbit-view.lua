@@ -139,7 +139,7 @@ function OrbitView:frameAgain()
     self:fit(false)
 end
 
--- Carries the subject with its frame to a new middle, such as a vehicle that the camera follows: the box keeps its size around the middle, and the orbit eases its target there and keeps it within the box.
+-- Carries the subject with its frame to a new middle, such as a vehicle that the camera follows: the box keeps its size around the middle, and the orbit eases its target there, as far from the middle as the framing put it, and keeps it within the box.
 function OrbitView:moveSubject(middle)
     if not self.bounds then
         return
@@ -147,9 +147,16 @@ function OrbitView:moveSubject(middle)
     local half = (self.bounds.max - self.bounds.min) * 0.5
     self.bounds = m.box(middle - half, middle + half)
     if self.control then
-        self.control.targetBounds = m.box(self.bounds.min - half, self.bounds.max + half)
-        self.control.target = middle
+        local target = middle + self.targetOffset
+        self.control.targetBounds = OrbitView.targetBounds(self.bounds, target)
+        self.control.target = target
     end
+end
+
+-- The box that the target of the orbit stays in: the subject with half its size of room on each side, and the target that the framing found, which lies on the axis of the view at the depth of the middle of the subject and so may lie outside that room, below a wide and flat subject seen from low.
+function OrbitView.targetBounds(bounds, target)
+    local half = (bounds.max - bounds.min) * 0.5
+    return m.box(bounds.min - half, bounds.max + half):merged(target)
 end
 
 -- The turn of the camera around the vertical as the camera stands now, in radians, which grows as the camera circles to its right.
@@ -305,7 +312,7 @@ function OrbitView:fit(fresh)
     eye.projection = 'frustum'
     eye.edges = framed.edges
     eye.position = framed.target - eye.forward * distance
-    local half = (self.bounds.max - self.bounds.min) * 0.5
+    self.targetOffset = framed.target - self.bounds:center()
     self.control = graphics3d.newOrbitControl(eye, {
         target = framed.target,
         distance = distance,
@@ -313,7 +320,7 @@ function OrbitView:fit(fresh)
         maxDistance = distance * OrbitView.farthest,
         minPitch = -OrbitView.highestPitch,
         maxPitch = -OrbitView.lowestPitch,
-        targetBounds = m.box(self.bounds.min - half, self.bounds.max + half),
+        targetBounds = OrbitView.targetBounds(self.bounds, framed.target),
         smoothing = OrbitView.smoothing,
         rotateSpeed = OrbitView.rotateSpeed,
         stickSpeed = OrbitView.stickSpeed,
