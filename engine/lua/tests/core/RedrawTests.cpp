@@ -58,7 +58,7 @@ class RedrawTest : public ::testing::Test {
     };
 
     static constexpr std::uint64_t kSettle = haylen::core::Engine::kSettleFrames;
-    static constexpr std::string_view kOnChange = R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})";
+    static constexpr std::string_view kOnChange = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})";
 
     // A fixture of an app that redraws on change, which drew its first complete frames and the settle after them, with the application that the test gives.
     [[nodiscard]] static std::unique_ptr<test::LuaFixture> makeIdle(std::map<std::string, std::string> files = {}, std::unique_ptr<haylen::core::Application> application = nullptr) {

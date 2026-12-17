@@ -3,7 +3,7 @@
     "id": "rides-car",
     "name": "Rides Car",
     "version": "1.0.0",
-    "description": "Shows the city map of Ride Hailing on the car display, the Dashboard and the instrument cluster of CarPlay and on the car display of Android Auto and Android Automotive OS, with the previews of the trips and the guidance of the trip that the driver drives, whose maneuvers come from the Lua route.",
+    "description": "Shows the city map of Haylen Rides on the car display, the Dashboard and the instrument cluster of CarPlay and on the car display of Android Auto and Android Automotive OS, with the previews of the trips and the guidance of the trip that the driver drives, whose maneuvers come from the Lua route.",
     "implementations": {"ios": "native", "catalyst": "lua", "tvos": "lua", "visionos": "lua", "macos": "lua", "android": "native", "web": "lua", "windows": "lua", "linux": "lua"},
     "parameters": {
         "urlScheme": {"type": "string", "platforms": ["ios"], "default": "haylenridecar", "description": "URL scheme through which a shortcut of the CarPlay Dashboard brings the app to the car display."}

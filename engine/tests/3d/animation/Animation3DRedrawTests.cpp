@@ -49,7 +49,7 @@ class Animation3DRedrawTest : public ::testing::Test {
         app.frames(static_cast<int>(core::Engine::kSettleFrames) + 2);
     }
 
-    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}};
+    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}};
 };
 
 TEST_F(Animation3DRedrawTest, DrawsWhileAnAnimatorPlays) {

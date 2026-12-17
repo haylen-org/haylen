@@ -3,7 +3,7 @@ import MapKit
 import os
 import UIKit
 
-// The car displays of Ride Hailing on CarPlay: on the car display, a map template over the map that the app draws, with buttons whose images the app renders, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. The navigation bar and the map buttons hide a few seconds after the last touch and come back with a tap, as in the leading navigation apps, so the map fills the display. The Dashboard and the instrument cluster of CarPlay show the map that the app draws there, under the maneuvers that CarPlay shows of the guidance. It keeps what the app sent, so a car display that connects later shows it at once.
+// The car displays of Haylen Rides on CarPlay: on the car display, a map template over the map that the app draws, with buttons whose images the app renders, the previews of the trips that the app hands over and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route. The navigation bar and the map buttons hide a few seconds after the last touch and come back with a tap, as in the leading navigation apps, so the map fills the display. The Dashboard and the instrument cluster of CarPlay show the map that the app draws there, under the maneuvers that CarPlay shows of the guidance. It keeps what the app sent, so a car display that connects later shows it at once.
 @MainActor
 final class RidesCarNavigator: NSObject, CPMapTemplateDelegate {
     struct Trip: Decodable {

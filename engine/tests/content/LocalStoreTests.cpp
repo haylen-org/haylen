@@ -89,7 +89,7 @@ class LocalStoreTest : public ::testing::Test {
     }
 
     test::TemporaryDirectory folder;
-    Digest application = Manifest::identifyApplication("com.haylen.tests");
+    Digest application = Manifest::identifyApplication("com.haylen.app.tests");
     ContentKey key{test::ReleaseFixture::makeKey(1)};
 };
 
@@ -252,7 +252,7 @@ TEST_F(LocalStoreTest, OpensEmptyForAnotherApp) {
         const std::unique_ptr<LocalStore> store = open();
         store->commit([](StoreState& state) { state.acceptedGeneration = 9; });
     }
-    const LocalStore store(std::make_unique<FolderStoreFiles>(folder.getPath()), Manifest::identifyApplication("com.haylen.other"), kAppBuild);
+    const LocalStore store(std::make_unique<FolderStoreFiles>(folder.getPath()), Manifest::identifyApplication("com.haylen.app.other"), kAppBuild);
     EXPECT_EQ(store.getState().acceptedGeneration, 0U);
 }
 

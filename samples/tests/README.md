@@ -85,7 +85,7 @@ No test needs a setting that only `haylen.json` can give.
 
 ## Art of the fantasy theme
 
-The image theme of `GUI-033` in `content/interface/themes/fantasy/` is painted for the project with the `codex` command line and its `$imagegen` skill, as the project rules describe, in the style of [Tiny Island](../games/tiny-island/README.md#art), whose art is the standard of the repository. The tool `tools/interface/pack-fantasy-theme.py` packs the pieces into the atlas, writes the theme file and cuts the sheet of icons into icons of 128 pixels. Every prompt carries the key words of this guide.
+The image theme of `GUI-033` in `content/interface/themes/fantasy/` is painted for the project with the `codex` command line and its `$imagegen` skill, as the project rules describe, in the style of [Haylen Island](../games/tiny-island/README.md#art), whose art is the standard of the repository. The tool `tools/interface/pack-fantasy-theme.py` packs the pieces into the atlas, writes the theme file and cuts the sheet of icons into icons of 128 pixels. Every prompt carries the key words of this guide.
 
 | Part | Rule |
 | --- | --- |
@@ -99,7 +99,7 @@ The theme loads its pictures and surfaces with the `linear` filter, because the 
 
 ## Art of the categories
 
-The pictures of the categories are painted for the project with the `codex` command line and its `$imagegen` skill in the style of [Tiny Island](../games/tiny-island/README.md#art), whose art is the standard of the repository, as the project rules describe, a sheet of pieces at a time, then cut, scaled and placed locally. Every prompt carries the key words of this guide, and the states and frames of one piece are painted in one sheet or as edits of the first piece, so they keep its shape and size. The pictures load with the `linear` filter, because they are painted in high definition and the screen scales them.
+The pictures of the categories are painted for the project with the `codex` command line and its `$imagegen` skill in the style of [Haylen Island](../games/tiny-island/README.md#art), whose art is the standard of the repository, as the project rules describe, a sheet of pieces at a time, then cut, scaled and placed locally. Every prompt carries the key words of this guide, and the states and frames of one piece are painted in one sheet or as edits of the first piece, so they keep its shape and size. The pictures load with the `linear` filter, because they are painted in high definition and the screen scales them.
 
 | Part | Rule |
 | --- | --- |
@@ -138,7 +138,7 @@ The effects load the atlas with the `linear` filter, because the art is painted 
 
 ## Art of the stress tests
 
-The pictures of the Stress tests in `content/stress/` are painted for the project with the `codex` command line and its `$imagegen` skill in the style of [Tiny Island](../games/tiny-island/README.md#art), then cut and scaled into place. They load with the `linear` filter, because they are painted in high definition and the screen scales them, and the atlases of the fish and of the toys with mipmaps, because the pond and the bin show them at a fraction of their size. Every prompt carries the key words of this guide.
+The pictures of the Stress tests in `content/stress/` are painted for the project with the `codex` command line and its `$imagegen` skill in the style of [Haylen Island](../games/tiny-island/README.md#art), then cut and scaled into place. They load with the `linear` filter, because they are painted in high definition and the screen scales them, and the atlases of the fish and of the toys with mipmaps, because the pond and the bin show them at a fraction of their size. Every prompt carries the key words of this guide.
 
 | Part | Rule |
 | --- | --- |

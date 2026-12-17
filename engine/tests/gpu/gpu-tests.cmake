@@ -117,10 +117,10 @@ if(HAYLEN_PLATFORM MATCHES "^(ios|tvos)$" AND NOT HAYLEN_CATALYST AND NOT CMAKE_
     MACOSX_BUNDLE ON
     MACOSX_BUNDLE_INFO_PLIST "${haylen_tests_dir}/gpu/apple/Info.plist.in"
     MACOSX_BUNDLE_BUNDLE_NAME "Haylen GPU Tests"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "com.haylen.gputests"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "com.haylen.app.gputests"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
     MACOSX_BUNDLE_BUNDLE_VERSION "1"
-    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.haylen.gputests"
+    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "com.haylen.app.gputests"
     XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Automatic"
   )
   target_link_libraries(haylen-gpu-tests PRIVATE GTest::gtest "-framework UIKit")

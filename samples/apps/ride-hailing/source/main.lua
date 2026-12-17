@@ -1,4 +1,4 @@
--- Ride Hailing: rides across a made-up city whose day map fills the screen, with live traffic, the search of a destination, six kinds of ride, the whole trip from the search for a driver to the rating, the past trips, the wallet and the account behind a menu, in a sunny look of white sheets, ink and yellow.
+-- Haylen Rides: rides across a made-up city whose day map fills the screen, with live traffic, the search of a destination, six kinds of ride, the whole trip from the search for a driver to the rating, the past trips, the wallet and the account behind a menu, in a sunny look of white sheets, ink and yellow.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local system = require('haylen.system')

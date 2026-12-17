@@ -855,7 +855,7 @@ local scene = require('haylen.scene')
 local text = require('haylen.text')
 
 -- The title is shaped once and drawn twice every frame, as a shadow and as the text.
-local title = text.layout(nil, 'Tiny Island', {size = 64})
+local title = text.layout(nil, 'Haylen Island', {size = 64})
 
 scene.push({
     renderUi = function(self)

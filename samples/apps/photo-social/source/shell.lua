@@ -274,7 +274,7 @@ end
 function Shell.wordmark(size)
     return ui.row{gap = Style.space.s,
         ui.image{image = 'images/logo.svg', width = size, height = size, accessibilityHidden = true},
-        ui.label{text = 'Photo Social', font = 'title', wrap = false, style = Style.text('title', Style.type.heading)},
+        ui.label{text = 'Haylen Photos', font = 'title', wrap = false, style = Style.text('title', Style.type.heading)},
     }
 end
 

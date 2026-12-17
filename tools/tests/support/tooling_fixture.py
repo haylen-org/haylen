@@ -44,7 +44,7 @@ class ToolingFixture:
             (folder / "source").mkdir(exist_ok=True)
             (folder / "source" / "main.lua").write_text("print('hello')\n", encoding="utf-8")
         # A key whose value is None stays out of the manifest.
-        defaults = {"name": "Test App", "identifier": "com.haylen.tests", "version": "1.0.0", **document}
+        defaults = {"name": "Test App", "identifier": "com.haylen.app.tests", "version": "1.0.0", **document}
         manifest = {key: value for key, value in defaults.items() if value is not None}
         (folder / AppManifest.FILE).write_text(json.dumps(manifest, indent=4), encoding="utf-8")
         return folder

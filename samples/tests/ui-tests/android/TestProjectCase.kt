@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.graphics.Rect
 import androidx.test.uiautomator.By

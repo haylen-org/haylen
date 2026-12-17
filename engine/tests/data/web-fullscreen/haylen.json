@@ -1,6 +1,6 @@
 {
-    "name": "Web Fullscreen",
-    "identifier": "com.haylen.webfullscreen",
+    "name": "Haylen Web Fullscreen",
+    "identifier": "com.haylen.app.webfullscreen",
     "version": "1.0.0",
     "category": "developer"
 }

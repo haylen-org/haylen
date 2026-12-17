@@ -21,7 +21,7 @@ namespace haylen::lua::debug {
 // Runs an app in development whose scene draws a sprite and a tree of nodes through a zoomed camera, with the inspector open and the pick on the screen on, and presses and drags on the screen with a finger.
 class PickingTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
-    PickingTest() : test::LuaUiFixture({{"haylen.json", R"({"name": "Picking", "identifier": "com.haylen.picking"})"}}, {.development = true}) {}
+    PickingTest() : test::LuaUiFixture({{"haylen.json", R"({"name": "Picking", "identifier": "com.haylen.app.picking"})"}}, {.development = true}) {}
 
     void SetUp() override {
         // clang-format off
@@ -167,7 +167,7 @@ TEST_F(PickingTest, LeavesThePressToTheAppWhileThePickIsOff) {
 
 // Outside development nothing of the pick runs, and turning it on fails.
 TEST(PickingOutsideDevelopmentTest, RefusesThePick) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Picking", "identifier": "com.haylen.picking", "debug": {"console": true}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Picking", "identifier": "com.haylen.app.picking", "debug": {"console": true}})"}});
     EXPECT_NE(fixture.lua("require('haylen.debug').setPicking(true)").find("The pick on the screen works only in development runs, such as the runs of \"haylen app run\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.debug').picking())"), "false");
     EXPECT_FALSE(fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer().isPicking());

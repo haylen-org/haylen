@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.haylen.uitests"
+    namespace = "com.haylen.app.uitests"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.haylen.uitests"
+        applicationId = "com.haylen.app.uitests"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

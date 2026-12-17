@@ -61,7 +61,7 @@ TEST_F(ConfigTest, TheApplicationValidatesTheSectionAndScriptsReadIt) {
     Application application;
     EXPECT_THROW(application.configure(wrong), std::invalid_argument);
 
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Lua Config", "identifier": "com.haylen.tests", "lua": {"memoryBudget": 256}})"}, {"source/main.lua", ""}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Lua Config", "identifier": "com.haylen.app.tests", "lua": {"memoryBudget": 256}})"}, {"source/main.lua", ""}});
     EXPECT_EQ(fixture.lua("local lua = require('haylen').config.lua return lua.memoryBudget .. ' ' .. lua.reload .. ' ' .. #lua.autoloads"), "256.0 module 0");
 }
 

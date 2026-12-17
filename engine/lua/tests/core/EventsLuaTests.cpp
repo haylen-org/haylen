@@ -154,7 +154,7 @@ TEST(EventsLuaTest, ReceivesEngineLifecycleEvents) {
 
 // An event of the engine reaches Lua as one table of the registered fields of its type, with enums by their names and without the fields that hold nothing.
 TEST(EventsLuaTest, ReceivesTheRegisteredFieldsOfEngineEvents) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
     // clang-format off
     fixture.runLua(R"(
         events = require('haylen.events')
@@ -433,7 +433,7 @@ TEST(CoreLuaTest, OwnersGiveTheirModeOncePerFrame) {
 TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
     // clang-format off
     test::LuaFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "lua": {"autoloads": ["state.player-data"]}})"},
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["state.player-data"]}})"},
         {"source/state/player-data.lua", R"(
             local data = {coins = 0, log = {}}
             function data:start() self.log[#self.log + 1] = 'start' end
@@ -471,7 +471,7 @@ TEST(AutoloadTest, LoadsModulesBeforeMainAndRunsTheirCallbacks) {
 // The error screen stops the app, so its autoloads hear no more events, like its scenes.
 TEST(AutoloadTest, HearsNoEventsWhileTheErrorScreenShows) {
     test::LuaFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "lua": {"autoloads": ["listener"]}})"},
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["listener"]}})"},
         {"source/listener.lua", "heard = {} return {event = function(self, event) heard[#heard + 1] = event.type end}"},
     });
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A});
@@ -485,7 +485,7 @@ TEST(AutoloadTest, HearsNoEventsWhileTheErrorScreenShows) {
 TEST(AutoloadTest, StopsEveryAutoloadWhenOneFails) {
     // clang-format off
     test::LuaFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "lua": {"autoloads": ["first", "second"]}})"},
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["first", "second"]}})"},
         {"source/first.lua", "return {stop = function() stopped = 'first' end}"},
         {"source/second.lua", "return {stop = function() error('second cannot stop') end}"},
     });
@@ -497,7 +497,7 @@ TEST(AutoloadTest, StopsEveryAutoloadWhenOneFails) {
 }
 
 TEST(AutoloadTest, ReportsModulesThatAreNotTables) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "lua": {"autoloads": ["broken"]}})"}, {"source/broken.lua", "return 5"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lua": {"autoloads": ["broken"]}})"}, {"source/broken.lua", "return 5"}});
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("must return a table"), std::string::npos);
 }

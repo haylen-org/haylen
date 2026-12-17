@@ -67,7 +67,7 @@ TEST(Physics3DLuaTest, EndsAWorldWithItsOwnerOrWhenDestroyed) {
 }
 
 TEST(Physics3DLuaTest, StartsEveryWorldFromThePhysics3DSectionOfHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "temporaryMemory": 4}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.app.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "temporaryMemory": 4}})"}});
     EXPECT_EQ(fixture.lua("local world = require('haylen.physics3d').newWorld({positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.temporaryMemory)"), "-1.62 8 1 4");
 }
 
@@ -358,7 +358,7 @@ TEST(Physics3DLuaTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutli
 }
 
 TEST(Physics3DLuaTest, FiltersCollisionsByTheCategoriesOfHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Layers", "identifier": "com.haylen.layers", "physics3d": {"categories": ["ground", "player", "ghost"]}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Layers", "identifier": "com.haylen.app.layers", "physics3d": {"categories": ["ground", "player", "ghost"]}})"}});
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')

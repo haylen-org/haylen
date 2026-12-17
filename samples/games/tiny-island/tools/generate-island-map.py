@@ -1,4 +1,4 @@
-"""Generates the Tiny Island map as Tiled JSON files that open and edit in Tiled 1.12.
+"""Generates the Haylen Island map as Tiled JSON files that open and edit in Tiled 1.12.
 
 The island shape comes from seeded noise, so the same seed always gives the same map. The tilesets use the images and atlases in `content/world` of the sample. Run it from the repository with `uv run samples/games/tiny-island/tools/generate-island-map.py`.
 """
@@ -15,7 +15,7 @@ from typing import ClassVar
 
 
 class IslandMap:
-    """Generates the Tiny Island map and its tilesets from a seed."""
+    """Generates the Haylen Island map and its tilesets from a seed."""
 
     TILE = 64
     WIDTH = 56
@@ -478,7 +478,7 @@ class IslandMap:
     @staticmethod
     def main() -> None:
         parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-        parser.add_argument("--package", type=Path, default=Path(__file__).resolve().parents[1], help="The Tiny Island package folder, the sample that holds this tool by default.")
+        parser.add_argument("--package", type=Path, default=Path(__file__).resolve().parents[1], help="The Haylen Island package folder, the sample that holds this tool by default.")
         parser.add_argument("--seed", type=int, default=20260927)
         args = parser.parse_args()
 

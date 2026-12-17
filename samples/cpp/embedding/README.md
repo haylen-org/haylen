@@ -1,6 +1,6 @@
-# 🧩 C++ Embedding
+# 🧩 Haylen Embedding
 
-C++ Embedding is a C++ app sample that runs the whole engine from a project of its own. Its scene draws the symbol of Haylen, which floats a little above and below the middle of the safe area, with a comet of dots that circles it and passes behind it, under a title. It runs no Lua, so its package holds only `haylen.json` and `content/`.
+Haylen Embedding is a C++ app sample that runs the whole engine from a project of its own. Its scene draws the symbol of Haylen, which floats a little above and below the middle of the safe area, with a comet of dots that circles it and passes behind it, under a title. It runs no Lua, so its package holds only `haylen.json` and `content/`.
 
 ## Running it
 

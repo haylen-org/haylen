@@ -13,7 +13,7 @@ class PhysicsGltf3DLuaTest : public ::testing::Test {
     // The glTF test files with the collision categories that the filters of `physics.gltf` name.
     [[nodiscard]] static std::map<std::string, std::string> files() {
         std::map<std::string, std::string> package = test::GltfFiles::getPackageFiles();
-        package["haylen.json"] = R"({"name": "Physics", "identifier": "com.haylen.physics", "physics3d": {"categories": ["props", "ghosts"]}})";
+        package["haylen.json"] = R"({"name": "Physics", "identifier": "com.haylen.app.physics", "physics3d": {"categories": ["props", "ghosts"]}})";
         return package;
     }
 };

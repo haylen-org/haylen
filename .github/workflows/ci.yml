@@ -513,8 +513,8 @@ jobs:
         run: pip install cmake
       - name: Create the starter apps and a plugin
         run: |
-          uv run --locked haylen --verbose new build/starter --identifier com.haylen.starter --category game
-          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.startercpp --category game
+          uv run --locked haylen --verbose new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
           uv run --locked haylen --verbose plugin new build/echo-check
           uv run --locked haylen --verbose plugin add build/echo-check --app build/starter
       - name: Package the protected release as installers
@@ -550,8 +550,8 @@ jobs:
       - name: Create the starter apps and a plugin
         shell: bash
         run: |
-          uv run --locked haylen --verbose new build/starter --identifier com.haylen.starter --category game
-          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.startercpp --category game
+          uv run --locked haylen --verbose new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
           uv run --locked haylen --verbose plugin new build/echo-check
           uv run --locked haylen --verbose plugin add build/echo-check --app build/starter
       - name: Package the protected release as an installer
@@ -633,8 +633,8 @@ jobs:
           name: android-sdk
       - name: Create the starter apps and an upload key
         run: |
-          uv run --locked haylen --verbose new build/starter --identifier com.haylen.starter --category game
-          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.startercpp --category game
+          uv run --locked haylen --verbose new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
           uv run --locked haylen --verbose app sign build/starter --target android
       - name: Build the protected release
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target android --config Release
@@ -680,7 +680,7 @@ jobs:
         if: always()
       - uses: ./.github/actions/caches
 
-  # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Tiny Island as a macOS and as a Mac Catalyst app, and the quit of Tiny Island on macOS.
+  # The UI tests of the Mac on the runner of the job, which nobody else uses, so their clicks and keys reach only the apps they test: the text input of the test project and the start of Haylen Island as a macOS and as a Mac Catalyst app, and the quit of Haylen Island on macOS.
   apple-mac-ui:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'full'
     name: Mac UI tests
@@ -707,11 +707,11 @@ jobs:
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target macos --ui-test MacTextInputTests --ui-test KeyboardTests
       - name: UI tests of the Mac Catalyst app
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/tests --target catalyst --ui-test MacTextInputTests --ui-test KeyboardTests
-      - name: Start Tiny Island on macOS
+      - name: Start Haylen Island on macOS
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/games/tiny-island --target macos
-      - name: Start Tiny Island on Mac Catalyst
+      - name: Start Haylen Island on Mac Catalyst
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --ui samples/games/tiny-island --target catalyst
-      - name: Quit Tiny Island on macOS
+      - name: Quit Haylen Island on macOS
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} test --target macos --app samples/games/tiny-island
       - name: Keep the results of the UI tests
         if: failure()
@@ -752,8 +752,8 @@ jobs:
         run: uv run --locked haylen --verbose sdk join build/slices/*
       - name: Create the starter apps
         run: |
-          uv run --locked haylen --verbose new build/starter --identifier com.haylen.starter --category game
-          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.startercpp --category game
+          uv run --locked haylen --verbose new build/starter --identifier com.haylen.app.starter --category game
+          uv run --locked haylen --verbose new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
       - name: Build the protected release for the iOS simulator
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app build build/starter --target ios-simulator --config Release
       - name: Build the C++ app for the iOS simulator

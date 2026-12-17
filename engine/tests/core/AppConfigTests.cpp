@@ -45,8 +45,8 @@ class AppConfigTest : public ::testing::Test {
 TEST_F(AppConfigTest, ReadsEveryField) {
     // clang-format off
     const AppConfig config = AppConfig::fromJson(Json::parse(R"({
-        "name": "Tiny Island",
-        "identifier": "com.haylen.tinyisland",
+        "name": "Haylen Island",
+        "identifier": "com.haylen.app.island",
         "version": "2.0.0",
         "build": 14,
         "window": {"title": "Island", "width": 800, "height": 600, "fullscreen": true, "maxPixelDensity": 2, "resizable": false, "vsync": false, "sampleCount": 4},
@@ -62,8 +62,8 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     })"));
     // clang-format on
 
-    EXPECT_EQ(config.name, "Tiny Island");
-    EXPECT_EQ(config.identifier, "com.haylen.tinyisland");
+    EXPECT_EQ(config.name, "Haylen Island");
+    EXPECT_EQ(config.identifier, "com.haylen.app.island");
     EXPECT_EQ(config.version, "2.0.0");
     EXPECT_EQ(config.build, 14U);
     EXPECT_EQ(config.window.title, "Island");
@@ -144,12 +144,12 @@ TEST_F(AppConfigTest, KeepsTheSectionsThatTheApplicationReads) {
 
 // The description, the company and the copyright that desktops and installers show follow the name of the app until it gives its own, and the website stays empty.
 TEST_F(AppConfigTest, ThePublisherFollowsTheNameUntilTheAppGivesItsOwn) {
-    const AppConfig named = AppConfig::fromJson(Json{{"name", "Tiny Island"}});
-    EXPECT_EQ(named.description, "Tiny Island");
-    EXPECT_EQ(named.company, "Tiny Island");
-    EXPECT_EQ(named.copyright, "Copyright \xC2\xA9 Tiny Island");
+    const AppConfig named = AppConfig::fromJson(Json{{"name", "Haylen Island"}});
+    EXPECT_EQ(named.description, "Haylen Island");
+    EXPECT_EQ(named.company, "Haylen Island");
+    EXPECT_EQ(named.copyright, "Copyright \xC2\xA9 Haylen Island");
 
-    const AppConfig published = AppConfig::fromJson(Json{{"name", "Tiny Island"}, {"description", "Sail between islands."}, {"company", "Harbor Games"}});
+    const AppConfig published = AppConfig::fromJson(Json{{"name", "Haylen Island"}, {"description", "Sail between islands."}, {"company", "Harbor Games"}});
     EXPECT_EQ(published.description, "Sail between islands.");
     EXPECT_EQ(published.copyright, "Copyright \xC2\xA9 Harbor Games");
     EXPECT_EQ(AppConfig::fromJson(Json{{"copyright", "Copyright 2026 Harbor Games"}}).copyright, "Copyright 2026 Harbor Games");

@@ -1,6 +1,6 @@
 {
-    "name": "Lua Benchmark",
-    "identifier": "com.haylen.luabenchmark",
+    "name": "Haylen Lua Benchmark",
+    "identifier": "com.haylen.app.luabenchmark",
     "version": "1.0.0",
     "category": "developer",
     "window": {

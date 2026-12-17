@@ -303,7 +303,7 @@ TEST_F(EngineTest, ComesBackInactiveWhileTheWindowLacksTheFocus) {
 }
 
 TEST_F(EngineTest, PublishesTheKeyboardAndTheNetwork) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}});
     haylen::core::Engine& engine = fixture.engine();
     std::vector<std::string> log;
     const test::EventLog events(engine, log, {"keyboardShown", "keyboardHidden", "networkOnline", "networkOffline"});
@@ -405,7 +405,7 @@ TEST_F(EngineTest, KeepsHeldTouchesOnTheirScreenPointAcrossAResize) {
 
 // An app of any orientation turns its design with the screen, so a phone turned on its side keeps the size of the design units and lays out wide.
 TEST_F(EngineTest, TurnsTheDesignOfAnAppOfAnyOrientationWithTheScreen) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "orientation": "any", "design": {"width": 440, "height": 956, "scaling": "expand"}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "orientation": "any", "design": {"width": 440, "height": 956, "scaling": "expand"}})"}});
     haylen::core::Engine& engine = fixture.engine();
     fixture.host().resize({1320.0F, 2868.0F});
     fixture.frames(1);
@@ -421,14 +421,14 @@ TEST_F(EngineTest, TurnsTheDesignOfAnAppOfAnyOrientationWithTheScreen) {
 }
 
 TEST_F(EngineTest, KeepsTheDesignOfAnAppOfOneOrientation) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "orientation": "landscape", "design": {"width": 1920, "height": 1080}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "orientation": "landscape", "design": {"width": 1920, "height": 1080}})"}});
     fixture.host().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getViewport().getDesignSize(), haylen::math::Vec2(1920.0F, 1080.0F));
 }
 
 TEST_F(EngineTest, HaltsUpdatesByTheLifecycleOptions) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "lifecycle": {"pauseOnFocusLoss": true, "muteOnFocusLoss": true}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "lifecycle": {"pauseOnFocusLoss": true, "muteOnFocusLoss": true}})"}});
     haylen::core::Engine& engine = fixture.engine();
     EXPECT_TRUE(engine.getLifecycle().pauseOnBackground);
     EXPECT_TRUE(engine.getLifecycle().pauseOnFocusLoss);
@@ -855,7 +855,7 @@ TEST_F(EngineTest, ExposesServicesAndPlatformName) {
     test::LuaFixture fixture;
     haylen::core::Engine& engine = fixture.engine();
     EXPECT_EQ(engine.getPlatformName(), "headless");
-    EXPECT_EQ(engine.getConfig().identifier, "com.haylen.tests");
+    EXPECT_EQ(engine.getConfig().identifier, "com.haylen.app.tests");
     EXPECT_EQ(&engine.getWindow(), &fixture.host());
     EXPECT_EQ(engine.getPackage().getName(), "test");
     EXPECT_NE(engine.getService<lua::ScriptPlugin>().getState(), nullptr);

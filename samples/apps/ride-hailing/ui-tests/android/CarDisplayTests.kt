@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -12,7 +12,7 @@ import org.junit.Test
 import java.util.regex.Pattern
 import kotlin.math.abs
 
-// The car display of Android Automotive OS shows the city map that Ride Hailing draws on the surface of the navigation template of the Car App Library, while the window of the app on the phone side stays in the background. The test runs the car at night, whose map draws the route and the car in the yellow of the app, so the yellow pixels tell the route of a trip from the car alone. It previews the trips, starts the first one, follows the guidance and checks that the map keeps moving with the car, then ends the guidance.
+// The car display of Android Automotive OS shows the city map that Haylen Rides draws on the surface of the navigation template of the Car App Library, while the window of the app on the phone side stays in the background. The test runs the car at night, whose map draws the route and the car in the yellow of the app, so the yellow pixels tell the route of a trip from the car alone. It previews the trips, starts the first one, follows the guidance and checks that the map keeps moving with the car, then ends the guidance.
 class CarDisplayTests : HaylenUiTestCase() {
     companion object {
         const val CAR_ACTIVITY = "androidx.car.app.activity.CarAppActivity"

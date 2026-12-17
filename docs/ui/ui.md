@@ -2,7 +2,7 @@
 
 This guide teaches you how to build the interface of an app, step by step. You mount a GUI, lay it out and place it on the screen. Then you react to the player, give the GUI a look, move the focus with every device, share the screen with the game and scroll long content, following the design guidelines of Haylen. It is for anyone who builds menus, HUDs, settings screens, dialogs or touch controls. The reference pages [`haylen.ui`](../lua-api/ui.md) and [`haylen.imgui`](../lua-api/imgui.md) list every property, function, event and error.
 
-The examples often come from the Tiny Island sample. Its theme is `samples/games/tiny-island/content/ui/theme.json`, its screens are in `samples/games/tiny-island/source/scenes/`, its HUD is `samples/games/tiny-island/source/ui/hud.lua`, and its shared building blocks are in `samples/games/tiny-island/source/ui/widgets.lua`.
+The examples often come from the Haylen Island sample. Its theme is `samples/games/tiny-island/content/ui/theme.json`, its screens are in `samples/games/tiny-island/source/scenes/`, its HUD is `samples/games/tiny-island/source/ui/hud.lua`, and its shared building blocks are in `samples/games/tiny-island/source/ui/widgets.lua`.
 
 ## Pick a module
 
@@ -198,7 +198,7 @@ ui.mount(ui.column{
     justify = 'center',
     alignItems = 'center',
     gap = 24,
-    ui.label{text = 'Tiny Island', font = 'title'},
+    ui.label{text = 'Haylen Island', font = 'title'},
     ui.button{text = 'Play', variant = 'primary', width = 480},
     ui.button{text = 'Options', width = 480},
     ui.button{text = 'Credits', variant = 'link', align = 'end'},
@@ -233,7 +233,7 @@ Cards and panels add padding from two places. Their own `padding` applies when i
 
 ### A HUD layout
 
-The Tiny Island HUD shows the usual shape of a game HUD. A padded root column holds a top row. The row has the survivor panel with its meters on the left, a growing spacer, and the day panel and the pause button on the right. A second growing spacer pushes the touch controls to the bottom. The notices of the run are [messages](navigation.md#messages) at the top, which float over the HUD without taking room in it.
+The Haylen Island HUD shows the usual shape of a game HUD. A padded root column holds a top row. The row has the survivor panel with its meters on the left, a growing spacer, and the day panel and the pause button on the right. A second growing spacer pushes the touch controls to the bottom. The notices of the run are [messages](navigation.md#messages) at the top, which float over the HUD without taking room in it.
 
 ```lua
 local ui = require('haylen.ui')
@@ -353,11 +353,11 @@ end)
 
 ## Place it on the screen
 
-Sizes and positions are design units of the `design` resolution in `haylen.json`, which is 1920 by 1080 in Tiny Island and by default. The metrics of the built-in themes suit that resolution. The [rendering guide](../graphics/rendering.md) explains the scaling policies that map design units to the screen. The functions [`viewport.setScaling`](../lua-api/viewport.md#viewportsetscalingpolicy) and [`viewport.setDesignSize`](../lua-api/viewport.md#viewportsetdesignsizewidth-height) change them while the app runs, and every GUI lays out in the new areas from the next frame on.
+Sizes and positions are design units of the `design` resolution in `haylen.json`, which is 1920 by 1080 in Haylen Island and by default. The metrics of the built-in themes suit that resolution. The [rendering guide](../graphics/rendering.md) explains the scaling policies that map design units to the screen. The functions [`viewport.setScaling`](../lua-api/viewport.md#viewportsetscalingpolicy) and [`viewport.setDesignSize`](../lua-api/viewport.md#viewportsetdesignsizewidth-height) change them while the app runs, and every GUI lays out in the new areas from the next frame on.
 
 ### The safe area
 
-The app draws over the whole screen on every platform, under notches, dynamic islands, rounded corners and gesture bars. The safe area is the part of the screen that they leave free. By default, `ui.mount` lays out the root of a GUI inside the safe area, so its controls are never hidden. Every Tiny Island screen, the HUD included, keeps that default.
+The app draws over the whole screen on every platform, under notches, dynamic islands, rounded corners and gesture bars. The safe area is the part of the screen that they leave free. By default, `ui.mount` lays out the root of a GUI inside the safe area, so its controls are never hidden. Every Haylen Island screen, the HUD included, keeps that default.
 
 A GUI that paints a background to the edges of the screen mounts with `placement = 'screen'`. It then keeps its controls inside the safe area with a `safeArea` node or with anchors. Toasts, snackbars and banners always appear at the top or the bottom edge of the safe area, stacked so they never cover each other.
 
@@ -493,7 +493,7 @@ You change a mounted GUI by node id instead of building it again:
 
 Values that the player changed, such as typed text or a moved slider, stay in the component. A `set` changes them only when it names that same property.
 
-A `set` costs a check of the merged properties, so set only what changed. The Tiny Island HUD checks a dozen values every frame and calls `set` only when one of them changed. It compares a translation by the plain value it shows, so it sets the day label again only when the day number changes.
+A `set` costs a check of the merged properties, so set only what changed. The Haylen Island HUD checks a dozen values every frame and calls `set` only when one of them changed. It compares a translation by the plain value it shows, so it sets the day label again only when the day number changes.
 
 ```lua
 local ui = require('haylen.ui')
@@ -599,7 +599,7 @@ local tween = require('haylen.tween')
 local ui = require('haylen.ui')
 
 local menu = ui.mount(ui.column{align = 'center', gap = 16,
-    ui.label{id = 'title', text = 'Tiny Island', font = 'title'},
+    ui.label{id = 'title', text = 'Haylen Island', font = 'title'},
     ui.button{id = 'play', text = 'Play', variant = 'primary'},
 })
 
@@ -654,7 +654,7 @@ local ui = require('haylen.ui')
 ui.setTheme(ui.loadTheme('ui/harbor.json', 'dark'))
 ```
 
-Tiny Island loads its theme this way at startup, in its `source/main.lua`.
+Haylen Island loads its theme this way at startup, in its `source/main.lua`.
 
 A theme also holds tokens: a palette of named colors, spaces, radii, levels of elevation, durations and easings of motion, a type scale and a density. A style names a token instead of a value, such as `padding = 'space.medium'` or `background = 'palette.brand'`, and takes the value of the theme on screen, so a switch moves it. The guide [styles](styles.md#tokens-and-themes) explains every token, and the [theme schema](../../tools/haylen/schemas/theme.schema.json) describes every key of a theme file, which `tools/tests/repository/test_themes.py` checks for every theme of the repository.
 
@@ -685,7 +685,7 @@ Every part that a component draws reads its theme. The shadows of floating surfa
 
 Labels choose a font role: `body`, `caption`, `button`, `heading`, `title` or `monospace`. Fonts are sized when drawn, so one registered font serves every role and size. The size of a role is the size of its em square, like every text size of the engine. So one type scale draws every font at the same scale, and a font with tall ascenders or deep descenders gets taller lines instead of smaller letters. A role can name a font family registered with `ui.addFont(name, family)`. Then the components draw the characters that its faces lack from the fallback fonts of the family, so one theme serves every language, Japanese included. A role with `bold` or `italic` draws with those faces of the family. A role with `ligatures = false` keeps a glyph for every letter, as the `monospace` role does for code, whose text also breaks only between its tokens. Each fallback draws at the size of the em square of its face, so symbols match the letters around them.
 
-Text drawn straight over the game needs an outline to stay readable. The Tiny Island titles and captions use `color = 'onAccent'` with a dark `outline` for that reason.
+Text drawn straight over the game needs an outline to stay readable. The Haylen Island titles and captions use `color = 'onAccent'` with a dark `outline` for that reason.
 
 ```lua
 local ui = require('haylen.ui')
@@ -701,11 +701,11 @@ ui.mount(ui.column{align = 'center',
 
 A surface paints a part of a component with a nine-slice image instead of flat colors, such as the paper panels and wooden dialogs of a textured game. A nine-slice image is cut into nine pieces. The four corners keep their size, while the edges and the center stretch or tile to fill the bounds. The built-in themes have no surfaces. The reference lists [every surface and every key of an image](../lua-api/ui.md#theme-surfaces).
 
-The key `slice` is measured in texture pixels and drawn at `scale`, while `padding` is in design units. Insets of four numbers run clockwise from the top: top, right, bottom and left. A theme may leave out the hover or pressed surface of a button, and the normal surface of the same button stands in for it. Tiny Island gives its buttons hover states with the same image and a different `tint`.
+The key `slice` is measured in texture pixels and drawn at `scale`, while `padding` is in design units. Insets of four numbers run clockwise from the top: top, right, bottom and left. A theme may leave out the hover or pressed surface of a button, and the normal surface of the same button stands in for it. Haylen Island gives its buttons hover states with the same image and a different `tint`.
 
-A surface image ignores the color the component would use, so every tone of a progress bar would look alike. With `colorize = true`, the image is multiplied with that color, so one light image serves every color. Tiny Island draws the fill of every HUD bar from one light image, `track-fill.png`. The tone of each `progress` node turns it green for health, orange for food and fuel, and red when one runs low.
+A surface image ignores the color the component would use, so every tone of a progress bar would look alike. With `colorize = true`, the image is multiplied with that color, so one light image serves every color. Haylen Island draws the fill of every HUD bar from one light image, `track-fill.png`. The tone of each `progress` node turns it green for health, orange for food and fuel, and red when one runs low.
 
-The fill of toggles, sliders and progress bars stays inside the `padding` of the `track` surface, so a framed bar keeps its frame visible around the fill. Tiny Island pads its groove by 5 units, so the fill sits inside its outline. A toggle draws its `track` in every state. Its `trackFill` fills the groove and fades in as the `knob` slides on. So the track never moves, an empty groove means off and a full one means on.
+The fill of toggles, sliders and progress bars stays inside the `padding` of the `track` surface, so a framed bar keeps its frame visible around the fill. Haylen Island pads its groove by 5 units, so the fill sits inside its outline. A toggle draws its `track` in every state. Its `trackFill` fills the groove and fades in as the `knob` slides on. So the track never moves, an empty groove means off and a full one means on.
 
 ```json
 {
@@ -769,7 +769,7 @@ ui.mount(ui.column{gap = 16,
 
 The test `GUI-034` of the test project plays every sound of a theme, with a silent button, a button with its own sound and a switch that mutes the bus.
 
-### The Tiny Island theme
+### The Haylen Island theme
 
 The file `samples/games/tiny-island/content/ui/theme.json` turns the `dark` theme into the casual fantasy look of the game, with art painted for it in high definition. It is a good model for a textured theme:
 
@@ -787,7 +787,7 @@ The switch of the settings screen shows how the surfaces work together. Off, it 
 
 ### The fantasy theme of the test project
 
-The folder `samples/tests/content/interface/themes/fantasy/` holds an image theme in the casual fantasy look of Tiny Island, made for any app to take. It has `theme.json`, the atlas `atlas.png` with every piece of the theme, and eight icons of 128 pixels in `icons/`. Copy the folder into the `content/` folder of your app under the same path, with the font `fonts/lilita-one-regular.ttf` and its license, and load it on top of `dark`. The test `GUI-033` of the test project shows every component in it next to the default theme, at several UI scales.
+The folder `samples/tests/content/interface/themes/fantasy/` holds an image theme in the casual fantasy look of Haylen Island, made for any app to take. It has `theme.json`, the atlas `atlas.png` with every piece of the theme, and eight icons of 128 pixels in `icons/`. Copy the folder into the `content/` folder of your app under the same path, with the font `fonts/lilita-one-regular.ttf` and its license, and load it on top of `dark`. The test `GUI-033` of the test project shows every component in it next to the default theme, at several UI scales.
 
 ```lua
 local ui = require('haylen.ui')
@@ -842,7 +842,7 @@ Buttons, choices, inputs, rows, slots, play areas and the other interactive part
 
 An app remaps any of them by defining an action with the same name in its action map, and the others keep their built-in bindings. The UI hears the gamepads that the default action map reads, so a game that hands the menus to one player sets the `devices` of the default map to the gamepad of that player, and the other players move nothing in the menus. Their presses stay with their own maps, as the [input guide](../input/input.md#local-multiplayer) explains.
 
-A screen gives the first focus with `autofocus = true` on a node, or with `gui:command(id, 'focus')`. Every Tiny Island screen does this, so a gamepad player can start at once. The focus that a GUI asks for holds only while the person chooses no other control, as in native toolkits: a press of the mouse or a finger that comes after the request and before the focus lands, which takes a frame or two, keeps the control it pressed, and the request ends. Set `focusable = false` to keep a HUD button out of navigation, and call `ui.clearFocus()` to drop the focus when gameplay starts.
+A screen gives the first focus with `autofocus = true` on a node, or with `gui:command(id, 'focus')`. Every Haylen Island screen does this, so a gamepad player can start at once. The focus that a GUI asks for holds only while the person chooses no other control, as in native toolkits: a press of the mouse or a finger that comes after the request and before the focus lands, which takes a frame or two, keeps the control it pressed, and the request ends. Set `focusable = false` to keep a HUD button out of navigation, and call `ui.clearFocus()` to drop the focus when gameplay starts.
 
 The focus stays inside its GUI. Modal presentations, such as dialogs, sheets and popovers, and menus keep it until they close, and then give it back to where it was. A node with `focusScope = true` keeps it the same way. A GUI that stops drawing, such as the GUI of a covered scene, remembers its focused control and gives it the focus again once it draws. The property `focusWrap` wraps the focus around the ends of a row or a column. A scroll brings the focused control into view.
 
@@ -1126,7 +1126,7 @@ Every text property takes a string, a number or a translation such as `{key = 'h
 
 Once a GUI has drawn, its frames allocate no memory. A literal text reaches the renderer without a copy. The texts that a frame makes, such as the bullets of a password field or a line shortened with an ellipsis, live in storage that the next frames reuse. A translation is the exception, since the catalog formats it again, with its arguments, every time the text draws.
 
-Tiny Island wraps translations in a small helper, `widgets.text`, and its settings screen switches the language live through `localization.setLanguage`.
+Haylen Island wraps translations in a small helper, `widgets.text`, and its settings screen switches the language live through `localization.setLanguage`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1215,7 +1215,7 @@ The kinds [`touchStick`](../lua-api/ui.md#uitouchstickproperties) and [`touchBut
 - A control that stops drawing lets go of what it held. The actions read the values of the controls at the start of the next frame.
 - A `touchButton` also reports `press` and `release`, for feedback such as sounds. With `slideIn = true`, it also takes a finger that slides onto it, so a thumb that rolls from one button to the next types sequences the way action games read them.
 
-The Tiny Island HUD puts a floating stick in a large area at the bottom left, and three buttons at the bottom right, all touch-only. They sit inside a row whose visibility follows the touch controls setting of the player. The buttons show the icons of the attack and the special move of the chosen class.
+The Haylen Island HUD puts a floating stick in a large area at the bottom left, and three buttons at the bottom right, all touch-only. They sit inside a row whose visibility follows the touch controls setting of the player. The buttons show the icons of the attack and the special move of the chosen class.
 
 ```lua
 local input = require('haylen.input')
@@ -1378,7 +1378,7 @@ Games reach for a few kinds often:
 - A `keyCapture` reads the next key, mouse button, gamepad button or stick for a controls screen, and returns a binding that the action map takes.
 - A `window` floats a draggable panel over the game, and a `contextMenu` opens actions on a right click, a long press or `uiMenu`.
 
-The Tiny Island screens use a small part of the catalog. The menu is the logo as an `image` over a column of buttons. The class selection screen uses a `pageHeader` with `banner = true`, `imageButton` portraits whose `tint` dims the classes that are not chosen, and `progress` bars for the stats. The settings sheet is a `panel` with a `settingsForm` of `settingsRow` nodes that hold sliders, a combo and toggles. The HUD uses panels, icons, labels, progress bars, an icon button and the touch controls, and shows its notices as toasts of `ui.showMessage`.
+The Haylen Island screens use a small part of the catalog. The menu is the logo as an `image` over a column of buttons. The class selection screen uses a `pageHeader` with `banner = true`, `imageButton` portraits whose `tint` dims the classes that are not chosen, and `progress` bars for the stats. The settings sheet is a `panel` with a `settingsForm` of `settingsRow` nodes that hold sliders, a combo and toggles. The HUD uses panels, icons, labels, progress bars, an icon button and the touch controls, and shows its notices as toasts of `ui.showMessage`.
 
 ## Immediate mode UI with haylen.imgui
 

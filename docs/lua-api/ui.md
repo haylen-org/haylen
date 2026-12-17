@@ -17,7 +17,7 @@ scene.push({
         self.menu = ui.mount(ui.column{
             align = 'center',
             gap = 24,
-            ui.label{text = 'Tiny Island', font = 'title'},
+            ui.label{text = 'Haylen Island', font = 'title'},
             ui.button{id = 'play', text = 'Play', variant = 'primary', onClick = function(event)
                 event.gui:set('status', {text = 'Loading the island'})
             end},
@@ -4960,7 +4960,7 @@ Returns the [`UiTransform`](#uitransform) of the node `id`, which moves, scales,
 local math2d = require('haylen.math')
 local ui = require('haylen.ui')
 
-local menu = ui.mount(ui.column{ui.label{id = 'title', text = 'Tiny Island', font = 'title'}})
+local menu = ui.mount(ui.column{ui.label{id = 'title', text = 'Haylen Island', font = 'title'}})
 menu:transform('title').offset = math2d.vec2(0, -40)
 ```
 
@@ -5116,7 +5116,7 @@ local tween = require('haylen.tween')
 local ui = require('haylen.ui')
 
 local menu = ui.mount(ui.column{align = 'center', gap = 16,
-    ui.label{id = 'title', text = 'Tiny Island', font = 'title'},
+    ui.label{id = 'title', text = 'Haylen Island', font = 'title'},
     ui.button{id = 'play', text = 'Play'},
 })
 

@@ -1,6 +1,6 @@
 {
-    "name": "Web Wake Lock",
-    "identifier": "com.haylen.webwakelock",
+    "name": "Haylen Web Wake Lock",
+    "identifier": "com.haylen.app.webwakelock",
     "version": "1.0.0",
     "category": "developer",
     "window": {

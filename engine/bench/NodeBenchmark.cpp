@@ -38,7 +38,7 @@ class NodeBenchmark final {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-node-benchmark");
         gpu.install(host);
         std::map<std::string, std::vector<std::uint8_t>> files;
-        files.emplace("haylen.json", bytes(R"({"name": "Node Benchmark", "identifier": "com.haylen.nodebenchmark"})"));
+        files.emplace("haylen.json", bytes(R"({"name": "Node Benchmark", "identifier": "com.haylen.app.nodebenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("node-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();

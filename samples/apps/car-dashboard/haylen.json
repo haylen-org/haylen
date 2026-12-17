@@ -1,11 +1,11 @@
 {
-    "name": "Car Dashboard",
-    "identifier": "com.haylen.cardashboard",
+    "name": "Haylen Dashboard",
+    "identifier": "com.haylen.app.dashboard",
     "version": "1.0.0",
     "category": "utility",
     "orientation": "any",
     "window": {
-        "title": "Car Dashboard",
+        "title": "Haylen Dashboard",
         "width": 1440,
         "height": 810,
         "resizable": true,

@@ -1,6 +1,6 @@
 {
-    "name": "Sprite Benchmark",
-    "identifier": "com.haylen.spritebenchmark",
+    "name": "Haylen Sprite Benchmark",
+    "identifier": "com.haylen.app.spritebenchmark",
     "version": "1.0.0",
     "category": "developer",
     "window": {

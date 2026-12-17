@@ -35,7 +35,7 @@ class AndroidAppCheckTest:
         monkeypatch.setattr(android_app_check, "time", clock)
         monkeypatch.setattr(AndroidLauncher, "pid", lambda self, serial, package: "4242" if alive else "")
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "android-sdk")}, AndroidAppCheckTest.Dumps(logs).answer)
-        return AndroidAppCheck(recorded.context, None).follow("emulator-5554", "com.haylen.tests")
+        return AndroidAppCheck(recorded.context, None).follow("emulator-5554", "com.haylen.app.tests")
 
     def test_an_app_that_draws_and_keeps_running_passes_with_its_graphics_api(self, tmp_path, monkeypatch):
         logs = [[AndroidAppCheckTest.STARTS], [AndroidAppCheckTest.STARTS, AndroidAppCheckTest.DRAWS]]

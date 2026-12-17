@@ -1,4 +1,4 @@
--- Tiny Island: survive the nights on an island by keeping a campfire burning with the wood of its trees.
+-- Haylen Island: survive the nights on an island by keeping a campfire burning with the wood of its trees.
 local assets = require('haylen.assets')
 local input = require('haylen.input')
 local scene = require('haylen.scene')

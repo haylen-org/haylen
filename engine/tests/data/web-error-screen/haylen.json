@@ -1,6 +1,6 @@
 {
-    "name": "Web Error Screen",
-    "identifier": "com.haylen.weberrorscreen",
+    "name": "Haylen Web Error Screen",
+    "identifier": "com.haylen.app.weberrorscreen",
     "version": "1.0.0",
     "category": "developer",
     "clearColor": "#FFFF00FF"

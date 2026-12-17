@@ -31,7 +31,7 @@ class AndroidUiTests:
     RUNNER_SUFFIX = ".test"
     INSTRUMENTATION_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
     # The package of the Kotlin tests of every app, whose classes "--ui-test" names.
-    PACKAGE = "com.haylen.uitests"
+    PACKAGE = "com.haylen.app.uitests"
     # The folder of the screenshots in the files of the runner on the device.
     DEVICE_OUTPUT = "ui-tests"
     # The files that the tests save in that folder: the screenshots and the reports of the state of the keyboard that a failed test keeps.

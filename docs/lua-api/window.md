@@ -155,7 +155,7 @@ Sets the title of the window. On the web it sets the title of the document. Byte
 ```lua
 local window = require('haylen.window')
 
-window.setTitle('Tiny Island - Day 3')
+window.setTitle('Haylen Island - Day 3')
 ```
 
 ## Mouse and cursor

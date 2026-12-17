@@ -1,11 +1,11 @@
 import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
-// Music Streaming in CarPlay as an audio app, while the phone shows its Home Screen: the car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
+// Haylen Music in CarPlay as an audio app, while the phone shows its Home Screen: the car lists the library in tabs, plays a song of an album from the list of its songs, and its Now Playing screen shows the song, pauses, plays and skips. The app plays while the phone shows its Home Screen, so the song that the car started ends by itself and the next one follows it. The system counts an app whose CarPlay scene shows as an app in the front, so the test checks the Home Screen of the phone instead of the state of the app. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
 class CarPlayTests: HaylenUITestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
-    static let appName = "Music Streaming"
+    static let appName = "Haylen Music"
     static let tabs = ["Playlists", "Albums", "Artists", "Genres"]
     static let controls = [
         "Pause": ["Pause", "pause"],

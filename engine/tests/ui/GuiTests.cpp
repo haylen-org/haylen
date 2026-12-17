@@ -55,7 +55,7 @@ class GuiTest : public ::testing::Test {
 TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
     // clang-format off
     Gui menu = gui(R"({"kind": "column", "id": "root", "gap": 8, "children": [
-        {"kind": "label", "id": "title", "text": "Tiny Island", "font": "title"},
+        {"kind": "label", "id": "title", "text": "Haylen Island", "font": "title"},
         {"kind": "row", "children": [{"kind": "button", "id": "play", "text": "Play", "variant": "primary"}]}
     ]})");
     // clang-format on
@@ -64,7 +64,7 @@ TEST_F(GuiTest, BuildsTreesWithUniqueIds) {
     EXPECT_EQ(menu.find("missing"), nullptr);
     const std::optional<core::Json> title = menu.getProperties("title");
     ASSERT_TRUE(title.has_value());
-    EXPECT_EQ(title->at("text"), "Tiny Island");
+    EXPECT_EQ(title->at("text"), "Haylen Island");
     EXPECT_EQ(title->at("font"), "title");
     EXPECT_EQ(title->at("visible"), true);
     EXPECT_FALSE(menu.getProperties("missing").has_value());

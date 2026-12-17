@@ -58,7 +58,7 @@ class AppleBuildTest:
         prepared = apple.prepare(app)
         bundle = apple.folder / "Test App.app"
         bundle.mkdir()
-        (bundle / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "Test App", "CFBundleIdentifier": "com.haylen.tests", **info}))
+        (bundle / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "Test App", "CFBundleIdentifier": "com.haylen.app.tests", **info}))
         (bundle / "Test App").write_text("", encoding="utf-8")
         (bundle / "PrivacyInfo.xcprivacy").write_bytes((apple.sdk.folder / "PrivacyInfo.xcprivacy").read_bytes())
         architectures = " ".join(sorted({project.target.architecture for project in prepared.product.projects}))
@@ -80,7 +80,7 @@ class AppleBuildTest:
             "CADisableMinimumFrameDurationOnPhone": True,
             "UIStatusBarHidden": True,
         }
-        info |= {"NSCameraUsageDescription": "Reworded.", "Store": "com.haylen.tests"}
+        info |= {"NSCameraUsageDescription": "Reworded.", "Store": "com.haylen.app.tests"}
         linked = "Test App:\n\t/System/Library/Frameworks/UIKit.framework/UIKit (compat)\n\t/System/Library/Frameworks/Metal.framework/Metal (compat)\n\t/System/Library/Frameworks/StoreKit.framework/StoreKit (compat)\n"
         return self.built(apple, info, linked, AppleBuildTest.LISTING)
 
@@ -165,9 +165,9 @@ class AppleBuildTest:
         ]
 
     def test_the_launcher_of_simulators_leaves_out_its_own_lines(self):
-        assert AppleLauncher.simulator_line("com.haylen.tests", "com.haylen.tests: 4242") is None
-        assert AppleLauncher.simulator_line("com.haylen.tests", "Child process terminated with signal 15: Terminated") is None
-        assert AppleLauncher.simulator_line("com.haylen.tests", "Hello") == "Hello"
+        assert AppleLauncher.simulator_line("com.haylen.app.tests", "com.haylen.app.tests: 4242") is None
+        assert AppleLauncher.simulator_line("com.haylen.app.tests", "Child process terminated with signal 15: Terminated") is None
+        assert AppleLauncher.simulator_line("com.haylen.app.tests", "Hello") == "Hello"
 
     def test_the_launcher_of_devices_keeps_only_the_records_of_the_engine(self):
         engine = "2026-11-18 12:48:57.067933-0300 Haylen Tests[2085:131844] [haylen] [2026-11-18 12:48:57.067] [info] The app draws through metal."
@@ -176,5 +176,5 @@ class AppleBuildTest:
         assert AppleLauncher.device_line(engine) == "[2026-11-18 12:48:57.067] [info] The app draws through metal."
         assert AppleLauncher.device_line(system) is None
         assert AppleLauncher.device_line(uncategorized) is None
-        assert AppleLauncher.device_line("Launched application with com.haylen.tests bundle identifier.") == "Launched application with com.haylen.tests bundle identifier."
+        assert AppleLauncher.device_line("Launched application with com.haylen.app.tests bundle identifier.") == "Launched application with com.haylen.app.tests bundle identifier."
         assert AppleLauncher.device_line("stack traceback:") == "stack traceback:"

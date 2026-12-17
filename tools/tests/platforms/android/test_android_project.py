@@ -55,18 +55,18 @@ class AndroidProjectTest:
             "build": 12,
             "orientation": "portrait",
             "window": {"statusBar": "dark"},
-            "platforms": {"android": {"applicationClass": "com.haylen.tests.App", "minimumSystemVersion": "29"}},
+            "platforms": {"android": {"applicationClass": "com.haylen.app.tests.App", "minimumSystemVersion": "29"}},
         }
         project = fixture.prepare(fixture.resolve(fixture.app(document))).project
         script = (project / "app" / "build.gradle.kts").read_text(encoding="utf-8")
         manifest = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
 
-        assert 'applicationId = "com.haylen.tests"' in script
+        assert 'applicationId = "com.haylen.app.tests"' in script
         assert 'versionName = "2.4.1"' in script
         assert "versionCode = 12" in script
         assert "minSdk = 29" in script
         assert f'ndkVersion = "{AndroidNdk.VERSION}"' in script
-        assert 'android:name="com.haylen.tests.App"' in manifest
+        assert 'android:name="com.haylen.app.tests.App"' in manifest
         assert 'android:label="\\@Tiny &amp; Island"' in manifest
         assert 'android:screenOrientation="sensorPortrait"' in manifest
         assert 'android:value="dark"' in manifest
@@ -295,7 +295,7 @@ class AndroidProjectTest:
 
     def test_the_kotlin_and_java_folders_of_the_app_compile_where_they_lie(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
-        app = fixture.app({"platforms": {"android": {"sources": ["native/android"], "applicationClass": "com.haylen.tests.App"}}})
+        app = fixture.app({"platforms": {"android": {"sources": ["native/android"], "applicationClass": "com.haylen.app.tests.App"}}})
         (app / "native" / "android").mkdir(parents=True)
         folder = (app / "native" / "android").as_posix()
 

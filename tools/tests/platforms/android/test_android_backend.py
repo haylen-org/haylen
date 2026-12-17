@@ -90,6 +90,6 @@ class AndroidBackendTest:
             "HAYLEN_DEBUG_KEY_ALIAS": "android",
             "HAYLEN_DEBUG_KEY_PASSWORD": "secret",
         }
-        assert product.path == prepared.folders.products / "com.haylen.tests.apk"
+        assert product.path == prepared.folders.products / "com.haylen.app.tests.apk"
         assert [component.target.abi for component in product.components] == ["arm64-v8a", "armeabi-v7a", "x86_64"]
         assert json.loads((prepared.project / "app" / "src" / "main" / "assets" / "haylen-plugins.json").read_text(encoding="utf-8")) == {"plugins": []}

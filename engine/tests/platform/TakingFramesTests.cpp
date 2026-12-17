@@ -16,7 +16,7 @@ class TakingFramesTest : public ::testing::Test {
         return app.host().getGpu().getCommittedFrames();
     }
 
-    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}};
+    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}};
 };
 
 TEST_F(TakingFramesTest, RunsTimersWithoutDrawingWhileTheWindowTakesNoFrame) {

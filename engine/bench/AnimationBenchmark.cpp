@@ -39,7 +39,7 @@ class AnimationBenchmark final {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-animation-benchmark");
         gpu.install(host);
         std::map<std::string, std::vector<std::uint8_t>> files;
-        files.emplace("haylen.json", bytes(R"({"name": "Animation Benchmark", "identifier": "com.haylen.animationbenchmark"})"));
+        files.emplace("haylen.json", bytes(R"({"name": "Animation Benchmark", "identifier": "com.haylen.app.animationbenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("animation-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();

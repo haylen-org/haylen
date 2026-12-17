@@ -159,10 +159,10 @@ class RunSessionTest:
         fixture = DevelopmentFixture(tmp_path, monkeypatch)
         session = RunSession(fixture.context, fixture.server())
         monkeypatch.setattr(session, "reader", None)
-        session.show([("App", 'My Game ("com.haylen.game")'), ("Device", "iPhone 17e, simulator")])
+        session.show([("App", 'My Game ("com.haylen.app.game")'), ("Device", "iPhone 17e, simulator")])
 
         lines = fixture.output.getvalue().splitlines()
-        assert lines[:4] == ["Running", '  App     My Game ("com.haylen.game")', "  Device  iPhone 17e, simulator", ""]
+        assert lines[:4] == ["Running", '  App     My Game ("com.haylen.app.game")', "  Device  iPhone 17e, simulator", ""]
         assert lines[4] == f"Keys  {len(RunSession.KEYS)}"
         assert lines[5] == "  r  Reload what changed"
         assert lines[-1] == ""

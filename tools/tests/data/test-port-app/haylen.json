@@ -1,6 +1,6 @@
 {
-    "name": "Test Port",
-    "identifier": "com.haylen.testport",
+    "name": "Haylen Test Port",
+    "identifier": "com.haylen.app.testport",
     "version": "1.0.0",
     "category": "developer",
     "plugins": {

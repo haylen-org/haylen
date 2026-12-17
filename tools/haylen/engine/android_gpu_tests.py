@@ -27,7 +27,7 @@ from haylen.toolchains.java import Java
 class AndroidGpuTests:
     """Builds the GPU tests for the ABI of an Android device as the library of a NativeActivity, since a program that adb starts reaches the Vulkan driver of some devices only from an app. An APK carries the library with the reference images as assets, runs the tests once it starts, writes their output to the log and their results into its files, and quits with their status. The run installs it, prints what the tests print, copies their results and the images of the scenes that differ into the tree and uninstalls it."""
 
-    APP = "com.haylen.gputests"
+    APP = "com.haylen.app.gputests"
     LOG_TAG = "haylen-gpu-tests"
     # The tag that the engine logs under, `core::Log::kPlatformName`, whose workarounds and warnings the run shows next to what the tests print.
     ENGINE_LOG_TAG = "haylen"

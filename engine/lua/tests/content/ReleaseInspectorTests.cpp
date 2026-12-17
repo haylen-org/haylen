@@ -28,7 +28,7 @@ class ReleaseInspectorTest : public ::testing::Test {
     [[nodiscard]] static Files makeFiles() {
         Files files;
         const auto text = [&files](const std::string& path, const std::string& content) { files.emplace(path, test::TestFiles::bytes(content)); };
-        text("haylen.json", R"({"name": "Release Test", "identifier": "com.haylen.tests"})");
+        text("haylen.json", R"({"name": "Release Test", "identifier": "com.haylen.app.tests"})");
         text("source/main.lua", "loaded = true");
         text("content/data/config.json", R"({"level": 3})");
         text("content/data/removed.json", R"({"removed": true})");
@@ -105,7 +105,7 @@ TEST_F(ReleaseInspectorTest, NamesTheFilesWhoseDeliveryChanged) {
     release.build(haylen::io::MemoryPackage("source", files));
     const haylen::content::ReleaseInspector::Report before = makeInspector().inspect(release.getFolder());
 
-    files["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.tests", "content": {"delivery": [{"match": "world/**", "mode": "onDemand"}]}})");
+    files["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "content": {"delivery": [{"match": "world/**", "mode": "onDemand"}]}})");
     release.build(haylen::io::MemoryPackage("source", files));
     const haylen::content::ReleaseInspector::Report after = makeInspector().inspect(release.getFolder());
 
@@ -119,7 +119,7 @@ TEST_F(ReleaseInspectorTest, NamesTheFilesWhoseDeliveryChanged) {
 
 TEST_F(ReleaseInspectorTest, DeliversTheFilesOfAPreloadGroupThatARuleNames) {
     Files files = makeFiles();
-    files["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.tests", "content": {"groups": "groups.json", "delivery": [{"group": "world", "mode": "onDemand"}]}})");
+    files["haylen.json"] = test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "content": {"groups": "groups.json", "delivery": [{"group": "world", "mode": "onDemand"}]}})");
     files["content/groups.json"] = test::TestFiles::bytes(R"({"groups": {"world": ["world/"]}})");
     release.build(haylen::io::MemoryPackage("source", files));
     const haylen::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());
@@ -166,7 +166,7 @@ TEST_F(ReleaseInspectorTest, VerifiesEveryByteOfARelease) {
 
 TEST_F(ReleaseInspectorTest, CountsAShardThatBothDomainsNameOnce) {
     // Content files with the bytes and the order of the files of the app domain seal into the same records, so both domains write one shard file.
-    const std::string config = R"({"name": "Release Test", "identifier": "com.haylen.tests"})";
+    const std::string config = R"({"name": "Release Test", "identifier": "com.haylen.app.tests"})";
     const std::vector<std::uint8_t> module = lua::content::BytecodeCompiler().compile("loaded = true", "source/main.lua");
     release.build({{"haylen.json", config}, {"source/main.lua", "loaded = true"}, {"content/a.json", config}, {"content/b.bin", std::string(module.begin(), module.end())}});
     const haylen::content::ReleaseInspector::Report report = makeInspector().inspect(release.getFolder());

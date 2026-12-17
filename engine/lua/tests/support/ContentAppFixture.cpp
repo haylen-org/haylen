@@ -26,7 +26,7 @@ ContentAppFixture::ContentAppFixture() {
 }
 
 ContentAppFixture::Files ContentAppFixture::makeGame() const {
-    const std::string app = R"({"name": "Content", "identifier": "com.haylen.tests", "content": {"updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false}, "delivery": [{"match": "levels/**", "mode": "onDemand"}, {"match": "music/**", "mode": "prefetch"}]}})";
+    const std::string app = R"({"name": "Content", "identifier": "com.haylen.app.tests", "content": {"updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false}, "delivery": [{"match": "levels/**", "mode": "onDemand"}, {"match": "music/**", "mode": "prefetch"}]}})";
     Files files;
     files.emplace("haylen.json", TestFiles::bytes(app));
     files.emplace("source/main.lua", TestFiles::bytes("started = true\nrequire('haylen.events').on('contentRecovered', function(event) recovered = event.reason end)"));

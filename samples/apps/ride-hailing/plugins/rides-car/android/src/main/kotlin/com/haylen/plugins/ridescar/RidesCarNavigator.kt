@@ -20,7 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TimeZone
 
-// What Ride Hailing shows on the car display of Android Auto and Android Automotive OS: the trips that the routes screen previews and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route, with the buttons whose images the app renders. It keeps what the app hands over for the process, so a car display that opens later shows it at once. Everything runs on the main thread.
+// What Haylen Rides shows on the car display of Android Auto and Android Automotive OS: the trips that the routes screen previews and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route, with the buttons whose images the app renders. It keeps what the app hands over for the process, so a car display that opens later shows it at once. Everything runs on the main thread.
 object RidesCarNavigator {
     class Trip(val id: Int, val name: String, val summary: String, val details: String, val distance: Double, val seconds: Double)
 

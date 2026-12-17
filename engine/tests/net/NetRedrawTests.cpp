@@ -66,7 +66,7 @@ class NetRedrawTest : public WebSocketFixture {
 
     EchoServer server;
     // clang-format off
-    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}, std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) {
+    test::EngineFixture app{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}, std::make_unique<test::TestApplication>(nullptr, [this](core::PluginSet& set) {
         set.add(std::make_unique<Upload>(server.getUrl("/sink")));
     })};
     // clang-format on

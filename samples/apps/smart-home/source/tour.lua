@@ -176,7 +176,7 @@ function Tour.start(wall)
         house:toggleWasher()
         assert(house.washer.running and house.washer.left == house.washer.total)
         accessibility.setTreeEnabled(enabled)
-        log.info('The Smart Home tour verified the scenes, lighting, climate, security, energy and devices.')
+        log.info('The Haylen Home tour verified the scenes, lighting, climate, security, energy and devices.')
         haylen.quit()
     end)
 end

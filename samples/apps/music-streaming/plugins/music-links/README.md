@@ -1,6 +1,6 @@
 # 🔗 Music Links
 
-A local plugin of [Music Streaming](../../README.md) that registers the URL scheme `haylenmusic` with each system, so a link such as `haylenmusic://artist/12` opens the app from a cold start or reaches it while it runs. The link arrives as the event [`linkOpened`](../../../../../docs/lua-api/events.md#app-and-plugins), and the router of the app turns it into its screens, as the [navigation guide](../../../../../docs/ui/navigation.md#routes-for-links) describes. The app lists the plugin in its `haylen.json` with no parameters, and the backend of each target brings its contributions into the project it generates, as the [plugin guide](../../../../../docs/platform/plugins.md) describes.
+A local plugin of [Haylen Music](../../README.md) that registers the URL scheme `haylenmusic` with each system, so a link such as `haylenmusic://artist/12` opens the app from a cold start or reaches it while it runs. The link arrives as the event [`linkOpened`](../../../../../docs/lua-api/events.md#app-and-plugins), and the router of the app turns it into its screens, as the [navigation guide](../../../../../docs/ui/navigation.md#routes-for-links) describes. The app lists the plugin in its `haylen.json` with no parameters, and the backend of each target brings its contributions into the project it generates, as the [plugin guide](../../../../../docs/platform/plugins.md) describes.
 
 ## Lua API
 

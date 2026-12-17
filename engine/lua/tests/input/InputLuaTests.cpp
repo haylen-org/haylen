@@ -374,7 +374,7 @@ TEST_F(InputLuaTest, DefinesActionsOneByOne) {
 }
 
 TEST(InputStepLuaTest, CountsEveryPressOnceInFixedSteps) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "fixedRate": 30})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
     // clang-format off
     fixture.runLua(R"(
         input = require('haylen.input')

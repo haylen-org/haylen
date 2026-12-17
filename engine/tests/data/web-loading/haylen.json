@@ -1,6 +1,6 @@
 {
-    "name": "Web Loading",
-    "identifier": "com.haylen.webloading",
+    "name": "Haylen Web Loading",
+    "identifier": "com.haylen.app.webloading",
     "version": "1.0.0",
     "category": "developer"
 }

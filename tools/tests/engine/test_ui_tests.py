@@ -37,18 +37,18 @@ class UiTestsTest:
         assert [str(part) for part in UiTests.command("test-without-building", *project)] == ["xcodebuild", "test-without-building", *common, *limits]
         only = ["-only-testing:visionOS/MenuTests", "-only-testing:visionOS/CameraTests"]
         assert [str(part) for part in UiTests.command("test-without-building", *project, ["MenuTests", "CameraTests"])] == ["xcodebuild", "test-without-building", *common, *limits, *only]
-        env = UiTests.generation({"HOME": "/Users/me"}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.tests", "/build/screenshots")
+        env = UiTests.generation({"HOME": "/Users/me"}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots")
         assert env == {
             "HOME": "/Users/me",
             "HAYLEN_UI_TESTS": "/app/ui-tests/apple",
             "HAYLEN_UI_RUNNER": "/build/runner",
-            "HAYLEN_UI_BUNDLE": "com.haylen.tests.uitests",
-            "HAYLEN_UI_APP": "com.haylen.tests",
+            "HAYLEN_UI_BUNDLE": "com.haylen.app.tests.uitests",
+            "HAYLEN_UI_APP": "com.haylen.app.tests",
             "HAYLEN_UI_APP_PATH": "",
             "HAYLEN_UI_OUTPUT": "/build/screenshots",
             "HAYLEN_UI_INPUT_SOURCE": "",
         }
-        mac = UiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.tests", "/build/screenshots", Path("/build/products/Tests.app"))
+        mac = UiTests.generation({}, Path("/app/ui-tests/apple"), Path("/build/runner"), "com.haylen.app.tests", "/build/screenshots", Path("/build/products/Tests.app"))
         assert mac["HAYLEN_UI_APP_PATH"] == "/build/products/Tests.app"
         assert mac["HAYLEN_UI_INPUT_SOURCE"] == str(Path("/build/runner/input-source"))
 
@@ -99,7 +99,7 @@ class UiTestsTest:
         monkeypatch.setattr(subprocess, "run", functools.partial(UiTestsTest.record_tool, recorded))
         app = tmp_path / "Tests.app"
         app.mkdir()
-        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.tests", "CFBundleExecutable": "Tests"}))
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.app.tests", "CFBundleExecutable": "Tests"}))
         product = types.SimpleNamespace(path=app, prepared=types.SimpleNamespace(product=types.SimpleNamespace(app=types.SimpleNamespace(platforms={}))))
         name = UiTests(recorded.context, None).run_on_simulator(product, "ios-simulator", "PHONE", tmp_path / "runner", tmp_path / "screenshots", [])
         assert name == "iPhone 18 Pro"
@@ -186,12 +186,12 @@ class UiTestsTest:
         assert [path.name for path in (tmp_path / "results").iterdir()] == [results.folder.name]
 
     def test_a_failure_on_a_simulator_samples_the_app_that_runs_there(self, tmp_path):
-        listing = "PID\tStatus\tLabel\n412\t0\tcom.apple.SpringBoard\n977\t0\tUIKitApplication:com.haylen.tests[6c1d][rb-legacy]\n-\t0\tUIKitApplication:com.haylen.other[1a2b][rb-legacy]\n"
-        assert UiTests.app_process(listing, "com.haylen.tests") == 977
-        assert UiTests.app_process(listing, "com.haylen.other") is None
+        listing = "PID\tStatus\tLabel\n412\t0\tcom.apple.SpringBoard\n977\t0\tUIKitApplication:com.haylen.app.tests[6c1d][rb-legacy]\n-\t0\tUIKitApplication:com.haylen.app.other[1a2b][rb-legacy]\n"
+        assert UiTests.app_process(listing, "com.haylen.app.tests") == 977
+        assert UiTests.app_process(listing, "com.haylen.app.other") is None
         assert UiTests.app_process(listing, "com.haylen") is None
         recorded = RecordedCommands(tmp_path, answer=lambda command: listing)
-        UiTests(recorded.context, None).sample_app("TV", "com.haylen.tests", tmp_path / "run")
+        UiTests(recorded.context, None).sample_app("TV", "com.haylen.app.tests", tmp_path / "run")
         assert recorded.commands == [["xcrun", "simctl", "spawn", "TV", "launchctl", "list"], ["sample", "977", "3", "-file", str(tmp_path / "run" / "sample-1.txt")]]
 
     def test_the_runner_of_a_device_is_signed_for_the_team_that_signed_the_app(self):
@@ -214,10 +214,10 @@ class UiTestsTest:
         assert "PRODUCT_BUNDLE_IDENTIFIER: ${HAYLEN_UI_BUNDLE}" in spec
 
     def test_the_runner_of_each_app_takes_the_identifier_of_the_app_so_two_apps_never_replace_each_other(self):
-        assert UiTests.runner("com.haylen.rides") == "com.haylen.rides.uitests.xctrunner"
-        assert UiTests.runner("com.haylen.music") == "com.haylen.music.uitests.xctrunner"
-        assert AndroidUiTests.runner("com.haylen.rides") == "com.haylen.rides.test"
-        assert AndroidUiTests.runner("com.haylen.music") == "com.haylen.music.test"
+        assert UiTests.runner("com.haylen.app.rides") == "com.haylen.app.rides.uitests.xctrunner"
+        assert UiTests.runner("com.haylen.app.music") == "com.haylen.app.music.uitests.xctrunner"
+        assert AndroidUiTests.runner("com.haylen.app.rides") == "com.haylen.app.rides.test"
+        assert AndroidUiTests.runner("com.haylen.app.music") == "com.haylen.app.music.test"
         runner = (AndroidUiTests.PROJECT / "runner" / "build.gradle.kts").read_text(encoding="utf-8")
         assert f'testApplicationId = "$app{AndroidUiTests.RUNNER_SUFFIX}"' in runner
 
@@ -238,18 +238,18 @@ class UiTestsTest:
 
     def test_the_android_runner_builds_with_the_tests_and_the_identifier_of_the_app_and_instruments_itself(self, tmp_path):
         recorded = RecordedCommands(tmp_path)
-        command = [str(part) for part in AndroidUiTests(recorded.context, None).gradle(Path("/app/ui-tests/android"), "com.haylen.tests", Path("/build/android-ui-tests"))]
+        command = [str(part) for part in AndroidUiTests(recorded.context, None).gradle(Path("/app/ui-tests/android"), "com.haylen.app.tests", Path("/build/android-ui-tests"))]
         assert command[1:4] == ["-p", str(AndroidUiTests.PROJECT), ":runner:assembleDebug"]
-        assert command[-3:] == ["-PhaylenUiTests=/app/ui-tests/android", "-PhaylenUiApp=com.haylen.tests", "-PhaylenBuildDirectory=/build/android-ui-tests"]
-        assert AndroidUiTests.instrument("com.haylen.tests") == ["am", "instrument", "-w", "-r", "com.haylen.tests.test/androidx.test.runner.AndroidJUnitRunner"]
-        classes = ["-e", "class", "com.haylen.uitests.DeviceTests,com.haylen.uitests.PermissionTests"]
-        assert AndroidUiTests.instrument("com.haylen.tests", ["DeviceTests", "PermissionTests"]) == [
+        assert command[-3:] == ["-PhaylenUiTests=/app/ui-tests/android", "-PhaylenUiApp=com.haylen.app.tests", "-PhaylenBuildDirectory=/build/android-ui-tests"]
+        assert AndroidUiTests.instrument("com.haylen.app.tests") == ["am", "instrument", "-w", "-r", "com.haylen.app.tests.test/androidx.test.runner.AndroidJUnitRunner"]
+        classes = ["-e", "class", "com.haylen.app.uitests.DeviceTests,com.haylen.app.uitests.PermissionTests"]
+        assert AndroidUiTests.instrument("com.haylen.app.tests", ["DeviceTests", "PermissionTests"]) == [
             "am",
             "instrument",
             "-w",
             "-r",
             *classes,
-            "com.haylen.tests.test/androidx.test.runner.AndroidJUnitRunner",
+            "com.haylen.app.tests.test/androidx.test.runner.AndroidJUnitRunner",
         ]
         runner = (AndroidUiTests.PROJECT / "runner" / "build.gradle.kts").read_text(encoding="utf-8")
         assert 'experimentalProperties["android.experimental.self-instrumenting"] = true' in runner
@@ -276,8 +276,8 @@ class UiTestsTest:
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, lambda command: "10\n" if command[-1] == "get-current-user" else "")
         output = tmp_path / "screenshots"
         output.mkdir()
-        AndroidUiTests(recorded.context, None).copy_results("SERIAL", "com.haylen.tests", output)
-        assert [command[3:8] for command in ran] == [["shell", "run-as", "com.haylen.tests.test", "--user", "10"], ["exec-out", "run-as", "com.haylen.tests.test", "--user", "10"]]
+        AndroidUiTests(recorded.context, None).copy_results("SERIAL", "com.haylen.app.tests", output)
+        assert [command[3:8] for command in ran] == [["shell", "run-as", "com.haylen.app.tests.test", "--user", "10"], ["exec-out", "run-as", "com.haylen.app.tests.test", "--user", "10"]]
         assert (output / "car-display.png").read_bytes() == UiTestsTest.PICTURE
 
     def test_the_android_run_passes_only_when_the_instrumentation_ended_and_no_test_failed(self):

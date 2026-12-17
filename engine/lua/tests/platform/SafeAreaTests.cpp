@@ -15,7 +15,7 @@ namespace haylen::lua::platform {
 class SafeAreaTest : public ::testing::Test {
   protected:
     static std::string app(std::string_view scaling) {
-        return R"({"name": "Test App", "identifier": "com.haylen.tests", "design": {"width": 960, "height": 540, "scaling": ")" + std::string(scaling) + R"("}})";
+        return R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"width": 960, "height": 540, "scaling": ")" + std::string(scaling) + R"("}})";
     }
 
     static void expectSameRect(const haylen::math::Rect& actual, const haylen::math::Rect& expected) {

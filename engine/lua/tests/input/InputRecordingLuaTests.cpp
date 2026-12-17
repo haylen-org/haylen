@@ -23,7 +23,7 @@ class InputRecordingLuaTest : public ::testing::Test {
 TEST_F(InputRecordingLuaTest, RecordsAndReplaysPlayersIntoACommandBuffer) {
     std::string other;
     {
-        test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "fixedRate": 30})"}});
+        test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
         // clang-format off
     fixture.runLua(R"(
         input = require('haylen.input')
@@ -84,9 +84,9 @@ TEST_F(InputRecordingLuaTest, RecordsAndReplaysPlayersIntoACommandBuffer) {
         other.assign(data, size);
         lua_pop(fixture.lua(), 1);
     }
-    EXPECT_EQ(load(other, R"({"name": "Test App", "identifier": "com.haylen.tests", "fixedRate": 30})"), "10");
-    EXPECT_NE(load(other, R"({"name": "Other", "identifier": "com.haylen.other", "fixedRate": 30})").find("The recording belongs to another app."), std::string::npos);
-    EXPECT_NE(load(other, R"({"name": "Test App", "identifier": "com.haylen.tests", "fixedRate": 60})").find("The recording was made at 30"), std::string::npos);
+    EXPECT_EQ(load(other, R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"), "10");
+    EXPECT_NE(load(other, R"({"name": "Other", "identifier": "com.haylen.app.other", "fixedRate": 30})").find("The recording belongs to another app."), std::string::npos);
+    EXPECT_NE(load(other, R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 60})").find("The recording was made at 30"), std::string::npos);
 }
 
 } // namespace haylen::lua::input

@@ -22,7 +22,7 @@
         ].join("\n");
 
         static check = {
-            app: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.editorcheck", lua: { executionBudget: 1 } }),
+            app: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", lua: { executionBudget: 1 } }),
             main: "settings = require('settings')\ncount = 0\nrequire('haylen.scene').push({update = function() count = count + settings.step end})\n" + EditorCheckPage.kTone,
             first: "return {step = 1}",
             second: "return {step = 2}",
@@ -36,12 +36,12 @@
             stale: EditorCheckPage.kTone + "\nrequire('haylen.timer').after(3, function() print('Stale timer of the first run.') end)\nlocal async = require('async')\nasync.spawn(function() async.sleep(3):await() print('Stale task of the first run.') end)",
             finalizer: "require('haylen.scene').push({update = function() setmetatable({}, {__gc = function() while true do end end}) collectgarbage() end})",
             // Code that holds the worker longer than the check waits, under a budget of ten minutes.
-            stuckApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.editorcheck", lua: { executionBudget: 600 } }),
+            stuckApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", lua: { executionBudget: 600 } }),
             stuck: "require('haylen.scene').push({update = function() while true do end end})",
             gamepad: "input = require('haylen.input')\nrequire('haylen.scene').push({update = function() pad = {tostring(input.gamepadConnected(1)), input.gamepadName(1) or '', tostring(input.gamepadDown('south', 1)), string.format('%.2f', input.gamepadAxis('rightTrigger', 1))} end})",
             interface: "ui = require('haylen.ui')\nclicked = false\nrequire('haylen.scene').push({enter = function(self) self.gui = ui.mount(ui.column{ui.button{text = 'Play', onClick = function() clicked = true end}}, {owner = self}) end})",
             // A plugin whose web module answers a method, opens a screen and pushes a video stream and an audio stream from the page, and a scene that calls the method, opens the screen and shows the stream.
-            probeApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.editorcheck", plugins: { probe: {} } }),
+            probeApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", plugins: { probe: {} } }),
             probePlugin: JSON.stringify({ interface: 1, id: "probe", name: "Probe", version: "1.0.0", description: "Answers the plugin step of the editor check.", implementations: { web: "native" } }),
             probeSource: "return require('haylen.platform').plugin('probe')",
             probeMain: "local async = require('async')\nprobe = require('probe')\nstream = probe:videoStream('frames')\nresults = {}\nasync.spawn(function()\n  local answer = probe:call('echo', {text = 'hello'}):await()\n  results.echo = answer and answer.echoed or 'none'\n  local picked = probe:openScreen('pick', {choice = 'blue'}):await()\n  results.screen = picked and picked.picked or 'none'\nend)",
@@ -50,7 +50,7 @@
             // A controller in the standard mapping that the browser would report, with the south button down and the right trigger pulled all the way, which the dead zone of the engine leaves whole.
             pad: { index: 0, id: "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)", connected: true, mapping: "standard", buttons: Array.from({ length: 17 }, (_, place) => ({ pressed: place === 0, value: place === 0 || place === 7 ? 1 : 0 })), axes: [0, 0, 0, 0] },
             // A project that tells whether it runs outside development, where the execution budget leaves the hooks of Lua to the app, with the console that a project outside development turns on itself so the editor inspects it.
-            outsideApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.editorcheck", debug: { console: true } }),
+            outsideApp: JSON.stringify({ name: "Editor Check", identifier: "com.haylen.app.editorcheck", debug: { console: true } }),
             outside: "outside = pcall(debug.sethook)",
             errors: [],
             stats: null,

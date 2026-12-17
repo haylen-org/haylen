@@ -18,7 +18,7 @@ class DesktopLinksTest:
         return DesktopFixture(tmp_path, monkeypatch)
 
     def app(self, fixture: DesktopFixture) -> Path:
-        app = fixture.app({"name": 'Tiny "Island"', "identifier": "com.haylen.tinyisland", "plugins": {"links": {}}}, "tiny-island")
+        app = fixture.app({"name": 'Tiny "Island"', "identifier": "com.haylen.app.island", "plugins": {"links": {}}}, "tiny-island")
         contributions = [{"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "${scheme}"}, {"type": "urlScheme", "platforms": ["windows", "linux"], "scheme": "island"}]
         parameters = {"scheme": {"type": "string", "default": "island-links", "description": "The scheme."}}
         fixture.plugin(app, "links", {"windows": "native", "linux": "native"}, contributions, parameters=parameters)

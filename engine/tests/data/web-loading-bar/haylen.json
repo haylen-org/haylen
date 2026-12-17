@@ -1,6 +1,6 @@
 {
-    "name": "Web Loading Bar",
-    "identifier": "com.haylen.webloadingbar",
+    "name": "Haylen Web Loading Bar",
+    "identifier": "com.haylen.app.webloadingbar",
     "version": "1.0.0",
     "category": "developer",
     "platforms": {

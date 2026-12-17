@@ -42,7 +42,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
         kernel.launch(core::Kernel::Phase::Ready);
     }
 
-    files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests"})");
+    files.try_emplace("haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests"})");
 
     std::map<std::string, std::vector<std::uint8_t>> contents;
     for (const auto& [path, text] : files) {

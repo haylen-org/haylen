@@ -10,14 +10,14 @@ local fonts = require('categories.text.fonts')
 local Measuring = haylen.class('Measuring', TextTest)
 
 Measuring.code = [[
-local width, height = graphics2d.measureText(font, 'Voyage to Tiny Island', {size = 96})
-local layout = font:layout('Voyage to Tiny Island', {size = 96})  -- The quad of every glyph is in `layout.quads`.
+local width, height = graphics2d.measureText(font, 'Voyage to Haylen Island', {size = 96})
+local layout = font:layout('Voyage to Haylen Island', {size = 96})  -- The quad of every glyph is in `layout.quads`.
 local glyph = font:glyph('g')  -- It holds its `source`, `offset` and `advance`.
 local kerning = font:shape('AV')[1].advance - font:glyph('A').advance
 local blockWidth, blockHeight = graphics2d.measureRichText(markup, {family = family, size = 40, maxWidth = 640})]]
 
 Measuring.size = 96
-Measuring.text = 'Voyage to Tiny Island'
+Measuring.text = 'Voyage to Haylen Island'
 Measuring.rich = '[b]Quest[/b] complete: [color=gold]12 coins[/color] [img=text/coin.png height=34]\nand a [url=map]map[/url] of the [i]northern reef[/i].'
 Measuring.richOptions = {size = 40, maxWidth = 640}
 Measuring.glyphSize = 200

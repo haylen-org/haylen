@@ -260,7 +260,7 @@ TEST_F(AudioOutputTest, ReportsTheStateAndTheLatencyOfTheOutput) {
 
 TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     accepting = true;
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Night Radio", "identifier": "com.haylen.radio", "audio": {"iosSession": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Night Radio", "identifier": "com.haylen.app.radio", "audio": {"iosSession": "playback"}})"}}, nullptr, {.audioOutput = testOutput});
     EXPECT_TRUE(fixture.host().isBackgroundAudio());
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getAudio().isOutputOpening(); }));
     haylen::audio::Mixer& radio = fixture.engine().getAudio();
@@ -288,7 +288,7 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     EXPECT_EQ(radio.getOutputState(), haylen::audio::Mixer::OutputState::Running);
 
     // An app that does not declare it to the system stops its output in the background whatever plays.
-    const std::string_view game = R"({"name": "Tiny Island", "identifier": "com.haylen.tinyisland"})";
+    const std::string_view game = R"({"name": "Haylen Island", "identifier": "com.haylen.app.island"})";
     fixture.package().setFile("haylen.json", std::vector<std::uint8_t>(game.begin(), game.end()));
     fixture.host().setBackgroundAudioDeclared(false);
     fixture.restart();
