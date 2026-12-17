@@ -107,6 +107,9 @@ class RenderWorld3D final {
         math::Mat4 transform = math::Mat4::identity();
         math::Color tint = math::Color::white();
         std::uint32_t layers = 0xFFFFFFFFU;
+
+        // The value from 0 to 255 that the masks of the post chain of a camera compare, such as 1 for the parts of a level that an effect of the lens leaves out.
+        std::uint8_t stencil = 0;
         bool castsShadows = true;
         bool visible = true;
         float minDistance = 0.0F;
@@ -177,6 +180,7 @@ class RenderWorld3D final {
         std::span<const math::Sphere> bounds;
         std::span<const math::Color> tints;
         std::span<const std::uint32_t> layers;
+        std::span<const std::uint8_t> stencils;
         std::span<const std::uint8_t> castsShadows;
         std::span<const std::uint8_t> visible;
         std::span<const std::uint32_t> slots;
@@ -221,6 +225,7 @@ class RenderWorld3D final {
     void setMaterials(MeshInstance3D instance, std::vector<Material3D> value);
     void setTint(MeshInstance3D instance, math::Color value);
     void setLayers(MeshInstance3D instance, std::uint32_t value);
+    void setStencil(MeshInstance3D instance, std::uint8_t value);
     void setCastsShadows(MeshInstance3D instance, bool value);
     void setVisible(MeshInstance3D instance, bool value);
 
@@ -248,6 +253,7 @@ class RenderWorld3D final {
     [[nodiscard]] const math::Mat4& getTransform(MeshInstance3D instance) const;
     [[nodiscard]] math::Color getTint(MeshInstance3D instance) const;
     [[nodiscard]] std::uint32_t getLayers(MeshInstance3D instance) const;
+    [[nodiscard]] std::uint8_t getStencil(MeshInstance3D instance) const;
     [[nodiscard]] bool isCastingShadows(MeshInstance3D instance) const;
     [[nodiscard]] bool isVisible(MeshInstance3D instance) const;
     [[nodiscard]] math::Vec2 getDrawDistance(MeshInstance3D instance) const;
@@ -432,6 +438,7 @@ class RenderWorld3D final {
     std::vector<math::Sphere> bounds;
     std::vector<math::Color> tints;
     std::vector<std::uint32_t> layers;
+    std::vector<std::uint8_t> stencils;
     std::vector<std::uint8_t> castsShadows;
     std::vector<std::uint8_t> visible;
     std::vector<std::uint8_t> teleported;

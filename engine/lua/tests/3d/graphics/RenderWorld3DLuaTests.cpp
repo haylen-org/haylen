@@ -110,8 +110,10 @@ TEST_F(RenderWorld3DLuaTest, InstancesReadAndWriteTheirWorld) {
     fixture.runLua("instance = world:add({mesh = mesh, materials = {material}, transform = m.compose({2, 0, 0})})");
     EXPECT_EQ(lua("return world.size .. ' ' .. tostring(instance.valid) .. ' ' .. tostring(world:contains(instance)) .. ' ' .. f(instance.transform:translation().x, instance.bounds.center.x)"), "1 true true 2.00 2.00");
 
-    fixture.runLua("instance.tint = {r = 0, g = 1, b = 0, a = 1} instance.layers = 4 instance.visible = false instance.materials = {material, graphics3d.newMaterial()}");
-    EXPECT_EQ(lua("return f(instance.tint.g) .. ' ' .. instance.layers .. ' ' .. tostring(instance.visible) .. ' ' .. #instance.materials .. ' ' .. tostring(instance.materials[1] == material)"), "1.00 4 false 2 true");
+    fixture.runLua("instance.tint = {r = 0, g = 1, b = 0, a = 1} instance.layers = 4 instance.stencil = 7 instance.visible = false instance.materials = {material, graphics3d.newMaterial()}");
+    EXPECT_EQ(lua("return f(instance.tint.g) .. ' ' .. instance.layers .. ' ' .. instance.stencil .. ' ' .. tostring(instance.visible) .. ' ' .. #instance.materials .. ' ' .. tostring(instance.materials[1] == material)"), "1.00 4 7 false 2 true");
+    EXPECT_EQ(lua("local plain = world:add({mesh = mesh, materials = {material}}) local marked = world:add({mesh = mesh, materials = {material}, stencil = 255}) local text = plain.stencil .. ' ' .. marked.stencil world:remove(plain) world:remove(marked) return text"), "0 255");
+    EXPECT_NE(lua("instance.stencil = 256").find("out of range"), std::string::npos);
 
     // A float buffer holds the matrix of each instance by columns, so the translation sits at its 13th to 15th floats.
     fixture.runLua("second = world:add({mesh = mesh, materials = {material}}) buffer = collections.newFloatBuffer(32) for i = 0, 1 do for c = 0, 3 do buffer[i * 16 + c * 5 + 1] = 1 end buffer[i * 16 + 13] = 10 * (i + 1) end world:setTransforms({instance, second}, buffer)");
