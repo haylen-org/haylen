@@ -2655,6 +2655,33 @@ TEST_P(GpuRenderer3DTest, KeepsSurfacesHalfAMeterApartFiveKilometersAwayWithLoga
     }
 }
 
+// Two turned walls ten centimeters apart fifty kilometers from a camera whose near plane lies a centimeter in front of it keep their order in every pixel with reversed logarithmic depth, whose far depths lie close to 0, where floats step finely.
+TEST_P(GpuRenderer3DTest, KeepsSurfacesTenCentimetersApartFiftyKilometersAwayWithReversedLogarithmicDepth) {
+    if (!fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getDepthConvention().reversedDepth) {
+        GTEST_SKIP() << "This device keeps no reversed depth, so its far depths lie close to 1, where floats step coarsely.";
+    }
+
+    const graphics3d::Mesh3D wall = makeWall(false);
+    const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {1.0F, 0.0F, 0.0F, 1.0F}});
+    const graphics3d::Material3D green = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 1.0F, 0.0F, 1.0F}});
+    const math::Vec3 wide{10000.0F, 10000.0F, 1.0F};
+    const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), 0.4F);
+    const math::Vec3 facing = turn.rotate(math::Vec3::forward());
+    const math::Vec3 middle{0.0F, 0.0F, -50000.0F};
+    static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose(middle, turn, wide)}));
+    static_cast<void>(world->add({.mesh = wall, .materials = {green}, .transform = math::Mat4::compose(middle - facing * 0.1F, turn, wide)}));
+    camera.nearPlane = 0.01F;
+    camera.farPlane = 100000.0F;
+    camera.logarithmicDepth = true;
+
+    const graphics::Image image = readScene();
+    for (int y = 0; y < kSize; ++y) {
+        for (int x = 0; x < kSize; ++x) {
+            expectColor(image, x, y, {0.0F, 1.0F, 0.0F, 1.0F});
+        }
+    }
+}
+
 // A view with logarithmic depth ends at the far plane of its camera, so a wall past it does not draw while a wall before it does, and the wall past it draws once the far plane moves beyond it.
 TEST_P(GpuRenderer3DTest, EndsAViewWithLogarithmicDepthAtTheFarPlaneOfItsCamera) {
     const graphics3d::Mesh3D wall = makeWall(false);
