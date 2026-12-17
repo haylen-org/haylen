@@ -3394,6 +3394,61 @@ TEST_P(GpuRenderer3DTest, ShowsWaterFromAboveAndBelowItsWavesWithoutHoles) {
     }
 }
 
+// The water fades out each wave that its grid has too few cells along to follow, and each ripple whose phase turns by a radian or more from one pixel to the next, so they draw the flat water instead of false lines and specks, while the waves and ripples that its cells and pixels follow still shade it.
+TEST_P(GpuRenderer3DTest, FadesTheWavesAndRipplesThatItsGridAndPixelsCannotFollow) {
+    constexpr int kCells = 20;
+    constexpr float kSide = 40.0F;
+    graphics3d::MeshData3D gridData;
+    for (int row = 0; row <= kCells; ++row) {
+        for (int column = 0; column <= kCells; ++column) {
+            gridData.positions.push_back({static_cast<float>(column) * kSide / kCells - kSide / 2.0F, 0.0F, static_cast<float>(row) * kSide / kCells - kSide / 2.0F});
+            gridData.normals.push_back({0.0F, 1.0F, 0.0F});
+        }
+    }
+
+    for (std::uint32_t row = 0; row < kCells; ++row) {
+        for (std::uint32_t column = 0; column < kCells; ++column) {
+            const std::uint32_t corner = row * (kCells + 1) + column;
+            const std::uint32_t below = corner + kCells + 1;
+            gridData.indices.insert(gridData.indices.end(), {corner, below, corner + 1, corner + 1, below, below + 1});
+        }
+    }
+
+    graphics3d::Material3D::Options options{.doubleSided = true};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("water");
+    graphics3d::Material3D sea = graphics3d::Material3D::create(options);
+    const std::array color{0.05F, 0.3F, 0.4F, 1.0F};
+    const std::array foam{0.9F, 0.95F, 1.0F, 10.0F};
+    const std::array grid{kSide / kCells, 0.0F, 0.0F, 0.0F};
+    const std::array calm{0.6F, 0.0F, 1.0F, 0.0F};
+    sea.set("water_color", color);
+    sea.set("water_foam", foam);
+    sea.set("water_grid", grid);
+    sea.set("water_surface", calm);
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
+    static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), gridData), .materials = {sea}}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 1.0F, 1.0F}, .groundColor = {0.2F, 0.5F, 0.3F, 1.0F}, .intensity = 1.0F}));
+    static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{-0.3F, -1.0F, -0.2F}.getNormalized()}));
+    camera.position = {0.0F, 8.0F, 2.0F};
+    camera.lookAt({});
+    const graphics::Image flat = readScene();
+
+    // A wave of 3 meters on cells of 2 meters fades out, while a wave of 16 meters moves the water.
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 3.0F, .amplitude = 0.3F}}), 1.0F);
+    expectSameImage(readScene(), flat);
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D({{.direction = {1.0F, 0.3F}, .wavelength = 16.0F, .amplitude = 0.5F}}), 1.0F);
+    EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
+
+    // Ripples of 2 centimeters under pixels of tens of centimeters fade out, while ripples of 8 meters tilt the water.
+    graphics3d::WaterWaves3D::write(sea, math::GerstnerWaves3D(), 1.0F);
+    const std::array fine{0.6F, 0.5F, 0.02F, 0.0F};
+    sea.set("water_surface", fine);
+    expectSameImage(readScene(), flat);
+    const std::array broad{0.6F, 0.5F, 8.0F, 0.0F};
+    sea.set("water_surface", broad);
+    EXPECT_GT(countChangedPixels(readScene(), flat), kSize * kSize / 4);
+}
+
 // The water never shows inside a box that keeps it out, such as the dry hold of a boat, so the floor under the box shows through the water around it, and soft water fades by the depth of the water over what lies under it, so a shallow bed shows through it while the deep water keeps its color.
 TEST_P(GpuRenderer3DTest, CutsTheWaterAwayInsideItsExclusionsAndFadesItOverTheShallows) {
     graphics3d::MeshData3D shallowData;

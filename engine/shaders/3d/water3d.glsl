@@ -2,10 +2,11 @@
 @include haylen/surface3d.glsl
 
 @block surface_vertex
-// The waves: their count, the time of the waves in seconds and its value in the frame before, which `graphics3d.setWaves` writes from the time of the water of the physics, so what floats rides the waves that show, and two rows for each wave: its direction on the plane with its wave number and its frequency, then its amplitude in meters, how far it moves the water along its direction, its phase, and how much it lifts the normal at its crests.
+// The waves: their count, the time of the waves in seconds and its value in the frame before, which `graphics3d.setWaves` writes from the time of the water of the physics, so what floats rides the waves that show, and two rows for each wave: its direction on the plane with its wave number and its frequency, then its amplitude in meters, how far it moves the water along its direction, its phase, and how much it lifts the normal at its crests. Then the cells of the grid that the waves move, which `water_grid` gives: the size in meters of a cell under the camera and how much it grows for each meter away from the camera.
 layout(binding=1) uniform water3d_waves {
     vec4 water_count;
     vec4 water_waves[32];
+    vec4 water_grid;
 };
 
 void haylen_vertex(inout HaylenVertex v) {
@@ -15,15 +16,19 @@ void haylen_vertex(inout HaylenVertex v) {
     float lift = 0.0;
     int count = clamp(int(water_count.x + 0.5), 0, 16);
     float time = v.previous ? water_count.z : water_count.y;
+    float cell = water_grid.x + water_grid.y * distance(rest, v.eye.xz);
     for (int index = 0; index < count; ++index) {
         vec4 wave = water_waves[index * 2];
         vec4 shape = water_waves[index * 2 + 1];
         float angle = wave.z * dot(wave.xy, rest) - wave.w * time + shape.z;
         float sine = sin(angle);
         float cosine = cos(angle);
-        moved += vec3(wave.x * shape.y * cosine, shape.x * sine, wave.y * shape.y * cosine);
-        slope += wave.xy * wave.z * shape.x * cosine;
-        lift += shape.w * sine;
+
+        // A grid follows a wave only with more than two cells along its length, so a wave fades out where the cells grow past a quarter of its length and is gone where they reach half of it, and a sea on cells that grow with the distance draws no false lines where its waves are finer than its cells.
+        float shown = 1.0 - smoothstep(0.25, 0.5, cell * wave.z / 6.2831853);
+        moved += shown * vec3(wave.x * shape.y * cosine, shape.x * sine, wave.y * shape.y * cosine);
+        slope += shown * wave.xy * wave.z * shape.x * cosine;
+        lift += shown * shape.w * sine;
     }
 
     v.world_position += moved;
@@ -44,6 +49,14 @@ layout(binding=6) uniform water3d_material {
 };
 
 void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
+    // Two sets of ripples that scroll across each other tilt the normal of the waves. Each ripple fades out where its phase turns by more than half a radian from one pixel to the next and is gone at a radian, as a texture takes a smaller level of its mipmap, so the ripples of far water never break into false lines and specks.
+    vec2 point = f.custom0.yz / max(water_surface.z, 1e-3);
+    float travel = f.time * water_surface.w / max(water_surface.z, 1e-3);
+    vec4 phases = vec4(point.x * 1.7 + travel, point.y * 2.3 - travel * 0.8, (point.x + point.y) * 3.1 - travel * 1.3, (point.x - point.y) * 2.7 + travel * 1.1);
+    vec4 ripples = cos(phases) * (1.0 - smoothstep(vec4(0.5), vec4(1.0), fwidth(phases)));
+    vec2 first = ripples.xy;
+    vec2 second = ripples.zw;
+
     // The water inside an exclusion is cut away in every pass, so a dry hold shows its floor through the waves around it.
     int exclusions = clamp(int(water_exclusion_count.x + 0.5), 0, 8);
     vec4 place = vec4(f.world_position, 1.0);
@@ -54,11 +67,6 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
         }
     }
 
-    // Two sets of ripples that scroll across each other tilt the normal of the waves.
-    vec2 point = f.custom0.yz / max(water_surface.z, 1e-3);
-    float travel = f.time * water_surface.w / max(water_surface.z, 1e-3);
-    vec2 first = vec2(cos(point.x * 1.7 + travel), cos(point.y * 2.3 - travel * 0.8));
-    vec2 second = vec2(cos((point.x + point.y) * 3.1 - travel * 1.3), cos((point.x - point.y) * 2.7 + travel * 1.1));
     vec2 ripple = (first + second * 0.5) * water_surface.y;
     s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y));
 
