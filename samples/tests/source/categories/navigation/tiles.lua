@@ -31,7 +31,11 @@ function Tiles:enter()
     self.work = 'Baking the mesh'
     self.crates = self:scatterCrates()
     self:showLevel()
-    self.orbit:frame(m.box({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 1, Tiles.half}))
+    self:look({bounds = m.box({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 1.2, Tiles.half})})
+    self:ground({size = m.vec2(Tiles.half * 2, Tiles.half * 2)})
+    self:label({text = 'River', at = m.vec3(-14, 0, 0), size = 1.5})
+    self:label({text = 'Bridge', at = m.vec3(0, 0.6, 0), size = 2.6})
+    self:legend({{'water', 'Walkable mesh'}, {'scenery', 'Tiles'}, {'accent', 'Path'}})
     self:bake()
 
     local reach = m.box({-Tiles.half, 0, -Tiles.half}, {Tiles.half, 0, Tiles.half})
@@ -77,23 +81,22 @@ function Tiles:geometry(bridged)
     return geometry
 end
 
--- Draws the field, the crates, the river and the bridge.
+-- Draws the crates, the river and the bridge on the plinth of the stage, whose top is the field.
 function Tiles:showLevel()
     local world = self:renderWorld()
     self.box = shapes.box(1)
     local half = Tiles.half
-    NavDrawing.block(world, self.box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), {0, -0.25, 0}, {half, 0.25, half})
-    local wood = NavDrawing.material({r = 0.78, g = 0.58, b = 0.32, a = 1})
+    local wood = self:material('wood')
     for _, crate in ipairs(self.crates) do
         NavDrawing.block(world, self.box, wood, crate.center, crate.half)
     end
     local river = Tiles.river
-    NavDrawing.block(world, self.box, NavDrawing.material({r = 0.2, g = 0.5, b = 0.95, a = 0.75}, {roughness = 0.2}), {0, 0.02, (river[1] + river[2]) / 2}, {half, 0.02, (river[2] - river[1]) / 2})
-    self.bridgeInstance = NavDrawing.block(world, self.box, NavDrawing.material(NavDrawing.colors.wall), Tiles.bridge.center, Tiles.bridge.half)
-    self.surfaceMaterial = NavDrawing.material(NavDrawing.colors.surface, {model = 'unlit', doubleSided = true})
-    self.gridMaterial = NavDrawing.material({r = 1, g = 1, b = 1, a = 0.5}, {model = 'unlit'})
+    NavDrawing.block(world, self.box, self:material('water'), {0, 0.02, (river[1] + river[2]) / 2}, {half, 0.02, (river[2] - river[1]) / 2})
+    self.bridgeInstance = NavDrawing.block(world, self.box, self:material('stone'), Tiles.bridge.center, Tiles.bridge.half)
+    self.surfaceMaterial = self:material('water', {opacity = 0.4, doubleSided = true})
+    self.gridMaterial = self:material('scenery')
     self.grid = {}
-    self.route = NavDrawing.Line(world, self.box, NavDrawing.material(NavDrawing.colors.path, {model = 'unlit'}), 0.18)
+    self.route = NavDrawing.Line(world, self.box, self:material('accent'), 0.18)
 end
 
 -- Bakes the whole field on the task pool with the tile size on screen, and shows the mesh once it is in place, unless a later bake started meanwhile.
