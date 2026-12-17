@@ -6,6 +6,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "3d/graphics/ScreenPass3D.hpp"
@@ -89,7 +90,7 @@ std::vector<std::string> Fxaa3D::getTileChanges(int) const {
     return {};
 }
 
-// The light of the view reads between its pixels across the edges into the output image of the view.
+// The light of the view reads between its pixels across the edges into the output image of the view, and the added light of a view that keeps it reads across the same edges into the output of that light.
 Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
@@ -106,7 +107,19 @@ Antialiasing3D::Result Fxaa3D::render(const Frame& frame) {
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, *current.shader, 0, "fxaa3d", frame.format, gpu::Device::ColorMask::All);
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-pass");
-    return {.light = frame.output, .settling = false};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output, .settling = false};
+    }
+
+    // The variant finds the edges of the light and reads the added light across them.
+    const std::array<std::string_view, 1> additive{"additive"};
+    const std::optional<std::string> variant = current.shader->findVariant("fxaa3d", additive);
+    bindings.textures[1] = frame.additive;
+    bindings.samplers[1] = bindings.samplers[0];
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    const gpu::Device::Pipeline adding = ScreenPass3D::getPipeline(current.device, *current.shader, 1, variant.value(), frame.format, gpu::Device::ColorMask::All);
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, adding, bindings, std::as_bytes(std::span(&block, 1)), "haylen-fxaa3d-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 
 } // namespace haylen::graphics3d

@@ -89,7 +89,7 @@ MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     State& current = *state;
     const Options& options = pickOptions(frame.settings, current.options);
     if (frame.reducedMotion || options.intensity == 0.0F) {
-        return {.light = frame.light, .settling = false};
+        return {.light = frame.light, .additive = frame.additive, .settling = false};
     }
 
     graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
@@ -105,7 +105,14 @@ MotionBlur3D::Result MotionBlur3D::render(const Frame& frame) {
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 4, "motion3d", frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-motion3d-pass");
-    return {.light = frame.output, .settling = false};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output, .settling = false};
+    }
+
+    bindings.textures[0] = frame.additive;
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-motion3d-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 
 } // namespace haylen::graphics3d

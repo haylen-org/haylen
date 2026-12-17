@@ -3134,6 +3134,58 @@ TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToTheWallBehindIt) {
     }
 }
 
+// A view whose camera clears only its depth lays its surfaces over the 2D under it, which shows where they do not cover it, and adds to that 2D the light that an additive particle adds, while the same particle without its additive share covers the 2D with its color.
+TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatClearsOnlyItsDepth) {
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("particle");
+    graphics3d::Material3D glow = graphics3d::Material3D::create(options);
+    const std::array color{0.5F, 0.0F, 0.0F, 1.0F};
+    glow.set("particle_color", color);
+    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), particles3d::Emitter3D::makeQuad());
+    const graphics3d::MeshInstance3D spark = world->add({.mesh = quad, .materials = {glow}});
+    const std::array copies{math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})};
+    world->setBatch(spark, copies);
+    camera.clear = graphics3d::Camera3D::Clear::Depth;
+
+    for (const auto& [additive, blue] : {std::pair{1.0F, 1.0F}, std::pair{0.0F, 0.0F}}) {
+        const std::array settings{additive, 0.0F, 0.0F, 0.0F};
+        glow.set("particle_settings", settings);
+        // clang-format off
+        const graphics::Image image = readScene([](graphics2d::Renderer2D& renderer) {
+            renderer.beginScreen({.order = -1});
+            renderer.drawRect({-10000.0F, -10000.0F, 20000.0F, 20000.0F}, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+        });
+        // clang-format on
+        const math::Color seen = image.getPixel(kSize / 2, kSize / 2).getLinear();
+        EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with an additive share of " << additive;
+        EXPECT_NEAR(seen.b, blue, kLightTolerance) << "with an additive share of " << additive;
+        expectColor(image, 1, 1, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+    }
+}
+
+// The bloom of a view whose camera clears only its depth spreads the glow of a bright opaque surface over the 2D around it, where no surface of the view covers that 2D, and leaves the 2D far from it as it is.
+TEST_P(GpuRenderer3DTest, SpreadsTheBloomOfABrightSurfaceOverThe2DUnderAViewThatClearsOnlyItsDepth) {
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .emissiveColor = math::Color::white(), .emissiveStrength = 50.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.02F, 0.02F, 1.0F})}));
+    camera.clear = graphics3d::Camera3D::Clear::Depth;
+    camera.post.effects = {{"bloom"}};
+    // clang-format off
+    const graphics::Image glowing = readScene([](graphics2d::Renderer2D& renderer) {
+        renderer.beginScreen({.order = -1});
+        renderer.drawRect({-10000.0F, -10000.0F, 20000.0F, 20000.0F}, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+    });
+    // clang-format on
+
+    const int near = kSize / 2 + 6;
+    const int far = kSize / 2 + 18;
+    EXPECT_GT(readLight(glowing, near, kSize / 2), 0.05F);
+    EXPECT_GT(readLight(glowing, near, kSize / 2), readLight(glowing, far, kSize / 2));
+    EXPECT_GT(glowing.getPixel(near, kSize / 2).getLinear().b, 0.9F);
+    EXPECT_LT(readLight(glowing, 0, 0), 0.05F);
+    EXPECT_GT(glowing.getPixel(0, 0).getLinear().b, 0.9F);
+    expectColor(glowing, kSize / 2, kSize / 2, math::Color::white());
+}
+
 // A surface shader of the app draws with the value of its uniform times its texture, and a texture taken away leaves a white texel in its place.
 TEST_P(GpuRenderer3DTest, DrawsASurfaceShaderWithTheValuesOfItsUniformAndTexture) {
     graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit};

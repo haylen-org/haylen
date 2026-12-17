@@ -1878,6 +1878,55 @@ TEST_F(Renderer3DTest, DrawsTheOutlinesOfInstancesOnlyWhileAnyHasOne) {
     EXPECT_EQ(getGpu().getImageCount(), outlinedImages - 4U);
 }
 
+// A view whose camera clears only its depth and draws blended surfaces draws them in a pass of their own after the others, which keeps the light that they add to what lies behind the view as a second color of its image, and one that runs an effect that adds light, such as bloom, clears an image of that light for the effect. A view that clears its color, or that clears only its depth and has neither, draws in the passes and images of a view without that light.
+TEST_F(Renderer3DTest, KeepsTheAddedLightOnlyInAViewThatClearsItsDepthAndAddsLight) {
+    struct Drawn {
+        std::size_t passes = 0;
+        std::size_t images = 0;
+        std::ptrdiff_t addingPasses = 0;
+    };
+
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    // clang-format off
+    const auto draw = [this](Camera3D::Clear clear) {
+        camera.clear = clear;
+        fixture.frames(2);
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+        const std::vector<gpu::NullDevice::PassRecord>& passes = getGpu().getLastFrame().passes;
+        const std::ptrdiff_t adding = std::ranges::count_if(passes, [](const gpu::NullDevice::PassRecord& pass) {
+            return pass.colors == 2;
+        });
+        return Drawn{.passes = passes.size(), .images = getGpu().getImageCount(), .addingPasses = adding};
+    };
+    // clang-format on
+
+    const Drawn opaqueColor = draw(Camera3D::Clear::Color);
+    const Drawn opaqueDepth = draw(Camera3D::Clear::Depth);
+    EXPECT_EQ(opaqueDepth.passes, opaqueColor.passes);
+    EXPECT_EQ(opaqueDepth.images, opaqueColor.images);
+    EXPECT_EQ(opaqueDepth.addingPasses, 0);
+
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.baseColor = {.r = 1.0F, .g = 1.0F, .b = 1.0F, .a = 0.5F}, .alphaMode = Material3D::AlphaMode::Blend})));
+    const Drawn blendedColor = draw(Camera3D::Clear::Color);
+    EXPECT_EQ(blendedColor.passes, opaqueColor.passes);
+    EXPECT_EQ(blendedColor.addingPasses, 0);
+    // The view takes the pass of its blended surfaces and the pass that resolves the samples of the added light by their brightness, as the pass after the view does for its light.
+    const Drawn blendedDepth = draw(Camera3D::Clear::Depth);
+    EXPECT_EQ(blendedDepth.passes, opaqueColor.passes + 2U);
+    EXPECT_EQ(blendedDepth.addingPasses, 1);
+    EXPECT_GT(blendedDepth.images, blendedColor.images);
+
+    // The bloom of the light alone takes one pass more where it adds its glow to the cleared image of the added light, which takes a pass of its own.
+    world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.post.effects = {{"bloom"}};
+    const Drawn glowingColor = draw(Camera3D::Clear::Color);
+    const Drawn glowingDepth = draw(Camera3D::Clear::Depth);
+    EXPECT_EQ(glowingDepth.passes, glowingColor.passes + 2U);
+    EXPECT_EQ(glowingDepth.addingPasses, 0);
+}
+
 // The mask tells the outlines of one view apart by the bits of one channel, so a frame whose instances ask for more different outlines than a view draws fails with the bound, while equal outlines share one.
 TEST_F(Renderer3DTest, RefusesMoreDifferentOutlinesThanAViewDraws) {
     const Material3D material = Material3D::create();
@@ -2378,7 +2427,7 @@ TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
         static_cast<void>(getRenderer().addToneMapping("tint", graphics::Shader::parse(test::MaterialShaders::tint(), "tint.shader")));
         ADD_FAILURE() << "A material became a tone mapping.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table and an automatic exposure. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four variants of a tone mapping.");
+        EXPECT_EQ(std::string_view(error.what()), "The shader of the tone mapping of 3D views \"tint\" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the eight variants of a tone mapping.");
     }
 }
 

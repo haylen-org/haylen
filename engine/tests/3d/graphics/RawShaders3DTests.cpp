@@ -142,6 +142,26 @@ TEST_F(RawShaders3DTest, DrawsInEveryPassOfAView) {
     EXPECT_GE(countDraws(), 12) << "Each of the three quads draws in its view and its two shadow maps, and the opaque and masked ones in the G-buffer, the blended one in the revealage and the outlined one in the mask of outlines.";
 }
 
+// A blended raw shader in a view whose camera clears only its depth draws in the pass of the blended surfaces, which also covers the light that the surfaces behind it add to what lies behind the view.
+TEST_F(RawShaders3DTest, DrawsABlendedObjectInAViewThatClearsOnlyItsDepth) {
+    const graphics::Shader pattern = getPattern();
+    const Material3D blended = Material3D::create({.model = Material3D::Model::Unlit, .alphaMode = Material3D::AlphaMode::Blend, .shader = pattern});
+    static_cast<void>(world->add({.mesh = makeQuad(true), .materials = {blended}}));
+    camera.clear = Camera3D::Clear::Depth;
+    renderWorldEachFrame();
+    fixture.frames(2);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+
+    int addingDraws = 0;
+    for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+        if (pass.colors == 2) {
+            addingDraws += pass.draws;
+        }
+    }
+
+    EXPECT_EQ(addingDraws, 1);
+}
+
 // A raw shader draws its color as it is and reads no depth of its view, so a material that asks for the lights of its world or a soft edge names the key to change.
 TEST_F(RawShaders3DTest, RefusesALitMaterialAndASoftDistance) {
     const graphics::Shader pattern = getPattern();

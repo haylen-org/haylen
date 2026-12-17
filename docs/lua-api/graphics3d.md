@@ -1800,7 +1800,7 @@ end
 
 ### graphics3d.features()
 
-Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'morphTargets'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'vertexColors'` and `'weightedTransparency'`.
+Returns the features of 3D that `graphics3d.features` of `haylen.json` lists, in the order of their names, or `nil` for an app without the key, which keeps every feature. The app carries only the variants of the shaders of 3D that these features need, and a draw that needs a feature the list leaves out fails at its first draw with `The draw needs the feature of 3D "<feature>", which "graphics3d.features" in "haylen.json" does not list, so the app holds no shaders for it. Add "<feature>" to "graphics3d.features", or remove the key so the app keeps every feature.`, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The features are `'alphaMask'`, `'logarithmicDepth'`, `'materialTextures'`, `'morphTargets'`, `'screenEffects'`, `'shadows'`, `'skinning'`, `'softShadows'`, `'transmission'`, `'transparentViews'`, `'vertexColors'` and `'weightedTransparency'`.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -2272,7 +2272,7 @@ Offers the tone mapping of the `Shader`, which `haylen app shaders` compiled fro
 | --- | --- | --- | --- |
 | `owner` | table or userdata | the default owner | The owner that the tone mapping ends with. |
 
-An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table and an automatic exposure. Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the four variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
+An empty name raises `A tone mapping of 3D views needs a name.`, a name that a connected tone mapping holds, such as `'agx'`, raises `Another tone mapping of 3D views already has the name "<name>". Give the tone mapping another name.`, a shader that is no tone mapping raises `The shader of the tone mapping of 3D views "<name>" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes "haylen/output3d.glsl" with "haylen app shaders", which makes the eight variants of a tone mapping.`, and an unknown option raises `Unknown option "<key>".`
 
 ```lua
 local assets = require('haylen.assets')

@@ -35,14 +35,15 @@ class PostEffect3D {
         Lens,
     };
 
-    // What an effect reads of a view beyond its light, from the G-buffer of the view: the depth of its surfaces, such as to tell where a light hides behind a surface, their normals and roughness, such as to draw their outlines, and the motion of each pixel since the frame before, such as to blur what moves.
+    // What an effect reads of a view beyond its light, from the G-buffer of the view: the depth of its surfaces, such as to tell where a light hides behind a surface, their normals and roughness, such as to draw their outlines, and the motion of each pixel since the frame before, such as to blur what moves. An effect that adds light where no surface lies, such as a glow, asks for `added`, so a view whose camera clears only its depth keeps the added light of `Frame::additive` for what lies behind it.
     struct Needs {
         bool depth = false;
         bool normals = false;
         bool motion = false;
+        bool added = false;
     };
 
-    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, the settings that the camera gives it, empty when it gives none, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. The matrices of the view place points of the world on the light the effect runs on, with the jitter of the frame for an effect of the scene and without it for an effect of the lens, whose light the antialiasing gathered around the middle of each pixel, the numbers of `reconstruction` turn a depth of its depth image into a distance along the camera, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances, surfaces and lights. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. `reducedMotion` is true while the person asked the system for less motion, which an effect that blurs or animates the image follows by holding still or leaving the light as it is.
+    // What an effect reads of a view: the devices it draws with, the shader packages of 3D of the app, the camera, which holds every setting of the view, the name the effect took with `Renderer3D::addPostEffect`, the settings that the camera gives it, empty when it gives none, the tier of the renderer, the slot of the view, which keeps its number while the view draws in later frames, so an effect keeps its own images for each slot, the count of the frames that the slot drew before this one, from 0 in its first frame, the size of the view in pixels, the format of its light and whether that light is compressed as x / (1 + x), as in a view of 8 bits, the exposure that the light holds, the image of the light, one sample of light times the exposure in each pixel, premultiplied by its alpha, and an image of the same size and format that the effect may write its result into. A view whose camera clears only its depth and draws blended surfaces or runs an effect that asks for `added` holds in `additive` the light that those surfaces and effects add to what lies behind the view, premultiplied as the light is and already part of it, with `additiveOutput` for its result, and both are empty in every other view. The output lays the light that the surfaces of the view cover over what lies behind it and adds the added light where they do not cover it, so an effect treats `additive` as it treats the light: an effect that moves or blurs the light does the same to it, and an effect that adds light, such as a glow, adds the same light to it. The matrices of the view place points of the world on the light the effect runs on, with the jitter of the frame for an effect of the scene and without it for an effect of the lens, whose light the antialiasing gathered around the middle of each pixel, the numbers of `reconstruction` turn a depth of its depth image into a distance along the camera, the lights of its world are those that its effects may draw from, and where the effect asked for them, the images of the G-buffer hold the depth of the surfaces with the depth it holds where no surface drew, their normals and roughness as `ViewEffect3D` describes them, and the motion of each pixel in pixels, current minus previous, without the jitter of either frame. `history` is false in the first frame of a slot, after the view changed its size and after a cut of its camera, and `stillFrames` counts the frames in a row that drew the same camera, instances, surfaces and lights. The tile places the view in the image it draws a part of, as each tile of a capture does, where the frame counts the frames of the tile so every tile draws the same sequence of noise and jitter. `reducedMotion` is true while the person asked the system for less motion, which an effect that blurs or animates the image follows by holding still or leaving the light as it is.
     struct Frame {
         graphics::Device& device;
         graphics::FrameComposer& composer;
@@ -60,6 +61,8 @@ class PostEffect3D {
         float exposure = 1.0F;
         gpu::Device::Image light{};
         gpu::Device::Image output{};
+        gpu::Device::Image additive{};
+        gpu::Device::Image additiveOutput{};
         math::Mat4 viewMatrix;
         math::Mat4 projection;
         ViewEffect3D::Reconstruction reconstruction;
@@ -74,9 +77,10 @@ class PostEffect3D {
         bool reducedMotion = false;
     };
 
-    // The image that holds the light of the view after the effect, the output of the frame or an image of the effect that stays as it is until the effect runs again for the slot, and whether the light still changes in a view that holds still, so an app that redraws on change keeps drawing.
+    // The image that holds the light of the view after the effect, the output of the frame or an image of the effect that stays as it is until the effect runs again for the slot, the image that holds the added light after the effect in a view that has it, and whether the light still changes in a view that holds still, so an app that redraws on change keeps drawing.
     struct Result {
         gpu::Device::Image light{};
+        gpu::Device::Image additive{};
         bool settling = false;
     };
 

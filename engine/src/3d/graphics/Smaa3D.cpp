@@ -151,7 +151,7 @@ std::vector<std::string> Smaa3D::getTileChanges(int reach) const {
     return changes;
 }
 
-// The edges of the light, the weights of each edge and the blend of the light by its weights each take a pass of their own, the last into the output image of the view.
+// The edges of the light, the weights of each edge and the blend of the light by its weights each take a pass of their own, the last into the output image of the view, and the added light of a view that keeps it blends by the same weights into the output of that light.
 Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
@@ -181,7 +181,14 @@ Antialiasing3D::Result Smaa3D::render(const Frame& frame) {
     const gpu::Device::Pipeline blend = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, blend, blending, {}, "haylen-smaa3d-blend-pass");
-    return {.light = frame.output, .settling = false};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output, .settling = false};
+    }
+
+    blending.textures[State::kLightSlot] = frame.additive;
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, blend, blending, {}, "haylen-smaa3d-blend-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 
 } // namespace haylen::graphics3d

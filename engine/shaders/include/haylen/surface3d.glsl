@@ -21,6 +21,7 @@
 @feature outline HAYLEN_OUTLINE
 @feature transmittance HAYLEN_TRANSMITTANCE
 @feature fragdepth HAYLEN_FRAGMENT_DEPTH
+@feature additive HAYLEN_ADDITIVE
 @include haylen/draw3d.glsl
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
@@ -233,6 +234,9 @@ flat in float haylen_model_scale;
 layout(location=0) out vec4 haylen_frag_color;
 #ifdef HAYLEN_MOTION
 layout(location=1) out vec4 haylen_frag_motion;
+#endif
+#ifdef HAYLEN_ADDITIVE
+layout(location=1) out vec4 haylen_frag_additive;
 #endif
 #elif defined(HAYLEN_MOMENTS)
 layout(location=0) out vec4 haylen_frag_moments;
@@ -461,6 +465,11 @@ void main() {
     if (haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5) {
         haylen_frag_color.a *= 1.0 - clamp(s.additive, 0.0, 1.0);
     }
+#ifdef HAYLEN_ADDITIVE
+    // A view whose camera clears only its depth keeps the additive share of the light of its blended surfaces in a second image, which the surfaces in front of it cover with the same blending, and the other surfaces add none.
+    float added = haylen_draw_settings.z > 0.5 && haylen_draw_settings.z < 1.5 ? clamp(s.additive, 0.0, 1.0) : 0.0;
+    haylen_frag_additive = vec4(haylen_frag_color.rgb * added, haylen_frag_color.a);
+#endif
 
     // A surface of weighted transparency weighs its light and its alpha by its distance in meters, so near surfaces count more than far ones where several cover a pixel, within bounds that keep the sums of half floats from overflowing.
     if (haylen_draw_settings.z > 3.5) {
@@ -487,7 +496,7 @@ void main() {
 
 @program surface3d haylen_surface3d_vs haylen_surface3d_fs
 
-// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, soft surfaces, which blend, take no mask, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets.
+// The variants of a surface shader that declares none of its own. Unlit surfaces take texture coordinates, vertex colors and a mask, lit ones also normals with or without tangents, shadows and the light of the screen, transmissive ones read the shadows and the light of the screen always, the G-buffer takes what the hook reads with the motion, the revealage of weighted transparency what its alpha reads, and the shadow maps what the alpha of a mask reads with the moments of the variance filters, or what the color and alpha of a transparent surface read for the transmittance map, soft surfaces, which blend, take no mask, the blended surfaces of a view whose camera clears only its depth take what the other view variants take but a mask, with `additive`, and the mask of outlines takes what the G-buffer takes but the motion. Lit surfaces that read shadows take the soft filters of their lights, and every variant compiles with and without a skin and morph targets.
 @variants * [uv] [color] [mask] [logdepth] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] [mask] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
 @variants * (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
@@ -498,3 +507,8 @@ void main() {
 @variants * (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
 @variants * [uv] [color] (soft) [logdepth] [skin] [morph]
 @variants * (outline) [normal|normal tangent] [uv] [color] [mask] [logdepth] [skin] [morph]
+@variants * (additive) [uv] [color] [logdepth] [skin] [morph]
+@variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [logdepth] [skin] [morph]
+@variants * (additive) (lit) [normal|normal tangent] [uv] [color] (shadows) [pcss] [moments] (occlusion) (transmission) [logdepth] [skin] [morph]
+@variants * (additive) (lit) [normal|normal tangent] [uv] [color] [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] (soft) [logdepth] [skin] [morph]
+@variants * (additive) [uv] [color] (soft) [logdepth] [skin] [morph]

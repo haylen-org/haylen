@@ -44,9 +44,11 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
 }
 @end
 
-// A trail takes the normals, tangents, texture coordinates and colors of its strip, lit or unlit with the soft filters of the shadows of their lights, soft or with hard edges, in the mask of outlines and in the transmittance map of the shadows.
+// A trail takes the normals, tangents, texture coordinates and colors of its strip, lit or unlit with the soft filters of the shadows of their lights, soft or with hard edges, in the mask of outlines and in the transmittance map of the shadows, and with the variants of `additive` in a view whose camera clears only its depth.
 @variants surface3d (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
 @variants surface3d (normal) (tangent) (uv) (color) [soft] [logdepth]
+@variants surface3d (additive) (lit) (normal) (tangent) (uv) (color) [shadows|shadows pcss|shadows moments|shadows pcss moments] [occlusion] [soft] [logdepth]
+@variants surface3d (additive) (normal) (tangent) (uv) (color) [soft] [logdepth]
 @variants surface3d (reveal) (normal) (tangent) (uv) (color) [logdepth]
 @variants surface3d (outline) (normal) (tangent) (uv) (color) [logdepth]
 @variants surface3d (caster) (transmittance) (normal) (tangent) (uv) (color)

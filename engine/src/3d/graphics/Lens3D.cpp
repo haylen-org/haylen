@@ -125,7 +125,14 @@ Lens3D::Result Lens3D::render(const Frame& frame) {
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(current.device, shader, 0, "lens3d", frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-pass");
-    return {.light = frame.output, .settling = options.grain > 0.0F && !frame.reducedMotion};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output, .settling = options.grain > 0.0F && !frame.reducedMotion};
+    }
+
+    bindings.textures[0] = frame.additive;
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-lens3d-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput, .settling = options.grain > 0.0F && !frame.reducedMotion};
 }
 
 } // namespace haylen::graphics3d

@@ -1,10 +1,11 @@
-// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which an output of encoded colors clamps, while an output of linear colors keeps what lies above 1. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts, and both, so a tone mapping `aces` holds `aces`, `aces_lut`, `aces_auto` and `aces_lut_auto`.
+// The output of a 3D view, which draws the image of the view into its area of the destination through the grading and the tone mapping of its camera, in the color space of its output. Every tone mapping, those of the engine and those of apps and plugins, is a source that includes this file, defines `vec3 haylen_tone_map(vec3 light)` between the blocks `haylen_output3d_fragment` and `haylen_output3d_main` of its fragment stage and declares its program with the vertex stage `haylen_output3d_vs`. The tone mapping takes light without channels below 0 in the primaries of the output, after the exposure and the grading of the light, and returns linear colors of the output from 0 to 1, which an output of encoded colors clamps, while an output of linear colors keeps what lies above 1. Its program compiles with the feature `lut` for a camera whose grading ends in a color table, `auto` for a camera whose exposure adapts and `additive` for a view of a camera that clears only its depth whose blended surfaces add light to what lies behind it, in every combination, so a tone mapping `aces` holds eight programs, from `aces` to `aces_lut_auto_additive`.
 @include haylen/screen.glsl
 @include haylen/tone3d.glsl
 
 @feature lut HAYLEN_LUT
 @feature auto HAYLEN_AUTO_EXPOSURE
-@variants * [lut] [auto]
+@feature additive HAYLEN_ADDITIVE
+@variants * [lut] [auto] [additive]
 
 @vs haylen_output3d_vs
 @include_block haylen_screen_vertex
@@ -39,6 +40,11 @@ layout(binding=0) uniform sampler view_sampler;
 layout(binding=2) uniform texture2D exposure_texture;
 layout(binding=2) uniform sampler exposure_sampler;
 #endif
+#ifdef HAYLEN_ADDITIVE
+// The light that the blended surfaces of a view that clears only its depth add to what lies behind them, premultiplied as the image of the view is.
+layout(binding=3) uniform texture2D additive_texture;
+layout(binding=3) uniform sampler additive_sampler;
+#endif
 #ifdef HAYLEN_LUT
 // The color table reads each color at the center of its steps, the scale and the offset of the first two numbers of `lut`, and mixes the graded color in by the strength in its third.
 layout(binding=1) uniform texture3D lut_texture;
@@ -68,24 +74,12 @@ vec3 haylen_from_output(vec3 light) {
 @end
 
 @block haylen_output3d_main
-// The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. A view of half floats keeps the colors of textures of Display P3 that sRGB cannot show, and the light of the view comes into the gamut of the output with its hue kept before its contrast and its curve. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
-void main() {
-    if (settings.x > 0.5) {
-        vec2 pixel = floor(area.xy + uv * area.zw);
-        float line = settings.x > 1.5 ? pixel.y : pixel.x;
-        if (mod(line, 2.0) != settings.y) {
-            discard;
-        }
-    }
-
-    vec4 light = texture(sampler2D(view_texture, view_sampler), uv);
-    vec3 straight = light.a > 0.0 ? light.rgb / light.a : vec3(0.0);
+// Takes light without its alpha through the exposure, the grading, the curve and the encoding of the output.
+vec3 haylen_output_light(vec3 straight, float exposure) {
     if (lut.w > 0.5) {
         straight = haylen_expand_light(straight);
     }
-#ifdef HAYLEN_AUTO_EXPOSURE
-    straight *= exp2(texture(sampler2D(exposure_texture, exposure_sampler), vec2(0.5)).r);
-#endif
+    straight *= exposure;
     bool graded = settings.z > 0.5;
     if (graded) {
         straight = haylen_grade_light(straight, grade_red, grade_green, grade_blue);
@@ -112,6 +106,34 @@ void main() {
 #endif
     }
 
-    frag_color = vec4(encoded * light.a, light.a);
+    return encoded;
+}
+
+// The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. A view of half floats keeps the colors of textures of Display P3 that sRGB cannot show, and the light of the view comes into the gamut of the output with its hue kept before its contrast and its curve. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
+void main() {
+    if (settings.x > 0.5) {
+        vec2 pixel = floor(area.xy + uv * area.zw);
+        float line = settings.x > 1.5 ? pixel.y : pixel.x;
+        if (mod(line, 2.0) != settings.y) {
+            discard;
+        }
+    }
+
+    vec4 light = texture(sampler2D(view_texture, view_sampler), uv);
+    float exposure = 1.0;
+#ifdef HAYLEN_AUTO_EXPOSURE
+    exposure = exp2(texture(sampler2D(exposure_texture, exposure_sampler), vec2(0.5)).r);
+#endif
+#ifdef HAYLEN_ADDITIVE
+    // The surfaces cover the share of the pixel in the alpha, which takes their light with the share of the added light that falls on them, and the added light that falls on the rest of the pixel adds to what lies behind the view through the same curve, without what the curve gives to no light, so a pixel that nothing lights adds nothing.
+    vec3 added = texture(sampler2D(additive_texture, additive_sampler), uv).rgb;
+    vec3 covered = light.rgb - (1.0 - light.a) * added;
+    vec3 straight = light.a > 0.0 ? covered / light.a : vec3(0.0);
+    vec3 uncovered = haylen_output_light(added, exposure) - haylen_output_light(vec3(0.0), exposure);
+    frag_color = vec4(haylen_output_light(straight, exposure) * light.a + uncovered * (1.0 - light.a), light.a);
+#else
+    vec3 straight = light.a > 0.0 ? light.rgb / light.a : vec3(0.0);
+    frag_color = vec4(haylen_output_light(straight, exposure) * light.a, light.a);
+#endif
 }
 @end
