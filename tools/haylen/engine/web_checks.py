@@ -18,7 +18,6 @@ from haylen.engine.web_start_report import WebStartReport
 from haylen.model.configuration import Configuration
 from haylen.model.package_layout import PackageLayout
 from haylen.model.product_request import ProductRequest
-from haylen.model.target_id import TargetId
 from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.pipeline.report_printer import ReportPrinter
 from haylen.platforms.web.web_project import WebProject
@@ -254,11 +253,10 @@ class WebChecks:
 
     def web_player(self) -> Path:
         """The web player of the installed web SDK of the current engine sources, which the target of the web takes for a Debug build of a Lua app."""
-        target = self.pipeline.registry.target(WebChecks.TARGET).description
-        architecture = target.default_architectures[0]
-        target_id = TargetId(target.system, architecture, target.abis[architecture], target.environment, Configuration.RELEASE, target.toolchain)
+        described = self.pipeline.registry.target(WebChecks.TARGET)
+        target = described.target.of_architecture(described.default_architectures[0])
         selector = SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), Repository.engine_revision())
-        return selector.select(target_id, target.name, Configuration.RELEASE, None, ()).file("player")
+        return selector.select(target, Configuration.RELEASE, None, ()).file("player")
 
     def site(self, app: Path) -> Path:
         """Builds the site of a check app with the web backend in Release and verifies it."""

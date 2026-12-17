@@ -5,18 +5,17 @@ from importlib import metadata
 from haylen.core.errors.incompatible_extension_error import IncompatibleExtensionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
-from haylen.core.schema_validator import SchemaValidator
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
+from haylen.model.app_target import AppTarget
 from haylen.model.contribution_type import ContributionType
+from haylen.model.engine_target import EngineTarget
 from haylen.model.override_section import OverrideSection
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.port_description import PortDescription
-from haylen.model.port_target import PortTarget
-from haylen.model.target_description import TargetDescription
 
 
 class BackendRegistry:
@@ -29,14 +28,6 @@ class BackendRegistry:
         name: str
         backend: PlatformBackend
         description: PlatformDescription
-
-    @dataclass(frozen=True)
-    class Target:
-        """A target with the backend that declares it."""
-
-        backend: PlatformBackend
-        platform: PlatformDescription
-        description: TargetDescription
 
     @dataclass(frozen=True)
     class Port:
@@ -119,53 +110,45 @@ class BackendRegistry:
         if self.problems:
             raise IncompatibleExtensionError("The installed backends and engine ports have these problems:\n" + "\n".join(f"  {problem}" for problem in self.problems))
 
-    def targets(self) -> list[BackendRegistry.Target]:
-        return [BackendRegistry.Target(entry.backend, entry.description, target) for entry in self.entries for target in entry.description.targets]
+    def targets(self) -> list[AppTarget]:
+        return [target for entry in self.entries for target in entry.description.targets]
 
     def targets_named_by(self, slices: Collection[tuple[str, str]]) -> list[str]:
         """The names of the targets whose system and environment a list of slices names, such as the targets that an SDK was built for."""
-        return [target.description.name for target in self.targets() if (target.description.system, target.description.environment.value) in slices]
+        return [target.name for target in self.targets() if (target.target.system, target.target.environment.value) in slices]
 
-    def target(self, name: str) -> BackendRegistry.Target:
+    def target(self, name: str) -> AppTarget:
+        return self.entry(name).description.target(name)
+
+    def entry(self, target: str) -> BackendRegistry.Entry:
+        """The backend that declares a target, with its description."""
         self.require_healthy()
-        for target in self.targets():
-            if target.description.name == name:
-                return target
-        known = ", ".join(f'"{target.description.name}"' for target in self.targets())
-        raise UnsupportedTargetError(f'No installed backend builds the target "{name}". The targets are {known}, and "haylen doctor" shows what each one needs.')
+        for entry in self.entries:
+            if entry.description.target(target) is not None:
+                return entry
+        known = ", ".join(f'"{known.name}"' for known in self.targets())
+        raise UnsupportedTargetError(f'No installed backend builds the target "{target}". The targets are {known}, and "haylen doctor" shows what each one needs.')
 
-    def default_target(self, kind: AppKind) -> BackendRegistry.Target:
+    def default_target(self, kind: AppKind) -> AppTarget:
         """Returns the target that `app run` takes on this machine when the command names none, which a backend marks as the default of its host for the kind of the app."""
         self.require_healthy()
         host = Host.system()
-        defaults = [target for target in self.targets() if kind in target.description.host_default and host in target.description.hosts]
+        defaults = [target for target in self.targets() if kind in target.host_default and host in target.hosts]
         if len(defaults) != 1:
             raise UnsupportedTargetError(f'No single target is the default of "{kind.value}" apps on "{host}", so name one with "--target". The command "haylen doctor" lists the targets.')
         return defaults[0]
 
-    def port_for(self, target: TargetDescription) -> tuple[BackendRegistry.Port, PortTarget]:
+    def port_for(self, target: AppTarget) -> tuple[BackendRegistry.Port, EngineTarget]:
         """Returns the engine port that builds the engine for a backend target, which it finds by the system, environment, toolchain, binary interfaces and capabilities of its targets, never by their names."""
         self.require_healthy()
         for port in self.ports:
             for candidate in port.description.targets:
-                if BackendRegistry.mismatch(target, candidate) is None:
+                if candidate.mismatch(target) is None:
                     return port, candidate
+        system = target.target
         raise UnsupportedTargetError(
-            f'No installed engine port builds the engine for "{target.name}", which runs on "{target.system}" on "{target.environment.value}" with "{target.toolchain}". Install the port of that target into the environment of the tooling.'
+            f'No installed engine port builds the engine for "{target.name}", which runs on "{system.system}" on "{system.environment.value}" with "{system.toolchain}". Install the port of that target into the environment of the tooling.'
         )
-
-    @staticmethod
-    def mismatch(target: TargetDescription, port_target: PortTarget) -> str | None:
-        """Returns why a port target does not build the engine for a backend target, or nothing when it does."""
-        if (target.system, target.environment, target.toolchain) != (port_target.system, port_target.environment, port_target.toolchain):
-            return f'It builds for "{port_target.system}" on "{port_target.environment.value}" with "{port_target.toolchain}".'
-        differing = [architecture for architecture, abi in target.abis.items() if port_target.abis.get(architecture) != abi]
-        if differing:
-            return f"It does not build the architectures {SchemaValidator.choices(differing, 'and')} with the binary interfaces of the backend."
-        missing = sorted(target.requires - port_target.capabilities)
-        if missing:
-            return f"It lacks the capabilities {SchemaValidator.choices(missing, 'and')} that the backend needs."
-        return None
 
     def override_sections(self) -> Mapping[str, OverrideSection]:
         return {name: section for entry in self.entries for name, section in entry.description.override_sections.items()}

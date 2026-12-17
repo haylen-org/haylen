@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
@@ -13,22 +13,22 @@ from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.signing_request import SigningRequest
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 from haylen.model.verification_report import VerificationReport
 
 
 class PlatformBackend(ABC):
-    """The contract of a backend, which turns a resolved product into a native project, builds it with the native tools of its platform, verifies what it built and, where it declares the capabilities, lists devices, runs, packages and signs apps. A backend registers itself through the entry point group `haylen.backends`, the internal ones like any other, and the core reaches it only through this contract. Its failures are the typed errors of `haylen.core.errors`, and none of them means that another backend should try."""
+    """The contract of a backend, which turns a resolved product into a native project, builds it with the native tools of its platform, verifies what it built and, where it declares the operations, lists devices, runs, packages and signs apps. A backend registers itself through the entry point group `haylen.backends`, the internal ones like any other, and the core reaches it only through this contract. Its failures are the typed errors of `haylen.core.errors`, and none of them means that another backend should try."""
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
     @abstractmethod
     def describe(self) -> PlatformDescription:
-        """Declares the targets, capabilities, tools, contribution types and settings of the backend. It never touches the machine."""
+        """Declares the targets, operations, tools, contribution types and settings of the backend. It never touches the machine."""
 
     @abstractmethod
-    def check_environment(self, target: TargetId) -> EnvironmentReport:
+    def check_environment(self, target: Target) -> EnvironmentReport:
         """Finds the tools that a target needs on this machine, without downloading proprietary SDKs or accepting licenses."""
 
     @abstractmethod
@@ -48,13 +48,13 @@ class PlatformBackend(ABC):
         """Examines a built product for what only this platform knows, such as its architectures, metadata, bundles and modules."""
 
     def devices(self) -> tuple[Device, ...]:
-        raise MissingCapabilityError(f'The backend "{self.describe().name}" lists no devices.')
+        raise MissingOperationError(f'The backend "{self.describe().name}" lists no devices.')
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        raise MissingCapabilityError(f'The backend "{self.describe().name}" does not run apps.')
+        raise MissingOperationError(f'The backend "{self.describe().name}" does not run apps.')
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        raise MissingCapabilityError(f'The backend "{self.describe().name}" does not package apps.')
+        raise MissingOperationError(f'The backend "{self.describe().name}" does not package apps.')
 
     def sign(self, request: SigningRequest) -> tuple[str, ...]:
-        raise MissingCapabilityError(f'The backend "{self.describe().name}" does not create signing keys.')
+        raise MissingOperationError(f'The backend "{self.describe().name}" does not create signing keys.')

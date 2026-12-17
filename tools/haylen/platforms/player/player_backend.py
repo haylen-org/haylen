@@ -12,20 +12,20 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.app_target import AppTarget
 from haylen.model.build_product import BuildProduct
 from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.operation import Operation
 from haylen.model.package_layout import PackageLayout
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.model.target_description import TargetDescription
-from haylen.model.target_environment import TargetEnvironment
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.desktop_system import DesktopSystem
@@ -48,28 +48,24 @@ class PlayerBackend(PlatformBackend):
 
     def describe(self) -> PlatformDescription:
         system = DesktopSystem.host()
-        target = TargetDescription(
-            name=PlayerBackend.TARGET,
-            system=system.name,
+        target = AppTarget(
+            target=system.target(PlayerBackend.TARGET),
             platform=system.name,
-            environment=TargetEnvironment.HOST,
-            abis=system.abis,
             default_architectures=system.default_architectures,
-            toolchain=system.toolchain,
             kinds=frozenset({AppKind.LUA}),
             hosts=DesktopSystem.names(),
             host_default=frozenset({AppKind.LUA}),
-            requires=frozenset({"dynamicLibraries"}),
+            requires=frozenset({Capability.DYNAMIC_LIBRARIES}),
             release_profile="",
             description="The desktop player of this machine, which runs a Lua app in development with hot reload.",
         )
-        capabilities = frozenset({Capability.PREPARE, Capability.BUILD, Capability.VERIFY, Capability.RUN})
-        return PlatformDescription(PlayerBackend.NAME, Contract.BACKEND, PlayerBackend.VERSION, (target,), capabilities, ("cmake",), MappingProxyType({}), MappingProxyType({}))
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
+        return PlatformDescription(PlayerBackend.NAME, Contract.BACKEND, PlayerBackend.VERSION, (target,), operations, ("cmake",), MappingProxyType({}), MappingProxyType({}))
 
     def check_app(self, app: AppManifest, target: str) -> None:
         """Every app suits the targets of this backend, whatever `haylen.json` chooses."""
 
-    def check_environment(self, target: TargetId) -> EnvironmentReport:
+    def check_environment(self, target: Target) -> EnvironmentReport:
         if Host.system() in DesktopSystem.names():
             return EnvironmentReport((), ())
         return EnvironmentReport((), (f'The player runs on macOS, Windows and Linux, and this machine runs "{Host.system()}".',))

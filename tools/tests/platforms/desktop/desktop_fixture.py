@@ -41,7 +41,7 @@ class DesktopFixture:
         folder = self.folder / "sdk" / "desktop"
         slices = []
         for system in DesktopSystem.all():
-            for architecture, abi in system.abis.items():
+            for architecture, abi in system.architectures.items():
                 name = f"{system.name}-{architecture}"
                 (folder / name / "lib" / "cmake" / "haylen").mkdir(parents=True)
                 (folder / name / "bin").mkdir()

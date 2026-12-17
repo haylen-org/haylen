@@ -1,3 +1,4 @@
+import dataclasses
 import shutil
 from types import MappingProxyType
 
@@ -6,12 +7,13 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
+from haylen.model.engine_target import EngineTarget
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.port_description import PortDescription
-from haylen.model.port_target import PortTarget
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
+from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
@@ -32,6 +34,8 @@ class WebPort(EnginePort):
     MINIMUM = "0"
     GRAPHICS_APIS = ("webGpu", "webGl2")
     SHADER_LANGUAGES = ("wgsl", "glsl300es")
+    TARGET = Target("web", SYSTEM, TargetEnvironment.DEVICE, ABIS, TOOLCHAIN, MINIMUM)
+    ENGINE = EngineTarget(TARGET, RUNTIME, GRAPHICS_APIS, SHADER_LANGUAGES, frozenset())
     # The runtime of a page loads the processor of its audio output and the worker of its content store from next to its script, a page of the Worker mode loads the page side of the runtime and the worker that runs it from there too, and every page shows the splash of the engine.
     PLAYER_FILES = ("haylen.js", "haylen.wasm", "haylen-audio-worklet.js", "haylen-content-store.js", "haylen-page.js", "haylen-worker.js", "haylen-splash.css", "haylen-splash.js")
     # The page of the default shell of `haylen_add_app` with its logo, which plays the zipped package that its address names, as `haylen.html?package=app.zip`, and which the sites of apps leave out.
@@ -40,19 +44,7 @@ class WebPort(EnginePort):
     TOOLS = ("cmake", "ninja", "Emscripten", "haylen-shaderc")
 
     def describe(self) -> PortDescription:
-        target = PortTarget(
-            name="web",
-            system=WebPort.SYSTEM,
-            environment=TargetEnvironment.DEVICE,
-            abis=WebPort.ABIS,
-            toolchain=WebPort.TOOLCHAIN,
-            runtime=WebPort.RUNTIME,
-            minimum_system_version=WebPort.MINIMUM,
-            graphics_apis=WebPort.GRAPHICS_APIS,
-            shader_languages=WebPort.SHADER_LANGUAGES,
-            capabilities=frozenset(),
-        )
-        return PortDescription(WebPort.NAME, Contract.ENGINE_PORT, WebPort.VERSION, (target,), WebPort.TOOLS, ())
+        return PortDescription(WebPort.NAME, Contract.ENGINE_PORT, WebPort.VERSION, (WebPort.ENGINE,), WebPort.TOOLS, (), frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
         """Needs CMake and Ninja on the path. Emscripten installs on the first build, so its absence is no problem here."""
@@ -83,19 +75,9 @@ class WebPort(EnginePort):
             "platform": (installed / "share" / "haylen" / "platform" / "web").relative_to(request.folder).as_posix(),
             SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix(),
         }
-        added = SdkSlice(
-            system=WebPort.SYSTEM,
-            environment=TargetEnvironment.DEVICE,
-            architectures=(WebPort.ARCHITECTURE,),
-            abi=WebPort.ABIS[WebPort.ARCHITECTURE],
-            toolchain=WebPort.TOOLCHAIN,
-            runtime=WebPort.RUNTIME,
-            minimum_system_version=WebPort.MINIMUM,
-            graphics_apis=tree.graphics_apis(),
-            capabilities=frozenset(),
-            libraries=MappingProxyType(EngineSdkTree.libraries(installed, request.folder)),
-            files=MappingProxyType(files),
-        )
+        # The slice holds the graphics APIs that the engine tree built.
+        built = dataclasses.replace(WebPort.ENGINE, graphics_apis=tree.graphics_apis())
+        added = SdkSlice.of(built, (WebPort.ARCHITECTURE,), EngineSdkTree.libraries(installed, request.folder), files)
         return folder.save(added, ())
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:

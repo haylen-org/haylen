@@ -4,6 +4,7 @@ from pathlib import Path
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.app_manifest import AppManifest
+from haylen.model.app_target import AppTarget
 from haylen.model.configuration import Configuration
 from haylen.model.package_layout import PackageLayout
 from haylen.model.resolved_product import ResolvedProduct
@@ -25,12 +26,12 @@ class ReleasePackage:
         return ReleasePackage(product.app, product.package)
 
     @staticmethod
-    def resolve(app_folder: Path, target: BackendRegistry.Target, context: ToolingContext, registry: BackendRegistry) -> ReleasePackage:
+    def resolve(app_folder: Path, target: AppTarget, context: ToolingContext, registry: BackendRegistry) -> ReleasePackage:
         """Resolves the plugins of an app for the platform of a target in the Release configuration, which needs a pinned commit of every plugin of a repository."""
         app = AppManifest.load(app_folder)
         source = PluginSource(app.folder, PluginLock.load(app.folder), context.process, context.terminal)
         plugins = PluginResolver(app, source)
-        platform = target.description.platform
+        platform = target.platform
         loaded = plugins.load(Configuration.RELEASE)
         resolved = plugins.for_platform(loaded, platform, ProjectResolver.contribution_types(registry, platform))
         return ReleasePackage(app, PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}))

@@ -4,14 +4,12 @@ from pathlib import Path
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.model.build_product import BuildProduct
-from haylen.model.configuration import Configuration
 from haylen.model.preparation_state import PreparationState
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.model.target_environment import TargetEnvironment
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 
 
 class ProductRecord:
@@ -39,9 +37,9 @@ class ProductRecord:
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
             project = Path(document["project"])
-            components = tuple(ProductComponent(ProductRecord.target(entry["target"]), Path(entry["path"]), entry["kind"]) for entry in document["components"])
+            components = tuple(ProductComponent(Target.parse(entry["target"]), Path(entry["path"]), entry["kind"]) for entry in document["components"])
             product = (Path(document["path"]), document["kind"], tuple(Path(entry) for entry in document["auxiliary"]))
-        except json.JSONDecodeError, KeyError, TypeError:
+        except json.JSONDecodeError, KeyError, TypeError, ValueError:
             raise outdated from None
         state = PreparationState.read(folders)
         if state is None:
@@ -49,14 +47,3 @@ class ProductRecord:
         prepared = PreparedProject(resolved, folders, project, backend, state, False)
         path, kind, auxiliary = product
         return BuildProduct(prepared, path, kind, components, auxiliary)
-
-    @staticmethod
-    def target(entry: dict[str, str]) -> TargetId:
-        return TargetId(
-            entry["system"],
-            entry["architecture"],
-            entry["abi"],
-            TargetEnvironment(entry["environment"]),
-            Configuration(entry["configuration"]),
-            entry["toolchain"],
-        )

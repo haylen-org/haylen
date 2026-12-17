@@ -63,7 +63,7 @@ class Arguments:
     def request(arguments: argparse.Namespace, session: CommandSession, previous_release: str | None = None) -> ProductRequest:
         """The request of the product arguments, with the release that a Release build follows when a command takes `--previous-release`."""
         folder = Arguments.app_folder(arguments)
-        target = arguments.target or session.registry.default_target(AppManifest.load(folder).kind).description.name
+        target = arguments.target or session.registry.default_target(AppManifest.load(folder).kind).name
         architectures = tuple(arguments.architectures) if arguments.architectures else None
         configuration = Configuration(arguments.config)
         previous = None

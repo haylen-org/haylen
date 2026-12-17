@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.core.frozen import Frozen
+from haylen.model.capability import Capability
+from haylen.model.engine_target import EngineTarget
 from haylen.model.target_environment import TargetEnvironment
 
 
@@ -27,9 +29,28 @@ class SdkSlice:
     runtime: str
     minimum_system_version: str
     graphics_apis: tuple[str, ...]
-    capabilities: frozenset[str]
+    capabilities: frozenset[Capability]
     libraries: Mapping[str, str]
     files: Mapping[str, str]
+
+    @staticmethod
+    def of(engine: EngineTarget, architectures: tuple[str, ...], libraries: Mapping[str, str], files: Mapping[str, str]) -> SdkSlice:
+        """The slice that an engine port builds for some architectures of one of its targets, which share one binary interface."""
+        target = engine.target
+        (abi,) = {target.architectures[architecture] for architecture in architectures}
+        return SdkSlice(
+            system=target.system,
+            environment=target.environment,
+            architectures=architectures,
+            abi=abi,
+            toolchain=target.toolchain,
+            runtime=engine.runtime,
+            minimum_system_version=target.minimum_system_version,
+            graphics_apis=engine.graphics_apis,
+            capabilities=engine.capabilities,
+            libraries=Frozen.freeze(dict(libraries)),
+            files=Frozen.freeze(dict(files)),
+        )
 
     @staticmethod
     def parse(entry: Mapping[str, object]) -> SdkSlice:
@@ -42,7 +63,7 @@ class SdkSlice:
             runtime=str(entry["runtime"]),
             minimum_system_version=str(entry["minimumSystemVersion"]),
             graphics_apis=tuple(entry["graphicsApis"]),
-            capabilities=frozenset(entry["capabilities"]),
+            capabilities=frozenset(Capability(capability) for capability in entry["capabilities"]),
             libraries=Frozen.freeze(dict(entry["libraries"])),
             files=Frozen.freeze(dict(entry.get("files", {}))),
         )
@@ -57,7 +78,7 @@ class SdkSlice:
             "runtime": self.runtime,
             "minimumSystemVersion": self.minimum_system_version,
             "graphicsApis": list(self.graphics_apis),
-            "capabilities": sorted(self.capabilities),
+            "capabilities": sorted(capability.value for capability in self.capabilities),
             "libraries": dict(self.libraries),
             "files": dict(self.files),
         }

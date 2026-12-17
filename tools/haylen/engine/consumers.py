@@ -11,7 +11,6 @@ from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.app_kind import AppKind
 from haylen.model.configuration import Configuration
 from haylen.model.sdk_manifest import SdkManifest
-from haylen.model.target_id import TargetId
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.apple_sdk import AppleSdk
@@ -34,13 +33,12 @@ class Consumers:
 
     def sdk(self, named: str | None, configuration: Configuration) -> Path:
         """The folder of the CMake package that the package mode finds: the one of the slice of this machine in the SDK folder that `--sdk` names, or else in the installed desktop SDK of the current engine sources and of the configuration of the project, the SDK of the default target of Lua apps here, whose players run on this machine, and never an SDK of a device platform that also holds a slice of this system."""
-        target = self.registry.default_target(AppKind.LUA).description
+        target = self.registry.default_target(AppKind.LUA).target
         architecture = Host.architecture()
-        if architecture not in target.abis:
-            raise UnsupportedTargetError(f'The target "{target.name}" of this machine builds for {SchemaValidator.choices(target.abis)}, not for "{architecture}".')
-        target_id = TargetId(target.system, architecture, target.abis[architecture], target.environment, configuration, target.toolchain)
+        if architecture not in target.architectures:
+            raise UnsupportedTargetError(f'The target "{target.name}" of this machine builds for {SchemaValidator.choices(list(target.architectures))}, not for "{architecture}".')
         manifests = (SdkManifest.load(Path(named).expanduser().resolve()),) if named else tuple(SdkCatalog(self.context.environment).manifests())
-        selected = SdkSelector(manifests, Repository.engine_revision()).select(target_id, target.name, configuration, None, ())
+        selected = SdkSelector(manifests, Repository.engine_revision()).select(target.of_architecture(architecture), configuration, None, ())
         return selected.file("cmake")
 
     def run(self, modes: list[str], configuration: str, named_sdk: str | None) -> dict[str, object]:

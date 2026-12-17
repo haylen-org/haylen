@@ -18,7 +18,7 @@ class SdkBuilder:
 
     def build(self, targets: tuple[str, ...], configuration: Configuration, architectures: tuple[str, ...] | None, output: Path | None, reason: str = "") -> SdkManifest:
         """Builds the SDK of backend targets that one engine port serves, in some architectures or the default ones of the targets, and says in its step why it builds when a reason is given."""
-        matches = [self.registry.port_for(self.registry.target(name).description) for name in targets]
+        matches = [self.registry.port_for(self.registry.target(name)) for name in targets]
         ports = {port.name: port for port, _ in matches}
         if len(ports) != 1:
             names = ", ".join(f'"{name}"' for name in sorted(ports))
