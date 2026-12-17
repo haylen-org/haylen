@@ -32,6 +32,7 @@ camera.postEffects = {'glow'}
 orb.emissiveStrength = 20]]
 
 function Bloom:enter()
+    self:look({bounds = m.box({-2.6, 0, -1.4}, {2.6, 2.1, 1.8}), yaw = Bloom.yaw, pitch = Bloom.pitch})
     self.time = 0
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
@@ -39,7 +40,7 @@ function Bloom:enter()
     local chrome = graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.9, b = 0.92, a = 1}, metallic = 1, roughness = 0.15})
     world:add({mesh = shapes.floor(12), materials = {ground}})
     world:add({mesh = shapes.sphere(0.45), materials = {chrome}, transform = m.compose({0.9, 0.45, 0.6})})
-    local panel = shapes.box(1)
+    local panel = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     self.panels = {}
     for index, strength in ipairs(Bloom.strengths) do
         local glow = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.85, b = 0.6, a = 1}, emissiveStrength = strength})
@@ -70,7 +71,6 @@ function Bloom:enter()
     self.glow = graphics3d.newBloom()
     graphics3d.addPostEffect('glow', self.glow, {owner = self})
     eye.postEffects = {'glow'}
-    self.orbit:frame(m.box({-2.6, 0, -1.4}, {2.6, 2.1, 1.8}))
 
     self:addHandle({id = 'orb', text = 'Orb', box = Bloom.orbBox, color = Test.green, get = function() return self.orbPoint end, set = function(point) self.orbPoint = point end})
     self:frame({
