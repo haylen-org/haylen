@@ -17994,6 +17994,7 @@ Hoje, toda vez que o Android relança a activity sem que haja uma retenção, co
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
+- **Progress:** Causa encontrada no motor: quando o CarPlay abre o app fechado, o runtime entra em segundo plano antes de o motor existir. O áudio de segundo plano ainda está desligado nesse momento, então nenhum relógio de quadros começa e nada o inicia depois. O app desenha um único quadro, e o Lua nunca responde ao pedido de navegação, o que deixa "Loading your music" para sempre. O Haylen Rides funciona porque a tela do carro que ele adiciona move os quadros. A correção em AppleBackgroundAudio segue as duas condições, em qualquer ordem. A branch car-music-engine traz três testes de interface novos: o carro abre o app sozinho, o carro abre o app suspenso em segundo plano e o carro abre o app com o telefone bloqueado. A primeira rodada, sem a correção, mostra que eles falham, e a segunda, com a correção, mostra que passam.
 
 #### Description
 
