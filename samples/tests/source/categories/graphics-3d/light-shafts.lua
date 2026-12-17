@@ -26,13 +26,14 @@ graphics3d.addPostEffect('shafts', shafts, {owner = self})
 camera.postEffects = {'shafts'}]]
 
 function LightShafts:enter()
+    self:look({bounds = m.box({-5, 0, -2}, {5, 4.4, 2}), yaw = LightShafts.yaw, pitch = LightShafts.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     local ground = graphics3d.newMaterial({baseColor = {r = 0.34, g = 0.3, b = 0.24, a = 1}, roughness = 0.9})
     local stone = graphics3d.newMaterial({baseColor = {r = 0.52, g = 0.47, b = 0.4, a = 1}, roughness = 0.8})
     local wood = graphics3d.newMaterial({baseColor = {r = 0.36, g = 0.24, b = 0.15, a = 1}, roughness = 0.7})
-    world:add({mesh = shapes.floor(40), materials = {ground}})
-    local block = shapes.box(1)
+    world:add({mesh = shapes.floor(400), materials = {ground}})
+    local block = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     for index = -4, 4 do
         world:add({mesh = block, materials = {stone}, transform = m.compose({index * 1.1, 2, -1.5}, nil, {0.45, 4, 0.45})})
     end
@@ -53,7 +54,6 @@ function LightShafts:enter()
     eye.clearColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}
     eye.antialiasing = 'temporal'
     eye.postEffects = {'shafts'}
-    self.orbit:frame(m.box({-5, 0, -2}, {5, 4.4, 2}))
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = LightShafts.center, color = Test.warm, get = function() return self.sun:getPoint() end, set = function(point) self.sun:move(point) end})
     self:frame({
