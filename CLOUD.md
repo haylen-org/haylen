@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3 for the Apple checks of the round | About €32 for haylen-mac-1, about €4.50 for haylen-batch-mac2 and about €4 for haylen-batch-mac3 (estimate) | About US$30 more that the owner approved on 2026-12-09 | 🟢 |
 | ⚪ | ⚙️ CI | Nothing runs |  Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-17 08:35, at the launch of round7 for the 3D lines
+Last updated: 2026-12-17 16:31, at the extension of round7 to 22:30
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-17 08:35, at the launch of round7 for the 3D lines
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | round7 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge with a disk of 400 GB | On demand, shared by the 3D lines and the CarPlay line of the Ride Hailing app | us-east-1 | 2026-12-17 08:30 | 2026-12-17 18:30, by its shutdown timer | The 3D lines and the CarPlay line of the Ride Hailing app | About US$1.70 (estimate) | Just started |
+| 🟢 | round7 | 🐧 Linux, 🌐 Web, 🤖 Android | c8i.8xlarge with a disk of 400 GB | On demand, shared by the 3D lines and the CarPlay line of the Ride Hailing app | us-east-1 | 2026-12-17 08:30 | 2026-12-17 22:30, by its shutdown timer | The 3D lines, the car lines of Ride Hailing and Music Streaming, the labels of the stage and the web check pages | About US$1.70 (estimate) | About US$14 so far, 8 hours of work with load near 40 to 100 |
 
 ### 🟣 Scaleway
 
