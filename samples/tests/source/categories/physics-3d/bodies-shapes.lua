@@ -40,7 +40,7 @@ function BodiesShapes:enter()
     self.restitution = 0.2
     self.paddleSpeed = 1.5
     self.dropping = true
-    self.dropPoint = m.vec3(-4.5, 6, 0)
+    self.dropPoint = m.vec3(-3.2, 3.4, 0)
     self.shapes = {
         sphere = physics3d.newSphere(0.35),
         box = physics3d.newBox({0.7, 0.7, 0.7}, {density = 600}),
@@ -52,15 +52,15 @@ function BodiesShapes:enter()
 
     local world = physics3d.newWorld({owner = self})
     self.world = world
-    self.floor = world:addBody({type = 'static', shape = physics3d.newBox({20, 0.2, 10}), position = {0, -0.1, 0}})
+    self.floor = world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 7}), position = {0, -0.1, 0}})
     self.statics = {
-        world:addBody({type = 'static', shape = physics3d.newBox({5, 0.2, 4}), position = {-4, 2, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(-20))}),
-        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 2, 10}), position = {-9.9, 1, 0}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 2, 10}), position = {9.9, 1, 0}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({20, 0.6, 0.2}), position = {0, 0.3, -4.9}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({20, 0.6, 0.2}), position = {0, 0.3, 4.9}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({3.6, 0.2, 3}), position = {-2.6, 1.3, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(-20))}),
+        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.2, 7}), position = {-5.9, 0.6, 0}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.2, 7}), position = {5.9, 0.6, 0}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({12, 0.5, 0.2}), position = {0, 0.25, -3.4}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({12, 0.5, 0.2}), position = {0, 0.25, 3.4}}),
     }
-    self.paddle = world:addBody({type = 'kinematic', shape = physics3d.newBox({3, 0.2, 1}), position = {4, 2, 0}, angularVelocity = {0, 0, self.paddleSpeed}})
+    self.paddle = world:addBody({type = 'kinematic', shape = physics3d.newBox({2.4, 0.2, 0.8}), position = {2.8, 1.4, 0}, angularVelocity = {0, 0, self.paddleSpeed}})
     self:show(self.floor, {color = 'ground'})
     self:showAll(self.statics)
     self:show(self.paddle, {color = 'accent'})
@@ -68,9 +68,12 @@ function BodiesShapes:enter()
     self.bodies = {}
     self.next = 0
     self.clock = 0
-    self:look({yaw = math.rad(-30), bounds = m.box({-10, 0, -5}, {10, 6.5, 5})})
+    self:look({yaw = math.rad(-30), pitch = math.rad(22), bounds = m.box({-6, 0, -3.5}, {6, 3.8, 3.5})})
+    self:legend({{'body', 'Awake'}, {'resting', 'Asleep'}, {'accent', 'Kinematic'}})
+    self:label({text = 'Static ramp', at = m.vec3(-2.6, 1.42, 0), around = m.box({-4.3, 0.6, -1.5}, {-0.9, 2, 1.5})})
+    self:label({text = 'Kinematic paddle', at = m.vec3(2.8, 1.4, 0), around = m.box({1.6, 0.2, -0.4}, {4, 2.6, 0.4})})
 
-    self:addHandle({id = 'drop', text = 'Drop', color = Test.warm, box = m.box({-9.4, 0.5, -4.4}, {9.4, 8, 4.4}), get = function() return self.dropPoint end, set = function(point) self.dropPoint = point end})
+    self:addHandle({id = 'drop', text = 'Drop', color = Test.warm, box = m.box({-5.4, 0.5, -2.9}, {5.4, 5, 2.9}), get = function() return self.dropPoint end, set = function(point) self.dropPoint = point end})
     self:frame({
         code = self:codeText(),
         hint = 'Bodies that rest fall asleep and draw darker, and a ball or a body that lands on them wakes them. Press a body and drag it, or hold the action button with the cross on it, to grab and throw it.',
@@ -140,7 +143,7 @@ function BodiesShapes:codeText()
     return table.concat({
         string.format('local body = world:addBody({shape = %s,', call),
         string.format('    position = m.vec3(%.2f, %.2f, %.2f), restitution = %.1f})', at.x, at.y, at.z, self.restitution),
-        "local paddle = world:addBody({type = 'kinematic', shape = physics3d.newBox({3, 0.2, 1}),",
+        "local paddle = world:addBody({type = 'kinematic', shape = physics3d.newBox({2.4, 0.2, 0.8}),",
         string.format('    angularVelocity = m.vec3(0, 0, %.1f)})', self.paddleSpeed),
         string.format('world.sleepEnabled = %s', tostring(self.world.sleepEnabled)),
     }, '\n')
