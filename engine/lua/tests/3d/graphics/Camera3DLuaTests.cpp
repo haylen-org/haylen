@@ -94,6 +94,19 @@ TEST_F(Camera3DLuaTest, GivesTheEffectsOfItsPostChainSettingsOfTheirOwn) {
     EXPECT_EQ(lua("return table.concat(camera.post.effects, ',') .. ' ' .. f(camera.post.lens.vignette)"), "lens 0.40");
 }
 
+// The table of an effect in the post chain of a camera takes a mask of the pixels it changes next to its settings, and a table with a mask alone leaves the effect with its own options.
+TEST_F(Camera3DLuaTest, MasksTheEffectsOfItsPostChain) {
+    fixture.runLua("camera = graphics3d.newCamera({post = {effects = {'bloom', 'lens'}, bloom = {intensity = 0.5, mask = {layers = 2, stencil = 3}}, lens = {mask = {invert = true}}}})");
+    EXPECT_EQ(lua("local bloom = camera.post.bloom return f(bloom.intensity) .. ' ' .. bloom.mask.layers .. ' ' .. bloom.mask.stencil .. ' ' .. tostring(bloom.mask.invert)"), "0.50 2 3 false");
+    EXPECT_EQ(lua("local lens = camera.post.lens return tostring(lens.vignette) .. ' ' .. lens.mask.layers .. ' ' .. tostring(lens.mask.stencil) .. ' ' .. tostring(lens.mask.invert)"), "nil 4294967295 nil true");
+
+    EXPECT_NE(lua("camera.post = {effects = {'bloom'}, bloom = {mask = {layer = 1}}}").find("Unknown option \"layer\"."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {effects = {'bloom'}, bloom = {mask = {stencil = 300}}}").find("out of range"), std::string::npos);
+    EXPECT_NE(lua("camera.post = {effects = {'bloom'}, bloom = {mask = 2}}").find("The mask of the effect \"bloom\" in \"post\" must be a table with \"layers\", \"stencil\" and \"invert\"."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {effects = {'missing'}, missing = {mask = {}}}").find("No effect of the lens of 3D views has the name \"missing\"."), std::string::npos);
+    EXPECT_EQ(lua("return camera.post.bloom.mask.stencil"), "3");
+}
+
 // A camera adapts its exposure with the defaults of an automatic exposure for what its table leaves out, keeps the exposure of its camera without one, and refuses speeds and stops it cannot use.
 TEST_F(Camera3DLuaTest, AdaptsItsExposureWhenItAsksForIt) {
     EXPECT_EQ(lua("return tostring(graphics3d.newCamera().autoExposure)"), "nil");
