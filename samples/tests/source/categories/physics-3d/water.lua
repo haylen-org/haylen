@@ -211,9 +211,9 @@ function Water:update(dt)
     end
     if first or moved then
         local flooded = left.lowestFloat > Water.leastFloat
-        self:checkHold('flooded', left, flooded, 'The water in the open hold floats the cargo off its floor', string.format('It floated from %.2f m to %.2f m over the floor of the hold over %d updates.', left.lowestFloat, left.highestFloat, left.samples))
+        self:checkHold('flooded', left, flooded, 'The water in the open hold floats the cargo off its floor', string.format('It floated from %s m to %s m over the floor of the hold over %d updates.', Water.meters(left.lowestFloat), Water.meters(left.highestFloat), left.samples))
         local dry = right.highestFloat < Water.slack and right.lowestFloat > -Water.slack and right.farthest < Water.hold.size[1] / 2 - Water.cargoHalf
-        self:checkHold('dry', right, dry, 'The cargo rests on the floor of the dry hold', string.format('It stayed from %.2f m to %.2f m over the floor of the hold and within %.2f m of its middle over %d updates.', right.lowestFloat, right.highestFloat, right.farthest, right.samples))
+        self:checkHold('dry', right, dry, 'The cargo rests on the floor of the dry hold', string.format('It stayed from %s m to %s m over the floor of the hold and within %s m of its middle over %d updates.', Water.meters(right.lowestFloat), Water.meters(right.highestFloat), Water.meters(right.farthest), right.samples))
     end
 end
 
@@ -232,7 +232,16 @@ function Water:describeRun()
     if left.samples == 0 then
         return string.format('The cargo settles in its hold. The boats tilted %.1f degrees at most.', self.worstTilt)
     end
-    return string.format('Since the cargo settled, the open hold floated it from %.2f m to %.2f m over its floor and the dry hold kept it from %.2f m to %.2f m. The boats tilted %.1f degrees at most.', left.lowestFloat, left.highestFloat, right.lowestFloat, right.highestFloat, self.worstTilt)
+    return string.format('Since the cargo settled, the open hold floated it from %s m to %s m over its floor and the dry hold kept it from %s m to %s m. The boats tilted %.1f degrees at most.', Water.meters(left.lowestFloat), Water.meters(left.highestFloat), Water.meters(right.lowestFloat), Water.meters(right.highestFloat), self.worstTilt)
+end
+
+-- A height in meters to the centimeter, rounded first, with its sign only when it is not zero, so a cargo that rests on its floor reads 0.00 and never -0.00.
+function Water.meters(value)
+    local rounded = math.floor(value * 100 + 0.5) / 100
+    if rounded == 0 then
+        return '0.00'
+    end
+    return string.format('%.2f', rounded)
 end
 
 -- Keeps the lowest and highest the cargo of the half floated over the floor of its hold, how far along the boat it went from the middle of the hold and how many updates it was measured in, and returns whether any extreme changed or the updates just reached the least that the checks need, since a slow device reaches the time of the checks with fewer.
