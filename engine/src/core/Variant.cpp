@@ -5,7 +5,18 @@
 #include <format>
 #include <stdexcept>
 
+#include "haylen/core/ContractValues.hpp"
+
 namespace haylen::core {
+
+// The keys stay empty for a list. The C form borrows the texts and the collections of the values, which the collection keeps unchanged for as long as it lives, and it holds a null in the place of an object, which never crosses.
+struct Variant::Collection {
+    std::vector<std::string> keys;
+    std::vector<Variant> values;
+    std::vector<HaylenString> contractKeys;
+    std::vector<HaylenVariant> contractValues;
+    bool crossing = true;
+};
 
 Variant Variant::fromBool(bool value) noexcept {
     return Variant(Data(std::in_place_type<bool>, value));
@@ -45,6 +56,29 @@ Variant Variant::fromColor(math::Color value) noexcept {
 
 Variant Variant::fromObject(Object value) noexcept {
     return Variant(Data(std::in_place_type<Object>, value));
+}
+
+Variant Variant::fromList(std::vector<Variant> items) {
+    return Variant(Data(std::in_place_type<List>, List{.collection = makeCollection({}, std::move(items))}));
+}
+
+Variant Variant::fromMap(std::vector<std::pair<std::string, Variant>> entries) {
+    std::ranges::sort(entries, {}, &std::pair<std::string, Variant>::first);
+    const auto twice = std::ranges::adjacent_find(entries, {}, &std::pair<std::string, Variant>::first);
+    if (twice != entries.end()) {
+        throw std::invalid_argument(std::format("A map holds the key \"{}\" twice.", twice->first));
+    }
+
+    std::vector<std::string> keys;
+    std::vector<Variant> values;
+    keys.reserve(entries.size());
+    values.reserve(entries.size());
+    for (auto& [key, value] : entries) {
+        keys.push_back(std::move(key));
+        values.push_back(std::move(value));
+    }
+
+    return Variant(Data(std::in_place_type<Map>, Map{.collection = makeCollection(std::move(keys), std::move(values))}));
 }
 
 bool Variant::getBool() const {
@@ -143,6 +177,50 @@ Variant::Object Variant::getObject() const {
     throwWrongKind(Kind::Object);
 }
 
+std::span<const Variant> Variant::getList() const {
+    return getCollection(Kind::List).values;
+}
+
+std::span<const std::string> Variant::getKeys() const {
+    return getCollection(Kind::Map).keys;
+}
+
+std::span<const Variant> Variant::getValues() const {
+    return getCollection(Kind::Map).values;
+}
+
+const Variant* Variant::find(std::string_view key) const {
+    const Collection& map = getCollection(Kind::Map);
+    const auto found = std::ranges::lower_bound(map.keys, key, {}, [](const std::string& known) { return std::string_view(known); });
+    if (found == map.keys.end() || *found != key) {
+        return nullptr;
+    }
+
+    return &map.values[static_cast<std::size_t>(found - map.keys.begin())];
+}
+
+HaylenVariantList Variant::getContractList() const {
+    const Collection& list = getCollection(Kind::List);
+    return {.items = list.contractValues.data(), .count = list.contractValues.size()};
+}
+
+bool Variant::canCross() const noexcept {
+    if (const List* list = std::get_if<List>(&data)) {
+        return list->collection->crossing;
+    }
+
+    if (const Map* map = std::get_if<Map>(&data)) {
+        return map->collection->crossing;
+    }
+
+    return getKind() != Kind::Object;
+}
+
+HaylenVariantMap Variant::getContractMap() const {
+    const Collection& map = getCollection(Kind::Map);
+    return {.keys = map.contractKeys.data(), .values = map.contractValues.data(), .count = map.contractValues.size()};
+}
+
 std::string_view Variant::kindName(Kind value) noexcept {
     const auto found = std::ranges::find(kKindNames, value, &std::pair<std::string_view, Kind>::second);
     return found != kKindNames.end() ? found->first : std::string_view{};
@@ -163,6 +241,42 @@ void Variant::throwOutOfRange(std::int64_t value) {
 
 void Variant::throwOutOfRange(std::uint64_t value) {
     throw std::invalid_argument(std::format("The integer {} is larger than the largest integer that a value holds.", value));
+}
+
+bool Variant::isEqual(const Collection& first, const Collection& second) {
+    return first.keys == second.keys && first.values == second.values;
+}
+
+// The C form is made once here, so handing a list or a map to the plugin contract copies nothing. A value that holds an object, itself or inside a list or a map, leaves the collection unable to cross.
+std::shared_ptr<const Variant::Collection> Variant::makeCollection(std::vector<std::string> keys, std::vector<Variant> values) {
+    auto collection = std::make_shared<Collection>();
+    collection->keys = std::move(keys);
+    collection->values = std::move(values);
+    collection->contractKeys.reserve(collection->keys.size());
+    for (const std::string& key : collection->keys) {
+        collection->contractKeys.push_back(ContractValues::toC(std::string_view(key)));
+    }
+
+    collection->contractValues.reserve(collection->values.size());
+    for (const Variant& value : collection->values) {
+        const bool crossing = value.canCross();
+        collection->crossing = collection->crossing && crossing;
+        collection->contractValues.push_back(crossing ? ContractValues::toC(value) : HaylenVariant{});
+    }
+
+    return collection;
+}
+
+const Variant::Collection& Variant::getCollection(Kind expected) const {
+    if (const List* list = std::get_if<List>(&data); list != nullptr && expected == Kind::List) {
+        return *list->collection;
+    }
+
+    if (const Map* map = std::get_if<Map>(&data); map != nullptr && expected == Kind::Map) {
+        return *map->collection;
+    }
+
+    throwWrongKind(expected);
 }
 
 void Variant::requireObjectType(const Object& object, const std::type_info& expected) {

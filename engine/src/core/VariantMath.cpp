@@ -11,12 +11,17 @@
 namespace haylen::core {
 
 bool VariantMath::isAnimatable(Variant::Kind kind) noexcept {
-    return kind != Variant::Kind::Null && kind != Variant::Kind::Bool && kind != Variant::Kind::Object;
+    return kind != Variant::Kind::Null && kind != Variant::Kind::Bool && kind != Variant::Kind::Object && kind != Variant::Kind::List && kind != Variant::Kind::Map;
 }
 
 void VariantMath::requireSameKind(const Variant& first, const Variant& second) {
-    if (!isAnimatable(first.getKind())) {
-        throw std::invalid_argument(std::format("A tween animates numbers, vectors, colors, rotations and texts, not a value of the kind \"{}\".", Variant::kindName(first.getKind())));
+    const Variant::Kind kind = first.getKind();
+    if (kind == Variant::Kind::List || kind == Variant::Kind::Map) {
+        throw std::invalid_argument(std::format("A tween cannot travel between two values of the kind \"{}\", which has no value between two of its own. Tween the numbers, vectors, colors, rotations or texts inside it instead.", Variant::kindName(kind)));
+    }
+
+    if (!isAnimatable(kind)) {
+        throw std::invalid_argument(std::format("A tween animates numbers, vectors, colors, rotations and texts, not a value of the kind \"{}\".", Variant::kindName(kind)));
     }
 
     if (first.getKind() != second.getKind()) {
@@ -84,6 +89,8 @@ Variant VariantMath::mix(const Variant& from, const Variant& to, float t, Interp
     case Variant::Kind::Null:
     case Variant::Kind::Bool:
     case Variant::Kind::Object:
+    case Variant::Kind::List:
+    case Variant::Kind::Map:
         break;
     }
 
@@ -123,6 +130,8 @@ Variant VariantMath::add(const Variant& value, const Variant& offset, float time
     case Variant::Kind::Null:
     case Variant::Kind::Bool:
     case Variant::Kind::Object:
+    case Variant::Kind::List:
+    case Variant::Kind::Map:
         break;
     }
 
@@ -154,6 +163,8 @@ Variant VariantMath::difference(const Variant& end, const Variant& start) {
     case Variant::Kind::Null:
     case Variant::Kind::Bool:
     case Variant::Kind::Object:
+    case Variant::Kind::List:
+    case Variant::Kind::Map:
         break;
     }
 
@@ -189,6 +200,8 @@ float VariantMath::distance(const Variant& from, const Variant& to, Interpolatio
     case Variant::Kind::Null:
     case Variant::Kind::Bool:
     case Variant::Kind::Object:
+    case Variant::Kind::List:
+    case Variant::Kind::Map:
         break;
     }
 
