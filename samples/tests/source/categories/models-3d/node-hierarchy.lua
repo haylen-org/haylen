@@ -40,7 +40,9 @@ function NodeHierarchy:enter()
     self.picked = 'Boom'
     self.hook = self.joints.Hook.node
     self.base = self.model.tree:find('model/Base')
-    self.orbit:frame(m.box({-1, 0, -1.4}, {3, 2.8, 1.4}))
+    self:look({bounds = m.box({-0.8, 0, -0.8}, {3, 2.2, 0.8})})
+    self:ground({size = m.vec2(9, 9), center = m.vec2(0, 0)})
+    self:legend({{Test.warm, 'Turns with the picked part'}, {Test.accent, 'Stays still'}})
 
     self:addHandle({id = 'crane', text = 'Crane', box = m.box({-1.5, 0, -1.5}, {1.5, 0, 1.5}), color = Test.warm, get = function() return self.base.position end, set = function(point) self.base.position = point end})
     self:frame({
@@ -86,11 +88,6 @@ end
 function NodeHierarchy:update(dt)
     NodeHierarchy.super.update(self, dt)
     self:showCode()
-    local under = false
-    for _, part in ipairs(NodeHierarchy.parts) do
-        under = under or part.id == self.picked
-        Stage3D.setLabel(self.joints[part.id].label, string.format('[color=%s]%s[/color]', under and Test.warm or Test.accent, part.text))
-    end
     local hook = self.hook.worldPosition
     self:status(string.format('%s turned %.0f degrees, hook at (%.2f, %.2f, %.2f), %d nodes', self.picked, self.joints[self.picked].angle, hook.x, hook.y, hook.z, #self.model.document.nodes))
 end
@@ -100,7 +97,7 @@ function NodeHierarchy:render()
     NodeHierarchy.super.render(self)
 end
 
--- Draws a line from each node to its parent, the picked part and the parts under it in the warm color, as their labels name them.
+-- Draws a line from each node to its parent, the picked part and the parts under it in the warm color, as the legend names them.
 function NodeHierarchy:draw(area)
     local eye = self:eye()
     local under = false
