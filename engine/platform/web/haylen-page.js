@@ -3257,8 +3257,8 @@ class HaylenPage {
         // The page reads the device before the runtime starts, so the engine knows it on the first frame.
         runtime.attachPage(this);
         Module.preRun.push(() => {
-            addRunDependency("haylen-device");
-            this.device.read().then(() => removeRunDependency("haylen-device"));
+            runtime.holdStart("haylen-device", "the description of the device");
+            this.device.read().then(() => runtime.releaseStart("haylen-device", "the description of the device"));
         });
         Module.postRun.push(() => {
             this.input.followCanvas();

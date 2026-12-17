@@ -462,6 +462,7 @@ The page of an app shows its splash while it downloads, and a page that loads ou
 4. The page with its logo must show its splash with the logo from its first paint, and its logo must arrive before `haylen.wasm` and the files of the release start to download.
 5. The page without `#splash-logo` must show the bar with no image in its splash.
 6. Every page, the default shell among them, must load `haylen-splash.css` and `haylen-splash.js` of the engine, whose style declares every variable of `engine/platform/web/haylen-splash.css`, and its other style sheets may only change those variables, so a CMake project and a site of the backend show the same splash with the same variables.
+7. The driver `engine/tests/web/start-steps-check.mjs` opens the page with its logo three more times and follows the [steps of the start](distribution.md#web-loader) that its console names as debug messages. A page that starts must name every step of the loader in order and end every wait of the start of the runtime before the runtime starts the engine. A page whose browser never answers the download of `haylen.wasm` must name that download as its last step, so the log of a page that never reaches the app tells where it stopped. A page whose browser fails the download of `config.json` must log the failure that its splash shows as an error of its console.
 
 ## The context loss check of the web
 

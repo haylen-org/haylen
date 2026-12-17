@@ -203,6 +203,18 @@ class WebChecks:
     }
     # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
     LOADING_APPS: ClassVar[dict[str, str]] = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
+    # The start steps check: the console of the page of the template names each step of the start, so the log of a page whose app never starts names the step it stopped at. A page that starts names them all, a page whose browser never answers the download of the runtime stops at that download, and a page whose browser fails its configuration logs the failure that its splash shows.
+    START_STEPS_APP = "web-loading"
+    START_STEPS: ClassVar[dict[str, list[str]]] = {
+        "started": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
+        "heldRuntime": ["named the download", "stopped at the download"],
+        "failedConfiguration": ["logged the failure"],
+    }
+    START_STEPS_BROWSERS: ClassVar[dict[str, str]] = {
+        "started": "lets the app start",
+        "heldRuntime": "never answers the download of the runtime",
+        "failedConfiguration": "fails the download of the configuration",
+    }
     SHELL_PAGE = "haylen.html"
 
     def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:
@@ -333,7 +345,7 @@ class WebChecks:
         )
 
     def loading(self, api: str | None) -> None:
-        """Opens the page of the template, a page without a logo and the default shell of the web player in browsers that draw through SwiftShader, as the start check of an app does, on the API that `api` names or on WebGPU. Every page shows the splash of the engine with its variables."""
+        """Opens the page of the template, a page without a logo and the default shell of the web player in browsers that draw through SwiftShader, as the start check of an app does, on the API that `api` names or on WebGPU. Every page shows the splash of the engine with its variables, and the console of the page of the template names each step of its start."""
         each = api or WebChecks.GRAPHICS_APIS[0]
         for app, splash in WebChecks.LOADING_APPS.items():
             site = self.site(WebChecks.DATA / app)
@@ -349,13 +361,23 @@ class WebChecks:
                     str(WebStartReport.START_SECONDS),
                     seconds=WebStartReport.START_SECONDS,
                 )
+                if app == WebChecks.START_STEPS_APP:
+                    self.start_steps(served, each)
             WebStartReport.check(report, each, page)
             WebStartReport.check_loading(report, config, page)
             WebStartReport.check_splash(report, page)
         self.loading_shell(each)
         self.context.terminal.success(
-            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, and the page of the template and the default shell of the web player showed the splash of the engine with its variables."
+            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at and the failure of a configuration that did not download."
         )
+
+    def start_steps(self, served: ServedSite, api: str) -> None:
+        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime and in one that fails the download of the configuration, and follows the steps of the start that its console names."""
+        for mode, steps in WebChecks.START_STEPS.items():
+            browser = WebChecks.START_STEPS_BROWSERS[mode]
+            self.context.terminal.step(f"Running the start steps check of the web in a headless browser that {browser}")
+            report = self.drive("start-steps-check.mjs", HeadlessBrowser.software_gpu(), "the start steps check of the web", served.page(WebChecks.query(api)), mode)
+            WebChecks.check_steps(report, steps, f"The page of the start steps check in a browser that {browser}")
 
     def loading_shell(self, api: str) -> None:
         """Serves the web player of the web SDK with the zipped package of the loading app next to it and opens its default shell with the address of the package."""

@@ -24,6 +24,7 @@ class HaylenLoader {
             Module.haylen.hosting = hosting;
         }
 
+        HaylenLoader.step("The page loads the configuration of the app.");
         try {
             this.config = await (await fetch("config.json")).json();
         } catch (error) {
@@ -34,6 +35,7 @@ class HaylenLoader {
         document.title = this.config.name;
         this.followTheme();
 
+        HaylenLoader.step("The page loads the logo of the splash.");
         try {
             await this.showLogo();
         } catch (error) {
@@ -68,6 +70,11 @@ class HaylenLoader {
         if (splash.darkBackground) {
             dark.addEventListener("change", update);
         }
+    }
+
+    // Tells the console each step of the start at the level of debug messages, so the log of a page whose app never starts names the step it stopped at, while the console of a browser shows them only when a person asks for its verbose messages.
+    static step(sentence) {
+        console.debug(sentence);
     }
 
     // The logo of the splash is optional: a page without `#splash-logo` shows the bar, the percentage and the loading text alone. A page with it downloads and decodes the logo before anything else, so the splash shows it from its first paint, and the icon of the page takes the same download.
@@ -187,6 +194,7 @@ class HaylenLoader {
     // Loads the plugins in the order of `config.json`, which puts every plugin after the plugins it requires, once the runtime exists and before the app starts. Each load gets the context the runtime makes for the plugin and may return a promise, and a plugin that fails keeps the app from starting.
     loadPlugins(plugins) {
         Module.preRun.push(() => {
+            HaylenLoader.step("The start of the app waits for the web modules of the plugins.");
             Module.addRunDependency("haylen-plugins");
             this.runPlugins(plugins);
         });
@@ -202,6 +210,7 @@ class HaylenLoader {
             }
         }
 
+        HaylenLoader.step("The start of the app no longer waits for the web modules of the plugins.");
         Module.removeRunDependency("haylen-plugins");
     }
 
@@ -215,9 +224,11 @@ class HaylenLoader {
         if (compressed && typeof DecompressionStream !== "function") {
             throw new Error("This browser cannot decompress the WebAssembly module. Update the browser to run this app.");
         }
+        HaylenLoader.step("The page checks which graphics APIs the browser offers.");
         await this.checkGraphics();
         const files = config.release ? config.release.files.map((name) => ({ url: "app/" + name, size: config.sizes["app/" + name] })) : [{ url: "app.zip", size: config.sizes["app.zip"] }];
         HaylenLoader.mapPlugins(config.plugins);
+        HaylenLoader.step("The page downloads the runtime and the files of the app.");
         const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
         const downloads = this.downloadAll([{ url: moduleFile, size: config.sizes[moduleFile] }, ...files]);
         const [plugins, [runtime, ...packageFiles]] = await Promise.all([Promise.all(config.plugins.map(HaylenLoader.importPlugin)), downloads]);
@@ -250,6 +261,7 @@ class HaylenLoader {
         }
 
         this.loadPlugins(plugins);
+        HaylenLoader.step("The page starts the runtime.");
         await HaylenLoader.loadScript(Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js");
     }
 }
