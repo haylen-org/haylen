@@ -174,6 +174,26 @@ function Catalog.find(id)
     return Catalog.byId[id]
 end
 
+-- Returns an album, a playlist, a mix or the genre of an id such as "genre-jazz", which gathers every song of the genre under the cover of its mix.
+function Catalog.collection(id)
+    local genreId = id:match('^genre%-(.+)$')
+    if not genreId then
+        return Catalog.find(id)
+    end
+    local genre = Catalog.genre(genreId)
+    if not genre then
+        return nil
+    end
+    local tracks = {}
+    for _, track in ipairs(Catalog.tracks) do
+        if track.genre == genreId then
+            tracks[#tracks + 1] = track
+        end
+    end
+    local mix = Catalog.byId['mix-' .. genreId]
+    return {id = id, type = 'genre', genre = genreId, name = genre.name, caption = string.format('%s songs', Catalog.thousands(#tracks)), description = 'The ' .. string.lower(genre.name) .. ' of the whole library.', cover = mix.cover, tracks = tracks}
+end
+
 -- Writes the count of songs of a playlist into its caption.
 function Catalog.describe(playlist)
     playlist.caption = string.format('Playlist · %s songs', Catalog.thousands(#playlist.tracks))
