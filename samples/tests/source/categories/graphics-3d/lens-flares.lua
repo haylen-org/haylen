@@ -30,6 +30,9 @@ LensFlares.center = m.vec3(0, 3, 0)
 LensFlares.lampHeight = 1.9
 LensFlares.lampBox = m.box({-5, LensFlares.lampHeight, -4}, {5, LensFlares.lampHeight, 5})
 
+-- Where the sun shows at the start, as shares of the free view across and down: in the clear sky beside the portico, so its glow and its ghosts show whole before the person drags it behind the pillars.
+LensFlares.sunAt = m.vec2(0.86, 0.24)
+
 LensFlares.code = [[
 sun.lensFlare = true
 sun.direction = m.vec3(0.35, -0.10, 0.93)
@@ -38,14 +41,15 @@ graphics3d.addPostEffect('flares', flares, {owner = self})
 camera.postEffects = {'bloom', 'flares'}]]
 
 function LensFlares:enter()
+    self:look({bounds = m.box({-5, 0, -1.5}, {5, 6.6, 3}), yaw = LensFlares.yaw, pitch = LensFlares.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     local ground = graphics3d.newMaterial({baseColor = {r = 0.32, g = 0.3, b = 0.26, a = 1}, roughness = 0.9})
     local stone = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.5, b = 0.44, a = 1}, roughness = 0.8})
     local iron = graphics3d.newMaterial({baseColor = {r = 0.15, g = 0.15, b = 0.17, a = 1}, metallic = 1, roughness = 0.5})
     local flame = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.75, b = 0.45, a = 1}, emissiveStrength = 30})
-    world:add({mesh = shapes.floor(40), materials = {ground}})
-    local block = shapes.box(1)
+    world:add({mesh = shapes.floor(400), materials = {ground}})
+    local block = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     for index = -3, 3 do
         world:add({mesh = block, materials = {stone}, transform = m.compose({index * 1.4, 3, 0}, nil, {0.5, 6, 0.5})})
     end
@@ -67,7 +71,6 @@ function LensFlares:enter()
     eye.clearColor = {r = 0.45, g = 0.6, b = 0.85, a = 1}
     eye.antialiasing = 'temporal'
     eye.postEffects = {'bloom', 'flares'}
-    self.orbit:frame(m.box({-5, 0, -1.5}, {5, 6.6, 3}))
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = LensFlares.center, color = Test.warm, get = function() return self.sun:getPoint() end, set = function(point) self.sun:move(point) end})
     self:addHandle({id = 'lamp', text = 'Lamp', box = LensFlares.lampBox, color = '#FFFF9E52', get = function() return self.lampPoint end, set = function(point) self.lampPoint = point end})
@@ -119,6 +122,11 @@ end
 
 function LensFlares:update(dt)
     LensFlares.super.update(self, dt)
+    local free = self.orbit.panes[1].free
+    if not self.sunShown and free then
+        self.sun:aim(self:rayAt(free.x + free.width * LensFlares.sunAt.x, free.y + free.height * LensFlares.sunAt.y))
+        self.sunShown = true
+    end
     local point = self.lampPoint
     self.post.transform = m.compose({point.x, point.y / 2, point.z}, nil, {0.08, point.y, 0.08})
     self.head.transform = m.compose({point.x, point.y + 0.12, point.z})
