@@ -14425,7 +14425,7 @@ Faz parte do [KB-365](#kb-365). O `core::TypeBuilder` monta os acessores do cont
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** P2a: o kernel saiu do Engine.cpp (FrameRunner, EnginePlatform e ViewportMapping) em e925e6efb, no ramo structure-p2a, com os 4579 testes verdes no Mac. Agora vêm os plugins de timers, tweens, viewport e cenas. core::Variant ganha listas e mapas num commit próprio, para que as cenas recebam parâmetros sem std::any. Scene::event sai na P2b, junto com a entrada da input:on.
+- **Progress:** P2a: o kernel saiu do Engine.cpp (FrameRunner, EnginePlatform e ViewportMapping) em e925e6efb, no ramo structure-p2a, com os 4579 testes verdes no Mac. Agora vêm os plugins de timers, tweens, viewport e cenas. core::Variant ganha listas e mapas num commit próprio, para que as cenas recebam parâmetros sem std::any. Scene::event sai na P2b, junto com a entrada da input:on. O core::Variant e o HaylenVariant ganharam listas e mapas imutáveis, cujas cópias não alocam (60bcd8d36, contrato 8), e o haylen.core.Embedding da P3a entrou descrito (0c8a56818, contrato 9). Os testes no Mac (4584), o formato, o contrato e o pytest passam. Agora vêm o enter das cenas com Variant, os estágios ui e lateUpdate e os plugins de timers, tweens, viewport e cenas.
 - **Parent:** [KB-365](#kb-365)
 - **Dependencies:** [KB-674](#kb-674)
 
