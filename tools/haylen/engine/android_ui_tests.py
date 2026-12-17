@@ -59,6 +59,7 @@ class AndroidUiTests:
         self.pipeline = pipeline
         self.sdk = AndroidSdk(context.environment)
         self.bridge = AndroidDebugBridge(context, self.sdk)
+        self.kept_acceleration: str | None = None
 
     @staticmethod
     def runner(identifier: str) -> str:
@@ -111,7 +112,6 @@ class AndroidUiTests:
             kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
             for setting, value in AndroidUiTests.SETTINGS.items():
                 self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
-            acceleration = self.acceleration(serial) if AndroidUiTests.is_emulator(serial) else None
             try:
                 self.instrument_on(serial, identifier, classes)
             except BuildError:
@@ -120,8 +120,7 @@ class AndroidUiTests:
             finally:
                 for setting, value in kept.items():
                     self.restore_setting(serial, setting, value)
-                if acceleration is not None:
-                    self.context.process.run(self.bridge.command(serial, "emu", "sensor", "set", "acceleration", acceleration))
+                self.restore_acceleration(serial)
                 self.copy_results(serial, identifier, output)
                 for package in (identifier, AndroidUiTests.runner(identifier)):
                     subprocess.run([str(part) for part in self.bridge.command(serial, "uninstall", package)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
@@ -166,10 +165,20 @@ class AndroidUiTests:
         return ":".join(f"{axis:g}" for axis in AndroidUiTests.ACCELERATIONS[rotation])
 
     def answer(self, serial: str, line: str) -> None:
-        """Turns the emulator when the line asks for it. A test asks only on an emulator, since a physical device turns only in the hands of a person, so the test fails there before it asks."""
+        """Turns the emulator when the line asks for it, keeping the reading of its accelerometer before the first turn. A test asks only on an emulator, since a physical device turns only in the hands of a person, so the test fails there before it asks, and an emulator without an accelerometer, such as one of Android Automotive OS, runs every test that does not turn it."""
         request = AndroidUiTests.TURN.match(line.strip())
         if request is not None:
+            if self.kept_acceleration is None:
+                self.kept_acceleration = self.acceleration(serial)
             self.context.process.run(self.bridge.command(serial, "emu", "sensor", "set", "acceleration", AndroidUiTests.turned(int(request[1]))))
+
+    def restore_acceleration(self, serial: str) -> None:
+        """Gives the accelerometer of an emulator that a test turned the reading it had before the first turn."""
+        if self.kept_acceleration is None:
+            return
+
+        self.context.process.run(self.bridge.command(serial, "emu", "sensor", "set", "acceleration", self.kept_acceleration))
+        self.kept_acceleration = None
 
     @staticmethod
     def passed(lines: list[str]) -> bool:
