@@ -5,7 +5,6 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local Stage3D = require('harness.stage3d')
-local shapes = require('categories.graphics-3d.shapes')
 
 local LogarithmicDepth = haylen.class('LogarithmicDepth', Stage3D)
 
@@ -30,13 +29,14 @@ camera.logarithmicDepth = true
 band.transform = m.compose(direction * (distance - 0.50), turn, size)]]
 
 function LogarithmicDepth:enter()
+    self:look({bounds = m.box({-1.5, 0, -1.5}, {1.5, 2, 1.5}), yaw = LogarithmicDepth.yaw, pitch = LogarithmicDepth.pitch})
     local world = self:renderWorld()
     self.gap = 0.5
     local red = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.85, g = 0.22, b = 0.2, a = 1}})
     local teal = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 0.16, g = 0.7, b = 0.68, a = 1}})
-    local wood = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.4, b = 0.28, a = 1}, roughness = 0.8})
-    local box = shapes.box(1)
-    world:add({mesh = shapes.floor(30), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
+    local wood = self:material('wood')
+    local box = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
+    self:ground()
     -- A signpost near the camera, which a near plane of a meter cuts once the view comes close.
     world:add({mesh = box, materials = {wood}, transform = m.compose({0, 0.8, 0}, nil, {0.1, 1.6, 0.1})})
     world:add({mesh = box, materials = {wood}, transform = m.compose({0.25, 1.4, 0}, nil, {0.9, 0.3, 0.05})})
@@ -52,6 +52,8 @@ function LogarithmicDepth:enter()
         world:add({mesh = box, materials = {red}, transform = m.compose(direction * distance + lift, turn, {size, size, 0.01})})
         local band = world:add({mesh = box, materials = {teal}})
         self.bands[index] = {instance = band, direction = direction, turn = turn, distance = distance, size = size, lift = lift}
+        local name = distance < 1000 and string.format('%d m', distance) or string.format('%d km', distance // 1000)
+        self:label({text = name, at = direction * distance + lift * 2})
     end
     self:placeBands()
 
@@ -59,7 +61,6 @@ function LogarithmicDepth:enter()
     eye.nearPlane = 0.01
     eye.farPlane = LogarithmicDepth.farPlane
     eye.logarithmicDepth = true
-    self.orbit:frame(m.box({-1.5, 0, -1.5}, {1.5, 2, 1.5}))
     self:frame({
         hint = 'With logarithmic depth the teal band of every pair covers its red panel, from 50 meters to 50 kilometers, whatever the near plane and the gap. Standard depth holds them apart only where the device keeps its depth reversed in floats, and where clip space runs from -1 to 1 it loses the far pairs, the sooner the nearer its near plane and the narrower the gap.',
         controls = {
