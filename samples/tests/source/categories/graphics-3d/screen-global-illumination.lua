@@ -35,6 +35,7 @@ camera.effects = {'roomBounce'}
 print(bounce:support().state, graphics3d.tier())]]
 
 function ScreenGlobalIllumination:enter()
+    self:look({bounds = m.box({-2, 0, -2}, {2, 3.6, 2}), yaw = ScreenGlobalIllumination.yaw, pitch = ScreenGlobalIllumination.pitch})
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
     local white = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.85, b = 0.82, a = 1}, roughness = 0.9})
@@ -46,7 +47,7 @@ function ScreenGlobalIllumination:enter()
     world:add({mesh = wall, materials = {self.leftWall}, transform = m.compose({-2, 2, 0}, m.fromAxisAngle(m.forward(), math.pi / 2))})
     world:add({mesh = wall, materials = {self.rightWall}, transform = m.compose({2, 2, 0}, m.fromAxisAngle(m.forward(), -math.pi / 2))})
     self.boxPoint = m.vec3(0.4, ScreenGlobalIllumination.boxSize / 2, -0.6)
-    self.box = world:add({mesh = shapes.box(ScreenGlobalIllumination.boxSize), materials = {white}, transform = m.compose(self.boxPoint, m.fromAxisAngle(m.up(), 0.4))})
+    self.box = world:add({mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1) * ScreenGlobalIllumination.boxSize, radius = 0.04, segments = 3})), materials = {white}, transform = m.compose(self.boxPoint, m.fromAxisAngle(m.up(), 0.4))})
     self:paintWalls('redGreen')
 
     -- The spot lights the room almost alone, with a faint sky and no sun.
@@ -59,7 +60,6 @@ function ScreenGlobalIllumination:enter()
     graphics3d.addEffect('roomBounce', self.bounce, {owner = self})
     self:eye().effects = {'roomBounce'}
     self:setLabels('Without bounced light', 'With bounced light')
-    self.orbit:frame(m.box({-2, 0, -2}, {2, 3.6, 2}))
 
     local inside = ScreenGlobalIllumination.inside
     self:addHandle({id = 'spot', text = 'Spot', color = Test.warm, box = inside, get = function() return self.spot.position end, set = function(point) self:moveSpot(point) end})
