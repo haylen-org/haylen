@@ -40,7 +40,11 @@ function Obstacles:enter()
     self.barrel = {position = m.vec3(3, 0, -2.5)}
     self.dropped = {}
     self:showLevel()
-    self.orbit:frame(m.box({-10, 0, -7}, {10, 2, 7}))
+    self:look({bounds = m.box({-10, 0, -7}, {10, 2.2, 7})})
+    self:ground({size = m.vec2(20, 14)})
+    self:label({text = 'Post', at = Obstacles.posts[1] + m.vec3(0, 2.2, 0), size = 0.4})
+    self:label({text = 'Post', at = Obstacles.posts[2] + m.vec3(0, 2.2, 0), size = 0.4})
+    self:legend({{'water', 'Walkable mesh'}, {'accent', 'Path'}, {'soft', 'Walkers'}})
 
     local reach = m.box({-9.5, 0, -6.5}, {9.5, 0, 6.5})
     self:addHandle({id = 'crate', text = 'Crate', color = Test.warm, box = reach, get = function() return self.crate.position end, set = function(point) self:moveCrate(point) end})
@@ -56,37 +60,37 @@ function Obstacles:enter()
     })
 end
 
--- Draws the yard and bakes it with obstacles, places the crate and the barrel, and starts the walkers.
+-- Draws the wall of the yard on the plinth of the stage, whose top is its ground, bakes the yard with obstacles, places the crate and the barrel, and starts the walkers.
 function Obstacles:showLevel()
     local world = self:renderWorld()
     local geometry = navigation3d.newGeometry()
     self.box = shapes.box(1)
-    local stone = NavDrawing.material(NavDrawing.colors.wall)
-    NavDrawing.block(world, self.box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Obstacles.floor.center, Obstacles.floor.half, geometry)
+    local stone = self:material('stone')
+    geometry:addBox(m.obb(Obstacles.floor.center, nil, Obstacles.floor.half))
     for _, wall in ipairs(Obstacles.walls) do
         NavDrawing.block(world, self.box, stone, wall.center, wall.half, geometry)
     end
     self.mesh = navigation3d.build(geometry, {agentRadius = Obstacles.agentRadius, obstacles = true, tileSize = 8, maxObstacles = Obstacles.maxObstacles})
-    self.surfaceMaterial = NavDrawing.material(NavDrawing.colors.surface, {model = 'unlit', doubleSided = true})
+    self.surfaceMaterial = self:material('water', {opacity = 0.5, doubleSided = true})
     self.meshSurface = NavDrawing.surface(world, self.mesh, self.surfaceMaterial)
-    self.route = NavDrawing.Line(world, self.box, NavDrawing.material(NavDrawing.colors.path, {model = 'unlit'}), 0.12)
+    self.route = NavDrawing.Line(world, self.box, self:material('accent'), 0.12)
 
     self.barrelMesh = NavDrawing.cylinder(Obstacles.barrelRadius, Obstacles.barrelHeight)
-    self.barrelMaterial = NavDrawing.material({r = 0.75, g = 0.3, b = 0.22, a = 1}, {roughness = 0.5})
-    self.crate.instance = world:add({mesh = self.box, materials = {NavDrawing.material({r = 0.78, g = 0.58, b = 0.32, a = 1})}})
+    self.barrelMaterial = self:material('bad')
+    self.crate.instance = world:add({mesh = self.box, materials = {self:material('wood')}})
     self.crate.id = self.mesh:addObstacle(self:crateObstacle())
     self.barrel.instance = world:add({mesh = self.barrelMesh, materials = {self.barrelMaterial}})
     self.barrel.id = self.mesh:addObstacle(self:barrelObstacle(self.barrel.position))
     self:placeObstacles()
 
-    local postMaterial = NavDrawing.material(NavDrawing.colors.start)
+    local postMaterial = self:material('good')
     for _, post in ipairs(Obstacles.posts) do
         world:add({mesh = NavDrawing.cylinder(0.2, 2.2), materials = {postMaterial}, transform = m.compose(post)})
     end
     self.crowd = navigation3d.newCrowd(self.mesh, {maxAgents = 8, maxAgentRadius = Obstacles.agentRadius})
     self.walkers = {}
     local body = NavDrawing.cylinder(Obstacles.agentRadius, 1.6)
-    local walkerMaterial = NavDrawing.material({r = 0.79, g = 0.63, b = 1, a = 1})
+    local walkerMaterial = self:material('soft')
     for index = 1, 3 do
         local post = index % 2 + 1
         local start = Obstacles.posts[3 - post] + m.vec3(0, 0, (index - 2) * 1.5)
