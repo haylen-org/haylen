@@ -9,6 +9,10 @@ local PhysicsView3D = require('categories.physics-3d.physics-view')
 
 local Ragdolls = haylen.class('Ragdolls3D', PhysicsView3D)
 
+-- The stand that holds the hips of each figure while the stands hold: a pole behind the figure and an arm to its hips, in meters.
+Ragdolls.pole = physics3d.newBox({0.08, 0.95, 0.08})
+Ragdolls.arm = physics3d.newBox({0.08, 0.08, 0.3})
+
 Ragdolls.panes = 2
 
 -- The time after a start at which a run that the person left alone checks that the driven figure stands and the limp one folded.
@@ -49,7 +53,9 @@ function Ragdolls:enter()
     self.standing = true
     self.ballShape = physics3d.newSphere(0.15)
     self:build()
-    self:look({yaw = math.rad(-30)})
+    self:look({yaw = math.rad(-30), pitch = math.rad(15), bounds = m.box({-1.1, 0, -0.6}, {1.1, 2, 0.6})})
+    self:title(1, 'Limp')
+    self:title(2, 'Motors that follow a pose')
     self:frame{
         code = self:source(),
         hint = 'A ball hits both figures at the chest at the start. Pick a pose for the figure on the right, lower the strength of its motors to see it go limp, and take the stands away to see both fall. Press and drag a limb, or hold the action button over it, to grab and pull it.',
@@ -85,8 +91,11 @@ function Ragdolls:build()
         for part = 1, ragdoll.partCount do
             self:show(ragdoll:body(part), {pane = index})
         end
+        local pole = self:showPart(function() return m.vec3(0, 0.475, -0.3), m.quat() end, {shape = Ragdolls.pole, pane = index, color = 'metal'})
+        local arm = self:showPart(function() return m.vec3(0, 0.95, -0.15), m.quat() end, {shape = Ragdolls.arm, pane = index, color = 'metal'})
         self:reach(world, {pane = index})
-        self.halves[index] = {world = world, ragdoll = ragdoll, stand = stand, pane = index}
+        self.halves[index] = {world = world, ragdoll = ragdoll, stand = stand, standParts = {pole, arm}, pane = index}
+        self:showStand(self.halves[index])
     end
     self:hit()
     self.clock = 0
@@ -136,8 +145,16 @@ function Ragdolls:setStanding(value)
     for _, half in ipairs(self.halves) do
         half.stand.enabled = value
         half.ragdoll:body(1).awake = true
+        self:showStand(half)
     end
     self:changed()
+end
+
+-- The stand of a figure shows while it holds the hips.
+function Ragdolls:showStand(half)
+    for _, part in ipairs(half.standParts) do
+        part.instance.visible = self.standing
+    end
 end
 
 function Ragdolls:changed()
@@ -187,10 +204,6 @@ function Ragdolls:update(dt)
         local limp, driven = left:body(3).y, right:body(3).y
         self:check('stands', driven > 1.5 and limp < driven - 0.1, 'The driven figure stands after the hit', string.format('Its head is %.2f m over the floor, and the head of the limp one %.2f m.', driven, limp))
     end
-end
-
-function Ragdolls:draw()
-    self:compare('Limp', 'Motors that follow a pose')
 end
 
 return Ragdolls
