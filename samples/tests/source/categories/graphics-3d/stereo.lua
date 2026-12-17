@@ -6,7 +6,6 @@ local m = require('haylen.math')
 local ui = require('haylen.ui')
 
 local Stage3D = require('harness.stage3d')
-local shapes = require('categories.graphics-3d.shapes')
 
 local Stereo = haylen.class('Stereo', Stage3D)
 
@@ -37,6 +36,7 @@ camera.stereo = {
 }]]
 
 function Stereo:enter()
+    self:look({bounds = m.box({-2, 0, -10}, {2, 2.2, 2.5}), yaw = Stereo.yaw, pitch = Stereo.pitch})
     local world = self:renderWorld()
     self.layout = 'sideBySide'
     self.swapEyes = false
@@ -45,8 +45,8 @@ function Stereo:enter()
     self.turn = 0
     local stone = graphics3d.newMaterial({baseColor = {r = 0.78, g = 0.74, b = 0.66, a = 1}, roughness = 0.7})
     local paint = graphics3d.newMaterial({baseColor = {r = 0.9, g = 0.55, b = 0.2, a = 1}, roughness = 0.4})
-    local box = shapes.box(1)
-    world:add({mesh = shapes.floor(30), materials = {graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.9})}})
+    local box = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
+    self:ground()
     -- Pillars from near to far on both sides, so each stands at a depth of its own between the eyes.
     self.pillars = {}
     for row = 0, Stereo.pillarCount - 1 do
@@ -56,7 +56,6 @@ function Stereo:enter()
         world:add({mesh = box, materials = {stone}, transform = m.compose(at, nil, {0.4, 2, 0.4})})
     end
     self.box = world:add({mesh = box, materials = {paint}})
-    self.orbit:frame(m.box({-2, 0, -10}, {2, 2.2, 2.5}))
     self:frame({
         hint = 'Each eye sees the pillars from its own place, and the thing the eyes meet at shows on the display while nearer things come out of it and farther things go into it. Side by side and top and bottom squeeze each eye into its half, red and cyan suit glasses of those colors, and columns and rows show both eyes at full size on alternate lines of the display.',
         controls = {
