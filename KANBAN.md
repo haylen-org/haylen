@@ -2967,7 +2967,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Sem trabalho novo nesta rodada: camera.post com ajustes por câmera, máscaras por camada e stencil, materiais de pós próprios em pontos fixos e as transições 3D seguem abertos. O camera.post precisa de um ponto de extensão novo, já que hoje os efeitos guardam suas opções por efeito registrado.
+- **Progress:** A linha 3d-render-4 tem o desenho aprovado: Camera3D::Post como a única cadeia de pós, PostSettings3D como ponto de extensão das opções por câmera, os estágios Display e Output com PostMaterial3D, máscaras por camada e stencil e as transições 3D por SceneManager::addEffect.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -3665,7 +3665,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** A branch 3d-render-2 (f0221f6bb) leva o rebase do 3d-render na main e corrige os storage buffers de um shader recarregado, a escrita da imagem de luzes do nível portátil numa região por quadro e o deslocamento de 64 bits do ShadowPlanner3D nos alvos de 32 bits. O compilador de shaders ganhou as tags @property (formato 9), cuja release espera um runner macOS. Ao publicar, o repin e as propriedades para os inspetores entram juntos, já testados (4519 testes, GPU, web, GCC e projeto de testes). Os shaders crus de vértice e fragmento ainda não começaram.
+- **Progress:** As propriedades dos shaders para os inspetores e o novo pin do compilador estão no main em 460984fda. A linha 3d-render-4 faz os shaders crus de vértice e fragmento (haylen/raw3d.glsl), com o desenho em designs/3d-render-4.md.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
@@ -17443,7 +17443,7 @@ A revisão visual de 2026-12-09 julgou HYB-004 com defeito (céu em faixas duras
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** A refração e a lupa vêm de `8b6361ff6` e `df9f3a228`, e a sombra entra com o mapa de transmitância do ramo `3d-render` (`2ff8b8142`). A matriz completa `49692579753` roda.
+- **Progress:** Está no main em 460984fda com a linha 3d-render-3, cuja matriz completa 49803153650 passou. Falta a matriz do main no fim do bloco.
 
 #### Description
 
@@ -17905,7 +17905,7 @@ Os veículos com rodas, esteiras e barco da física 3D funcionam pela API do mun
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** No ramo `3d-render` (`4c2d2d392`, commit `2ff8b8142`) as superfícies transparentes do 3D projetam sombra por um mapa de transmitância, com um teste de GPU que compara o vidro colorido com um objeto opaco, os docs e a sombra colorida do G3D-021 no WebGPU e no WebGL2. A matriz completa `49692579753` roda.
+- **Progress:** Está no main em 460984fda com a linha 3d-render-3, cuja matriz completa 49803153650 passou. Falta a matriz do main no fim do bloco.
 - **Parent:** KB-631
 
 #### Description
