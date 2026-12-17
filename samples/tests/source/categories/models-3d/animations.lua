@@ -13,7 +13,20 @@ local Test = require('harness.test')
 local Animations = haylen.class('Animations', Stage3D)
 
 Animations.file = 'models-3d/windmill.glb'
+-- The grass of the windmill reaches 10 cm under the origin of the file, so the windmill stands that much higher to lie on the plinth instead of sinking into it.
+Animations.lift = 0.1
+
 Animations.loops = {{id = 'loop', text = 'Loop'}, {id = 'pingPong', text = 'Ping pong'}, {id = 'once', text = 'Once'}}
+
+-- The words of the labels for the interpolations of the file.
+Animations.interpolations = {linear = 'linear', cubicSpline = 'cubic spline', step = 'step'}
+
+-- The room around each animated node that its label stays off, in meters from its origin, so no label covers the sails while they turn.
+Animations.rooms = {
+    Sails = m.box({-1, -1, -1}, {1, 1, 1}),
+    Cap = m.box({-0.6, -0.4, -0.6}, {0.6, 0.6, 0.6}),
+}
+Animations.room = m.box({-0.25, -0.25, -0.25}, {0.25, 0.25, 0.25})
 
 Animations.code = [[
 local clips = animation3d.clipsFromGltf(document)
@@ -25,7 +38,7 @@ animator.loop = 'loop']]
 
 function Animations:enter()
     self.document = gltf.read(Animations.file)
-    self.model = Model(self.document, {world = self:renderWorld()})
+    self.model = Model(self.document, {world = self:renderWorld(), position = m.vec3(0, Animations.lift, 0)})
     self.results = Results(self.entry.code)
 
     -- Each animation of the file moves one node, which plays it through an animator of its own, so every animation plays at once.
@@ -37,12 +50,14 @@ function Animations:enter()
         local animator = animation3d.animator(node:addComponent('animator', {clip = clip.name}))
         animator:addClip(clip)
         local interpolation = source.samplers[1].interpolation
-        self.clips[index] = {clip = clip, animator = animator, node = node, interpolation = interpolation, index = index, label = self:label({node = node, text = ''})}
+        local room = Animations.rooms[node.name] or Animations.room
+        self.clips[index] = {clip = clip, animator = animator, node = node, interpolation = interpolation, index = index, label = self:label({node = node, text = '', box = room})}
         items[index] = {id = clip.name, text = clip.name}
     end
     self.picked = self.clips[1]
     self.start = self.model:find('Sails').worldRotation
-    self.orbit:frame(m.box({-1.6, 0, -1.6}, {2.2, 3.4, 1.6}))
+    self:look({bounds = m.box({-1.6, 0, -1.6}, {2.2, 3.4, 1.6})})
+    self:ground()
 
     self:frame({
         hint = 'Linear keys turn the sails at an even speed, cubic spline keys give the hop of the sheep its ease in and out, and step keys make the flag jump from place to place. A negative speed plays an animation backward, and ping pong turns it around at each end.',
@@ -98,7 +113,7 @@ function Animations:update(dt)
     Animations.super.update(self, dt)
     self:showCode()
     for _, entry in ipairs(self.clips) do
-        Stage3D.setLabel(entry.label, string.format('[color=%s]%s, %s[/color]', entry == self.picked and Test.warm or Test.ink, entry.clip.name, entry.interpolation))
+        Stage3D.setLabel(entry.label, string.format('[color=%s]%s, %s[/color]', entry == self.picked and Test.warm or Test.ink, entry.clip.name, Animations.interpolations[entry.interpolation]))
     end
     local animator = self.picked.animator
     self:status(string.format('%s: %.2f of %.2f seconds, speed %.2f, %s', self.picked.clip.name, animator.time, self.picked.clip.duration, animator.speed, animator.playing and (animator.paused and 'paused' or 'playing') or 'stopped'))
