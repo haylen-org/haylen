@@ -52,6 +52,8 @@ class ReferenceWriter:
             "",
             f"{kind}. {holder['documentation']}{source} The C++ layer calls it through `{context}::{ContractNames.client(name)}` and implements it through `{context}::{ContractNames.provider(name)}`.",
         ]
+        if "absent" in holder:
+            lines += ["", f"Without a provider: {holder['absent']}"]
         functions = holder.get("functions", [])
         if functions:
             lines += ["", "| Function | Returns | Thread | Errors | Description |", "| --- | --- | --- | --- | --- |"]
