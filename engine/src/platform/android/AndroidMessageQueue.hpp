@@ -39,8 +39,10 @@ class AndroidMessageQueue final {
         GameActivity* activity = nullptr;
     };
 
+    // An activity that relaunches is destroyed only to be made again at once, such as for a new configuration or a new palette of the system.
     struct Detached {
         GameActivity* activity = nullptr;
+        bool relaunching = false;
     };
 
     // Work that another thread hands the frame thread, such as a change of a display of a plugin.
