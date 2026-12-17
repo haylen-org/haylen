@@ -1,8 +1,8 @@
 import ctypes
 import re
-import time
 from pathlib import Path
 
+from haylen.core.clock import Clock
 from haylen.core.errors.build_error import BuildError
 from haylen.engine.mac_input_sources import MacInputSources
 
@@ -31,8 +31,9 @@ class MacKeyboard:
     # The time that a key stays down and the time until the next key goes down, as a person types.
     TYPING_SECONDS = 0.05
 
-    def __init__(self, status: Path) -> None:
+    def __init__(self, status: Path, clock: Clock) -> None:
         self.status = status
+        self.clock = clock
         self.sources: MacInputSources | None = None
         self.status.write_text("", encoding="utf-8")
 
@@ -41,12 +42,12 @@ class MacKeyboard:
         text = line.strip()
         request = MacKeyboard.REQUEST.search(text)
         if request is not None:
-            MacKeyboard.hold(int(request[1]), int(request[2]))
+            self.hold(int(request[1]), int(request[2]))
             return
 
         presses = MacKeyboard.PRESSES.search(text)
         if presses is not None:
-            MacKeyboard.press([int(code) for code in presses[1].split()])
+            self.press([int(code) for code in presses[1].split()])
             return
 
         source = MacKeyboard.INPUT_SOURCE.search(text)
@@ -74,20 +75,17 @@ class MacKeyboard:
             self.sources.restore()
         self.status.write_text("", encoding="utf-8")
 
-    @staticmethod
-    def hold(code: int, repeats: int) -> None:
+    def hold(self, code: int, repeats: int) -> None:
         """Holds the key down for its repeats after the first press, at the pace of the repeats of the keyboard of macOS."""
         presses = [(code, True, False, MacKeyboard.FIRST_REPEAT_SECONDS), *[(code, True, True, MacKeyboard.REPEAT_SECONDS)] * repeats, (code, False, False, 0.0)]
-        MacKeyboard.post(presses)
+        self.post(presses)
 
-    @staticmethod
-    def press(codes: list[int]) -> None:
+    def press(self, codes: list[int]) -> None:
         """Presses the keys one after the other, each down and up, as a person types."""
         presses = [press for code in codes for press in ((code, True, False, MacKeyboard.TYPING_SECONDS), (code, False, False, MacKeyboard.TYPING_SECONDS))]
-        MacKeyboard.post(presses)
+        self.post(presses)
 
-    @staticmethod
-    def post(presses: list[tuple[int, bool, bool, float]]) -> None:
+    def post(self, presses: list[tuple[int, bool, bool, float]]) -> None:
         """Posts each key going down or up, marked as a repeat or not, into the events of the system where the keyboard posts them, and waits the time after each one."""
         services = ctypes.CDLL(MacKeyboard.SERVICES)
         services.AXIsProcessTrusted.restype = ctypes.c_bool
@@ -109,4 +107,4 @@ class MacKeyboard:
             graphics.CGEventSetIntegerValueField(event, MacKeyboard.AUTOREPEAT, 1 if repeat else 0)
             graphics.CGEventPost(MacKeyboard.HID_TAP, event)
             foundation.CFRelease(event)
-            time.sleep(pause)
+            self.clock.sleep(pause)

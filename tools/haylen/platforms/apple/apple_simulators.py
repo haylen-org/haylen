@@ -1,7 +1,6 @@
 import contextlib
 import json
 import math
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import ClassVar
@@ -78,7 +77,7 @@ class AppleSimulators:
         """Yields a simulator that is booted already, or one that it boots without a window and shuts down afterwards unless it stopped meanwhile, by the state that the Mac lists it in now, since another run may have booted it or shut it down since `find` picked it. An iOS simulator that it boots is ready once its notification center loaded its apps. A run that fails while it boots, waits or runs keeps the diagnostics of the simulator in the folder that `diagnostics` names."""
         booted = self.state(simulator["udid"]) == "Booted"
         kept = SimulatorDiagnostics(self.context, simulator)
-        started = time.monotonic()
+        started = self.context.clock.monotonic()
         if not booted:
             self.context.terminal.step(f'Booting the simulator "{simulator["name"]}" without a window')
             # The flag of `bootstatus` that boots a simulator fails on some devices, such as the foldable iPhone, so the simulator boots on its own and `bootstatus` only waits for it.
@@ -128,9 +127,9 @@ class AppleSimulators:
         deadline = started + AppleSimulators.NOTIFICATION_SECONDS
         while True:
             try:
-                report = self.context.process.capture(AppleSimulators.log_command(simulator["udid"], time.monotonic() - started))
+                report = self.context.process.capture(AppleSimulators.log_command(simulator["udid"], self.context.clock.monotonic() - started))
             except BuildError as error:
-                waited = round(time.monotonic() - started)
+                waited = round(self.context.clock.monotonic() - started)
                 state = self.state(simulator["udid"])
                 if state != "Booted":
                     raise BuildError(
@@ -143,8 +142,8 @@ class AppleSimulators:
                 ) from error
             if "initialLoad=1" in report:
                 return
-            if time.monotonic() > deadline:
+            if self.context.clock.monotonic() > deadline:
                 raise BuildError(
                     f'The notification center of the simulator "{name}" did not load its apps within {AppleSimulators.NOTIFICATION_SECONDS // 60} minutes of the boot, so an app that installs now would never show a notification. The simulator is "{self.state(simulator["udid"])}". Restart the simulator and run the command again.'
                 )
-            time.sleep(AppleSimulators.POLL_SECONDS)
+            self.context.clock.sleep(AppleSimulators.POLL_SECONDS)

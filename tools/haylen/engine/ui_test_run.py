@@ -1,13 +1,12 @@
 import re
-import subprocess
 import tempfile
-import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import BinaryIO
 
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
-from haylen.core.terminal import Terminal
+from haylen.core.tooling_context import ToolingContext
 
 
 class UiTestRun:
@@ -18,6 +17,8 @@ class UiTestRun:
     QUIET_SECONDS = 900
     # The time between two reads of the output while the runner prints nothing.
     POLL_SECONDS = 0.1
+    # The bound of the end of a runner that the run kills.
+    STOP_SECONDS = 10
     OUTPUT_FILE = "output.log"
     # The line of xcodebuild that starts a test suite.
     STARTED = re.compile(r"Test Suite .* started")
@@ -31,8 +32,9 @@ class UiTestRun:
         ),
     )
 
-    def __init__(self, terminal: Terminal, started: re.Pattern[str] = STARTED, answer: Callable[[str], None] | None = None) -> None:
-        self.terminal = terminal
+    def __init__(self, context: ToolingContext, started: re.Pattern[str] = STARTED, answer: Callable[[str], None] | None = None) -> None:
+        self.context = context
+        self.terminal = context.terminal
         self.started = started
         self.answer = answer
         self.lines: list[str] = []
@@ -49,16 +51,15 @@ class UiTestRun:
         with tempfile.TemporaryDirectory(prefix="haylen-ui-tests-") as folder:
             output = Path(folder) / UiTestRun.OUTPUT_FILE
             with output.open("wb") as sink, output.open("rb") as source:
-                process = subprocess.Popen(parts, env=dict(environment), stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT)
+                process = self.context.process.spawn(parts, env=dict(environment), output=sink)
                 try:
-                    self.follow(process, source, start_seconds, quiet_seconds)
+                    code = self.follow(process, source, start_seconds, quiet_seconds)
                 except BaseException:
                     # A run that a bound ended, whose answer to a test failed, or that was interrupted, ends the runner instead of leaving it to run on.
                     process.kill()
-                    process.wait()
+                    process.wait(UiTestRun.STOP_SECONDS)
                     raise
 
-        code = process.returncode
         if code != 0:
             for pattern, requirement in UiTestRun.REQUIREMENTS:
                 if any(pattern.search(line) for line in self.lines):
@@ -66,27 +67,28 @@ class UiTestRun:
             raise BuildError(f'The command "{Path(parts[0]).name}" failed with exit code {code}, and its output above shows which UI tests failed.')
         return self.lines
 
-    def follow(self, process: subprocess.Popen, source: BinaryIO, start_seconds: float, quiet_seconds: float) -> None:
-        """Takes the lines of the output until the runner exits, and stops at a bound that expired."""
-        began = time.monotonic()
+    def follow(self, process: Child, source: BinaryIO, start_seconds: float, quiet_seconds: float) -> int:
+        """Takes the lines of the output until the runner exits and returns its exit status, and stops at a bound that expired."""
+        clock = self.context.clock
+        began = clock.monotonic()
         heard = began
         started = False
         while True:
             # The exit is read before the output, so the output that the runner wrote before it exited is complete.
-            exited = process.poll() is not None
+            code = process.poll()
             chunk = source.read()
             if chunk:
-                heard = time.monotonic()
+                heard = clock.monotonic()
                 self.pending += chunk
                 *complete, self.pending = self.pending.split(b"\n")
                 for line in complete:
                     started = self.take(line) or started
-            if exited:
+            if code is not None:
                 if self.pending:
                     self.take(self.pending)
-                return
+                return code
 
-            now = time.monotonic()
+            now = clock.monotonic()
             if not started and now - began > start_seconds:
                 raise BuildError(
                     f"The UI test runner started no test within {start_seconds:g} seconds, so the run stopped it. The simulator or the device may be stuck: restart it and run the tests again."
@@ -94,7 +96,7 @@ class UiTestRun:
             if now - heard > quiet_seconds:
                 raise BuildError(f"The UI test runner printed nothing for {quiet_seconds:g} seconds {self.moment()}, so the run stopped it. The output above shows its last step.")
             if not chunk:
-                time.sleep(UiTestRun.POLL_SECONDS)
+                clock.sleep(UiTestRun.POLL_SECONDS)
 
     def take(self, raw: bytes) -> bool:
         """Prints a line of the output, keeps it and hands it to `answer`, and tells whether it starts the tests."""

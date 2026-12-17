@@ -1,8 +1,9 @@
+import dataclasses
+
 import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
-from haylen.engine import android_app_check
 from haylen.engine.android_app_check import AndroidAppCheck
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from tests.support.manual_clock import ManualClock
@@ -32,10 +33,9 @@ class AndroidAppCheckTest:
         """Follows the start of an app whose log reads `logs` one dump after the other, keeping the last one, while its process runs or not."""
         (tmp_path / "android-sdk").mkdir(parents=True)
         clock = ManualClock()
-        monkeypatch.setattr(android_app_check, "time", clock)
         monkeypatch.setattr(AndroidLauncher, "pid", lambda self, serial, package: "4242" if alive else "")
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "android-sdk")}, AndroidAppCheckTest.Dumps(logs).answer)
-        return AndroidAppCheck(recorded.context, None).follow("emulator-5554", "com.haylen.app.tests")
+        return AndroidAppCheck(dataclasses.replace(recorded.context, clock=clock), None).follow("emulator-5554", "com.haylen.app.tests")
 
     def test_an_app_that_draws_and_keeps_running_passes_with_its_graphics_api(self, tmp_path, monkeypatch):
         logs = [[AndroidAppCheckTest.STARTS], [AndroidAppCheckTest.STARTS, AndroidAppCheckTest.DRAWS]]

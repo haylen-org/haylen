@@ -91,28 +91,28 @@ class DeviceFarmUiTests:
         self.context.terminal.step(f"Uploading `{path.name}` to Device Farm")
         created = self.aws("create-upload", "--project-arn", project, "--name", path.name, "--type", kind, "--content-type", "application/octet-stream")["upload"]
         request = urllib.request.Request(created["url"], data=path.read_bytes(), method="PUT", headers={"Content-Type": "application/octet-stream"})
-        with urllib.request.urlopen(request) as response:
+        with urllib.request.urlopen(request, timeout=DeviceFarmUiTests.UPLOAD_SECONDS) as response:
             response.read()
-        deadline = time.monotonic() + DeviceFarmUiTests.UPLOAD_SECONDS
+        deadline = self.context.clock.monotonic() + DeviceFarmUiTests.UPLOAD_SECONDS
         while True:
             upload = self.aws("get-upload", "--arn", created["arn"])["upload"]
             if upload["status"] == "SUCCEEDED":
                 return created["arn"]
             if upload["status"] == "FAILED":
                 raise BuildError(f"Device Farm refused `{path.name}`: {upload.get('metadata') or upload.get('message', 'it gave no reason')}")
-            if time.monotonic() > deadline:
+            if self.context.clock.monotonic() > deadline:
                 raise BuildError(f"Device Farm did not read `{path.name}` within {DeviceFarmUiTests.UPLOAD_SECONDS} seconds.")
-            time.sleep(DeviceFarmUiTests.POLL_SECONDS)
+            self.context.clock.sleep(DeviceFarmUiTests.POLL_SECONDS)
 
     def follow(self, run: str, devices: int, output: Path) -> list[dict[str, str]]:
         """Waits until the run completes, which the minutes of its jobs bound, prints what each job ended with and copies the files of every job into the output folder."""
-        deadline = time.monotonic() + DeviceFarmUiTests.JOB_MINUTES * 60 * devices + DeviceFarmUiTests.UPLOAD_SECONDS
+        deadline = self.context.clock.monotonic() + DeviceFarmUiTests.JOB_MINUTES * 60 * devices + DeviceFarmUiTests.UPLOAD_SECONDS
         status = ""
         while status != "COMPLETED":
-            if time.monotonic() > deadline:
+            if self.context.clock.monotonic() > deadline:
                 self.aws("stop-run", "--arn", run)
                 raise BuildError("The run of Device Farm did not complete within the minutes of its jobs, so the run stopped it.")
-            time.sleep(DeviceFarmUiTests.POLL_SECONDS)
+            self.context.clock.sleep(DeviceFarmUiTests.POLL_SECONDS)
             status = self.aws("get-run", "--arn", run)["run"]["status"]
 
         Folders.remove(output)

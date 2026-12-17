@@ -1,9 +1,9 @@
 import functools
-import subprocess
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from haylen.core.child import Child
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_address import DevelopmentAddress
@@ -99,7 +99,7 @@ class AppRun:
         return self.listener.server_address[1] if self.listener is not None else None
 
     @property
-    def process(self) -> subprocess.Popen | None:
+    def process(self) -> Child | None:
         """The process that the run follows, for a stop that signals it."""
         return self.session.process
 

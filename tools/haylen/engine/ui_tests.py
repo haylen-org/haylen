@@ -3,7 +3,6 @@ import functools
 import json
 import plistlib
 import re
-import subprocess
 import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -68,6 +67,9 @@ class UiTests:
     APP_JOB = "UIKitApplication:"
     # The seconds that the run samples the app for as a test fails.
     SAMPLE_SECONDS = 3
+    # The bound of each command that asks a simulator or a device a question, uninstalls an app or reads a signature, and of the copy of the screenshots from a device.
+    ANSWER_SECONDS = 60
+    COPY_SECONDS = 300
     # The preference of the keyboard of an iOS simulator that the run turns off while the tests run and gives back afterwards: that the keyboard of the system shrinks to its bar while a hardware keyboard is attached, since a simulator reports the keyboard of the Mac it runs on as one and the tests type as a person does on a phone.
     KEYBOARD_DOMAIN = "com.apple.keyboard.preferences"
     KEYBOARD_MINIMIZATION = "AutomaticMinimizationEnabled"
@@ -141,6 +143,13 @@ class UiTests:
                 f'The app `{Repository.shown(folder)}` has no UI tests for "{runner}". Write them in {language} in `{Repository.shown(tests)}`, as the guide of testing describes for "haylen test --ui".'
             )
         return folder, tests
+
+    def signature(self, app: Path) -> str:
+        """What "codesign --display --verbose=2" writes about the signature of an app, which it writes on its error output."""
+        described = self.context.process.attempt(["codesign", "--display", "--verbose=2", app], seconds=UiTests.ANSWER_SECONDS)
+        if described.code != 0:
+            raise BuildError(f"The signature of the app `{Repository.shown(app)}` cannot be read.", details=described.error_text.strip())
+        return described.error_text
 
     @staticmethod
     def team(description: str) -> str:
@@ -238,13 +247,13 @@ class UiTests:
 
         answer = functools.partial(self.answer_on_simulator, results, udid, simulator["name"], info["CFBundleIdentifier"])
         try:
-            with UnifiedLog(self.context.terminal, info["CFBundleExecutable"], ["xcrun", "simctl", "spawn", udid]) as errors:
-                UiTestRun(self.context.terminal, answer=answer).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+            with UnifiedLog(self.context, info["CFBundleExecutable"], ["xcrun", "simctl", "spawn", udid]) as errors:
+                UiTestRun(self.context, answer=answer).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         finally:
             if phone:
                 self.set_keyboard_minimization(udid, minimization)
             for identifier in (info["CFBundleIdentifier"], UiTests.runner(info["CFBundleIdentifier"])):
-                subprocess.run(["xcrun", "simctl", "uninstall", udid, identifier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                self.context.process.settle(["xcrun", "simctl", "uninstall", udid, identifier], seconds=UiTests.ANSWER_SECONDS)
         if errors:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
@@ -253,7 +262,7 @@ class UiTests:
         results.record(line)
         if UiTestResults.FAILURE.search(line):
             self.sample_app(udid, identifier, results.folder)
-        SimulatorMenu.answer(line, name)
+        SimulatorMenu(self.context.process).answer(line, name)
 
     @staticmethod
     def answer_on_mac(results: UiTestResults, keyboard: MacKeyboard, line: str) -> None:
@@ -272,24 +281,24 @@ class UiTests:
 
     def sample_app(self, udid: str, identifier: str, folder: Path) -> None:
         """Samples the threads of the app on a simulator as a test fails, while the app is still in the state that failed it, so a frame thread that stopped shows where it waits. The processes of a simulator run on the Mac, which samples them."""
-        _, listing = self.context.process.attempt(["xcrun", "simctl", "spawn", udid, "launchctl", "list"])
-        pid = UiTests.app_process(listing.decode("utf-8", errors="replace"), identifier)
+        listing = self.context.process.attempt(["xcrun", "simctl", "spawn", udid, "launchctl", "list"], seconds=UiTests.ANSWER_SECONDS)
+        pid = UiTests.app_process(listing.text, identifier)
         if pid is None:
             self.context.terminal.info("The app was not running when the test failed, so the run took no sample of it.")
             return
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"sample-{len(list(folder.glob('sample-*.txt'))) + 1}.txt"
-        code, _ = self.context.process.attempt(["sample", str(pid), str(UiTests.SAMPLE_SECONDS), "-file", str(path)])
-        if code != 0:
-            self.context.terminal.warning(f'The app could not be sampled as the test failed, since "sample" failed with exit code {code}.')
+        sampled = self.context.process.attempt(["sample", str(pid), str(UiTests.SAMPLE_SECONDS), "-file", str(path)], seconds=UiTests.SAMPLE_SECONDS + UiTests.ANSWER_SECONDS)
+        if sampled.code != 0:
+            self.context.terminal.warning(f'The app could not be sampled as the test failed, since "sample" failed with exit code {sampled.code}.')
             return
         self.context.terminal.info(f"The sample of the app as the test failed is in `{Repository.shown(path)}`.")
 
     def keyboard_minimization(self, udid: str) -> bool | None:
         """The value of the preference that shrinks the keyboard of an iOS simulator while a hardware keyboard is attached, or None when the simulator has none."""
         command = ["xcrun", "simctl", "spawn", udid, "defaults", "read", UiTests.KEYBOARD_DOMAIN, UiTests.KEYBOARD_MINIMIZATION]
-        read = subprocess.run(command, capture_output=True, text=True, check=False)
-        return read.stdout.strip() == "1" if read.returncode == 0 else None
+        read = self.context.process.attempt(command, seconds=UiTests.ANSWER_SECONDS)
+        return read.text.strip() == "1" if read.code == 0 else None
 
     def set_keyboard_minimization(self, udid: str, value: bool | None) -> None:
         """Gives the preference that shrinks the keyboard of an iOS simulator a value, or deletes it for None."""
@@ -310,11 +319,11 @@ class UiTests:
         self.context.terminal.step(f'Running the UI tests of "{product.prepared.product.app.name}" on this Mac')
         results = UiTestResults(runner, platform, UiTests.MAC_NAME, classes, datetime.datetime.now())
         attachments = runner / "attachments"
-        keyboard = MacKeyboard(UiTests.input_source_file(runner))
+        keyboard = MacKeyboard(UiTests.input_source_file(runner), self.context.clock)
 
         answer = functools.partial(UiTests.answer_on_mac, results, keyboard)
         try:
-            UiTestRun(self.context.terminal, answer=answer).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+            UiTestRun(self.context, answer=answer).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         except BaseException as error:
             self.clean_up_failed_mac_run(keyboard, results.bundle, attachments, output)
             if isinstance(error, BuildError):
@@ -360,8 +369,7 @@ class UiTests:
         """Runs the tests on a device, which gives the Mac no stream of its unified log, so the checks of the tests are the results. The tests write their screenshots into the container of the runner on the device, which the run copies back."""
         info = plistlib.loads((product.path / "Info.plist").read_bytes())
         target = AppleDevices(self.context).device(device, platform)
-        # The command "codesign" describes a signature on its error output.
-        signature = subprocess.run(["codesign", "--display", "--verbose=2", str(product.path)], capture_output=True, text=True, check=True).stderr
+        signature = self.signature(product.path)
         project = (runner / "HaylenUITests.xcodeproj", UiTests.DEVICES[platform], f"id={target.identifier}", runner / "derived")
         self.context.terminal.step(f'Building the UI test runner for "{target.name}"')
         self.context.process.run([*UiTests.command("build-for-testing", *project), *UiTests.signing(UiTests.team(signature))])
@@ -371,21 +379,21 @@ class UiTests:
         self.context.terminal.step(f'Running the UI tests on "{target.name}"')
         results = UiTestResults(runner, platform, target.name, classes, datetime.datetime.now())
         try:
-            UiTestRun(self.context.terminal, answer=results.record).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
+            UiTestRun(self.context, answer=results.record).run(UiTests.command("test-without-building", *project, classes, results.bundle), self.context.environment)
         except BuildError as error:
             results.keep(error, self.context.terminal)
             raise
         finally:
             copy = [*devicectl, "copy", "from", "--device", target.identifier, "--domain-type", "appDataContainer", "--domain-identifier", UiTests.runner(info["CFBundleIdentifier"])]
-            subprocess.run([*copy, "--source", UiTests.DEVICE_OUTPUT, "--destination", str(output)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            self.context.process.settle([*copy, "--source", UiTests.DEVICE_OUTPUT, "--destination", output], seconds=UiTests.COPY_SECONDS)
             for identifier in (info["CFBundleIdentifier"], UiTests.runner(info["CFBundleIdentifier"])):
-                subprocess.run([*devicectl, "uninstall", "app", "--device", target.identifier, identifier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                self.context.process.settle([*devicectl, "uninstall", "app", "--device", target.identifier, identifier], seconds=UiTests.ANSWER_SECONDS)
         results.discard()
         return target.name
 
     def run_on_farm(self, product: BuildProduct, runner: Path, devices: Sequence[str], output: Path) -> dict[str, object]:
         """Runs the tests on the iPhones and iPads of Device Farm: the runner builds for any iOS device with the team of the app, and the app and the runner go to Device Farm as IPA files."""
-        signature = subprocess.run(["codesign", "--display", "--verbose=2", str(product.path)], capture_output=True, text=True, check=True).stderr
+        signature = self.signature(product.path)
         derived = runner / "derived"
         build = ["xcodebuild", "build-for-testing", "-project", runner / "HaylenUITests.xcodeproj", "-scheme", "iOS", "-destination", "generic/platform=iOS", "-derivedDataPath", derived]
         self.context.terminal.step("Building the UI test runner for any iOS device")

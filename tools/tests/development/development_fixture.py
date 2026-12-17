@@ -9,6 +9,7 @@ from types import MappingProxyType
 
 import pytest
 
+from haylen.core.clock import Clock
 from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
@@ -37,7 +38,7 @@ class DevelopmentFixture:
         self.write("content/data.json", "{}", later=False)
         self.output = io.StringIO()
         terminal = Terminal(self.output, self.output, environment or {}, folder / "logs" / "test.log")
-        self.context = ToolingContext(terminal, Process(terminal), 1, dict(os.environ))
+        self.context = ToolingContext(terminal, Process(terminal), Clock(), 1, dict(os.environ))
         self.layout = PackageLayout.of(self.folder, {}, True)
         self.manifest = DevelopmentServer.hash_files(self.layout.files())
 

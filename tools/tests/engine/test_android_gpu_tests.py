@@ -11,6 +11,7 @@ import pytest
 
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
+from haylen.core.process import Process
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -29,7 +30,7 @@ class AndroidGpuTestsTest:
         answering = True
         DEVICE_LINE = "12-10 08:00:00.000  512  512 W Watchdog: the last line of the device"
 
-        def __init__(self, command: list[str], stdout: BinaryIO, stderr: int) -> None:
+        def __init__(self, command: list[str], stdout: BinaryIO, **options: object) -> None:
             self.command = command
             self.ended: int | None = None
             if "logcat" in command:
@@ -102,27 +103,29 @@ class AndroidGpuTestsTest:
         assert command[3:] == ["logcat", "-v", "raw", "--pid=42", "-s", "haylen-gpu-tests:I", "haylen:I"]
 
     @staticmethod
-    def device_without_results(command: list, **_: object) -> subprocess.CompletedProcess:
+    def device_without_results(command: list, **_: object) -> Process.Answer:
         """Answers adb for a device that holds no results: the command `exec-out` of adb ends with status 0 even when the command on the device fails, and hands its error text as the output."""
         missing = "test" in command
-        return subprocess.CompletedProcess(command, 1 if missing else 0, b"" if missing else b"tar: gpu-test-output: No such file or directory", b"")
+        return Process.Answer(1 if missing else 0, b"" if missing else b"tar: gpu-test-output: No such file or directory", b"")
 
     def test_a_run_that_wrote_no_results_copies_nothing(self, tmp_path, monkeypatch):
         opened = []
-        monkeypatch.setattr(subprocess, "run", AndroidGpuTestsTest.device_without_results)
         monkeypatch.setattr(tarfile, "open", lambda *arguments, **options: opened.append(arguments))
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, lambda command: "0" if command[-1] == "get-current-user" else "")
+        monkeypatch.setattr(recorded.context.process, "attempt", AndroidGpuTestsTest.device_without_results)
         AndroidGpuTests(recorded.context).copy_results("SERIAL", tmp_path / "gpu-test-output")
         assert opened == []
 
     @staticmethod
     def booted_emulator(command: list[str]) -> str:
-        """Answers adb and the emulator for an emulator of the virtual device "Phone" that booted."""
+        """Answers adb and the emulator for an emulator of the virtual device "Phone" that booted and that kept a record of every tag that "dumpsys dropbox --print" asks for."""
         if command[-1] == "-list-avds":
             return "Phone"
         if command[-1] == "devices":
             listed = AndroidGpuTestsTest.DyingEmulator.started and AndroidGpuTestsTest.DyingEmulator.answering
             return "List of devices attached\nemulator-5554\tdevice\n" if listed else "List of devices attached\n"
+        if command[-4:-1] == ["dumpsys", "dropbox", "--print"]:
+            return f"Drop box record of {command[-1]}\n"
         return "1" if command[-1] == "sys.boot_completed" else ""
 
     @staticmethod
@@ -136,7 +139,6 @@ class AndroidGpuTestsTest:
         monkeypatch.setattr(AndroidTestDevice, "DEVICE_LOG", tmp_path / "logs" / "android-device.log")
         monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "started", False)
         monkeypatch.setattr(subprocess, "Popen", AndroidGpuTestsTest.DyingEmulator)
-        monkeypatch.setattr(subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 0))
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, AndroidGpuTestsTest.booted_emulator)
         device = AndroidTestDevice(recorded.context, AndroidSdk(recorded.context.environment), None)
         return device, crashes, recorded
@@ -147,7 +149,7 @@ class AndroidGpuTestsTest:
         with device as serial:
             assert serial == "emulator-5554"
             (crashes / "completed" / "hang.dmp").write_bytes(b"dump")
-            device.emulator.ended = 1
+            device.emulator.process.ended = 1
 
         output = recorded.output.getvalue()
         assert 'The emulator of "Phone" ended while the run used it, so the device went offline.' in output
@@ -163,7 +165,7 @@ class AndroidGpuTestsTest:
 
         with device:
             (crashes / "completed" / "hang.dmp").write_bytes(b"dump")
-            device.emulator.ended = 1
+            device.emulator.process.ended = 1
 
         assert "the crash dumps it wrote are in" in recorded.output.getvalue()
         assert (tmp_path / "logs" / "android-emulator-crashes" / "hang.dmp").read_bytes() == b"dump"
@@ -176,7 +178,6 @@ class AndroidGpuTestsTest:
         monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "started", False)
         monkeypatch.setattr(AndroidGpuTestsTest.DyingEmulator, "answering", True)
         monkeypatch.setattr(subprocess, "Popen", AndroidGpuTestsTest.DyingEmulator)
-        monkeypatch.setattr(subprocess, "run", lambda command, **_: subprocess.CompletedProcess(command, 0))
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))}, AndroidGpuTestsTest.booted_emulator)
 
         with AndroidTestDevice(recorded.context, AndroidSdk(recorded.context.environment), None):
@@ -189,20 +190,13 @@ class AndroidGpuTestsTest:
         assert "android-device.log" in output
         assert AndroidGpuTestsTest.DyingEmulator.DEVICE_LINE in (tmp_path / "logs" / "android-device.log").read_text(encoding="utf-8")
 
-    @staticmethod
-    def print_records(command: list[str], stdout=None, **_: object) -> subprocess.CompletedProcess:
-        """Answers "dumpsys dropbox --print" with a record of the tag it asks for, as a device that kept one does."""
-        if command[-4:-1] == ["dumpsys", "dropbox", "--print"] and stdout is not None:
-            stdout.write(f"Drop box record of {command[-1]}\n")
-        return subprocess.CompletedProcess(command, 0)
-
     def test_the_emulator_takes_half_the_cores_of_the_machine(self, tmp_path, monkeypatch):
         """A runner of continuous integration has four cores and draws the emulator on its processor, so the emulator takes two and leaves two to its renderer."""
         monkeypatch.setattr(os, "cpu_count", lambda: 4)
         device, _, recorded = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
 
         with device:
-            command = device.emulator.command
+            command = device.emulator.process.command
 
         assert command[command.index("-cores") + 1] == "2"
         assert 'Starting the emulator of "Phone" with 2 cores without a window' in recorded.output.getvalue()
@@ -214,7 +208,6 @@ class AndroidGpuTestsTest:
     def test_a_run_that_fails_while_the_emulator_answers_keeps_the_records_of_the_system(self, tmp_path, monkeypatch):
         device, _, recorded = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
         monkeypatch.setattr(AndroidTestDevice, "SYSTEM_RECORDS", tmp_path / "logs" / "android-system-records.txt")
-        monkeypatch.setattr(subprocess, "run", AndroidGpuTestsTest.print_records)
 
         with pytest.raises(BuildError), device:
             raise BuildError("The app did not start.")

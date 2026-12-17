@@ -1,13 +1,10 @@
-import contextlib
 import os
-import signal
-import subprocess
 import tempfile
-import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import IO
 
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
@@ -53,7 +50,7 @@ class HeadlessBrowser:
         self.context = context
         self.arguments = list(arguments)
         self.purpose = purpose
-        self.process: subprocess.Popen | None = None
+        self.process: Child | None = None
         self.profile: Path | None = None
         self.output: IO[bytes] | None = None
         self.last_lines = ""
@@ -75,7 +72,7 @@ class HeadlessBrowser:
             *self.arguments,
             "about:blank",
         ]
-        self.process = subprocess.Popen(command, env=variables, stdout=self.output, stderr=subprocess.STDOUT, start_new_session=True)
+        self.process = self.context.process.spawn(command, env=variables, output=self.output, session=True)
         try:
             return self.wait_until_it_listens(self.process, self.profile / HeadlessBrowser.ACTIVE_PORT)
         except BaseException:
@@ -96,9 +93,9 @@ class HeadlessBrowser:
         variables[HeadlessBrowser.VULKAN_DRIVERS] = str(driver)
         return variables
 
-    def wait_until_it_listens(self, process: subprocess.Popen, active_port: Path) -> int:
+    def wait_until_it_listens(self, process: Child, active_port: Path) -> int:
         """Returns the port that the browser listens on, and fails at once when the browser ends before it listens."""
-        deadline = time.monotonic() + HeadlessBrowser.START_SECONDS
+        deadline = self.context.clock.monotonic() + HeadlessBrowser.START_SECONDS
         while True:
             port = HeadlessBrowser.read_port(active_port)
             if port is not None:
@@ -107,9 +104,9 @@ class HeadlessBrowser:
             code = process.poll()
             if code is not None:
                 raise self.failure(f"The headless browser of {self.purpose} ended with the code {code} before it listened for its driver.")
-            if time.monotonic() > deadline:
+            if self.context.clock.monotonic() > deadline:
                 raise self.failure(f"The headless browser of {self.purpose} did not start within {HeadlessBrowser.START_SECONDS} seconds.")
-            time.sleep(0.05)
+            self.context.clock.sleep(0.05)
 
     @staticmethod
     def read_port(active_port: Path) -> int | None:
@@ -151,25 +148,20 @@ class HeadlessBrowser:
                 self.output.close()
                 self.output = None
 
-    def end_process_tree(self, process: subprocess.Popen) -> None:
+    def end_process_tree(self, process: Child) -> None:
         """Asks the browser to end, and returns once none of the processes it started is left. On Windows the processes are the tree of the browser, which "taskkill" ends as a whole. A browser or a helper that is still running `EXIT_SECONDS` after the request to end is killed with every process of the browser, and fails with the last lines of its output."""
         if Host.system() == "windows":
             if process.poll() is None:
                 self.context.process.run(["taskkill", "/PID", str(process.pid), "/T", "/F"])
-            try:
-                process.wait(HeadlessBrowser.EXIT_SECONDS)
-            except subprocess.TimeoutExpired as error:
-                raise self.lingered() from error
+            if process.wait(HeadlessBrowser.EXIT_SECONDS) is None:
+                raise self.lingered()
             return
 
-        with contextlib.suppress(ProcessLookupError):
-            process.send_signal(signal.SIGTERM)
-        deadline = time.monotonic() + HeadlessBrowser.EXIT_SECONDS
-        try:
-            process.wait(HeadlessBrowser.EXIT_SECONDS)
-        except subprocess.TimeoutExpired as error:
+        process.terminate()
+        deadline = self.context.clock.monotonic() + HeadlessBrowser.EXIT_SECONDS
+        if process.wait(HeadlessBrowser.EXIT_SECONDS) is None:
             self.kill_group(process)
-            raise self.lingered() from error
+            raise self.lingered()
 
         while True:
             try:
@@ -181,17 +173,16 @@ class HeadlessBrowser:
                 if Host.system() != "macos":
                     raise
                 return
-            if time.monotonic() > deadline:
+            if self.context.clock.monotonic() > deadline:
                 self.kill_group(process)
                 raise self.lingered()
-            time.sleep(0.1)
+            self.context.clock.sleep(0.1)
 
     @staticmethod
-    def kill_group(process: subprocess.Popen) -> None:
+    def kill_group(process: Child) -> None:
         """Kills every process of the group of the browser, which a signal of the kind ends at once, and collects the browser."""
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
-        process.wait()
+        process.kill()
+        process.wait(HeadlessBrowser.EXIT_SECONDS)
 
     def lingered(self) -> BuildError:
         return self.failure(f"The processes of the headless browser of {self.purpose} were still running {HeadlessBrowser.EXIT_SECONDS} seconds after the request to end, so they were killed.")

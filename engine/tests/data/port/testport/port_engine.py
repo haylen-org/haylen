@@ -60,9 +60,9 @@ class PortEngine(EnginePort):
             problems.append(f'The engine port "{PortEngine.NAME}" builds on macOS, Windows and Linux, and this machine runs "{Host.system()}".')
         if not (PortEngine.FOLDER / "port.cmake").is_file():
             problems.append(f'The engine port "{PortEngine.NAME}" finds no "port.cmake" in `{Repository.shown(PortEngine.FOLDER)}`. Install the port in editable mode from its checkout.')
-        tools = [BuildTools.CMAKE.status()]
+        tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
-            tools.append(BuildTools.NINJA.status())
+            tools.append(BuildTools.NINJA.status(self.context.process))
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:

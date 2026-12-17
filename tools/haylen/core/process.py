@@ -2,16 +2,36 @@ import collections
 import subprocess
 import threading
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 
 
 class Process:
-    """Runs the native tools of the builds. A tool whose output the developer reads, such as the results of tests, streams it, and so does every tool with "--verbose". Any other tool writes its output to the log of the command, shows its latest line in place and on a failure prints its last lines with where the whole output is."""
+    """Runs the native tools of the builds. A tool whose output the developer reads, such as the results of tests, streams it, and so does every tool with "--verbose". Any other tool writes its output to the log of the command, shows its latest line in place and on a failure prints its last lines with where the whole output is. A check captures what a tool answers, and a long-running child, such as an app, starts through `spawn`, and every wait for a tool or a child has a bound."""
+
+    @dataclass(frozen=True)
+    class Answer:
+        """The exit status of a command and what it wrote, as bytes, which `text` and `error_text` read as text."""
+
+        code: int
+        output: bytes
+        errors: bytes
+
+        @property
+        def text(self) -> str:
+            return self.output.decode("utf-8", errors="replace")
+
+        @property
+        def error_text(self) -> str:
+            return self.errors.decode("utf-8", errors="replace")
 
     FAILURE_LINES = 60
 
@@ -34,19 +54,25 @@ class Process:
             self.run_quietly(parts, cwd, env, name, seconds)
             return
 
+        code = self.stream(parts, cwd=cwd, env=env, seconds=seconds)
+        if code < 0:
+            raise BuildError(f'The command "{name}" was stopped by the signal {-code}.')
+        if code != 0:
+            raise BuildError(f'The command "{name}" failed with exit code {code}, and its output above shows why.')
+
+    def stream(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, seconds: float | None = None) -> int:
+        """Runs a command whose output the developer reads, such as a benchmark, and returns its exit status, which the caller reads as an answer. A missing tool and a tool that runs longer than the seconds of a bound fail."""
+        parts = [str(part) for part in command]
         if self.terminal.verbose:
             self.terminal.command(parts)
         # The input of the terminal belongs to the tooling, which reads the lines of the developer console from it, so a tool never takes those lines.
         try:
-            subprocess.run(parts, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=self.terminal.tool_output, check=True, timeout=seconds)
+            completed = subprocess.run(parts, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=self.terminal.tool_output, check=False, timeout=seconds)
         except FileNotFoundError as error:
             raise Process.missing(parts[0]) from error
         except subprocess.TimeoutExpired as error:
-            raise Process.expired(name, error.timeout) from error
-        except subprocess.CalledProcessError as error:
-            if error.returncode < 0:
-                raise BuildError(f'The command "{name}" was stopped by the signal {-error.returncode}.') from error
-            raise BuildError(f'The command "{name}" failed with exit code {error.returncode}, and its output above shows why.') from error
+            raise Process.expired(Path(parts[0]).name, error.timeout) from error
+        return completed.returncode
 
     @staticmethod
     def stop(process: subprocess.Popen, expired: threading.Event) -> None:
@@ -101,25 +127,66 @@ class Process:
                 details="\n".join(tail),
             )
 
-    def capture(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, seconds: float | None = None) -> str:
-        """Runs a command quietly and returns its standard output, and fails with its error output when it fails, or with its output so far when it runs longer than the seconds of a bound that a check gives it."""
+    def capture(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, seconds: float | None = None, text: str | None = None) -> str:
+        """Runs a command quietly, with a text on its input when one is given, and returns its standard output, and fails with its error output when it fails, or with its output so far when it runs longer than the seconds of a bound that a check gives it."""
         parts = [str(part) for part in command]
+        answer = self.attempt(parts, cwd=cwd, env=env, seconds=seconds, text=text)
+        if answer.code != 0:
+            raise BuildError(f'The command "{Path(parts[0]).name}" failed with exit code {answer.code}.', details=(answer.error_text or answer.text).strip())
+        return answer.text
+
+    def attempt(self, command: Sequence[object], *, cwd: Path = Repository.ROOT, env: Mapping[str, str] | None = None, seconds: float | None = None, text: str | None = None) -> Process.Answer:
+        """Runs a command whose failure is an answer, such as a tool that reports nothing for an unsigned file, with a text on its input when one is given, and returns its exit status with its output. A missing tool, a tool that does not start and a tool that runs longer than the seconds of a bound fail."""
+        parts = [str(part) for part in command]
+        name = Path(parts[0]).name
+        given = text.encode("utf-8") if text is not None else None
         try:
-            completed = subprocess.run(parts, cwd=cwd, env=env, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=seconds)
+            completed = subprocess.run(parts, cwd=cwd, env=env, input=given, stdin=None if given is not None else subprocess.DEVNULL, capture_output=True, check=False, timeout=seconds)
         except FileNotFoundError as error:
             raise Process.missing(parts[0]) from error
         except subprocess.TimeoutExpired as error:
-            output = [part.decode("utf-8", errors="replace") if isinstance(part, bytes) else part for part in (error.stdout, error.stderr) if part]
-            raise BuildError(f"{Process.expired(Path(parts[0]).name, error.timeout).message} Its output follows.", details="\n".join(output).strip()) from error
-        except subprocess.CalledProcessError as error:
-            raise BuildError(f'The command "{Path(parts[0]).name}" failed with exit code {error.returncode}.', details=(error.stderr or error.stdout).strip()) from error
-        return completed.stdout
+            output = "\n".join(part.decode("utf-8", errors="replace") for part in (error.stdout, error.stderr) if part).strip()
+            follows = " Its output follows." if output else ""
+            raise BuildError(f"{Process.expired(name, error.timeout).message}{follows}", details=output) from error
+        except OSError as error:
+            raise BuildError(f'The command "{name}" does not start, and the system says "{error.strerror or error}".') from error
+        return Process.Answer(completed.returncode, completed.stdout, completed.stderr)
 
-    def attempt(self, command: Sequence[object]) -> tuple[int, bytes]:
-        """Runs a command whose failure is an answer, such as a tool that reports nothing for an unsigned file, and returns its exit status with its standard output as bytes. Only a missing tool fails."""
-        parts = [str(part) for part in command]
+    def settle(self, command: Sequence[object], *, seconds: float, cwd: Path = Repository.ROOT) -> None:
+        """Runs a command that cleans up after a run, such as the uninstall of an app that may be gone already, whose failure changes nothing, and warns with the reason when the tool is missing, does not start or does not end within the bound."""
         try:
-            completed = subprocess.run(parts, capture_output=True, check=False)
+            self.attempt(command, cwd=cwd, seconds=seconds)
+        except HaylenError as error:
+            self.terminal.warning(error.message)
+
+    def spawn(
+        self,
+        command: Sequence[object],
+        *,
+        cwd: Path = Repository.ROOT,
+        env: Mapping[str, str] | None = None,
+        output: IO | None = None,
+        errors: Child.Errors = Child.Errors.MERGED,
+        session: bool = False,
+    ) -> Child:
+        """Starts a long-running child, such as an app or a log stream, whose output goes into the file that `output` names or else into a pipe of its lines, and whose error output goes where `errors` says. A child of its own session ends with every process it starts. The input of the terminal belongs to the tooling, so a child never reads it."""
+        parts = [str(part) for part in command]
+        streams = {Child.Errors.MERGED: subprocess.STDOUT, Child.Errors.PIPED: subprocess.PIPE, Child.Errors.DISCARDED: subprocess.DEVNULL, Child.Errors.SHOWN: None}
+        try:
+            process = subprocess.Popen(
+                parts,
+                cwd=cwd,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=output if output is not None else subprocess.PIPE,
+                stderr=streams[errors],
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                start_new_session=session,
+            )
         except FileNotFoundError as error:
             raise Process.missing(parts[0]) from error
-        return completed.returncode, completed.stdout
+        except OSError as error:
+            raise BuildError(f'The command "{Path(parts[0]).name}" does not start, and the system says "{error.strerror or error}".') from error
+        return Child(process, session)

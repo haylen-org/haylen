@@ -40,14 +40,14 @@ class DesktopPort(EnginePort):
         if engine is not None and engine.target.system != Host.system():
             system = engine.target.system
             problems.append(f'The engine port "{DesktopPort.NAME}" builds the SDK of "{system}" only on a "{system}" machine, and this one runs "{Host.system()}".')
-        tools = [BuildTools.CMAKE.status()]
+        tools = [BuildTools.CMAKE.status(self.context.process)]
         if engine is not None and engine.target.system == "linux":
-            tools.extend(LinuxToolchain.statuses())
+            tools.extend(LinuxToolchain.statuses(self.context.process))
         # The build of Windows runs through Visual Studio, and the OpenSSL of its network configures itself with Perl and assembles with NASM, which other systems do not need.
         if Host.system() == "windows":
-            tools.extend((BuildTools.PERL.status(), BuildTools.NASM.status()))
+            tools.extend((BuildTools.PERL.status(self.context.process), BuildTools.NASM.status(self.context.process)))
         else:
-            tools.append(BuildTools.NINJA.status())
+            tools.append(BuildTools.NINJA.status(self.context.process))
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
