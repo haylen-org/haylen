@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "2d/graphics/MaterialResource.hpp"
-#include "gpu/ImageInfo.hpp"
 
 namespace haylen::graphics2d {
 
@@ -58,16 +57,6 @@ const graphics::Shader& Material::getShader() const {
     return getChecked().shader;
 }
 
-const graphics::Shader::Uniform& Material::findUniform(std::string_view name) const {
-    const graphics::Shader& shader = getChecked().shader;
-    const graphics::Shader::Uniform* uniform = shader.findUniform(name);
-    if (uniform == nullptr) {
-        throw std::invalid_argument(std::format("The shader \"{}\" has no uniform named \"{}\".", shader.getName(), name));
-    }
-
-    return *uniform;
-}
-
 void Material::set(std::string_view name, float value) {
     const std::array<float, 1> values{value};
     set(name, values);
@@ -79,16 +68,9 @@ void Material::set(std::string_view name, math::Vec2 value) {
 }
 
 void Material::set(std::string_view name, math::Color value) {
-    using Type = graphics::Shader::UniformType;
-    const Type type = findUniform(name).type;
-    if (type == Type::Vec3) {
-        const std::array<float, 3> values{value.r, value.g, value.b};
-        set(name, values);
-        return;
-    }
-
-    const std::array<float, 4> values{value.r, value.g, value.b, value.a};
-    set(name, values);
+    MaterialResource& state = getChecked();
+    state.values.set(state.shader, name, value);
+    ++state.revision;
 }
 
 // The transform moves x to `a x + c y + tx` and y to `b x + d y + ty`, and the matrix keeps z and w in place.
@@ -98,60 +80,25 @@ void Material::set(std::string_view name, const math::Transform2D& value) {
 }
 
 void Material::set(std::string_view name, std::span<const float> values) {
-    const graphics::Shader::Uniform& uniform = findUniform(name);
-    const auto expected = static_cast<std::size_t>(uniform.count * graphics::Shader::getComponentCount(uniform.type));
-    if (values.size() != expected) {
-        const std::string shape = uniform.count > 1 ? std::format("an array of {}", uniform.count) : std::string("a");
-        throw std::invalid_argument(std::format("The uniform \"{}\" is {} \"{}\", which takes {} numbers, not {}.", name, shape, graphics::Shader::uniformTypeName(uniform.type), expected, values.size()));
-    }
-
-    // A value set every frame, such as a time, reuses the storage of the last one.
     MaterialResource& state = getChecked();
-    if (const auto found = state.values.find(name); found != state.values.end()) {
-        found->second.assign(values.begin(), values.end());
-    } else {
-        state.values.emplace(std::string(name), std::vector<float>(values.begin(), values.end()));
-    }
-
+    state.values.set(state.shader, name, values);
     ++state.revision;
 }
 
 void Material::setTexture(std::string_view name, graphics::Texture texture) {
     MaterialResource& state = getChecked();
-    const graphics::Shader::TextureSlot* slot = state.shader.findTexture(name);
-    if (slot == nullptr) {
-        throw std::invalid_argument(std::format("The shader \"{}\" has no texture named \"{}\".", state.shader.getName(), name));
-    }
-
-    if (texture.isValid() && texture.getType() != slot->type) {
-        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes a texture of the kind \"{}\", not \"{}\".", name, state.shader.getName(), graphics::Texture::typeName(slot->type), graphics::Texture::typeName(texture.getType())));
-    }
-
-    const bool depthSlot = slot->sampleType == gpu::Device::SampleType::Depth;
-    if (texture.isValid() && depthSlot != gpu::ImageInfo::isDepth(texture.getFormat())) {
-        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes {}.", name, state.shader.getName(), depthSlot ? "the depth texture of a render target" : "a texture of colors, not the depth texture of a render target"));
-    }
-
-    state.textures.insert_or_assign(std::string(name), std::move(texture));
+    state.values.setTexture(state.shader, name, std::move(texture));
     ++state.revision;
 }
 
 std::vector<float> Material::get(std::string_view name) const {
-    const graphics::Shader::Uniform& uniform = findUniform(name);
     const MaterialResource& state = getChecked();
-    const auto expected = static_cast<std::size_t>(uniform.count * graphics::Shader::getComponentCount(uniform.type));
-    const auto found = state.values.find(name);
-    return found != state.values.end() && found->second.size() == expected ? found->second : std::vector<float>(expected, 0.0F);
+    return state.values.get(state.shader, name);
 }
 
 graphics::Texture Material::getTexture(std::string_view name) const {
     const MaterialResource& state = getChecked();
-    if (state.shader.findTexture(name) == nullptr) {
-        throw std::invalid_argument(std::format("The shader \"{}\" has no texture named \"{}\".", state.shader.getName(), name));
-    }
-
-    const auto found = state.textures.find(name);
-    return found == state.textures.end() ? graphics::Texture{} : found->second;
+    return state.values.getTexture(state.shader, name);
 }
 
 } // namespace haylen::graphics2d

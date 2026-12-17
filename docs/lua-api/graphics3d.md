@@ -63,6 +63,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics3d.newDepthOfField(options)`](#graphics3dnewdepthoffieldoptions) | A new depth of field | [DepthOfField3D](#depthoffield3d) |
 | [`graphics3d.newMotionBlur(options)`](#graphics3dnewmotionbluroptions) | A new motion blur | [MotionBlur3D](#motionblur3d) |
 | [`graphics3d.newRadialBlur(options)`](#graphics3dnewradialbluroptions) | A new radial blur | [RadialBlur3D](#radialblur3d) |
+| [`graphics3d.newPostMaterial(shader, options)`](#graphics3dnewpostmaterialshader-options) | A new post material | [PostMaterial3D](#postmaterial3d) |
 
 ## Camera3D
 
@@ -146,13 +147,13 @@ The table of the `post` of a camera has these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `effects` | table | `{}` | The names of the effects of the lens that the view runs on its light, the effects of the scene before its antialiasing and the others after it, each in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
+| `effects` | table | `{}` | The names of the effects of the lens that the view runs on its light, the effects of the scene before its antialiasing, those of the lens after it and those of the display and the output after its tone mapping, each in order, such as the built-in `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. A name that no effect of the lens holds raises `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera names it.` when the camera draws. |
 | `toneMapping` | string | `'agx'` | The name of the tone mapping that takes the light of the view to the colors of the screen: `'agx'`, `'aces'`, `'reinhard'`, `'cineon'`, `'neutral'` or `'none'`, which keeps exact colors and clips the light at 1 unless the view writes `linear` colors, as the [rendering guide](../3d/rendering.md#tone-mapping) explains, or one that [`graphics3d.addToneMapping`](#graphics3daddtonemappingname-shader-options) added. |
 | `toneSettings` | `Vec4` | `(0, 0, 0, 0)` | Four numbers that the tone mapping of the view reads as `tone_settings`, such as the settings of a tone mapping of the app. |
 | `agxLook` | string | `'base'` | The look of `'agx'`: `'base'`, `'punchy'` with more contrast and saturation, or `'golden'` with warm highlights and calmer colors. |
 | `whitePoint` | number | `4` | The light that `'reinhard'` takes to white, 1 or more. |
 | `grading` | table | changes nothing | The grading of the colors of the view, with `temperature`, `tint`, `hue`, `saturation`, `contrast`, `brightness`, `lift`, `gamma`, `gain`, `lut`, a color table of the asset type `colorLut`, and `lutStrength`, as [color grading](../3d/rendering.md#color-grading) describes. A table takes the defaults for what it leaves out, and `nil` takes them all back. |
-| the name of an effect | table | the own options of the effect | The settings that the camera gives an effect that `effects` names, which the effect draws the views of this camera with in place of its own options, so cameras share one effect with settings of their own. The keys are the options of the class of the effect, such as those of [`graphics3d.newBloom`](#graphics3dnewbloomoptions) for `'bloom'`, and a table takes the defaults of those options for what it leaves out. The effect reads them when the table is set, so a key it does not take raises `Unknown option "<key>".` and a value it refuses raises `The settings of the effect "<name>" in "post" are refused.` with the sentence of the effect. |
+| the name of an effect | table | the own options of the effect | The settings that the camera gives an effect that `effects` names, which the effect draws the views of this camera with in place of its own options, so cameras share one effect with settings of their own. The keys are the options of the class of the effect, such as those of [`graphics3d.newBloom`](#graphics3dnewbloomoptions) for `'bloom'`, and a table takes the defaults of those options for what it leaves out. The keys of a [`PostMaterial3D`](#postmaterial3d) are the uniforms and textures of its shader, and a table takes the values of the material for what it leaves out. The effect reads them when the table is set, so a key it does not take raises `Unknown option "<key>".` and a value it refuses raises `The settings of the effect "<name>" in "post" are refused.` with the sentence of the effect. |
 
 An effect name that is a key of the post chain itself raises `The effect "<name>" has the name of a key of "post". Add the effect with "addPostEffect" under another name.`, a table under a name that `effects` does not name raises `The settings "<name>" of "post" are for an effect that "effects" does not name. Name the effect in "effects" to give it settings.`, another unknown key raises `Unknown option "<key>".`, and settings for a name that no effect of the lens holds raise `No effect of the lens of 3D views has the name "<name>". Add the effect with "addPostEffect" before a camera gives it settings.` An effect of a plugin takes its settings from Lua once its plugin adds its class with `lua::PostEffects3D::add`, as [effects of the lens of plugins](../3d/rendering.md#effects-of-the-lens-of-plugins) describes, and settings for one whose plugin gave them no Lua table raise `The effect of the lens "<name>" takes no settings from Lua, since its plugin gives them no Lua table.`
 
@@ -1270,7 +1271,7 @@ print(leaves.alphaCutoff) -- 0.5
 
 Sets a uniform or a texture of the surface shader or the raw shader of the material by its name in the source. A number fills a `float` or an `int`, a `Vec2` or a `Vec3` fills a `vec2` or a `vec3`, a `Color` fills a `vec3` with its red, green and blue or a `vec4` with all four, a `Mat4` fills a `mat4`, and a list of numbers fills an array or any uniform at once, a matrix by columns. A texture, or `nil` to take it away, fills a texture, and a flat texture that the material lacks reads as white. The values reach the GPU with the next frame.
 
-A material without a surface shader raises `The material has no surface shader, so it has no uniforms. Give it a shader with the option "shader".`, an unknown name raises `The surface shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, and a texture of another kind than the source declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
+A material without a surface shader raises `The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option "shader".`, an unknown name raises `The shader "<shader>" has no uniform named "<name>".`, a value of the wrong size raises `The uniform "<name>" is <shape> "<type>", which takes <count> numbers, not <count>.`, numbers that are not finite raise `The uniform "<name>" takes finite numbers.`, and a texture of another kind than the source declares raises `The texture "<name>" of the shader "<shader>" takes a texture of the kind "<kind>", not one of "<kind>".`
 
 ```lua
 local assets = require('haylen.assets')
@@ -2426,11 +2427,11 @@ camera.antialiasing = 'sharp'
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `effects` of the [`post`](#the-post-chain) of its camera name it, with the settings that the camera gives it there or its own options, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
+An effect of the lens runs on the light of a view after its antialiasing and after its automatic exposure measured it, and an effect of the scene, the light shafts, before its antialiasing, each in the order that the `effects` of the [`post`](#the-post-chain) of its camera name it, with the settings that the camera gives it there or its own options, as the [rendering guide](../3d/rendering.md#effects-of-the-lens) explains. The [post materials](#postmaterial3d) of the app run at the stage that each names, those of the display and the output after the tone mapping. The renderer offers `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'` with their default options. Every effect of the lens has the method `effect:support()`, which returns how it runs on this device as `effect:support()` of the effects of the screen does.
 
 ### graphics3d.addPostEffect(name, effect, options)
 
-Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
+Offers the effect, a `Bloom3D`, a `LensFlares3D`, a `LightShafts3D`, a `Lens3D`, a `DepthOfField3D`, a `MotionBlur3D`, a `RadialBlur3D`, a `PostMaterial3D` or an effect of a plugin, to the cameras of 3D views under the name and returns the `Connection` that removes it. Another value raises an argument error that names an effect of the lens of 3D views. The effect leaves with its owner, and without one it takes the default owner of the code that adds it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2679,6 +2680,48 @@ camera.post = {effects = {'boost'}}
 
 -- In the update of the scene, the blur grows with the speed of the car.
 boost.strength = math.min(car.speed * 0.004, 0.2)
+```
+
+## PostMaterial3D
+
+A post material, a shader of the app that a view runs on its image at a stage of its post chain, such as scanlines or the palette of an old screen, as the [rendering guide](../3d/rendering.md#post-materials) explains. It has these properties, which only read:
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `shader` | `Shader` | The shader of the material. |
+| `stage` | string | The stage that the material runs at: `'scene'`, `'lens'`, `'display'` or `'output'`. |
+
+It has the method `material:support()` of every effect of the lens, and its uniforms and textures take their values through `set` and `get`.
+
+### graphics3d.newPostMaterial(shader, options)
+
+Returns a new `PostMaterial3D` that runs the shader, a `.shader` package compiled from a source that includes `haylen/post3d.glsl` and declares one program. The options hold its `stage`, `'display'` by default, and the values of its uniforms and textures by their names in the source, which take what `material:set` takes.
+
+A shader that holds no single program raises `The shader "<name>" holds no single program, which a post material runs. Compile it with "haylen app shaders" from a source that includes "haylen/post3d.glsl" and declares one "@program".`, a multisampled texture raises `The shader "<name>" declares the multisampled texture "<texture>", which no post material binds. Declare it as a "texture2D" to sample a texture of the material.`, a storage buffer raises `The shader "<name>" reads the storage buffer "<buffer>", which no post material binds.`, and a name that the shader lacks raises `The shader "<shader>" has no uniform named "<name>".`
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'), {stage = 'display', strength = 0.2})
+graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
+camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
+```
+
+### postMaterial:set(name, value)
+
+Sets a uniform or a texture of the shader by its name in the source, for every camera that gives the material no values of its own, as [`material:set`](#materialsetname-value) does for a material of 3D, with the same sentences for what it refuses. A texture that the material leaves unset reads as white.
+
+```lua
+scanlines:set('strength', 0.4)
+```
+
+### postMaterial:get(name)
+
+Returns the value of a uniform of the shader, zero until it is set, or the texture set, or `nil`, as [`material:get`](#materialgetname) does.
+
+```lua
+print(scanlines:get('strength')) -- 0.4
 ```
 
 ## AmbientOcclusion3D
