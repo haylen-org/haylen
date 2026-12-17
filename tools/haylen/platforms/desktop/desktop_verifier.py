@@ -1,12 +1,12 @@
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.core.configuration import Configuration
 from haylen.core.repository import Repository
+from haylen.model.configuration import Configuration
+from haylen.model.verification_check import VerificationCheck
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.windows_resources import WindowsResources
-from haylen.platforms.verification_check import VerificationCheck
 
 
 class DesktopVerifier:

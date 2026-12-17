@@ -8,7 +8,7 @@ from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
 
 
 class Download:

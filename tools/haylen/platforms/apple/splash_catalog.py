@@ -2,9 +2,9 @@ import json
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.core.app_colors import AppColors
-from haylen.core.app_manifest import AppManifest
-from haylen.platforms.generated_tree import GeneratedTree
+from haylen.model.app_colors import AppColors
+from haylen.model.app_manifest import AppManifest
+from haylen.pipeline.generated_tree import GeneratedTree
 
 
 class SplashCatalog:

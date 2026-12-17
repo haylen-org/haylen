@@ -5,18 +5,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.cli.report_printer import ReportPrinter
-from haylen.clock import Clock
-from haylen.core.app_manifest import AppManifest
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
+from haylen.core.clock import Clock
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.product_request import ProductRequest
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.platforms.apple.app_bundle import AppBundle
 
 

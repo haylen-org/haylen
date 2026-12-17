@@ -6,21 +6,21 @@ import tempfile
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
-from haylen.core.package_layout import PackageLayout
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
-from haylen.core.target_id import TargetId
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.served_site import ServedSite
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_start_report import WebStartReport
+from haylen.model.configuration import Configuration
+from haylen.model.package_layout import PackageLayout
+from haylen.model.product_request import ProductRequest
+from haylen.model.target_id import TargetId
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.platforms.web.web_project import WebProject
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector

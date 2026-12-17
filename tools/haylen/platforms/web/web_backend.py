@@ -4,42 +4,41 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar
 
+from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.core.target_environment import TargetEnvironment
-from haylen.core.target_id import TargetId
 from haylen.development.server_options import ServerOptions
 from haylen.development.site_run import SiteRun
-from haylen.native.cmake_tree import CMakeTree
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.capability import Capability
-from haylen.platforms.contract import Contract
-from haylen.platforms.contribution_type import ContributionType
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.launch_request import LaunchRequest
-from haylen.platforms.machine_folders import MachineFolders
-from haylen.platforms.merge_mode import MergeMode
-from haylen.platforms.override_section import OverrideSection
-from haylen.platforms.platform_backend import PlatformBackend
-from haylen.platforms.platform_description import PlatformDescription
-from haylen.platforms.preparation import Preparation
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_component import ProductComponent
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.symbol_files import SymbolFiles
-from haylen.platforms.symbol_resolution import SymbolResolution
-from haylen.platforms.target_description import TargetDescription
-from haylen.platforms.verification_check import VerificationCheck
-from haylen.platforms.verification_report import VerificationReport
+from haylen.extensions.contract import Contract
+from haylen.extensions.platform_backend import PlatformBackend
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.contribution_type import ContributionType
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.launch_request import LaunchRequest
+from haylen.model.merge_mode import MergeMode
+from haylen.model.override_section import OverrideSection
+from haylen.model.platform_description import PlatformDescription
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_component import ProductComponent
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.target_description import TargetDescription
+from haylen.model.target_environment import TargetEnvironment
+from haylen.model.target_id import TargetId
+from haylen.model.verification_check import VerificationCheck
+from haylen.model.verification_report import VerificationReport
+from haylen.native.machine_folders import MachineFolders
+from haylen.native.symbol_files import SymbolFiles
+from haylen.native.symbol_resolution import SymbolResolution
+from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.pipeline.preparation import Preparation
 from haylen.platforms.web.wasm_symbols import WasmSymbols
 from haylen.platforms.web.web_port import WebPort
 from haylen.platforms.web.web_project import WebProject
@@ -126,9 +125,6 @@ class WebBackend(PlatformBackend):
     def cmake_folder(folders: ProductFolders) -> Path:
         return folders.build / "cmake"
 
-    def releases(self) -> ProtectedReleases:
-        return ProtectedReleases.locate(self.context, BackendRegistry.discover(self.context))
-
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the site project, after the staged package of a C++ app in Debug, or the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
         preparation = Preparation(self.context, product, folders, WebBackend.NAME, WebBackend.VERSION, WebProject.TEMPLATE)
@@ -136,7 +132,7 @@ class WebBackend(PlatformBackend):
         content = None
         bootstrap = None
         if release:
-            releases = self.releases()
+            releases = ProtectedReleases.of(self.context, product)
             content = releases.build(ReleasePackage.of(product), WebBackend.PLATFORM, product.request.previous_release).shipped
             bootstrap = releases.bootstrap_source(product.app, WebBackend.PLATFORM)
         elif preparation.is_current() and (product.app.kind is AppKind.LUA or folders.package.is_dir()):
@@ -156,7 +152,7 @@ class WebBackend(PlatformBackend):
         release_files: tuple[str, ...] = ()
         runtime = self.link(prepared) if WebProject.links_runtime(resolved) else resolved.primary.sdk.file("player")
         if resolved.configuration is Configuration.RELEASE:
-            releases = self.releases()
+            releases = ProtectedReleases.of(self.context, resolved)
             source = ReleasePackage.of(resolved)
             release = ProtectedReleases.last(resolved.app, WebBackend.PLATFORM)
             release_files = releases.app_files(source, release)
@@ -206,7 +202,7 @@ class WebBackend(PlatformBackend):
         tree.clear_for(None)
         if not tree.configured or Emscripten.is_stale(tree.folder):
             command = ["cmake", "-S", prepared.project / WebProject.RUNTIME, "-B", tree.folder, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}", CMakeTree.WITHOUT_MODULE_SCAN]
-            Emscripten.configure(self.context, tree, command)
+            tree.configure_for_web(command)
         self.context.terminal.step(f'Linking the runtime of the page of "{prepared.product.app.name}"')
         tree.build(["haylen"], configuration)
         return tree.folder / "bin" / "haylen"
@@ -229,7 +225,7 @@ class WebBackend(PlatformBackend):
         if not checks:
             checks.append(VerificationCheck.passed("site", f"The site `{Repository.shown(site)}` holds the page, its runtime and the web modules of the plugins.", WebBackend.SOURCE))
         if resolved.configuration is Configuration.RELEASE:
-            checks += self.releases().inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(site), WebSite.RELEASE)
+            checks += ProtectedReleases.of(self.context, resolved).inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(site), WebSite.RELEASE)
             checks += [
                 VerificationCheck.failed("release", f'The site holds the zipped package "{path.relative_to(site).as_posix()}", while a release ships only its protected release.', WebBackend.SOURCE)
                 for path in sorted(site.rglob("*.zip"))

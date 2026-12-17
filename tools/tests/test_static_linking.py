@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.native.native_library import NativeLibrary
-from haylen.native.static_linking import StaticLinking
+from haylen.model.native_library import NativeLibrary
+from haylen.resolution.static_linking import StaticLinking
 
 
 class StaticLinkingTest:

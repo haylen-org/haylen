@@ -3,8 +3,8 @@ from pathlib import Path
 
 from haylen.content.protected_release import ProtectedRelease
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.preparation_state import PreparationState
+from haylen.model.preparation_state import PreparationState
+from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.web.web_project import WebProject
 from haylen.toolchains.emscripten import Emscripten
 

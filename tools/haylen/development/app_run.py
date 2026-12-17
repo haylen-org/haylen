@@ -12,8 +12,8 @@ from haylen.development.development_reach import DevelopmentReach
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.local_server import LocalServer
 from haylen.development.run_session import RunSession
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.launch_request import LaunchRequest
+from haylen.model.build_product import BuildProduct
+from haylen.model.launch_request import LaunchRequest
 
 
 class AppRun:

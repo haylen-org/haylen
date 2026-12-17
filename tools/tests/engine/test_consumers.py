@@ -3,13 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.consumers import Consumers
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.configuration import Configuration
 from haylen.platforms.apple.apple_backend import AppleBackend
-from haylen.platforms.backend_registry import BackendRegistry
 from haylen.platforms.player.player_backend import PlayerBackend
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.toolchains.linux_toolchain import LinuxToolchain

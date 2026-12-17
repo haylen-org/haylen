@@ -1,17 +1,17 @@
 import shutil
 from pathlib import Path
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.build_product import BuildProduct
+from haylen.model.configuration import Configuration
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_component import ProductComponent
+from haylen.native.symbol_files import SymbolFiles
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_component import ProductComponent
-from haylen.platforms.symbol_files import SymbolFiles
 from haylen.toolchains.gradle import Gradle
 
 

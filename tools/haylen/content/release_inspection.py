@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
-from haylen.platforms.verification_check import VerificationCheck
+from haylen.model.verification_check import VerificationCheck
 
 
 class ReleaseInspection:

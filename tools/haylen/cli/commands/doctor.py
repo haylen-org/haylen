@@ -5,15 +5,15 @@ from dataclasses import dataclass
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.core.configuration import Configuration
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.core.target_id import TargetId
-from haylen.platforms.backend_registry import BackendRegistry
+from haylen.core.terminal import Terminal
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.configuration import Configuration
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.target_id import TargetId
 from haylen.sdk.sdk_catalog import SdkCatalog
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.terminal import Terminal
 
 
 class DoctorCommand(Command):

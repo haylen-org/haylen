@@ -4,12 +4,12 @@ from collections.abc import Mapping
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.configuration import Configuration
 from haylen.core.repository import Repository
 from haylen.development.server_options import ServerOptions
-from haylen.platforms.capability import Capability
-from haylen.platforms.launch_request import LaunchRequest
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.launch_request import LaunchRequest
+from haylen.pipeline.report_printer import ReportPrinter
 
 
 class AppRunCommand(Command):

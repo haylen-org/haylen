@@ -9,10 +9,10 @@ from typing import BinaryIO
 
 import pytest
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_test_device import AndroidTestDevice
-from haylen.engine.engine_tree import EngineTree
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.recorded_commands import RecordedCommands

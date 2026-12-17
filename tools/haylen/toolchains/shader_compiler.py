@@ -5,7 +5,7 @@ from typing import ClassVar
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 
 
 class ShaderCompiler:

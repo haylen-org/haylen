@@ -9,10 +9,10 @@ from haylen.cli.command_tree import CommandTree
 from haylen.cli.terminated import Terminated
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.host import Host
+from haylen.core.process import Process
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
-from haylen.process import Process
-from haylen.terminal import Terminal
 
 
 class Application:

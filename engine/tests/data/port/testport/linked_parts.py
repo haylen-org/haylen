@@ -4,7 +4,7 @@ from typing import ClassVar
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.repository import Repository
-from haylen.core.resolved_project import ResolvedProject
+from haylen.model.resolved_project import ResolvedProject
 
 
 @dataclass(frozen=True)

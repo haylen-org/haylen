@@ -9,7 +9,7 @@ from elftools.elf.sections import SymbolTableSection
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
-from haylen.platforms.symbol_resolution import SymbolResolution
+from haylen.native.symbol_resolution import SymbolResolution
 
 
 class ElfSymbols:

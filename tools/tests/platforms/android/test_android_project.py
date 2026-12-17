@@ -4,10 +4,10 @@ import shutil
 
 import pytest
 
+from haylen.cmake.cmake_app import CMakeApp
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.native.cmake_app import CMakeApp
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.gradle import Gradle
 from tests.platforms.android.android_fixture import AndroidFixture

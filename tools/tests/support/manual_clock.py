@@ -1,4 +1,4 @@
-from haylen.clock import Clock
+from haylen.core.clock import Clock
 
 
 class ManualClock(Clock):

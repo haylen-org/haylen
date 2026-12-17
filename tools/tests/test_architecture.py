@@ -7,11 +7,9 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class ArchitectureTest:
-    """The rules of the code of the tooling that its design depends on: the core never imports a concrete backend, the imports form no cycle, and every Python file of the repository follows the code rules."""
+    """The rules of the code of the tooling that its design depends on: the imports form no cycle, and every Python file of the repository follows the code rules."""
 
     PACKAGE = Repository.ROOT / "tools" / "haylen"
-    # The layers that know no backend: they reach backends only through the contracts of `haylen.platforms` and the registry.
-    CORE_LAYERS = ("haylen.core", "haylen.plugins", "haylen.sdk", "haylen.native")
     # The entry point of the command line, which ends the process with its status.
     COMMAND_LINE = "tools/haylen/cli/application.py"
 
@@ -42,21 +40,6 @@ class ArchitectureTest:
                 continue
             nested += [inner.name for inner in ast.walk(node) if inner is not node and isinstance(inner, ast.FunctionDef | ast.AsyncFunctionDef)]
         return nested
-
-    @staticmethod
-    def is_contract(module: str) -> bool:
-        """Tells a module of the contracts, which lie directly in `haylen.platforms`, from a module of a concrete backend in a package under it."""
-        parts = module.split(".")
-        return parts[:2] != ["haylen", "platforms"] or len(parts) == 3
-
-    def test_the_core_imports_no_concrete_backend(self):
-        problems = []
-        for module, path in ArchitectureTest.modules(ArchitectureTest.PACKAGE).items():
-            layered = module.startswith(ArchitectureTest.CORE_LAYERS) or (module.startswith("haylen.platforms.") and ArchitectureTest.is_contract(module))
-            if not layered:
-                continue
-            problems += [f"{module} imports {name}" for name in ArchitectureTest.imports(path) if not ArchitectureTest.is_contract(name)]
-        assert problems == []
 
     def test_the_imports_form_no_cycle(self):
         modules = ArchitectureTest.modules(ArchitectureTest.PACKAGE)

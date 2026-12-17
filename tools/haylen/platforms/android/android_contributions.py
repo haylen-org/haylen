@@ -1,11 +1,11 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
+from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
+from haylen.model.merge_mode import MergeMode
+from haylen.model.override_section import OverrideSection
 from haylen.platforms.android.android_platform import AndroidPlatform
-from haylen.platforms.contribution_type import ContributionType
-from haylen.platforms.merge_mode import MergeMode
-from haylen.platforms.override_section import OverrideSection
-from haylen.plugins.core_contributions import CoreContributions
 
 
 class AndroidContributions:

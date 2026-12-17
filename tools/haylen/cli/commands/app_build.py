@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.cli.report_printer import ReportPrinter
 from haylen.core.repository import Repository
+from haylen.pipeline.report_printer import ReportPrinter
 
 
 class AppBuildCommand(Command):

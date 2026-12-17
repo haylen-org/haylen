@@ -1,6 +1,6 @@
 import shutil
 
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
 
 
 class ConsoleLine:

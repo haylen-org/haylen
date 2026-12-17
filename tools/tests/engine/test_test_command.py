@@ -5,6 +5,7 @@ import pytest
 from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
 from haylen.cli.commands.test import TestCommand
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
@@ -12,7 +13,6 @@ from haylen.core.repository import Repository
 from haylen.engine.android_app_check import AndroidAppCheck
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.engine_tests import EngineTests
-from haylen.engine.engine_tree import EngineTree
 from haylen.engine.gcc_check import GccCheck
 from haylen.engine.mac_app_check import MacAppCheck
 from haylen.engine.suite_shard import SuiteShard

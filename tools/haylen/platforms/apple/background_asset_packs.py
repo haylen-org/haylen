@@ -7,8 +7,8 @@ from haylen.content.protected_release import ProtectedRelease
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
-from haylen.core.resolved_project import ResolvedProject
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.resolved_project import ResolvedProject
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_target import AppleTarget
 

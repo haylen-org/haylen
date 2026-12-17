@@ -1,10 +1,10 @@
 from typing import ClassVar
 
 from haylen.core.frozen import Frozen
+from haylen.model.merged_contribution import MergedContribution
+from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.property_lists import PropertyLists
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.plugins.merged_contribution import MergedContribution
 
 
 class AppExtension:

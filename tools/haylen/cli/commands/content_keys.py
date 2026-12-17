@@ -7,8 +7,8 @@ from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
 from haylen.content.key_folder import KeyFolder
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.app_manifest import AppManifest
 from haylen.core.repository import Repository
+from haylen.model.app_manifest import AppManifest
 
 
 class ContentKeysCommand(Command):

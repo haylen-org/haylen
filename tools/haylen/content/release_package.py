@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
-from haylen.core.package_layout import PackageLayout
-from haylen.core.project_resolver import ProjectResolver
-from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_resolver import PluginResolver
-from haylen.plugins.plugin_source import PluginSource
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.package_layout import PackageLayout
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.plugin_source import PluginSource
+from haylen.resolution.project_resolver import ProjectResolver
 
 
 @dataclass(frozen=True)

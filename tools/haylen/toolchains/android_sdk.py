@@ -4,7 +4,7 @@ from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.host import Host
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 
 
 class AndroidSdk:

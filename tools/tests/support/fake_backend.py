@@ -1,24 +1,24 @@
 from types import MappingProxyType
 
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.core.target_environment import TargetEnvironment
-from haylen.core.target_id import TargetId
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.capability import Capability
-from haylen.platforms.contract import Contract
-from haylen.platforms.contribution_type import ContributionType
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.merge_mode import MergeMode
-from haylen.platforms.override_section import OverrideSection
-from haylen.platforms.platform_backend import PlatformBackend
-from haylen.platforms.platform_description import PlatformDescription
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.target_description import TargetDescription
-from haylen.platforms.verification_report import VerificationReport
-from haylen.plugins.core_contributions import CoreContributions
+from haylen.extensions.contract import Contract
+from haylen.extensions.platform_backend import PlatformBackend
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.capability import Capability
+from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.merge_mode import MergeMode
+from haylen.model.override_section import OverrideSection
+from haylen.model.platform_description import PlatformDescription
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.target_description import TargetDescription
+from haylen.model.target_environment import TargetEnvironment
+from haylen.model.target_id import TargetId
+from haylen.model.verification_report import VerificationReport
 
 
 class FakeBackend(PlatformBackend):

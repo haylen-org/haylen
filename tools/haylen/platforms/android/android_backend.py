@@ -6,15 +6,32 @@ from types import MappingProxyType
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_package import ReleasePackage
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.core.target_environment import TargetEnvironment
-from haylen.core.target_id import TargetId
+from haylen.extensions.contract import Contract
+from haylen.extensions.platform_backend import PlatformBackend
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.device import Device
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.launch_request import LaunchRequest
+from haylen.model.package_request import PackageRequest
+from haylen.model.platform_description import PlatformDescription
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.signing_request import SigningRequest
+from haylen.model.target_description import TargetDescription
+from haylen.model.target_environment import TargetEnvironment
+from haylen.model.target_id import TargetId
+from haylen.model.verification_check import VerificationCheck
+from haylen.model.verification_report import VerificationReport
+from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.pipeline.preparation import Preparation
 from haylen.platforms.android.android_asset_packs import AndroidAssetPacks
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
 from haylen.platforms.android.android_contributions import AndroidContributions
@@ -26,24 +43,6 @@ from haylen.platforms.android.android_project import AndroidProject
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
 from haylen.platforms.android.android_template import AndroidTemplate
 from haylen.platforms.android.android_verifier import AndroidVerifier
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.capability import Capability
-from haylen.platforms.contract import Contract
-from haylen.platforms.device import Device
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.launch_request import LaunchRequest
-from haylen.platforms.package_request import PackageRequest
-from haylen.platforms.platform_backend import PlatformBackend
-from haylen.platforms.platform_description import PlatformDescription
-from haylen.platforms.preparation import Preparation
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.signing_request import SigningRequest
-from haylen.platforms.target_description import TargetDescription
-from haylen.platforms.verification_check import VerificationCheck
-from haylen.platforms.verification_report import VerificationReport
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -97,9 +96,6 @@ class AndroidBackend(PlatformBackend):
         tools = (sdk.status()[0], AndroidNdk(sdk).status(), Java(self.context.environment).status(), Gradle.status(), Bundletool.status(), BuildTools.CMAKE.status(), BuildTools.NINJA.status())
         return EnvironmentReport(tools, ())
 
-    def releases(self) -> ProtectedReleases:
-        return ProtectedReleases.locate(self.context, BackendRegistry.discover(self.context))
-
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         preparation = Preparation(self.context, product, folders, AndroidBackend.NAME, AndroidBackend.VERSION, AndroidTemplate.FOLDER)
         sdk = AndroidSdk(self.context.environment).folder
@@ -125,7 +121,7 @@ class AndroidBackend(PlatformBackend):
 
     def release(self, product: ResolvedProduct) -> AndroidProject.Release:
         """Builds the protected release of a release build with the bootstrap that its library compiles in. A release too large for the base module of Google Play keeps the files of its app domain there."""
-        releases = self.releases()
+        releases = ProtectedReleases.of(self.context, product)
         source = ReleasePackage.of(product)
         release = releases.build(source, AndroidPlatform.RELEASE_PROFILE, product.request.previous_release)
         bootstrap = releases.bootstrap_source(product.app, AndroidPlatform.RELEASE_PROFILE)
@@ -141,7 +137,7 @@ class AndroidBackend(PlatformBackend):
         return AndroidGradleBuild(self.context).run(prepared)
 
     def verify(self, product: BuildProduct) -> VerificationReport:
-        return AndroidVerifier(self.context, self.releases).verify(product)
+        return AndroidVerifier(self.context).verify(product)
 
     def devices(self) -> tuple[Device, ...]:
         return AndroidLauncher(self.context).devices()

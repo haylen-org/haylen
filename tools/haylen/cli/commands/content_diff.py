@@ -6,7 +6,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
-from haylen.core.app_manifest import AppManifest
+from haylen.model.app_manifest import AppManifest
 
 
 class ContentDiffCommand(Command):

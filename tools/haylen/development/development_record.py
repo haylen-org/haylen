@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.platforms.product_folders import ProductFolders
+from haylen.model.product_folders import ProductFolders
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ from pathlib import Path
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.damaged_file_error import DamagedFileError
 from haylen.core.repository import Repository
-from haylen.platforms.symbol_resolution import SymbolResolution
+from haylen.native.symbol_resolution import SymbolResolution
 
 
 class WasmSymbols:

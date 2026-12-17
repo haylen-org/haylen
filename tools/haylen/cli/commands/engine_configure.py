@@ -3,8 +3,8 @@ from collections.abc import Mapping
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.repository import Repository
-from haylen.engine.engine_tree import EngineTree
 
 
 class EngineConfigureCommand(Command):

@@ -1,10 +1,10 @@
 import functools
 from pathlib import Path
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.engine.coverage import Coverage
-from haylen.engine.engine_tree import EngineTree
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.llvm import Llvm
 from tests.support.recorded_commands import RecordedCommands

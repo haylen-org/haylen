@@ -7,7 +7,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.app_manifest import AppManifest
+from haylen.model.app_manifest import AppManifest
 
 
 class ContentInspectCommand(Command):
