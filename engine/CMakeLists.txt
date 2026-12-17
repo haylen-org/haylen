@@ -1207,6 +1207,7 @@ add_library(haylen-platform STATIC
   src/platform/android/AndroidGamepadStates.cpp
   src/platform/android/AndroidGlesVersion.cpp
   src/platform/android/AndroidGraphicsApis.cpp
+  src/platform/android/AndroidHandledMessages.cpp
   src/platform/android/AndroidKeyClaims.cpp
   src/platform/android/AndroidYuvImage.cpp
   src/platform/linux/LinuxSystemReader.cpp

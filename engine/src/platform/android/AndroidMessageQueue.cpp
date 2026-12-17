@@ -56,6 +56,7 @@ bool AndroidMessageQueue::pop(Message& message) {
     message = std::move(items[head]);
     head = (head + 1) % items.size();
     --count;
+    handledMessages.take(message.sequence);
     return true;
 }
 
@@ -70,20 +71,6 @@ bool AndroidMessageQueue::isEnding() {
     }
 
     return false;
-}
-
-void AndroidMessageQueue::markHandled(std::uint64_t sequence) {
-    {
-        const std::scoped_lock lock(mutex);
-        handled = sequence;
-    }
-
-    handledChanged.notify_all();
-}
-
-void AndroidMessageQueue::waitHandled(std::uint64_t sequence) {
-    std::unique_lock lock(mutex);
-    handledChanged.wait(lock, [this, sequence] { return handled >= sequence; });
 }
 
 void AndroidMessageQueue::grow() {

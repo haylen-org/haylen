@@ -265,6 +265,7 @@ set(HAYLEN_TEST_SOURCES
   platform/AndroidGamepadStatesTests.cpp
   platform/AndroidGlesVersionTests.cpp
   platform/AndroidGraphicsApisTests.cpp
+  platform/AndroidHandledMessagesTests.cpp
   platform/AndroidKeyClaimsTests.cpp
   platform/AndroidYuvImageTests.cpp
   platform/DeviceRecoveryTests.cpp
