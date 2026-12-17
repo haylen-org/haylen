@@ -2,14 +2,22 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <cstddef>
+#include <format>
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "haylen/3d/graphics/DepthConvention3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -17,6 +25,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/math/Ray3D.hpp"
+#include "haylen/plugins/Graphics3DPlugin.hpp"
 
 namespace haylen::lua::graphics3d {
 
@@ -296,8 +305,7 @@ int Camera3DBinding::setAutoExposure(lua_State* L) {
     return 0;
 }
 
-int Camera3DBinding::getGrading(lua_State* L) {
-    const Camera3D::Grading& grading = lua::Userdata::check<Camera3D>(L, 1).grading;
+void Camera3DBinding::pushGrading(lua_State* L, const Camera3D::Grading& grading) {
     lua_createtable(L, 0, static_cast<int>(kGradingFields.size()));
     lua::Stack::push(L, grading.temperature);
     lua_setfield(L, -2, "temperature");
@@ -324,38 +332,150 @@ int Camera3DBinding::getGrading(lua_State* L) {
 
     lua::Stack::push(L, grading.lutStrength);
     lua_setfield(L, -2, "lutStrength");
-    return 1;
 }
 
-// A table grades the colors with the defaults of a grading for what it leaves out, which change nothing, and `nil` takes every default back.
-int Camera3DBinding::setGrading(lua_State* L) {
-    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
-    if (lua_isnil(L, 3)) {
-        camera.grading = {};
-        return 0;
+// A table grades the colors with the defaults of a grading for what it leaves out, which change nothing, and `nil` takes every default.
+Camera3D::Grading Camera3DBinding::readGrading(lua_State* L, int index) {
+    Camera3D::Grading grading;
+    if (lua_isnil(L, index)) {
+        return grading;
     }
 
-    luaL_checktype(L, 3, LUA_TTABLE);
-    lua::Table::checkFields(L, 3, {kGradingFields});
-    Camera3D::Grading grading;
-    lua::Table::readField(L, 3, "temperature", grading.temperature);
-    lua::Table::readField(L, 3, "tint", grading.tint);
-    lua::Table::readField(L, 3, "hue", grading.hue);
-    lua::Table::readField(L, 3, "saturation", grading.saturation);
-    lua::Table::readField(L, 3, "contrast", grading.contrast);
-    lua::Table::readField(L, 3, "brightness", grading.brightness);
-    lua::Table::readField(L, 3, "lift", grading.lift);
-    lua::Table::readField(L, 3, "gamma", grading.gamma);
-    lua::Table::readField(L, 3, "gain", grading.gain);
-    lua_getfield(L, 3, "lut");
+    luaL_checktype(L, index, LUA_TTABLE);
+    lua::Table::checkFields(L, index, {kGradingFields});
+    lua::Table::readField(L, index, "temperature", grading.temperature);
+    lua::Table::readField(L, index, "tint", grading.tint);
+    lua::Table::readField(L, index, "hue", grading.hue);
+    lua::Table::readField(L, index, "saturation", grading.saturation);
+    lua::Table::readField(L, index, "contrast", grading.contrast);
+    lua::Table::readField(L, index, "brightness", grading.brightness);
+    lua::Table::readField(L, index, "lift", grading.lift);
+    lua::Table::readField(L, index, "gamma", grading.gamma);
+    lua::Table::readField(L, index, "gain", grading.gain);
+    lua_getfield(L, index, "lut");
     if (!lua_isnil(L, -1)) {
         grading.lut = lua::Stack::read<haylen::graphics::Texture>(L, -1);
     }
     lua_pop(L, 1);
-    lua::Table::readField(L, 3, "lutStrength", grading.lutStrength);
+    lua::Table::readField(L, index, "lutStrength", grading.lutStrength);
     grading.check();
-    camera.grading = grading;
+    return grading;
+}
+
+// The post chain reads as one table: the names of its effects in order, the tone mapping with its settings and the grading, and the settings that the camera gives an effect under the name of the effect.
+int Camera3DBinding::getPost(lua_State* L) {
+    const Camera3D::Post& post = lua::Userdata::check<Camera3D>(L, 1).post;
+    lua_createtable(L, 0, static_cast<int>(kPostFields.size() + post.effects.size()));
+    lua_createtable(L, static_cast<int>(post.effects.size()), 0);
+    for (std::size_t index = 0; index < post.effects.size(); ++index) {
+        lua::Stack::push(L, post.effects[index].name);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index) + 1);
+    }
+    lua_setfield(L, -2, "effects");
+
+    lua::Stack::push(L, post.toneMapping);
+    lua_setfield(L, -2, "toneMapping");
+    lua::Stack::push(L, post.toneSettings);
+    lua_setfield(L, -2, "toneSettings");
+    lua::Stack::push(L, post.agxLook);
+    lua_setfield(L, -2, "agxLook");
+    lua::Stack::push(L, post.whitePoint);
+    lua_setfield(L, -2, "whitePoint");
+    pushGrading(L, post.grading);
+    lua_setfield(L, -2, "grading");
+    for (const Camera3D::PostEffect& effect : post.effects) {
+        if (effect.settings.empty()) {
+            continue;
+        }
+
+        lua::PostEffects3D::push(L, effect.settings, effect.name);
+        lua_setfield(L, -2, effect.name.c_str());
+    }
+
+    return 1;
+}
+
+// The table takes the defaults of a post chain for what it leaves out, and `nil` takes every default. An effect that the table names takes the settings of the table under its name, which the class of the effect that the renderer offers under that name reads and checks, and its own options without one.
+int Camera3DBinding::setPost(lua_State* L) {
+    Camera3D& camera = lua::Userdata::check<Camera3D>(L, 1);
+    if (lua_isnil(L, 3)) {
+        camera.post = {};
+        return 0;
+    }
+
+    luaL_checktype(L, 3, LUA_TTABLE);
+    Camera3D::Post post;
+    std::vector<std::string> names;
+    lua::Table::readField(L, 3, "effects", names);
+    checkPostKeys(L, 3, names);
+    lua::Table::readField(L, 3, "toneMapping", post.toneMapping);
+    lua::Table::readField(L, 3, "toneSettings", post.toneSettings);
+    lua::Table::readField(L, 3, "agxLook", post.agxLook);
+    lua::Table::readField(L, 3, "whitePoint", post.whitePoint);
+    Camera3D::checkWhitePoint(post.whitePoint);
+    lua_getfield(L, 3, "grading");
+    post.grading = readGrading(L, -1);
+    lua_pop(L, 1);
+
+    const haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    for (std::string& name : names) {
+        Camera3D::PostEffect effect{.name = std::move(name)};
+        lua_getfield(L, 3, effect.name.c_str());
+        if (!lua_isnil(L, -1)) {
+            effect.settings = readPostSettings(L, -1, renderer, effect.name);
+        }
+        lua_pop(L, 1);
+        post.effects.push_back(std::move(effect));
+    }
+
+    camera.post = std::move(post);
     return 0;
+}
+
+// Every key of the table is a key of the post chain or the name of an effect that `effects` names, whose name is no key of the chain.
+void Camera3DBinding::checkPostKeys(lua_State* L, int index, const std::vector<std::string>& names) {
+    for (const std::string& name : names) {
+        if (std::ranges::find(kPostFields, name) != kPostFields.end()) {
+            luaL_error(L, "The effect \"%s\" has the name of a key of \"post\". Add the effect with \"addPostEffect\" under another name.", name.c_str());
+        }
+    }
+
+    const int table = lua_absindex(L, index);
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0) {
+        lua_pop(L, 1);
+        if (lua_type(L, -1) != LUA_TSTRING) {
+            luaL_error(L, "Option tables only accept string keys.");
+        }
+
+        const std::string_view key = lua_tostring(L, -1);
+        if (std::ranges::find(kPostFields, key) != kPostFields.end() || std::ranges::find(names, key) != names.end()) {
+            continue;
+        }
+
+        lua_pushvalue(L, -1);
+        if (lua_gettable(L, table) == LUA_TTABLE) {
+            luaL_error(L, "The settings \"%s\" of \"post\" are for an effect that \"effects\" does not name. Name the effect in \"effects\" to give it settings.", std::string(key).c_str());
+        }
+        luaL_error(L, "Unknown option \"%s\".", std::string(key).c_str());
+    }
+}
+
+// The settings of an effect come from the class of the effect of the name, which reads and checks them.
+haylen::graphics3d::PostSettings3D Camera3DBinding::readPostSettings(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, const std::string& name) {
+    const std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = renderer.findPostEffect(name);
+    if (effect == nullptr) {
+        luaL_error(L, "No effect of the lens of 3D views has the name \"%s\". Add the effect with \"addPostEffect\" before a camera gives it settings.", name.c_str());
+    }
+
+    haylen::graphics3d::PostSettings3D settings = lua::PostEffects3D::read(L, index, *effect, name);
+    try {
+        effect->checkSettings(settings);
+    } catch (const std::invalid_argument& error) {
+        throw std::invalid_argument(std::format("The settings of the effect \"{}\" in \"post\" are refused. {}", name, error.what()));
+    }
+
+    return settings;
 }
 
 // Takes the eye and the size of the view in pixels and gives the projection of the eye with the range and direction of depth of the GPU device that draws the app.
@@ -463,7 +583,7 @@ int Camera3DBinding::ray(lua_State* L) {
 }
 
 void Camera3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").field<&Camera3D::logarithmicDepth>("logarithmicDepth").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").property("autoExposure", &getAutoExposure, &lua::Binding::native<&setAutoExposure>).field<&Camera3D::toneMapping>("toneMapping").field<&Camera3D::toneSettings>("toneSettings").field<&Camera3D::agxLook>("agxLook").checkedField<&Camera3D::whitePoint, &Camera3D::checkWhitePoint>("whitePoint").property("grading", &getGrading, &lua::Binding::native<&setGrading>).field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").property("background", &getBackground, &lua::Binding::native<&setBackground>).field<&Camera3D::depthPrepass>("depthPrepass").field<&Camera3D::transparency>("transparency").field<&Camera3D::jitter>("jitter").property("antialiasing", &getAntialiasing, &lua::Binding::native<&setAntialiasing>).property("samples", &getSamples, &lua::Binding::native<&setSamples>).checkedField<&Camera3D::resolutionScale, &Camera3D::checkResolutionScale>("resolutionScale").property("colorFormat", &getColorFormat, &lua::Binding::native<&setColorFormat>).field<&Camera3D::outputColorSpace>("outputColorSpace").property("screen", &getScreen, &lua::Binding::native<&setScreen>).property("stereo", &getStereo, &lua::Binding::native<&setStereo>).field<&Camera3D::effects>("effects").field<&Camera3D::postEffects>("postEffects").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getAudioListener>("audioListener").method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").method<&Camera3D::getEyePosition>("eyePosition").method<&Camera3D::getEyeViewMatrix>("eyeViewMatrix").function("eyeProjectionMatrix", &lua::Binding::native<&eyeProjectionMatrix>).method<&Camera3D::cut>("cut").function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
+    lua::ClassBuilder<Camera3D>(L).field<&Camera3D::position>("position").field<&Camera3D::rotation>("rotation").field<&Camera3D::projection>("projection").checkedField<&Camera3D::fieldOfView, &Camera3D::checkFieldOfView>("fieldOfView").field<&Camera3D::fovAxis>("fovAxis").checkedField<&Camera3D::orthographicSize, &Camera3D::checkOrthographicSize>("orthographicSize").property("edges", &getEdges, &lua::Binding::native<&setEdges>).field<&Camera3D::nearPlane>("nearPlane").field<&Camera3D::farPlane>("farPlane").field<&Camera3D::logarithmicDepth>("logarithmicDepth").property("physical", &getPhysical, &lua::Binding::native<&setPhysical>).checkedField<&Camera3D::exposure, &Camera3D::checkExposure>("exposure").property("autoExposure", &getAutoExposure, &lua::Binding::native<&setAutoExposure>).property("post", &lua::Binding::native<&getPost>, &lua::Binding::native<&setPost>).field<&Camera3D::obliquePlane>("obliquePlane").checkedField<&Camera3D::viewport, &Camera3D::checkPart>("viewport").property("scissor", &getScissor, &lua::Binding::native<&setScissor>).field<&Camera3D::layers>("layers").field<&Camera3D::clear>("clear").field<&Camera3D::clearColor>("clearColor").property("background", &getBackground, &lua::Binding::native<&setBackground>).field<&Camera3D::depthPrepass>("depthPrepass").field<&Camera3D::transparency>("transparency").field<&Camera3D::jitter>("jitter").property("antialiasing", &getAntialiasing, &lua::Binding::native<&setAntialiasing>).property("samples", &getSamples, &lua::Binding::native<&setSamples>).checkedField<&Camera3D::resolutionScale, &Camera3D::checkResolutionScale>("resolutionScale").property("colorFormat", &getColorFormat, &lua::Binding::native<&setColorFormat>).field<&Camera3D::outputColorSpace>("outputColorSpace").property("screen", &getScreen, &lua::Binding::native<&setScreen>).property("stereo", &getStereo, &lua::Binding::native<&setStereo>).field<&Camera3D::effects>("effects").property("forward", &lua::Binding::method<&Camera3D::getForward>).property("right", &lua::Binding::method<&Camera3D::getRight>).property("up", &lua::Binding::method<&Camera3D::getUp>).property("worldMatrix", &lua::Binding::method<&Camera3D::getWorldMatrix>).property("viewMatrix", &lua::Binding::method<&Camera3D::getViewMatrix>).method<&Camera3D::getAudioListener>("audioListener").method<&Camera3D::getVerticalFieldOfView>("verticalFieldOfView").method<&Camera3D::getAppliedExposure>("appliedExposure").method<&Camera3D::getEyePosition>("eyePosition").method<&Camera3D::getEyeViewMatrix>("eyeViewMatrix").function("eyeProjectionMatrix", &lua::Binding::native<&eyeProjectionMatrix>).method<&Camera3D::cut>("cut").function("lookAt", &lua::Binding::native<&lookAt>).function("projectionMatrix", &lua::Binding::native<&projectionMatrix>).function("viewArea", &lua::Binding::native<&viewArea>).function("project", &lua::Binding::native<&project>).function("unproject", &lua::Binding::native<&unproject>).function("ray", &lua::Binding::native<&ray>).install();
 }
 
 } // namespace haylen::lua::graphics3d

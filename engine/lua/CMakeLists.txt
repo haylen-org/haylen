@@ -86,6 +86,7 @@ set(HAYLEN_LUA_SOURCES
   src/3d/graphics/MeshData3DBinding.cpp
   src/3d/graphics/MeshTools3DBinding.cpp
   src/3d/graphics/PlanarCamera3DBinding.cpp
+  src/3d/graphics/PostEffects3D.cpp
   src/3d/graphics/Primitives3DBinding.cpp
   src/3d/graphics/RenderWorld3DBinding.cpp
   src/3d/graphics/ScreenGlobalIllumination3DBinding.cpp

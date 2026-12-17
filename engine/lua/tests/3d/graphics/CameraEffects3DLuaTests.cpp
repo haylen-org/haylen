@@ -35,9 +35,9 @@ TEST_F(CameraEffects3DLuaTest, MakesTheEffectsWithTheirOptions) {
 
 TEST_F(CameraEffects3DLuaTest, JoinsTheCameraUnderANameOfItsOwn) {
     fixture.runLua("owner = {} lens = graphics3d.newLens({vignette = 0.5}) connection = graphics3d.addPostEffect('film', lens, {owner = owner})");
-    fixture.runLua("camera = graphics3d.newCamera({postEffects = {'depthOfField', 'film', 'lens'}})");
+    fixture.runLua("camera = graphics3d.newCamera({post = {effects = {'depthOfField', 'film', 'lens'}}})");
 
-    EXPECT_EQ(lua("return table.concat(camera.postEffects, ',') .. ' ' .. lens:support().state"), "depthOfField,film,lens supported");
+    EXPECT_EQ(lua("return table.concat(camera.post.effects, ',') .. ' ' .. lens:support().state"), "depthOfField,film,lens supported");
 }
 
 TEST_F(CameraEffects3DLuaTest, AnswersWithClearSentencesForWrongOptions) {

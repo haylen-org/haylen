@@ -193,7 +193,11 @@ PostEffect3D::Stage LightShafts3D::getStage() const noexcept {
     return Stage::Scene;
 }
 
-std::vector<std::string> LightShafts3D::getTileChanges(int reach) const {
+void LightShafts3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> LightShafts3D::getTileChanges(int reach, const PostSettings3D&) const {
     return {std::format("Light shafts gather the glow at most {} pixels toward the light, so a shaft whose length reaches farther ends there.", reach)};
 }
 
@@ -206,14 +210,14 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
 
     current.loadShader(frame.shaders);
     State::Images& images = current.prepareImages(frame.view, frame.width, frame.height);
-    const bool changed = images.drawn != current.options;
-    images.drawn = current.options;
+    const Options& options = pickOptions(frame.settings, current.options);
+    const bool changed = images.drawn != options;
+    images.drawn = options;
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Pipeline masking = ScreenPass3D::getPipeline(current.device, *current.shader, 0, State::kPrograms[0], State::kShaftFormat, gpu::Device::ColorMask::All);
     const gpu::Device::Pipeline spreading = ScreenPass3D::getPipeline(current.device, *current.shader, 1, State::kPrograms[1], State::kShaftFormat, gpu::Device::ColorMask::All);
     const gpu::Device::Pipeline summing = current.getSumPipeline();
-    const Options& options = current.options;
     const math::Vec3 camera = frame.viewMatrix.getAffineInverse().getTranslation();
     const std::array<float, 4> area{1.0F / static_cast<float>(images.width), 1.0F / static_cast<float>(images.height), 0.0F, 0.0F};
     bool summed = false;

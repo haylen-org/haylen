@@ -31,6 +31,10 @@ class Bloom3DBinding final {
   private:
     static constexpr std::array<std::string_view, 7> kFields{"intensity", "threshold", "knee", "radius", "levels", "dirt", "dirtIntensity"};
 
+    // Reads the options of a bloom from the table at the index, or the defaults for `nil`, as `newBloom` and the settings of `camera.post` take them, and pushes them as that table.
+    [[nodiscard]] static haylen::graphics3d::Bloom3D::Options readOptions(lua_State* L, int index);
+    static void pushOptions(lua_State* L, const haylen::graphics3d::Bloom3D::Options& options);
+
     // The dirt of the lens reads `nil` without an image, which also takes it away.
     static int getDirt(lua_State* L);
     static int setDirt(lua_State* L);

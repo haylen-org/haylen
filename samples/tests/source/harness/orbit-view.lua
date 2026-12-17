@@ -95,10 +95,10 @@ function OrbitView:init(options)
     end
 end
 
--- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage, ambient occlusion and the backdrop of the stage as the background image of its view. The table `options` takes the other properties of a camera, such as `fieldOfView` or `postEffects`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.
+-- A camera of the conventions of the panes: a field of view of 40 degrees, the exposure and the tone mapping of the stage, ambient occlusion and the backdrop of the stage as the background image of its view. The table `options` takes the other properties of a camera, such as `fieldOfView` or `post`. A test that shows a world through cameras of its own, such as one that follows a car, makes them with it, so every view of the stage looks alike.
 function OrbitView.newEye(options)
     local background = {image = OrbitView.backdropTexture(), fit = 'stretch', intensity = 1 / OrbitView.exposure}
-    local settings = {clear = 'image', background = background, farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping, effects = {'ambientOcclusion'}}
+    local settings = {clear = 'image', background = background, farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, post = {toneMapping = OrbitView.toneMapping}, effects = {'ambientOcclusion'}}
     for key, value in pairs(options or {}) do
         settings[key] = value
     end

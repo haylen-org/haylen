@@ -276,9 +276,9 @@ The file `haylen/output3d.glsl` holds the output of a 3D view, which every tone 
 
 | Name | Kind | Meaning |
 | --- | --- | --- |
-| `tone_settings` | `vec4` | The `toneSettings` of the camera. |
-| `look_slope`, `look_power` | `vec4` | The look of AgX of the camera, as `haylen_agx` takes it. |
-| `grade_blue.a` | `float` | The `whitePoint` of the camera. |
+| `tone_settings` | `vec4` | The `toneSettings` of the post chain of the camera. |
+| `look_slope`, `look_power` | `vec4` | The look of AgX of the post chain of the camera, as `haylen_agx` takes it. |
+| `grade_blue.a` | `float` | The `whitePoint` of the post chain of the camera. |
 | `haylen_to_output(vec3 light)`, `haylen_from_output(vec3 light)` | `vec3` | Light moved from the primaries of sRGB to those of the output color space of the camera, and back. |
 | `haylen_encode_srgb(vec3 linear)` | `vec3` | Linear colors encoded with the curve of sRGB. |
 

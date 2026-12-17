@@ -89,7 +89,7 @@ class GpuRenderer3DReferenceTest : public ::testing::TestWithParam<Device::Api> 
         camera.clearColor = math::Color::black();
         camera.colorFormat = Device::PixelFormat::Rgba16Float;
         camera.samples = 1;
-        camera.toneMapping = "none";
+        camera.post.toneMapping = "none";
     }
 
     // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
@@ -375,7 +375,7 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheGridOfMaterialsOfAGltfFile) {
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.5F, -0.5F, -1.0F}.getNormalized()}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.4F}));
     camera.position = {3.75F, 3.75F, 9.5F};
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
 
     // Every lit pixel takes its light through the math functions of the GPU, whose last bits differ between devices, and the highlights of the smooth metals, a few pixels wide, may move by a pixel.
     expectScene("material-grid", {.channel = 4, .allowedPixels = kLargeSize * kLargeSize / 50});
@@ -387,7 +387,7 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsTheTexturesOfTheMaterialOfAGltfFile) {
     addModel(core::EmbeddedFiles::getTexturedMaterialsModel(), "textured-materials.glb", placedAt({}, turn, 2.0F));
     static_cast<void>(world->addLight({.intensity = math::Math::kPi, .direction = math::Vec3{0.6F, -0.5F, -1.0F}.getNormalized()}));
     static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Ambient, .intensity = 0.3F}));
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
 
     // Each GPU picks the mip levels of the faces that lean away and blends their texels with its own precision, and the domes of the normal map turn small differences of the normals into differences of light.
     expectScene("textured-materials", {.channel = 6, .allowedPixels = kSize * kSize / 50});
@@ -427,8 +427,8 @@ TEST_P(GpuRenderer3DReferenceTest, CastsTheShadowsOfTheSunAndOfASpotLight) {
 // A small square that glows at 50 times white on black spreads its glow with the bloom of the camera, through the curve of AgX.
 TEST_P(GpuRenderer3DReferenceTest, SpreadsTheGlowOfAnEmissiveSurfaceWithBloom) {
     addGlow(makeQuad(0.4F), {}, 0xFFFFFFFFU, 50.0F);
-    camera.postEffects = {"bloom"};
-    camera.toneMapping = "agx";
+    camera.post.effects = {{"bloom"}};
+    camera.post.toneMapping = "agx";
 
     // The bloom shrinks and grows the light through a chain of images of half floats that each GPU filters and rounds with its own precision.
     expectScene("bloom", {.channel = 4, .allowedPixels = kSize * kSize / 50});
@@ -447,9 +447,9 @@ TEST_P(GpuRenderer3DReferenceTest, TakesGlowsThroughTheCurvesOfAgxAndAces) {
 
     // Flat light goes through the exponentials and the matrices of the curve, whose last bits differ between GPUs.
     const test::ImageComparison::Tolerance tolerance{.channel = 3, .allowedPixels = kSize * kSize / 100};
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
     expectScene("tone-mapping-agx", tolerance);
-    camera.toneMapping = "aces";
+    camera.post.toneMapping = "aces";
     expectScene("tone-mapping-aces", tolerance);
 }
 

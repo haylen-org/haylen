@@ -92,8 +92,12 @@ PostEffect3D::Stage Lens3D::getStage() const noexcept {
     return Stage::Lens;
 }
 
-std::vector<std::string> Lens3D::getTileChanges(int reach) const {
-    const Options& options = state->options;
+void Lens3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> Lens3D::getTileChanges(int reach, const PostSettings3D& settings) const {
+    const Options& options = pickOptions(settings, state->options);
     if (reach <= 0 || (options.distortion == 0.0F && options.chromaticAberration == 0.0F)) {
         return {};
     }
@@ -105,7 +109,7 @@ std::vector<std::string> Lens3D::getTileChanges(int reach) const {
 Lens3D::Result Lens3D::render(const Frame& frame) {
     State& current = *state;
     graphics::Shader& shader = CameraEffect3D::loadShader(current.device, frame.shaders, current.shader);
-    const Options& options = current.options;
+    const Options& options = pickOptions(frame.settings, current.options);
     const float scale = options.distortion < 0.0F ? 1.0F / (1.0F + options.distortion) : 1.0F;
     const auto seed = frame.reducedMotion ? 0.0F : static_cast<float>(frame.frame % State::kSeedCycle);
     const State::Block block{

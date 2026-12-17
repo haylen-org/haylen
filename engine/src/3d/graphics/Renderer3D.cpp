@@ -462,9 +462,9 @@ struct Renderer3D::State {
         int scaledHeight = 0;
         gpu::Device::PixelFormat scaledFormat = gpu::Device::PixelFormat::Rgba16Float;
 
-        // The effects of the lens that the view runs on its light after its exposure measured it, with the names they took, what they read of the G-buffer, and the two images that they write into in turns.
+        // The effects of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the two images that they write into in turns.
         std::vector<std::shared_ptr<PostEffect3D>> postEffects;
-        std::vector<std::string_view> postNames;
+        std::vector<const Camera3D::PostEffect*> postEntries;
         PostEffect3D::Needs postNeeds;
         std::array<graphics::GpuObject<gpu::Device::Image>, 2> postImages;
         int postWidth = 0;
@@ -2016,13 +2016,13 @@ void Renderer3D::State::checkEffects(const Camera3D& camera) const {
 
 // The tone mapping that the camera names must be connected and not blocked, since a view has no other way to show its light.
 void Renderer3D::State::checkToneMapping(const Camera3D& camera) const {
-    const auto found = toneMappings.find(camera.toneMapping);
+    const auto found = toneMappings.find(camera.post.toneMapping);
     if (found == toneMappings.end() || !found->second->isConnected()) {
-        throw std::invalid_argument(std::format("No tone mapping of 3D views has the name \"{}\". Add the tone mapping with \"addToneMapping\" before a camera names it.", camera.toneMapping));
+        throw std::invalid_argument(std::format("No tone mapping of 3D views has the name \"{}\". Add the tone mapping with \"addToneMapping\" before a camera names it.", camera.post.toneMapping));
     }
 
     if (found->second->isBlocked()) {
-        throw std::invalid_argument(std::format("The tone mapping of 3D views \"{}\" is blocked. Unblock its connection before a camera names it.", camera.toneMapping));
+        throw std::invalid_argument(std::format("The tone mapping of 3D views \"{}\" is blocked. Unblock its connection before a camera names it.", camera.post.toneMapping));
     }
 }
 
@@ -2165,12 +2165,18 @@ bool Renderer3D::State::drawsGBuffer(const View& view) noexcept {
     return view.softDraws > 0 || view.transmits || !view.effects.empty() || view.antialiasingNeeds.motion || view.postNeeds.depth || view.postNeeds.normals || view.postNeeds.motion || view.anchorCamera != nullptr || !view.outlineDraws.empty();
 }
 
-// Every effect of the lens that the camera names must be connected.
+// Every effect of the post chain that the camera names must be connected and take the settings that the camera gives it.
 void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
-    for (const std::string& name : camera.postEffects) {
-        const auto found = postEffects.find(name);
+    for (const Camera3D::PostEffect& effect : camera.post.effects) {
+        const auto found = postEffects.find(effect.name);
         if (found == postEffects.end() || !found->second->isConnected()) {
-            throw std::invalid_argument(std::format("No effect of the lens of 3D views has the name \"{}\". Add the effect with \"addPostEffect\" before a camera names it.", name));
+            throw std::invalid_argument(std::format("No effect of the lens of 3D views has the name \"{}\". Add the effect with \"addPostEffect\" before a camera names it.", effect.name));
+        }
+
+        try {
+            found->second->value->checkSettings(effect.settings);
+        } catch (const std::invalid_argument& error) {
+            throw std::invalid_argument(std::format("The camera gives the effect \"{}\" settings that it refuses. {}", effect.name, error.what()));
         }
     }
 }
@@ -2178,10 +2184,11 @@ void Renderer3D::State::checkPostEffects(const Camera3D& camera) const {
 // The view takes the effects of the lens that its camera names in their order, with the names of its own copy of the camera, which last as long as the view, past those whose connection is blocked, those that the device cannot run and those that read the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
 void Renderer3D::State::findPostEffects(View& view) {
     view.postEffects.clear();
-    view.postNames.clear();
+    view.postEntries.clear();
     view.postNeeds = {};
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
-    for (const std::string& name : view.camera.postEffects) {
+    for (const Camera3D::PostEffect& effect : view.camera.post.effects) {
+        const std::string& name = effect.name;
         const PostEffectEntry& entry = *postEffects.find(name)->second;
         if (entry.blocked) {
             continue;
@@ -2206,7 +2213,7 @@ void Renderer3D::State::findPostEffects(View& view) {
         view.postNeeds.normals = view.postNeeds.normals || needs.normals;
         view.postNeeds.motion = view.postNeeds.motion || needs.motion;
         view.postEffects.push_back(entry.value);
-        view.postNames.push_back(name);
+        view.postEntries.push_back(&effect);
     }
 }
 
@@ -2244,7 +2251,8 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .composer = composer,
             .shaders = shaders,
             .camera = view.camera,
-            .name = view.postNames[index],
+            .name = view.postEntries[index]->name,
+            .settings = view.postEntries[index]->settings,
             .tier = tier,
             .view = static_cast<std::size_t>(&view - views.data()),
             .frame = getEffectFrame(view),
@@ -4972,8 +4980,8 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         view.previousReconstruction = makeReconstruction(view);
     }
     view.exposure = camera.getAppliedExposure();
-    Camera3D::checkWhitePoint(camera.whitePoint);
-    camera.grading.check();
+    Camera3D::checkWhitePoint(camera.post.whitePoint);
+    camera.post.grading.check();
     view.adapts = view.lockedExposure.isValid() || canAdapt(camera);
 
     // The view of the whole image of a capture takes its exposure at once, from images of its own.
@@ -4989,7 +4997,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
         weighingWarned = true;
         core::Log::warning("This device draws or blends no images of half floats with the samples of the view, which weighted transparency adds its surfaces into, so 3D views whose cameras ask for weighted transparency draw their blended surfaces sorted from back to front.");
     }
-    view.tone = toneMappings.find(camera.toneMapping)->second;
+    view.tone = toneMappings.find(camera.post.toneMapping)->second;
     ++stats.views;
     return viewCount++;
 }
@@ -5164,14 +5172,14 @@ gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFo
 // A camera whose grading changes nothing keeps its colors out of the grading of the output, and the base look of AgX out of its look.
 Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& view) {
     const Camera3D& camera = view.camera;
-    const Camera3D::Grading& grading = camera.grading;
+    const Camera3D::Grading& grading = camera.post.grading;
     const bool graded = !grading.isNeutral();
-    const AgxLookValues& look = kAgxLooks[static_cast<std::size_t>(camera.agxLook)];
+    const AgxLookValues& look = kAgxLooks[static_cast<std::size_t>(camera.post.agxLook)];
 
     OutputBlock block{.settings = {static_cast<float>(view.lines), static_cast<float>(view.parity), graded ? 1.0F : 0.0F, 0.0F}, .area = {view.area.x, view.area.y, view.area.width, view.area.height}};
-    block.gradeBlue[3] = camera.whitePoint;
+    block.gradeBlue[3] = camera.post.whitePoint;
     block.lookSlope = {look.slope.x, look.slope.y, look.slope.z, look.saturation};
-    block.lookPower = {look.power.x, look.power.y, look.power.z, camera.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
+    block.lookPower = {look.power.x, look.power.y, look.power.z, camera.post.agxLook == Camera3D::AgxLook::Base ? 0.0F : 1.0F};
     block.lut[3] = view.compresses ? 1.0F : 0.0F;
     const OutputSpace space = getOutputSpace(camera.outputColorSpace);
     for (std::size_t row = 0; row < 3; ++row) {
@@ -5183,7 +5191,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
 
     const bool encodes = camera.outputColorSpace != graphics::Texture::ColorSpace::Linear;
     block.outputSpace = {space.luminance.x, space.luminance.y, space.luminance.z, encodes ? 1.0F : 0.0F};
-    block.toneSettings = {camera.toneSettings.x, camera.toneSettings.y, camera.toneSettings.z, camera.toneSettings.w};
+    block.toneSettings = {camera.post.toneSettings.x, camera.post.toneSettings.y, camera.post.toneSettings.z, camera.post.toneSettings.w};
     if (!graded) {
         return block;
     }
@@ -5194,7 +5202,7 @@ Renderer3D::State::OutputBlock Renderer3D::State::makeOutputBlock(const View& vi
     const math::Vec3 blue = light.getRow(2);
     block.gradeRed = {red.x, red.y, red.z, grading.contrast};
     block.gradeGreen = {green.x, green.y, green.z, grading.brightness};
-    block.gradeBlue = {blue.x, blue.y, blue.z, camera.whitePoint};
+    block.gradeBlue = {blue.x, blue.y, blue.z, camera.post.whitePoint};
     block.lift = {grading.lift.x, grading.lift.y, grading.lift.z, 0.0F};
     block.inverseGamma = {1.0F / grading.gamma.x, 1.0F / grading.gamma.y, 1.0F / grading.gamma.z, 0.0F};
     block.gain = {grading.gain.x, grading.gain.y, grading.gain.z, 0.0F};
@@ -5361,8 +5369,8 @@ std::vector<std::string> Renderer3D::State::describeCapture(const CaptureJob& jo
         std::ranges::move(antialiasings.find(camera.antialiasing)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
     }
 
-    for (const std::string& name : camera.postEffects) {
-        std::ranges::move(postEffects.find(name)->second->value->getTileChanges(job.reach), std::back_inserter(changes));
+    for (const Camera3D::PostEffect& effect : camera.post.effects) {
+        std::ranges::move(postEffects.find(effect.name)->second->value->getTileChanges(job.reach, effect.settings), std::back_inserter(changes));
     }
 
     return changes;
@@ -5725,6 +5733,15 @@ core::Connection Renderer3D::addPostEffect(std::string name, std::shared_ptr<Pos
     return State::connect<std::shared_ptr<PostEffect3D>>(state->postEffects, std::move(name), std::move(effect), std::move(owner), "effect of the lens");
 }
 
+std::shared_ptr<PostEffect3D> Renderer3D::findPostEffect(std::string_view name) const {
+    const auto found = state->postEffects.find(name);
+    if (found == state->postEffects.end() || !found->second->isConnected()) {
+        return nullptr;
+    }
+
+    return found->second->value;
+}
+
 core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader shader, core::Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("A tone mapping of 3D views needs a name.");
@@ -5987,7 +6004,7 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu::Device& gpu = current.device.getGpu();
     gpu.applyViewport(view.area);
     gpu.applyScissor(clip);
-    const graphics::Texture& table = view.camera.grading.lut;
+    const graphics::Texture& table = view.camera.post.grading.lut;
     const bool clearsColor = view.camera.clear == Camera3D::Clear::Color || view.camera.clear == Camera3D::Clear::Image;
     gpu.applyPipeline(current.getOutputPipeline(pass, !clearsColor, view.tone->value, table.isValid(), view.adapts, view.channels));
 
@@ -6051,7 +6068,7 @@ void Renderer3D::endFrame() noexcept {
         current.views[index].tone.reset();
         current.views[index].antialiasing.reset();
         current.views[index].postEffects.clear();
-        current.views[index].postNames.clear();
+        current.views[index].postEntries.clear();
         current.views[index].lockedExposure = {};
         current.views[index].depthTarget = {};
     }
