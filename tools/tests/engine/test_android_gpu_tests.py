@@ -1,4 +1,5 @@
 import functools
+import os
 import shlex
 import subprocess
 import tarfile
@@ -6,6 +7,9 @@ import time
 from pathlib import Path
 from typing import BinaryIO
 
+import pytest
+
+from haylen.core.errors.build_error import BuildError
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.engine_tree import EngineTree
@@ -15,7 +19,7 @@ from tests.support.recorded_commands import RecordedCommands
 
 
 class AndroidGpuTestsTest:
-    """The GPU tests of Android build alone for the ABI of the device as the library of a test app, which replaces the copy that an earlier run left on the device, starts with the variables of the tests and leaves results that the run copies back only when it wrote them, and an emulator that ends while the run uses it leaves its output and its crash dumps where the run names them."""
+    """The GPU tests of Android build alone for the ABI of the device as the library of a test app, which replaces the copy that an earlier run left on the device, starts with the variables of the tests and leaves results that the run copies back only when it wrote them, an emulator that ends while the run uses it leaves its output and its crash dumps where the run names them, and a run that fails while the emulator answers keeps the records of the system about apps that stopped responding or crashed."""
 
     class DyingEmulator:
         """An emulator process that writes the line that names the folder of its crash dumps into its output, as the emulator does as it starts, and that ends when a test says so, or the stream of the log of the device, which writes a line of the device."""
@@ -184,6 +188,51 @@ class AndroidGpuTestsTest:
         assert "it wrote no crash dump" in output
         assert "android-device.log" in output
         assert AndroidGpuTestsTest.DyingEmulator.DEVICE_LINE in (tmp_path / "logs" / "android-device.log").read_text(encoding="utf-8")
+
+    @staticmethod
+    def print_records(command: list[str], stdout=None, **_: object) -> subprocess.CompletedProcess:
+        """Answers "dumpsys dropbox --print" with a record of the tag it asks for, as a device that kept one does."""
+        if command[-4:-1] == ["dumpsys", "dropbox", "--print"] and stdout is not None:
+            stdout.write(f"Drop box record of {command[-1]}\n")
+        return subprocess.CompletedProcess(command, 0)
+
+    def test_the_emulator_takes_half_the_cores_of_the_machine(self, tmp_path, monkeypatch):
+        """A runner of continuous integration has four cores and draws the emulator on its processor, so the emulator takes two and leaves two to its renderer."""
+        monkeypatch.setattr(os, "cpu_count", lambda: 4)
+        device, _, recorded = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
+
+        with device:
+            command = device.emulator.command
+
+        assert command[command.index("-cores") + 1] == "2"
+        assert 'Starting the emulator of "Phone" with 2 cores without a window' in recorded.output.getvalue()
+
+    def test_an_emulator_on_a_machine_of_one_core_takes_that_core(self, monkeypatch):
+        monkeypatch.setattr(os, "cpu_count", lambda: 1)
+        assert AndroidTestDevice.emulator_cores() == 1
+
+    def test_a_run_that_fails_while_the_emulator_answers_keeps_the_records_of_the_system(self, tmp_path, monkeypatch):
+        device, _, recorded = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
+        monkeypatch.setattr(AndroidTestDevice, "SYSTEM_RECORDS", tmp_path / "logs" / "android-system-records.txt")
+        monkeypatch.setattr(subprocess, "run", AndroidGpuTestsTest.print_records)
+
+        with pytest.raises(BuildError), device:
+            raise BuildError("The app did not start.")
+
+        records = (tmp_path / "logs" / "android-system-records.txt").read_text(encoding="utf-8")
+        assert all(f"Drop box record of {tag}" in records for tag in AndroidTestDevice.RECORD_TAGS)
+        output = recorded.output.getvalue()
+        assert "android-system-records.txt" in output
+        assert "android-device.log" in output
+
+    def test_a_run_that_passes_keeps_no_records_of_the_system(self, tmp_path, monkeypatch):
+        device, _, _ = AndroidGpuTestsTest.dying_device(tmp_path, monkeypatch)
+        monkeypatch.setattr(AndroidTestDevice, "SYSTEM_RECORDS", tmp_path / "logs" / "android-system-records.txt")
+
+        with device:
+            pass
+
+        assert not (tmp_path / "logs" / "android-system-records.txt").exists()
 
     def test_the_app_compiles_against_the_newest_platform_of_the_sdk(self, tmp_path):
         sdk = AndroidGpuTestsTest.sdk(tmp_path)
