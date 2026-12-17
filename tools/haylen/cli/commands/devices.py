@@ -5,8 +5,8 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.terminal import Terminal
-from haylen.model.capability import Capability
 from haylen.model.device import Device
+from haylen.model.operation import Operation
 
 
 class DevicesCommand(Command):
@@ -42,7 +42,7 @@ class DevicesCommand(Command):
         found: list[tuple[str, Device]] = []
         missing = []
         for entry in registry.entries:
-            if Capability.DEVICES not in entry.description.capabilities:
+            if Operation.DEVICES not in entry.description.operations:
                 continue
             try:
                 devices = entry.backend.devices()

@@ -10,21 +10,21 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.extensions.backend_registry import BackendRegistry
-from haylen.model.configuration import Configuration
+from haylen.model.app_target import AppTarget
 from haylen.model.sdk_manifest import SdkManifest
-from haylen.model.target_id import TargetId
 from haylen.sdk.sdk_catalog import SdkCatalog
 
 
 class DoctorCommand(Command):
     PATH = ("doctor",)
-    HELP = 'Show what this machine has and lacks for every target, or for the one that "--target" names: its backend, its engine port, its SDKs, the tools it needs with their versions and its capabilities. It downloads nothing and accepts no license.'
+    HELP = 'Show what this machine has and lacks for every target, or for the one that "--target" names: its backend, its engine port, its SDKs, the tools it needs with their versions and the operations of its backend. It downloads nothing and accepts no license.'
 
     @dataclass(frozen=True)
     class Examination:
-        """What the doctor found for one target: the engine port that builds the engine for it, or why none does, the installed SDKs of the current engine sources and of other sources, the installed SDKs of it that this tooling cannot use with the sentence of each, the tools it needs and its problems."""
+        """What the doctor found for one target of a backend: the engine port that builds the engine for it, or why none does, the installed SDKs of the current engine sources and of other sources, the installed SDKs of it that this tooling cannot use with the sentence of each, the tools it needs and its problems."""
 
-        target: BackendRegistry.Target
+        backend: BackendRegistry.Entry
+        target: AppTarget
         port: str
         port_version: str
         port_target: str
@@ -67,7 +67,7 @@ class DoctorCommand(Command):
         targets = [registry.target(arguments.target)] if arguments.target else registry.targets()
         survey = session.sdks.survey()
         revision = Repository.engine_revision()
-        examinations = [DoctorCommand.examine(target, registry, survey, revision) for target in targets]
+        examinations = [DoctorCommand.examine(registry.entry(target.name), target, registry, survey, revision) for target in targets]
         if not session.structured:
             problems = [*registry.problems, *(unusable.sentence(registry.targets_named_by(unusable.slices)) for unusable in survey.unusable)]
             DoctorCommand.show(session.terminal, examinations, problems, bool(arguments.target))
@@ -81,9 +81,9 @@ class DoctorCommand(Command):
         terminal.group("Targets", len(examinations))
         terminal.table(DoctorCommand.TARGET_COLUMNS, [DoctorCommand.target_row(examination) for examination in examinations])
         if single:
-            target = examinations[0].target
-            capabilities = ", ".join(sorted(capability.value for capability in target.platform.capabilities))
-            terminal.rows([("Description", target.description.description), ("Capabilities", capabilities)])
+            examination = examinations[0]
+            operations = ", ".join(sorted(operation.value for operation in examination.backend.description.operations))
+            terminal.rows([("Description", examination.target.description), ("Operations", operations)])
 
         tools = DoctorCommand.tool_rows(examinations)
         if tools:
@@ -101,14 +101,14 @@ class DoctorCommand(Command):
 
     @staticmethod
     def target_row(examination: DoctorCommand.Examination) -> tuple[str | Terminal.Cell, ...]:
-        description = examination.target.description
+        target = examination.target
         port = examination.port
-        if port and examination.port_target != description.name:
+        if port and examination.port_target != target.name:
             port = f"{port} as {examination.port_target}"
         sdk = ", ".join(manifest.configuration.value for manifest in examination.current)
         if not sdk and examination.outdated:
             sdk = "Outdated"
-        return (description.name, examination.target.platform.name, port, sdk, DoctorCommand.state(examination))
+        return (target.name, examination.backend.description.name, port, sdk, DoctorCommand.state(examination))
 
     @staticmethod
     def state(examination: DoctorCommand.Examination) -> Terminal.Cell:
@@ -132,7 +132,7 @@ class DoctorCommand(Command):
             for tool in examination.tools:
                 key = (tool["name"], tool["version"], tool["path"], tool["problem"])
                 tools[key] = tool
-                found.setdefault(key, []).append(examination.target.description.name)
+                found.setdefault(key, []).append(examination.target.name)
         rows = []
         for key, tool in tools.items():
             names = found[key]
@@ -169,52 +169,52 @@ class DoctorCommand(Command):
         return [*([examination.port_problem] if examination.port_problem else []), *examination.problems, *tools]
 
     @staticmethod
-    def examine(target: BackendRegistry.Target, registry: BackendRegistry, survey: SdkCatalog.Survey, revision: str) -> DoctorCommand.Examination:
-        description = target.description
+    def examine(backend: BackendRegistry.Entry, target: AppTarget, registry: BackendRegistry, survey: SdkCatalog.Survey, revision: str) -> DoctorCommand.Examination:
+        system = target.target
         port = port_version = port_target = port_problem = ""
         try:
-            found, matched = registry.port_for(description)
+            found, matched = registry.port_for(target)
             port = found.description.name
             port_version = found.description.version
             port_target = matched.name
         except HaylenError as error:
             port_problem = error.message
 
-        slices = [manifest for manifest in survey.manifests for entry in manifest.slices if entry.system == description.system and entry.environment is description.environment]
+        slices = [manifest for manifest in survey.manifests for entry in manifest.slices if entry.system == system.system and entry.environment is system.environment]
         current = tuple(manifest for manifest in slices if manifest.revision == revision)
-        named = (description.system, description.environment.value)
+        named = (system.system, system.environment.value)
         unusable = tuple(sdk for sdk in survey.unusable if named in sdk.slices)
         sentences = tuple(sdk.sentence(registry.targets_named_by(sdk.slices)) for sdk in unusable)
-        builds_here = Host.system() in description.hosts
+        builds_here = Host.system() in target.hosts
         problems = list(sentences)
         tools: tuple[dict[str, object], ...] = ()
         if not builds_here:
-            problems.append(f'The target "{description.name}" builds only on {", ".join(sorted(description.hosts))}, and this machine runs "{Host.system()}".')
+            problems.append(f'The target "{target.name}" builds only on {", ".join(sorted(target.hosts))}, and this machine runs "{Host.system()}".')
         else:
-            architecture = description.default_architectures[0]
-            report = target.backend.check_environment(TargetId(description.system, architecture, description.abis[architecture], description.environment, Configuration.DEBUG, description.toolchain))
+            report = backend.backend.check_environment(system.of_architecture(target.default_architectures[0]))
             tools = tuple(tool.describe() for tool in report.tools)
             problems += report.problems
-        return DoctorCommand.Examination(target, port, port_version, port_target, port_problem, current, bool(slices) and not current, unusable, sentences, builds_here, tools, tuple(problems))
+        return DoctorCommand.Examination(
+            backend, target, port, port_version, port_target, port_problem, current, bool(slices) and not current, unusable, sentences, builds_here, tools, tuple(problems)
+        )
 
     @staticmethod
     def describe(examination: DoctorCommand.Examination) -> dict[str, object]:
         """The result of one target in structured output."""
         target = examination.target
-        description = target.description
         port = examination.port_problem or f'"{examination.port}" {examination.port_version} builds the engine for it as "{examination.port_target}".'
         if examination.unusable and not examination.current:
             sdk = examination.unusable_sentences[0]
         elif examination.current:
             sdk = ", ".join(f"`{Repository.shown(manifest.folder)}` ({manifest.configuration.value})" for manifest in examination.current)
         elif examination.outdated:
-            sdk = f'The installed SDKs were built from other engine sources. Build them again with "haylen sdk build --target {description.name}".'
+            sdk = f'The installed SDKs were built from other engine sources. Build them again with "haylen sdk build --target {target.name}".'
         else:
-            sdk = f'No SDK is installed. Build it with "haylen sdk build --target {description.name}".'
+            sdk = f'No SDK is installed. Build it with "haylen sdk build --target {target.name}".'
         return {
-            "target": description.describe(),
-            "backend": target.platform.name,
-            "capabilities": sorted(capability.value for capability in target.platform.capabilities),
+            "target": target.describe(),
+            "backend": examination.backend.description.name,
+            "operations": sorted(operation.value for operation in examination.backend.description.operations),
             "port": port,
             "sdk": sdk,
             "tools": list(examination.tools),

@@ -15,6 +15,7 @@ from haylen.model.product_folders import ProductFolders
 from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_slice import SdkSlice
 from haylen.platforms.apple.apple_backend import AppleBackend
 from haylen.platforms.apple.apple_engine_port import AppleEnginePort
 from haylen.platforms.apple.apple_project import AppleProject
@@ -74,24 +75,13 @@ class AppleFixture:
         shutil.copy(engine / AppleSdkFiles.SWIFT_HELPERS_NAME, folder / AppleSdkFiles.SWIFT_HELPERS_NAME)
         settings = {"frameworks": AppleFixture.FRAMEWORKS, "definitions": AppleFixture.DEFINITIONS, "compileOptions": AppleFixture.COMPILE_OPTIONS}
         (folder / AppleSdkFiles.SETTINGS_NAME).write_text(json.dumps(settings), encoding="utf-8")
-        slices = [
-            {
-                "system": target.system,
-                "environment": target.environment.value,
-                "architectures": list(target.architectures),
-                "abi": target.abi,
-                "toolchain": "xcode",
-                "runtime": "libc++",
-                "minimumSystemVersion": target.minimum_version,
-                "graphicsApis": ["metal"],
-                "capabilities": sorted(target.capabilities),
-                "libraries": {
-                    "haylen": f"{AppleSdkFiles.FRAMEWORK_NAME}/{target.slice}/{AppleSdkFiles.LIBRARY_NAME}",
-                    "haylen-lua": f"{AppleSdkFiles.LUA_NAME}/{target.slice}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
-                },
+        slices = []
+        for target in AppleTargets.ALL:
+            libraries = {
+                SdkSlice.ENGINE: f"{AppleSdkFiles.FRAMEWORK_NAME}/{target.slice}/{AppleSdkFiles.LIBRARY_NAME}",
+                SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{target.slice}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
             }
-            for target in AppleTargets.ALL
-        ]
+            slices.append(SdkSlice.of(target.engine_target(), tuple(target.target.architectures), libraries, {}).describe())
         files = {
             AppleSdkFiles.FRAMEWORK: AppleSdkFiles.FRAMEWORK_NAME,
             AppleSdkFiles.LUA: AppleSdkFiles.LUA_NAME,

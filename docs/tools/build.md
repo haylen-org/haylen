@@ -79,7 +79,7 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | Layer | What it holds |
 | --- | --- |
 | `core/` | What every part uses and that knows no platform: the terminal that prints every command, the processes of the tools it runs, the clock that bounds its waits, which the tests replace, the context that every part shares, the typed errors, the folders of the checkout and the JSON Schema checks. |
-| `model/` | The values that the layers and the extensions exchange: `haylen.json`, `plugin.json` and their parts, the targets and their descriptions, the SDK manifest with its slices, the contribution types and values, the requests and the products of each operation, and the reports. |
+| `model/` | The values that the layers and the extensions exchange: `haylen.json`, `plugin.json` and their parts, the one `Target` that the `AppTarget` of a backend and the `EngineTarget` of an engine port both hold, the `Capability` values of what a system lets apps do, the `Operation` values of what a backend or a port does, the descriptions of the extensions, the SDK manifest with its slices, the contribution types and values, the requests and the products of each operation, and the reports. |
 | `contract/`, `toolchains/` | The generator of the plugin contract, and each tool that a build needs, how to find it and how to download it when the tooling brings it. |
 | `cmake/` | The CMake trees of apps and of the engine, and the toolchain that configured each tree. |
 | `extensions/` | The contracts `PlatformBackend` and `EnginePort`, their versions and the registry that finds them. |

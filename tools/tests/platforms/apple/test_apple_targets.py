@@ -28,12 +28,12 @@ class AppleTargetsTest:
 
     def test_every_target_has_the_slice_of_the_engine_port_that_serves_it(self, apple):
         for target in AppleTargets.ALL:
-            port, port_target = apple.registry.port_for(apple.registry.target(target.name).description)
+            port, port_target = apple.registry.port_for(apple.registry.target(target.name))
             assert (port.name, port_target.name) == ("apple", target.slice)
 
     def test_the_mac_target_is_the_default_of_cpp_apps_on_macos(self, apple, monkeypatch):
         monkeypatch.setattr("haylen.core.host.Host.system", staticmethod(lambda: "macos"))
-        assert apple.registry.default_target(AppKind.CPP).description.name == "macos"
+        assert apple.registry.default_target(AppKind.CPP).name == "macos"
 
     def test_visionos_builds_its_own_slices_and_takes_the_platform_visionos(self):
         device = AppleSdk.cmake_options("xros", "arm64")
@@ -42,7 +42,7 @@ class AppleTargetsTest:
         assert "-DCMAKE_OSX_SYSROOT=xrsimulator" in AppleSdk.cmake_options("xros-simulator", "arm64")
         assert (AppleTargets.named("visionos").slice, AppleTargets.named("visionos-simulator").slice) == ("xros", "xros-simulator")
         assert AppleTargets.named("visionos-simulator").platform == "visionos"
-        assert AppleTargets.named("visionos-simulator").architectures == ("arm64",)
+        assert tuple(AppleTargets.named("visionos-simulator").target.architectures) == ("arm64",)
 
     def test_a_request_builds_the_architectures_of_a_slice_that_it_names(self):
         simulator = AppleTargets.of_slice("ios-simulator")

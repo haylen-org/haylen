@@ -15,7 +15,7 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
 from haylen.model.configuration import Configuration
 from haylen.model.environment_report import EnvironmentReport
-from haylen.model.port_capability import PortCapability
+from haylen.model.operation import Operation
 from haylen.model.port_description import PortDescription
 from haylen.model.sdk_join_request import SdkJoinRequest
 from haylen.model.sdk_manifest import SdkManifest
@@ -42,8 +42,8 @@ class AppleEnginePort(EnginePort):
     SDK_COMPONENT = "haylen-sdk"
 
     def describe(self) -> PortDescription:
-        targets = tuple(target.port_target() for target in AppleTargets.ALL)
-        return PortDescription(AppleEnginePort.NAME, Contract.ENGINE_PORT, AppleEnginePort.VERSION, targets, AppleEnginePort.TOOLS, (), frozenset({PortCapability.JOIN}))
+        targets = tuple(target.engine_target() for target in AppleTargets.ALL)
+        return PortDescription(AppleEnginePort.NAME, Contract.ENGINE_PORT, AppleEnginePort.VERSION, targets, AppleEnginePort.TOOLS, (), frozenset({Operation.JOIN}))
 
     def check_environment(self, target: str) -> EnvironmentReport:
         if Host.system() != "macos":
@@ -154,21 +154,8 @@ class AppleEnginePort(EnginePort):
                 SdkSlice.ENGINE: f"{AppleSdkFiles.FRAMEWORK_NAME}/{identifiers[key]}/{AppleSdkFiles.LIBRARY_NAME}",
                 SdkSlice.LUA: f"{AppleSdkFiles.LUA_NAME}/{lua_identifiers[key]}/{AppleSdkFiles.LUA_LIBRARY_NAME}",
             }
-            entries.append(
-                SdkSlice(
-                    system=target.system,
-                    environment=target.environment,
-                    architectures=architectures,
-                    abi=target.abi,
-                    toolchain=AppleTarget.TOOLCHAIN,
-                    runtime=AppleTarget.RUNTIME,
-                    minimum_system_version=target.minimum_version,
-                    graphics_apis=AppleTarget.GRAPHICS_APIS,
-                    capabilities=target.capabilities,
-                    libraries=MappingProxyType(libraries),
-                    files=MappingProxyType({SdkSlice.SHADERS: f"{SdkSlice.SHADERS}/{target.slice}"}),
-                )
-            )
+            files = {SdkSlice.SHADERS: f"{SdkSlice.SHADERS}/{target.slice}"}
+            entries.append(SdkSlice.of(target.engine_target(), architectures, libraries, files))
         manifest = SdkManifest(
             folder=folder.resolve(),
             port=AppleEnginePort.NAME,
@@ -186,11 +173,12 @@ class AppleEnginePort(EnginePort):
     @staticmethod
     def architectures(target: AppleTarget, requested: tuple[str, ...] | None) -> tuple[str, ...]:
         """The architectures of a slice that a request builds: the ones it names that the slice holds, or every architecture of the slice."""
+        architectures = tuple(target.target.architectures)
         if not requested:
-            return target.architectures
-        chosen = tuple(architecture for architecture in target.architectures if architecture in requested)
+            return architectures
+        chosen = tuple(architecture for architecture in architectures if architecture in requested)
         if not chosen:
-            names = ", ".join(f'"{name}"' for name in target.architectures)
+            names = ", ".join(f'"{name}"' for name in architectures)
             raise UnsupportedTargetError(f'The slice "{target.slice}" builds {names}, and the request names none of them.')
         return chosen
 

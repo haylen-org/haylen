@@ -1,24 +1,24 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from haylen.model.capability import Capability
+from haylen.model.app_target import AppTarget
 from haylen.model.contribution_type import ContributionType
+from haylen.model.operation import Operation
 from haylen.model.override_section import OverrideSection
-from haylen.model.target_description import TargetDescription
 
 
 @dataclass(frozen=True)
 class PlatformDescription:
-    """What a backend declares about itself before it does anything: its name, the version of the backend contract it implements, its own version, its targets, its capabilities, the host tools it needs, the contribution types of plugins and the sections of `haylen.json` it reads. The core picks a backend by the targets it declares and checks a request against the capabilities before it calls the backend."""
+    """What a backend declares about itself before it does anything: its name, the version of the backend contract it implements, its own version, its targets, its operations, the host tools it needs, the contribution types of plugins and the sections of `haylen.json` it reads. The core picks a backend by the targets it declares and checks a request against the operations before it calls the backend."""
 
     name: str
     contract: int
     version: str
-    targets: tuple[TargetDescription, ...]
-    capabilities: frozenset[Capability]
+    targets: tuple[AppTarget, ...]
+    operations: frozenset[Operation]
     tools: tuple[str, ...]
     contribution_types: Mapping[str, ContributionType]
     override_sections: Mapping[str, OverrideSection]
 
-    def target(self, name: str) -> TargetDescription | None:
+    def target(self, name: str) -> AppTarget | None:
         return next((target for target in self.targets if target.name == name), None)

@@ -2,12 +2,8 @@ from enum import StrEnum
 
 
 class Capability(StrEnum):
-    """An operation that a backend declares for its targets. Preparing, building and verifying are what every backend offers, and the others are optional, so a backend without a device launcher or signing still builds apps."""
+    """A capability of a system that the engine uses where the system allows it, which the contract of ports names: loading native libraries, mapping executable memory and starting processes. An engine port declares the capabilities of each of its targets, and a backend target names the ones it needs."""
 
-    PREPARE = "prepare"
-    BUILD = "build"
-    VERIFY = "verify"
-    RUN = "run"
-    DEVICES = "devices"
-    PACKAGE = "package"
-    SIGN = "sign"
+    DYNAMIC_LIBRARIES = "dynamicLibraries"
+    EXECUTABLE_MEMORY = "executableMemory"
+    PROCESSES = "processes"

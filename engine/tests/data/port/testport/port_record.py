@@ -4,6 +4,7 @@ from pathlib import Path
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
+from haylen.model.capability import Capability
 
 
 @dataclass(frozen=True)
@@ -14,7 +15,7 @@ class PortRecord:
 
     platform: str
     contract: int
-    capabilities: frozenset[str]
+    capabilities: frozenset[Capability]
     host_tools: tuple[str, ...]
     app_function: str
     release_profile: str
@@ -29,7 +30,7 @@ class PortRecord:
         return PortRecord(
             platform=document["platform"],
             contract=int(document["contract"]),
-            capabilities=frozenset(document["capabilities"]),
+            capabilities=frozenset(Capability(capability) for capability in document["capabilities"]),
             host_tools=tuple(document["hostTools"]),
             app_function=document["appFunction"],
             release_profile=document["releaseProfile"],

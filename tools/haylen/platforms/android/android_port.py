@@ -12,11 +12,9 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.port_description import PortDescription
-from haylen.model.port_target import PortTarget
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
-from haylen.model.target_environment import TargetEnvironment
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.android_ndk import AndroidNdk
@@ -41,19 +39,8 @@ class AndroidPort(EnginePort):
     SDK_LIBRARIES: ClassVar[dict[str, str]] = {SdkSlice.ENGINE: "libhaylen.a", SdkSlice.RUNTIME: "libhaylen-runtime.a", SdkSlice.LUA: "libhaylen-lua.a", SdkSlice.PLAYER: "haylen-player.o"}
 
     def describe(self) -> PortDescription:
-        target = PortTarget(
-            name=AndroidPlatform.TARGET,
-            system=AndroidPlatform.SYSTEM,
-            environment=TargetEnvironment.DEVICE,
-            abis=AndroidPlatform.ABIS,
-            toolchain=AndroidPlatform.TOOLCHAIN,
-            runtime=AndroidPlatform.RUNTIME,
-            minimum_system_version=str(AndroidPlatform.MINIMUM_API),
-            graphics_apis=AndroidPlatform.GRAPHICS_APIS,
-            shader_languages=AndroidPlatform.SHADER_LANGUAGES,
-            capabilities=AndroidPlatform.CAPABILITIES,
-        )
-        return PortDescription(AndroidPort.NAME, Contract.ENGINE_PORT, AndroidPort.VERSION, (target,), ("Android SDK", "Android NDK", "JDK", "Gradle", "cmake", "ninja"), ())
+        tools = ("Android SDK", "Android NDK", "JDK", "Gradle", "cmake", "ninja")
+        return PortDescription(AndroidPort.NAME, Contract.ENGINE_PORT, AndroidPort.VERSION, (AndroidPlatform.ENGINE,), tools, (), frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
         sdk = AndroidSdk(self.context.environment)
@@ -105,19 +92,8 @@ class AndroidPort(EnginePort):
             AndroidPlatform.PLAYER_FILE: f"{AndroidPort.PLAYERS_FOLDER}/{abi}/libhaylen.so",
             SdkSlice.SHADERS: f"{AndroidPort.ABIS_FOLDER}/{abi}/{SdkSlice.SHADERS_FOLDER.as_posix()}",
         }
-        return SdkSlice(
-            system=AndroidPlatform.SYSTEM,
-            environment=TargetEnvironment.DEVICE,
-            architectures=(abi,),
-            abi=abi,
-            toolchain=AndroidPlatform.TOOLCHAIN,
-            runtime=AndroidPlatform.RUNTIME,
-            minimum_system_version=str(AndroidPlatform.MINIMUM_API),
-            graphics_apis=AndroidPlatform.GRAPHICS_APIS,
-            capabilities=AndroidPlatform.CAPABILITIES,
-            libraries={name: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()},
-            files=files,
-        )
+        libraries = {name: f"{AndroidPort.ABIS_FOLDER}/{abi}/lib/{file}" for name, file in AndroidPort.SDK_LIBRARIES.items()}
+        return SdkSlice.of(AndroidPlatform.ENGINE, (abi,), libraries, files)
 
     def build_abi(self, request: SdkRequest, abi: str) -> CMakeTree:
         """Builds the player library and the SDK of one ABI in its tree under `build/engine` and installs both into the SDK folder."""

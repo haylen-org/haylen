@@ -6,7 +6,7 @@ from haylen.content.content_tool import ContentTool
 from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
-from haylen.core.errors.missing_capability_error import MissingCapabilityError
+from haylen.core.errors.missing_operation_error import MissingOperationError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
@@ -14,9 +14,9 @@ from haylen.extensions.backend_registry import BackendRegistry
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
-from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
@@ -39,7 +39,7 @@ from haylen.shaders.app_shaders import AppShaders
 
 @dataclass(frozen=True)
 class AppPipeline:
-    """The one pipeline of every app, Lua or C++, on every target: the manifest, the target and its capabilities, the plugins of the target, the SDK, the resolved product, then the preparation, the build, the verification and the launch by the backend of the target. Each step checks that the backend declares the capability before it calls it, and the commands call these steps instead of any backend directly."""
+    """The one pipeline of every app, Lua or C++, on every target: the manifest, the target and its operations, the plugins of the target, the SDK, the resolved product, then the preparation, the build, the verification and the launch by the backend of the target. Each step checks that the backend declares the operation before it calls it, and the commands call these steps instead of any backend directly."""
 
     # What the step of an SDK that an app command builds tells the developer, since its first build compiles the whole engine.
     SDK_BUILD_NOTE = "No installed SDK holds the engine of these sources for the target, so the command builds it once before the app. A first build compiles the whole engine, which takes about ten minutes with a warm compiler cache and up to an hour without one, and a later build compiles only what changed."
@@ -94,24 +94,24 @@ class AppPipeline:
 
     def missing_architectures(self, request: ProductRequest) -> tuple[str, ...]:
         """Returns the architectures of the request that no installed SDK of the current engine sources holds in the configuration of the engine, which only a build of the SDK makes."""
-        description = self.registry.target(request.target).description
+        description = self.registry.target(request.target)
         selector = SdkSelector(self.installed_sdks(), Repository.engine_revision())
         app = AppManifest.load(request.app_folder)
-        return tuple(target.architecture for target in ProjectResolver.target_ids(description, request, app) if selector.lacks(target, request.engine_configuration))
+        return tuple(target.architecture for target in ProjectResolver.targets(description, request, app) if selector.lacks(target, request.engine_configuration))
 
-    def backend(self, product: ResolvedProduct, capability: Capability) -> PlatformBackend:
-        target = self.registry.target(product.target_name)
-        if capability not in target.platform.capabilities:
-            raise MissingCapabilityError(f'The backend "{target.platform.name}" of "{product.target_name}" does not {capability.value} apps.')
-        return target.backend
+    def backend(self, product: ResolvedProduct, operation: Operation) -> PlatformBackend:
+        entry = self.registry.entry(product.target_name)
+        if operation not in entry.description.operations:
+            raise MissingOperationError(f'The backend "{entry.description.name}" of "{product.target_name}" does not {operation.value} apps.')
+        return entry.backend
 
-    def require(self, product: ResolvedProduct, capability: Capability) -> None:
-        """Fails when the backend of a resolved product lacks a capability that a command ends with, such as running or packaging, before the command prepares or builds anything."""
-        self.backend(product, capability)
+    def require(self, product: ResolvedProduct, operation: Operation) -> None:
+        """Fails when the backend of a resolved product lacks an operation that a command ends with, such as running or packaging, before the command prepares or builds anything."""
+        self.backend(product, operation)
 
     def check(self, product: ResolvedProduct) -> None:
         """Fails before any native tool runs when this machine lacks a tool that the targets of the product need."""
-        backend = self.registry.target(product.target_name).backend
+        backend = self.registry.entry(product.target_name).backend
         for project in product.projects:
             report = backend.check_environment(project.target)
             if not report.ready:
@@ -119,7 +119,7 @@ class AppPipeline:
                 raise MissingToolchainError(f'This machine lacks what "{product.target_name}" needs. The command "haylen doctor --target {product.target_name}" shows it too:\n{lines}')
 
     def prepare(self, product: ResolvedProduct) -> PreparedProject:
-        backend = self.backend(product, Capability.PREPARE)
+        backend = self.backend(product, Operation.PREPARE)
         self.check(product)
         AppShaders(self.context, product.primary.sdk).update(product.app.folder)
         self.shader_packages().write(product)
@@ -141,7 +141,7 @@ class AppPipeline:
         return ReleasePackage.of(product)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:
-        backend = self.backend(prepared.product, Capability.BUILD)
+        backend = self.backend(prepared.product, Operation.BUILD)
         self.context.terminal.step(f'Building "{prepared.product.app.name}" for "{prepared.product.target_name}"')
         product = backend.build(prepared)
         ProductRecord.save(product)
@@ -149,24 +149,24 @@ class AppPipeline:
 
     def last_build(self, product: ResolvedProduct) -> BuildProduct:
         """Returns the product that the last build of a resolved product made, which `app verify` examines without building again."""
-        return ProductRecord.load(product, self.registry.target(product.target_name).platform.name)
+        return ProductRecord.load(product, self.registry.entry(product.target_name).description.name)
 
     def verify(self, product: BuildProduct) -> VerificationReport:
-        backend = self.backend(product.prepared.product, Capability.VERIFY)
+        backend = self.backend(product.prepared.product, Operation.VERIFY)
         report = GenericVerifier.verify(product)
         if report.passed:
             report = report.joined(backend.verify(product))
         return report
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        self.backend(product.prepared.product, Capability.RUN).run(product, launch)
+        self.backend(product.prepared.product, Operation.RUN).run(product, launch)
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
-        return self.backend(product.prepared.product, Capability.PACKAGE).package(product, request)
+        return self.backend(product.prepared.product, Operation.PACKAGE).package(product, request)
 
     def sign(self, target_name: str, request: SigningRequest) -> tuple[str, ...]:
-        """Creates a signing key of an app for a target, which needs no resolved project, through the backend of the target when it declares the capability."""
-        target = self.registry.target(target_name)
-        if Capability.SIGN not in target.platform.capabilities:
-            raise MissingCapabilityError(f'The backend "{target.platform.name}" of "{target_name}" does not create signing keys.')
-        return target.backend.sign(request)
+        """Creates a signing key of an app for a target, which needs no resolved project, through the backend of the target when it declares the operation."""
+        entry = self.registry.entry(target_name)
+        if Operation.SIGN not in entry.description.operations:
+            raise MissingOperationError(f'The backend "{entry.description.name}" of "{target_name}" does not create signing keys.')
+        return entry.backend.sign(request)

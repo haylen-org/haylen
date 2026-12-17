@@ -1,14 +1,14 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 
 
 @dataclass(frozen=True)
 class ProductComponent:
     """A part of a built product that serves one target, such as the native library of one Android ABI or the slice of one architecture, which the verification checks against its target."""
 
-    target: TargetId
+    target: Target
     path: Path
     kind: str
 

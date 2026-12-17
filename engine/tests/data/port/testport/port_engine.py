@@ -1,3 +1,4 @@
+import dataclasses
 from pathlib import Path
 from types import MappingProxyType
 
@@ -9,13 +10,15 @@ from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.extensions.contract import Contract
 from haylen.extensions.engine_port import EnginePort
+from haylen.model.capability import Capability
+from haylen.model.engine_target import EngineTarget
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.host_tool import HostTool
 from haylen.model.port_description import PortDescription
-from haylen.model.port_target import PortTarget
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
+from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.build_tools import BuildTools
@@ -34,27 +37,22 @@ class PortEngine(EnginePort):
     MINIMUM_SYSTEM_VERSION = "1.0"
     GRAPHICS_APIS = ("port",)
     SHADER_LANGUAGES = ("spirv",)
-    CAPABILITIES = frozenset({"dynamicLibraries"})
+    CAPABILITIES = frozenset({Capability.DYNAMIC_LIBRARIES})
     # The runtime of the test port compiles on the desktops, whose machines play its apps.
     HOSTS = frozenset({"macos", "linux", "windows"})
     TOOLS = ("cmake", "ninja", "haylen-shaderc")
     FOLDER = Path(__file__).resolve().parents[1]
 
     def describe(self) -> PortDescription:
+        return PortDescription(PortEngine.NAME, Contract.ENGINE_PORT, PortEngine.VERSION, (PortEngine.engine_target(),), PortEngine.TOOLS, (), frozenset())
+
+    @staticmethod
+    def engine_target() -> EngineTarget:
+        """The target of the engine of the test port on the architecture of this machine."""
         architecture = Host.architecture()
-        target = PortTarget(
-            name=PortEngine.TARGET,
-            system=PortEngine.PLATFORM,
-            environment=TargetEnvironment.HOST,
-            abis=MappingProxyType({architecture: f"{PortEngine.PLATFORM}-{architecture}"}),
-            toolchain=PortEngine.TOOLCHAIN,
-            runtime=PortEngine.RUNTIME,
-            minimum_system_version=PortEngine.MINIMUM_SYSTEM_VERSION,
-            graphics_apis=PortEngine.GRAPHICS_APIS,
-            shader_languages=PortEngine.SHADER_LANGUAGES,
-            capabilities=PortEngine.CAPABILITIES,
-        )
-        return PortDescription(PortEngine.NAME, Contract.ENGINE_PORT, PortEngine.VERSION, (target,), PortEngine.TOOLS, ())
+        abis = MappingProxyType({architecture: f"{PortEngine.PLATFORM}-{architecture}"})
+        target = Target(PortEngine.TARGET, PortEngine.PLATFORM, TargetEnvironment.HOST, abis, PortEngine.TOOLCHAIN, PortEngine.MINIMUM_SYSTEM_VERSION)
+        return EngineTarget(target, PortEngine.RUNTIME, PortEngine.GRAPHICS_APIS, PortEngine.SHADER_LANGUAGES, PortEngine.CAPABILITIES)
 
     def check_environment(self, target: str) -> EnvironmentReport:
         problems = []
@@ -93,19 +91,10 @@ class PortEngine(EnginePort):
                 raise BuildError(f'The SDK installed into `{Repository.shown(installed)}` lacks the host tool "{name}" that its port declares. Build the SDK again.')
             tools.append(HostTool(name, Host.system(), architecture, path.relative_to(request.folder).as_posix()))
         package = EngineSdkTree.package_folder(installed)
-        added = SdkSlice(
-            system=PortEngine.PLATFORM,
-            environment=TargetEnvironment.HOST,
-            architectures=(architecture,),
-            abi=f"{PortEngine.PLATFORM}-{architecture}",
-            toolchain=PortEngine.TOOLCHAIN,
-            runtime=PortEngine.RUNTIME,
-            minimum_system_version=PortEngine.MINIMUM_SYSTEM_VERSION,
-            graphics_apis=tree.graphics_apis(),
-            capabilities=record.capabilities,
-            libraries=MappingProxyType(EngineSdkTree.libraries(installed, request.folder)),
-            files=MappingProxyType({"cmake": package.relative_to(request.folder).as_posix(), SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix()}),
-        )
+        # The slice holds the graphics APIs that the engine tree built and the capabilities that the CMake port declares.
+        built = dataclasses.replace(PortEngine.engine_target(), graphics_apis=tree.graphics_apis(), capabilities=record.capabilities)
+        files = {"cmake": package.relative_to(request.folder).as_posix(), SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix()}
+        added = SdkSlice.of(built, (architecture,), EngineSdkTree.libraries(installed, request.folder), files)
         return folder.save(added, tuple(tools))
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:

@@ -39,15 +39,15 @@ class ContentTool:
         """The targets of this machine, in the order of their names, whose engine port builds an SDK that carries the content tool."""
         names = []
         for target in registry.targets():
-            description = target.description
-            if description.system != Host.system() or description.environment is not TargetEnvironment.HOST or Host.system() not in description.hosts:
+            system = target.target
+            if system.system != Host.system() or system.environment is not TargetEnvironment.HOST or Host.system() not in target.hosts:
                 continue
             try:
-                port, _ = registry.port_for(description)
+                port, _ = registry.port_for(target)
             except UnsupportedTargetError:
                 continue
             if ContentTool.NAME in port.description.host_tools:
-                names.append(description.name)
+                names.append(target.name)
         return tuple(sorted(names))
 
     @staticmethod

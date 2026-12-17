@@ -20,7 +20,7 @@ class AndroidBackendTest:
         fixture = AndroidFixture(tmp_path)
         registry = BackendRegistry(fixture.context, [("android", lambda: AndroidBackend)], [("android", lambda: AndroidPort)])
 
-        port, target = registry.port_for(registry.target("android").description)
+        port, target = registry.port_for(registry.target("android"))
 
         assert registry.problems == []
         assert (port.name, target.name) == ("android", "android")

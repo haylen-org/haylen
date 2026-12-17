@@ -321,7 +321,7 @@ haylen doctor [--target <name>]
 
 Shows, for every target or for one, its backend, the engine port that builds its engine, its installed SDKs and every tool it needs with its version and path, and what is missing with how to get it. It downloads nothing and accepts no license.
 
-The group `Targets` holds a table of the targets with their state: ready, without an SDK yet, which the first app build builds, with an SDK built by an older Haylen or unreadable, which a new build replaces, with problems, or of another host. The group `Tools` lists each tool once, with the targets that need it, and the group `Problems` lists every problem once. With `--target`, the description and the capabilities of the target follow its row.
+The group `Targets` holds a table of the targets with their state: ready, without an SDK yet, which the first app build builds, with an SDK built by an older Haylen or unreadable, which a new build replaces, with problems, or of another host. The group `Tools` lists each tool once, with the targets that need it, and the group `Problems` lists every problem once. With `--target`, the description of the target and the operations of its backend follow its row.
 
 ```text
 Haylen 0.0.1 on macos arm64
@@ -348,7 +348,7 @@ Problems  2
   ✗ The target "linux" builds only on linux, and this machine runs "macos".
 ```
 
-Result: `host` (`system`, `architecture`), `problems` (the backends and engine ports that did not load) and `targets`, each with `target`, `backend`, `capabilities`, `port`, `sdk`, `tools` (each with `name`, `role`, `version`, `path` and `problem`), `problems` and `ready`.
+Result: `host` (`system`, `architecture`), `problems` (the backends and engine ports that did not load) and `targets`, each with `target`, `backend`, `operations`, `port`, `sdk`, `tools` (each with `name`, `role`, `version`, `path` and `problem`), `problems` and `ready`.
 
 ### devices
 
@@ -410,7 +410,7 @@ Result: the manifest `haylen-sdk.json` of the SDK with its `folder`: `format`, `
 haylen sdk join <folder> [<folder>...] [--output <folder>]
 ```
 
-Joins SDKs that hold different slices into one SDK, such as SDKs that several machines built side by side with `sdk build --output`. The SDKs must come from one engine port, the same engine sources and the same configuration, no two of them may hold the same slice, and the port must declare the capability `join`, which the Apple port does. The joined SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder, which cannot be one of the SDKs it joins.
+Joins SDKs that hold different slices into one SDK, such as SDKs that several machines built side by side with `sdk build --output`. The SDKs must come from one engine port, the same engine sources and the same configuration, no two of them may hold the same slice, and the port must declare the operation `join`, which the Apple port does. The joined SDK goes to `build/sdk/<port>-<configuration>/` unless `--output` names another folder, which cannot be one of the SDKs it joins.
 
 ```sh
 haylen sdk build --target ios --target ios-simulator --architecture arm64 --output build/slices/ios

@@ -1,6 +1,10 @@
 from types import MappingProxyType
 
 from haylen.core.repository import Repository
+from haylen.model.capability import Capability
+from haylen.model.engine_target import EngineTarget
+from haylen.model.target import Target
+from haylen.model.target_environment import TargetEnvironment
 from haylen.toolchains.android_ndk import AndroidNdk
 
 
@@ -9,7 +13,6 @@ class AndroidPlatform:
 
     SYSTEM = "android"
     PLATFORM = "android"
-    TARGET = "android"
     # The architectures of Android are its binary interfaces, which the commands take by their names.
     ABIS = MappingProxyType({abi: abi for abi in AndroidNdk.ABIS})
     TOOLCHAIN = f"ndk-{AndroidNdk.VERSION}"
@@ -17,7 +20,9 @@ class AndroidPlatform:
     MINIMUM_API = AndroidNdk.MINIMUM_API
     GRAPHICS_APIS = ("vulkan", "openGlEs")
     SHADER_LANGUAGES = ("spirv", "glsl300es", "glsl310es")
-    CAPABILITIES = frozenset({"dynamicLibraries", "executableMemory", "processes"})
+    CAPABILITIES = frozenset(Capability)
+    TARGET = Target("android", SYSTEM, TargetEnvironment.DEVICE, ABIS, TOOLCHAIN, str(MINIMUM_API))
+    ENGINE = EngineTarget(TARGET, RUNTIME, GRAPHICS_APIS, SHADER_LANGUAGES, CAPABILITIES)
     RELEASE_PROFILE = "android"
     # The Gradle project of the Android libraries of the engine, and the libraries that it publishes as `dev.haylen:<module>`.
     LIBRARY_PROJECT = Repository.ENGINE / "platform" / "android"
