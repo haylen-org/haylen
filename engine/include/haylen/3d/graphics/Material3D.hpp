@@ -89,14 +89,15 @@ class Material3D final {
         // The distance in meters over which a blended surface of a surface shader fades where it meets the opaque surfaces behind it, so its edge never cuts through them, as soft particles, smoke and fog do, and 0 for a hard edge. A soft surface makes its view draw a G-buffer, whose depth it reads.
         float softDistance = 0.0F;
 
-        // A surface shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/surface3d.glsl`, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface, and may move each vertex. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws the surface in the transmissive pass, whose share the shader gives.
+        // A shader of the app or a plugin, a `.shader` package compiled from a source that includes `haylen/surface3d.glsl`, a surface shader, which gives each point of the surface its color, alpha, normal and the rest of the model of glTF in place of the standard surface and may move each vertex, or from a source that includes `haylen/raw3d.glsl` and declares the program `raw3d`, a raw shader, which writes its own vertex and fragment stages and draws its color as it is, unlit. Its uniforms and textures take their values through `set` and `setTexture`, while the options keep the model, the alpha mode with its cutoff, the depth write, the faces and the overlay queue. The textures and factors of the standard surface stay unread, and a transmission above 0 draws a surface shader in the transmissive pass, whose share the shader gives.
         graphics::Shader shader{};
     };
 
-    // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/surface3d.glsl` declares.
+    // The program that every surface shader holds, with a variant for each pass, mesh and material that `haylen/surface3d.glsl` declares, and the program of every raw shader, whose variants `haylen/raw3d.glsl` declares unless the source declares its own.
     static constexpr std::string_view kSurfaceProgram = "surface3d";
+    static constexpr std::string_view kRawProgram = "raw3d";
 
-    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is not a surface shader or declares a multisampled texture, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
+    // Makes a material of the options. Throws `std::invalid_argument` for a shader that is neither a surface shader nor a raw shader or that declares a multisampled texture, a raw shader of a lit material or with a soft distance, a cutoff, a metallic share, a roughness, an occlusion strength or a transmission outside 0 to 1, an index of refraction below 1, a thickness below 0, an attenuation distance that is not above 0, a transmission above 0 for an unlit surface or a masked or hashed one, a color, a normal scale or an emissive strength that is not finite, an emissive strength below 0, a soft distance that is not a finite number of 0 or more or that a material without a surface shader or with transmission asks for, a texture that is not flat, or a metallic and roughness, normal or occlusion texture whose color space is not `Linear`.
     [[nodiscard]] static Material3D create(const Options& options);
     [[nodiscard]] static Material3D create();
 
@@ -154,6 +155,8 @@ class Material3D final {
 
     static void check(const Options& options);
     static void checkShader(const graphics::Shader& shader);
+    static void checkRaw(const Options& options);
+    [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     [[nodiscard]] const graphics::Shader::Uniform& findUniform(std::string_view name) const;
     static void checkTexture(const graphics::Texture& texture, std::string_view role);
     static void checkData(const graphics::Texture& texture, std::string_view role);

@@ -130,6 +130,9 @@ void main() {
 
     // The tone mapping of 3D of the test data, `shaders/soft-tone.glsl`, which takes each channel of light x to 1 - exp(-x times the first of the tone settings of the camera).
     [[nodiscard]] static const std::vector<std::uint8_t>& softTone();
+
+    // The raw shader of 3D of the test data, `shaders/raw-pattern.glsl`, whose vertices move along x by the uniform `test_push` and whose color is the uniform `test_tint` times the texture `test_texture`, drawn with the normal of its mesh.
+    [[nodiscard]] static const std::vector<std::uint8_t>& rawPattern();
 };
 
 } // namespace haylen::test

@@ -511,6 +511,7 @@ Render worlds of meshes and lights drawn through 3D cameras into views among the
 | `G3D-038` | Mirrors, refractors and portals | A mirror on a wall, a pool whose water shows its floor closer than it lies, or a door whose portal opens onto a garden far away, seen from a camera that the person turns, each surface showing the view that a camera of its own draws into a render target. |  |
 | `G3D-039` | Group cameras and panoramas | A courtyard of colored pillars seen through three panes of a group camera that prepares the courtyard once for all three, or captured in every direction into a cube, an equirectangular or a stereo panorama, which a board in the courtyard and a sprite both show. |  |
 | `G3D-040` | Transform gizmo | A small editor on the stage, where the person picks a crate, a lamp or a gate and moves, turns and scales it with the transform gizmo, along the axes of the world or of the object and free or snapped to a grid and to angles, with the view gizmo in the corner that turns the camera along an axis and a handle of the test that drags the reach of the lamp, which a ring on the plinth shows. |  |
+| `G3D-041` | Raw shaders | A hologram globe whose bands scroll up over a projector and a blob of two balls that melt together and part, each drawn by a raw shader that writes its own vertex and fragment stages, the blob marching its rays and writing its depth, so it casts its shadow, takes the ambient occlusion of the stage and an outline, with the time of the world running or held still. |  |
 
 #### 3D animation (A3D)
 

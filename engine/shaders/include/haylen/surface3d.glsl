@@ -21,6 +21,7 @@
 @feature outline HAYLEN_OUTLINE
 @feature transmittance HAYLEN_TRANSMITTANCE
 @feature fragdepth HAYLEN_FRAGMENT_DEPTH
+@include haylen/draw3d.glsl
 @include haylen/view3d.glsl
 @include haylen/tone3d.glsl
 @include haylen/alpha3d.glsl
@@ -28,18 +29,7 @@
 @include haylen/lighting3d.glsl
 @include haylen/deform3d.glsl
 @vs haylen_surface3d_vs
-// The block of the view: the matrix from the world to clip space, the row that gives the depth of a point along the camera, for logarithmic depth the two numbers that turn that depth into the depth of clip space, the matrix and the row of the frame before, the size of the view in pixels, the position of the camera with the time of the world in seconds, the right and up axes of the camera with the time of the world in the frame before, which a shadow map of a light takes from the view it draws for, so a surface that faces the camera casts the shadow of what the camera sees.
-layout(binding=0) uniform haylen_surface_view {
-    mat4 haylen_view_projection;
-    vec4 haylen_view_depth_row;
-    vec4 haylen_clip_depth;
-    mat4 haylen_previous_view_projection;
-    vec4 haylen_previous_depth_row;
-    vec4 haylen_view_pixels;
-    vec4 haylen_view_eye;
-    vec4 haylen_view_right;
-    vec4 haylen_view_up;
-};
+@include_block haylen_view_block3d
 
 in vec3 position;
 #ifdef HAYLEN_NORMAL
@@ -55,59 +45,7 @@ in vec2 uv0;
 in vec4 color;
 #endif
 
-// The data of the instance, which the renderer keeps for every instance of a world, and for every member of a batch: the rows of its world matrix, its tint in linear light, the rows of its world matrix in the frame before, and for a skinned or morphed mesh the texel of the directory of its palette and its weights in the deformation image of its world, which the copies of a batch share with their instance. A device with storage buffers keeps the records of 29 floats, which match `kInstanceRecordSize` of the renderer, in a storage buffer, and a vertex buffer that steps once for each instance gives the index of the record of each instance, while the other devices take the records themselves from that vertex buffer.
-#ifdef HAYLEN_STORAGE_BUFFERS
-in uint haylen_instance_index;
-layout(binding=2) readonly buffer haylen_instance_records {
-    float haylen_instance_floats[];
-};
-
-vec4 haylen_instance_row0;
-vec4 haylen_instance_row1;
-vec4 haylen_instance_row2;
-vec4 haylen_instance_tint;
-#ifdef HAYLEN_MOTION
-vec4 haylen_previous_row0;
-vec4 haylen_previous_row1;
-vec4 haylen_previous_row2;
-#endif
-#if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH)
-float haylen_instance_deform;
-#endif
-
-vec4 haylen_instance_vector(int first) {
-    return vec4(haylen_instance_floats[first], haylen_instance_floats[first + 1], haylen_instance_floats[first + 2], haylen_instance_floats[first + 3]);
-}
-
-void haylen_read_instance() {
-    int first = int(haylen_instance_index) * 29;
-    haylen_instance_row0 = haylen_instance_vector(first);
-    haylen_instance_row1 = haylen_instance_vector(first + 4);
-    haylen_instance_row2 = haylen_instance_vector(first + 8);
-    haylen_instance_tint = haylen_instance_vector(first + 12);
-#ifdef HAYLEN_MOTION
-    haylen_previous_row0 = haylen_instance_vector(first + 16);
-    haylen_previous_row1 = haylen_instance_vector(first + 20);
-    haylen_previous_row2 = haylen_instance_vector(first + 24);
-#endif
-#if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH)
-    haylen_instance_deform = haylen_instance_floats[first + 28];
-#endif
-}
-#else
-in vec4 haylen_instance_row0;
-in vec4 haylen_instance_row1;
-in vec4 haylen_instance_row2;
-in vec4 haylen_instance_tint;
-#ifdef HAYLEN_MOTION
-in vec4 haylen_previous_row0;
-in vec4 haylen_previous_row1;
-in vec4 haylen_previous_row2;
-#endif
-#if defined(HAYLEN_SKIN) || defined(HAYLEN_MORPH)
-in float haylen_instance_deform;
-#endif
-#endif
+@include_block haylen_instance3d
 
 out vec3 haylen_world_position;
 #ifdef HAYLEN_NORMAL
@@ -156,20 +94,6 @@ struct HaylenVertex {
     vec3 up;
     bool previous;
 };
-
-// The matrix of the rows of a world matrix, whose last row is that of an affine transform.
-mat4 haylen_rows_matrix(vec4 row0, vec4 row1, vec4 row2) {
-    return transpose(mat4(row0, row1, row2, vec4(0.0, 0.0, 0.0, 1.0)));
-}
-
-// The turn of the normals of the world matrix: the cofactors of its upper 3 by 3 part, which turn a normal as the inverse transposed matrix does up to a positive scale, signed by its determinant, so a mirrored instance keeps its normals facing out.
-mat3 haylen_normal_matrix(mat4 model) {
-    vec3 x = model[0].xyz;
-    vec3 y = model[1].xyz;
-    vec3 z = model[2].xyz;
-    mat3 cofactors = mat3(cross(y, z), cross(z, x), cross(x, y));
-    return dot(x, cross(y, z)) < 0.0 ? -cofactors : cofactors;
-}
 
 @include_block haylen_deform3d
 
@@ -274,24 +198,7 @@ void main() {
 @end
 
 @fs haylen_surface3d_fs
-// The block of the draw: the alpha cutoff of the material, the distance in meters over which a soft surface fades, how the surface draws its alpha, 0 with an alpha of 1, 1 premultiplied over what lies behind it, 2 as the share of the samples of each pixel that it covers, 3 against the threshold of hashed alpha and 4 premultiplied and weighed by its distance for weighted transparency, and the turn of the noise of hashed alpha, below 0 for noise that stays on the surface, then the position of the camera with the time of the world in seconds, the four numbers that turn a depth of the depth image of the view into a distance along the camera, `(x * depth + y) / (z * depth + w)`, for the mask of outlines the style of the outline from 0 to 1 and the share of its distance by which a surface of the G-buffer may lie in front of the surface without hiding it, and for a surface that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays, as the shadow map of the sun, looks along.
-layout(binding=2) uniform haylen_surface_draw {
-    vec4 haylen_draw_settings;
-    vec4 haylen_draw_eye;
-    vec4 haylen_draw_depth;
-    vec4 haylen_draw_outline;
-    vec4 haylen_draw_clip_depth;
-    vec4 haylen_draw_clip_w;
-    vec4 haylen_draw_ray;
-};
-
-#if defined(HAYLEN_CASTER) && defined(HAYLEN_MOMENTS)
-// The light of the moments of a caster of a variance filter: the position of a spot or point light with 1 over its range, whose casters write their distance from it over its range, or 0 in its fourth number for a cascade of the sun, whose casters write their depth from 0 at its near plane to 1 at its far one, and 1 in the first number of the settings for the exponential variance filter and in the second when depth is reversed.
-layout(binding=3) uniform haylen_surface_moments {
-    vec4 haylen_moments_light;
-    vec4 haylen_moments_settings;
-};
-#endif
+@include_block haylen_draw_block3d
 
 in vec3 haylen_world_position;
 #ifdef HAYLEN_NORMAL
@@ -340,6 +247,7 @@ const int kHaylenRefractionPlanar = 2;
 
 @include_block haylen_view3d
 @include_block haylen_gamut3d
+@include_block haylen_view_lights3d
 @include_block haylen_srgb3d
 @include_block haylen_alpha3d
 @include_block haylen_expand3d
@@ -546,14 +454,7 @@ void main() {
     if (haylen_draw_settings.z < 0.5 || (haylen_draw_settings.z > 2.5 && haylen_draw_settings.z < 3.5)) {
         result.a = 1.0;
     }
-    // A view whose format holds no light below 0 brings a color outside sRGB, such as one of a texture of Display P3, into its gamut with its hue kept, and a view of 8 bits keeps its light compressed as x / (1 + x), which its output expands, so light above white survives the bytes of its image.
-    vec3 shown = result.rgb * haylen_eye.w;
-    if (haylen_light_counts.w > 0.5) {
-        shown = haylen_fit_gamut(shown, vec3(0.2126, 0.7152, 0.0722));
-    }
-    if (haylen_light_counts.z > 0.5) {
-        shown = shown / (1.0 + shown);
-    }
+    vec3 shown = haylen_view_light(result.rgb);
 
     // Blended surfaces draw premultiplied by their alpha, with the alpha that covers what lies behind them lowered by their additive share, the samples that a masked surface covers take its color as it is, and opaque surfaces keep an alpha of 1.
     haylen_frag_color = haylen_draw_settings.z > 1.5 && haylen_draw_settings.z < 2.5 ? vec4(shown, result.a) : vec4(shown * result.a, result.a);
@@ -567,21 +468,7 @@ void main() {
         haylen_frag_color *= clamp(1.0 / (1e-5 + pow(distance / 5.0, 2.0) + pow(distance / 200.0, 6.0)), 1e-3, 300.0);
     }
 #elif defined(HAYLEN_MOMENTS)
-    float cascade_depth = haylen_moments_settings.y > 0.5 ? 1.0 - depth_written : depth_written;
-    float depth = haylen_moments_light.w > 0.0 ? length(f.world_position - haylen_moments_light.xyz) * haylen_moments_light.w : cascade_depth;
-    if (haylen_moments_settings.x > 0.5) {
-        float warped = depth * 2.0 - 1.0;
-        float positive = exp(kHaylenMomentsExponent * warped);
-        float negative = -exp(-kHaylenMomentsExponent * warped);
-        haylen_frag_moments = vec4(positive, positive * positive, negative, negative * negative);
-    } else {
-        // The square of the depth takes the spread of the depth over the pixel, which keeps a sloped surface from shadowing itself. Each moment keeps the half float nearest to it and what that half float misses, since the variance comes from the difference of two close moments, which one half float would lose, and the blur and the blend of the lookups add both parts alike.
-        float across = dFdx(depth);
-        float down = dFdy(depth);
-        vec2 moments = vec2(depth, depth * depth + 0.25 * (across * across + down * down));
-        vec2 nearest = unpackHalf2x16(packHalf2x16(moments));
-        haylen_frag_moments = vec4(nearest, moments - nearest);
-    }
+    haylen_frag_moments = haylen_caster_moments(f.world_position, depth_written);
 #elif defined(HAYLEN_TRANSMITTANCE)
     // A transparent caster lets through the share of the light that its alpha leaves uncovered, with the additive share of its light, which covers nothing, and of the share it covers, which scatters the light as an opaque surface does, its transmission through the faces that its volume reflects a share of, tinted by its base color and absorbed along its thickness. The map multiplies the light of every caster that a texel sees and keeps the depth of the nearest one in its alpha.
     float coverage = haylen_draw_settings.z > 0.5 ? clamp(s.alpha * (1.0 - clamp(s.additive, 0.0, 1.0)), 0.0, 1.0) : 1.0;

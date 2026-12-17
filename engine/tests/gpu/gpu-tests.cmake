@@ -76,6 +76,9 @@ haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/t
 # The surface shader of the image tests of 3D compiles into every variant that the surface contract declares, the way `haylen app shaders` compiles the surface shaders of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/pushed-surface.glsl" SYMBOL getPushedSurfaceShader)
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/marched-sphere.glsl" SYMBOL getMarchedSphereShader)
+# The raw shaders of the image tests of 3D compile into the variants that the raw library declares, or that their sources declare, the way `haylen app shaders` compiles the raw shaders of apps.
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/raw-pattern.glsl" SYMBOL getRawPatternShader)
+haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/gpu/shaders/raw-sphere.glsl" SYMBOL getRawSphereShader)
 # The tone mapping of the image tests of 3D compiles into the four variants of a tone mapping that the shader library declares, the way `haylen app shaders` compiles the tone mappings of apps.
 haylen_compile_shader(haylen-gpu-tests SOURCE "${haylen_tests_dir}/data/shaders/soft-tone.glsl" SYMBOL getSoftToneShader)
 # The reference cases of the 3D renderer read the glTF files of the grid of materials and of the textured cube from the program itself, so every platform reads them without files beside the tests.

@@ -48,4 +48,10 @@ const std::vector<std::uint8_t>& MaterialShaders::softTone() {
     return compiled;
 }
 
+// The raw pattern is compiled once for every test that needs it.
+const std::vector<std::uint8_t>& MaterialShaders::rawPattern() {
+    static const std::vector<std::uint8_t> compiled = compile("pattern", TestFiles::readText(TestPaths::getData() / "shaders" / "raw-pattern.glsl").c_str());
+    return compiled;
+}
+
 } // namespace haylen::test

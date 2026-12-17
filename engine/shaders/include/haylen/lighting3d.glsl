@@ -1,43 +1,5 @@
-// The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
+// The light of the surfaces of 3D, which `haylen/surface3d.glsl` pastes into the fragment stage of every surface shader with `@include_block haylen_lighting3d`: the lights block of a view with its clusters, the shadows of its lights, the light of its screen and the copy of its light behind transmissive surfaces, and the metallic and roughness model of glTF that reflects them. It reads the header of the lights and the depth image of the view that `haylen_view_lights3d` of `haylen/draw3d.glsl` declares, which the stage pastes before it. A surface shader reaches it through its hook alone, which fills a `HaylenSurface`.
 @block haylen_lighting3d
-// The header of the lights of the view: the position of the camera and the exposure of the view, the count of the lights without a position, which come first, and of those with one, with 1 in its third number for a view of 8 bits, the row of the view matrix that gives the depth of a point along the camera, the logarithmic depth of the view, 1 over its near distance, 1 over the base 2 logarithm of its far distance over its near one, and 1 when depth is reversed, the numbers that give the distance of a fragment from its position with logarithmic depth, the clusters of the lights with a position, the size of a tile in pixels, and their near distance, the scale of their slices and their far distance, and 1 in its first number when the effects of the view write the ambient occlusion into the occlusion image.
-#ifndef HAYLEN_CASTER
-layout(binding=3) uniform haylen_surface_lights {
-    vec4 haylen_eye;
-    vec4 haylen_light_counts;
-    vec4 haylen_depth_row;
-    vec4 haylen_log_depth_numbers;
-    vec4 haylen_fragment_numbers;
-    vec4 haylen_cluster_tiles;
-    vec4 haylen_cluster_slices;
-    vec4 haylen_screen_light;
-};
-#endif
-#ifdef HAYLEN_MOMENTS
-// The exponent that warps the depths of the exponential variance filter, the largest whose squares half floats hold, which the casters that write the moments and the surfaces that read them share.
-const float kHaylenMomentsExponent = 5.54;
-#endif
-
-#if defined(HAYLEN_SOFT) || defined(HAYLEN_TRANSMISSION) || defined(HAYLEN_OUTLINE)
-// The depth of the opaque and masked surfaces of the view, which its G-buffer holds, one sample for each pixel, which a soft surface and the mask of outlines read through a sampler of their own and a transmissive surface through the sampler of single texels.
-@sample_type haylen_view_depth depth
-layout(binding=14) uniform texture2D haylen_view_depth;
-#endif
-
-// 1 over the distance along the camera of a depth of the depth image of the view, through its logarithm for a view of logarithmic depth and otherwise through the four numbers of the draw block, `(z * depth + w) / (x * depth + y)`, so the far plane of a projection without one gives 0, where nothing lies.
-float haylen_scene_inverse_distance(float depth, vec4 numbers) {
-#ifdef HAYLEN_LOG_DEPTH
-    float spread = haylen_log_depth_numbers.z > 0.5 ? 1.0 - depth : depth;
-    return haylen_log_depth_numbers.x * exp2(-spread / haylen_log_depth_numbers.y);
-#else
-    return (numbers.z * depth + numbers.w) / (numbers.x * depth + numbers.y);
-#endif
-}
-#if defined(HAYLEN_SOFT) || defined(HAYLEN_OUTLINE)
-@sampler_type haylen_view_depth_sampler nonfiltering
-layout(binding=11) uniform sampler haylen_view_depth_sampler;
-#endif
-
 #ifdef HAYLEN_LIT
 // The lights of the view, at most 1024, which match `kMaxViewLights` of the renderer, four vectors each: its position and range, the direction its light travels and its type, its linear color times its intensity, and the cosine of the outer angle of a spot with the scale of its fade, the first tile of its shadows plus 1 and the channel of the occlusion image that holds its contact shadows, or the linear ground color of a hemisphere times its intensity. The clusters of the lights with a position lie in words of 32 bits: two for each cluster, the first of its lights in the list and their count, and after them the list, the place of each light in 16 bits, two to a word. A device with storage buffers reads both from storage buffers, and the others read them from one data image of floats 1024 texels wide: the vectors one to a texel in its first 4 rows, which match `kLightRows` of the renderer, and the words under them, two to a texel as their lower and upper halves of 16 bits.
 #ifdef HAYLEN_STORAGE_BUFFERS
