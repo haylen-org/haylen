@@ -1,31 +1,20 @@
 local assets = require('haylen.assets')
-local display = require('haylen.display')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local log = require('haylen.log')
 local scene = require('haylen.scene')
 local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
-local car = require('dashboard-car')
-
-local CarButtons = require('car-buttons')
-local CarMap = require('car-map')
 local Cluster = require('cluster')
 local Console = require('console')
 local Controls = require('controls')
 local Drive = require('drive')
-local Guidance = require('guidance')
 local Layout = require('layout')
-local Map = require('map')
 local Media = require('media')
 local Panels = require('panels')
 local Style = require('style')
 
 local Cockpit = haylen.class('Cockpit', scene.Scene)
-
--- The displays of CarPlay that show the map: the car display, the Dashboard of CarPlay and the instrument cluster.
-local carSurfaces = {'carplay', 'dashboard', 'cluster'}
 
 local iconNames = {'haylen', 'weather', 'thermometer', 'wifi', 'bluetooth', 'flag', 'bolt', 'tyre', 'leaf', 'traction', 'lane', 'cruise', 'trip', 'wheel', 'car', 'coolant'}
 
@@ -53,10 +42,6 @@ function Cockpit:enter()
     self.cluster = Cluster.new(images, icons)
     self.panels = Panels.new(images, icons)
     self.controls = Controls.new(self, self.drive, self.panels.map, self.media)
-    self.guidance = Guidance.new(self, self.drive, self.panels.map, car)
-    self.carButtons = CarButtons.new(self, car)
-    self.delta = 0
-    self:followCarDisplays()
     self.camera = graphics2d.newCamera()
     self.canvas = {debugDrawings = false}
     self.backdrop = {pivotX = 0, pivotY = 0}
@@ -65,44 +50,6 @@ function Cockpit:enter()
     self:listen('windowSafeAreaChanged', function() self:layOut() end)
     if haylen.platform == 'headless' then
         require('tour').start(self)
-    end
-end
-
--- Each display of CarPlay that shows the map gets a map of its own, with its own camera, names and night, which draws on an output of the display while the plugin adds it, so it comes and goes with the car. The map of the car display pans and previews the trips that the driver looks at there. It and the Dashboard follow the zoom of the map of the cockpit, which the zoom buttons of the car display change, and the instrument cluster has a zoom of its own, which the car changes.
-function Cockpit:followCarDisplays()
-    self.clusterZoom = {zoom = 1}
-    self.carViews = {}
-    for index, surface in ipairs(carSurfaces) do
-        local zoom = surface == 'cluster' and self.clusterZoom or self.panels.map
-        self.carViews[index] = {display = car.displays[surface], map = CarMap.new(self.drive, zoom, self.guidance), output = nil}
-    end
-    self.carView = self.carViews[1]
-
-    for _, shown in ipairs(display.list()) do
-        self:openCarDisplay(shown.id)
-    end
-    self:listen('displayConnected', function(info) self:openCarDisplay(info.display) end)
-    self:listen('outputClosed', function(info)
-        for _, view in ipairs(self.carViews) do
-            if view.output and info.output == view.output.id then
-                view.output = nil
-            end
-        end
-    end)
-    if car.available() then
-        local carMap = self.carView.map
-        car.onRecenter(function() carMap:recenter() end, {owner = self})
-        car.onPreview(function(event) carMap:preview(event.trip) end, {owner = self})
-        car.onClusterZoom(function(event) Map.changeZoom(self.clusterZoom, event.direction == 'in' and Map.zoomStep or 1 / Map.zoomStep) end, {owner = self})
-    end
-end
-
-function Cockpit:openCarDisplay(id)
-    for _, view in ipairs(self.carViews) do
-        if view.display == id and view.output == nil then
-            view.output = display.open(id, {clearColor = CarMap.palettes.night.ground})
-            log.info('The map draws on the display "' .. id .. '".')
-        end
     end
 end
 
@@ -131,9 +78,7 @@ function Cockpit:layOut()
 end
 
 function Cockpit:update(dt)
-    self.delta = dt
     self.drive:update(dt)
-    self.guidance:update(dt)
     self.controls:update(dt)
     self.media:update(dt)
 end
@@ -166,16 +111,6 @@ function Cockpit:render()
     panels:drawTyres(layout.tyres, drive)
     panels:drawAssistants(layout.assistants, drive)
     self.controls:draw(layout)
-    for _, view in ipairs(self.carViews) do
-        if view.output and view.output.shown then
-            view.map:draw(view.output, self.delta, view.display)
-        end
-    end
-    local carOutput = self.carView.output
-    if carOutput and carOutput.shown then
-        self.carButtons:request(carOutput.scale)
-    end
-    self.carButtons:render()
 end
 
 function Cockpit:exit()
