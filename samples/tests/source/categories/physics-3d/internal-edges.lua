@@ -1,4 +1,5 @@
 -- Crates that slide over a flat floor made of a mesh of many triangles: in the first pane they catch on the edges between the triangles and hop, in the second `enhancedInternalEdgeRemoval` leaves out the contacts with those edges, so they slide smoothly. The person launches a crate in both worlds toward the point of the floor they tap, grabs a crate and drags it across the floor, and changes the size of the triangles, the speed of the launch and the friction of the crates. The code card shows the calls with the values on screen.
+local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
@@ -20,6 +21,10 @@ InternalEdges.crateSize = 0.4
 InternalEdges.start = m.vec3(-4, 0.2, 0)
 InternalEdges.interval = 2
 
+-- The edges of the triangles draw as strips of this width, in meters, just over the floor.
+InternalEdges.edgeWidth = 0.014
+InternalEdges.edgeLift = 0.003
+
 function InternalEdges:enter()
     self.cell = 0.25
     self.speed = 3.5
@@ -36,6 +41,7 @@ function InternalEdges:enter()
     self:buildFloor()
     self.clock = InternalEdges.interval
     self:look({yaw = math.rad(-30), bounds = m.box({-4.5, 0, -2}, {4.5, 0.6, 2})})
+    self:legend({{'scenery', 'Edges of the triangles'}, {'accent', 'Crate'}})
 
     self:frame({
         code = self:codeText(),
@@ -72,18 +78,54 @@ function InternalEdges.grid(cell)
     return positions, indices
 end
 
--- Makes the floor of both worlds again from cells of the size on screen.
+-- The mesh of every edge of the triangles of the grid, each a thin strip just over the floor that faces up, so the person sees the edges that the crates catch on.
+function InternalEdges.edgeMesh(positions, indices)
+    local data = graphics3d.primitives.wireframe(graphics3d.newMeshData({positions = InternalEdges.points(positions), indices = indices}))
+    local strips = {positions = {}, normals = {}, indices = {}}
+    for index = 1, #data, 2 do
+        InternalEdges.addStrip(strips, data[index], data[index + 1])
+    end
+    return graphics3d.newMesh({positions = strips.positions, normals = strips.normals, indices = strips.indices})
+end
+
+function InternalEdges.points(positions)
+    local points = {}
+    for index, position in ipairs(positions) do
+        points[index] = m.vec3(position[1], position[2], position[3])
+    end
+    return points
+end
+
+-- Adds a strip from one end to the other, with both windings, so it shows from above whatever way the edge runs.
+function InternalEdges.addStrip(strips, from, to)
+    local along = to - from
+    local side = m.vec3(-along.z, 0, along.x):normalized() * (InternalEdges.edgeWidth / 2)
+    local lift = m.vec3(0, InternalEdges.edgeLift, 0)
+    local first = #strips.positions + 1
+    for _, corner in ipairs({from - side, from + side, to + side, to - side}) do
+        strips.positions[#strips.positions + 1] = corner + lift
+        strips.normals[#strips.normals + 1] = m.vec3(0, 1, 0)
+    end
+    for _, offset in ipairs({0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2}) do
+        strips.indices[#strips.indices + 1] = first + offset
+    end
+end
+
+-- Makes the floor of both worlds again from cells of the size on screen, with the edges of its triangles drawn over it.
 function InternalEdges:buildFloor()
     local positions, indices = InternalEdges.grid(self.cell)
     self.floor = physics3d.newMesh(positions, indices)
     self.triangles = #indices // 3
+    local edges = InternalEdges.edgeMesh(positions, indices)
     for _, half in ipairs(self.halves) do
         if half.ground then
             self:forget(half.ground)
             half.ground:destroy()
+            self:renderWorld(half.pane):remove(half.edges)
         end
         half.ground = half.world:addBody({type = 'static', shape = self.floor})
         self:show(half.ground, {shape = self.floor, pane = half.pane, color = 'ground'})
+        half.edges = self:renderWorld(half.pane):add({mesh = edges, materials = {self:material('scenery')}, castsShadows = false})
     end
 end
 
