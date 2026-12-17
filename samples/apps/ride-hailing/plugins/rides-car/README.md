@@ -45,7 +45,7 @@ The plugin runs three scenes of CarPlay, and hands the view of each to the engin
 | --- | --- | --- |
 | The car display, `CPTemplateApplicationScene`, whose window shows the base view under the templates of the app | `rides-car.carplay` | The map template with its bar, its map buttons, the previews of the trips and the panels of the guidance. |
 | The Dashboard, `CPTemplateApplicationDashboardScene`, which CarPlay shows beside other apps, such as the music that plays | `rides-car.dashboard` | The next maneuver of the guidance, or the shortcuts to the first two trips of `setTrips` while nothing guides. The Dashboard takes no touch on the map, and a tap there opens the app on the car display. |
-| The instrument cluster, `CPTemplateApplicationInstrumentClusterScene`, on a car whose cluster shows maps | `rides-car.cluster` | The next maneuver of the guidance, and the text "Choose a route on the car display" while nothing guides. The car zooms the map, which reaches the app as `clusterZoom`. |
+| The instrument cluster, `CPTemplateApplicationInstrumentClusterScene`, on a car whose cluster shows maps | `rides-car.cluster` | The next maneuver of the guidance, and the text "Choose a trip on the car display" while nothing guides. The car zooms the map, which reaches the app as `clusterZoom`. |
 
 Each view holds the engine with the reason `car` from the moment its scene connects until it disconnects, through `holdEngine` of the context, as [the engine without a window](../../../../../docs/core/lifecycle.md#the-engine-without-a-window) describes. So when CarPlay starts the app without the phone, such as when the person opens it from the car or the Dashboard shows it, the app runs its Lua without a window and draws its map at once. On each display:
 
