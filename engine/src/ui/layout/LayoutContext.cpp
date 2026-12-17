@@ -9,14 +9,14 @@ namespace haylen::ui {
 
 LayoutContext::LayoutContext(Context& ui, bool forcedPass) noexcept : context(ui), stats(ui.getLayoutStats()), density(ui.getBackend().getDensity()), revision(ui.getLayoutRevision()), forced(forcedPass) {}
 
-// A grid without pixels, such as that of a headless frame before it has a screen, leaves the value as it is, as does a length too long for the grid.
+// A grid without pixels, such as that of a headless frame before it has a screen, leaves the value as it is, as does a length too long for the grid. A value in the middle between two pixels rounds up wherever it lies, and a value within the slack under the middle counts as lying on it, so two edges a whole number of pixels apart always stay that number of pixels apart and a node keeps every pixel of the size it measured.
 float LayoutContext::roundTo(float value, float pixels) noexcept {
     const float scaled = value * pixels;
     if (!(pixels > 0.0F) || !std::isfinite(scaled)) {
         return value;
     }
 
-    return std::round(scaled) / pixels;
+    return std::floor(scaled + 0.5F + kPixelSlack) / pixels;
 }
 
 float LayoutContext::ceilTo(float value, float pixels) noexcept {
