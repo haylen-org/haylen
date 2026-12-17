@@ -1,5 +1,6 @@
 -- Tall stacks of crates with a crate on top: the first pane solves its stack with the passes and the mass of the top crate that the person picks, two passes and a top crate fifty times heavier at the start, which sway and drift apart, and the second with ten passes and crates of the same mass, which stand still until they fall asleep. The person knocks either stack with balls, grabs its crates, turns sleep on and off and builds both stacks again.
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 local ui = require('haylen.ui')
 
@@ -11,6 +12,10 @@ Stacks.panes = 2
 
 Stacks.levels = 10
 
+-- The side of the square floor and the height of the low rim around it, in meters, so the crates of a stack that falls stay on the floor in view.
+Stacks.floorSide = 10
+Stacks.rimHeight = 0.4
+
 -- The passes and the mass of the top crate, in crates, of the stack on the right, which the stack on the left starts far from.
 Stacks.solution = {passes = 10, ratio = 1}
 
@@ -20,6 +25,9 @@ function Stacks:enter()
     self.sleep = true
     self.crate = physics3d.newBox({0.5, 0.5, 0.5})
     self:build()
+    local half = Stacks.floorSide / 2
+    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box({-half, 0, -half}, {half, 5.75, half})})
+    self:legend({{'body', 'Moving'}, {'resting', 'Asleep'}})
     self:frame{
         code = self:source(),
         hint = 'Both stacks hold ten crates and a crate on top. Set the passes and the top crate of the stack on the left, and see it sway with few passes and a heavy top and stand still with more passes and close masses. Press and drag a crate, or hold the action button over it, to grab and throw it.',
@@ -41,7 +49,8 @@ function Stacks:build()
     self.halves = {}
     for index, settings in ipairs({{passes = self.passes, ratio = self.ratio}, Stacks.solution}) do
         local world = physics3d.newWorld({owner = self, velocitySteps = settings.passes, sleepEnabled = self.sleep})
-        self:show(world:addBody({type = 'static', shape = physics3d.newBox({6, 0.2, 4}), position = {0, -0.1, 0}}), {pane = index, color = 'ground'})
+        self:show(world:addBody({type = 'static', shape = physics3d.newBox({Stacks.floorSide, 0.2, Stacks.floorSide}), position = {0, -0.1, 0}}), {pane = index, color = 'ground'})
+        self:showAll(Stacks.addRim(world), {pane = index, color = 'scenery'})
         local crates = {}
         for level = 0, Stacks.levels do
             crates[#crates + 1] = world:addBody({shape = self.crate, position = {0, 0.25 + level * 0.5, 0}})
@@ -52,6 +61,20 @@ function Stacks:build()
         self:reach(world, {pane = index})
         self.halves[index] = {world = world, crates = crates, top = top}
     end
+end
+
+-- Adds the four low walls around the floor and returns them.
+function Stacks.addRim(world)
+    local reach = Stacks.floorSide / 2
+    local height = Stacks.rimHeight
+    local long = physics3d.newBox({Stacks.floorSide + 0.4, height, 0.2})
+    local short = physics3d.newBox({0.2, height, Stacks.floorSide})
+    return {
+        world:addBody({type = 'static', shape = long, position = {0, height / 2, -reach - 0.1}}),
+        world:addBody({type = 'static', shape = long, position = {0, height / 2, reach + 0.1}}),
+        world:addBody({type = 'static', shape = short, position = {-reach - 0.1, height / 2, 0}}),
+        world:addBody({type = 'static', shape = short, position = {reach + 0.1, height / 2, 0}}),
+    }
 end
 
 function Stacks:setPasses(value)
