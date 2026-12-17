@@ -333,10 +333,7 @@ bool AndroidRuntime::isDone() {
 void AndroidRuntime::handleMessages() {
     messages.quiet();
     AndroidMessageQueue::Message message;
-    std::uint64_t handled = 0;
     while (messages.pop(message)) {
-        handled = message.sequence;
-
         if (const auto* signal = std::get_if<AndroidMessageQueue::Signal>(&message.payload)) {
             handle(*signal);
         } else if (const auto* change = std::get_if<AndroidMessageQueue::Window>(&message.payload)) {
@@ -354,7 +351,7 @@ void AndroidRuntime::handleMessages() {
         }
     }
 
-    messages.markHandled(handled);
+    messages.markHandled();
 }
 
 // The app hears every change of the lifecycle, also before it starts, so it starts in the state that the activity is in.
