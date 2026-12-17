@@ -1,5 +1,6 @@
 -- Slabs that a heavy ball breaks when it lands on them: in the first pane each slab breaks into Voronoi cells made ahead of time, as stone breaks, and in the second into pieces cut by planes through the point where the ball struck. A fracture keeps at most a set number of pieces and removes each one after a few seconds.
 local haylen = require('haylen')
+local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
 
 local PhysicsView3D = require('categories.physics-3d.physics-view')
@@ -19,6 +20,9 @@ fracture:add(other, {energy = 400, cuts = 3})]]
 Fracture.period = 4
 
 function Fracture:enter()
+    self:look({yaw = math.rad(-20), pitch = math.rad(25), bounds = m.box({-2.4, 0, -1.4}, {2.4, 2.4, 1.4})})
+    self:title(1, 'Pieces made ahead of time')
+    self:title(2, 'Pieces cut at the hit')
     self:frame{
         code = Fracture.code,
         hint = 'Every four seconds a heavy ball falls onto a slab on two posts. The status shows how many pieces each slab broke into.',
@@ -78,10 +82,6 @@ end
 function Fracture:update(dt)
     Fracture.super.update(self, dt)
     self:status(string.format('Voronoi cells: %d pieces. Cut at the hit: %d pieces.', self.halves[1].pieces, self.halves[2].pieces))
-end
-
-function Fracture:draw()
-    self:compare('Pieces made ahead of time', 'Pieces cut at the hit')
 end
 
 return Fracture
