@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <stdexcept>
 #include <utility>
 
@@ -91,6 +92,15 @@ const std::vector<Shader::TextureSlot>& Shader::getTextures() const {
 
 const std::vector<std::string>& Shader::getStorageBuffers() const {
     return getChecked().storageBuffers;
+}
+
+const std::vector<std::string>& Shader::getReadUniforms() const {
+    return getChecked().readUniforms;
+}
+
+bool Shader::readsUniform(std::string_view name) const {
+    const std::vector<std::string>& read = getChecked().readUniforms;
+    return std::ranges::binary_search(read, name, std::less<>{});
 }
 
 const Shader::Uniform* Shader::findUniform(std::string_view name) const {
@@ -225,6 +235,7 @@ void Shader::replace(const Shader& fresh) {
     target.uniforms = source.uniforms;
     target.textures = source.textures;
     target.storageBuffers = source.storageBuffers;
+    target.readUniforms = source.readUniforms;
     target.properties = source.properties;
     target.package = source.package;
     target.layouts = source.layouts;

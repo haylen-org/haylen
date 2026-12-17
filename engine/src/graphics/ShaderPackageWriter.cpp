@@ -240,6 +240,7 @@ void ShaderPackageWriter::writeMembers(Bytes& index, const std::vector<ShaderPac
         index.writeCount(member.count, 4);
         index.writeCount(member.offset, 4);
         index.writeCount(member.stride, 4);
+        index.writeByte(member.read ? std::uint8_t{1} : std::uint8_t{0});
     }
 }
 
