@@ -14,10 +14,10 @@ Queries.rayLength = 25
 Queries.normalLength = 0.8
 
 function Queries:enter()
-    self.rayStart = m.vec3(-8, 5, 0)
-    self.castStart = m.vec3(-8, 7.5, 1.5)
+    self.rayStart = m.vec3(-5.2, 3.2, 0)
+    self.castStart = m.vec3(-5.2, 4.6, 1.2)
     self.aim = m.vec3(0, 1, 0)
-    self.center = m.vec3(6, 1.2, 0)
+    self.center = m.vec3(4.6, 1.2, 0)
     self.radius = 1.2
     self.ballRadius = 0.4
     self.filter = {sensors = true}
@@ -28,15 +28,15 @@ function Queries:enter()
 
     local world = physics3d.newWorld({owner = self})
     self.world = world
-    self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({20, 0.2, 10}), position = {0, -0.1, 0}})}
-    self.zone = world:addBody({type = 'static', sensor = true, shape = physics3d.newBox({3, 2, 2}), position = {6, 1, 0}})
+    self.statics = {world:addBody({type = 'static', shape = physics3d.newBox({12, 0.2, 6}), position = {0, -0.1, 0}})}
+    self.zone = world:addBody({type = 'static', sensor = true, shape = physics3d.newBox({2.4, 2, 2}), position = {4.6, 1, 0}})
     self.bodies = {}
     for column = 0, 4 do
         for row = 0, 4 - column do
             self.bodies[#self.bodies + 1] = world:addBody({shape = physics3d.newBox({0.8, 0.8, 0.8}), position = {-2 + column * 0.85 + row * 0.42, 0.4 + row * 0.82, 0}})
         end
     end
-    self.bodies[#self.bodies + 1] = world:addBody({shape = physics3d.newSphere(0.5), position = {3, 0.5, 0}})
+    self.bodies[#self.bodies + 1] = world:addBody({shape = physics3d.newSphere(0.5), position = {2.6, 0.5, 0}})
     -- Each body keeps its number in its data, by which the sphere marks what it found, since a query hands back new values of the bodies that compare equal to them.
     self.zone.data = 0
     for index, body in ipairs(self.bodies) do
@@ -54,9 +54,11 @@ function Queries:enter()
     local unit = self:meshOf(physics3d.newSphere(1))
     self.stop = self:addMesh(unit, 'soft', {opacity = 0.55})
     self.probe = self:addMesh(unit, 'accent', {opacity = 0.3})
-    self:look({yaw = math.rad(-20), bounds = m.box({-9, 0, -4}, {9, 7.5, 4})})
+    self:look({yaw = math.rad(-20), bounds = m.box({-5.8, 0, -2.6}, {5.9, 5.2, 2.6})})
+    self:legend({{'good', 'Ray hit'}, {'soft', 'Ball stop'}, {'accent', 'In the sphere'}})
+    self:label({text = 'Sensor', at = m.vec3(4.6, 2, 0), around = m.box({3.4, 0, -1}, {5.8, 2, 1})})
 
-    local box = m.box({-9.5, 0.2, -4.5}, {9.5, 8, 4.5})
+    local box = m.box({-5.8, 0.2, -2.8}, {5.8, 6, 2.8})
     self:addHandle({id = 'ray', text = 'Ray', plane = 'wall', box = box, color = Test.green, get = function() return self.rayStart end, set = function(point) self.rayStart = point end})
     self:addHandle({id = 'ball', text = 'Ball', plane = 'wall', box = box, color = Test.violet, get = function() return self.castStart end, set = function(point) self.castStart = point end})
     self:addHandle({id = 'aim', text = 'Aim', plane = 'wall', box = box, color = Test.accent, get = function() return self.aim end, set = function(point) self.aim = point end})
