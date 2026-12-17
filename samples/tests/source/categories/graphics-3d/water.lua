@@ -29,6 +29,13 @@ local kBuoyParts = {
     {shape = {bottomRadius = 0.05, topRadius = 0.05, height = 0.08}, paint = '#FFFFC93C', glow = 4, at = 0.69},
 }
 
+-- Where the camera stands, and how far the sea reaches from it, where its edge meets the sky less than a degree under the horizon.
+Water.eyeAt = m.vec3(0, 2.2, 6)
+Water.reach = 150
+
+-- The cells around each ring of the sea, so a cell spans 2 pi over this count of its distance from the camera, which the water reads to fade out the waves that its cells are too coarse for.
+Water.segments = 384
+
 local kCode = [[
 local waves = m.gerstnerWaves3d({{direction = {1, 0.2}, wavelength = 10, amplitude = 0.3}})
 local sea = graphics3d.newMaterial({shader = graphics3d.getShader('water'), alphaMode = 'blend'})
@@ -41,9 +48,11 @@ function Water:enter()
     self.sea:set('water_color', {0.02, 0.12, 0.16, 0.85})
     self.sea:set('water_surface', {0.05, 0.25, 1.5, 0.4})
     self.sea:set('water_transmission', {0.85, 1.5, 4, 0})
+    self.sea:set('water_grid', {0, 2 * math.pi / Water.segments, 0, 0})
     local sand = graphics3d.newMaterial({baseColor = {r = 0.76, g = 0.68, b = 0.5, a = 1}, roughness = 0.95})
-    self.world:add({mesh = shapes.floor(120), materials = {sand}, transform = m.compose({0, -1.5, 0})})
-    self.world:add({mesh = outdoors.grid(60, 240), materials = {self.sea}})
+    -- The sea reaches the sky in every direction from the camera, with its finest cells under the camera, over a sandy floor that its edge hides.
+    self.world:add({mesh = shapes.floor(2 * Water.reach), materials = {sand}, transform = m.compose({0, -1.5, 0})})
+    self.world:add({mesh = outdoors.disc(Water.eyeAt, Water.reach, Water.segments), materials = {self.sea}})
     self.buoyParts = {}
     for index, part in ipairs(kBuoyParts) do
         local shape = part.shape
@@ -54,7 +63,7 @@ function Water:enter()
     end
     self.world:addLight({type = 'hemisphere', color = {r = 0.55, g = 0.7, b = 1, a = 1}, groundColor = {r = 0.3, g = 0.28, b = 0.22, a = 1}, intensity = 0.8})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.85, a = 1}, intensity = 3, direction = m.vec3(-0.5, -1, -0.8), castsShadows = true})
-    self.eye = graphics3d.newCamera({position = m.vec3(0, 2.2, 6), clearColor = {r = 0.55, g = 0.72, b = 0.9, a = 1}})
+    self.eye = graphics3d.newCamera({position = Water.eyeAt, farPlane = Water.reach * 2, clearColor = {r = 0.55, g = 0.72, b = 0.9, a = 1}})
     self.eye:lookAt(m.vec3(0, 0, 0))
     self:weather('choppy')
     self:frame({
