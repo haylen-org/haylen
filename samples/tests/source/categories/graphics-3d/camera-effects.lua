@@ -112,9 +112,9 @@ end
 function CameraEffects:choose(name)
     local eye = self:eye()
     if self.effects[name] then
-        eye.postEffects = {name, 'bloom'}
+        Stage3D.changePost(self:eye(), {effects = {name, 'bloom'}})
     else
-        eye.postEffects = {'bloom'}
+        Stage3D.changePost(self:eye(), {effects = {'bloom'}})
     end
     for _, item in ipairs(CameraEffects.choices) do
         if item.id == name then
@@ -128,12 +128,12 @@ end
 function CameraEffects.source(name)
     local call = CameraEffects.calls[name]
     if not call then
-        return "camera.postEffects = {'bloom'}"
+        return "camera.post = {effects = {'bloom'}}"
     end
     local lines = {
         string.format('local effect = %s', call),
         string.format("graphics3d.addPostEffect('%s', effect, {owner = self})", name),
-        string.format("camera.postEffects = {'%s', 'bloom'}", name),
+        string.format("camera.post = {effects = {'%s', 'bloom'}}", name),
     }
     if name == 'focus' or name == 'blades' then
         lines[#lines + 1] = 'effect.focusDistance = (camera.position - middle):length()'

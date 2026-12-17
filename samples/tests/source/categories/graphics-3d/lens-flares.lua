@@ -38,7 +38,7 @@ sun.lensFlare = true
 sun.direction = m.vec3(0.35, -0.10, 0.93)
 local flares = graphics3d.newLensFlares({intensity = 1.00, occlusionRadius = 4})
 graphics3d.addPostEffect('flares', flares, {owner = self})
-camera.postEffects = {'bloom', 'flares'}]]
+camera.post = {effects = {'bloom', 'flares'}}]]
 
 function LensFlares:enter()
     self:look({bounds = m.box({-5, 0, -1.5}, {5, 6.6, 3}), yaw = LensFlares.yaw, pitch = LensFlares.pitch})
@@ -70,7 +70,7 @@ function LensFlares:enter()
     eye.clear = 'color'
     eye.clearColor = {r = 0.45, g = 0.6, b = 0.85, a = 1}
     eye.antialiasing = 'temporal'
-    eye.postEffects = {'bloom', 'flares'}
+    Stage3D.changePost(self:eye(), {effects = {'bloom', 'flares'}})
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = LensFlares.center, color = Test.warm, get = function() return self.sun:getPoint() end, set = function(point) self.sun:move(point) end})
     self:addHandle({id = 'lamp', text = 'Lamp', box = LensFlares.lampBox, color = '#FFFF9E52', get = function() return self.lampPoint end, set = function(point) self.lampPoint = point end})
@@ -79,7 +79,7 @@ function LensFlares:enter()
         act = 'Put the sun where you point',
         controls = {
             ui.row{gap = 12, wrap = true,
-                ui.toggle{id = 'flares', text = 'Flares', checked = true, onChange = function(event) self:eye().postEffects = event.checked and {'bloom', 'flares'} or {'bloom'} end},
+                ui.toggle{id = 'flares', text = 'Flares', checked = true, onChange = function(event) Stage3D.changePost(self:eye(), {effects = event.checked and {'bloom', 'flares'} or {'bloom'}}) end},
                 ui.toggle{id = 'sunFlare', text = 'Sun', checked = true, onChange = function(event) self.sun.light.lensFlare = event.checked end},
                 ui.toggle{id = 'lampFlare', text = 'Lamp', checked = true, onChange = function(event) self.lamp.lensFlare = event.checked end},
             },
@@ -112,7 +112,7 @@ function LensFlares:showCode()
         lines[#lines + 1] = 'flares.elements = warmElements'
     end
     lines[#lines + 1] = "graphics3d.addPostEffect('flares', flares, {owner = self})"
-    lines[#lines + 1] = #self:eye().postEffects > 1 and "camera.postEffects = {'bloom', 'flares'}" or "camera.postEffects = {'bloom'}"
+    lines[#lines + 1] = #self:eye().post.effects > 1 and "camera.post = {effects = {'bloom', 'flares'}}" or "camera.post = {effects = {'bloom'}}"
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then
         self.shownCode = source

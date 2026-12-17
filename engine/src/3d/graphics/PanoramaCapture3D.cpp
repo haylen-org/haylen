@@ -135,7 +135,7 @@ void PanoramaCapture3D::describe(Job& job, const Camera3D& camera) {
         job.changes.emplace_back("The panorama draws every direction around the camera, without its viewport and its scissor.");
     }
 
-    if (!camera.effects.empty() || !camera.postEffects.empty() || !camera.antialiasing.empty()) {
+    if (!camera.effects.empty() || !camera.post.effects.empty() || !camera.antialiasing.empty()) {
         job.changes.push_back(std::format("Each view of the panorama draws {} pixels past its part, so an effect that reads farther than that may show a seam where two views meet.", Renderer3D::kPanoramaMargin));
     }
 

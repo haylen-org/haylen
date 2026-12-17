@@ -21,7 +21,7 @@ WipeStage.plateColor = '#C0101420'
 
 function WipeStage:init(entry)
     WipeStage.super.init(self, entry)
-    self.before = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping})
+    self.before = graphics3d.newCamera({clear = 'depth', farPlane = 400, fieldOfView = OrbitView.fieldOfView, exposure = OrbitView.exposure, post = {toneMapping = OrbitView.toneMapping}})
     self.split = 0.5
     self.labels = {'Without', 'With'}
     self.splitting = false

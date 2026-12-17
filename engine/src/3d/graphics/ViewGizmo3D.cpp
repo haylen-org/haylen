@@ -30,7 +30,7 @@ ViewGizmo3D::ViewGizmo3D(graphics::Device& graphicsDevice, const Options& value)
     camera.nearPlane = 0.5F;
     camera.farPlane = 6.0F;
     camera.clear = Camera3D::Clear::Depth;
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
 }
 
 ViewGizmo3D::~ViewGizmo3D() = default;

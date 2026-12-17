@@ -43,6 +43,7 @@
 #include "haylen/3d/graphics/WaterExclusions3D.hpp"
 #include "haylen/3d/graphics/WaterWaves3D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/lua/3d/PostEffects3D.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -324,7 +325,7 @@ int Graphics3DBinding::addAntialiasing(lua_State* L) {
 
 int Graphics3DBinding::addPostEffect(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
-    std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = ViewEffect3DBinding::checkPostEffect(L, 2);
+    std::shared_ptr<haylen::graphics3d::PostEffect3D> effect = lua::PostEffects3D::check(L, 2);
     const int owner = pushOwner(L, 3);
     haylen::graphics3d::Renderer3D& renderer = lua::Runtime::getEngine(L).getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
     pushConnection(L, owner, renderer.addPostEffect(std::move(name), std::move(effect), getLifetime(L, owner)));

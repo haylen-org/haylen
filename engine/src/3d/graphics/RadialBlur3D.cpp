@@ -71,8 +71,12 @@ PostEffect3D::Stage RadialBlur3D::getStage() const noexcept {
     return Stage::Lens;
 }
 
-std::vector<std::string> RadialBlur3D::getTileChanges(int reach) const {
-    if (reach <= 0 || state->options.strength == 0.0F) {
+void RadialBlur3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> RadialBlur3D::getTileChanges(int reach, const PostSettings3D& settings) const {
+    if (reach <= 0 || pickOptions(settings, state->options).strength == 0.0F) {
         return {};
     }
 
@@ -81,7 +85,7 @@ std::vector<std::string> RadialBlur3D::getTileChanges(int reach) const {
 
 RadialBlur3D::Result RadialBlur3D::render(const Frame& frame) {
     State& current = *state;
-    const Options& options = current.options;
+    const Options& options = pickOptions(frame.settings, current.options);
     if (frame.reducedMotion || options.strength == 0.0F) {
         return {.light = frame.light, .settling = false};
     }

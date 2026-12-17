@@ -58,7 +58,7 @@ function TiledCaptures:enter()
     eye.clearColor = {r = 0.55, g = 0.68, b = 0.9, a = 1}
     eye.effects = {'ambientOcclusion'}
     eye.antialiasing = 'smaa'
-    eye.postEffects = {'bloom'}
+    Stage3D.changePost(self:eye(), {effects = {'bloom'}})
     eye.autoExposure = {}
 
     self:addHandle({id = 'lantern', text = 'Lantern', box = TiledCaptures.lanternBox, color = Test.warm, get = function() return self.lanternPoint end, set = function(point) self.lanternPoint = point end})

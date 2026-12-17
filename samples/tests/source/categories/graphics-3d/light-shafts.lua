@@ -23,7 +23,7 @@ sun.lightShafts = true
 sun.direction = m.vec3(-0.14, -0.06, 0.99)
 local shafts = graphics3d.newLightShafts({intensity = 1.00, radius = 0.40, length = 0.80})
 graphics3d.addPostEffect('shafts', shafts, {owner = self})
-camera.postEffects = {'shafts'}]]
+camera.post = {effects = {'shafts'}}]]
 
 function LightShafts:enter()
     self:look({bounds = m.box({-5, 0, -2}, {5, 4.4, 2}), yaw = LightShafts.yaw, pitch = LightShafts.pitch})
@@ -53,14 +53,14 @@ function LightShafts:enter()
     eye.clear = 'color'
     eye.clearColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}
     eye.antialiasing = 'temporal'
-    eye.postEffects = {'shafts'}
+    Stage3D.changePost(self:eye(), {effects = {'shafts'}})
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = LightShafts.center, color = Test.warm, get = function() return self.sun:getPoint() end, set = function(point) self.sun:move(point) end})
     self:frame({
         hint = 'Rays of the sun fan out through every gap between the pillars and the beams and move with the sun. A wider radius lights more of the sky around the sun, so the rays grow wider and brighter, and a shorter length ends them closer to the sun.',
         act = 'Put the sun where you point',
         controls = {
-            ui.toggle{id = 'shafts', text = 'Light shafts', checked = true, onChange = function(event) self:eye().postEffects = event.checked and {'shafts'} or {} end},
+            ui.toggle{id = 'shafts', text = 'Light shafts', checked = true, onChange = function(event) Stage3D.changePost(self:eye(), {effects = event.checked and {'shafts'} or {}}) end},
             ui.formField{label = 'Intensity', ui.slider{id = 'intensity', min = 0, max = 3, value = self.shafts.intensity, showValue = true, onChange = function(event) self.shafts.intensity = event.value end}},
             ui.formField{label = 'Radius of the glow', ui.slider{id = 'radius', min = 0.05, max = 0.8, value = self.shafts.radius, showValue = true, onChange = function(event) self.shafts.radius = event.value end}},
             ui.formField{label = 'Length', ui.slider{id = 'length', min = 0.1, max = 1, value = self.shafts.length, showValue = true, onChange = function(event) self.shafts.length = event.value end}},
@@ -81,7 +81,7 @@ function LightShafts:showCode()
         string.format('sun.direction = m.vec3(%.2f, %.2f, %.2f)', direction.x, direction.y, direction.z),
         string.format('local shafts = graphics3d.newLightShafts({intensity = %.2f, radius = %.2f, length = %.2f})', shafts.intensity, shafts.radius, shafts.length),
         "graphics3d.addPostEffect('shafts', shafts, {owner = self})",
-        #self:eye().postEffects > 0 and "camera.postEffects = {'shafts'}" or 'camera.postEffects = {}',
+        #self:eye().post.effects > 0 and "camera.post = {effects = {'shafts'}}" or 'camera.post = {effects = {}}',
     }
     local source = table.concat(lines, '\n')
     if source ~= self.shownCode then

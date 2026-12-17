@@ -213,7 +213,7 @@ function PlanarViews:drawViews()
     if camera then
         camera.layers = view.layer
         camera.exposure = 1
-        camera.toneMapping = 'none'
+        camera.post = {toneMapping = 'none'}
         camera.outputColorSpace = 'linear'
         camera.clear = 'color'
         camera.clearColor = view.clearColor

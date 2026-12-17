@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
 
+local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local WipeStage = require('categories.graphics-3d.wipe-stage')
 local shapes = require('categories.graphics-3d.shapes')
@@ -25,7 +26,6 @@ ToneMapping.gradings = {
 
 -- The grading of each item as the code card writes it.
 ToneMapping.gradingCode = {
-    none = 'nil',
     lamp = '{temperature = 4200}',
     shade = '{temperature = 9000, tint = 0.1}',
     bleach = '{saturation = 0.35, contrast = 1.25}',
@@ -38,10 +38,8 @@ ToneMapping.center = m.vec3(0, 0.9, 0)
 
 ToneMapping.code = [[
 graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})
-camera.toneMapping = 'agx'
-camera.agxLook = 'base'
-camera.exposure = 1.00
-camera.grading = nil]]
+camera.post = {toneMapping = 'agx', agxLook = 'base'}
+camera.exposure = 1.00]]
 
 function ToneMapping:enter()
     self:look({bounds = m.box({-3.8, 0, -1.2}, {3.8, 2.9, 1.6})})
@@ -69,11 +67,10 @@ function ToneMapping:enter()
 
     self.right = {curve = 'agx', grading = 'none'}
     self.left = {curve = 'none'}
+    self.look = 'base'
     self.stops = 0
-    for _, camera in ipairs({self:eye(), self.before}) do
-        camera.toneSettings = ToneMapping.toneSettings
-    end
-    self.before.toneMapping = 'none'
+    Stage3D.changePost(self:eye(), {toneMapping = self.right.curve, toneSettings = ToneMapping.toneSettings})
+    Stage3D.changePost(self.before, {toneMapping = self.left.curve, toneSettings = ToneMapping.toneSettings})
     self:showLabels()
 
     self:addHandle({id = 'sun', text = 'Sun', plane = 'sky', center = ToneMapping.center, color = Test.warm, get = function() return self.sunPoint end, set = function(point) self:moveSun(point) end})
@@ -110,19 +107,23 @@ function ToneMapping:showLabels()
 end
 
 function ToneMapping:pickCurve(camera, side, curve)
-    camera.toneMapping = curve
+    Stage3D.changePost(camera, {toneMapping = curve})
     side.curve = curve
     self:showLabels()
 end
 
 function ToneMapping:pickLook(look)
-    self:eye().agxLook = look
-    self.before.agxLook = look
+    self.look = look
+    Stage3D.changePost(self:eye(), {agxLook = look})
+    Stage3D.changePost(self.before, {agxLook = look})
 end
 
 -- Takes the grading of the item the stepper names, or none, on the right side alone.
 function ToneMapping:grade(id)
-    self:eye().grading = ToneMapping.gradings[id]
+    local eye = self:eye()
+    local post = eye.post
+    post.grading = ToneMapping.gradings[id]
+    eye.post = post
     self.right.grading = id
     self:showLabels()
 end
@@ -148,12 +149,14 @@ end
 -- The card follows the curve, the look, the exposure and the grading of the right side, written again only when a value it shows changes.
 function ToneMapping:showCode()
     local eye = self:eye()
+    local post = string.format("toneMapping = '%s', agxLook = '%s'", self.right.curve, self.look)
+    if self.right.grading ~= 'none' then
+        post = post .. ', grading = ' .. ToneMapping.gradingCode[self.right.grading]
+    end
     local lines = {
         "graphics3d.addToneMapping('soft', assets.shader('shaders/soft-tone.shader'), {owner = self})",
-        string.format("camera.toneMapping = '%s'", eye.toneMapping),
-        string.format("camera.agxLook = '%s'", eye.agxLook),
+        'camera.post = {' .. post .. '}',
         string.format('camera.exposure = %.2f', eye.exposure),
-        string.format('camera.grading = %s', ToneMapping.gradingCode[self.right.grading]),
         string.format('camera.autoExposure = %s', eye.autoExposure and '{speedUp = 2, speedDown = 2}' or 'nil'),
     }
     local source = table.concat(lines, '\n')
@@ -167,7 +170,7 @@ function ToneMapping:update(dt)
     ToneMapping.super.update(self, dt)
     self:showCode()
     local eye = self:eye()
-    self:status(string.format('Left %s, right %s, AgX look %s, exposure %+.2f stops, %s', self.left.curve, self.right.curve, eye.agxLook, self.stops, eye.autoExposure and 'automatic' or 'manual'))
+    self:status(string.format('Left %s, right %s, AgX look %s, exposure %+.2f stops, %s', self.left.curve, self.right.curve, self.look, self.stops, eye.autoExposure and 'automatic' or 'manual'))
 end
 
 return ToneMapping

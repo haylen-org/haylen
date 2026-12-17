@@ -50,7 +50,7 @@ struct DepthOfField3D::State {
     State(graphics::Device& graphics, const Options& settings) : device(graphics), options(settings) {}
 
     [[nodiscard]] Images& prepareImages(std::size_t view, int width, int height);
-    [[nodiscard]] BlurBlock makeBlurBlock(const Frame& frame, float most) const;
+    [[nodiscard]] static BlurBlock makeBlurBlock(const Frame& frame, const Options& drawn, float most);
 
     graphics::Device& device;
     std::optional<graphics::Shader> shader;
@@ -103,12 +103,12 @@ DepthOfField3D::State::Images& DepthOfField3D::State::prepareImages(std::size_t 
 }
 
 // The physical mode measures the circle that a point blurs into on the sensor from the focal length and the width of the aperture, both in meters, and the height of the sensor.
-DepthOfField3D::State::BlurBlock DepthOfField3D::State::makeBlurBlock(const Frame& frame, float most) const {
+DepthOfField3D::State::BlurBlock DepthOfField3D::State::makeBlurBlock(const Frame& frame, const Options& drawn, float most) {
     BlurBlock block{.rows = CameraEffect3D::getRows(frame), .reconstruction = frame.reconstruction};
-    switch (options.mode) {
+    switch (drawn.mode) {
     case Mode::Distance:
-        block.focus = {0.0F, options.focusDistance, options.focusRange, 0.0F};
-        block.transitions = {options.nearTransition, options.farTransition, most, 0.0F};
+        block.focus = {0.0F, drawn.focusDistance, drawn.focusRange, 0.0F};
+        block.transitions = {drawn.nearTransition, drawn.farTransition, most, 0.0F};
         break;
     case Mode::Physical: {
         if (!frame.camera.physical) {
@@ -117,15 +117,15 @@ DepthOfField3D::State::BlurBlock DepthOfField3D::State::makeBlurBlock(const Fram
 
         const Camera3D::Physical& physical = *frame.camera.physical;
         const float focalLength = physical.focalLength * kMillimeters;
-        block.focus = {1.0F, std::max(options.focusDistance, focalLength * 1.001F), 0.0F, 0.0F};
+        block.focus = {1.0F, std::max(drawn.focusDistance, focalLength * 1.001F), 0.0F, 0.0F};
         block.transitions = {0.0F, 0.0F, most, 0.0F};
         block.lens = {focalLength, focalLength / physical.aperture, physical.sensor.y * kMillimeters, 0.0F};
         break;
     }
     case Mode::TiltShift:
-        block.focus = {2.0F, 0.0F, options.bandWidth, 0.0F};
-        block.transitions = {options.bandTransition, 0.0F, most, 0.0F};
-        block.band = {options.bandCenter, 0.0F, 0.0F, 0.0F};
+        block.focus = {2.0F, 0.0F, drawn.bandWidth, 0.0F};
+        block.transitions = {drawn.bandTransition, 0.0F, most, 0.0F};
+        block.band = {drawn.bandCenter, 0.0F, 0.0F, 0.0F};
         break;
     }
 
@@ -167,8 +167,12 @@ PostEffect3D::Stage DepthOfField3D::getStage() const noexcept {
     return Stage::Lens;
 }
 
-std::vector<std::string> DepthOfField3D::getTileChanges(int reach) const {
-    if (reach <= 0 || state->options.maxBlur == 0.0F) {
+void DepthOfField3D::checkSettings(const PostSettings3D& settings) const {
+    checkOptions<Options>(settings);
+}
+
+std::vector<std::string> DepthOfField3D::getTileChanges(int reach, const PostSettings3D& settings) const {
+    if (reach <= 0 || pickOptions(settings, state->options).maxBlur == 0.0F) {
         return {};
     }
 
@@ -182,11 +186,12 @@ DepthOfField3D::Result DepthOfField3D::render(const Frame& frame) {
     const int halfWidth = std::max(1, (frame.width + 1) / 2);
     const int halfHeight = std::max(1, (frame.height + 1) / 2);
     State::Images& images = current.prepareImages(frame.view, halfWidth, halfHeight);
-    const float most = CameraEffect3D::bound(current.options.maxBlur * static_cast<float>(frame.tile.height), frame.tile.reach) * 0.5F;
+    const Options& options = pickOptions(frame.settings, current.options);
+    const float most = CameraEffect3D::bound(options.maxBlur * static_cast<float>(frame.tile.height), frame.tile.reach) * 0.5F;
     const gpu::Device::Sampler linear = current.device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
     const gpu::Device::Sampler nearest = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
 
-    const State::BlurBlock blur = current.makeBlurBlock(frame, most);
+    const State::BlurBlock blur = State::makeBlurBlock(frame, options, most);
     gpu::Device::Bindings measuring;
     measuring.textures[0] = frame.light;
     measuring.samplers[0] = linear;
@@ -195,7 +200,7 @@ DepthOfField3D::Result DepthOfField3D::render(const Frame& frame) {
     const gpu::Device::ColorAttachment blurred{.image = images.images[State::kBlurImage].get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, blurred, halfWidth, halfHeight, ScreenPass3D::getPipeline(current.device, shader, 1, "dof3d_coc", State::kFormat, gpu::Device::ColorMask::All), measuring, std::as_bytes(std::span(&blur, 1)), "haylen-dof3d-blur-pass");
 
-    const State::GatherBlock gather{.settings = {1.0F / static_cast<float>(halfWidth), 1.0F / static_cast<float>(halfHeight), most, static_cast<float>(current.options.blades)}};
+    const State::GatherBlock gather{.settings = {1.0F / static_cast<float>(halfWidth), 1.0F / static_cast<float>(halfHeight), most, static_cast<float>(options.blades)}};
     gpu::Device::Bindings gathering;
     gathering.textures[0] = images.images[State::kBlurImage].get();
     gathering.samplers[0] = linear;

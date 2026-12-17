@@ -54,6 +54,16 @@ class CameraEffects3DBinding final {
     static constexpr std::array<std::string_view, 10> kDepthOfFieldFields{"mode", "focusDistance", "focusRange", "nearTransition", "farTransition", "maxBlur", "blades", "bandCenter", "bandWidth", "bandTransition"};
     static constexpr std::array<std::string_view, 3> kMotionBlurFields{"intensity", "maxLength", "samples"};
     static constexpr std::array<std::string_view, 4> kRadialBlurFields{"mode", "strength", "center", "samples"};
+
+    // Read the options of each effect from the table at the index, or the defaults for `nil`, as its `new` function and the settings of `camera.post` take them, and push them as that table.
+    [[nodiscard]] static haylen::graphics3d::Lens3D::Options readLensOptions(lua_State* L, int index);
+    static void pushLensOptions(lua_State* L, const haylen::graphics3d::Lens3D::Options& options);
+    [[nodiscard]] static haylen::graphics3d::DepthOfField3D::Options readDepthOfFieldOptions(lua_State* L, int index);
+    static void pushDepthOfFieldOptions(lua_State* L, const haylen::graphics3d::DepthOfField3D::Options& options);
+    [[nodiscard]] static haylen::graphics3d::MotionBlur3D::Options readMotionBlurOptions(lua_State* L, int index);
+    static void pushMotionBlurOptions(lua_State* L, const haylen::graphics3d::MotionBlur3D::Options& options);
+    [[nodiscard]] static haylen::graphics3d::RadialBlur3D::Options readRadialBlurOptions(lua_State* L, int index);
+    static void pushRadialBlurOptions(lua_State* L, const haylen::graphics3d::RadialBlur3D::Options& options);
 };
 
 } // namespace haylen::lua::graphics3d

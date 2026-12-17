@@ -44,6 +44,7 @@
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/graphics/ScreenGlobalIllumination3D.hpp"
@@ -126,6 +127,8 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             return Stage::Lens;
         }
 
+        void checkSettings(const graphics3d::PostSettings3D&) const override {}
+
         Result render(const Frame& frame) override {
             motion = frame.motion;
             width = frame.width;
@@ -133,7 +136,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
             return {.light = frame.light, .settling = false};
         }
 
-        [[nodiscard]] std::vector<std::string> getTileChanges(int) const override {
+        [[nodiscard]] std::vector<std::string> getTileChanges(int, const graphics3d::PostSettings3D&) const override {
             return {};
         }
 
@@ -170,7 +173,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         camera.clearColor = math::Color::black();
 
         // The tests read the light of the view as it is, clipped at 1, unless they check a curve of tone mapping.
-        camera.toneMapping = "none";
+        camera.post.toneMapping = "none";
     }
 
     // Whether the lights of 3D cast shadows on the device, which a driver of the table of driver issues keeps from them.
@@ -611,7 +614,7 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Device::Api> {
         camera.position = {0.0F, 2.6F, 5.0F};
         camera.lookAt({0.0F, 1.0F, 0.0F});
         camera.samples = 1;
-        camera.toneMapping = "agx";
+        camera.post.toneMapping = "agx";
     }
 
     std::vector<core::Connection> methods;
@@ -1085,9 +1088,9 @@ TEST_P(GpuRenderer3DTest, FadesTheSaturatedLightOfASurfaceAcrossItsTerminator) {
     const auto plateau = countPlateau(readScene());
     EXPECT_GT(plateau, kSide / 16);
 
-    camera.whitePoint = 16.0F;
+    camera.post.whitePoint = 16.0F;
     for (const std::string_view curve : {"agx", "aces", "reinhard", "cineon", "neutral"}) {
-        camera.toneMapping = std::string(curve);
+        camera.post.toneMapping = std::string(curve);
         const auto mapped = countPlateau(readScene());
         EXPECT_LT(mapped, plateau / 4) << curve << " keeps a plateau of " << mapped << " pixels, and the clipped light one of " << plateau;
     }
@@ -1478,9 +1481,9 @@ TEST_P(GpuRenderer3DTest, CapturesTheSameImageInTilesAsInOneTile) {
     camera.samples = 1;
     camera.effects = {"hemisphere"};
     camera.antialiasing = "smaa";
-    camera.postEffects = {"bloom", "lensFlares"};
+    camera.post.effects = {{"bloom"}, {"lensFlares"}};
     camera.autoExposure = graphics3d::Camera3D::AutoExposure{};
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
 
     // The first view compiles the programs of the renderer, which takes seconds on a software rasterizer, so the scene draws once before the captures and the wait for each capture covers its own frames, while the scene goes on drawing in every frame of the captures, as an app draws its screen.
     static_cast<void>(readScene());
@@ -1777,7 +1780,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheMotionOfAStillSurfaceAtZeroWhereTheGpuSnapsIts
     static_cast<void>(world->add({.mesh = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data), .materials = {white}}));
     camera.samples = 1;
     camera.antialiasing = "temporal";
-    camera.postEffects = {"motionProbe"};
+    camera.post.effects = {{"motionProbe"}};
     // clang-format off
     fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([this, &renderer](core::Engine& engine) {
         engine.getFrameComposer().beginCapture(target);
@@ -1834,7 +1837,7 @@ TEST_P(GpuRenderer3DTest, SpreadsTheGlowOfBrightLightWithTheBloomOfTheCamera) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .emissiveColor = math::Color::white(), .emissiveStrength = 50.0F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.02F, 0.02F, 1.0F})}));
     const graphics::Image plain = readScene();
-    camera.postEffects = {"bloom"};
+    camera.post.effects = {{"bloom"}};
     const graphics::Image glowing = readScene();
 
     const int near = kSize / 2 + 6;
@@ -1847,8 +1850,37 @@ TEST_P(GpuRenderer3DTest, SpreadsTheGlowOfBrightLightWithTheBloomOfTheCamera) {
 
     graphics::Device& graphics = fixture->engine().getGraphics();
     const core::Connection high = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().addPostEffect("high", std::make_shared<graphics3d::Bloom3D>(graphics, graphics3d::Bloom3D::Options{.intensity = 0.2F, .threshold = 100.0F, .knee = 0.0F}));
-    camera.postEffects = {"high"};
+    camera.post.effects = {{"high"}};
     EXPECT_LT(readLight(readScene(), near, kSize / 2), 0.002F);
+}
+
+// Two cameras that share the bloom of the renderer in one frame each draw it with the settings they give it: the left view gives it a threshold above the light of the square, so the square glows only in the right view, which leaves the bloom with its own options.
+TEST_P(GpuRenderer3DTest, DrawsAnEffectWithTheSettingsOfEachCameraThatSharesIt) {
+    const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .emissiveColor = math::Color::white(), .emissiveStrength = 50.0F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = math::Mat4::compose({}, math::Quat::identity(), {0.02F, 0.02F, 1.0F})}));
+    graphics3d::Camera3D left = camera;
+    left.viewport = {0.0F, 0.0F, 0.5F, 1.0F};
+    left.post.effects = {{.name = "bloom", .settings = graphics3d::PostSettings3D::of(graphics3d::Bloom3D::Options{.intensity = 0.2F, .threshold = 100.0F, .knee = 0.0F})}};
+    graphics3d::Camera3D right = camera;
+    right.viewport = {0.5F, 0.0F, 0.5F, 1.0F};
+    right.post.effects = {{"bloom"}};
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    // clang-format off
+    fixture->engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+        engine.getFrameComposer().beginCapture(target);
+        renderer.render(world, left);
+        renderer.render(world, right);
+        engine.getFrameComposer().endCapture();
+    }, 2));
+    // clang-format on
+    fixture->frames(1);
+    const graphics::Image image = readTarget(target);
+
+    const int near = 6;
+    EXPECT_LT(readLight(image, kSize / 4 + near, kSize / 2), 0.002F);
+    EXPECT_GT(readLight(image, kSize * 3 / 4 + near, kSize / 2), 0.05F);
+    expectColor(image, kSize / 4, kSize / 2, math::Color::white());
+    expectColor(image, kSize * 3 / 4, kSize / 2, math::Color::white());
 }
 
 // A point light off the middle of an empty view shows the glow of its flare at its place and a ghost past the middle of the view on the line from the light, and a wall that slides between the camera and the light hides the whole flare, whose points around the light then find a surface in front of it.
@@ -1865,7 +1897,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfALightAlongTheLineThroughTheMiddleUntil
     const math::Vec2 middle{kSide * 0.5F, kSide * 0.5F};
     const math::Vec2 ghost = middle + (middle - math::Vec2{light.x, light.y}) * 0.5F;
     const graphics::Image plain = readScene();
-    camera.postEffects = {"lensFlares"};
+    camera.post.effects = {{"lensFlares"}};
     const graphics::Image flared = readScene();
 
     EXPECT_LT(readLight(plain, static_cast<int>(light.x), static_cast<int>(light.y)), 0.002F);
@@ -1894,7 +1926,7 @@ TEST_P(GpuRenderer3DTest, ShowsTheFlareOfTheSunAsBrightOnEveryApiAboveTheGroundT
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
-    camera.postEffects = {"glow"};
+    camera.post.effects = {{"glow"}};
     const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 above = camera.project(high * 100.0F, destination);
     const graphics::Image risen = readScene();
@@ -1923,7 +1955,7 @@ TEST_P(GpuRenderer3DTest, CastsTheShaftsOfTheSunPastTheEdgeOfAWallUntilAWallHide
     const math::Vec3 sun = camera.project(toward * 100.0F, destination);
     const auto row = static_cast<int>(sun.y);
     const graphics::Image plain = readScene();
-    camera.postEffects = {"lightShafts"};
+    camera.post.effects = {{"lightShafts"}};
     const graphics::Image open = readScene();
 
     EXPECT_LT(readLight(plain, static_cast<int>(sun.x), row), 0.002F);
@@ -1950,7 +1982,7 @@ TEST_P(GpuRenderer3DTest, CastsOneShadowOfAThinPostAlongTheShaftsWithoutCopiesOf
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
-    camera.postEffects = {"lightShafts"};
+    camera.post.effects = {{"lightShafts"}};
     const math::Rect destination{0.0F, 0.0F, static_cast<float>(kSide), static_cast<float>(kSide)};
     const math::Vec3 sun = camera.project(toward * 100.0F, destination);
     const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
@@ -2075,7 +2107,7 @@ TEST_P(GpuRenderer3DTest, DrawsTheSameImageWithADepthPrepass) {
 TEST_P(GpuRenderer3DTest, TakesTheEmissionOfASurfaceThroughAgxOnce) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD0A87EFFU));
 
     camera.exposure = 2.0F;
@@ -2096,16 +2128,16 @@ TEST_P(GpuRenderer3DTest, TakesTheLightOfEveryColorFormatToTheReferenceColorsOfA
             world = std::make_shared<graphics3d::RenderWorld3D>();
             const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
             static_cast<void>(world->add({.mesh = makeWall(true), .materials = {material}}));
-            camera.toneMapping = "agx";
+            camera.post.toneMapping = "agx";
             expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.agx));
-            camera.toneMapping = "aces";
+            camera.post.toneMapping = "aces";
             expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(glow.aces));
         }
     }
 
     constexpr std::array<std::string_view, 6> kCurves{"agx", "aces", "reinhard", "cineon", "neutral", "none"};
     for (const std::string_view curve : kCurves) {
-        camera.toneMapping = std::string(curve);
+        camera.post.toneMapping = std::string(curve);
         for (const ReferenceGlow& glow : kReferenceGlows) {
             world = std::make_shared<graphics3d::RenderWorld3D>();
             const graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(glow.color), .emissiveStrength = glow.strength});
@@ -2131,7 +2163,7 @@ TEST_P(GpuRenderer3DTest, MixesTranslucentSurfacesInTheCompressedLightOfAViewOfE
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
     const graphics3d::Material3D shade = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 0.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {shade}, .transform = math::Mat4::compose({0.0F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     if (fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer().getColorFormat() != Device::PixelFormat::Rgba8Srgb) {
         expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5F, 0.5F, 0.5F, 1.0F}));
     }
@@ -2180,11 +2212,11 @@ TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMapp
     static_cast<void>(renderer.addToneMapping("soft", graphics::Shader::parse(core::EmbeddedFiles::getSoftToneShader())));
     const graphics3d::Material3D white = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::white(), .emissiveStrength = 1.0F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {white}}));
-    camera.toneMapping = "soft";
-    camera.toneSettings = {1.0F, 0.0F, 0.0F, 0.0F};
+    camera.post.toneMapping = "soft";
+    camera.post.toneSettings = {1.0F, 0.0F, 0.0F, 0.0F};
     const float once = 1.0F - std::exp(-1.0F);
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({once, once, once, 1.0F}));
-    camera.toneSettings = {2.0F, 0.0F, 0.0F, 0.0F};
+    camera.post.toneSettings = {2.0F, 0.0F, 0.0F, 0.0F};
     const float twice = 1.0F - std::exp(-2.0F);
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({twice, twice, twice, 1.0F}));
     camera.outputColorSpace = graphics::Texture::ColorSpace::Linear;
@@ -2194,7 +2226,7 @@ TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMapp
     world = std::make_shared<graphics3d::RenderWorld3D>();
     const graphics3d::Material3D red = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0xFF0000FFU)});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {red}}));
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     camera.outputColorSpace = graphics::Texture::ColorSpace::DisplayP3;
     const math::Color inDisplayP3 = math::ColorSpace::convert({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::Srgb, math::ColorSpace::Kind::DisplayP3);
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear(inDisplayP3));
@@ -2216,38 +2248,38 @@ TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMapp
 TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}}));
-    camera.toneMapping = "reinhard";
+    camera.post.toneMapping = "reinhard";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xC39757FFU));
-    camera.toneMapping = "cineon";
+    camera.post.toneMapping = "cineon";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xD9B562FFU));
     camera.exposure = 2.0F;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xEAD38CFFU));
-    camera.toneMapping = "reinhard";
+    camera.post.toneMapping = "reinhard";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xE3BA74FFU));
 
     camera.exposure = 1.0F;
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
     const graphics::Image based = readScene();
     expectColor(based, kSize / 2, kSize / 2, math::Color::fromHex(0xD0A87EFFU));
     const math::Color base = based.getPixel(kSize / 2, kSize / 2);
-    camera.agxLook = graphics3d::Camera3D::AgxLook::Punchy;
+    camera.post.agxLook = graphics3d::Camera3D::AgxLook::Punchy;
     const math::Color punchy = readScene().getPixel(kSize / 2, kSize / 2);
     EXPECT_GT(punchy.r - punchy.b, base.r - base.b) << "The punchy look of AgX keeps the saturation of the base.";
-    camera.agxLook = graphics3d::Camera3D::AgxLook::Base;
+    camera.post.agxLook = graphics3d::Camera3D::AgxLook::Base;
 
-    camera.toneMapping = "none";
-    camera.grading.saturation = 0.0F;
+    camera.post.toneMapping = "none";
+    camera.post.grading.saturation = 0.0F;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xC2C2C2FFU));
-    camera.grading = {};
-    camera.grading.brightness = 0.5F;
+    camera.post.grading = {};
+    camera.post.grading.brightness = 0.5F;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x7F582EFFU));
 
     // A color table that inverts every color, read between its steps, inverts the colors of the screen, and half its strength meets them at gray.
-    camera.grading = {};
+    camera.post.grading = {};
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xFFB05BFFU));
-    camera.grading.lut = makeInvertingTable();
+    camera.post.grading.lut = makeInvertingTable();
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x004FA4FFU));
-    camera.grading.lutStrength = 0.5F;
+    camera.post.grading.lutStrength = 0.5F;
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
 }
 
@@ -2368,7 +2400,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheOrderOfBlendedSurfacesAtTheSameDistanceWhileIn
     static_cast<void>(world->add({.mesh = wall, .materials = {glass}, .tint = {1.0F, 0.0F, 0.0F, 1.0F}}));
     static_cast<void>(world->add({.mesh = wall, .materials = {glass}, .tint = {0.0F, 1.0F, 0.0F, 1.0F}}));
     static_cast<void>(world->add({.mesh = wall, .materials = {glass}, .tint = {0.0F, 0.0F, 1.0F, 1.0F}}));
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
 
     // The first wall lies behind the others and gives half of white, then red, green and blue each keep half of what lies behind them.
     const math::Color expected = math::Color::fromLinear({0.1875F, 0.3125F, 0.5625F, 1.0F});
@@ -2390,7 +2422,7 @@ TEST_P(GpuRenderer3DTest, DrawsTheBackFacesOfADoubleSidedBlendedSurfaceBeforeIts
     const graphics3d::Mesh3D folded = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
     const graphics3d::Material3D glass = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true});
     static_cast<void>(world->add({.mesh = folded, .materials = {glass}}));
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     expectColor(readScene(), kSize / 2 + 8, kSize / 2 + 4, math::Color::fromLinear({0.25F, 0.5F, 0.0F, 1.0F}));
 }
 
@@ -2403,7 +2435,7 @@ TEST_P(GpuRenderer3DTest, WritesTheDepthOfASurfaceByItsPolicy) {
     const graphics3d::Mesh3D layered = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), data);
     const graphics3d::Material3D fading = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .depthWrite = graphics3d::Material3D::DepthWrite::Prepass});
     const graphics3d::MeshInstance3D faded = world->add({.mesh = layered, .materials = {fading}});
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     expectColor(readScene(), kSize / 2 + 8, kSize / 2 + 4, math::Color::fromLinear({0.0F, 0.5F, 0.0F, 1.0F}));
 
     graphics3d::Material3D::Options blended = fading.getOptions();
@@ -2424,7 +2456,7 @@ TEST_P(GpuRenderer3DTest, CoversTheShareOfAHashedLeafThatItsAlphaGivesAndAverage
     constexpr float kShare = 1.0F / 3.0F;
     const graphics3d::Material3D leaf = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromLinear({kDim, kDim, kDim, kShare}), .alphaMode = graphics3d::Material3D::AlphaMode::Hashed});
     static_cast<void>(world->add({.mesh = makeWall(false), .materials = {leaf}}));
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     camera.samples = 1;
     const graphics::Image single = readScene();
     int covered = 0;
@@ -2464,7 +2496,7 @@ TEST_P(GpuRenderer3DTest, MixesBlendedSurfacesByTheirAlphaAndDistanceUnderWeight
     const graphics3d::Mesh3D wall = makeWall(false);
     addAt(wall, 0.5F, {1.0F, 0.0F, 0.0F, 0.5F}, graphics3d::Material3D::AlphaMode::Blend);
     addAt(wall, 0.0F, {0.0F, 0.0F, 1.0F, 0.5F}, graphics3d::Material3D::AlphaMode::Blend);
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({0.5F, 0.0F, 0.25F, 1.0F}));
 
     // clang-format off
@@ -2486,7 +2518,7 @@ TEST_P(GpuRenderer3DTest, MixesCrossingBlendedSurfacesWithoutAnOrderUnderWeighte
     const graphics3d::Material3D blue = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = {0.0F, 0.0F, 1.0F, 0.5F}, .alphaMode = graphics3d::Material3D::AlphaMode::Blend, .doubleSided = true});
     static_cast<void>(world->add({.mesh = wall, .materials = {red}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.5F), {1.0F, 1.0F, 1.0F})}));
     static_cast<void>(world->add({.mesh = wall, .materials = {blue}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, -0.5F), {1.0F, 1.0F, 1.0F})}));
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     camera.transparency = graphics3d::Camera3D::Transparency::Weighted;
     const graphics::Image weighted = readScene();
     const math::Color left = weighted.getPixel(kSize / 4, kSize / 2).getLinear();
@@ -4083,9 +4115,9 @@ TEST_P(GpuRenderer3DTest, KeepsTheShaftsOfLightOfAStillViewStill) {
     camera.position = {0.0F, 1.6F, 2.0F};
     camera.lookAt({0.0F, 2.0F, -6.0F});
     camera.samples = 1;
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
     camera.clearColor = {0.6F, 0.7F, 0.9F, 1.0F};
-    camera.postEffects = {"lightShafts"};
+    camera.post.effects = {{"lightShafts"}};
     camera.antialiasing = "temporal";
     expectStillImage("The shafts of light kept changing.");
 }
@@ -4104,8 +4136,8 @@ TEST_P(GpuRenderer3DTest, FadesTheShaftsOfLightSmoothlyAwayFromTheLight) {
     camera.position = {};
     camera.lookAt({0.0F, 0.0F, -1.0F});
     camera.samples = 1;
-    camera.toneMapping = "none";
-    camera.postEffects = {"lightShafts"};
+    camera.post.toneMapping = "none";
+    camera.post.effects = {{"lightShafts"}};
     const graphics::Image image = readScene();
     const float near = readLight(image, kSide / 2, kSide / 2 + 24);
     const float far = readLight(image, kSide / 2, kSide / 2 + 56);
@@ -4125,7 +4157,7 @@ TEST_P(GpuRenderer3DTest, KeepsAHashedSurfaceOfAStillViewStill) {
     camera.position = {0.0F, 2.5F, 3.0F};
     camera.lookAt({0.0F, 0.3F, 0.0F});
     camera.samples = 1;
-    camera.toneMapping = "agx";
+    camera.post.toneMapping = "agx";
     camera.antialiasing = "temporal";
     expectStillImage("The hashed ball kept changing.");
 }
@@ -4136,7 +4168,7 @@ TEST_P(GpuRenderer3DTest, GathersAStillHashedSurfaceIntoItsAlphaInEveryPixel) {
     const graphics3d::Mesh3D wall = makeWall(false);
     addAt(wall, -1.0F, {0.0F, 0.0F, 0.0F, 1.0F});
     addAt(wall, 0.0F, math::Color::fromLinear({1.0F, 1.0F, 1.0F, kShare}), graphics3d::Material3D::AlphaMode::Hashed);
-    camera.toneMapping = "none";
+    camera.post.toneMapping = "none";
     camera.samples = 1;
     camera.antialiasing = "temporal";
     camera.cut();

@@ -50,31 +50,48 @@ TEST_F(Camera3DLuaTest, TakesItsOptionsAsProperties) {
     EXPECT_EQ(lua("return f(camera:verticalFieldOfView(1.5))"), "0.66");
 }
 
-// A camera takes the light of its view to the screen through AgX in the colors of sRGB unless it names another tone mapping or output color space, with the four settings of its tone mapping.
+// A camera takes the light of its view to the screen through AgX in the colors of sRGB unless its post chain names another tone mapping or it names another output color space, with the four settings of its tone mapping.
 TEST_F(Camera3DLuaTest, TakesTheToneMappingOfItsView) {
-    fixture.runLua("camera = graphics3d.newCamera({toneMapping = 'aces', toneSettings = m.vec4(1, 2, 3, 4), outputColorSpace = 'linear'})");
-    EXPECT_EQ(lua("return graphics3d.newCamera().toneMapping .. ' ' .. camera.toneMapping .. ' ' .. camera.outputColorSpace .. ' ' .. f(camera.toneSettings.x, camera.toneSettings.w)"), "agx aces linear 1.00 4.00");
+    fixture.runLua("camera = graphics3d.newCamera({post = {toneMapping = 'aces', toneSettings = m.vec4(1, 2, 3, 4)}, outputColorSpace = 'linear'})");
+    EXPECT_EQ(lua("local post = camera.post return graphics3d.newCamera().post.toneMapping .. ' ' .. post.toneMapping .. ' ' .. camera.outputColorSpace .. ' ' .. f(post.toneSettings.x, post.toneSettings.w)"), "agx aces linear 1.00 4.00");
 
-    fixture.runLua("camera.toneMapping = 'none' camera.outputColorSpace = 'displayP3'");
-    EXPECT_EQ(lua("return camera.toneMapping .. ' ' .. camera.outputColorSpace"), "none displayP3");
+    fixture.runLua("camera.post = {toneMapping = 'none'} camera.outputColorSpace = 'displayP3'");
+    EXPECT_EQ(lua("return camera.post.toneMapping .. ' ' .. camera.post.toneSettings.x .. ' ' .. camera.outputColorSpace"), "none 0.0 displayP3");
     EXPECT_NE(lua("camera.outputColorSpace = 'rec2020'").find("unknown value 'rec2020'"), std::string::npos);
 }
 
-// A camera takes the look of AgX, the white point of Reinhard and a grading of its colors, whose defaults change nothing, and refuses values it cannot use.
+// The post chain of a camera takes the look of AgX, the white point of Reinhard and a grading of its colors, whose defaults change nothing, and refuses values it cannot use.
 TEST_F(Camera3DLuaTest, GradesTheColorsOfItsView) {
-    fixture.runLua("camera = graphics3d.newCamera({toneMapping = 'reinhard', whitePoint = 6, agxLook = 'punchy'})");
-    EXPECT_EQ(lua("return camera.toneMapping .. ' ' .. camera.whitePoint .. ' ' .. camera.agxLook"), "reinhard 6.0 punchy");
-    EXPECT_EQ(lua("local g = camera.grading return f(g.temperature, g.tint, g.saturation, g.contrast, g.brightness, g.gamma.y, g.gain.z)"), "6504.00 0.00 1.00 1.00 1.00 1.00 1.00");
+    fixture.runLua("camera = graphics3d.newCamera({post = {toneMapping = 'reinhard', whitePoint = 6, agxLook = 'punchy'}})");
+    EXPECT_EQ(lua("local post = camera.post return post.toneMapping .. ' ' .. post.whitePoint .. ' ' .. post.agxLook"), "reinhard 6.0 punchy");
+    EXPECT_EQ(lua("local g = camera.post.grading return f(g.temperature, g.tint, g.saturation, g.contrast, g.brightness, g.gamma.y, g.gain.z)"), "6504.00 0.00 1.00 1.00 1.00 1.00 1.00");
 
-    fixture.runLua("camera.grading = {temperature = 3200, saturation = 0.5, lift = m.vec3(0.1, 0, 0)}");
-    EXPECT_EQ(lua("local g = camera.grading return f(g.temperature, g.saturation, g.lift.x, g.contrast)"), "3200.00 0.50 0.10 1.00");
+    fixture.runLua("camera.post = {grading = {temperature = 3200, saturation = 0.5, lift = m.vec3(0.1, 0, 0)}}");
+    EXPECT_EQ(lua("local g = camera.post.grading return f(g.temperature, g.saturation, g.lift.x, g.contrast)"), "3200.00 0.50 0.10 1.00");
 
-    fixture.runLua("camera.grading = nil");
-    EXPECT_EQ(lua("return f(camera.grading.temperature, camera.grading.saturation)"), "6504.00 1.00");
-    EXPECT_NE(lua("camera.grading = {temperature = 900}").find("The temperature of the grading of a camera must be from 1667 to 25000 kelvin."), std::string::npos);
-    EXPECT_NE(lua("camera.grading = {vibrance = 1}").find("Unknown option \"vibrance\"."), std::string::npos);
-    EXPECT_NE(lua("camera.whitePoint = 0.5").find("The white point of a camera must be a finite number of 1 or more."), std::string::npos);
-    EXPECT_NE(lua("camera.agxLook = 'sepia'").find("unknown value 'sepia'"), std::string::npos);
+    fixture.runLua("camera.post = nil");
+    EXPECT_EQ(lua("local post = camera.post return post.toneMapping .. ' ' .. #post.effects .. ' ' .. f(post.grading.temperature, post.grading.saturation)"), "agx 0 6504.00 1.00");
+    EXPECT_NE(lua("camera.post = {grading = {temperature = 900}}").find("The temperature of the grading of a camera must be from 1667 to 25000 kelvin."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {grading = {vibrance = 1}}").find("Unknown option \"vibrance\"."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {whitePoint = 0.5}").find("The white point of a camera must be a finite number of 1 or more."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {agxLook = 'sepia'}").find("unknown value 'sepia'"), std::string::npos);
+}
+
+// The post chain of a camera gives each effect that it names the settings of the table under the name of the effect, which the class of the effect reads and checks, keeps the own options of an effect without one, and refuses keys and settings that belong to no effect it names.
+TEST_F(Camera3DLuaTest, GivesTheEffectsOfItsPostChainSettingsOfTheirOwn) {
+    fixture.runLua("camera = graphics3d.newCamera({post = {effects = {'bloom', 'lens'}, bloom = {intensity = 0.5, levels = 3}}})");
+    EXPECT_EQ(lua("local post = camera.post return table.concat(post.effects, ',') .. ' ' .. f(post.bloom.intensity, post.bloom.threshold) .. ' ' .. post.bloom.levels .. ' ' .. tostring(post.lens)"), "bloom,lens 0.50 0.00 3 nil");
+
+    fixture.runLua("camera.post = {effects = {'lens'}, lens = {vignette = 0.4}}");
+    EXPECT_EQ(lua("local post = camera.post return table.concat(post.effects, ',') .. ' ' .. f(post.lens.vignette, post.lens.grain) .. ' ' .. tostring(post.bloom)"), "lens 0.40 0.00 nil");
+
+    EXPECT_NE(lua("camera.post = {effects = {'bloom'}, bloom = {glow = 1}}").find("Unknown option \"glow\"."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {effects = {'bloom'}, bloom = {intensity = -1}}").find("The settings of the effect \"bloom\" in \"post\" are refused."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {lens = {vignette = 0.4}}").find("The settings \"lens\" of \"post\" are for an effect that \"effects\" does not name."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {tone = 'agx'}").find("Unknown option \"tone\"."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {effects = {'missing'}, missing = {}}").find("No effect of the lens of 3D views has the name \"missing\"."), std::string::npos);
+    EXPECT_NE(lua("camera.post = {effects = {'grading'}}").find("The effect \"grading\" has the name of a key of \"post\"."), std::string::npos);
+    EXPECT_EQ(lua("return table.concat(camera.post.effects, ',') .. ' ' .. f(camera.post.lens.vignette)"), "lens 0.40");
 }
 
 // A camera adapts its exposure with the defaults of an automatic exposure for what its table leaves out, keeps the exposure of its camera without one, and refuses speeds and stops it cannot use.
@@ -92,10 +109,10 @@ TEST_F(Camera3DLuaTest, AdaptsItsExposureWhenItAsksForIt) {
 // A color table of the asset type `colorLut` is a volume texture that the grading takes with its strength, while a flat texture or a strength outside 0 to 1 raises its sentence.
 TEST_F(Camera3DLuaTest, GradesThroughAColorTable) {
     fixture.package().setFile("content/looks/invert.cube", test::TestFiles::bytes("LUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0\n"));
-    fixture.runLua("assets = require('haylen.assets') look = assets.load('looks/invert.cube') camera = graphics3d.newCamera({grading = {lut = look, lutStrength = 0.5}})");
-    EXPECT_EQ(lua("return look.kind .. ' ' .. look.width .. ' ' .. look.depth .. ' ' .. look.format .. ' ' .. camera.grading.lutStrength .. ' ' .. tostring(camera.grading.lut ~= nil)"), "volume 2 2 rgba16Float 0.5 true");
-    EXPECT_NE(lua("camera.grading = {lut = require('haylen.graphics').newTexture(2, 2)}").find("The color table of the grading of a camera must be a volume texture"), std::string::npos);
-    EXPECT_NE(lua("camera.grading = {lut = look, lutStrength = 2}").find("The strength of the color table of the grading of a camera must be from 0 to 1."), std::string::npos);
+    fixture.runLua("assets = require('haylen.assets') look = assets.load('looks/invert.cube') camera = graphics3d.newCamera({post = {grading = {lut = look, lutStrength = 0.5}}})");
+    EXPECT_EQ(lua("return look.kind .. ' ' .. look.width .. ' ' .. look.depth .. ' ' .. look.format .. ' ' .. camera.post.grading.lutStrength .. ' ' .. tostring(camera.post.grading.lut ~= nil)"), "volume 2 2 rgba16Float 0.5 true");
+    EXPECT_NE(lua("camera.post = {grading = {lut = require('haylen.graphics').newTexture(2, 2)}}").find("The color table of the grading of a camera must be a volume texture"), std::string::npos);
+    EXPECT_NE(lua("camera.post = {grading = {lut = look, lutStrength = 2}}").find("The strength of the color table of the grading of a camera must be from 0 to 1."), std::string::npos);
 }
 
 // A camera clears to a background image with the defaults of a background for what its table leaves out, takes every default back with `nil`, draws the depth of its opaque surfaces first only when it asks for it, and refuses a background it cannot draw.

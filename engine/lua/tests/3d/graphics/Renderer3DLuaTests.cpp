@@ -125,7 +125,7 @@ TEST_F(Renderer3DLuaTest, CapturesAWorldIntoAnImageInTiles) {
     // clang-format off
     fixture.runLua(R"(
         async = require('async')
-        bloomy = graphics3d.newCamera({position = m.vec3(0, 0, 5), postEffects = {'lensFlares'}})
+        bloomy = graphics3d.newCamera({position = m.vec3(0, 0, 5), post = {effects = {'lensFlares'}}})
         async.spawn(function()
             local shot = graphics3d.capture(world, bloomy, {width = 300, height = 200, tileSize = 128}):await()
             done = string.format('%dx%d %d %s', shot.image.width, shot.image.height, shot.tiles, shot.changes[1])
@@ -188,11 +188,11 @@ TEST_F(Renderer3DLuaTest, RunsTheEffectsOfTheLensThatTheCameraNames) {
         owner = {}
         glow = graphics3d.newBloom({intensity = 0.1, threshold = 1, levels = 4, dirt = require('haylen.graphics').newTexture(4, 4), dirtIntensity = 2})
         connection = graphics3d.addPostEffect('glow', glow, {owner = owner})
-        camera.postEffects = {'bloom', 'glow'}
+        camera.post = {effects = {'bloom', 'glow'}}
     )");
     // clang-format on
     EXPECT_EQ(lua("return string.format('%.2f %.1f %.1f %.1f %d %.1f %s', glow.intensity, glow.threshold, glow.knee, glow.radius, glow.levels, glow.dirtIntensity, tostring(glow.dirt ~= nil))"), "0.10 1.0 0.5 1.0 4 2.0 true");
-    EXPECT_EQ(lua("return table.concat(camera.postEffects, ',') .. ' ' .. #graphics3d.newCamera().postEffects .. ' ' .. glow:support().state"), "bloom,glow 0 supported");
+    EXPECT_EQ(lua("return table.concat(camera.post.effects, ',') .. ' ' .. #graphics3d.newCamera().post.effects .. ' ' .. glow:support().state"), "bloom,glow 0 supported");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
     EXPECT_EQ(getStats().effects, 2U);
 
@@ -214,7 +214,7 @@ TEST_F(Renderer3DLuaTest, RunsTheLensFlaresOfTheLightsThatAskForThem) {
         flares = graphics3d.newLensFlares({intensity = 2, occlusionRadius = 6, elements = {{distance = 0, size = 0.2, color = m.color(1, 0.5, 0.25, 1)}, {distance = 1.5, size = 0.05}}})
         connection = graphics3d.addPostEffect('flares', flares)
         sun = world:addLight({type = 'point', intensity = 100, position = m.vec3(0, 0, -3), lensFlare = true})
-        camera.postEffects = {'lensFlares', 'flares'}
+        camera.post = {effects = {'lensFlares', 'flares'}}
     )");
     // clang-format on
     EXPECT_EQ(lua("local e = flares.elements return string.format('%.1f %.1f %d %.2f %.2f %.2f %s', flares.intensity, flares.occlusionRadius, #e, e[1].size, e[1].color.g, e[2].distance, tostring(sun.lensFlare))"), "2.0 6.0 2 0.20 0.50 1.50 true");
@@ -236,7 +236,7 @@ TEST_F(Renderer3DLuaTest, RunsTheLightShaftsOfTheLightsThatAskForThem) {
         shafts = graphics3d.newLightShafts({intensity = 2, radius = 0.3, length = 0.5})
         connection = graphics3d.addPostEffect('shafts', shafts)
         sun = world:addLight({type = 'directional', intensity = 3, direction = m.vec3(0, -0.2, 1), lightShafts = true})
-        camera.postEffects = {'lightShafts', 'shafts'}
+        camera.post = {effects = {'lightShafts', 'shafts'}}
     )");
     // clang-format on
     EXPECT_EQ(lua("return string.format('%.1f %.1f %.1f %s', shafts.intensity, shafts.radius, shafts.length, tostring(sun.lightShafts))"), "2.0 0.3 0.5 true");
@@ -259,12 +259,11 @@ TEST_F(Renderer3DLuaTest, TakesTheToneMappingThatTheCameraNames) {
         assets = require('haylen.assets')
         owner = {}
         connection = graphics3d.addToneMapping('soft', assets.shader('shaders/soft.shader'), {owner = owner})
-        camera.toneMapping = 'soft'
-        camera.toneSettings = m.vec4(2, 0, 0, 0)
+        camera.post = {toneMapping = 'soft', toneSettings = m.vec4(2, 0, 0, 0)}
         camera.outputColorSpace = 'displayP3'
     )");
     // clang-format on
-    EXPECT_EQ(lua("return camera.toneMapping .. ' ' .. camera.toneSettings.x .. ' ' .. camera.outputColorSpace .. ' ' .. graphics3d.newCamera().toneMapping .. ' ' .. graphics3d.newCamera().outputColorSpace"), "soft 2.0 displayP3 agx srgb");
+    EXPECT_EQ(lua("return camera.post.toneMapping .. ' ' .. camera.post.toneSettings.x .. ' ' .. camera.outputColorSpace .. ' ' .. graphics3d.newCamera().post.toneMapping .. ' ' .. graphics3d.newCamera().outputColorSpace"), "soft 2.0 displayP3 agx srgb");
     EXPECT_EQ(render("graphics3d.render(world, camera)"), "nil");
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
