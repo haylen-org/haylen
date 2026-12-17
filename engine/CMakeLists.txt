@@ -298,6 +298,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/ShadowCache3D.cpp
   src/3d/graphics/ShadowPlanner3D.cpp
   src/3d/graphics/Smaa3D.cpp
+  src/3d/graphics/SurfaceMask3D.cpp
   src/3d/graphics/TangentSpace3D.cpp
   src/3d/graphics/TemporalAntialiasing3D.cpp
   src/3d/graphics/TilePlace3D.cpp
@@ -1171,6 +1172,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/taa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/fxaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/smaa3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/scale3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/mask3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/present3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/flare3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/anchor3d.glsl")
