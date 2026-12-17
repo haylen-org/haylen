@@ -33,7 +33,7 @@ haylen::graphics3d::PostSettings3D PostEffects3D::read(lua_State* L, int index, 
         luaL_error(L, "%s", message.c_str());
     }
 
-    return functions->read(L, lua_absindex(L, index));
+    return functions->read(L, lua_absindex(L, index), effect);
 }
 
 void PostEffects3D::push(lua_State* L, const haylen::graphics3d::PostSettings3D& settings, std::string_view name) {
