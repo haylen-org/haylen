@@ -18146,7 +18146,7 @@ Em 2026-12-17 o dono testou o Car Dashboard num carro real com CarPlay e pediu q
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Causa em investigação: as duas falhas são a primeira página sem SwiftShader do job, logo após um link longo, e a página nunca recebeu um contexto da GPU, parando antes da checagem gráfica do carregador; 500 repetições sob carga no round7 passaram, e na round7 segurar o processo da GPU no começo reproduz o sintoma. Na branch web-ready, a página e o runtime escrevem cada passo do início no console, e as falhas do splash também, com um check novo que falha sem a mudança, o que cumpre o terceiro critério. A causa raiz segue em prova nas sondas da CI.
+- **Progress:** Causa raiz: a imagem nova dos runners (ubuntu-26.04 20261214.36.1) traz o Chrome 159, que removeu o fallback automático para WebGL por software; os navegadores sem flags dos checks ficam sem WebGPU e sem WebGL2, e o loader falhava sem escrever no log. As quatro falhas rodaram nessa imagem, e todos os jobs que passaram, as sondas incluídas, rodaram na imagem anterior. Na round7, o Chrome 159 sem a correção reproduz a falha e com --enable-unsafe-swiftshader chega ao ready. Correção: todo navegador headless da ferramenta liga --enable-unsafe-swiftshader, com um teste que falha sem ela, e a página e o runtime escrevem cada passo do início no console.
 
 #### Description
 
