@@ -38,10 +38,9 @@ ManyBodies3D.flashTime = 0.4
 -- Faces whose normals meet within this angle share them, so balls and pills draw smooth while the edges of the blocks stay sharp.
 ManyBodies3D.smoothing = math.rad(46)
 
-ManyBodies3D.tints = {
-    {r = 1, g = 0.45, b = 0.4, a = 1}, {r = 1, g = 0.78, b = 0.3, a = 1}, {r = 0.45, g = 0.88, b = 0.62, a = 1},
-    {r = 0.45, g = 0.68, b = 1, a = 1}, {r = 0.75, g = 0.55, b = 1, a = 1}, {r = 1, g = 0.62, b = 0.45, a = 1},
-}
+-- The toys take the colors of the palette of the stage, and the floor of the world reaches as far as the plinth it lies on.
+ManyBodies3D.tints = Stage3D.paletteColors({'bad', 'accent', 'good', 'body', 'soft', 'wood'})
+ManyBodies3D.floorSize = 60
 
 ManyBodies3D.actions = {
     {name = 'more', type = 'button', bindings = {'key:equal', 'key:keypadAdd', 'button:north'}},
@@ -57,6 +56,8 @@ view:writeTransforms(meshes, places)  -- 2,000 bodies in one call.
 print(world:stats().activeBodies, world:stats().stepMilliseconds)]]
 
 function ManyBodies3D:enter()
+    local reach = ManyBodies3D.half + ManyBodies3D.wall
+    self:look({bounds = m.box({-reach, 0, -reach}, {reach, ManyBodies3D.wallHeight, reach})})
     self.world = physics3d.newWorld({owner = self, interpolate = true, maxBodies = ManyBodies3D.maximum + 64, maxBodyPairs = 131072, maxContactConstraints = 65536})
     self:buildBin()
     self.kinds = {}
@@ -64,13 +65,12 @@ function ManyBodies3D:enter()
         local mesh = graphics3d.newMesh({positions = shape:triangles(), generateNormals = ManyBodies3D.smoothing})
         self.kinds[#self.kinds + 1] = {shape = shape, mesh = mesh, material = graphics3d.newMaterial({roughness = 0.5})}
     end
-    self.flash = self:renderWorld():add({mesh = shapes.sphere(1), materials = {graphics3d.newMaterial({model = 'unlit', alphaMode = 'blend', baseColor = {r = 1, g = 0.85, b = 0.5, a = 1}})}, castsShadows = false, visible = false})
+    self.flash = self:renderWorld():add({mesh = shapes.sphere(1), materials = {graphics3d.newMaterial({model = 'unlit', alphaMode = 'blend', baseColor = m.color(Stage3D.palette.accent.color)})}, castsShadows = false, visible = false})
 
     self.random = m.random(31)
     self.bodies, self.meshes = {}, {}
     self.places = collections.newFloatBuffer(7 * ManyBodies3D.maximum)
     self:pour(ManyBodies3D.start)
-    self.orbit:frame(m.box({-ManyBodies3D.half - 1, 0, -ManyBodies3D.half - 1}, {ManyBodies3D.half + 1, ManyBodies3D.wallHeight + 2, ManyBodies3D.half + 1}))
 
     self.readout = Readout(self, {
         {id = 'bodies', label = 'Bodies'},
@@ -120,14 +120,15 @@ function ManyBodies3D:tourSteps()
     }
 end
 
--- The ground and the four walls of the bin, as static bodies and as meshes.
+-- The floor on the plinth and the four walls of the bin, as static bodies and as meshes.
 function ManyBodies3D:buildBin()
     local world, view = self.world, self:renderWorld()
     local half, height, wall = ManyBodies3D.half, ManyBodies3D.wallHeight, ManyBodies3D.wall
-    world:addBody({type = 'static', shape = physics3d.newBox({60, 1, 60}), position = {0, -0.5, 0}})
-    view:add({mesh = shapes.floor(60), materials = {graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.6, b = 0.5, a = 1}, roughness = 0.9})}, castsShadows = false})
+    local floor = ManyBodies3D.floorSize
+    world:addBody({type = 'static', shape = physics3d.newBox({floor, 1, floor}), position = {0, -0.5, 0}})
+    self:ground({size = m.vec2(floor, floor)})
     local box = shapes.box(1)
-    local wood = graphics3d.newMaterial({baseColor = {r = 0.72, g = 0.52, b = 0.34, a = 1}, roughness = 0.75})
+    local wood = self:material('wood')
     local length = half * 2 + wall * 2
     for _, side in ipairs({{half + wall / 2, 0, wall, length}, {-half - wall / 2, 0, wall, length}, {0, half + wall / 2, length, wall}, {0, -half - wall / 2, length, wall}}) do
         local x, z, width, depth = side[1], side[2], side[3], side[4]
