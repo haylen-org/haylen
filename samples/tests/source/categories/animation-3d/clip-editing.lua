@@ -45,10 +45,11 @@ function ClipEditing:enter()
     self.loop = ClipEditing.bake('loop', ClipEditing.loopTime, function(time) return ClipEditing.loopInTheAir(start, heading, time) end, {bank = 0})
 
     local paper = graphics3d.newMesh({positions = {m.vec3(0, 0, -0.45), m.vec3(-0.32, 0, 0.25), m.vec3(0, 0, 0.25), m.vec3(0.32, 0, 0.25), m.vec3(0, -0.1, 0.25)}, indices = {1, 2, 3, 1, 3, 4, 1, 3, 5}, generateNormals = math.rad(10)})
-    local plane = parts.material('cream', {doubleSided = true})
+    -- The plane is blue on the plinth and turns yellow while it glows after a chime.
+    local plane = self:material('body', {doubleSided = true})
+    self.planeMaterials = {{plane}, {self:material('accent', {doubleSided = true})}}
     local bead = graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.coral})
     local dot = graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.cream})
-    local floor = parts.material('grass')
     local sphere = shapes.sphere(1)
     self.sphere, self.beadMaterial = sphere, bead
     -- A pose of one bone named after the target of the tracks, which the additive clip moves over the reference pose of the flight.
@@ -56,8 +57,7 @@ function ClipEditing:enter()
     self.views = {}
     for pane = 1, 2 do
         local world = self:renderWorld(pane)
-        world:add({mesh = shapes.floor(8), materials = {floor}})
-        local view = {world = world, plane = world:add({mesh = paper, materials = {plane}}), beads = {}, dots = {}, glow = 0}
+        local view = {world = world, plane = world:add({mesh = paper, materials = self.planeMaterials[1]}), beads = {}, dots = {}, glow = 0, glowing = false}
         for index = 1, ClipEditing.curveDots do
             view.dots[index] = world:add({mesh = sphere, materials = {dot}, castsShadows = false})
         end
@@ -66,8 +66,10 @@ function ClipEditing:enter()
         view.player:on('event', function() view.glow = ClipEditing.glowTime end, {owner = self})
         self.views[pane] = view
     end
+    self:look({bounds = m.box({-2.6, 0, -1.8}, {2.6, 2.6, 1.8})})
+    self:ground()
+    self:title(1, 'Original, baked at 60 keys a second')
     self:applyEdit()
-    self.orbit:frame(m.box({-2.6, 0, -1.8}, {2.6, 2.6, 1.8}))
     self.referenceLabel = self:label({at = m.vec3(0, 0, 0), text = 'Reference pose', pane = 2, side = 'left'})
     self.differenceLabel = self:label({at = m.vec3(0, 0, 0), text = string.format('[color=%s]Added difference[/color]', Test.warm), pane = 2})
 
@@ -166,6 +168,7 @@ function ClipEditing:applyEdit()
     local edited = self:edited()
     local right = self.views[2]
     right.player.clip = edited
+    self:title(2, string.format('Edited: %s', ClipEditing.editText(self.edit)))
     right.player.time = math.min(self.views[1].player.time, edited.duration)
     right.reference.visible = self.edit == 'additive'
     right.reference.transform = m.compose(self.original:track('Plane', 'position'):sample(self.referenceTime), nil, {0.08, 0.08, 0.08})
@@ -296,7 +299,11 @@ function ClipEditing:update(dt)
             view.plane.transform = m.compose(view.position, player:value('Plane', 'rotation'))
         end
         view.glow = math.max(view.glow - dt, 0)
-        view.plane.tint = view.glow > 0 and parts.colors.sun or {r = 1, g = 1, b = 1, a = 1}
+        local glowing = view.glow > 0
+        if glowing ~= view.glowing then
+            view.glowing = glowing
+            view.plane.materials = self.planeMaterials[glowing and 2 or 1]
+        end
     end
     self:followDifference()
     local gap = self.gap and string.format(', at most %.2f cm off a key of the original on any axis', self.gap * 100) or ''
@@ -305,10 +312,13 @@ end
 
 function ClipEditing:draw()
     self:drawDifference()
-    for pane, text in ipairs({'Original, baked at 60 keys a second', 'Edited'}) do
-        local rect = self.orbit.panes[pane].rect
-        if rect then
-            Test.caption(text, rect.x + 12, rect.y + self.caption / 2, {color = Test.ink, anchor = {0, 0.5}, wrap = false, maxWidth = rect.width - 24, minScale = 0.5, layer = 40})
+end
+
+-- The name of an edit as the stepper shows it.
+function ClipEditing.editText(id)
+    for _, edit in ipairs(ClipEditing.edits) do
+        if edit.id == id then
+            return edit.text
         end
     end
 end
