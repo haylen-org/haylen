@@ -1,5 +1,6 @@
--- The devices of a 3D test: the handles that the person drags through the world, the presses of the mouse and the fingers, the stick and the keys that move the aim cursor, the camera or a handle, and the action button that acts at the aim cursor. It keeps its state and its methods apart from the stage, so the methods that a test adds to its stage never take the place of one of them. While the automatic run plays the test, it drags every handle by the path of a press and moves it with the path of the stick, so an unattended run takes every handle through what a person does with it.
+-- The devices of a 3D test: the handles that the person selects and drags through the world, each a marker in the world that keeps its size on the screen, the presses of the mouse and the fingers, the stick and the keys that move the aim cursor, the camera or a handle, and the action button that acts at the aim cursor. It keeps its state and its methods apart from the stage, so the methods that a test adds to its stage never take the place of one of them. While the automatic run plays the test, it drags every handle by the path of a press and moves it with the path of the stick, so an unattended run takes every handle through what a person does with it.
 local graphics2d = require('haylen.graphics2d')
+local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
@@ -11,10 +12,15 @@ local runner = require('harness.runner')
 
 local StageInput = haylen.class('StageInput')
 
--- The distance in points within which a press takes a handle, the radius of its ring, and the speed of a handle that a stick or the keys move, in shares of the distance of the camera each second.
+-- The distance in points within which a press takes a handle, the radius of its marker on the screen, and the speed of a handle that a stick or the keys move, in shares of the distance of the camera each second.
 StageInput.handleReach = 44
-StageInput.handleRadius = 16
+StageInput.handleRadius = 11
 StageInput.handleSpeed = 0.5
+
+-- The strength of the glow of a marker, which shows it in its own color under the exposure of the stage, and the outlines of a marker, a thin dark one that sets it apart from what lies behind it and shows it through what hides it, and a bright one while it is selected.
+StageInput.markerGlow = 2.6
+StageInput.markerOutline = {color = '#D9101420', width = 1.5, hiddenOpacity = 0.5}
+StageInput.selectedOutline = {color = '#FFFFFFFF', width = 3, hiddenOpacity = 0.7}
 
 -- How long a press of the action button may last to count as a tap rather than a hold.
 StageInput.tapTime = 0.3
@@ -53,6 +59,9 @@ function StageInput:init(test)
     self.acts = false
     self.tour = nil
     self.pressAt = nil
+    self.selected = nil
+    self.markerMesh = nil
+    self.markerMaterials = {}
     local orbit = test.orbit
     orbit.claim = function(x, y) return self:claim(x, y) end
     orbit.drag = function(x, y) self:drag(x, y) end
@@ -65,8 +74,53 @@ function StageInput:addHandle(options)
     local pane = options.pane or 1
     local handle = {id = options.id, text = options.text, get = options.get, set = options.set, color = options.color or Test.warm, pane = pane, plane = options.plane or 'ground', center = options.center, box = options.box, size = options.size or 0, start = options.get()}
     handle.label = test.stageLabels:add({text = options.text, at = options.get(), size = handle.size, ring = StageInput.handleRadius, pane = pane, eye = test:eye(pane)})
+    self.markerMesh = self.markerMesh or graphics3d.newMesh(graphics3d.primitives.sphere({radius = 1, widthSegments = 24, heightSegments = 12}))
+    handle.marker = test:renderWorld(pane):add({mesh = self.markerMesh, materials = {self:markerMaterial(handle.color)}, transform = m.compose(handle.start), castsShadows = false})
+    handle.marker.outline = StageInput.markerOutline
     self.handles[#self.handles + 1] = handle
     return handle
+end
+
+-- The material of the markers of a color, which glows in that color, so a marker reads the same in the light and in the shade, made once for each color.
+function StageInput:markerMaterial(color)
+    local material = self.markerMaterials[color]
+    if not material then
+        local tone = m.color(color)
+        material = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, roughness = 1, emissiveColor = {r = tone.r, g = tone.g, b = tone.b, a = 1}, emissiveStrength = StageInput.markerGlow})
+        self.markerMaterials[color] = material
+    end
+    return material
+end
+
+-- Selects a handle, which its marker shows with a bright outline and the stepper `Move` with its name, or nothing for `nil`.
+function StageInput:select(handle)
+    if self.selected == handle then
+        return
+    end
+    if self.selected then
+        self.selected.marker.outline = StageInput.markerOutline
+    end
+    self.selected = handle
+    if handle then
+        handle.marker.outline = StageInput.selectedOutline
+    end
+end
+
+-- Places the marker of every handle where the handle stands, at the size that keeps its radius on the screen, and hides a marker that lies behind its camera.
+function StageInput:followMarkers()
+    for _, handle in ipairs(self.handles) do
+        local eye = self.test:eye(handle.pane)
+        local at = handle.get()
+        local x, y, depth = eye:project(at)
+        local ux, uy, upDepth = eye:project(at + eye.up)
+        local perMeter = math.sqrt((ux - x) ^ 2 + (uy - y) ^ 2)
+        local shows = depth > 0 and upDepth > 0 and perMeter > 1.0e-6
+        handle.marker.visible = shows
+        if shows then
+            local radius = StageInput.handleRadius / perMeter
+            handle.marker.transform = m.compose(at, nil, m.vec3(radius, radius, radius))
+        end
+    end
 end
 
 -- The items of the stepper `Move`: the aim cursor of a test that acts, the camera and then every handle, whose items take ids of their own, so a handle may share its id with the aim cursor or the camera.
@@ -90,6 +144,7 @@ end
 -- Moves the aim cursor, the camera or the handle of the item of the id with the stick and the keys from now on.
 function StageInput:pick(id)
     self.moving = id
+    self:select(self:movingHandle())
 end
 
 -- The handle that the stepper `Move` picks, or `nil` for the camera.
@@ -120,6 +175,7 @@ end
 -- Picks the item of the id and shows it in the stepper `Move`.
 function StageInput:show(id)
     self.moving = id
+    self:select(self:movingHandle())
     self.test:set('stageMoving', {selected = id})
 end
 
@@ -156,7 +212,7 @@ function StageInput:project(handle)
     return x, y, depth > 0
 end
 
--- The names of the handles that stand where the test put them and whose rings leave the free part of their panes or lie behind their cameras, so the framing check fails a test that starts a handle out of sight.
+-- The names of the handles that stand where the test put them and whose markers leave the free part of their panes or lie behind their cameras, so the framing check fails a test that starts a handle out of sight.
 function StageInput:hiddenHandles()
     local hidden = {}
     local radius = StageInput.handleRadius
@@ -249,7 +305,7 @@ function StageInput:steer(handle, x, y, dt)
     end
 end
 
--- A press of the mouse or a finger first takes the handle under it, then goes to the press of the test, and else turns the camera.
+-- A press of the mouse or a finger first selects and drags the handle under it, then goes to the press of the test, and else turns the camera.
 function StageInput:claim(x, y)
     self.pressAt = m.vec2(x, y)
     local handle = self:handleAt(x, y)
@@ -286,9 +342,18 @@ function StageInput:drop(x, y)
     self.dragged, self.pressing, self.pressAt = nil, nil, nil
 end
 
--- Lets go of the handle that a press drags, the press that the test took and the hold of the action button, as their ends do, and tells whether any of them was held.
+-- The item of the stepper `Move` that nothing selected picks: the aim cursor of a test that acts, else the camera.
+function StageInput:restingItem()
+    return self.acts and 'aim' or 'camera'
+end
+
+-- Lets go of the handle that a press drags, the press that the test took and the hold of the action button, as their ends do, or else lets go of the selected handle, and tells whether any of them was held, so Back goes through the layers from the top before it leaves the test.
 function StageInput:release()
     local released = self.dragged ~= nil or self.pressing ~= nil or self.held ~= nil
+    if not released and self.selected then
+        self:show(self:restingItem())
+        return true
+    end
     if self.dragged or self.pressing then
         local at = self.pressAt or self:aimPoint()
         self:drop(at.x, at.y)
@@ -304,7 +369,10 @@ end
 function StageInput:update(dt)
     local test = self.test
     local orbit = test.orbit
-    if orbit.tapped and self.acts then
+    self:followMarkers()
+    if orbit.tapped and self.selected then
+        self:show(self:restingItem())
+    elseif orbit.tapped and self.acts then
         local ray, pane = test:rayAt(orbit.tapX, orbit.tapY)
         test:act(ray, pane)
     end
@@ -393,6 +461,7 @@ function StageInput:followTour(dt)
         tour.from = m.vec2(x, y)
         tour.start = handle.get()
         tour.claimed = self:claim(x, y) and self.dragged == handle
+        tour.selected = self.selected == handle
     elseif tour.frame <= dragFrames then
         local at = tour.from + StageInput.tourTravel * ((tour.frame - 1) / (dragFrames - 1))
         self:drag(at.x, at.y)
@@ -409,8 +478,21 @@ function StageInput:followTour(dt)
         self:steer(handle, -1, 0.5, dt)
     else
         self:checkTour(handle, tour)
+        if tour.index == #self.handles then
+            self:checkDeselect(handle)
+        end
         tour.index, tour.frame = tour.index + 1, 0
     end
+end
+
+-- Settles whether a Back while a handle is selected and nothing is held lets go of the selection and keeps the test, which a later Back leaves.
+function StageInput:checkDeselect(handle)
+    local test = self.test
+    local selected = self.selected == handle
+    test:cancel()
+    local kept = selected and self.selected == nil and runner.current == test
+    test.results = test.results or Results(test.entry.code)
+    test.results:set('stageDeselect', kept and 'pass' or 'fail', 'Back lets go of the selected handle before it leaves the test', kept and 'The selection was let go, and the test stayed.' or (selected and 'Back did not let go of the selection, or it left the test.' or string.format('The press of the automatic run left the handle %s unselected.', handle.text)))
 end
 
 -- Settles whether the press of the automatic run took the handle, its drag moved it and the drag and the stick handed it finite points inside its box, so a press that misses the handle, a drag that raises, stalls or carries a handle out of its box fails the run. The test may still place what the handle moves on a surface of its own near that point, such as a walker on its navigation mesh.
@@ -422,11 +504,13 @@ function StageInput:checkTour(handle, tour)
     local finite = StageInput.isFinite(at) and StageInput.isFinite(target)
     local box, slack = handle.box, 1.0e-3
     local inside = not box or (target.x >= box.min.x - slack and target.y >= box.min.y - slack and target.z >= box.min.z - slack and target.x <= box.max.x + slack and target.y <= box.max.y + slack and target.z <= box.max.z + slack)
-    local dragged = tour.claimed and StageInput.isFinite(tour.dragged) and (tour.dragged - start):length() > 1.0e-4
+    local dragged = tour.claimed and tour.selected and StageInput.isFinite(tour.dragged) and (tour.dragged - start):length() > 1.0e-4
     local moved = finite and (at - start):length() > 1.0e-4
     local detail
     if not tour.claimed then
         detail = 'The press at the handle did not take it.'
+    elseif not tour.selected then
+        detail = 'The press at the handle did not select it.'
     elseif not dragged then
         detail = 'The drag of the press did not move it.'
     else
@@ -456,7 +540,7 @@ function StageInput:followLabels()
     end
 end
 
--- Each handle shows as a ring, brighter while it moves, with a line down to the level of the ground under it, while its name is a label of the stage. The aim cursor shows as a ring while a key, a stick or a remote moves it, and hides while the person points with the mouse or a finger.
+-- Each handle above the ground shows a line from its marker down to the level of the ground under it, while its name is a label of the stage. The aim cursor shows as a ring while a key, a stick or a remote moves it, and hides while the person points with the mouse or a finger.
 function StageInput:draw()
     local test = self.test
     for _, handle in ipairs(self.handles) do
@@ -464,16 +548,15 @@ function StageInput:draw()
         if front then
             local at = handle.get()
             local eye = test:eye(handle.pane)
-            local active = handle == self.dragged or StageInput.itemOf(handle) == self.moving
             if handle.plane ~= 'sky' and at.y > 0.05 then
                 local gx, gy, groundFront = eye:project(m.vec3(at.x, 0, at.z))
-                if groundFront then
-                    graphics2d.drawLine(x, y, gx, gy, 2, '#80FFFFFF', {layer = 50})
+                local drop = m.vec2(gx - x, gy - y)
+                if groundFront and drop:length() > StageInput.handleRadius then
+                    local edge = m.vec2(x, y) + drop:normalized() * StageInput.handleRadius
+                    graphics2d.drawLine(edge.x, edge.y, gx, gy, 2, '#80FFFFFF', {layer = 50})
                     graphics2d.drawCircle(gx, gy, 4, '#80FFFFFF', {layer = 50})
                 end
             end
-            graphics2d.drawCircle(x, y, StageInput.handleRadius, active and '#B0101420' or '#80101420', {layer = 51})
-            graphics2d.drawRing(x, y, StageInput.handleRadius, active and 5 or 3, handle.color, {layer = 52})
         end
     end
     local device = input.lastDevice()

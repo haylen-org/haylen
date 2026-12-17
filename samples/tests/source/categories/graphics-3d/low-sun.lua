@@ -1,4 +1,4 @@
--- The sun of the tests whose effects follow where the sun shows in the view, such as lens flares and light shafts: a handle far out on the sky around the middle of the scene, so the ring of the handle shows where the sun shows, which the person drags or puts where they point.
+-- The sun of the tests whose effects follow where the sun shows in the view, such as lens flares and light shafts: a handle far out on the sky around the middle of the scene, so the marker of the handle shows where the sun shows, which the person drags or puts where they point.
 local haylen = require('haylen')
 local m = require('haylen.math')
 
