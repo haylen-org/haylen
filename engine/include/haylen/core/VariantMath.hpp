@@ -20,7 +20,7 @@ class VariantMath final {
 
     VariantMath() = delete;
 
-    // Whether values of the kind travel, which every kind but null, booleans and objects does.
+    // Whether values of the kind travel, which every kind but null, booleans, objects, lists and maps does, since a list or a map has no value between two of its own.
     [[nodiscard]] static bool isAnimatable(Variant::Kind kind) noexcept;
 
     // Both values must have the same kind. A text reveals the end text over the start text one character at a time, like a typewriter.

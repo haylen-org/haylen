@@ -264,6 +264,16 @@ void TypeInspector::describeValue(const core::TypeDescriptor::Property& property
     case core::Variant::Kind::Object:
         text = "object";
         break;
+    case core::Variant::Kind::List:
+        text = "list (";
+        appendNumber(text, static_cast<std::int64_t>(value.getList().size()));
+        text += ')';
+        break;
+    case core::Variant::Kind::Map:
+        text = "map (";
+        appendNumber(text, static_cast<std::int64_t>(value.getKeys().size()));
+        text += ')';
+        break;
     }
 }
 
