@@ -3665,7 +3665,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** As propriedades dos shaders para os inspetores e o novo pin do compilador estão no main em 460984fda. A linha 3d-render-4 faz os shaders crus de vértice e fragmento (haylen/raw3d.glsl), com o desenho em designs/3d-render-4.md.
+- **Progress:** Shaders raw de 3D implementados na branch 3d-render-4: a biblioteca haylen/raw3d.glsl com blocos incluídos (nunca colados) e haylen_raw_write(color, world, object[, normal]) que escreve cor, normal real e profundidade real em todos os passes (vista, G-buffer, revealage, outline, sombras com momentos e transmitância). Material3D aceita o programa raw3d só com model 'unlit' e softDistance 0, com frases que nomeiam a chave. Testes de engine, Lua e GPU, docs em docs/3d/raw-shaders.md e na referência, e o teste G3D-041 no palco 3D. Os gates rodam na round7, com capturas de antes e depois da biblioteca comum haylen/draw3d.glsl.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
