@@ -1,4 +1,4 @@
--- The meshes, textures and view that the tests of surface shaders share: a flat grid that waves move, a blade of grass, the texture arrays of terrain layers, an atlas of the views of a tree and the view that fills the play area.
+-- The meshes, textures and view that the tests of surface shaders share: a flat grid and a round grid that reaches the horizon, which waves move, a blade of grass, the texture arrays of terrain layers, an atlas of the views of a tree and the view that fills the play area.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -25,6 +25,42 @@ function outdoors.grid(size, cells)
             local below = corner + cells + 1
             indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = corner, below, corner + 1
             indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = corner + 1, below, below + 1
+        end
+    end
+    return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
+end
+
+-- A flat round grid that faces up around the point `middle`, from a fan at its middle out to the radius `reach` in meters, with `segments` cells around each ring and rings that widen with their distance from the middle so every cell stays about square. A surface that waves move keeps its detail near a camera above the middle and reaches the horizon with few cells.
+function outdoors.disc(middle, reach, segments)
+    local radii = {}
+    local growth = 1 + math.pi * 2 / segments
+    local radius = 0.25
+    while radius < reach do
+        radii[#radii + 1] = radius
+        radius = radius * growth
+    end
+    radii[#radii + 1] = reach
+
+    local up = m.vec3(0, 1, 0)
+    local positions, normals, indices = {m.vec3(middle.x, 0, middle.z)}, {up}, {}
+    for _, ring in ipairs(radii) do
+        for segment = 0, segments - 1 do
+            local angle = math.pi * 2 * segment / segments
+            positions[#positions + 1] = m.vec3(middle.x + math.cos(angle) * ring, 0, middle.z - math.sin(angle) * ring)
+            normals[#normals + 1] = up
+        end
+    end
+
+    for segment = 0, segments - 1 do
+        indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = 1, 2 + segment, 2 + (segment + 1) % segments
+    end
+    for ring = 0, #radii - 2 do
+        local inner = 2 + ring * segments
+        local outer = inner + segments
+        for segment = 0, segments - 1 do
+            local next = (segment + 1) % segments
+            indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = inner + segment, outer + segment, outer + next
+            indices[#indices + 1], indices[#indices + 2], indices[#indices + 3] = inner + segment, outer + next, inner + next
         end
     end
     return graphics3d.newMesh({positions = positions, normals = normals, indices = indices})
