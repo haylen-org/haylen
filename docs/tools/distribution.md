@@ -460,7 +460,7 @@ The manifest declares `HaylenActivity` with these attributes, which `activityAtt
 - `android:name`, the activity of the engine, which runs the app.
 - `android:exported`, so the launcher starts the activity.
 - `singleTop`, so the launcher icon brings back every screen that shows over the app, such as a purchase.
-- Every change of the configuration in `android:configChanges`, so a new language, font size or display keeps the app running instead of starting it again.
+- Every change of the configuration in `android:configChanges`, so a new language, font size or display keeps the app running instead of starting it again. A change that no app can declare there, such as the theme overlay of a new palette of the system, relaunches the activity, and the new activity joins the app as it runs, so the app keeps its state there too.
 - `android:screenOrientation` from `orientation` of `haylen.json`, which the activity attributes may repeat but not change either.
 - The meta-data `android.app.lib_name` of the activity and `dev.haylen.library` of the application, both set to the native library of the app: `haylen`, the Lua player of the haylen library, for the debug builds of Lua apps, and `haylen-app`, the library of the app, for C++ apps and the release builds of Lua apps, whose APK leaves the Lua player out. GameActivity loads the library that the first names, and the engine loads the library that the second names when a plugin holds it before any activity starts, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes.
 - The meta-data `dev.haylen.statusBar`, which launches the activity with the status bar of `haylen.json` until the engine applies it. Without it, the status bar starts hidden.
