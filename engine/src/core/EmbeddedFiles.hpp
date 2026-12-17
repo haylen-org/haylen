@@ -68,7 +68,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getJsonHighlightRules();
     [[nodiscard]] static std::span<const std::uint8_t> getShaderHighlightRules();
 
-    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted, of the material that shows the depth of a render target as gray, of the tone mapping of the image tests of 3D, of the surface of those tests that moves its vertices and cuts itself by a texture, of the sphere that a surface and a raw shader march to and of the raw shader that reads its uniforms and texture, and the glTF files of the grid of materials and of the textured cube of the reference cases of 3D, which only `haylen-gpu-tests` embeds.
+    // The shader packages of the conformance tests of the GPU devices, of the material of the image tests that reads its texture at scattered points, of the material of glass that reads what lies behind it shifted, of the material that shows the depth of a render target as gray, of the tone mapping of the image tests of 3D, of the surface of those tests that moves its vertices and cuts itself by a texture, of the sphere that a surface and a raw shader march to, of the surface whose gray follows the time of the world and of the raw shader that reads its uniforms and texture, and the glTF files of the grid of materials and of the textured cube of the reference cases of 3D, which only `haylen-gpu-tests` embeds.
     [[nodiscard]] static std::span<const std::uint8_t> getConformanceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getScatteredSamplingShader();
     [[nodiscard]] static std::span<const std::uint8_t> getBackdropShiftShader();
@@ -76,6 +76,7 @@ class EmbeddedFiles final {
     [[nodiscard]] static std::span<const std::uint8_t> getSoftToneShader();
     [[nodiscard]] static std::span<const std::uint8_t> getPushedSurfaceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getMarchedSphereShader();
+    [[nodiscard]] static std::span<const std::uint8_t> getTimedSurfaceShader();
     [[nodiscard]] static std::span<const std::uint8_t> getRawSphereShader();
     [[nodiscard]] static std::span<const std::uint8_t> getRawPatternShader();
     [[nodiscard]] static std::span<const std::uint8_t> getMaterialGridModel();

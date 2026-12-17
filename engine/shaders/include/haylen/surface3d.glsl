@@ -135,8 +135,8 @@ HaylenVertex haylen_make_vertex(mat4 model, float time, bool previous) {
     v.model = model;
     v.tint = haylen_instance_tint;
     v.time = time;
-    v.eye = haylen_view_eye.xyz;
-    v.right = haylen_view_right.xyz;
+    v.eye = haylen_view_eye;
+    v.right = haylen_view_right;
     v.up = haylen_view_up.xyz;
     v.previous = previous;
     return v;
@@ -149,7 +149,7 @@ void main() {
     haylen_read_instance();
 #endif
     mat4 model = haylen_rows_matrix(haylen_instance_row0, haylen_instance_row1, haylen_instance_row2);
-    HaylenVertex v = haylen_make_vertex(model, haylen_view_eye.w, false);
+    HaylenVertex v = haylen_make_vertex(model, haylen_view_time, false);
     haylen_vertex(v);
     vec4 world = vec4(v.world_position, 1.0);
     gl_Position = haylen_view_projection * world;
@@ -179,7 +179,7 @@ void main() {
 #ifdef HAYLEN_MOTION
     // The point where the vertex lay in the frame before, through the world matrix of its instance, the time of the world and the matrices of the view in that frame, and its distance along the camera then.
     mat4 previous_model = haylen_rows_matrix(haylen_previous_row0, haylen_previous_row1, haylen_previous_row2);
-    HaylenVertex before = haylen_make_vertex(previous_model, haylen_view_right.w, true);
+    HaylenVertex before = haylen_make_vertex(previous_model, haylen_view_previous_time, true);
     haylen_vertex(before);
     vec4 previous_world = vec4(before.world_position, 1.0);
     haylen_current_clip = gl_Position;
@@ -293,7 +293,7 @@ struct HaylenSurface {
 HaylenFragment haylen_fragment() {
     HaylenFragment f;
     f.world_position = haylen_world_position;
-    f.view_direction = normalize(haylen_draw_eye.xyz - haylen_world_position);
+    f.view_direction = normalize(haylen_draw_eye - haylen_world_position);
     f.ray_direction = haylen_draw_ray.w > 0.5 ? normalize(haylen_world_position - haylen_draw_ray.xyz) : haylen_draw_ray.xyz;
 #ifdef HAYLEN_NORMAL
     // The back face of a surface drawn from both sides faces the other way.
@@ -328,7 +328,7 @@ HaylenFragment haylen_fragment() {
 #ifdef HAYLEN_MASK
     f.object_position = haylen_object_position;
 #endif
-    f.time = haylen_draw_eye.w;
+    f.time = haylen_draw_time;
     return f;
 }
 
@@ -392,7 +392,7 @@ void main() {
     vec4 surface_point = vec4(s.position, 1.0);
     float surface_w = dot(haylen_draw_clip_w, surface_point);
     f.world_position = s.position;
-    f.view_direction = normalize(haylen_draw_eye.xyz - s.position);
+    f.view_direction = normalize(haylen_draw_eye - s.position);
 #if defined(HAYLEN_LOG_DEPTH) && !defined(HAYLEN_CASTER)
     depth_written = haylen_log_depth(surface_w, haylen_log_depth_numbers);
 #else

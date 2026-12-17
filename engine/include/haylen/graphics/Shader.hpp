@@ -109,6 +109,10 @@ class Shader final {
     [[nodiscard]] const std::vector<std::string>& getStorageBuffers() const;
     [[nodiscard]] const Uniform* findUniform(std::string_view name) const;
 
+    // The uniforms that a program of the shader reads, those of its own blocks and those of the shader library such as `haylen_view_time`, in the order of their names, which leave out every uniform whose value changes no output of a program once the compiler left out the code that does nothing, so a renderer knows which values a shader depends on.
+    [[nodiscard]] const std::vector<std::string>& getReadUniforms() const;
+    [[nodiscard]] bool readsUniform(std::string_view name) const;
+
     // The properties that the source describes its uniforms and textures with, in the order it gives them.
     [[nodiscard]] const std::vector<Property>& getProperties() const;
     [[nodiscard]] const Property* findProperty(std::string_view name) const;

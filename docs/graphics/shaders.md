@@ -110,7 +110,7 @@ vec4 light_record(int index) {
 #endif
 ```
 
-A stage never asks for the length of a storage buffer, since Metal hands a stage no length, so the count of the records travels in a uniform block. The shader library of the engine and the renderers of plugins bind storage buffers, as the [render hardware interface](rhi.md#storage-buffers) describes, and a material reads only those of the shader library, whose names start with `haylen_`. A shader whose programs read a storage buffer of their own loads and names it in `Shader::getStorageBuffers`, the property `storageBuffers` in Lua, for the renderer that draws it, while a material of it fails with a sentence that names the buffer.
+A stage never asks for the length of a storage buffer, since Metal hands a stage no length, so the count of the records travels in a uniform block. The shader library of the engine and the renderers of plugins bind storage buffers, as the [render hardware interface](rhi.md#storage-buffers) describes, and a material reads only those of the shader library, whose names start with `haylen_`. A shader whose programs read a storage buffer of their own loads and names it in `Shader::getStorageBuffers`, the property `storageBuffers` in Lua, for the renderer that draws it, while a material of it fails with a sentence that names the buffer. The uniforms that a program reads, of its own blocks and of the shader library, are in `Shader::getReadUniforms` and `Shader::readsUniform`, the property `readUniforms` in Lua, so a renderer knows which values a shader depends on, as the 3D renderer holds a view still while the time goes on when no shader of it reads the time.
 
 ## Compiling
 
@@ -501,7 +501,7 @@ local glow = graphics2d.newMaterial(assets.shader('shaders/inner-glow.shader'), 
 
 ## The .shader file
 
-A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 9 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, the [properties](#properties-for-inspectors) of its uniforms and textures, each reflection and each interface of a target once, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
+A `.shader` file is a Haylen shader package: a binary file that `haylen-shaderc` writes and nothing else edits, in version 10 of the [package format](https://github.com/haylen-org/haylen-shader-compiler/blob/main/docs/format.md). A header comes first, then an index compressed with zstd that holds the features of the variants, the [properties](#properties-for-inspectors) of its uniforms and textures, each reflection and each interface of a target once, with the members of each uniform block that a stage reads once the compiler left out the code that changes no output, and every program with its key, its reflection, its interfaces and where its code lies, and then the code of every stage for every target, each once, in chunks of at most 16 stages of one target ordered by the features of the variants that use them, each compressed with zstd on its own.
 
 
 The engine reads the index of the file on a worker thread and keeps the chunks of code compressed. The first time a draw uses a program, the queue of preparations decodes the chunks of its stages for the shader language of the GPU device, and the engine creates the program on the frame thread from them. It creates the pipelines for each blend mode and kind of target the same way. Once the file is read, the frame thread hands the sources of that language of every program to the GPU device. On Metal the device starts compiling them on its queue of preparations, as [load time](#load-time) explains.
@@ -510,7 +510,7 @@ The shaders of the engine are packages of the same format. The engine compiles t
 
 Reading the file also checks it, so a damaged or hand-edited file fails at once instead of when a draw uses it. The file must follow these rules:
 
-- It is a version 9 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
+- It is a version 10 package, whose index and chunks lie inside the file and decompress to the sizes they declare, and whose every program names a reflection and interfaces that the file holds.
 - Every attribute, uniform block, texture and sampler fits the binding slots of every GPU device, and no two uniform blocks, textures or samplers of a program share a slot. Every binding number is in range.
 - Every uniform block takes a multiple of 16 bytes, and every uniform of a block fits inside it.
 - Every storage buffer holds whole words before its array and in each record of its array, takes a slot from 0 to 7 that no other storage buffer of its program takes, and appears only in the code of the languages that read storage buffers, each of which binds it.

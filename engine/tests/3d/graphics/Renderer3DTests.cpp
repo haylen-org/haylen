@@ -2175,6 +2175,42 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenWhatTheViewDrawsChanges) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
+// A view holds still while the time of its world goes on when no shader of its surfaces reads the time, as the shader of blended particles, and starts its still frames over in every frame while a surface whose shader moves with the time, as the foliage in the wind, shows in it.
+TEST_F(Renderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItReadsTheTime) {
+    ASSERT_TRUE(fixture.readShaders3D());
+    const graphics3d::Shaders3D& shaders = fixture.engine().getService<plugins::Graphics3DPlugin>().getShaders();
+    const graphics::Shader particle = shaders.getSurface("particle");
+    const graphics::Shader foliage = shaders.getSurface("foliage");
+    EXPECT_FALSE(particle.readsUniform("haylen_view_time"));
+    EXPECT_FALSE(particle.readsUniform("haylen_draw_time"));
+    EXPECT_TRUE(particle.readsUniform("haylen_view_projection"));
+    EXPECT_TRUE(foliage.readsUniform("haylen_view_time"));
+    EXPECT_TRUE(std::ranges::is_sorted(foliage.getReadUniforms()));
+
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.reflections = true}, ViewEffect3D::Needs{.motion = true});
+    const core::Connection connection = getRenderer().addEffect("recording", effect);
+    MeshData3D quad;
+    quad.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
+    quad.normals.assign(4, {0.0F, 0.0F, 1.0F});
+    quad.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
+    quad.indices = {0, 1, 2, 0, 2, 3};
+    const Mesh3D shown = Mesh3D::create(fixture.engine().getGraphics(), quad);
+    Material3D::Options blended{.alphaMode = Material3D::AlphaMode::Blend};
+    blended.shader = particle;
+    static_cast<void>(world->add({.mesh = shown, .materials = {Material3D::create(blended)}}));
+    static_cast<void>(world->addLight({.type = RenderWorld3D::LightType::Ambient}));
+    camera.effects = {"recording"};
+    renderWorldEachFrame();
+    fixture.frames(4);
+    EXPECT_EQ(effect->stillFrames, 3U);
+
+    Material3D::Options opaque;
+    opaque.shader = foliage;
+    static_cast<void>(world->add({.mesh = shown, .materials = {Material3D::create(opaque)}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    fixture.frames(3);
+    EXPECT_EQ(effect->stillFrames, 0U);
+}
+
 // The first three directional, spot and point lights of a view that ask for contact shadows reach the effects that write the channels of contact shadows, and no light reaches an effect of a view whose effects write none.
 TEST_F(Renderer3DTest, HandsTheLightsWithContactShadowsToTheEffectsThatWriteThem) {
     using Mask = gpu::Device::ColorMask;

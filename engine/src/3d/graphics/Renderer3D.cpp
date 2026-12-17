@@ -279,7 +279,7 @@ struct Renderer3D::State {
         core::Lifetime owner{};
     };
 
-    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, the position of the camera with the time of the world, and the right and up axes of the camera, the first with the time of the world in the frame before.
+    // The view block of the surface program, laid out under the std140 rules: the matrix from the world to clip space, the row that gives the depth of a point along the camera, the two numbers that turn that depth into the depth of clip space for logarithmic depth, the matrix and the row of the frame before with the size of the view in pixels, which the motion of the G-buffer reads, the position of the camera, the time of the world, the right axis of the camera, the time of the world in the frame before and the up axis of the camera, each vector of three numbers sharing its 16 bytes with the time after it.
     struct ViewBlock {
         std::array<float, 16> viewProjection{};
         std::array<float, 4> depthRow{};
@@ -287,8 +287,10 @@ struct Renderer3D::State {
         std::array<float, 16> previousViewProjection{};
         std::array<float, 4> previousDepthRow{};
         std::array<float, 4> pixels{};
-        std::array<float, 4> eye{};
-        std::array<float, 4> right{};
+        std::array<float, 3> eye{};
+        float time = 0.0F;
+        std::array<float, 3> right{};
+        float previousTime = 0.0F;
         std::array<float, 4> up{};
     };
 
@@ -362,12 +364,14 @@ struct Renderer3D::State {
         bool logarithmicDepth = false;
         bool prepassed = false;
 
+        // Whether a draw of the view reads the time of the world, which keeps the view from holding still while the time goes on.
+        bool readsTime = false;
+
         // Whether the camera weighs the blended surfaces and the device draws weighted transparency, the count of the draws that it weighs in the frame, whether the view draws its surfaces in more than one pass, so its pass keeps its samples and its depth for the passes after it, and the images of weighted transparency: the sums of light and alpha and the revealage, of one sample, and their images of the samples of the view, which resolve into them.
         bool weighs = false;
         std::size_t weightedDraws = 0;
         std::size_t softDraws = 0;
         std::array<float, 4> depthNumbers{};
-        bool shaded = false;
         bool split = false;
         graphics::GpuObject<gpu::Device::Image> weightedSums;
         graphics::GpuObject<gpu::Device::Image> revealage;
@@ -546,10 +550,11 @@ struct Renderer3D::State {
         std::array<float, 4> pixels{};
     };
 
-    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera with the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, and for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along.
+    // The block of a draw of the surface program, laid out under the std140 rules: the alpha cutoff of the material, its soft distance, how the surface draws its alpha and the turn of the noise of hashed alpha, the position of the camera and the time of the world, the numbers that turn a depth of the view into a distance along its camera, in the mask of outlines the style of the outline with the share of its distance by which a surface may lie in front of it without hiding it, and for a surface shader that writes its depth the rows of the matrix from the world to clip space of the pass that give the depth of the framebuffer and the w of a point, and the eye of the pass with 1, or with 0 the direction that a pass of parallel rays looks along.
     struct DrawBlock {
         std::array<float, 4> settings{};
-        std::array<float, 4> eye{};
+        std::array<float, 3> eye{};
+        float time = 0.0F;
         std::array<float, 4> depth{};
         std::array<float, 4> outline{};
         std::array<float, 4> clipDepth{};
@@ -647,6 +652,9 @@ struct Renderer3D::State {
     static constexpr int kLightsBlock = 3;
     static constexpr int kShadowsBlock = 4;
     static constexpr int kTransmissionBlock = 5;
+
+    // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time.
+    static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
     static constexpr std::size_t kCopySamplerSlot = 11;
     static constexpr std::size_t kCopySlot = 13;
     static constexpr std::size_t kShadowSlot = 5;
@@ -867,6 +875,7 @@ struct Renderer3D::State {
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
     void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {});
     [[nodiscard]] static bool isSoft(const Material3D& material) noexcept;
+    [[nodiscard]] static bool readsTime(const Material3D& material);
 
     // Binds the textures that the surface shader of a material declares, each with its sampler at its slot, and the white texture for a flat texture that the material lacks.
     void bindMaterialTextures(gpu::Device::Bindings& bindings, const Material3D& material) const;
@@ -1516,7 +1525,7 @@ void Renderer3D::State::applyMaterial(gpu::Device::Pipeline pipeline, const Mate
             ray = {eye.x / eye.w, eye.y / eye.w, eye.z / eye.w, 1.0F};
         }
 
-        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
+        const DrawBlock block{.settings = {options.alphaCutoff, options.softDistance, static_cast<float>(alpha), noise}, .eye = view.block.eye, .time = view.block.time, .depth = view.depthNumbers, .outline = outline, .clipDepth = clipDepth, .clipW = clipW, .ray = ray};
         gpu.applyUniforms(kDrawBlock, std::as_bytes(std::span(&block, 1)));
     }
 
@@ -1601,6 +1610,12 @@ bool Renderer3D::State::isTransmissive(const Material3D::Options& options) noexc
 bool Renderer3D::State::isSoft(const Material3D& material) noexcept {
     const Material3D::Options& options = material.getOptions();
     return options.softDistance > 0.0F && getQueue(material) == Queue::Blend && !isTransmissive(options);
+}
+
+// A material reads the time of the world only through a shader of its own whose programs read it, so a view of the standard surface and of shaders that never read the time holds still while the time goes on.
+bool Renderer3D::State::readsTime(const Material3D& material) {
+    const graphics::Shader& shader = material.getOptions().shader;
+    return shader.isValid() && std::ranges::any_of(kTimeUniforms, [&shader](std::string_view uniform) { return shader.readsUniform(uniform); });
 }
 
 // A surface writes its depth by its policy, where `Auto` writes the depth of every surface but a blended one.
@@ -2369,7 +2384,7 @@ void Renderer3D::State::cull(View& view) const {
     view.weightedDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
-    view.shaded = false;
+    view.readsTime = false;
     view.previousDigest = view.digest;
     view.digest = 0;
     view.readsTargets = false;
@@ -2421,7 +2436,7 @@ void Renderer3D::State::cull(View& view) const {
             foldSurface(view, mesh, material);
             view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
             view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
-            view.shaded = view.shaded || material.hasShader();
+            view.readsTime = view.readsTime || readsTime(material);
             view.softDraws += isSoft(material) ? 1U : 0U;
         }
     }
@@ -2490,7 +2505,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.lodDraws = leader.lodDraws;
     view.transmissiveDraws = leader.transmissiveDraws;
     view.softDraws = leader.softDraws;
-    view.shaded = leader.shaded;
+    view.readsTime = leader.readsTime;
     view.stream.runPlaces.clear();
     for (std::vector<Draw>& casters : view.casters) {
         casters.clear();
@@ -2748,8 +2763,8 @@ void Renderer3D::State::placeDepth(View& view) const {
 
     // The camera and its axes, which the rows of the view matrix hold, keep the times of the world that the upload of the frame gives them.
     const math::Vec3 eye = view.camera.position;
-    view.block.eye = {eye.x, eye.y, eye.z, view.block.eye[3]};
-    view.block.right = {matrix[0], matrix[4], matrix[8], view.block.right[3]};
+    view.block.eye = {eye.x, eye.y, eye.z};
+    view.block.right = {matrix[0], matrix[4], matrix[8]};
     view.block.up = {matrix[1], matrix[5], matrix[9], 0.0F};
     view.block.clipDepth = {};
 
@@ -5890,10 +5905,10 @@ void Renderer3D::upload(graphics::FrameComposer&) {
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         State::View& view = current.views[index];
         const State::WorldBuffer& buffer = current.buffers[view.buffer];
-        view.block.eye[3] = static_cast<float>(buffer.time);
-        view.block.right[3] = static_cast<float>(buffer.previousTime);
+        view.block.time = static_cast<float>(buffer.time);
+        view.block.previousTime = static_cast<float>(buffer.previousTime);
         const bool lightsKept = view.writtenLights == view.lights && !view.recordsChanged;
-        const bool timeKept = !view.shaded || buffer.time == buffer.previousTime;
+        const bool timeKept = !view.readsTime || buffer.time == buffer.previousTime;
         const bool drawsKept = view.digest == view.previousDigest && !view.readsTargets;
         const bool still = view.history && view.cameraKept && lightsKept && timeKept && drawsKept && view.steadyProjection == view.previousSteadyProjection && view.viewMatrix == view.previousViewMatrix && !buffer.changed && !buffer.deformations.hasChanged();
         view.stillFrames = still ? view.stillFrames + 1 : 0;

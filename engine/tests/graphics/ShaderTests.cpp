@@ -442,6 +442,29 @@ TEST_F(ShaderTest, ReadsThePropertiesOfAPackageAndRefusesDamagedOnes) {
     EXPECT_EQ(readError(test::ShaderPackages::withIndex(written, index)), Problem::Structure);
 }
 
+// The uniforms that the compiler marks as read reach the shader in the order of their names, without those whose value changes no output, and a mark that is neither 0 nor 1 is refused.
+TEST_F(ShaderTest, ReadsTheUniformsThatItsProgramsRead) {
+    Contents contents = test::ShaderPackages::small();
+    layout(contents).blocks[0].size = 32;
+    layout(contents).blocks[0].members = {{.name = "tint", .type = "vec4", .count = 1, .offset = 0, .read = true}, {.name = "glow", .type = "vec4", .count = 1, .offset = 16}};
+    const std::vector<std::uint8_t> written = test::ShaderPackages::write(contents);
+    const graphics::Shader shader = graphics::Shader::parse(written);
+    EXPECT_EQ(shader.getReadUniforms(), std::vector<std::string>{"tint"});
+    EXPECT_TRUE(shader.readsUniform("tint"));
+    EXPECT_FALSE(shader.readsUniform("glow"));
+    EXPECT_EQ(shader.getUniforms().size(), 2U);
+
+    // The mark of the last member follows its name, its type and the count, the offset and the stride of its elements.
+    std::vector<std::uint8_t> index = test::ShaderPackages::index(written);
+    const std::string_view glow = "glow";
+    const auto name = std::ranges::search(index, glow, {}, {}, [](char letter) { return static_cast<std::uint8_t>(letter); });
+    ASSERT_FALSE(name.empty());
+    const auto mark = static_cast<std::size_t>(name.begin() - index.begin()) + glow.size() + 2 + 4 + 12;
+    ASSERT_EQ(index.at(mark), 0U);
+    index[mark] = 2;
+    EXPECT_EQ(readError(test::ShaderPackages::withIndex(written, index)), Problem::Structure);
+}
+
 // A shader that reloads takes the storage buffers of its new contents, which a renderer binds again.
 TEST_F(ShaderTest, TakesTheStorageBuffersOfTheContentsItReloads) {
     graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));

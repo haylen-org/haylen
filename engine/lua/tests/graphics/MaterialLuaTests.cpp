@@ -50,6 +50,7 @@ TEST(MaterialLuaTest, LoadsShadersAndDrawsWithMaterials) {
 
     EXPECT_EQ(fixture.lua("return shader.name .. ' ' .. #shader.uniforms .. ' ' .. shader.uniforms[1].name .. ' ' .. shader.uniforms[1].type .. ' ' .. shader.uniforms[5].count .. ' ' .. shader.textures[1] .. ' ' .. #shader.storageBuffers"), "tint 8 tint vec4 3 mask_texture 0");
     EXPECT_EQ(fixture.lua("return tostring(assets.load('shaders/tint.shader') == shader) .. ' ' .. tostring(tint.shader == shader)"), "true true");
+    EXPECT_EQ(fixture.lua("local read = {} for _, name in ipairs(shader.readUniforms) do read[name] = true end return tostring(read.tint and read.palette and read.weights and read.steps)"), "true");
     EXPECT_EQ(fixture.lua("local p = shader.properties return #p .. ' ' .. p[1].name .. ' ' .. tostring(p[1].color) .. ' ' .. p[1].group .. ' ' .. tostring(p[1].range)"), "4 tint true Tint look nil");
     EXPECT_EQ(fixture.lua("local p = shader.properties[2] return p.name .. ' ' .. p.range.minimum .. ' ' .. p.range.maximum .. ' ' .. p.unit .. ' ' .. tostring(p.color)"), "strength 0.0 2.5 x false");
     EXPECT_EQ(fixture.lua("local p = shader.properties return table.concat(p[3].options, ',') .. ' ' .. tostring(p[3].group) .. ' ' .. p[4].name .. ' ' .. p[4].group"), "one,two,three nil mask_texture Masks");

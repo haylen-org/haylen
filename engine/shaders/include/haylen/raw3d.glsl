@@ -53,11 +53,11 @@ vec4 haylen_raw_tint() {
 
 // The time of the world in seconds, and the position of the camera of the pass, or of the light of a shadow map.
 float haylen_raw_time() {
-    return haylen_view_eye.w;
+    return haylen_view_time;
 }
 
 vec3 haylen_raw_eye() {
-    return haylen_view_eye.xyz;
+    return haylen_view_eye;
 }
 
 // The position in clip space of the pass of a point of the world, with the depth that logarithmic depth clips by, which the stage writes into `gl_Position`. The point where the vertex lay in the frame before gives the motion of the G-buffer, so a vertex that keeps its place in the world passes its point twice.
@@ -110,11 +110,11 @@ float haylen_raw_moved_depth = 0.0;
 
 // The time of the world in seconds, and the position of the camera of the pass, or of the light of a shadow map.
 float haylen_raw_time() {
-    return haylen_draw_eye.w;
+    return haylen_draw_time;
 }
 
 vec3 haylen_raw_eye() {
-    return haylen_draw_eye.xyz;
+    return haylen_draw_eye;
 }
 
 // The direction in which the pass sees a point of the world: from the camera of a view or the light of a spot or point light, or along the parallel rays of the shadow map of the sun, which a shape that a ray marches through follows.
@@ -199,7 +199,7 @@ void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position, vec
 // Draws the color of the fragment with the normal of the face of the triangle it lies on, turned toward the eye of the pass.
 void haylen_raw_write(vec4 color, vec3 world_position, vec3 object_position) {
     vec3 face = normalize(cross(dFdx(world_position), dFdy(world_position)));
-    if (dot(face, haylen_draw_eye.xyz - world_position) < 0.0) {
+    if (dot(face, haylen_draw_eye - world_position) < 0.0) {
         face = -face;
     }
     haylen_raw_write(color, world_position, object_position, face);

@@ -743,6 +743,18 @@ int GraphicsBinding::shaderStorageBuffers(lua_State* L) {
     return 1;
 }
 
+// Lists the uniforms that a program of the shader reads, those of its own blocks and those of the shader library, in the order of their names.
+int GraphicsBinding::shaderReadUniforms(lua_State* L) {
+    const std::vector<std::string>& uniforms = lua::Userdata::check<haylen::graphics::Shader>(L, 1).getReadUniforms();
+    lua_createtable(L, static_cast<int>(uniforms.size()), 0);
+    for (std::size_t index = 0; index < uniforms.size(); ++index) {
+        lua::Stack::push(L, uniforms[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+
+    return 1;
+}
+
 // Reads the text of an SVG document into a vector image with `newVectorImage(text)`.
 int GraphicsBinding::newVectorImage(lua_State* L) {
     const std::string_view text = lua::Stack::read<std::string_view>(L, 1);
@@ -912,7 +924,7 @@ void GraphicsBinding::install(lua_State* L) {
         .meta("__eq", &lua::Userdata::equal<haylen::graphics::RenderTarget>)
         .install();
     // clang-format on
-    lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
+    lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("readUniforms", &shaderReadUniforms).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterize", &lua::Binding::native<&rasterizeVector>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
     FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);
