@@ -2279,6 +2279,41 @@ TEST_P(GpuRenderer3DTest, RunsThePostMaterialsOfTheDisplayAndTheOutputOnTheirCol
     expectColor(striped, kSize / 2, kSize / 2 + 1, math::Color::black());
 }
 
+// A masked effect changes only the pixels whose nearest surface belongs to the instances of its layers and stencil, or only the others with `invert`, and keeps the colors of every other pixel.
+TEST_P(GpuRenderer3DTest, ChangesOnlyThePixelsOfTheMaskOfAnEffect) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    if (!samplesViewDepth()) {
+        GTEST_SKIP() << "This device samples no depth image of 3D views, which masks read.";
+    }
+
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostScanlinesShader());
+    const auto output = std::make_shared<graphics3d::PostMaterial3D>(fixture->engine().getGraphics(), graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Output});
+    output->set("tint", math::Color{0.5F, 0.5F, 0.5F, 1.0F});
+    const core::Connection connection = renderer.addPostEffect("half", output);
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x808080FFU)});
+    const graphics3d::Mesh3D wall = makeWall(false);
+    static_cast<void>(world->add({.mesh = wall, .materials = {gray}, .layers = 1}));
+    const graphics3d::MeshInstance3D right = world->add({.mesh = wall, .materials = {gray}, .transform = math::Mat4::compose({10.0F, 0.0F, 0.5F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F}), .layers = 2, .stencil = 1});
+    camera.post.toneMapping = "none";
+    const math::Color plain = math::Color::fromHex(0x808080FFU);
+    const math::Color halved = math::Color::fromHex(0x404040FFU);
+
+    camera.post.effects = {{.name = "half", .mask = graphics3d::Camera3D::PostMask{.layers = 2}}};
+    const graphics::Image covered = readScene();
+    expectColor(covered, kSize / 4, kSize / 2, plain);
+    expectColor(covered, kSize * 3 / 4, kSize / 2, halved);
+
+    camera.post.effects = {{.name = "half", .mask = graphics3d::Camera3D::PostMask{.layers = 2, .invert = true}}};
+    const graphics::Image inverted = readScene();
+    expectColor(inverted, kSize / 4, kSize / 2, halved);
+    expectColor(inverted, kSize * 3 / 4, kSize / 2, plain);
+
+    camera.post.effects = {{.name = "half", .mask = graphics3d::Camera3D::PostMask{.stencil = 1}}};
+    expectColor(readScene(), kSize * 3 / 4, kSize / 2, halved);
+    world->setStencil(right, 2);
+    expectColor(readScene(), kSize * 3 / 4, kSize / 2, plain);
+}
+
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.
 TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});

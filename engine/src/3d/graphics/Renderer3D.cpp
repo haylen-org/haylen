@@ -31,6 +31,7 @@
 #include "3d/graphics/ScreenPass3D.hpp"
 #include "3d/graphics/ShadowCache3D.hpp"
 #include "3d/graphics/ShadowPlanner3D.hpp"
+#include "3d/graphics/SurfaceMask3D.hpp"
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
@@ -99,6 +100,15 @@ struct Renderer3D::State {
         std::uint32_t order = 0;
         std::uint32_t copies = 1;
         std::uint32_t first = 0;
+    };
+
+    // A mask of the effects of the post chain of a view: the layers and the stencil that its instances match, whether it draws through the projection of the frame with its jitter, as the effects of the scene see the view, the draws of the instances it covers, one instance each, and its images.
+    struct PostMaskPass {
+        std::uint32_t layers = 0;
+        std::optional<std::uint8_t> stencil{};
+        bool jittered = false;
+        std::vector<Draw> draws{};
+        SurfaceMask3D mask{};
     };
 
     // The faces that a draw of the mesh program draws, how it tests depth, as the nearest surface so far, as the depth that the surface wrote before or over everything, and how it draws the alpha of its surface, which the third number of the settings of its material block holds: as 1 for a surface that hides what lies behind it, premultiplied over what lies behind it, as the share of the samples of the pixel that it covers, against the noise of hashed alpha, and premultiplied and weighed by its distance into the images of weighted transparency.
@@ -395,7 +405,7 @@ struct Renderer3D::State {
         bool keepsAdded = false;
         gpu::Device::Image additive;
         graphics::GpuObject<gpu::Device::Image> clearedAdditive;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> postAdditive;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 3> postAdditive;
         graphics::GpuObject<gpu::Device::Image> antialiasedAdditive;
         graphics::GpuObject<gpu::Device::Image> scaledAdditive;
 
@@ -480,17 +490,19 @@ struct Renderer3D::State {
         int scaledHeight = 0;
         gpu::Device::PixelFormat scaledFormat = gpu::Device::PixelFormat::Rgba16Float;
 
-        // The effects of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the two images that they write into in turns.
+        // The effects of the lens that the view runs on its light after its exposure measured it, with the entries of the post chain of its camera that name them and give them their settings, what they read of the G-buffer, and the images that they write into in turns, with a third one where an effect of the scene or the lens has a mask, which the mix of the effect writes into.
         std::vector<std::shared_ptr<PostEffect3D>> postEffects;
         std::vector<const Camera3D::PostEffect*> postEntries;
         PostEffect3D::Needs postNeeds;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> postImages;
+        bool masksLight = false;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 3> postImages;
 
-        // The effects of the display and the output that the post chain names, which the view runs on colors of the size of its area in the two images of half floats that they write into in turns, after it drew its output into the first one, with two more for the added light of a view that keeps it.
+        // The effects of the display and the output that the post chain names, which the view runs on colors of the size of its area in the images of half floats that they write into in turns, after it drew its output into the first one, with a third one where one of them has a mask, and as many for the added light of a view that keeps it.
         bool displays = false;
         bool runsOutput = false;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> displayImages;
-        std::array<graphics::GpuObject<gpu::Device::Image>, 2> displayAdditive;
+        bool masksColors = false;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 3> displayImages;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 3> displayAdditive;
         int displayWidth = 0;
         int displayHeight = 0;
         int postWidth = 0;
@@ -558,6 +570,11 @@ struct Renderer3D::State {
         Outline3D outline;
         std::vector<Draw> outlineDraws;
         std::vector<float> outlineStyles;
+
+        // The masks of the effects of the post chain, which the first `postMaskCount` entries hold and the later ones keep for a later frame without images, and the mask of each effect of the view or `kNoMask`.
+        std::vector<PostMaskPass> postMasks;
+        std::size_t postMaskCount = 0;
+        std::vector<std::size_t> postMaskOfEffect;
     };
 
     // The material block of the standard surface, `mesh3d_material` of `mesh3d.glsl`, laid out under the std140 rules.
@@ -641,6 +658,11 @@ struct Renderer3D::State {
         std::array<float, 4> area{};
     };
 
+    // The block of the mix of a masked effect, whose row `mask3d.glsl` describes.
+    struct MaskBlock {
+        std::array<float, 4> settings{};
+    };
+
     // The block of the filter of the light of a view to the size of its area, whose rows `scale3d.glsl` describes.
     struct ScaleBlock {
         std::array<float, 4> settings{};
@@ -689,6 +711,7 @@ struct Renderer3D::State {
     // The uniforms of the time of the world in the view block and the draw block, which a surface shader or a raw shader reads only when its hooks move with the time.
     static constexpr std::array<std::string_view, 3> kTimeUniforms{"haylen_view_time", "haylen_view_previous_time", "haylen_draw_time"};
     static constexpr std::size_t kCopySamplerSlot = 11;
+    static constexpr std::size_t kNoMask = std::numeric_limits<std::size_t>::max();
     static constexpr std::size_t kCopySlot = 13;
     static constexpr std::size_t kShadowSlot = 5;
     static constexpr std::size_t kLightDataSlot = 6;
@@ -1048,7 +1071,11 @@ struct Renderer3D::State {
     [[nodiscard]] float getViewPixelsPerPoint(const View& view) const noexcept;
     void prepareOutlines(View& view);
     void drawOutlines(View& view);
-    void drawOutline(const View& view, const ViewBlock& block, std::size_t index, Applied& applied);
+    void drawMaskSurface(const View& view, const ViewBlock& block, const Draw& draw, float style, int samples, Applied& applied);
+    void collectPostMasks(View& view);
+    void preparePostMasks(View& view);
+    void drawPostMasks(View& view);
+    [[nodiscard]] gpu::Device::Image mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after);
     [[nodiscard]] gpu::Device::Pipeline getOutlinePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, int samples);
     [[nodiscard]] static bool isWeighted(const View& view, const Material3D& material) noexcept;
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
@@ -1146,6 +1173,7 @@ struct Renderer3D::State {
     std::optional<graphics::Shader> scaleShader;
     std::optional<graphics::Shader> presentShader;
     std::optional<std::string> presentAdditiveProgram;
+    std::optional<graphics::Shader> maskShader;
     std::optional<graphics::Shader> weightedShader;
     bool weighingWarned = false;
     bool transmissionWarned = false;
@@ -2277,6 +2305,8 @@ void Renderer3D::State::findPostEffects(View& view) {
     view.postNeeds = {};
     view.displays = false;
     view.runsOutput = false;
+    view.masksLight = false;
+    view.masksColors = false;
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
     for (const Camera3D::PostEffect& effect : view.camera.post.effects) {
         const std::string& name = effect.name;
@@ -2292,6 +2322,10 @@ void Renderer3D::State::findPostEffects(View& view) {
             support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "It reads the G-buffer of the view, whose surfaces need their depth, and this device samples no depth image of the format of 3D views."};
         }
 
+        if (support.state != PostEffect3D::Support::State::Unsupported && effect.mask && !capabilities.getFormat(depthFormat).sample) {
+            support = {.state = PostEffect3D::Support::State::Unsupported, .reason = "The camera gives it a mask, which tells the surfaces in sight by the depth of the view, and this device samples no depth image of the format of 3D views."};
+        }
+
         if (support.state != PostEffect3D::Support::State::Supported && reportsOnce(entry.value)) {
             core::Log::warning("The effect of the lens of 3D views \"{}\" {} on this device. {}", name, support.state == PostEffect3D::Support::State::Fallback ? "runs another way" : "does not run", support.reason);
         }
@@ -2300,19 +2334,22 @@ void Renderer3D::State::findPostEffects(View& view) {
             continue;
         }
 
-        view.postNeeds.depth = view.postNeeds.depth || needs.depth;
+        view.postNeeds.depth = view.postNeeds.depth || needs.depth || effect.mask.has_value();
         view.postNeeds.normals = view.postNeeds.normals || needs.normals;
         view.postNeeds.motion = view.postNeeds.motion || needs.motion;
         view.postNeeds.added = view.postNeeds.added || needs.added;
         const PostEffect3D::Stage stage = entry.value->getStage();
         view.displays = view.displays || stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
         view.runsOutput = view.runsOutput || stage == PostEffect3D::Stage::Output;
+        const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
+        view.masksLight = view.masksLight || (effect.mask && !shown);
+        view.masksColors = view.masksColors || (effect.mask && shown);
         view.postEffects.push_back(entry.value);
         view.postEntries.push_back(&effect);
     }
 }
 
-// The two images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects, as the two of the added light do in a view that keeps it. A view that keeps the light that only its effects add starts it as an image of its own.
+// The images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects, as those of the added light do in a view that keeps it. A view that keeps the light that only its effects add starts it as an image of its own.
 void Renderer3D::State::preparePostEffects(View& view) {
     const bool cleared = view.keepsAdded && !view.blendsAdded;
     if (!cleared) {
@@ -2328,7 +2365,7 @@ void Renderer3D::State::preparePostEffects(View& view) {
         return;
     }
 
-    const bool kept = view.postImages[0].isValid() && view.postWidth == view.width && view.postHeight == view.height && view.postFormat == view.format && view.postAdditive[0].isValid() == view.keepsAdded;
+    const bool kept = view.postImages[0].isValid() && view.postWidth == view.width && view.postHeight == view.height && view.postFormat == view.format && view.postImages[2].isValid() == view.masksLight && view.postAdditive[0].isValid() == view.keepsAdded;
     if (kept) {
         return;
     }
@@ -2336,8 +2373,10 @@ void Renderer3D::State::preparePostEffects(View& view) {
     view.postWidth = view.width;
     view.postHeight = view.height;
     view.postFormat = view.format;
-    for (graphics::GpuObject<gpu::Device::Image>& image : view.postImages) {
-        image = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d"}));
+    view.postImages[2] = {};
+    const std::size_t count = view.masksLight ? 3 : 2;
+    for (std::size_t index = 0; index < count; ++index) {
+        view.postImages[index] = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d"}));
     }
 
     view.postAdditive = {};
@@ -2345,12 +2384,12 @@ void Renderer3D::State::preparePostEffects(View& view) {
         return;
     }
 
-    for (graphics::GpuObject<gpu::Device::Image>& image : view.postAdditive) {
-        image = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d-added"}));
+    for (std::size_t index = 0; index < count; ++index) {
+        view.postAdditive[index] = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d-added"}));
     }
 }
 
-// The two images of the colors of the display keep the size of the area of the view while it runs effects of the display or the output, and leave with them, as the two of the added light do in a view that keeps it.
+// The images of the colors of the display keep the size of the area of the view while it runs effects of the display or the output, and leave with them, as those of the added light do in a view that keeps it.
 void Renderer3D::State::prepareDisplayImages(View& view) {
     if (!view.displays) {
         view.displayImages = {};
@@ -2358,15 +2397,17 @@ void Renderer3D::State::prepareDisplayImages(View& view) {
         return;
     }
 
-    const bool kept = view.displayImages[0].isValid() && view.displayWidth == view.areaWidth && view.displayHeight == view.areaHeight && view.displayAdditive[0].isValid() == view.keepsAdded;
+    const bool kept = view.displayImages[0].isValid() && view.displayWidth == view.areaWidth && view.displayHeight == view.areaHeight && view.displayImages[2].isValid() == view.masksColors && view.displayAdditive[0].isValid() == view.keepsAdded;
     if (kept) {
         return;
     }
 
     view.displayWidth = view.areaWidth;
     view.displayHeight = view.areaHeight;
-    for (graphics::GpuObject<gpu::Device::Image>& image : view.displayImages) {
-        image = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d"}));
+    view.displayImages[2] = {};
+    const std::size_t count = view.masksColors ? 3 : 2;
+    for (std::size_t index = 0; index < count; ++index) {
+        view.displayImages[index] = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d"}));
     }
 
     view.displayAdditive = {};
@@ -2374,8 +2415,8 @@ void Renderer3D::State::prepareDisplayImages(View& view) {
         return;
     }
 
-    for (graphics::GpuObject<gpu::Device::Image>& image : view.displayAdditive) {
-        image = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d-added"}));
+    for (std::size_t index = 0; index < count; ++index) {
+        view.displayAdditive[index] = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = gpu::Device::PixelFormat::Rgba16Float, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-display3d-added"}));
     }
 }
 
@@ -2456,8 +2497,8 @@ std::string_view Renderer3D::State::getPresentProgram(bool adds) const {
 void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
     const bool scene = stage == PostEffect3D::Stage::Scene;
     const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
-    const std::array<graphics::GpuObject<gpu::Device::Image>, 2>& images = shown ? view.displayImages : view.postImages;
-    const std::array<graphics::GpuObject<gpu::Device::Image>, 2>& additives = shown ? view.displayAdditive : view.postAdditive;
+    const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images = shown ? view.displayImages : view.postImages;
+    const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& additives = shown ? view.displayAdditive : view.postAdditive;
     for (std::size_t index = 0; index < view.postEffects.size(); ++index) {
         if (view.postEffects[index]->getStage() != stage) {
             continue;
@@ -2502,8 +2543,9 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             throw std::invalid_argument(std::format("The effect of the lens of 3D views \"{}\" returned no image of the light that a view whose camera clears only its depth adds to what lies behind it. Return that image with the light of the effect.", view.postEntries[index]->name));
         }
 
-        view.light = result.light;
-        view.additive = result.additive;
+        const bool masked = view.postMaskOfEffect[index] != kNoMask;
+        view.light = masked ? mixPostMask(view, index, images, input.light, result.light) : result.light;
+        view.additive = masked && view.keepsAdded ? mixPostMask(view, index, additives, input.additive, result.additive) : result.additive;
         view.settling = view.settling || result.settling;
         ++stats.effects;
     }
@@ -4199,7 +4241,7 @@ void Renderer3D::State::prepareOutlines(View& view) {
         outlineShader = shaders.get("outline3d");
     }
 
-    const int samples = drawsSamples(view.samples, Outline3D::kMaskFormat) ? view.samples : 1;
+    const int samples = drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
     view.outline.prepare(device, view.width, view.height, samples, depthFormat);
 }
 
@@ -4210,8 +4252,8 @@ void Renderer3D::State::drawOutlines(View& view) {
     }
 
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::ColorAttachment color = view.outline.getMaskAttachment();
-    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask"});
+    const gpu::Device::ColorAttachment color = view.outline.getMask().getColorAttachment();
+    composer.beginPass({.colors = std::span(&color, 1), .depthStencil = view.outline.getMask().getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-outline3d-mask"});
     ++stats.passes;
 
     const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
@@ -4221,7 +4263,7 @@ void Renderer3D::State::drawOutlines(View& view) {
     block.viewProjection = (view.steadyProjection * view.viewMatrix).values;
     Applied applied;
     for (std::size_t index = 0; index < view.outlineDraws.size(); ++index) {
-        drawOutline(view, block, index, applied);
+        drawMaskSurface(view, block, view.outlineDraws[index], view.outlineStyles[index], view.outline.getMask().getSamples(), applied);
     }
 
     composer.endPass();
@@ -4230,10 +4272,9 @@ void Renderer3D::State::drawOutlines(View& view) {
     ++stats.drawCalls;
 }
 
-// A surface of the overlay queue draws over everything in its view, so its outline stays in sight wherever it lies.
-void Renderer3D::State::drawOutline(const View& view, const ViewBlock& block, std::size_t index, Applied& applied) {
+// A surface of the overlay queue draws over everything in its view, so it stays in sight in a mask wherever it lies.
+void Renderer3D::State::drawMaskSurface(const View& view, const ViewBlock& block, const Draw& draw, float style, int samples, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
-    const Draw& draw = view.outlineDraws[index];
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
     const MeshData3D::Submesh& submesh = mesh.getSubmeshes(draw.level)[draw.submesh];
@@ -4244,7 +4285,7 @@ void Renderer3D::State::drawOutline(const View& view, const ViewBlock& block, st
     }
 
     const std::uint32_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | (view.logarithmicDepth ? kLogDepthBit : 0U);
-    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, view.outline.getSamples());
+    const gpu::Device::Pipeline pipeline = getOutlinePipeline(getSurfaceShader(material), bits, mesh, samples);
     if (pipeline != applied.pipeline) {
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&block, 1)));
@@ -4268,10 +4309,9 @@ void Renderer3D::State::drawOutline(const View& view, const ViewBlock& block, st
         applied.bindings = bindings;
     }
 
-    const float style = view.outlineStyles[index];
     if (applied.material != &material || applied.version != material.getVersion() || applied.outline != style) {
         const float tolerance = material.getOptions().overlay ? 1.0F : Outline3D::kDepthTolerance;
-        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, view.block.viewProjection, {style, tolerance, 0.0F, 0.0F});
+        applyMaterial(pipeline, material, getAlphaDraw(material.getOptions(), 1), view.alphaNoise, view, block.viewProjection, {style, tolerance, 0.0F, 0.0F});
         applied.material = &material;
         applied.version = material.getVersion();
         applied.outline = style;
@@ -4291,7 +4331,7 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
     const std::string name = getVariant(shader, bits & ~kLayoutBits, Pass::Outline);
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
-    const gpu::Device::ColorTarget color{.format = Outline3D::kMaskFormat};
+    const gpu::Device::ColorTarget color{.format = SurfaceMask3D::kFormat};
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
     const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? gpu::Device::CompareFunction::Greater : gpu::Device::CompareFunction::Less, .depthWrite = true};
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({
@@ -4307,6 +4347,116 @@ gpu::Device::Pipeline Renderer3D::State::getOutlinePipeline(const graphics::Shad
         .label = "haylen-outline3d-mask",
     }));
     return keepPipeline(shader, key, program, std::move(made));
+}
+
+// Effects that name the same layers and stencil share one mask, apart from the effects of the scene, whose mask follows the jitter of the frame, as their light does. A frame that draws the masks of the frame before allocates nothing.
+void Renderer3D::State::collectPostMasks(View& view) {
+    view.postMaskCount = 0;
+    view.postMaskOfEffect.assign(view.postEntries.size(), kNoMask);
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const Stream& stream = getStream(view);
+    for (std::size_t index = 0; index < view.postEntries.size(); ++index) {
+        const std::optional<Camera3D::PostMask>& mask = view.postEntries[index]->mask;
+        if (!mask) {
+            continue;
+        }
+
+        const bool jittered = view.postEffects[index]->getStage() == PostEffect3D::Stage::Scene;
+        const auto kept = std::span(view.postMasks.data(), view.postMaskCount);
+        const auto same = std::ranges::find_if(kept, [&](const PostMaskPass& pass) { return pass.layers == mask->layers && pass.stencil == mask->stencil && pass.jittered == jittered; });
+        if (same != kept.end()) {
+            view.postMaskOfEffect[index] = static_cast<std::size_t>(same - kept.begin());
+            continue;
+        }
+
+        if (view.postMaskCount == view.postMasks.size()) {
+            view.postMasks.emplace_back();
+        }
+
+        PostMaskPass& pass = view.postMasks[view.postMaskCount];
+        pass.layers = mask->layers;
+        pass.stencil = mask->stencil;
+        pass.jittered = jittered;
+        pass.draws.clear();
+        for (const Draw& draw : view.draws) {
+            for (std::uint32_t member = 0; member < draw.copies; ++member) {
+                const std::uint32_t place = draw.copies > 1 ? stream.runPlaces[draw.first + member] : draw.place;
+                const bool matches = (instances.layers[place] & pass.layers) != 0 && (!pass.stencil || instances.stencils[place] == *pass.stencil);
+                if (matches) {
+                    pass.draws.push_back({.key = draw.key, .place = place, .submesh = draw.submesh, .level = draw.level, .order = draw.order});
+                }
+            }
+        }
+
+        view.postMaskOfEffect[index] = view.postMaskCount;
+        ++view.postMaskCount;
+    }
+}
+
+// Each mask takes the samples of the view where the device draws them in the format of masks, so its edges keep the antialiasing of the view. The masks that the frame does not use let go of their images.
+void Renderer3D::State::preparePostMasks(View& view) {
+    const int samples = drawsSamples(view.samples, SurfaceMask3D::kFormat) ? view.samples : 1;
+    for (std::size_t index = 0; index < view.postMasks.size(); ++index) {
+        if (index < view.postMaskCount) {
+            view.postMasks[index].mask.prepare(device, view.width, view.height, samples, depthFormat);
+        } else {
+            view.postMasks[index].mask.release();
+        }
+    }
+}
+
+// The masks draw after the G-buffer, whose depth tells the surfaces of a mask in sight from those that other surfaces hide.
+void Renderer3D::State::drawPostMasks(View& view) {
+    gpu::Device& gpu = device.getGpu();
+    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    for (std::size_t index = 0; index < view.postMaskCount; ++index) {
+        const PostMaskPass& pass = view.postMasks[index];
+        const gpu::Device::ColorAttachment color = pass.mask.getColorAttachment();
+        composer.beginPass({.colors = std::span(&color, 1), .depthStencil = pass.mask.getDepthAttachment(depth.reversedDepth ? 0.0F : 1.0F), .label = "haylen-post3d-mask"});
+        ++stats.passes;
+        gpu.applyViewport(pixels);
+        gpu.applyScissor(pixels);
+
+        ViewBlock block = view.block;
+        const math::Mat4& projection = pass.jittered ? view.projection : view.steadyProjection;
+        block.viewProjection = (projection * view.viewMatrix).values;
+        Applied applied;
+        for (const Draw& draw : pass.draws) {
+            drawMaskSurface(view, block, draw, 0.0F, pass.mask.getSamples(), applied);
+        }
+
+        composer.endPass();
+    }
+}
+
+// The mix writes into the image of the stage, of the light or of the added light, that neither the light before the effect nor its result holds.
+gpu::Device::Image Renderer3D::State::mixPostMask(const View& view, std::size_t index, const std::array<graphics::GpuObject<gpu::Device::Image>, 3>& images, gpu::Device::Image before, gpu::Device::Image after) {
+    if (!maskShader) {
+        maskShader = shaders.get("mask3d");
+        maskShader->prepare(device);
+    }
+
+    const PostEffect3D::Stage stage = view.postEffects[index]->getStage();
+    const bool shown = stage == PostEffect3D::Stage::Display || stage == PostEffect3D::Stage::Output;
+    const auto spare = std::ranges::find_if(images, [&](const graphics::GpuObject<gpu::Device::Image>& image) { return image.get() != before && image.get() != after; });
+    const gpu::Device::Image target = spare->get();
+    const int width = shown ? view.areaWidth : view.width;
+    const int height = shown ? view.areaHeight : view.height;
+    const gpu::Device::PixelFormat format = shown ? gpu::Device::PixelFormat::Rgba16Float : view.format;
+
+    const PostMaskPass& pass = view.postMasks[view.postMaskOfEffect[index]];
+    const MaskBlock block{.settings = {view.postEntries[index]->mask->invert ? 1.0F : 0.0F, 0.0F, 0.0F, 0.0F}};
+    gpu::Device::Bindings bindings;
+    bindings.textures[0] = before;
+    bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.textures[1] = after;
+    bindings.samplers[1] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    bindings.textures[2] = pass.mask.getImage();
+    bindings.samplers[2] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .mipmaps = false});
+    const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(device, *maskShader, 0, "mask3d", format, gpu::Device::ColorMask::All);
+    const gpu::Device::ColorAttachment color{.image = target, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-post3d-mix-pass");
+    return target;
 }
 
 // The effects run in the order that the camera names them, on the G-buffer of the view and the images of the frame before, and write the light of its screen, which its lit surfaces then read.
@@ -6280,8 +6430,10 @@ void Renderer3D::prepare(graphics::FrameComposer&) {
     // The image of a view and its G-buffer follow what its draws need, such as soft surfaces and outlines, so they come after the draws of the frame are known.
     for (std::size_t index = 0; index < current.viewCount; ++index) {
         current.collectOutlines(current.views[index]);
+        current.collectPostMasks(current.views[index]);
         current.prepareSurfaces(current.views[index]);
         current.prepareOutlines(current.views[index]);
+        current.preparePostMasks(current.views[index]);
         current.prepareTarget(current.views[index]);
         current.prepareTransparency(current.views[index]);
     }
@@ -6374,6 +6526,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     }
 
     state->drawOutlines(view);
+    state->drawPostMasks(view);
     state->runEffects(view);
     state->drawView(view);
     view.light = view.target.getTexture().getResource()->getImage();
