@@ -12,7 +12,7 @@
 @end
 
 @block haylen_output3d_fragment
-// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, and 1 in the third when the camera grades its colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, and `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes.
+// The settings: the lines that the view covers in the first number, 0 for all of them, 1 for columns and 2 for rows, the parity of those lines in the second, 1 in the third when the camera grades its colors, and in the fourth 1 when the output writes the linear colors of the display for the effects of the display in place of the encoded colors of the output, or 2 when it writes the added light alone in those colors. The area is the rectangle that the view covers, in pixels of the destination from its top-left corner. The grading takes the light through the rows of its matrix of white balance, hue and saturation, then its contrast, in the fourth number of the first row, around middle gray, and after the curve takes the colors through the brightness, in the fourth number of the second row, the lift, the inverse of the gamma and the gain. The fourth number of the third row is the white point of the curve of Reinhard, and the look of AgX is its slope, its power and, in the fourth number of the slope, its saturation, with 1 in the fourth number of the power for a look other than the base. The fourth number of `lut` is 1 for a view of 8 bits, whose image holds its light compressed. The rows of `to_output` take light from the primaries of sRGB to those of the output and the rows of `from_output` back, `output_space` holds the weights of the luminance of the output and 1 in its fourth number when the output encodes its colors with the curve of sRGB, and `tone_settings` holds the four numbers of the camera that a tone mapping reads as it likes.
 layout(binding=0) uniform output3d_params {
     vec4 settings;
     vec4 area;
@@ -56,12 +56,9 @@ out vec4 frag_color;
 
 @include_block haylen_tone3d
 
-// Only values past the linear segment take the curve, which are positive, so the power takes a base that cannot be negative.
-vec3 haylen_encode_srgb(vec3 linear) {
-    vec3 low = linear * 12.92;
-    vec3 high = 1.055 * pow(max(linear, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
-    return mix(high, low, vec3(lessThanEqual(linear, vec3(0.0031308))));
-}
+@include_block haylen_encode3d
+@include_block haylen_srgb3d
+@include_block haylen_lines3d
 
 // Moves light from the primaries of sRGB to those of the output, and back, which a curve that works in other primaries, such as AgX, takes its light and its colors through.
 vec3 haylen_to_output(vec3 light) {
@@ -74,7 +71,7 @@ vec3 haylen_from_output(vec3 light) {
 @end
 
 @block haylen_output3d_main
-// Takes light without its alpha through the exposure, the grading, the curve and the encoding of the output.
+// Takes light without its alpha through the exposure, the grading, the curve and the encoding of the output, and back to linear colors of the display for a view whose effects of the display run after its output.
 vec3 haylen_output_light(vec3 straight, float exposure) {
     if (lut.w > 0.5) {
         straight = haylen_expand_light(straight);
@@ -106,17 +103,13 @@ vec3 haylen_output_light(vec3 straight, float exposure) {
 #endif
     }
 
-    return encoded;
+    return settings.w > 0.5 && encodes ? haylen_decode_srgb(encoded) : encoded;
 }
 
 // The image holds light premultiplied by its alpha, which takes its curve and its encoding without its alpha and is premultiplied again. A view of half floats keeps the colors of textures of Display P3 that sRGB cannot show, and the light of the view comes into the gamut of the output with its hue kept before its contrast and its curve. An eye of a stereo view that covers alternate columns or rows of the display leaves the lines of the other eye, which the coordinates of the area give in the turn of the display.
 void main() {
-    if (settings.x > 0.5) {
-        vec2 pixel = floor(area.xy + uv * area.zw);
-        float line = settings.x > 1.5 ? pixel.y : pixel.x;
-        if (mod(line, 2.0) != settings.y) {
-            discard;
-        }
+    if (haylen_skips_line(settings.xy, area, uv)) {
+        discard;
     }
 
     vec4 light = texture(sampler2D(view_texture, view_sampler), uv);
@@ -125,11 +118,16 @@ void main() {
     exposure = exp2(texture(sampler2D(exposure_texture, exposure_sampler), vec2(0.5)).r);
 #endif
 #ifdef HAYLEN_ADDITIVE
-    // The surfaces cover the share of the pixel in the alpha, which takes their light with the share of the added light that falls on them, and the added light that falls on the rest of the pixel adds to what lies behind the view through the same curve, without what the curve gives to no light, so a pixel that nothing lights adds nothing.
+    // The surfaces cover the share of the pixel in the alpha, which takes their light with the share of the added light that falls on them, and the added light that falls on the rest of the pixel adds to what lies behind the view through the same curve, without what the curve gives to no light, so a pixel that nothing lights adds nothing. A view whose effects of the display run after its output draws that added light alone into an image of its own as well, with 2 in the fourth number of the settings.
     vec3 added = texture(sampler2D(additive_texture, additive_sampler), uv).rgb;
+    vec3 uncovered = haylen_output_light(added, exposure) - haylen_output_light(vec3(0.0), exposure);
+    if (settings.w > 1.5) {
+        frag_color = vec4(uncovered, 0.0);
+        return;
+    }
+
     vec3 covered = light.rgb - (1.0 - light.a) * added;
     vec3 straight = light.a > 0.0 ? covered / light.a : vec3(0.0);
-    vec3 uncovered = haylen_output_light(added, exposure) - haylen_output_light(vec3(0.0), exposure);
     frag_color = vec4(haylen_output_light(straight, exposure) * light.a + uncovered * (1.0 - light.a), light.a);
 #else
     vec3 straight = light.a > 0.0 ? light.rgb / light.a : vec3(0.0);

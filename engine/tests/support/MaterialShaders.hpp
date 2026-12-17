@@ -136,6 +136,9 @@ void main() {
 
     // The raw shader of 3D of the test data, `shaders/raw-pattern.glsl`, whose vertices move along x by the uniform `test_push` and whose color is the uniform `test_tint` times the texture `test_texture`, drawn with the normal of its mesh.
     [[nodiscard]] static const std::vector<std::uint8_t>& rawPattern();
+
+    // The post material of 3D of the test data, `shaders/post-scanlines.glsl`, which darkens every other row of pixels by the uniform `strength` and multiplies the image by the uniform `tint` and the texture `pattern`.
+    [[nodiscard]] static const std::vector<std::uint8_t>& postScanlines();
 };
 
 } // namespace haylen::test

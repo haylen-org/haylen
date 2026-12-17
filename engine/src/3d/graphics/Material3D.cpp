@@ -1,15 +1,16 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 
-#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
-#include <cstring>
 #include <format>
-#include <map>
+#include <span>
 #include <stdexcept>
-#include <string>
+#include <utility>
+#include <vector>
 
 #include "gpu/ImageInfo.hpp"
+#include "haylen/graphics/ShaderValues.hpp"
 
 namespace haylen::graphics3d {
 
@@ -18,8 +19,7 @@ struct Material3D::State {
     Options options;
     std::uint32_t id = 0;
     std::uint32_t version = 1;
-    std::map<std::string, std::vector<float>, std::less<>> values;
-    std::map<std::string, graphics::Texture, std::less<>> textures;
+    graphics::ShaderValues values;
     std::vector<std::byte> bytes;
     std::uint32_t packedVersion = 0;
     std::uint32_t packedShader = 0;
@@ -32,43 +32,10 @@ struct Material3D::State {
 
 std::atomic<std::uint32_t> Material3D::State::lastId{0};
 
-// The blocks lie one after another, the elements of an array lie a stride apart, and integer uniforms hold 32-bit integers while every other uniform holds 32-bit floats.
 void Material3D::State::pack() {
-    using Type = graphics::Shader::UniformType;
     const graphics::Shader& shader = options.shader;
-    const std::vector<graphics::Shader::Block>& blocks = shader.getBlocks();
-    std::size_t size = 0;
-    for (const graphics::Shader::Block& block : blocks) {
-        size += block.size;
-    }
-
-    bytes.assign(size, std::byte{0});
-    for (const graphics::Shader::Uniform& uniform : shader.getUniforms()) {
-        const auto found = values.find(uniform.name);
-        const auto components = static_cast<std::size_t>(graphics::Shader::getComponentCount(uniform.type));
-        if (found == values.end() || found->second.size() != static_cast<std::size_t>(uniform.count) * components) {
-            continue;
-        }
-
-        std::size_t start = 0;
-        for (std::size_t block = 0; block < uniform.block; ++block) {
-            start += blocks[block].size;
-        }
-
-        const std::size_t stride = graphics::Shader::getArrayStride(uniform.type);
-        const bool integer = uniform.type == Type::Int || uniform.type == Type::IVec2 || uniform.type == Type::IVec3 || uniform.type == Type::IVec4;
-        for (std::size_t index = 0; index < found->second.size(); ++index) {
-            std::byte* target = bytes.data() + start + uniform.offset + (index / components) * stride + (index % components) * sizeof(float);
-            const float value = found->second[index];
-            if (integer) {
-                const auto number = static_cast<std::int32_t>(std::lround(value));
-                std::memcpy(target, &number, sizeof(number));
-            } else {
-                std::memcpy(target, &value, sizeof(value));
-            }
-        }
-    }
-
+    bytes.resize(graphics::ShaderValues::getPackedSize(shader));
+    values.pack(shader, bytes);
     packedVersion = version;
     packedShader = shader.getVersion();
 }
@@ -112,18 +79,13 @@ bool Material3D::hasShader() const noexcept {
     return state->options.shader.isValid();
 }
 
-const graphics::Shader::Uniform& Material3D::findUniform(std::string_view name) const {
+const graphics::Shader& Material3D::getValuedShader() const {
     const graphics::Shader& shader = state->options.shader;
     if (!shader.isValid()) {
-        throw std::logic_error("The material has no surface shader, so it has no uniforms. Give it a shader with the option \"shader\".");
+        throw std::logic_error("The material has no surface shader, so it has no uniforms or textures of its own. Give it a shader with the option \"shader\".");
     }
 
-    const graphics::Shader::Uniform* uniform = shader.findUniform(name);
-    if (uniform == nullptr) {
-        throw std::invalid_argument(std::format("The surface shader \"{}\" has no uniform named \"{}\".", shader.getName(), name));
-    }
-
-    return *uniform;
+    return shader;
 }
 
 void Material3D::set(std::string_view name, float value) {
@@ -142,14 +104,8 @@ void Material3D::set(std::string_view name, math::Vec3 value) {
 }
 
 void Material3D::set(std::string_view name, math::Color value) {
-    if (findUniform(name).type == graphics::Shader::UniformType::Vec3) {
-        const std::array<float, 3> values{value.r, value.g, value.b};
-        set(name, values);
-        return;
-    }
-
-    const std::array<float, 4> values{value.r, value.g, value.b, value.a};
-    set(name, values);
+    state->values.set(getValuedShader(), name, value);
+    ++state->version;
 }
 
 void Material3D::set(std::string_view name, const math::Mat4& value) {
@@ -157,69 +113,21 @@ void Material3D::set(std::string_view name, const math::Mat4& value) {
 }
 
 void Material3D::set(std::string_view name, std::span<const float> values) {
-    const graphics::Shader::Uniform& uniform = findUniform(name);
-    const auto expected = static_cast<std::size_t>(uniform.count * graphics::Shader::getComponentCount(uniform.type));
-    if (values.size() != expected) {
-        const std::string shape = uniform.count > 1 ? std::format("an array of {}", uniform.count) : std::string("a");
-        throw std::invalid_argument(std::format("The uniform \"{}\" is {} \"{}\", which takes {} numbers, not {}.", name, shape, graphics::Shader::uniformTypeName(uniform.type), expected, values.size()));
-    }
-
-    if (!std::ranges::all_of(values, [](float value) { return std::isfinite(value); })) {
-        throw std::invalid_argument(std::format("The uniform \"{}\" takes finite numbers.", name));
-    }
-
-    // A value set every frame, such as a time, reuses the storage of the last one.
-    if (const auto found = state->values.find(name); found != state->values.end()) {
-        found->second.assign(values.begin(), values.end());
-    } else {
-        state->values.emplace(std::string(name), std::vector<float>(values.begin(), values.end()));
-    }
-
+    state->values.set(getValuedShader(), name, values);
     ++state->version;
 }
 
 void Material3D::setTexture(std::string_view name, graphics::Texture texture) {
-    const graphics::Shader& shader = state->options.shader;
-    if (!shader.isValid()) {
-        throw std::logic_error("The material has no surface shader, so it has no textures of its own. Give it a shader with the option \"shader\".");
-    }
-
-    const graphics::Shader::TextureSlot* slot = shader.findTexture(name);
-    if (slot == nullptr) {
-        throw std::invalid_argument(std::format("The surface shader \"{}\" has no texture named \"{}\".", shader.getName(), name));
-    }
-
-    if (texture.isValid() && texture.getType() != slot->type) {
-        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes a texture of the kind \"{}\", not one of \"{}\".", name, shader.getName(), graphics::Texture::typeName(slot->type), graphics::Texture::typeName(texture.getType())));
-    }
-
-    // A texture set every frame, such as the images that a terrain surface keeps, takes the place of the last one without allocating.
-    const auto found = state->textures.find(name);
-    if (!texture.isValid()) {
-        if (found != state->textures.end()) {
-            state->textures.erase(found);
-        }
-    } else if (found != state->textures.end()) {
-        found->second = std::move(texture);
-    } else {
-        state->textures.emplace(std::string(name), std::move(texture));
-    }
-
+    state->values.setTexture(getValuedShader(), name, std::move(texture));
     ++state->version;
 }
 
 std::vector<float> Material3D::get(std::string_view name) const {
-    const graphics::Shader::Uniform& uniform = findUniform(name);
-    if (const auto found = state->values.find(name); found != state->values.end()) {
-        return found->second;
-    }
-
-    return std::vector<float>(static_cast<std::size_t>(uniform.count * graphics::Shader::getComponentCount(uniform.type)), 0.0F);
+    return state->values.get(getValuedShader(), name);
 }
 
 graphics::Texture Material3D::getTexture(std::string_view name) const {
-    const auto found = state->textures.find(name);
-    return found != state->textures.end() ? found->second : graphics::Texture{};
+    return state->values.getTexture(getValuedShader(), name);
 }
 
 std::span<const std::byte> Material3D::getUniformBytes() const {
@@ -236,17 +144,7 @@ std::span<const std::byte> Material3D::getUniformBytes() const {
 
 graphics::Texture Material3D::getTextureAt(int slot) const {
     const graphics::Shader& shader = state->options.shader;
-    if (!shader.isValid()) {
-        return {};
-    }
-
-    for (const graphics::Shader::TextureSlot& texture : shader.getTextures()) {
-        if (texture.slot == slot) {
-            return getTexture(texture.name);
-        }
-    }
-
-    return {};
+    return shader.isValid() ? state->values.getTextureAt(shader, slot) : graphics::Texture{};
 }
 
 void Material3D::check(const Options& options) {
