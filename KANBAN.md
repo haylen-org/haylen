@@ -18117,7 +18117,7 @@ Nas capturas da web com o tamanho de texto 1,75 do navegador, vários testes de 
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Um agente move o CarPlay para o Ride Hailing sobre a branch carplay-dashboard-3, que já traz o início só pelo carro, e corrige a tela preta e os nomes das ruas que trocam de lado.
+- **Progress:** O dono habilitou a navegação do CarPlay no App ID com.haylen.rides, e um build Release do Ride Hailing para aparelho já sai assinado com com.apple.developer.carplay-maps. Um agente move o CarPlay para o Ride Hailing sobre a branch carplay-dashboard-3 e corrige a tela preta e os nomes das ruas que trocam de lado.
 
 #### Description
 
