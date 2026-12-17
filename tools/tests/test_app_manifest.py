@@ -20,7 +20,7 @@ class AppManifestTest:
 
         assert (manifest.name, manifest.identifier, manifest.version, manifest.build, manifest.kind) == (
             "Test App",
-            "com.haylen.tests",
+            "com.haylen.app.tests",
             "1.0.0",
             7,
             AppKind.LUA,

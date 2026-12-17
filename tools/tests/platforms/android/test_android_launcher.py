@@ -77,4 +77,4 @@ class AndroidLauncherTest:
         stopped: list[list[str]] = []
         monkeypatch.setattr(subprocess, "run", lambda command, **options: stopped.append(command[1:]))
         stops[0]()
-        assert stopped == [["-s", "emulator-5554", "shell", "am", "force-stop", "com.haylen.tests"]]
+        assert stopped == [["-s", "emulator-5554", "shell", "am", "force-stop", "com.haylen.app.tests"]]

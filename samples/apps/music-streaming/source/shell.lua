@@ -225,7 +225,7 @@ end
 function Shell.wordmark()
     return ui.row{gap = Style.space.s,
         ui.image{image = 'images/logo.svg', width = 44, height = 44, accessibilityHidden = true},
-        ui.label{text = 'Music Streaming', font = 'button', wrap = false, style = Style.text('button', Style.type.heading * 0.8)},
+        ui.label{text = 'Haylen Music', font = 'button', wrap = false, style = Style.text('button', Style.type.heading * 0.8)},
     }
 end
 

@@ -81,7 +81,7 @@ class TypeInspectorTest : public ::testing::Test {
         return text;
     }
 
-    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Inspected", "identifier": "com.haylen.inspected", "debug": {"console": true}})"}}};
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Inspected", "identifier": "com.haylen.app.inspected", "debug": {"console": true}})"}}};
     Probe probe;
     Inspector::Listing listing;
 };

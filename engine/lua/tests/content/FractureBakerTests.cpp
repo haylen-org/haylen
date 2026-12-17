@@ -21,7 +21,7 @@ namespace haylen::lua::content {
 class FractureBakerTest : public ::testing::Test {
   protected:
     FractureBakerTest() {
-        app.write("haylen.json", R"({"name": "Fracture Test", "identifier": "com.haylen.fracture"})");
+        app.write("haylen.json", R"({"name": "Fracture Test", "identifier": "com.haylen.app.fracture"})");
         std::vector<float> positions;
         for (int corner = 0; corner < 8; ++corner) {
             positions.insert(positions.end(), {(corner & 1) != 0 ? 1.0F : -1.0F, (corner & 2) != 0 ? 0.5F : -0.5F, (corner & 4) != 0 ? 0.5F : -0.5F});

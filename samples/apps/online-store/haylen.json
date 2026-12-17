@@ -1,11 +1,11 @@
 {
-    "name": "Online Store",
-    "identifier": "com.haylen.store",
+    "name": "Haylen Store",
+    "identifier": "com.haylen.app.store",
     "version": "1.0.0",
     "category": "utility",
     "orientation": "any",
     "window": {
-        "title": "Online Store",
+        "title": "Haylen Store",
         "width": 1280,
         "height": 820,
         "resizable": true,

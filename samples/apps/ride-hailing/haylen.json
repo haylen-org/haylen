@@ -1,11 +1,11 @@
 {
-    "name": "Ride Hailing",
-    "identifier": "com.haylen.rides",
+    "name": "Haylen Rides",
+    "identifier": "com.haylen.app.rides",
     "version": "1.0.0",
     "category": "utility",
     "orientation": "any",
     "window": {
-        "title": "Ride Hailing",
+        "title": "Haylen Rides",
         "width": 1280,
         "height": 820,
         "resizable": true,

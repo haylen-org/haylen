@@ -101,7 +101,7 @@ local title = assets.font('fonts/title.ttf', {bakeSize = 64})
 scene.push({
     render = function(self)
         graphics2d.beginScreen()
-        graphics2d.drawText(title, 'Tiny Island', 80, 80, {size = 72})
+        graphics2d.drawText(title, 'Haylen Island', 80, 80, {size = 72})
     end,
 })
 ```

@@ -8,7 +8,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.haylen.HaylenEngineHold
 
-// A session of the car display, which holds the engine while it lasts, so Ride Hailing runs and draws its map in the car also while the phone shows another app, its screen is off or no activity of the app runs.
+// A session of the car display, which holds the engine while it lasts, so Haylen Rides runs and draws its map in the car also while the phone shows another app, its screen is off or no activity of the app runs.
 class RidesCarSession : Session() {
     private var hold: HaylenEngineHold? = null
 

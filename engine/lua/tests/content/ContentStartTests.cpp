@@ -16,7 +16,7 @@ class ContentStartTest : public test::ContentAppFixture {
   protected:
     // Builds and publishes the game again with the languages and the sections of `haylen.json` that read them.
     void rebuild(const std::string& sections) {
-        game["haylen.json"] = test::TestFiles::bytes(R"({"name": "Start", "identifier": "com.haylen.tests", )" + sections + "}");
+        game["haylen.json"] = test::TestFiles::bytes(R"({"name": "Start", "identifier": "com.haylen.app.tests", )" + sections + "}");
         game["source/main.lua"] = test::TestFiles::bytes("greeting = require('haylen.localization').text('menu.play')\nstarted = true");
         game.emplace("content/locale/en.json", test::TestFiles::bytes(R"({"menu": {"play": "Play"}})"));
         game.emplace("content/locale/pt-BR.json", test::TestFiles::bytes(R"({"menu": {"play": "Jogar"}})"));

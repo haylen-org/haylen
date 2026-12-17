@@ -84,7 +84,7 @@ class RenderBenchmark final {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-render-benchmark");
         gpu.install(host);
         std::map<std::string, std::vector<std::uint8_t>> files;
-        files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));
+        files.emplace("haylen.json", bytes(R"({"name": "Render Benchmark", "identifier": "com.haylen.app.renderbenchmark", "design": {"width": 1920, "height": 1080}})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         // The benchmark plays its package as the players of an SDK do, with the shader packages of 3D that the build keeps next to its folder `bin`, since rows of 3D without them would time frames that draw nothing.
         const std::optional<std::filesystem::path> shaders = platform::SdkShaders::find();

@@ -8,7 +8,7 @@ local Test = require('harness.test')
 local Launching = haylen.class('Launching', Test)
 
 Launching.folder = 'launched-app'
-Launching.manifest = {name = 'Launched App', identifier = 'com.haylen.launched', orientation = 'any', design = {width = 1280, height = 720, scaling = 'expand'}, clearColor = '#FF14324A'}
+Launching.manifest = {name = 'Launched App', identifier = 'com.haylen.app.launched', orientation = 'any', design = {width = 1280, height = 720, scaling = 'expand'}, clearColor = '#FF14324A'}
 Launching.main = [[
 local haylen = require('haylen')
 local input = require('haylen.input')

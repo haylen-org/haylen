@@ -61,11 +61,11 @@ Every field is optional, and the table holds every field, with the default of ea
 
 ```json
 {
-    "name": "Tiny Island",
-    "identifier": "com.haylen.tinyisland",
+    "name": "Haylen Island",
+    "identifier": "com.haylen.app.island",
     "version": "1.0.0",
     "category": "game",
-    "window": {"title": "Tiny Island", "width": 1280, "height": 720},
+    "window": {"title": "Haylen Island", "width": 1280, "height": 720},
     "design": {"width": 1920, "height": 1080, "scaling": "expand"},
     "lifecycle": {"pauseOnFocusLoss": true},
     "clearColor": "#FF47ABA9"

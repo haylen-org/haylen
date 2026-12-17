@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.app.NotificationManager
 import android.content.Intent

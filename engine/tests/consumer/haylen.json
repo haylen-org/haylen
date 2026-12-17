@@ -1,6 +1,6 @@
 {
     "name": "Haylen Consumer",
-    "identifier": "com.haylen.consumer",
+    "identifier": "com.haylen.app.consumer",
     "version": "1.0.0",
     "category": "developer",
     "window": {

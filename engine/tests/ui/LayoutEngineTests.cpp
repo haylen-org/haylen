@@ -85,7 +85,7 @@ TEST_F(LayoutEngineTest, LaysOutNothingInAFrameWhereNothingChanged) {
 
 // A node measured again under constraints it already answered returns the size it kept, until it changes.
 TEST_F(LayoutEngineTest, AnswersARepeatedMeasureFromTheCacheOfTheNode) {
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "title", "text": "Tiny Island"}]})");
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "id": "title", "text": "Haylen Island"}]})");
     frames(2);
     Component& title = getComponent(*gui, "title");
     getUi().getBackend().makeCurrent();
@@ -102,7 +102,7 @@ TEST_F(LayoutEngineTest, AnswersARepeatedMeasureFromTheCacheOfTheNode) {
     EXPECT_EQ(stats.cacheHits, hits + 1U);
 
     // A change of the node forgets the measures it kept.
-    gui->set("title", {{"text", "Tiny Island at dusk"}});
+    gui->set("title", {{"text", "Haylen Island at dusk"}});
     static_cast<void>(title.measure(layout, room));
     EXPECT_EQ(stats.measures, measures + 1U);
 }

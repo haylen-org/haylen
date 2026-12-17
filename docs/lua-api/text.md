@@ -48,7 +48,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 
-local title = text.layout(nil, 'Tiny Island', {size = 64})
+local title = text.layout(nil, 'Haylen Island', {size = 64})
 
 scene.push({
     renderUi = function(self)

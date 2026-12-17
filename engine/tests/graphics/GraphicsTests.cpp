@@ -538,7 +538,7 @@ TEST(DeviceTest, CreatesReplacesAndReleasesResources) {
     EXPECT_EQ(device.getApiName(), "none");
     EXPECT_EQ(device.getMaxTextureSize(), 16384);
 
-    // The headless host takes the limits of desktop GPUs, so strips wider than 1024 pixels, like the foam of Tiny Island, load in tests.
+    // The headless host takes the limits of desktop GPUs, so strips wider than 1024 pixels, like the foam of Haylen Island, load in tests.
     EXPECT_EQ(device.createTexture(graphics::Image(3072, 4)).getWidth(), 3072);
     EXPECT_EQ(device.createRenderTarget(4096, 2048).getWidth(), 4096);
 

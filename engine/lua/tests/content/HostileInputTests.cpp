@@ -57,7 +57,7 @@ class HostileInputTest : public ::testing::Test {
         seeds.push_back(withParser(3, catalog.write()));
 
         seeds.push_back(withParser(4, test::TestFiles::read(release.getFolder() / haylen::content::ReleasePackage::kContentManifestFile)));
-        const haylen::content::ChannelDescriptor descriptor{.application = haylen::content::Manifest::identifyApplication("com.haylen.tests"), .channel = "stable", .generation = 2};
+        const haylen::content::ChannelDescriptor descriptor{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .channel = "stable", .generation = 2};
         seeds.push_back(withParser(5, haylen::content::ChannelWriter::write(descriptor, release.getSigningKey())));
         seeds.push_back(withParser(6, haylen::content::StoreState{.application = descriptor.application, .channel = "stable", .acceptedGeneration = 2}.write()));
         const haylen::content::StoreEntry::Bytes entry = haylen::content::StoreEntry{.storedId = haylen::content::Digest::of(plain), .segment = 1, .offset = 16, .size = 200}.write();

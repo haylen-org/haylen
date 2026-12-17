@@ -374,7 +374,7 @@ Latency is the time from a tap to its sound. The key `audio.latency` of `haylen.
 ```json
 {
     "name": "Drum Pad",
-    "identifier": "com.haylen.drums",
+    "identifier": "com.haylen.app.drums",
     "audio": {"latency": "low", "limiter": true}
 }
 ```
@@ -506,7 +506,7 @@ On iOS and tvOS, the system groups the sound of an app in an audio session. The 
 ```json
 {
     "name": "Night Radio",
-    "identifier": "com.haylen.nightradio",
+    "identifier": "com.haylen.app.nightradio",
     "audio": {"iosSession": "playback", "mixWithOthers": false}
 }
 ```
@@ -577,7 +577,7 @@ A plugin that plays in the background, such as one that shows what plays in the 
 ```json
 {
     "name": "Night Radio",
-    "identifier": "com.haylen.nightradio",
+    "identifier": "com.haylen.app.nightradio",
     "audio": {"iosSession": "playback"},
     "lifecycle": {"pauseOnBackground": false},
     "platforms": {"ios": {"infoPlist": {"UIBackgroundModes": ["audio"]}}}
@@ -678,7 +678,7 @@ showSoundHint()
 events.on('appActive', showSoundHint)
 ```
 
-## The Tiny Island sound module
+## The Haylen Island sound module
 
 The file `samples/games/tiny-island/source/systems/sound.lua` wraps `haylen.audio` in four functions that the rest of the game calls by name. It is a small model for the sound module of an app. Here it is with a few of its sounds and tracks.
 

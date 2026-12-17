@@ -1,6 +1,6 @@
 # 🗺️ Tiled maps
 
-This guide shows how to make levels with the [Tiled](https://www.mapeditor.org) map editor and play them in Haylen. It is for developers and level designers who build 2D levels out of tiles and objects. It covers how to save maps for the engine, which features of Tiled work, and how to load, draw and read a map. It then covers collision, spawning objects, ray casts, maps built in code, automapping and worlds of many maps, and ends with the conventions of the Tiny Island map. The [`haylen.tiled` reference](../lua-api/tiled.md) lists every function, field and error.
+This guide shows how to make levels with the [Tiled](https://www.mapeditor.org) map editor and play them in Haylen. It is for developers and level designers who build 2D levels out of tiles and objects. It covers how to save maps for the engine, which features of Tiled work, and how to load, draw and read a map. It then covers collision, spawning objects, ray casts, maps built in code, automapping and worlds of many maps, and ends with the conventions of the Haylen Island map. The [`haylen.tiled` reference](../lua-api/tiled.md) lists every function, field and error.
 
 ## How the parts fit
 
@@ -82,7 +82,7 @@ local tiled = require('haylen.tiled')
 local map = tiled.newMapRenderer(assets.load('maps/island.tmj', nil, {filter = 'linear'}))
 ```
 
-A large map loads in the background with `assets.loadAsync`, which parses the map and decodes its images on worker threads and returns a promise. A map can also be part of a preload group. Tiny Island loads its island this way while the boot screen shows progress:
+A large map loads in the background with `assets.loadAsync`, which parses the map and decodes its images on worker threads and returns a promise. A map can also be part of a preload group. Haylen Island loads its island this way while the boot screen shows progress:
 
 ```json
 {
@@ -111,7 +111,7 @@ A tile layer bakes its tiles into static batches on the GPU, in regions of cells
 
 ### Layers in front and behind
 
-Tiny Island draws its ground layers under everything and its clouds over everything, with the sprites of the game in between. Its world canvas sorts by depth. The ground layers go on a low layer of the canvas, with growing depths. The entities go on a middle layer, with their y position as their depth. The clouds go on the highest layer. This code is trimmed from `systems/island.lua` and `systems/game.lua` of the sample:
+Haylen Island draws its ground layers under everything and its clouds over everything, with the sprites of the game in between. Its world canvas sorts by depth. The ground layers go on a low layer of the canvas, with growing depths. The entities go on a middle layer, with their y position as their depth. The clouds go on the highest layer. This code is trimmed from `systems/island.lua` and `systems/game.lua` of the sample:
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -149,7 +149,7 @@ Drawing a layer with `{ysort = true}` sorts its rows and its objects by the y th
 
 ### Keeping the camera on the map
 
-The property `map.pixelBounds` is the world area that the grid covers, which suits the limits of a camera. Tiny Island sets `camera.limits = map.pixelBounds`, so the camera never shows past the edge of the island. The [rendering guide](../graphics/rendering.md) explains canvases, cameras and batching.
+The property `map.pixelBounds` is the world area that the grid covers, which suits the limits of a camera. Haylen Island sets `camera.limits = map.pixelBounds`, so the camera never shows past the edge of the island. The [rendering guide](../graphics/rendering.md) explains canvases, cameras and batching.
 
 ## Reading the map
 
@@ -169,7 +169,7 @@ A global tile id, or gid, numbers a tile across all the tilesets of a map. Tiled
 
 The method `map:objects()` returns the raw coordinates of the map file, without the offsets of the layers. The method `map:spawn` hands out world positions that include the offsets of layers and groups, as [spawning objects](#spawning-objects) describes.
 
-The properties of the map are in `map.properties`, and its class is `map.type`. Tiny Island stores the seed that generated its island as the map property `seed`.
+The properties of the map are in `map.properties`, and its class is `map.type`. Haylen Island stores the seed that generated its island as the map property `seed`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -214,7 +214,7 @@ map:setTile('ground', 12, 9, 0)
 
 The method [`map:spawn(factories, layer)`](../lua-api/tiled.md#mapspawnfactories-layer) turns objects into the entities of the game. Give it a table that maps an object class to a function, a factory. It calls the factory of each object whose class has one, and collects what the factories make. Each object carries `worldX` and `worldY`, its origin in world coordinates with the offsets of its layer and groups. Objects without a factory stay as data, such as markers and collision shapes for other code.
 
-With the object classes of the Tiny Island map, spawning looks like this:
+With the object classes of the Haylen Island map, spawning looks like this:
 
 ```lua
 local assets = require('haylen.assets')
@@ -235,7 +235,7 @@ local spawned = map:spawn({
 print(#spawned)
 ```
 
-Tiny Island itself reads its gameplay layer with `map:objects('gameplay')` and checks `object.type`, because it gathers the points into its own tables instead of creating entities one by one. Both ways read the same data. There the raw coordinates are world coordinates, because the object layers of the island have no offsets and the map is orthogonal.
+Haylen Island itself reads its gameplay layer with `map:objects('gameplay')` and checks `object.type`, because it gathers the points into its own tables instead of creating entities one by one. Both ways read the same data. There the raw coordinates are world coordinates, because the object layers of the island have no offsets and the map is orthogonal.
 
 ## Ray casts and outlines
 
@@ -404,9 +404,9 @@ scene.push({
 
 The test Streamed map (`STR-003`) of the test project streams the chunks of one map of 16,384 by 16,384 tiles the same way, made from a seed instead of read from files. For each chunk, `procedural2d.scatterAsync` places the trees and rocks off the frame thread, a job of `haylen.jobs` makes the sprite fields of its 4,096 tiles within a time budget of each frame, and `batch:bake()` turns them into static batches that `graphics2d.drawStatic` draws. On an Apple M5 Pro, the Release desktop player draws about 400 chunks with a million tiles and 47,000 trees and rocks in an average frame of 3.8 milliseconds, at the 120 frames per second of the display, as [the numbers of the stress tests](../../samples/tests/README.md#numbers-of-the-stress-tests) show with how they were measured.
 
-## The Tiny Island map
+## The Haylen Island map
 
-The island of the sample Tiny Island lives in `samples/games/tiny-island/content/maps/`, as `island.tmj` and three external tilesets. The tool `samples/games/tiny-island/tools/generate-island-map.py` writes all of them from seeded noise, and they open and edit in Tiled 1.12. The file `samples/games/tiny-island/source/systems/island.lua` loads the map with the `linear` filter, because the art is painted in high definition, and gives the rest of the game what it needs from it.
+The island of the sample Haylen Island lives in `samples/games/tiny-island/content/maps/`, as `island.tmj` and three external tilesets. The tool `samples/games/tiny-island/tools/generate-island-map.py` writes all of them from seeded noise, and they open and edit in Tiled 1.12. The file `samples/games/tiny-island/source/systems/island.lua` loads the map with the `linear` filter, because the art is painted in high definition, and gives the rest of the game what it needs from it.
 
 The map is orthogonal, 56 by 36 cells of 64 pixels. Its background color is the water color `#2fb3c4`, which matches the `clearColor` in `haylen.json`, so the sea fills the screen around the map.
 

@@ -1,12 +1,12 @@
 {
-    "name": "C++ Embedding",
-    "identifier": "com.haylen.embedding",
+    "name": "Haylen Embedding",
+    "identifier": "com.haylen.app.embedding",
     "version": "1.0.0",
     "category": "developer",
     "kind": "cpp",
     "cpp": {"sources": ["src"]},
     "window": {
-        "title": "C++ Embedding",
+        "title": "Haylen Embedding",
         "width": 960,
         "height": 540,
         "resizable": true,

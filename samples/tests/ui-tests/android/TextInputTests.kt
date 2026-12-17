@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.content.Intent
 import android.text.InputType

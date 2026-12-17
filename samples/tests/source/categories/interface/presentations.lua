@@ -137,7 +137,7 @@ function Presentations:columns()
                     self:present({build = function(screen)
                         return ui.dialog{title = 'Rename the island', buttons = {{id = 'cancel', text = 'Cancel'}, {id = 'rename', text = 'Rename', variant = 'primary'}},
                             onAnswer = function(event) screen.presentation:dismiss({result = event.button}) end,
-                            ui.textField{id = 'name', value = 'Tiny Island', autofocus = true},
+                            ui.textField{id = 'name', value = 'Haylen Island', autofocus = true},
                         }
                     end}, {style = 'dialog'})
                 end},

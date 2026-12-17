@@ -273,7 +273,7 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
 }
 
 TEST(DebugDrawingConfigTest, StartsWithTheDrawingsOfTheHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.drawings", "debug": {"drawings": ["physics", "bounds"]}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Drawings", "identifier": "com.haylen.app.drawings", "debug": {"drawings": ["physics", "bounds"]}})"}});
     EXPECT_EQ(fixture.engine().getService<haylen::plugins::DebugPlugin>().getDrawings(), (std::vector<std::string>{"bounds", "physics"}));
     EXPECT_THROW((void)haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"debug": {"drawings": [""]}})")), std::invalid_argument);
 }

@@ -62,7 +62,7 @@ class EngineEventsTest : public ::testing::Test {
     std::vector<std::string> heard;
     Recorder* recorder = nullptr;
     // clang-format off
-    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Events", "identifier": "com.haylen.events", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}}, std::make_unique<test::TestApplication>(nullptr, [this](PluginSet& set) {
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Events", "identifier": "com.haylen.app.events", "design": {"width": 960, "height": 540, "scaling": "fit"}})"}}, std::make_unique<test::TestApplication>(nullptr, [this](PluginSet& set) {
         auto made = std::make_unique<Recorder>(heard);
         recorder = made.get();
         set.add(std::move(made));

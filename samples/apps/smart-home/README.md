@@ -1,6 +1,6 @@
-# 🏠 Smart Home
+# 🏠 Haylen Home
 
-Smart Home is a wall panel for Atrium House, a simulated home with lighting, climate, entry activity, solar power and connected devices.
+Haylen Home is a wall panel for Atrium House, a simulated home with lighting, climate, entry activity, solar power and connected devices.
 
 ## Run
 

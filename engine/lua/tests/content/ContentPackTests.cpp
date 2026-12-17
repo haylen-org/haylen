@@ -32,7 +32,7 @@ class ContentPackTest : public test::ContentAppFixture {
   protected:
     ContentPackTest() {
         game.erase("content/levels/forest.json");
-        const std::string app = R"({"name": "Packs", "identifier": "com.haylen.tests", "content": {"delivery": [{"match": "expansion/**", "pack": "expansion"}]}})";
+        const std::string app = R"({"name": "Packs", "identifier": "com.haylen.app.tests", "content": {"delivery": [{"match": "expansion/**", "pack": "expansion"}]}})";
         game["haylen.json"] = test::TestFiles::bytes(app);
         game.emplace("content/expansion/island.json", test::TestFiles::bytes(R"({"palms": 7})"));
         release.build(haylen::io::MemoryPackage("source", game));

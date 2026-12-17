@@ -823,9 +823,9 @@ scene.push({
 })
 ```
 
-## The Tiny Island actions
+## The Haylen Island actions
 
-The sample Tiny Island defines five actions in `samples/games/tiny-island/content/input/actions.json`, and loads them in `source/main.lua` before the first scene.
+The sample Haylen Island defines five actions in `samples/games/tiny-island/content/input/actions.json`, and loads them in `source/main.lua` before the first scene.
 
 ```json
 {

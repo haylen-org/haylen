@@ -1,4 +1,4 @@
-// Android library module of the Rides Car plugin. The Android backend copies it into `plugins/rides-car/` of the Android project that it generates for Ride Hailing, whose app module depends on it. The `haylen-plugins` library brings the plugin API of the `haylen` library and the provider that loads the plugin when the process starts, and the Car App Library of AndroidX brings the navigation templates and the map surface of Android Auto and Android Automotive OS.
+// Android library module of the Rides Car plugin. The Android backend copies it into `plugins/rides-car/` of the Android project that it generates for Haylen Rides, whose app module depends on it. The `haylen-plugins` library brings the plugin API of the `haylen` library and the provider that loads the plugin when the process starts, and the Car App Library of AndroidX brings the navigation templates and the map surface of Android Auto and Android Automotive OS.
 plugins {
     id("com.android.library")
 }

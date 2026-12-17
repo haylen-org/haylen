@@ -1,6 +1,6 @@
-# 🛍️ Online Store
+# 🛍️ Haylen Store
 
-Online Store is an app sample of a shop of clothes, shoes, bags and things for the home: three thousand products in sixteen categories, the edit of the season, product pages with a gallery in every color, sizes and reviews, a bag with promo codes, the checkout with a form that checks the address, orders that move from the warehouse to the door and saved products. It looks like a product of its kind in a bright and airy look of warm paper, ink and a serif, and it works with a mouse, touch, a keyboard, gamepads and TV remotes on phones, tablets, desktops and televisions. Every product, review and order is fake data made from a seed, so the same store shows on every run.
+Haylen Store is an app sample of a shop of clothes, shoes, bags and things for the home: three thousand products in sixteen categories, the edit of the season, product pages with a gallery in every color, sizes and reviews, a bag with promo codes, the checkout with a form that checks the address, orders that move from the warehouse to the door and saved products. It looks like a product of its kind in a bright and airy look of warm paper, ink and a serif, and it works with a mouse, touch, a keyboard, gamepads and TV remotes on phones, tablets, desktops and televisions. Every product, review and order is fake data made from a seed, so the same store shows on every run.
 
 ## Running it
 
@@ -35,7 +35,7 @@ On the headless platform the app runs a tour by itself: it browses a category wi
 
 ## Links
 
-The links of the scheme `haylenstore` and of the web host `store.example.com` open the screens of the app while it runs, through the routes of `source/routes.lua`, and the share button of a product copies them. A platform opens a link of the scheme once a plugin registers it, as the local plugin of [Music Streaming](../music-streaming/plugins/music-links/README.md) does for its own.
+The links of the scheme `haylenstore` and of the web host `store.example.com` open the screens of the app while it runs, through the routes of `source/routes.lua`, and the share button of a product copies them. A platform opens a link of the scheme once a plugin registers it, as the local plugin of [Haylen Music](../music-streaming/plugins/music-links/README.md) does for its own.
 
 | Link | What it opens |
 | --- | --- |

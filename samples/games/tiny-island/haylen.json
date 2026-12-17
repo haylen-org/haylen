@@ -1,11 +1,11 @@
 {
-    "name": "Tiny Island",
-    "identifier": "com.haylen.tinyisland",
+    "name": "Haylen Island",
+    "identifier": "com.haylen.app.island",
     "version": "1.0.0",
     "category": "game",
     "orientation": "landscape",
     "window": {
-        "title": "Tiny Island",
+        "title": "Haylen Island",
         "width": 1280,
         "height": 720,
         "resizable": true,

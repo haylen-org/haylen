@@ -1,6 +1,6 @@
 {
-    "name": "Port",
-    "identifier": "com.haylen.port",
+    "name": "Haylen Port",
+    "identifier": "com.haylen.app.port",
     "version": "1.0.0",
     "category": "developer"
 }

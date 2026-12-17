@@ -1,11 +1,11 @@
 {
-    "name": "Smart Home",
-    "identifier": "com.haylen.smarthome",
+    "name": "Haylen Home",
+    "identifier": "com.haylen.app.home",
     "version": "1.0.0",
     "category": "utility",
     "orientation": "any",
     "window": {
-        "title": "Smart Home",
+        "title": "Haylen Home",
         "width": 1440,
         "height": 900,
         "resizable": true,

@@ -179,7 +179,7 @@ class AppleProjectTest:
             f'The key "platforms.apple.buildSettings.IPHONEOS_DEPLOYMENT_TARGET" is "12.0", while the oldest system version from {origin} at "platforms.ios.minimumSystemVersion" gives "17.0".'
             in message
         )
-        assert f'The key "platforms.apple.buildSettings.PRODUCT_BUNDLE_IDENTIFIER" is "com.other", while "identifier" of `{origin}` gives "com.haylen.tests".' in message
+        assert f'The key "platforms.apple.buildSettings.PRODUCT_BUNDLE_IDENTIFIER" is "com.other", while "identifier" of `{origin}` gives "com.haylen.app.tests".' in message
         assert (
             'The key "platforms.apple.buildSettings.STRIP_STYLE" is "debugging", while the Release configuration, whose apps ship without symbols and without the folders of the machine, gives "all".'
             in message

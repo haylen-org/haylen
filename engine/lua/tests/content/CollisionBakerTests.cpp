@@ -23,7 +23,7 @@ namespace haylen::lua::content {
 class CollisionBakerTest : public ::testing::Test {
   protected:
     CollisionBakerTest() {
-        app.write("haylen.json", R"({"name": "Bake Test", "identifier": "com.haylen.bake"})");
+        app.write("haylen.json", R"({"name": "Bake Test", "identifier": "com.haylen.app.bake"})");
         writeModel("models/boxes.glb", true);
         writeModel("models/still.glb", false);
     }

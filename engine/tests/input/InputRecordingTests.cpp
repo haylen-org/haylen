@@ -16,7 +16,7 @@ namespace haylen::input {
 class InputRecordingTest : public ::testing::Test {
   protected:
     [[nodiscard]] static InputRecording makeRecording() {
-        return InputRecording({.buttons = {"left", "right", "jump"}, .players = 2, .identifier = "com.haylen.tests", .fixedRate = 30.0, .data = "seed"});
+        return InputRecording({.buttons = {"left", "right", "jump"}, .players = 2, .identifier = "com.haylen.app.tests", .fixedRate = 30.0, .data = "seed"});
     }
 
     [[nodiscard]] static std::string malformed(const std::vector<std::byte>& bytes) {
@@ -43,7 +43,7 @@ TEST_F(InputRecordingTest, KeepsEveryStepThroughItsBytes) {
     EXPECT_EQ(loaded.getStepCount(), 10000U);
     EXPECT_EQ(loaded.getHeader().buttons, recording.getHeader().buttons);
     EXPECT_EQ(loaded.getHeader().players, 2U);
-    EXPECT_EQ(loaded.getHeader().identifier, "com.haylen.tests");
+    EXPECT_EQ(loaded.getHeader().identifier, "com.haylen.app.tests");
     EXPECT_EQ(loaded.getHeader().fixedRate, 30.0);
     EXPECT_EQ(loaded.getHeader().data, "seed");
 

@@ -7,7 +7,7 @@ class CarPlayTests: HaylenUITestCase {
     static let templates = "com.apple.CarPlayTemplateUIHost"
     // CarPlay hides the bar and the map buttons of a map template about ten seconds after the last touch.
     static let hideTimeout: TimeInterval = 20
-    static let appName = "Ride Hailing"
+    static let appName = "Haylen Rides"
     static let firstTrip = "Home"
     // The car drives the trip home at city speed, so its turn and its arrival take about a minute.
     static let driveTimeout: TimeInterval = 120

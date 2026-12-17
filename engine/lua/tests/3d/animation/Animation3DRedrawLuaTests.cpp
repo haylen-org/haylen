@@ -36,7 +36,7 @@ class Animation3DRedrawLuaTest : public ::testing::Test {
         fixture.frames(static_cast<int>(haylen::core::Engine::kSettleFrames) + 2);
     }
 
-    test::LuaFixture fixture{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}};
+    test::LuaFixture fixture{{{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}};
 };
 
 TEST_F(Animation3DRedrawLuaTest, DrawsWhileAClipPlayerPlays) {

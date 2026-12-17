@@ -36,7 +36,7 @@ class BootstrapTest : public ::testing::Test {
     static constexpr std::chrono::seconds kAnswerTimeout{10};
 
     BootstrapTest() {
-        release.build({{"haylen.json", R"({"name": "Bootstrap", "identifier": "com.haylen.tests"})"}, {"source/main.lua", "loaded = true"}, {"content/data/config.json", R"({"level": 3})"}});
+        release.build({{"haylen.json", R"({"name": "Bootstrap", "identifier": "com.haylen.app.tests"})"}, {"source/main.lua", "loaded = true"}, {"content/data/config.json", R"({"level": 3})"}});
     }
 
     // The bootstrap that a release build of the test app compiles in.
@@ -148,7 +148,7 @@ TEST_F(BootstrapTest, RefusesReleasesItHasNoKeysFor) {
     expectCode(haylen::content::Error::Code::UnknownKeyId, [&] { (void)haylen::content::ReleasePackage::open(release.getFiles(), other); });
 
     haylen::content::Bootstrap otherApp = makeBootstrap();
-    otherApp.identifier = "com.haylen.other";
+    otherApp.identifier = "com.haylen.app.other";
     expectCode(haylen::content::Error::Code::ManifestIncompatible, [&] { (void)haylen::content::ReleasePackage::open(release.getFiles(), otherApp); });
 }
 

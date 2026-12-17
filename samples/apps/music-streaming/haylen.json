@@ -1,11 +1,11 @@
 {
-    "name": "Music Streaming",
-    "identifier": "com.haylen.music",
+    "name": "Haylen Music",
+    "identifier": "com.haylen.app.music",
     "version": "1.0.0",
     "category": "music",
     "orientation": "any",
     "window": {
-        "title": "Music Streaming",
+        "title": "Haylen Music",
         "width": 1280,
         "height": 820,
         "resizable": true,

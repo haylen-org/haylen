@@ -59,7 +59,7 @@ TEST(ConsoleLuaTest, RunsLinesFromOutsideOnlyInDevelopmentOrWhenTheAppTurnsItOn)
     }
 
     {
-        test::LuaFixture fixture({{"haylen.json", R"({"name": "Console", "identifier": "com.haylen.console", "debug": {"console": true}})"}});
+        test::LuaFixture fixture({{"haylen.json", R"({"name": "Console", "identifier": "com.haylen.app.console", "debug": {"console": true}})"}});
         std::string answer;
         haylen::core::Json commands;
         test::ConsoleRequests requests;

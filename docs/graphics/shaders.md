@@ -553,14 +553,14 @@ Reading a file of the shader samples took about 2 ms in a Release build, 7 ms fo
 
 Metal compiles the source of a program when the program is made, and seven programs made one after another wait 2.3 seconds in all. So the engine starts compiling every source of the language of the GPU device as soon as a `.shader` file is loaded. A worker reads the file, and the frame thread, which owns the preparations of the graphics device, hands its programs to the queue of preparations when the asset reaches the app. The queue hands each source to the compiler service of Metal. The service compiles the sources side by side and calls back with each library, which the device keeps, so no thread of the engine waits for a compile. The renderer prepares its own programs the same way when it starts, and makes each one the first time a draw needs it. A program made while its source still compiles waits only for what is left, and one whose source has not started yet compiles on the frame thread at once instead of waiting for its turn. The compile overlaps whatever the app does until its first draw, such as the rest of its loading.
 
-The programs of the renderer itself never compile on Apple platforms. The Apple build of the engine precompiles their Metal code with the Metal toolchain of Xcode into Metal libraries, for the kind of device and the minimum system version of the build, and the Metal device loads each library in place. A library matches its source by the SHA-256 of the source, so a source that changed never loads an older library. These are the costs of the 34 Metal sources of the renderer on an Apple M5 Pro while the compiler cache of Metal is empty, as it is when an app first opens after it is installed. The launches of Tiny Island give the median of five:
+The programs of the renderer itself never compile on Apple platforms. The Apple build of the engine precompiles their Metal code with the Metal toolchain of Xcode into Metal libraries, for the kind of device and the minimum system version of the build, and the Metal device loads each library in place. A library matches its source by the SHA-256 of the source, so a source that changed never loads an older library. These are the costs of the 34 Metal sources of the renderer on an Apple M5 Pro while the compiler cache of Metal is empty, as it is when an app first opens after it is installed. The launches of Haylen Island give the median of five:
 
 | Measure | Compiled from source | Precompiled library |
 | --- | --- | --- |
 | Making the 34 libraries one after another on macOS | 5.5 to 6.1 s | 0.24 ms |
 | Making them side by side on macOS | 0.89 to 1.0 s | Under 1 ms |
 | Making them side by side in the iOS simulator | 2.4 to 2.8 s | Under 1 ms |
-| First frame of Tiny Island on macOS | 656 ms | 489 ms |
+| First frame of Haylen Island on macOS | 656 ms | 489 ms |
 | Time its first frames wait for programs | 72 ms | 0.1 ms |
 | First frame that draws with every program | 1691 ms | 1542 ms |
 | First frame when the cache holds the earlier runs | 184 ms | 186 ms |

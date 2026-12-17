@@ -49,7 +49,7 @@ class ManifestTest : public ::testing::Test {
     [[nodiscard]] static haylen::content::Manifest::Envelope makeEnvelope(haylen::content::Manifest::Domain domain = haylen::content::Manifest::Domain::Content) {
         return {
             .domain = domain,
-            .application = haylen::content::Manifest::identifyApplication("com.haylen.tests"),
+            .application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"),
             .profile = "desktop",
             .channel = "stable",
             .generation = 3,
@@ -215,14 +215,14 @@ TEST_F(ManifestTest, KeepsLuaBytecodeToTheModulesOfTheAppDomain) {
 
 TEST_F(ManifestTest, ChecksTheCompatibilityOfTheApp) {
     const haylen::content::Manifest manifest = haylen::content::Manifest::read(write(), trusted);
-    const haylen::content::Compatibility compatibility{.application = haylen::content::Manifest::identifyApplication("com.haylen.tests"), .appBuild = 5, .profile = "desktop", .luaAbi = std::string(kLuaAbi)};
+    const haylen::content::Compatibility compatibility{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .appBuild = 5, .profile = "desktop", .luaAbi = std::string(kLuaAbi)};
     compatibility.check(manifest);
     haylen::content::Compatibility newest = compatibility;
     newest.appBuild = 9;
     newest.check(manifest);
 
     haylen::content::Compatibility otherApp = compatibility;
-    otherApp.application = haylen::content::Manifest::identifyApplication("com.haylen.other");
+    otherApp.application = haylen::content::Manifest::identifyApplication("com.haylen.app.other");
     haylen::content::Compatibility otherProfile = compatibility;
     otherProfile.profile = "web";
     haylen::content::Compatibility older = compatibility;
@@ -293,7 +293,7 @@ TEST_F(ManifestTest, NeverAcceptsAnOlderGeneration) {
 }
 
 TEST_F(ManifestTest, VerifiesChannelDescriptors) {
-    const haylen::content::ChannelDescriptor descriptor{.application = haylen::content::Manifest::identifyApplication("com.haylen.tests"), .channel = "beta", .generation = 12, .manifest = haylen::content::Digest::of(test::TestFiles::bytes("manifest"))};
+    const haylen::content::ChannelDescriptor descriptor{.application = haylen::content::Manifest::identifyApplication("com.haylen.app.tests"), .channel = "beta", .generation = 12, .manifest = haylen::content::Digest::of(test::TestFiles::bytes("manifest"))};
     const std::vector<std::uint8_t> bytes = haylen::content::ChannelWriter::write(descriptor, signingKey);
     const haylen::content::SigningKey other(test::ReleaseFixture::makeKey(102));
     expectCode(haylen::content::Error::Code::ManifestSignatureInvalid, [&] { (void)haylen::content::ChannelDescriptor::read(bytes, std::vector{other.getVerifyingKey()}); });

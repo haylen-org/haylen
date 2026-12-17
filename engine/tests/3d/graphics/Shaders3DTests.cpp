@@ -69,7 +69,7 @@ class Shaders3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::string features(std::string_view list) {
-        return std::string(R"({"name": "Test App", "identifier": "com.haylen.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
+        return std::string(R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics3d": {"features": )") + std::string(list) + "}}";
     }
 
     // Draws an outlined instance in an app with the features of the list until the shader packages of 3D read, and two frames more, and returns the sentence of the error of the engine, or nothing.

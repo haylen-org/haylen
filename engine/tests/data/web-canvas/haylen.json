@@ -1,6 +1,6 @@
 {
-    "name": "Web Canvas",
-    "identifier": "com.haylen.webcanvas",
+    "name": "Haylen Web Canvas",
+    "identifier": "com.haylen.app.webcanvas",
     "version": "1.0.0",
     "category": "developer",
     "window": {

@@ -1,6 +1,6 @@
 {
-    "name": "Web Memory",
-    "identifier": "com.haylen.webmemory",
+    "name": "Haylen Web Memory",
+    "identifier": "com.haylen.app.webmemory",
     "version": "1.0.0",
     "category": "developer",
     "content": {

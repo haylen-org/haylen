@@ -33,7 +33,7 @@ class ReleaseStreamingTest : protected test::ReleaseFixture, public haylen::audi
 TEST_F(ReleaseStreamingTest, DecryptsOnlyTheChunksAroundTheCursorOfAVoice) {
     constexpr std::uint64_t kFrames = std::uint64_t{1} << 21;
     std::map<std::string, std::vector<std::uint8_t>> files;
-    files.emplace("haylen.json", test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.tests"})"));
+    files.emplace("haylen.json", test::TestFiles::bytes(R"({"name": "Release Test", "identifier": "com.haylen.app.tests"})"));
     files.emplace("source/main.lua", test::TestFiles::bytes("return {}"));
     files.emplace("content/music/long.wav", makePositions(kFrames));
     build(haylen::io::MemoryPackage("source", std::move(files)));

@@ -1,6 +1,6 @@
-# 🎵 Music Streaming
+# 🎵 Haylen Music
 
-Music Streaming is an app sample of a music service with a made-up library: 120 artists, 360 albums with covers drawn from shapes, more than 3,000 songs that the app makes with its own synthesizer, 2,400 favorite songs, playlists, a mix of every genre, search, genres, a player that follows every screen, the now playing screen with a visualizer, seeking, shuffle, repeat and a sleep timer, and a queue to reorder. It looks like a product of its kind in a dark and immersive look lit by the colors of the music, and it works with a mouse, touch, a keyboard, gamepads and TV remotes on phones, tablets, desktops and televisions. Every artist, album and song is fake data made from a seed, and every song is music made for the project by the code of the app, so the same library shows and sounds the same on every run.
+Haylen Music is an app sample of a music service with a made-up library: 120 artists, 360 albums with covers drawn from shapes, more than 3,000 songs that the app makes with its own synthesizer, 2,400 favorite songs, playlists, a mix of every genre, search, genres, a player that follows every screen, the now playing screen with a visualizer, seeking, shuffle, repeat and a sleep timer, and a queue to reorder. It looks like a product of its kind in a dark and immersive look lit by the colors of the music, and it works with a mouse, touch, a keyboard, gamepads and TV remotes on phones, tablets, desktops and televisions. Every artist, album and song is fake data made from a seed, and every song is music made for the project by the code of the app, so the same library shows and sounds the same on every run.
 
 ## Running it
 
@@ -59,8 +59,8 @@ The local plugin of `plugins/music-car/` shows the library in CarPlay as an audi
 
 | Where | How to see it |
 | --- | --- |
-| iPhone simulator | Run the app with `haylen app run samples/apps/music-streaming --target ios-simulator`, then choose I/O > External Displays > CarPlay in the Simulator app. Music Streaming shows among the audio apps of the CarPlay display. |
-| Android Automotive OS emulator | Run the app on an emulator of an Android Automotive OS image with `haylen app run samples/apps/music-streaming --target android --device <serial>`. Music Streaming shows among the media apps of the car. |
+| iPhone simulator | Run the app with `haylen app run samples/apps/music-streaming --target ios-simulator`, then choose I/O > External Displays > CarPlay in the Simulator app. Haylen Music shows among the audio apps of the CarPlay display. |
+| Android Automotive OS emulator | Run the app on an emulator of an Android Automotive OS image with `haylen app run samples/apps/music-streaming --target android --device <serial>`. Haylen Music shows among the media apps of the car. |
 | A car or a head unit | Install a build for the device on the phone and connect it to the car, as the README of the plugin describes. |
 
 ## Controls

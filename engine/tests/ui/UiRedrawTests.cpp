@@ -25,7 +25,7 @@ class UiRedrawTest : public ::testing::Test, public test::UiFixture {
   protected:
     static constexpr std::uint64_t kSettle = core::Engine::kSettleFrames;
 
-    UiRedrawTest() : UiFixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "window": {"redraw": "onChange"}})"}}) {
+    UiRedrawTest() : UiFixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "window": {"redraw": "onChange"}})"}}) {
         frames(10);
     }
 

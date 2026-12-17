@@ -43,12 +43,12 @@ The file `haylen.json` holds the settings that the engine needs before any Lua r
 
 ```json
 {
-    "name": "Tiny Island",
-    "identifier": "com.haylen.tinyisland",
+    "name": "Haylen Island",
+    "identifier": "com.haylen.app.island",
     "version": "1.0.0",
     "build": 1,
     "category": "game",
-    "window": {"title": "Tiny Island", "width": 1280, "height": 720},
+    "window": {"title": "Haylen Island", "width": 1280, "height": 720},
     "design": {"width": 1920, "height": 1080, "scaling": "expand"},
     "lifecycle": {"pauseOnFocusLoss": true},
     "clearColor": "#FF47ABA9"
@@ -75,7 +75,7 @@ The engine checks the file strictly. An unknown key is an error, so a misspelled
 
 ## source/main.lua
 
-The file `source/main.lua` is the entry point of the app. It runs once when the engine starts, after every plugin has installed its modules and the autoloads have started, and before the first frame. It usually loads shared data, sets up input and the theme of the interface, and shows the first scene. This is the whole entry point of the sample Tiny Island.
+The file `source/main.lua` is the entry point of the app. It runs once when the engine starts, after every plugin has installed its modules and the autoloads have started, and before the first frame. It usually loads shared data, sets up input and the theme of the interface, and shows the first scene. This is the whole entry point of the sample Haylen Island.
 
 ```lua
 local assets = require('haylen.assets')
@@ -210,8 +210,8 @@ Some things live longer than any scene, such as the profile of the player, the m
 
 ```json
 {
-    "name": "Tiny Island",
-    "identifier": "com.haylen.tinyisland",
+    "name": "Haylen Island",
+    "identifier": "com.haylen.app.island",
     "lua": {"autoloads": ["state.session"]}
 }
 ```
@@ -474,7 +474,7 @@ An error that nobody catches stops the app. It may come from `source/main.lua`, 
 
 ```text
 The app stopped with an error
-Tiny Island 1.0.0 · macos · Haylen 0.0.1
+Haylen Island 1.0.0 · macos · Haylen 0.0.1
 
 attempt to index a nil value (local 'enemy')
 File "source/scenes/level.lua", line 12

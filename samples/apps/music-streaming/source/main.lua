@@ -1,4 +1,4 @@
--- Music Streaming: a made-up library of songs that the app makes with its own synthesizer, with home shelves, search, genres, a library of playlists, albums and artists, a player that follows every screen, the now playing screen with a visualizer, seeking, shuffle, repeat and a sleep timer, and a queue to reorder, in a dark and immersive look lit by the colors of the music.
+-- Haylen Music: a made-up library of songs that the app makes with its own synthesizer, with home shelves, search, genres, a library of playlists, albums and artists, a player that follows every screen, the now playing screen with a visualizer, seeking, shuffle, repeat and a sleep timer, and a queue to reorder, in a dark and immersive look lit by the colors of the music.
 local events = require('haylen.events')
 local haylen = require('haylen')
 local system = require('haylen.system')

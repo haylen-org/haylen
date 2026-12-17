@@ -678,7 +678,7 @@ scene.push({
         imgui.beginWindow('Tabs')
         if imgui.beginTabBar('bar') then
             if imgui.beginTabItem('About') then
-                imgui.text('Tiny Island 1.0')
+                imgui.text('Haylen Island 1.0')
                 imgui.endTabItem()
             end
             imgui.endTabBar()

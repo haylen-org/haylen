@@ -40,7 +40,7 @@ class ParticleBenchmark final {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-particle-benchmark");
         gpu.install(host);
         std::map<std::string, std::vector<std::uint8_t>> files;
-        files.emplace("haylen.json", bytes(R"({"name": "Particle Benchmark", "identifier": "com.haylen.particlebenchmark"})"));
+        files.emplace("haylen.json", bytes(R"({"name": "Particle Benchmark", "identifier": "com.haylen.app.particlebenchmark"})"));
         files.emplace("source/main.lua", std::vector<std::uint8_t>{});
         const auto package = std::make_shared<io::MemoryPackage>("particle-benchmark", std::move(files));
         auto application = std::make_unique<lua::Application>();

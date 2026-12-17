@@ -9,7 +9,7 @@ val app = providers.gradleProperty("haylenUiApp").orNull
     ?: error("Pass \"-PhaylenUiApp\" with the identifier of the app that the tests drive. The command \"haylen test --ui\" passes the identifier of the app.")
 
 android {
-    namespace = "com.haylen.uitests.test"
+    namespace = "com.haylen.app.uitests.test"
     targetProjectPath = ":target"
     experimentalProperties["android.experimental.self-instrumenting"] = true
     compileSdk {

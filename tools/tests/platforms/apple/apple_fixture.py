@@ -125,7 +125,7 @@ class AppleFixture:
         (folder / "src" / "App.cpp").write_text("// The app.\n", encoding="utf-8")
         manifest = {
             "name": "Game",
-            "identifier": "com.haylen.game",
+            "identifier": "com.haylen.app.game",
             "version": "1.0.0",
             "category": "game",
             "kind": "cpp",

@@ -1,11 +1,11 @@
 {
-    "name": "Haylen Taskbar Quest",
-    "identifier": "com.haylen.taskbarquest",
+    "name": "Haylen Quest",
+    "identifier": "com.haylen.app.quest",
     "version": "1.0.0",
     "category": "game",
     "orientation": "landscape",
     "window": {
-        "title": "Taskbar Quest",
+        "title": "Haylen Quest",
         "width": 1280,
         "height": 200,
         "resizable": false,

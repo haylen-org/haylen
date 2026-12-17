@@ -31,7 +31,7 @@ class WindowShapeTest : public ::testing::Test {
         return fixture.host().getTurnScreen();
     }
 
-    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.shapes", "orientation": "landscape", "splash": {"background": "#203040", "darkBackground": "#000000"}, "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.app.shapes", "orientation": "landscape", "splash": {"background": "#203040", "darkBackground": "#000000"}, "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
 };
 
 TEST_F(WindowShapeTest, FitsTheWholeDesignIntoAWindowOfTheOtherShape) {
@@ -77,7 +77,7 @@ TEST_F(WindowShapeTest, KeepsTheLayoutWhereTheWindowTakesTheOrientationOfTheApp)
 }
 
 TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {
-    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.shapes", "orientation": "any", "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
+    test::EngineFixture fixture{{{"haylen.json", R"({"name": "Shapes", "identifier": "com.haylen.app.shapes", "orientation": "any", "design": {"width": 1920, "height": 1080, "scaling": "expand"}})"}}};
     fixture.host().setWindowShapeFree(true);
     fixture.host().resize({1080.0F, 1920.0F});
     fixture.frames(1);

@@ -66,7 +66,7 @@ TEST(CoreLuaTest, QuitsWithAnExitStatus) {
 
 TEST(CoreLuaTest, LaunchesAnotherAppPackageOnceTheFrameEnds) {
     test::TemporaryDirectory guest;
-    guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.guest"})");
+    guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})");
     test::LuaFixture fixture;
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').launched())"), "false");
     EXPECT_FALSE(fixture.engine().getLaunchRequest().has_value());
@@ -139,10 +139,10 @@ TEST(CoreLuaTest, TellsWhetherTheFrameDraws) {
 // A list of downloaded apps shows each one by what its package says, read on the I/O pool.
 TEST(CoreLuaTest, ReadsWhatAnAppPackageSaysAboutItself) {
     test::TemporaryDirectory guest;
-    guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.guest", "version": "2.1.0", "build": 7, "splash": {"logo": "brand/logo.svg"}})");
+    guest.write("haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest", "version": "2.1.0", "build": 7, "splash": {"logo": "brand/logo.svg"}})");
     guest.write("content/brand/logo.svg", "<svg/>");
     test::TemporaryDirectory plain;
-    plain.write("haylen.json", R"({"name": "Plain", "identifier": "com.haylen.plain"})");
+    plain.write("haylen.json", R"({"name": "Plain", "identifier": "com.haylen.app.plain"})");
     test::LuaFixture fixture;
     // clang-format off
     fixture.runLua(R"(
@@ -158,7 +158,7 @@ TEST(CoreLuaTest, ReadsWhatAnAppPackageSaysAboutItself) {
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return read ~= nil") == "true"; }));
     const std::string read = fixture.lua("return read");
-    EXPECT_EQ(read.substr(0, read.find("|nil|")), "Guest|com.haylen.guest|2.1.0|7|brand/logo.svg|<svg/>|Plain|1");
+    EXPECT_EQ(read.substr(0, read.find("|nil|")), "Guest|com.haylen.app.guest|2.1.0|7|brand/logo.svg|<svg/>|Plain|1");
     EXPECT_NE(read.find("The app package could not be read. No app package is at"), std::string::npos);
 }
 
@@ -172,7 +172,7 @@ TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
 }
 
 TEST(CoreLuaTest, ReportsTheFixedStepClock) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "fixedRate": 30})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "fixedRate": 30})"}});
     fixture.runLua("haylen = require('haylen')");
     EXPECT_EQ(fixture.lua("return haylen.config.fixedRate"), "30.0");
     EXPECT_EQ(fixture.lua("return haylen.fixedStep() == 1 / 30"), "true");
@@ -265,8 +265,8 @@ TEST(CoreLuaTest, ControlsTheWindow) {
     EXPECT_EQ(fixture.lua("local w, h = window.framebufferSize() return w .. 'x' .. h"), "1920.0x1080.0");
     EXPECT_EQ(fixture.lua("return window.dpiScale()"), "1.0");
 
-    fixture.runLua("window.setTitle('Tiny Island') window.setFullscreen(true) window.setCursor('pointingHand') window.setMouseMode('locked') window.setKeyboardVisible(true)");
-    EXPECT_EQ(fixture.host().getTitle(), "Tiny Island");
+    fixture.runLua("window.setTitle('Haylen Island') window.setFullscreen(true) window.setCursor('pointingHand') window.setMouseMode('locked') window.setKeyboardVisible(true)");
+    EXPECT_EQ(fixture.host().getTitle(), "Haylen Island");
     EXPECT_EQ(fixture.lua("return window.fullscreen()"), "true");
     EXPECT_EQ(fixture.host().getCursor(), haylen::platform::Window::Cursor::PointingHand);
     EXPECT_EQ(fixture.lua("return window.mouseMode()"), "locked");
@@ -327,7 +327,7 @@ TEST(CoreLuaTest, ConvertsViewportCoordinates) {
 }
 
 TEST(CoreLuaTest, PlacesLetterboxedViewportsInPixels) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "design": {"scaling": "fit"}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "design": {"scaling": "fit"}})"}});
     fixture.host().resize({1000.0F, 540.0F});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(require('haylen.viewport').pixelRect())"), "Rect(20.0, 0.0, 960.0, 540.0)");

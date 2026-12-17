@@ -143,13 +143,13 @@ The lifecycle options decide whether the app keeps running while it is not activ
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `pauseOnBackground` | `true` | Halts the app in the background. |
-| `pauseOnFocusLoss` | `false` | Halts the app while it is inactive. Tiny Island turns it on, so the run stands still whenever the window loses the focus. It also opens its pause menu on `appInactive` and `appBackground`, so the run stays paused when the player comes back. |
+| `pauseOnFocusLoss` | `false` | Halts the app while it is inactive. Haylen Island turns it on, so the run stands still whenever the window loses the focus. It also opens its pause menu on `appInactive` and `appBackground`, so the run stays paused when the player comes back. |
 | `muteOnFocusLoss` | `false` | Mutes the output while the app is not active. The mute applies after every bus, so the mutes of the buses stay what the app and the player chose, and the app reads and saves them unchanged. |
 
 ```json
 {
-    "name": "Tiny Island",
-    "identifier": "com.haylen.tinyisland",
+    "name": "Haylen Island",
+    "identifier": "com.haylen.app.island",
     "lifecycle": {"pauseOnFocusLoss": true, "muteOnFocusLoss": true}
 }
 ```
@@ -813,8 +813,8 @@ In a release, the autoloads load after the content that the app needs to start i
 
 ```json
 {
-    "name": "Tiny Island",
-    "identifier": "com.haylen.tinyisland",
+    "name": "Haylen Island",
+    "identifier": "com.haylen.app.island",
     "lua": {"autoloads": ["state.player-data"]}
 }
 ```

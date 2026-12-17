@@ -57,7 +57,7 @@ function Home:layoutChanged(wide)
         Shell.sheet('sheet', {
             ui.row{id = 'panelHead', visible = wide, gap = space.s, Shell.mapButton('menuWide', 'menu', 'Menu', function()
                 Shell.openMenu()
-            end), ui.image{image = 'images/logo.svg', width = 44, height = 44, accessibilityHidden = true}, ui.label{text = 'Ride Hailing', font = 'heading', grow = 1, wrap = false}},
+            end), ui.image{image = 'images/logo.svg', width = 44, height = 44, accessibilityHidden = true}, ui.label{text = 'Haylen Rides', font = 'heading', grow = 1, wrap = false}},
             ui.card{id = 'current', visible = false, padding = {space.s, space.m}, style = {colors = {raised = Style.color.yellow, border = Style.color.yellow}, metrics = {panelRadius = Style.radius.control}},
                 ui.row{gap = space.s,
                     ui.icon{image = Shell.icon('car'), size = 34, color = 'text'},

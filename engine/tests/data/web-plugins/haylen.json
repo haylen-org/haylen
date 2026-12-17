@@ -1,6 +1,6 @@
 {
-    "name": "Web Plugins",
-    "identifier": "com.haylen.webplugins",
+    "name": "Haylen Web Plugins",
+    "identifier": "com.haylen.app.webplugins",
     "version": "1.0.0",
     "category": "developer",
     "plugins": {

@@ -23,7 +23,7 @@ namespace haylen::lua::debug {
 
 class InspectorWindowTest : public ::testing::Test, public test::LuaUiFixture {
   protected:
-    InspectorWindowTest() : test::LuaUiFixture({{"haylen.json", R"({"name": "Inspector", "identifier": "com.haylen.inspector", "debug": {"console": true}})"}}) {}
+    InspectorWindowTest() : test::LuaUiFixture({{"haylen.json", R"({"name": "Inspector", "identifier": "com.haylen.app.inspector", "debug": {"console": true}})"}}) {}
 
     // Turns a point of ImGui into the point of the visible area that the touches of the fixture take.
     [[nodiscard]] haylen::math::Vec2 place(ImVec2 point) {

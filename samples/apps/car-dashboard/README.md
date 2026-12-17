@@ -1,6 +1,6 @@
-# 🚗 Car Dashboard
+# 🚗 Haylen Dashboard
 
-Car Dashboard is an interactive electric-vehicle cockpit sample. Its 16:9 cockpit has a cyan-to-amber instrument ring, perspective road and traffic in the centre, navigation and trip data on the left, battery and vehicle status on the right, and separate climate zones around the dock. The portrait layout stacks the same instruments and controls. The dock's five screens use the navigation card as their content area, leaving the driving instruments and climate controls visible.
+Haylen Dashboard is an interactive electric-vehicle cockpit sample. Its 16:9 cockpit has a cyan-to-amber instrument ring, perspective road and traffic in the centre, navigation and trip data on the left, battery and vehicle status on the right, and separate climate zones around the dock. The portrait layout stacks the same instruments and controls. The dock's five screens use the navigation card as their content area, leaving the driving instruments and climate controls visible.
 
 ## Run the dashboard
 

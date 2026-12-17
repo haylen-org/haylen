@@ -18,7 +18,7 @@ namespace haylen::test {
 // Compiles the material `source` with `haylen app shaders`, the way apps compile theirs, with the shader compiler of the build. The tooling of the checkout runs through uv, which starts without a shell, so no shell reinterprets the quotes of the paths. It runs in the environment that the configure step of the tests synced, without syncing it again, so the test programs that ctest runs at once never write into that environment together. The compiler reaches the tooling through the environment of the test program, which the command inherits whole, since a launch that names variables gives the command only those on Windows, without the home folder that the tooling reads. A command that fails throws its exit status and everything it printed.
 std::vector<std::uint8_t> MaterialShaders::compile(const std::string& name, const char* source) {
     const TemporaryDirectory app;
-    app.write("haylen.json", R"({"name": "Shaders", "identifier": "com.haylen.shaders", "version": "1.0.0"})");
+    app.write("haylen.json", R"({"name": "Shaders", "identifier": "com.haylen.app.shaders", "version": "1.0.0"})");
     app.write("content/shaders/" + name + ".glsl", source);
     Poco::Environment::set("HAYLEN_SHADER_COMPILER", TestPaths::getShaderCompiler().string());
 

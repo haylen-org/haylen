@@ -1,6 +1,6 @@
 # 🚗 Music Car
 
-A local plugin of [Music Streaming](../../README.md) that shows the library of the app in the car, as an audio app of CarPlay and a media app of Android Auto, and shows what the app plays in the now playing controls of the system, the lock screen, the notification and the car, whose buttons reach the app as commands. It uses the APIs of each platform alone: CarPlay and MediaPlayer on iOS, and `MediaBrowserService` with `MediaSession` on Android. The app lists the plugin in its `haylen.json` with no parameters, and the backend of each target brings its contributions into the project it generates, as the [plugin guide](../../../../../docs/platform/plugins.md) describes.
+A local plugin of [Haylen Music](../../README.md) that shows the library of the app in the car, as an audio app of CarPlay and a media app of Android Auto, and shows what the app plays in the now playing controls of the system, the lock screen, the notification and the car, whose buttons reach the app as commands. It uses the APIs of each platform alone: CarPlay and MediaPlayer on iOS, and `MediaBrowserService` with `MediaSession` on Android. The app lists the plugin in its `haylen.json` with no parameters, and the backend of each target brings its contributions into the project it generates, as the [plugin guide](../../../../../docs/platform/plugins.md) describes.
 
 ## Lua API
 
