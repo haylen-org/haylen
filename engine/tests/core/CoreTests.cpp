@@ -61,8 +61,30 @@ TEST(FrameClockTest, RunsABoundedNumberOfFixedStepsAtHugeTimeScales) {
         ++steps;
     }
 
-    EXPECT_EQ(steps, FrameClock::kMaxFixedSteps);
+    EXPECT_EQ(steps, FrameClock::kDefaultMaxFixedSteps);
     EXPECT_LT(clock.getInterpolation(), 1.0);
+}
+
+// A frame that owes more steps than its limit runs the limit and drops the rest of its time, so the scaled time of the frame shrinks with the steps and the game slows down evenly.
+TEST(FrameClockTest, CapsTheFixedStepsOfAFrameAndSlowsItsTime) {
+    FrameClock clock(0.25, 2.0, 3);
+    clock.advance(1.0);
+    std::uint32_t steps = 0;
+    while (clock.consumeFixedStep()) {
+        ++steps;
+    }
+
+    EXPECT_EQ(steps, 3U);
+    EXPECT_DOUBLE_EQ(clock.getDelta(), 0.75);
+    EXPECT_DOUBLE_EQ(clock.getDroppedTime(), 0.25);
+    EXPECT_DOUBLE_EQ(clock.getElapsed(), 0.75);
+    EXPECT_EQ(clock.getMaxFixedSteps(), 3U);
+
+    // A frame that keeps up drops nothing.
+    clock.advance(0.25);
+    EXPECT_DOUBLE_EQ(clock.getDroppedTime(), 0.0);
+    EXPECT_TRUE(clock.consumeFixedStep());
+    EXPECT_FALSE(clock.consumeFixedStep());
 }
 
 TEST(FrameClockTest, RefusesTimeScalesThatAreNotFinite) {
@@ -117,7 +139,7 @@ class TimerSchedulerTest : public ::testing::Test {
     }
 
     TimerScheduler timers;
-    FrameClock clock{0.1, 10.0};
+    FrameClock clock{0.1, 10.0, FrameClock::kMaxFixedSteps};
 };
 
 TEST_F(TimerSchedulerTest, FiresDelayedAndRepeatingTimers) {

@@ -6,15 +6,26 @@
 
 namespace haylen::core {
 
-FrameClock::FrameClock(double fixedStepSeconds, double maxFrameSeconds) noexcept : fixedStep(fixedStepSeconds), maxFrameTime(maxFrameSeconds) {}
+FrameClock::FrameClock(double fixedStepSeconds, double maxFrameSeconds, std::uint32_t maxFixedSteps) noexcept : fixedStep(fixedStepSeconds), maxFrameTime(maxFrameSeconds), maxSteps(maxFixedSteps) {}
 
+// The time beyond the steps a frame may run leaves the scaled time of the frame too, so the variable updates, timers and tweens slow down with the simulation and stay in step with it.
 void FrameClock::advance(double frameSeconds) noexcept {
     unscaledDelta = skipNext ? 0.0 : std::clamp(frameSeconds, 0.0, maxFrameTime);
     skipNext = false;
     delta = unscaledDelta * timeScale;
+    dropped = 0.0;
     const double before = accumulator;
     if (!paused) {
-        accumulator = std::min(accumulator + delta, fixedStep * kMaxFixedSteps);
+        // The time that the frame keeps comes from the limit rather than from what it drops, so a huge time scale loses no precision of the steps it runs.
+        const double owed = accumulator + delta;
+        const double limit = fixedStep * maxSteps;
+        if (owed > limit) {
+            dropped = owed - limit;
+            delta = std::max(0.0, limit - accumulator);
+            accumulator = limit;
+        } else {
+            accumulator = owed;
+        }
     }
 
     accumulated = accumulator - before;
@@ -25,7 +36,7 @@ void FrameClock::advance(double frameSeconds) noexcept {
 }
 
 bool FrameClock::consumeFixedStep() noexcept {
-    if (paused || accumulator < fixedStep) {
+    if (paused || accumulator < fixedStep || fixedSteps == maxSteps) {
         return false;
     }
 

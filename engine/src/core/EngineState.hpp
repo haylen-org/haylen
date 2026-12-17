@@ -68,7 +68,7 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), kernel(owner.getKernel()), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), lifecycle(config.lifecycle), appTextField(owner.getTextInput()), clock(1.0 / config.fixedRate, config.maxFrameTime), events(types, frameQueue) {}
+    EngineState(platform::Host& owner, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app) : host(owner), kernel(owner.getKernel()), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), lifecycle(config.lifecycle), appTextField(owner.getTextInput()), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
     platform::Host& host;
     Kernel& kernel;

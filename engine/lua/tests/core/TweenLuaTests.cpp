@@ -32,12 +32,12 @@ TEST(TweenLuaTest, TweensEveryKindOfValue) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return faded.alpha"), "0.0");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. string.format('%.4f', box.angle) .. ' ' .. box.score .. ' ' .. box.label"), "50.0 " + std::string(fixture.lua("return string.format('%.4f', math.rad(360))")) + " 500.0 hel");
     EXPECT_EQ(fixture.lua("return box.offset.x .. ',' .. box.offset.y .. ' ' .. box.position.x .. ',' .. box.position.y .. ' ' .. original.x"), "5.0,10.0 15.0,5.0 5.0");
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.2f | %.2f %.2f %.2f', box.tint.r, box.tint.g, box.tint.b, box.hue.r, box.hue.g, box.hue.b)"), "0.50 0.00 0.50 | 1.00 0.00 1.00");
     EXPECT_EQ(fixture.lua("return faded.alpha .. ' ' .. moved.x .. ' ' .. both.x"), "0.5 10.0 150.0");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.label .. ' ' .. moved.x .. ' ' .. tween.size()"), "hello 15.0 0");
 }
 
@@ -56,10 +56,10 @@ TEST(TweenLuaTest, TweensVectorsRotationsAndHdrColorsOf3D) {
         tween.by(spun, 1, {rotation = m.fromAxisAngle(m.right(), math.pi / 2)})
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(camera.eye) .. ' ' .. string.format('%.4f', camera.turn:angleTo(m.fromAxisAngle(m.up(), math.pi / 4))) .. ' ' .. string.format('%.1f %.1f', camera.glow.r, camera.focus.at.z)"), "Vec3(5.0, 0.0, -5.0) 0.0000 4.0 -3.0");
     EXPECT_EQ(fixture.lua("return tostring(placed.position) .. ' ' .. string.format('%.4f %.1f', placed.rotation:angle(), placed.scale.y)"), "Vec3(2.0, 1.0, 0.0) 1.5708 2.0");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return string.format('%.4f %.4f', spun.rotation:angle(), camera.turn:angleTo(m.fromAxisAngle(m.up(), math.pi / 2)))"), "1.5708 0.0000");
     EXPECT_NE(fixture.lua("tween.to(camera, 1, {eye = 'far'})").find("Vec3"), std::string::npos);
 }
@@ -75,7 +75,7 @@ TEST(TweenLuaTest, TweensFieldsAlongPathsOfTablesAndValues) {
             tween.to(hero, 1, {['stats.hp'] = 50, ['body.position.x'] = 40})
         )");
         // clang-format on
-        fixture.frames(2, 0.25);
+        fixture.frames(4, 0.125);
         EXPECT_EQ(fixture.lua("return hero.stats.hp .. ' ' .. hero.body.position.x"), "75.0 20.0");
     }
 
@@ -83,10 +83,10 @@ TEST(TweenLuaTest, TweensFieldsAlongPathsOfTablesAndValues) {
     for (const auto& [holder, message] : std::vector<std::pair<std::string, std::string>>{{"m.vec2(1, 1)", R"(Cannot tween the field "pos.z" because a "Vec2" has only "x" and "y".)"}, {"m.color(1, 1, 1, 1)", R"(Cannot tween the field "pos.z" because a "Color" has only "r", "g", "b" and "a".)"}}) {
         test::LuaFixture failing;
         failing.runLua("m = require('haylen.math') holder = {pos = {z = 0}} require('haylen.tween').to(holder, 1, {['pos.z'] = 5})");
-        failing.frames(1, 0.25);
+        failing.frames(2, 0.125);
         EXPECT_EQ(failing.lua("return holder.pos.z"), "1.25");
         failing.runLua("holder.pos = " + holder);
-        failing.frames(1, 0.25);
+        failing.frames(2, 0.125);
         ASSERT_NE(failing.engine().getError(), nullptr) << holder;
         EXPECT_NE(std::string_view(failing.engine().getError()->what()).find(message), std::string_view::npos) << failing.engine().getError()->what();
     }
@@ -113,11 +113,11 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return handle.duration .. ' ' .. handle.totalDuration .. ' ' .. handle.delay .. ' ' .. tostring(handle.playing)"), "1.0 2.0 0.25 true");
-    fixture.frames(3, 0.25);
+    fixture.frames(6, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. handle.time .. ' ' .. handle.progress"), "50.0 0.5 0.25");
-    fixture.frames(4, 0.25);
-    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(log, ',')"), "50.0 start,0.00,0.25,0.50,0.75,loop 1,1.00,0.75,0.50");
-    fixture.frames(2, 0.25);
+    fixture.frames(8, 0.125);
+    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(log, ',')"), "50.0 start,0.00,0.12,0.25,0.38,0.50,0.62,0.75,0.88,loop 1,1.00,0.88,0.75,0.62,0.50");
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log - 1] .. ' ' .. log[#log] .. ' ' .. tostring(handle.alive) .. ' ' .. tostring(handle.completed)"), "0.0 done kill false true");
 
     // clang-format off
@@ -127,10 +127,10 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
         require('async').spawn(function() results[#results + 1] = tostring(toggle:wait():await()) end)
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. tostring(toggle.paused) .. ' ' .. tostring(toggle.playing)"), "0.0 true false");
     fixture.runLua("toggle:play().timeScale = 2");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. toggle.timeScale"), "5.0 2.0");
     fixture.runLua("toggle.progress = 0.75");
     EXPECT_EQ(fixture.lua("return box.x"), "15.0");
@@ -141,7 +141,7 @@ TEST(TweenLuaTest, RunsCallbacksAndControlsHandles) {
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(results, ',') .. ' ' .. tostring(toggle.alive)"), "20.0 true true");
     fixture.runLua("toggle:reverse()");
     EXPECT_EQ(fixture.lua("return tostring(toggle.reversed)"), "true");
-    fixture.frames(4, 0.25);
+    fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. tostring(toggle.completed)"), "0.0 true");
     fixture.runLua("toggle:restart():pause() toggle:resume() stopped = toggle:wait() toggle:kill()");
     fixture.frames(1);
@@ -177,14 +177,14 @@ TEST(TweenLuaTest, AwaitsCompletionAndKills) {
 
     // A kept tween that already completed waits for its next completion, and a kill settles the wait with `false`.
     fixture.runLua("kept = tween.to(box, 0.1, {x = 1}, {autoKill = false})");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     fixture.runLua("late = nil async.spawn(function() late = kept:wait():await() end) kept:kill()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(kept.completed) .. ' ' .. tostring(late)"), "true false");
 
     // A tween that its own `onComplete` kills still completed for the code that waits on it.
     fixture.runLua("local ending ending = tween.to(box, 0.1, {x = 2}, {onComplete = function() ending:kill() end}) ended = nil async.spawn(function() ended = ending:wait():await() end)");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(ended)"), "true");
 }
 
@@ -207,9 +207,9 @@ TEST(TweenLuaTest, BuildsTimelinesAndStaggers) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return line.duration .. ' ' .. line.size .. ' ' .. tween.size()"), "2.5 7 1");
-    fixture.frames(3, 0.25);
+    fixture.frames(6, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. box.y"), "7.5 5.0");
-    fixture.frames(7, 0.25);
+    fixture.frames(14, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. box.y .. ' ' .. table.concat(log, ',')"), "0.0 0.0 early,call 10.0,step 1,step 2,step 3,step 4,done");
 
     // clang-format off
@@ -218,7 +218,7 @@ TEST(TweenLuaTest, BuildsTimelinesAndStaggers) {
         wave = tween.stagger(rows, 0.5, function(row, index) return tween.to(row, 1, {v = index}) end, {origin = 'end', tag = 'wave'})
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return rows[1].v .. ' ' .. rows[2].v .. ' ' .. rows[3].v .. ' ' .. wave.duration .. ' ' .. wave.tag"), "0 0.0 1.5 2.0 wave");
     fixture.runLua("wave:seek(2)");
     EXPECT_EQ(fixture.lua("return rows[1].v .. ' ' .. rows[2].v .. ' ' .. rows[3].v"), "1.0 2.0 3.0");
@@ -229,7 +229,7 @@ TEST(TweenLuaTest, BuildsTimelinesAndStaggers) {
 
     // A joined function runs at the start of the last step.
     fixture.runLua("joined = false walker = {x = 0} tween.timeline():append(tween.to(walker, 1, {x = 1})):join(function() joined = true end)");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(joined) .. ' ' .. walker.x"), "true 0.25");
 
     EXPECT_NE(fixture.lua("tween.timeline():append(tween.to(box, 1, {x = 1}, {speedBased = true}))").find("speed-based"), std::string::npos);
@@ -251,7 +251,7 @@ TEST(TweenLuaTest, AStaggerThatFailsLeavesItsTweensPlaying) {
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return tostring(refused) .. ' ' .. message"), "false A stagger cannot hold the same tween twice.");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return box.x"), "5.0");
     EXPECT_EQ(fixture.lua("shared:kill() return tostring(shared.alive)"), "false");
 }
@@ -274,7 +274,7 @@ TEST(TweenLuaTest, TimelineFunctionsKeepNoOwnerAlive) {
         end
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     fixture.runLua("collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(next(owners)) .. ' ' .. tostring(looping.alive)"), "nil false");
@@ -284,7 +284,7 @@ TEST(TweenLuaTest, TimelineFunctionsKeepNoOwnerAlive) {
 TEST(TweenLuaTest, RefusesAnEasingThatIsNotFinite) {
     test::LuaFixture fixture;
     fixture.runLua("label = {s = 'abc'} require('haylen.tween').to(label, 1, {s = 'xyz'}, {ease = function() return 0 / 0 end})");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_NE(std::string_view(fixture.engine().getError()->what()).find("The easing of a tween returned a value that is not a finite number."), std::string::npos);
     EXPECT_EQ(fixture.lua("return label.s"), "abc");
@@ -313,11 +313,11 @@ TEST(TweenLuaTest, PlaysReadyMadeTweens) {
         tween.tint(tinted, 1, '#FF000000')
     )");
     // clang-format on
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return hopper.x .. ',' .. hopper.y .. ' ' .. walker.x .. ',' .. walker.y .. ' ' .. light.alpha"), "25.0,-40.0 10.0,0.0 0.0");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return sprite.x .. ',' .. sprite.y .. ' ' .. sprite.scaleX .. ',' .. sprite.scaleY .. ' ' .. string.format('%.4f', sprite.rotation) .. ' ' .. sprite.color.a .. ' ' .. curve.position.y .. ' ' .. light.alpha"), "50.0,25.0 2.0,2.0 " + fixture.lua("return string.format('%.4f', math.rad(360))") + " 0.5 50.0 1.0");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return walker.x .. ',' .. walker.y .. ' ' .. string.format('%.3f', walker.rotation) .. ' ' .. light.alpha .. ' ' .. tinted.color.r .. ' ' .. tinted.color.g"), "10.0,30.0 " + fixture.lua("return string.format('%.3f', math.pi / 2)") + " 1.0 0.0 0.0");
 
     // clang-format off
@@ -330,9 +330,9 @@ TEST(TweenLuaTest, PlaysReadyMadeTweens) {
         tween.to({}, 1, {}, {onUpdate = function() samples[#samples + 1] = shaken.x ~= 10 or shaken.y ~= 10 end})
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(samples[1] or samples[2])"), "true");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return shaken.x .. ',' .. shaken.y .. ' ' .. string.format('%.3f', punched.offset)"), "10.0,10.0 0.000");
 
     // Ready-made tweens take a pair of number fields, a whole value for a scale, the hidden value of a blink and an overwrite of the tweens before them.
@@ -349,7 +349,7 @@ TEST(TweenLuaTest, PlaysReadyMadeTweens) {
         newer = tween.move(runner, 1, {0, 100}, {overwrite = true})
     )");
     // clang-format on
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return pair.px .. ',' .. pair.py .. ' ' .. sized.size.x .. ',' .. sized.size.y .. ' ' .. glow.alpha"), "2.5,5.0 1.5,2.0 0.25");
     EXPECT_EQ(fixture.lua("return tostring(older.alive) .. ' ' .. runner.x .. ',' .. runner.y"), "false 0.0,25.0");
 
@@ -371,19 +371,19 @@ TEST(TweenLuaTest, AnimatesNativePropertiesWithoutLua) {
         tween.move(point, 1, {10, 20})
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return camera.zoom.x .. ',' .. camera.zoom.y .. ' ' .. camera.position.x .. ' ' .. camera.rotation .. ' ' .. point.x .. ',' .. point.y"), "2.0,3.0 20.0 0.5 5.0,10.0");
 
     // A collected target stops its tweens before they write again.
     fixture.runLua("point = nil collectgarbage() collectgarbage()");
-    fixture.frames(1, 0.25);
-    fixture.frames(2, 0.25);
+    fixture.frames(2, 0.125);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tween.size()"), "0");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     // A property of a userdata that has no native form, such as the time scale of a tween, tweens through its Lua accessors.
     fixture.runLua("crawler = {x = 0} slow = tween.to(crawler, 10, {x = 10}) tween.to(slow, 1, {timeScale = 3})");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return slow.timeScale"), "2.0");
 }
 
@@ -401,15 +401,15 @@ TEST(TweenLuaTest, TiesTweensToTargetsOwnersAndTags) {
         scene.push(level)
     )");
     // clang-format on
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return tween.size() .. ' ' .. tostring(owned.alive)"), "1 true");
     fixture.runLua("scene.pop()");
-    fixture.frames(1, 0.25);
-    EXPECT_EQ(fixture.lua("return tostring(owned.alive) .. ' ' .. string.format('%.2f', box.x)"), "false 0.50");
+    fixture.frames(2, 0.125);
+    EXPECT_EQ(fixture.lua("return tostring(owned.alive) .. ' ' .. string.format('%.3f', box.x)"), "false 0.375");
 
     // An owner that is collected ends its tweens at the end of the frame, and the callbacks it held went away with it.
     fixture.runLua("local owner = {} held = tween.to(box, 10, {y = 10}, {owner = owner, onKill = function() killed = true end}) owner = nil collectgarbage() collectgarbage()");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(killed) .. ' ' .. tostring(held.alive)"), "nil false");
 
     // clang-format off
@@ -421,10 +421,10 @@ TEST(TweenLuaTest, TiesTweensToTargetsOwnersAndTags) {
         tween.setTimeScale('hud', 2)
     )");
     // clang-format on
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(first.alive) .. ' ' .. other.v .. ' ' .. tween.timeScale('hud')"), "true 0.5 2.0");
     fixture.runLua("tween.pauseTag('hud')");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return other.v"), "0.5");
     fixture.runLua("tween.resumeTag('hud') tween.completeTag('hud')");
     EXPECT_EQ(fixture.lua("return other.v .. ' ' .. tostring(tagged.alive)"), "1.0 false");
@@ -495,15 +495,15 @@ TEST(TweenLuaTest, RunsByProcessModeAndTime) {
         haylen.setPaused(true)
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return a.v .. ' ' .. b.v .. ' ' .. c.v .. ' ' .. d.v"), "0 0.25 0.5 0");
     fixture.runLua("haylen.setPaused(false) haylen.setTimeScale(1)");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return a.v .. ' ' .. b.v .. ' ' .. string.format('%.2f', d.v)"), "0.25 0.25 0.25");
     EXPECT_NE(fixture.lua("tween.to(a, 1, {v = 1}, {processMode = 'sometimes'})").find("sometimes"), std::string::npos);
 
     fixture.runLua("fast = {v = 0} ship = tween.to(fast, 100, {v = 50}, {speedBased = true})");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return fast.v .. ' ' .. ship.duration"), "25.0 0.5");
 }
 
@@ -526,9 +526,9 @@ TEST(TweenLuaTest, EasesWithEveryKindOfCurve) {
     EXPECT_NE(fixture.lua("m.ease(function() return 'x' end, 0.5)").find("must return a number"), std::string::npos);
 
     fixture.runLua("box = {x = 0} tween.to(box, 1, {x = 10}, {ease = {steps = 2}})");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return box.x"), "0.0");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return box.x"), "5.0");
 }
 
@@ -608,14 +608,14 @@ TEST(TweenLuaTest, AReleasedTargetStopsItsTweensAndTakesNewOnes) {
         before = tween.to(box, 1, {x = 100})
     )");
     // clang-format on
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
 
     lua_State* L = fixture.lua();
     lua_getglobal(L, "box");
     lua::Owners::release(L, -1);
     lua_pop(L, 1);
     fixture.runLua("held = box.x");
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return tostring(before.alive) .. ' ' .. tostring(box.x == held and held > 0)"), "false true");
 
     fixture.runLua("after = tween.to(box, 1, {x = 0}) tween.killTarget(box) tween.killTarget(5)");

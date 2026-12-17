@@ -183,7 +183,7 @@ TEST_F(UiTransformTest, TweensNodesNativelyFromLua) {
         tween.to(doc:transform('title'), 1, {opacity = 0, offset = m.vec2(40, 0), ['scale.x'] = 3, tint = '#FF0000'})
     )");
     // clang-format on
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.1f %.1f %.2f %s', title.opacity, title.offset.x, title.scale.x, title.tint.g, tostring(same))"), "0.50 20.0 2.0 0.50 true");
     EXPECT_EQ(fixture.lua("title.opacity = 0.25 return title.opacity"), "0.25");
 
@@ -192,7 +192,7 @@ TEST_F(UiTransformTest, TweensNodesNativelyFromLua) {
     EXPECT_NE(fixture.lua("return title.opacity").find("haylen.UiTransform\" was already released."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.to(title, 1, {opacity = 1})").find("Cannot tween an object that was already released."), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(rawequal(title, doc:transform('title'))) .. ' ' .. doc:transform('title').opacity"), "false 1.0");
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(fixture.lua("return tween.size()"), "0");
     EXPECT_NE(fixture.lua("doc:transform('missing')").find("no node with the id \"missing\""), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

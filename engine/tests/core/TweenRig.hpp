@@ -27,8 +27,11 @@ class TweenRig final {
         LifetimeSource lifetime{};
     };
 
+    // Advances the clock by a frame and runs its fixed steps as the engine does, then updates the tweens.
     void step(double seconds) {
         clock.advance(seconds);
+        while (clock.consumeFixedStep()) {}
+
         tweens.update(clock);
     }
 
@@ -53,7 +56,11 @@ class TweenRig final {
         // clang-format on
     }
 
-    FrameClock clock{1.0 / 60.0, 100.0};
+    // The longest frame of a test and the fixed steps it holds, so no frame drops time.
+    static constexpr double kLongestFrame = 100.0;
+    static constexpr double kFixedStep = 1.0 / 60.0;
+
+    FrameClock clock{kFixedStep, kLongestFrame, static_cast<std::uint32_t>(kLongestFrame / kFixedStep) + 1};
     TweenManager tweens;
 };
 

@@ -14,6 +14,7 @@
 #include "haylen/audio/OutputSettings.hpp"
 #include "haylen/audio/Session.hpp"
 #include "haylen/content/Delivery.hpp"
+#include "haylen/core/FrameClock.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/StatsDisplay.hpp"
 #include "haylen/gpu/Device.hpp"
@@ -174,6 +175,7 @@ struct AppConfig {
     platform::Orientation orientation = platform::Orientation::Landscape;
     double fixedRate = 60.0;
     double maxFrameTime = 0.25;
+    std::uint32_t maxFixedSteps = FrameClock::kDefaultMaxFixedSteps;
     math::Color clearColor = math::Color::black();
     Splash splash{};
     Lifecycle lifecycle{};
@@ -247,7 +249,7 @@ struct AppConfig {
     static constexpr std::uint32_t kMaxBuild = 2'100'000'000;
 
   private:
-    static const std::array<std::string_view, 31> kKeys;
+    static const std::array<std::string_view, 32> kKeys;
     static const std::array<std::pair<std::string_view, content::Delivery>, 3> kDeliveryNames;
     static const std::array<std::string_view, 10> kCategoryNames;
 

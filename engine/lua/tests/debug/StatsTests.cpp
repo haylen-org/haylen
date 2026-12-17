@@ -357,6 +357,17 @@ TEST(StatsTest, ReturnsStatisticsToLua) {
     // clang-format on
 }
 
+// A frame that owes more fixed steps than "maxFixedSteps" runs that many and drops the rest of its time, and the statistics tell the milliseconds of game time it dropped.
+TEST(StatsTest, ReportsTheGameTimeThatAFrameDroppedBeyondItsFixedSteps) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Slow Motion", "identifier": "com.haylen.app.slow", "fixedRate": 20, "maxFixedSteps": 2})"}});
+    fixture.runLua("debugging = require('haylen.debug') haylen = require('haylen') steps = 0 require('haylen.scene').push({fixedUpdate = function() steps = steps + 1 end})");
+    fixture.frames(1, 0.0);
+    fixture.frames(1, 0.25);
+    EXPECT_EQ(fixture.lua("local frame = debugging.stats().frame return string.format('%d %d %.0f %.2f', steps, frame.fixedSteps, frame.droppedTime, haylen.delta())"), "2 2 150 0.10");
+    fixture.frames(1, 0.05);
+    EXPECT_EQ(fixture.lua("return string.format('%.0f', debugging.stats().frame.droppedTime)"), "0");
+}
+
 // The rendering of the statistics holds the counters of the frame composer and of every renderer, where the counters of one name add up, such as the draw calls of the composer and of the 2D renderer.
 TEST(StatsTest, ReturnsTheCountersOfTheComposerAndOfEveryRendererByName) {
     test::LuaFixture fixture;

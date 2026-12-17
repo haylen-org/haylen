@@ -106,7 +106,7 @@ scene.push({
 
 ### haylen.delta()
 
-Returns the scaled length of the current frame in seconds. The engine takes the real frame time, cuts it to `config.maxFrameTime`, and multiplies it by the time scale. It is the same value that the `update` hook of a scene receives as `dt`, so code outside a hook can read it too.
+Returns the scaled length of the current frame in seconds. The engine takes the real frame time, cuts it to `config.maxFrameTime`, and multiplies it by the time scale. A frame that owes more than `config.maxFixedSteps` fixed steps drops the time beyond them, so its scaled length shrinks with the steps it ran. It is the same value that the `update` hook of a scene receives as `dt`, so code outside a hook can read it too.
 
 ```lua
 local haylen = require('haylen')

@@ -7,12 +7,14 @@
 namespace haylen::core {
 
 // Converts variable frame durations into scaled frame time and fixed simulation steps, and holds the pause state that decides which process modes run. Pausing does not change the frame times, but no fixed steps accumulate while paused.
+// A frame runs at most `maxFixedSteps` fixed steps. When it owes more, because a frame took long or the steps cost more than the time they simulate, the clock drops the time beyond them, and the scaled time of the frame shrinks with it, so the whole game slows down instead of the frames growing longer and longer.
 class FrameClock final {
   public:
-    // A frame runs at most this many fixed steps, and the time a large time scale owes beyond them is dropped, so a frame always ends.
+    // The steps of a frame when nothing else is set, and the most that a frame can take.
+    static constexpr std::uint32_t kDefaultMaxFixedSteps = 8;
     static constexpr std::uint32_t kMaxFixedSteps = 240;
 
-    explicit FrameClock(double fixedStepSeconds = 1.0 / 60.0, double maxFrameSeconds = 0.25) noexcept;
+    explicit FrameClock(double fixedStepSeconds = 1.0 / 60.0, double maxFrameSeconds = 0.25, std::uint32_t maxFixedSteps = kDefaultMaxFixedSteps) noexcept;
 
     void advance(double frameSeconds) noexcept;
     [[nodiscard]] bool consumeFixedStep() noexcept;
@@ -65,6 +67,15 @@ class FrameClock final {
         return fixedSteps;
     }
 
+    [[nodiscard]] std::uint32_t getMaxFixedSteps() const noexcept {
+        return maxSteps;
+    }
+
+    // The scaled seconds that the current frame dropped because it owed more than `getMaxFixedSteps` fixed steps, which is 0 in a frame that kept up.
+    [[nodiscard]] double getDroppedTime() const noexcept {
+        return dropped;
+    }
+
     // Returns how far the simulation is between the previous and the next fixed step, in [0, 1).
     [[nodiscard]] double getInterpolation() const noexcept {
         return accumulator / fixedStep;
@@ -73,11 +84,13 @@ class FrameClock final {
   private:
     double fixedStep;
     double maxFrameTime;
+    std::uint32_t maxSteps;
     double timeScale = 1.0;
     double delta = 0.0;
     double unscaledDelta = 0.0;
     double accumulator = 0.0;
     double accumulated = 0.0;
+    double dropped = 0.0;
     double elapsed = 0.0;
     std::uint64_t frameIndex = 0;
     std::uint32_t fixedSteps = 0;

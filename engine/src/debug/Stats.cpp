@@ -30,7 +30,7 @@ const ObjectCounter::Snapshot* Stats::findObject(std::string_view name) const no
 void Stats::measureFrames(core::Engine& engine) {
     const Profiler& profiler = engine.getProfiler();
     const std::optional<double> inputAge = engine.getGraphics().getInputAge();
-    frame = {.milliseconds = profiler.getLastFrameMilliseconds(), .fixedSteps = engine.getClock().getFixedStepCount(), .inputAge = inputAge ? std::optional<double>(*inputAge * 1000.0) : std::nullopt};
+    frame = {.milliseconds = profiler.getLastFrameMilliseconds(), .fixedSteps = engine.getClock().getFixedStepCount(), .droppedTime = engine.getClock().getDroppedTime() * 1000.0, .inputAge = inputAge ? std::optional<double>(*inputAge * 1000.0) : std::nullopt};
     profiler.readFrameHistory(frameTimes);
     if (frameTimes.empty()) {
         return;
