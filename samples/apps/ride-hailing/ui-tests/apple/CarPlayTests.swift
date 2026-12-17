@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS) && !targetEnvironment(macCatalyst)
-// CarPlay starts the app for its Dashboard as its display attaches while the app is installed, without the phone, and gives the Dashboard scene only to that process, so the test connects the car again and attaches to that process for every check. The car display of CarPlay shows the city map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, and previews the trips of the app. The Dashboard shows the map of the app with the shortcuts to its trips, and a shortcut previews its trip on the car display. The trip that the driver starts there is guided with the maneuvers of the Lua route while the phone shows its Home Screen, and the Dashboard shows the map of the app with that guidance. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
+// CarPlay starts the app for its Dashboard as its display attaches while the app is installed, without the phone, and gives the Dashboard scene only to that process, so the test connects the car again and attaches to that process for every check. The car display of CarPlay shows the city map of the app under the map template, whose bar and map buttons carry the images that the app rendered and hide by themselves, and previews the trips of the app. The Dashboard shows the map of the app with the shortcuts to its trips, and a shortcut previews its trip on the car display. The trip that the driver starts there is guided with the maneuvers of the Lua route while the phone shows its Home Screen, the Dashboard shows the map of the app with that guidance, and the guidance goes on after the person opens the app on the phone and leaves it for the Home Screen. CarPlay draws the templates of the app in a process of the system, so the test drives the car display through the CarPlay apps of the system. Only the Simulator app attaches the CarPlay display of a simulator, so without one the test is skipped.
 class CarPlayTests: HaylenUITestCase {
     static let carPlay = "com.apple.CarPlayApp"
     static let templates = "com.apple.CarPlayTemplateUIHost"
@@ -72,7 +72,20 @@ class CarPlayTests: HaylenUITestCase {
             dashboardShows(startingWith: "Turn left", of: carPlay, in: templates)
         }
 
+        // The person opens the app on the phone and leaves it for the Home Screen, and the car display keeps the app running: the guidance counts the distance down and moves on to the arrival while the app is in the background on the phone.
         openApp(in: carPlay)
+        app.activate()
+        waitUntil("The app must open on the phone.") {
+            app.state == .runningForeground
+        }
+        XCUIDevice.shared.press(.home)
+        waitUntil("The app must leave the phone for its Home Screen.") {
+            app.state == .runningBackground
+        }
+        let distances = distanceTexts(in: templates)
+        waitUntil("The guidance must count the distance down while the app is in the background on the phone.", timeout: Self.driveTimeout) {
+            distanceTexts(in: templates) != distances
+        }
         waitUntil("The guidance does not move on to the arrival once the car turns.", timeout: Self.driveTimeout) {
             !firstTurn.exists && labeled("Arrive at Home", in: templates).exists
         }
@@ -178,6 +191,12 @@ class CarPlayTests: HaylenUITestCase {
         let widgets = carPlay.descendants(matching: .any)["CARAppTodayViewWidgetContainer"].frame
         let texts = templates.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).allElementsBoundByIndex
         return texts.contains { widgets.contains($0.frame) }
+    }
+
+    // The distances of the travel estimates that the panels of the guidance show.
+    func distanceTexts(in templates: XCUIApplication) -> [String] {
+        let estimates = templates.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+([.,][0-9])? (m|ft|km|mi)$"))
+        return estimates.allElementsBoundByIndex.map(\.label)
     }
 
     func labeled(startingWith prefix: String, in root: XCUIApplication) -> XCUIElement {
