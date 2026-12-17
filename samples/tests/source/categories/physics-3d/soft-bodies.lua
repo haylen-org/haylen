@@ -18,6 +18,11 @@ SoftBodies.checkTime = 1.5
 SoftBodies.rail = 10
 SoftBodies.length = 4
 
+-- The frame that holds the rail: a bar along the top edge of the curtain on two posts that stand on the floor beside it, in meters.
+SoftBodies.bar = physics3d.newBox({2.8, 0.12, 0.12})
+SoftBodies.post = physics3d.newBox({0.12, SoftBodies.rail + 0.12, 0.12})
+SoftBodies.postXs = {-4.34, -1.66}
+
 -- The pressure that fills the balloon at the start, and where the crane hangs the rope at the start.
 SoftBodies.pressure = 267
 SoftBodies.craneHome = m.vec3(4, 6, 0)
@@ -32,7 +37,9 @@ function SoftBodies:enter()
     self.pressure = SoftBodies.pressure
     self.swing = 0.8
     self:build()
-    self:look({pitch = math.rad(20)})
+    self:look({pitch = math.rad(20), bounds = m.box({-4.4, 0, -1}, {5, 10.1, 1})})
+    self:label({text = 'Jelly box', at = m.vec3(0, 0.4, 0), around = m.box({-0.5, 0, -0.5}, {0.5, 0.9, 0.5})})
+    self:label({text = 'Balloon', at = m.vec3(2, 0.5, 0), around = m.box({1.4, 0, -0.6}, {2.6, 1.1, 0.6})})
     self:addHandle({id = 'crane', text = 'Crane', pane = 2, box = m.box({-5, 6, -1.6}, {5.5, 6, 1.6}), get = function() return self.craneBase end, set = function(point) self.craneBase = point end})
     self:frame{
         code = self:source(),
@@ -64,19 +71,21 @@ function SoftBodies:build()
         local half = {world = world, curtain = curtain, wind = wind, positions = collections.newFloatBuffer(curtain.vertexCount * 3)}
         self:show(floor, {pane = index, color = 'ground'})
         self:showSoft(curtain, {pane = index})
-        -- The rail holds the curtain, and the line under it marks the length of the curtain at rest.
-        self:showLine(m.vec3(-4.2, SoftBodies.rail, 0), m.vec3(-1.8, SoftBodies.rail, 0), 'scenery', index)
+        -- The bar on its posts holds the curtain, and the line under it marks the length of the curtain at rest.
+        self:showPart(function() return m.vec3(-3, SoftBodies.rail + 0.06, 0), m.quat() end, {shape = SoftBodies.bar, pane = index, color = 'wood'})
+        for _, x in ipairs(SoftBodies.postXs) do
+            self:showPart(function() return m.vec3(x, (SoftBodies.rail + 0.12) / 2, 0), m.quat() end, {shape = SoftBodies.post, pane = index, color = 'wood'})
+        end
         self:showLine(m.vec3(-4.3, SoftBodies.rail - SoftBodies.length, 0), m.vec3(-1.7, SoftBodies.rail - SoftBodies.length, 0), 'good', index)
-        if index == 2 then
-            half.jelly = world:addSoftBody({shape = physics3d.newSoftBox({size = {0.8, 0.8, 0.8}, resolution = 4, volumeCompliance = 0.0001}), position = {0, 3, 0}})
-            half.balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = self.pressure})
-            half.crane = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = self.craneBase})
-            half.rope = world:addSoftBody({shape = physics3d.newRope({start = {4, 5.9, 0}, ['end'] = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
-            half.rope:attach(1, half.crane)
-            self:show(half.crane, {pane = index, color = 'accent'})
-            for _, body in ipairs({half.jelly, half.balloon, half.rope}) do
-                self:showSoft(body, {pane = index})
-            end
+        -- Both worlds hold the same jelly, balloon and rope, so the panes differ only in the tethers of their curtains.
+        half.jelly = world:addSoftBody({shape = physics3d.newSoftBox({size = {0.8, 0.8, 0.8}, resolution = 4, volumeCompliance = 0.0001}), position = {0, 3, 0}})
+        half.balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = self.pressure})
+        half.crane = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = self.craneBase})
+        half.rope = world:addSoftBody({shape = physics3d.newRope({start = {4, 5.9, 0}, ['end'] = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
+        half.rope:attach(1, half.crane)
+        self:show(half.crane, {pane = index, color = 'accent'})
+        for _, body in ipairs({half.jelly, half.balloon, half.rope}) do
+            self:showSoft(body, {pane = index})
         end
         self:reach(world, {pane = index})
         self.halves[index] = half
@@ -106,9 +115,10 @@ end
 -- A new pressure wakes the balloon, so it fills or empties at once.
 function SoftBodies:setPressure(value)
     self.pressure = value
-    local balloon = self.halves[2].balloon
-    balloon.pressure = value
-    balloon.awake = true
+    for _, half in ipairs(self.halves) do
+        half.balloon.pressure = value
+        half.balloon.awake = true
+    end
     self:changed()
 end
 
@@ -138,9 +148,9 @@ end
 -- The crane swings around the place where the person put it.
 function SoftBodies:fixedUpdate(step)
     self.time = self.time + step
-    local crane = self.halves[2].crane
-    crane:moveTo(self.craneBase + m.vec3(math.sin(self.time) * self.swing, 0, 0), m.quat(), step)
+    local place = self.craneBase + m.vec3(math.sin(self.time) * self.swing, 0, 0)
     for _, half in ipairs(self.halves) do
+        half.crane:moveTo(place, m.quat(), step)
         half.world:step(step)
     end
 end
@@ -155,14 +165,19 @@ function SoftBodies:stretch(half)
     return SoftBodies.rail - lowest - SoftBodies.length
 end
 
+-- A length in meters as whole centimeters, so a curtain that hangs a hair above its line reads as 0 and never as -0.
+function SoftBodies.centimeters(meters)
+    return math.floor(meters * 100 + 0.5)
+end
+
 function SoftBodies:update(dt)
     SoftBodies.super.update(self, dt)
     local right = self.halves[2]
-    self:status(string.format('The curtain without tethers hangs %.0f cm longer than at rest, the one with tethers %.0f cm. The balloon holds %.2f cubic meters and %s.', self:stretch(self.halves[1]) * 100, self:stretch(right) * 100, right.balloon.volume, right.balloon.awake and 'moves' or 'sleeps'))
+    self:status(string.format('The curtain without tethers hangs %d cm longer than at rest, the one with tethers %d cm. The balloon holds %.2f cubic meters and %s.', SoftBodies.centimeters(self:stretch(self.halves[1])), SoftBodies.centimeters(self:stretch(right)), right.balloon.volume, right.balloon.awake and 'moves' or 'sleeps'))
     if self.time >= SoftBodies.checkTime and not self.checked and not self.tuned and not self.touched then
         self.checked = true
         local loose, tethered = self:stretch(self.halves[1]), self:stretch(right)
-        self:check('tethers', loose > 0.1 and tethered < 0.03, 'Tethers keep the curtain at its length', string.format('The curtain without tethers hangs %.0f cm longer than at rest, the one with tethers %.1f cm.', loose * 100, tethered * 100))
+        self:check('tethers', loose > 0.1 and tethered < 0.03, 'Tethers keep the curtain at its length', string.format('The curtain without tethers hangs %d cm longer than at rest, the one with tethers %d cm.', SoftBodies.centimeters(loose), SoftBodies.centimeters(tethered)))
         for _, name in ipairs({'jelly', 'balloon'}) do
             local bounds = right[name].bounds
             local resting = bounds.min.y > -0.05 and bounds.max.y < 3 and math.abs(bounds.min.x) < 6
@@ -174,7 +189,7 @@ function SoftBodies:update(dt)
 end
 
 function SoftBodies:draw()
-    self:compare('No tethers', 'Tethers, a jelly, a balloon and a rope')
+    self:compare('Curtain without tethers', 'Curtain with tethers')
 end
 
 return SoftBodies
