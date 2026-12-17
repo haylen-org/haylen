@@ -29,18 +29,21 @@ marker.transform = m.compose({1.60, 0.75, 0.30})
 camera.depthPrepass = false]]
 
 function Queues:enter()
+    self:look({bounds = m.box({-2.1, -0.3, -1.3}, {2.1, 1.2, 1.3}), yaw = Queues.yaw, pitch = Queues.pitch})
     self.time = 0
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
-    local stone = graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.58, b = 0.52, a = 1}, roughness = 0.85})
-    local clay = graphics3d.newMaterial({baseColor = {r = 0.8, g = 0.46, b = 0.3, a = 1}, roughness = 0.7})
+    local stone = self:material('stone')
+    local clay = self:material('wood')
+    local primitives = graphics3d.primitives
+    local block = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     local glass = graphics3d.newMaterial({baseColor = {r = 0.7, g = 0.88, b = 1, a = 0.35}, roughness = 0.1, alphaMode = 'blend'})
     self.gold = graphics3d.newMaterial({model = 'unlit', baseColor = {r = 1, g = 0.78, b = 0.2, a = 1}, overlay = true})
-    world:add({mesh = shapes.box(1), materials = {stone}, transform = m.compose({0, -0.15, 0}, nil, {4.2, 0.3, 2.6})})
-    world:add({mesh = shapes.box(0.6), materials = {clay}, transform = m.compose({-1, 0.3, 0.2}, m.fromAxisAngle(m.up(), 0.5))})
+    world:add({mesh = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(4.2, 0.3, 2.6), radius = 0.05, segments = 3})), materials = {stone}, transform = m.compose({0, -0.15, 0})})
+    world:add({mesh = block, materials = {clay}, transform = m.compose({-1, 0.3, 0.2}, m.fromAxisAngle(m.up(), 0.5), {0.6, 0.6, 0.6})})
     world:add({mesh = shapes.sphere(0.4), materials = {glass}, transform = m.compose({0, 0.4, 0.5})})
-    world:add({mesh = shapes.box(1), materials = {stone}, transform = m.compose({1.1, 0.55, 0.3}, nil, {0.15, 1.1, 1.4})})
-    world:add({mesh = shapes.box(0.4), materials = {clay}, transform = m.compose({1.6, 0.2, 0.3})})
+    world:add({mesh = graphics3d.newMesh(primitives.roundedBox({size = m.vec3(0.15, 1.1, 1.4), radius = 0.03, segments = 2})), materials = {self:material('scenery')}, transform = m.compose({1.1, 0.55, 0.3})})
+    world:add({mesh = block, materials = {clay}, transform = m.compose({1.6, 0.2, 0.3}, nil, {0.4, 0.4, 0.4})})
     self.markerPoint = m.vec3(1.6, Queues.markerHeight, 0.3)
     self.marker = world:add({mesh = shapes.box(0.22), materials = {self.gold}})
 
@@ -55,7 +58,6 @@ function Queues:enter()
     eye.clear = 'image'
     eye.clearColor = {r = 0.09, g = 0.11, b = 0.15, a = 1}
     eye.background = {image = self.sunset, fit = 'cover', intensity = 1}
-    self.orbit:frame(m.box({-2.1, -0.3, -1.3}, {2.1, 1.2, 1.3}))
 
     self:addHandle({id = 'marker', text = 'Marker', box = Queues.markerBox, color = Test.warm, get = function() return self.markerPoint end, set = function(point) self.markerPoint = point end})
     self:frame({
