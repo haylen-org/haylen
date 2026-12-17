@@ -7,6 +7,7 @@
 
 #include "3d/physics/Boat3DBinding.hpp"
 #include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/BodyList3DBinding.hpp"
 #include "3d/physics/Cast3DBinding.hpp"
 #include "3d/physics/Character3DBinding.hpp"
 #include "3d/physics/CollisionShape3DBinding.hpp"
@@ -127,6 +128,7 @@ int Physics3DBinding::open(lua_State* L) {
 
 void Physics3DBinding::install(lua_State* L) {
     WorldBinding::install(L);
+    BodyList3D::install(L);
     BodyBinding::install(L);
     JointBinding::install(L);
     CollisionShape3DBinding::install(L);

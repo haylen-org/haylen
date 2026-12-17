@@ -114,7 +114,7 @@ TEST_F(RenderWorld3DLuaTest, InstancesReadAndWriteTheirWorld) {
     EXPECT_EQ(lua("return f(instance.tint.g) .. ' ' .. instance.layers .. ' ' .. tostring(instance.visible) .. ' ' .. #instance.materials .. ' ' .. tostring(instance.materials[1] == material)"), "1.00 4 false 2 true");
 
     // A float buffer holds the matrix of each instance by columns, so the translation sits at its 13th to 15th floats.
-    fixture.runLua("second = world:add({mesh = mesh, materials = {material}}) buffer = collections.newFloatBuffer(32) for i = 0, 1 do for c = 0, 3 do buffer[i * 16 + c * 5 + 1] = 1 end buffer[i * 16 + 13] = 10 * (i + 1) end world:setTransforms({instance, second}, buffer)");
+    fixture.runLua("second = world:add({mesh = mesh, materials = {material}}) buffer = collections.newFloatBuffer(32) for i = 0, 1 do for c = 0, 3 do buffer[i * 16 + c * 5 + 1] = 1 end buffer[i * 16 + 13] = 10 * (i + 1) end world:setTransforms(world:newInstanceList({instance, second}), buffer)");
     EXPECT_EQ(lua("return f(instance.transform:translation().x, second.transform:translation().x)"), "10.00 20.00");
 
     fixture.runLua("world:remove(instance)");
@@ -126,8 +126,8 @@ TEST_F(RenderWorld3DLuaTest, PlacesInstancesFromTheTransformsOfBodiesInFramesTha
     // clang-format off
     fixture.runLua(R"(
         physics3d = require('haylen.physics3d')
-        bodies, meshes = {}, {}
         physics = physics3d.newWorld({interpolate = true})
+        bodies, meshes = physics:newBodyList(), world:newInstanceList()
         for index = 1, 100 do
             bodies[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}, rotation = m.fromAxisAngle(m.vec3(0, 1, 0), index)})
             meshes[index] = world:add({mesh = mesh, materials = {material}})
@@ -149,7 +149,7 @@ TEST_F(RenderWorld3DLuaTest, PlacesInstancesFromTheTransformsOfBodiesInFramesTha
 }
 
 TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
-    fixture.runLua("instance = world:add({mesh = mesh, materials = {material}}) other = graphics3d.newRenderWorld()");
+    fixture.runLua("instance = world:add({mesh = mesh, materials = {material}}) other = graphics3d.newRenderWorld() instances = world:newInstanceList({instance})");
 
     EXPECT_NE(lua("graphics3d.newMaterial({alphaCuttof = 1})").find("Unknown option \"alphaCuttof\"."), std::string::npos);
     EXPECT_NE(lua("material.alphaCutoff = 2").find("The alpha cutoff of a material must lie from 0 to 1."), std::string::npos);
@@ -157,11 +157,13 @@ TEST_F(RenderWorld3DLuaTest, AnswersWithClearSentencesForWrongValues) {
     EXPECT_NE(lua("world:add({materials = {material}})").find("A mesh instance needs a mesh."), std::string::npos);
     EXPECT_NE(lua("world:add({mesh = mesh, materials = {material, mesh}})").find("The item 2 of \"materials\" is not a material."), std::string::npos);
     EXPECT_NE(lua("other:remove(instance)").find("This mesh instance belongs to another render world."), std::string::npos);
-    EXPECT_NE(lua("world:setTransforms({instance}, collections.newFloatBuffer(8))").find("Placing the mesh instances needs 16 floats for each one, 16 in all, and the buffer holds 8 from the first position."), std::string::npos);
-    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(8), 3)").find("Placing the mesh instances needs 7 floats for each one, 7 in all, and the buffer holds 6 from the first position."), std::string::npos);
-    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(7))").find("Placing mesh instances takes finite positions and rotations that are not zero."), std::string::npos);
-    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(7), 1, {scale = 0})").find("The scale of placed mesh instances must be a finite number above 0."), std::string::npos);
-    EXPECT_NE(lua("world:writeTransforms({instance}, collections.newFloatBuffer(7), 1, {size = 2})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(lua("world:setTransforms(instances, collections.newFloatBuffer(8))").find("Placing the mesh instances needs 16 floats for each one, 16 in all, and the buffer holds 8 from the first position."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms(instances, collections.newFloatBuffer(8), 3)").find("Placing the mesh instances needs 7 floats for each one, 7 in all, and the buffer holds 6 from the first position."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms(instances, collections.newFloatBuffer(7))").find("Placing mesh instances takes finite positions and rotations that are not zero."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms(instances, collections.newFloatBuffer(7), 1, {scale = 0})").find("The scale of placed mesh instances must be a finite number above 0."), std::string::npos);
+    EXPECT_NE(lua("world:writeTransforms(instances, collections.newFloatBuffer(7), 1, {size = 2})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(lua("world:setTransforms(other:newInstanceList(), collections.newFloatBuffer(16))").find("This list of mesh instances belongs to another render world."), std::string::npos);
+    EXPECT_NE(lua("instances:add(other:add({mesh = mesh, materials = {material}}))").find("This mesh instance belongs to another render world."), std::string::npos);
     EXPECT_NE(lua("material.roughness = 2").find("The roughness of a material must lie from 0 to 1."), std::string::npos);
     EXPECT_NE(lua("material.emissiveStrength = -1").find("The emissive strength of a material must be a finite number of 0 or more."), std::string::npos);
     EXPECT_NE(lua("material.occlusionStrength = 2").find("The occlusion strength of a material must lie from 0 to 1."), std::string::npos);

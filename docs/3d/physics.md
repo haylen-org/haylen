@@ -695,7 +695,7 @@ function scene:draw()
 end
 ```
 
-The method `world:readTransforms` copies the transforms of many bodies into a float buffer in one call, seven floats for each body, so thousands of models follow their bodies without a call of Lua for each body. The method `world:writeTransforms` moves many bodies the same way.
+The method `world:readTransforms` copies the transforms of the bodies of a list of `world:newBodyList` into a float buffer in one call, seven floats for each body. The engine reads the list in place, so thousands of models follow their bodies without a call of Lua or a walk of a Lua table for each body. The method `world:writeTransforms` moves many bodies the same way.
 
 ## Step hooks
 

@@ -1383,9 +1383,18 @@ local rock = first:add({mesh = mesh, materials = {graphics3d.newMaterial()}})
 print(first:contains(rock), second:contains(rock)) -- true false
 ```
 
+### world:newInstanceList(instances)
+
+Returns a new [`InstanceList3D`](#instancelist3d) of the world, filled with the mesh instances of the Lua array `instances` in order, or empty without it. The calls `world:setTransforms` and `world:writeTransforms` take such a list.
+
+```lua
+local rocks = world:newInstanceList()
+rocks:add(world:add({mesh = mesh, materials = {material}}))
+```
+
 ### world:setTransforms(instances, buffer, first)
 
-Places many instances in one call from a `FloatBuffer` of [`haylen.collections`](collections.md), 16 floats for each instance of the list from the position `first`, `1` by default, which hold its matrix by columns. Nothing moves when an instance or a matrix is refused. A buffer too short raises `Placing the mesh instances needs 16 floats for each one, <count> in all, and the buffer holds <count> from the first position.`
+Places many instances in one call from a `FloatBuffer` of [`haylen.collections`](collections.md), 16 floats for each instance of the [`InstanceList3D`](#instancelist3d) `instances` from the position `first`, `1` by default, which hold its matrix by columns. Nothing moves when an instance or a matrix is refused. A list of another world raises `This list of mesh instances belongs to another render world.`, and an instance of the list that the world removed raises its error. A buffer too short raises `Placing the mesh instances needs 16 floats for each one, <count> in all, and the buffer holds <count> from the first position.`
 
 ```lua
 local m = require('haylen.math')
@@ -1395,10 +1404,10 @@ local graphics3d = require('haylen.graphics3d')
 local world = graphics3d.newRenderWorld()
 local mesh = graphics3d.newMesh({positions = {m.vec3(-1, 0, 0), m.vec3(1, 0, 0), m.vec3(0, 1, 0)}})
 local material = graphics3d.newMaterial()
-local trees = {}
+local trees = world:newInstanceList()
 local buffer = collections.newFloatBuffer(16 * 100)
 for index = 1, 100 do
-    trees[index] = world:add({mesh = mesh, materials = {material}})
+    trees:add(world:add({mesh = mesh, materials = {material}}))
     local base = (index - 1) * 16
     buffer[base + 1], buffer[base + 6], buffer[base + 11], buffer[base + 16] = 1, 1, 1, 1
     buffer[base + 13] = index * 2
@@ -1408,7 +1417,7 @@ world:setTransforms(trees, buffer)
 
 ### world:writeTransforms(instances, buffer, first, options)
 
-Places many instances in one call from a `FloatBuffer`, 7 floats for each instance of the list from the position `first`, `1` by default: the `x`, `y` and `z` of its position and the `x`, `y`, `z` and `w` of its rotation, the layout of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics and of `tree:readTransforms` of 3D nodes. Each instance takes the position and the normalized rotation and keeps its scale, the one of the last matrix that `world:add`, its `transform`, [`world:setTransforms`](#worldsettransformsinstances-buffer-first) or `world:teleport` gave it, mirrored or flat on an axis alike. The option `scale`, `1` by default, places the transforms of a world built at another scale than meters, such as a physics world in centimeters with `scale = 0.01`: it multiplies the positions and the scale that each instance keeps, so the bodies and their meshes grow or shrink together. An instance whose transform stays the same is no change, so the bodies at rest cost the GPU nothing. Nothing moves when an instance or a transform is refused. A buffer too short raises `Placing the mesh instances needs 7 floats for each one, <count> in all, and the buffer holds <count> from the first position.`, a position that is not finite or a rotation of length 0 raises `Placing mesh instances takes finite positions and rotations that are not zero.`, an instance whose last matrix held a shear raises `A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.`, and a `scale` that is not a finite number above 0 raises `The scale of placed mesh instances must be a finite number above 0.`
+Places many instances in one call from a `FloatBuffer`, 7 floats for each instance of the [`InstanceList3D`](#instancelist3d) `instances` from the position `first`, `1` by default: the `x`, `y` and `z` of its position and the `x`, `y`, `z` and `w` of its rotation, the layout of [`world:readTransforms`](physics3d.md#worldreadtransformsbodies-buffer-first-interpolated) of 3D physics and of `tree:readTransforms` of 3D nodes. Each instance takes the position and the normalized rotation and keeps its scale, the one of the last matrix that `world:add`, its `transform`, [`world:setTransforms`](#worldsettransformsinstances-buffer-first) or `world:teleport` gave it, mirrored or flat on an axis alike. The option `scale`, `1` by default, places the transforms of a world built at another scale than meters, such as a physics world in centimeters with `scale = 0.01`: it multiplies the positions and the scale that each instance keeps, so the bodies and their meshes grow or shrink together. An instance whose transform stays the same is no change, and an instance that takes the same seven floats as in the call before is skipped without building its matrix, so the bodies at rest cost almost nothing on the CPU and nothing on the GPU. Nothing moves when an instance or a transform is refused. A buffer too short raises `Placing the mesh instances needs 7 floats for each one, <count> in all, and the buffer holds <count> from the first position.`, a position that is not finite or a rotation of length 0 raises `Placing mesh instances takes finite positions and rotations that are not zero.`, an instance whose last matrix held a shear raises `A mesh instance was placed by a matrix with a shear, which a position and a rotation cannot keep, so place it by its matrix instead.`, and a `scale` that is not a finite number above 0 raises `The scale of placed mesh instances must be a finite number above 0.`
 
 ```lua
 local collections = require('haylen.collections')
@@ -1420,10 +1429,10 @@ local world = graphics3d.newRenderWorld()
 local mesh = graphics3d.newMesh({positions = physics3d.newBox({1, 1, 1}):triangles(), generateNormals = math.rad(30)})
 local material = graphics3d.newMaterial()
 local physics = physics3d.newWorld({interpolate = true})
-local crates, meshes = {}, {}
+local crates, meshes = physics:newBodyList(), world:newInstanceList()
 for index = 1, 100 do
-    crates[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, index * 1.5, 0}})
-    meshes[index] = world:add({mesh = mesh, materials = {material}})
+    crates:add(physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, index * 1.5, 0}}))
+    meshes:add(world:add({mesh = mesh, materials = {material}}))
 end
 local places = collections.newFloatBuffer(7 * 100)
 
@@ -1525,6 +1534,32 @@ Returns whether the occluder is in this world.
 
 ```lua
 print(world:containsOccluder(wall))
+```
+
+## InstanceList3D
+
+An `InstanceList3D`, named `haylen.InstanceList3D` in messages, is an ordered list of mesh instances of one render world, which [`world:newInstanceList`](#worldnewinstancelistinstances) makes. The engine reads it in place, so `world:setTransforms` and `world:writeTransforms` walk no Lua table and a frame that places thousands of instances runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+
+| Member | Meaning |
+| --- | --- |
+| `list[index]` | The instance at the position, or `nil` past the ends. |
+| `#list` | The number of instances. |
+| `list[index] = instance` | Replaces the instance at the position, or adds one at `#list + 1`. |
+| `list:add(instance)` | Adds the instance after the last one. |
+| `list:remove(index)` | Takes the instance at the position out, or the last one without a position, moves the later ones down and returns it. |
+| `list:clear()` | Takes every instance out. |
+
+- An instance of another world raises `This mesh instance belongs to another render world.`.
+- An instance that the world removed stays in the list until the app takes it out, and the calls that read the list raise their error for it.
+- A position outside `1` to `#list + 1` raises `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.`, and `nil` raises `A list holds no nil. Take a value out with "remove".`.
+- A position that `remove` does not hold raises `The list holds <count> values, so it has no position <index> to remove.`, and an empty list raises `The list is empty, so it has nothing to remove.`.
+
+```lua
+local toys = world:newInstanceList()
+for index = 1, 100 do
+    toys:add(world:add({mesh = mesh, materials = {material}}))
+end
+world:remove(toys:remove()) -- Takes the last toy out of the list and the world.
 ```
 
 ## MeshInstance3D

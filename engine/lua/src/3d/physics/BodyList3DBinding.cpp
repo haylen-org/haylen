@@ -1,0 +1,20 @@
+#include "3d/physics/BodyList3DBinding.hpp"
+
+#include "3d/physics/BodyBinding.hpp"
+#include "3d/physics/Physics3DBinding.hpp"
+#include "3d/physics/ScriptedBody.hpp"
+#include "haylen/3d/physics/World.hpp"
+#include "haylen/lua/Userdata.hpp"
+
+namespace haylen::lua::physics3d {
+
+haylen::physics3d::Body BodyList3DBinding::checkBody(lua_State* L, int world, int value) {
+    const haylen::physics3d::Body body = BodyBinding::check(L, value);
+    if (lua::Userdata::check<ScriptedBody>(L, value).world != lua::Userdata::checkShared<haylen::physics3d::World>(L, world)) {
+        luaL_error(L, "This 3D body belongs to another 3D physics world.");
+    }
+
+    return body;
+}
+
+} // namespace haylen::lua::physics3d

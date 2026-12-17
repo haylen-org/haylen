@@ -26,7 +26,7 @@ RenderWorlds.cubeGap = 1.3
 RenderWorlds.height = 0.6
 
 RenderWorlds.code = [[
-local cubes = {}  -- Opaque 16, masked 16 and glass 16.
+local cubes = world:newInstanceList()  -- Opaque 16, masked 16 and glass 16.
 cubes[3] = world:add({mesh = cube, materials = {glass}, layers = 2})
 world:setTransforms(cubes, buffer)  -- 48 cubes, 16 floats each.
 camera.layers = 3
@@ -95,7 +95,7 @@ function RenderWorlds:build()
     for _, cube in ipairs(self.cubes or {}) do
         world:remove(cube)
     end
-    self.cubes, self.kinds, self.radii, self.phases = {}, {}, {}, {}
+    self.cubes, self.kinds, self.radii, self.phases = world:newInstanceList(), {}, {}, {}
     local radius, ring, placed = RenderWorlds.innerRadius, 0, 0
     while placed < self.count do
         local holds = math.min(math.floor(2 * math.pi * radius / RenderWorlds.cubeGap), self.count - placed)
@@ -181,7 +181,7 @@ function RenderWorlds:showCode()
     local kind = self.kinds[picked]
     local layer = kind == 'glass' and RenderWorlds.glassLayer or RenderWorlds.solidLayer
     local lines = {
-        string.format('local cubes = {}  -- Opaque %d, masked %d and glass %d.', counts.opaque, counts.masked, counts.glass),
+        string.format('local cubes = world:newInstanceList()  -- Opaque %d, masked %d and glass %d.', counts.opaque, counts.masked, counts.glass),
         string.format('cubes[%d] = world:add({mesh = cube, materials = {%s}, layers = %d})', picked, kind, layer),
         string.format('world:setTransforms(cubes, buffer)  -- %d cubes, 16 floats each.', self.count),
         string.format('camera.layers = %d', self:eye().layers),

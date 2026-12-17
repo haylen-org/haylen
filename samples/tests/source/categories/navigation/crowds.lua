@@ -124,11 +124,11 @@ function Crowds:makeCrowd()
         self.crowd:addAgent({position = m.vec3(x, y, z), radius = Crowds.radius, maxSpeed = Crowds.speed, avoidance = self.avoidance, separation = self.separation})
     end
     self.crowd:setTargets(self.targets)
-    self.active = {}
+    self.active = self:renderWorld():newInstanceList()
     for index, body in ipairs(self.bodies) do
         body.visible = index <= self.count
         if index <= self.count then
-            self.active[index] = body
+            self.active:add(body)
         end
     end
 end

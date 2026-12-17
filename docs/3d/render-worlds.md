@@ -234,15 +234,15 @@ The renderer keeps the data of every instance on the GPU between frames. A world
 
 ## Moving many instances
 
-An app that moves many instances each frame, such as a crowd or a field of debris, moves them in one call with `world:setTransforms`, which reads 16 floats for each instance from a `FloatBuffer`, its world matrix by columns. One call crosses from Lua into the engine once, instead of once for each instance. Nothing moves when an instance or a matrix is refused, so a mistake never leaves half of a crowd moved.
+An app that moves many instances each frame, such as a crowd or a field of debris, keeps them in a list of `world:newInstanceList` and moves them in one call with `world:setTransforms`, which reads 16 floats for each instance from a `FloatBuffer`, its world matrix by columns. The engine reads the list in place, so one call crosses from Lua into the engine once and walks no Lua table, instead of once for each instance. Nothing moves when an instance or a matrix is refused, so a mistake never leaves half of a crowd moved.
 
 ```lua
 local collections = require('haylen.collections')
 
-local rocks = {}
+local rocks = world:newInstanceList()
 local buffer = collections.newFloatBuffer(16 * 64)
 for index = 1, 64 do
-    rocks[index] = world:add({mesh = mesh, materials = {red}})
+    rocks:add(world:add({mesh = mesh, materials = {red}}))
     local base = (index - 1) * 16
     buffer[base + 1], buffer[base + 6], buffer[base + 11], buffer[base + 16] = 1, 1, 1, 1
     buffer[base + 13] = index
@@ -257,10 +257,10 @@ local collections = require('haylen.collections')
 local physics3d = require('haylen.physics3d')
 
 local physics = physics3d.newWorld({interpolate = true})
-local crates, meshes = {}, {}
+local crates, meshes = physics:newBodyList(), world:newInstanceList()
 for index = 1, 64 do
-    crates[index] = physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}})
-    meshes[index] = world:add({mesh = mesh, materials = {red}})
+    crates:add(physics:addBody({shape = physics3d.newBox({1, 1, 1}), position = {index, 2, 0}}))
+    meshes:add(world:add({mesh = mesh, materials = {red}}))
 end
 local places = collections.newFloatBuffer(7 * 64)
 

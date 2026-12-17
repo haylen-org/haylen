@@ -76,7 +76,7 @@ function SpatialStructures:showItems()
     self.plainMaterials = {self:material('resting')}
     self.foundMaterials = {self:material('bad')}
     self.items = {}
-    self.instances = {}
+    self.instances = world:newInstanceList()
     self.bounds = collections.newFloatBuffer(SpatialStructures.itemCount * 6)
     self.spheres = collections.newFloatBuffer(SpatialStructures.itemCount * 4)
     self.matrices = collections.newFloatBuffer(SpatialStructures.itemCount * 16)

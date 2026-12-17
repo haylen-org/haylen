@@ -71,7 +71,7 @@ function ManyLights:enter()
     self.glow = graphics3d.newMaterial({model = 'unlit'})
     self.random = m.random(17)
     self.lanterns = {}
-    self.bulbs = {}
+    self.bulbs = self:renderWorld():newInstanceList()
     self.bulbBuffer = collections.newFloatBuffer(16 * ManyLights.maximum)
     self.kind = 'both'
     self.range = 5
@@ -140,7 +140,7 @@ function ManyLights:buildTown(world)
         walls[index] = self:material(paint)
     end
     local random = m.random(3)
-    local parts, places = {}, {}
+    local parts, places = world:newInstanceList(), {}
     local steps = math.floor(ManyLights.extent / ManyLights.block)
     for row = -steps, steps do
         for column = -steps, steps do
@@ -185,8 +185,8 @@ function ManyLights:setCount(count)
     end
     for index = #self.lanterns, count + 1, -1 do
         world:removeLight(self.lanterns[index].light)
-        world:remove(self.bulbs[index])
-        self.lanterns[index], self.bulbs[index] = nil, nil
+        world:remove(self.bulbs:remove())
+        self.lanterns[index] = nil
     end
     if self.readout then
         self.readout:set('count', 'selected', tostring(count))

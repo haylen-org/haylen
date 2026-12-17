@@ -170,7 +170,7 @@ function Crowd:enter()
     self.velocities = collections.newFloatBuffer(3 * Crowd.maximum)
     self.goals = collections.newFloatBuffer(3 * Crowd.maximum)
     self.random = m.random(23)
-    self.ids, self.parts, self.slots = {}, {}, {}
+    self.ids, self.parts, self.slots = {}, world:newInstanceList(), {}
     self.yaws, self.goalX, self.goalZ = {}, {}, {}
     self.wanted = Crowd.start
     self.animating = true
@@ -301,10 +301,8 @@ function Crowd:setCount(count)
     for index = #self.ids, count + 1, -1 do
         crowd:removeAgent(self.ids[index])
         self.batch:remove(index)
-        for part = #Crowd.parts, 1, -1 do
-            local place = (index - 1) * #Crowd.parts + part
-            world:remove(self.parts[place])
-            self.parts[place] = nil
+        for _ = 1, #Crowd.parts do
+            world:remove(self.parts:remove())
         end
         self.ids[index] = nil
     end

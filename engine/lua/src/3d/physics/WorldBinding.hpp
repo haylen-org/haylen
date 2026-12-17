@@ -81,9 +81,11 @@ class WorldBinding final {
     // Drops the data of the bodies that the world saw go since the last step.
     static void releaseDestroyedData(lua_State* L, int worldIndex);
 
-    // Reads the list of bodies at the stack index into the bodies that every call reuses, so a call in every frame allocates nothing once the list stopped growing, and the float buffer after it from the position that follows it.
+    // Reads the list of bodies of the world at the stack index in place, and the float buffer after it from the position that follows it.
     [[nodiscard]] static std::span<const haylen::physics3d::Body> readBodies(lua_State* L, int index);
     [[nodiscard]] static std::span<float> readTransformValues(lua_State* L, int index);
+
+    static int newBodyList(lua_State* L);
 
     static int step(lua_State* L);
 
@@ -127,9 +129,6 @@ class WorldBinding final {
     static int getBackend(lua_State* L);
     static int getBodyCount(lua_State* L);
     static int getActiveBodyCount(lua_State* L);
-
-    // The bodies of the last list that a call read, which the frame thread reuses.
-    inline static std::vector<haylen::physics3d::Body> listedBodies;
 };
 
 } // namespace haylen::lua::physics3d

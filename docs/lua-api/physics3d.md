@@ -145,16 +145,26 @@ Removes the hook of the id, which does nothing for a hook that is gone.
 world:removeStepHook(lift)
 ```
 
+### world:newBodyList(bodies)
+
+Returns a new [`BodyList3D`](#bodylist3d) of the world, filled with the bodies of the Lua array `bodies` in order, or empty without it. The calls `world:readTransforms` and `world:writeTransforms` take such a list.
+
+```lua
+local crates = world:newBodyList()
+crates:add(world:addBody({shape = box, position = {0, 2, 0}}))
+```
+
 ### world:readTransforms(bodies, buffer, first, interpolated)
 
-Copies the position and rotation of every body of the list `bodies` into the `FloatBuffer` `buffer`, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. With `interpolated` set to `true` in a world made with `interpolate`, the transforms lie between the last two steps by the interpolation of the frame clock. One call syncs thousands of models with their bodies, without a call of Lua for each body.
+Copies the position and rotation of every body of the [`BodyList3D`](#bodylist3d) `bodies` into the `FloatBuffer` `buffer`, seven floats for each body in order, `x`, `y`, `z` and the `x`, `y`, `z` and `w` of its rotation, from the position `first`, 1 unless the call names another. With `interpolated` set to `true` in a world made with `interpolate`, the transforms lie between the last two steps by the interpolation of the frame clock. One call syncs thousands of models with their bodies, without a call of Lua for each body.
 
-- A body that is destroyed or belongs to another world raises `Body transforms need live bodies of this world.`.
+- A list of another world raises `This list of bodies belongs to another 3D physics world.`.
+- A body of the list that was destroyed raises `Body transforms need live bodies of this world.`.
 - A buffer without seven values for each body from `first` raises `Body transforms take seven floats for each body.`.
 - The value `interpolated` in a world without `interpolate` raises `Only a 3D physics world made with "interpolate" blends the transforms of its bodies.`.
 
 ```lua
-local transforms = collections.newFloatBuffer(#crates * 7)
+local transforms = collections.newFloatBuffer(#self.crates * 7)
 
 function scene:update()
     self.world:readTransforms(self.crates, transforms, 1, true)
@@ -166,7 +176,7 @@ The layout is the one of [`world:writeTransforms`](graphics3d.md#worldwritetrans
 
 ### world:writeTransforms(bodies, buffer, first)
 
-Teleports every body of the list to the position and rotation that the buffer holds for it, in the layout of `world:readTransforms`. A rotation is normalized, so one that drifted from a length of one still places its body.
+Teleports every body of the [`BodyList3D`](#bodylist3d) `bodies` to the position and rotation that the buffer holds for it, in the layout of `world:readTransforms`, with its errors. A rotation is normalized, so one that drifted from a length of one still places its body.
 
 ### world:destroy()
 
@@ -244,6 +254,32 @@ A value written out of its range raises the same sentence as the option, and the
 ```lua
 world.gravity = {0, -3.71, 0}
 world.velocitySteps = 14
+```
+
+## BodyList3D
+
+A `BodyList3D`, named `haylen.BodyList3D` in messages, is an ordered list of bodies of one world, which [`world:newBodyList`](#worldnewbodylistbodies) makes. The engine reads it in place, so `world:readTransforms` and `world:writeTransforms` walk no Lua table and a frame that hands thousands of bodies over runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+
+| Member | Meaning |
+| --- | --- |
+| `list[index]` | The body at the position, or `nil` past the ends. |
+| `#list` | The number of bodies. |
+| `list[index] = body` | Replaces the body at the position, or adds one at `#list + 1`. |
+| `list:add(body)` | Adds the body after the last one. |
+| `list:remove(index)` | Takes the body at the position out, or the last one without a position, moves the later ones down and returns it. |
+| `list:clear()` | Takes every body out. |
+
+- A body of another world raises `This 3D body belongs to another 3D physics world.`.
+- A body that was destroyed raises `The 3D physics body was destroyed.` when it joins. A body that the list holds when it is destroyed stays in the list until the app takes it out, and the calls that read the list raise their error for it.
+- A position outside `1` to `#list + 1` raises `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.`, and `nil` raises `A list holds no nil. Take a value out with "remove".`.
+- A position that `remove` does not hold raises `The list holds <count> values, so it has no position <index> to remove.`, and an empty list raises `The list is empty, so it has nothing to remove.`.
+
+```lua
+local crates = world:newBodyList()
+for index = 1, 100 do
+    crates:add(world:addBody({shape = box, position = {index, 2, 0}}))
+end
+crates:remove():destroy() -- Takes the last crate out and destroys it.
 ```
 
 ## WorldState3D

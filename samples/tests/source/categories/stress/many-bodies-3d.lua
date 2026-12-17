@@ -50,7 +50,8 @@ ManyBodies3D.actions = {
 
 ManyBodies3D.code = [[
 local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072, maxContactConstraints = 65536})
-bodies[index] = world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5})
+local bodies, meshes = world:newBodyList(), view:newInstanceList()
+bodies:add(world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5}))
 world:readTransforms(bodies, places, 1, true)  -- 7 floats for each body.
 view:writeTransforms(meshes, places)  -- 2,000 bodies in one call.
 print(world:stats().activeBodies, world:stats().stepMilliseconds)]]
@@ -68,7 +69,7 @@ function ManyBodies3D:enter()
     self.flash = self:renderWorld():add({mesh = shapes.sphere(1), materials = {graphics3d.newMaterial({model = 'unlit', alphaMode = 'blend', baseColor = m.color(Stage3D.palette.accent.color)})}, castsShadows = false, visible = false})
 
     self.random = m.random(31)
-    self.bodies, self.meshes = {}, {}
+    self.bodies, self.meshes = self.world:newBodyList(), self:renderWorld():newInstanceList()
     self.places = collections.newFloatBuffer(7 * ManyBodies3D.maximum)
     self:pour(ManyBodies3D.start)
 
@@ -150,8 +151,8 @@ function ManyBodies3D:pour(count)
         local z = (cell // rows - (rows - 1) / 2) * spacing + random:range(-0.04, 0.04)
         local kind = self.kinds[random:integer(1, #self.kinds)]
         local rotation = m.fromAxisAngle(random:onSphere(1), random:range(0, math.pi * 2))
-        self.bodies[index] = self.world:addBody({shape = kind.shape, position = {x, bottom + layer * spacing, z}, rotation = rotation, angularVelocity = random:inSphere(2), friction = 0.5})
-        self.meshes[index] = view:add({mesh = kind.mesh, materials = {kind.material}, tint = ManyBodies3D.tints[random:integer(1, #ManyBodies3D.tints)]})
+        self.bodies:add(self.world:addBody({shape = kind.shape, position = {x, bottom + layer * spacing, z}, rotation = rotation, angularVelocity = random:inSphere(2), friction = 0.5}))
+        self.meshes:add(view:add({mesh = kind.mesh, materials = {kind.material}, tint = ManyBodies3D.tints[random:integer(1, #ManyBodies3D.tints)]}))
     end
     self:showCode()
 end
@@ -168,10 +169,9 @@ end
 -- Removes the toys added last.
 function ManyBodies3D:remove(count)
     local view = self:renderWorld()
-    for index = #self.bodies, math.max(1, #self.bodies - count + 1), -1 do
-        self.bodies[index]:destroy()
-        view:remove(self.meshes[index])
-        self.bodies[index], self.meshes[index] = nil, nil
+    for _ = 1, math.min(count, #self.bodies) do
+        self.bodies:remove():destroy()
+        view:remove(self.meshes:remove())
     end
     self.shown = math.min(self.shown or 0, #self.bodies)
     self:showCode()
@@ -233,7 +233,8 @@ end
 function ManyBodies3D:showCode()
     local lines = {
         'local world = physics3d.newWorld({interpolate = true, maxBodyPairs = 131072, maxContactConstraints = 65536})',
-        'bodies[index] = world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5})',
+        'local bodies, meshes = world:newBodyList(), view:newInstanceList()',
+        'bodies:add(world:addBody({shape = block, position = spout, rotation = turn, friction = 0.5}))',
         'world:readTransforms(bodies, places, 1, true)  -- 7 floats for each body.',
         string.format('view:writeTransforms(meshes, places)  -- %s bodies in one call.', Readout.count(#self.bodies)),
         'print(world:stats().activeBodies, world:stats().stepMilliseconds)',
