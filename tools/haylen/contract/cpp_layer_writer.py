@@ -8,10 +8,26 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 
 
 class CppLayerWriter:
-    """Writes the C++ layer of a context of the description: the class `Stages` with the names of its stages, for each service and interface a client class that calls its table and a provider base that fills one, with the enums and structs of the holder nested in its client, and a file of its own for each enum and struct of the context. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
+    """Writes the C++ layer of a context of the description: the class `Stages` with the names of its stages, for each service and interface a client class that calls its table and a provider base that fills one, with the enums, structs and events of the holder nested in its client, and a file of its own for each enum and struct of the context. Every event has the accessors that read its fields for the type registry, `addType`, which registers its type through `haylen.core.Types`, and `emit`, which publishes it through `haylen.core.Events`. Every client converts its arguments to the C forms without allocating and throws the `core::ContractError` that `core::ContractGuard::Collector` makes when a call fails, and every provider runs its functions through `core::ContractGuard` with the development checks of `core::ContractChecks` for the thread of each function that runs on the frame thread and the type of each struct that a call passes."""
 
     # The kinds that the C++ layer passes by reference instead of by value.
     BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", "variant"})
+    # The kind of the property of the type registry that each kind of the field of an event becomes, with the function of `core::Variant` that holds its value.
+    PROPERTIES: ClassVar[dict[str, tuple[str, str]]] = {
+        "bool": ("Bool", "fromBool"),
+        "i32": ("Integer", "fromInteger"),
+        "u32": ("Integer", "fromInteger"),
+        "i64": ("Integer", "fromInteger"),
+        "u64": ("Integer", "fromInteger"),
+        "f32": ("Number", "fromNumber"),
+        "f64": ("Number", "fromNumber"),
+        "string": ("String", "fromString"),
+        "vec2": ("Vec2", "fromVec2"),
+        "vec3": ("Vec3", "fromVec3"),
+        "vec4": ("Vec4", "fromVec4"),
+        "quat": ("Quat", "fromQuat"),
+        "color": ("Color", "fromColor"),
+    }
     MATH: ClassVar[dict[str, str]] = {
         "vec2": "Vec2",
         "vec3": "Vec3",
@@ -35,7 +51,7 @@ class CppLayerWriter:
             written[f"haylen/{context}/Stages.hpp"] = self.stages(document)
         for enum in document.get("enums", []):
             written[f"haylen/{context}/{enum['name']}.hpp"] = self.own_enum(document, enum)
-        for struct in document.get("structs", []) + document.get("events", []):
+        for struct in document.get("structs", []):
             written[f"haylen/{context}/{struct['name']}.hpp"] = self.own_struct(document, struct)
         for category, holder in self.description.holders(document):
             written[f"haylen/{context}/{ContractNames.client(holder['name'])}.hpp"] = self.client(document, category, holder)
@@ -96,6 +112,8 @@ class CppLayerWriter:
             uses |= {"<algorithm>", "<array>", "<cstdint>", "<optional>", "<utility>", '"haylen/core/EnumNames.hpp"'}
         for function in holder.get("functions", []):
             uses |= self.function_uses(context, name, function)
+        for event in holder.get("events", []):
+            uses |= self.struct_uses(context, name, event) | CppLayerWriter.event_uses(event)
         uses.discard(f'"haylen/{context}/{client}.hpp"')
 
         word = "service" if category == "service" else "interface"
@@ -115,6 +133,9 @@ class CppLayerWriter:
             lines.append("")
         for struct in holder.get("structs", []):
             lines += self.struct_lines(context, name, struct, "    ")
+            lines.append("")
+        for event in holder.get("events", []):
+            lines += self.struct_lines(context, name, event, "    ", self.event_members(context, name, event, "        "))
             lines.append("")
         lines += [
             f'    static constexpr std::string_view kName = "{ContractNames.qualified(context, None, name)}";',
@@ -176,6 +197,11 @@ class CppLayerWriter:
             "        return {&getTable(), this};",
             "    }",
             "",
+            "    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.",
+            f"    [[nodiscard]] {ContractNames.client(name)} getClient() noexcept {{",
+            f"        return {ContractNames.client(name)}(getObject());",
+            "    }",
+            "",
             "    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.",
             "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {",
             "        return {};",
@@ -230,7 +256,7 @@ class CppLayerWriter:
             ]
         return lines
 
-    def struct_lines(self, context: str, owner: str | None, struct: dict[str, Any], indent: str) -> list[str]:
+    def struct_lines(self, context: str, owner: str | None, struct: dict[str, Any], indent: str, members: list[str] | None = None) -> list[str]:
         name = struct["name"]
         c_name = ContractNames.c_type(context, owner, name)
         constant = ContractNames.c_constant(context, owner, name)
@@ -253,8 +279,115 @@ class CppLayerWriter:
         lines += [f"{indent}    [[nodiscard]] static {name} fromC(const {c_name}& value){self.noexcept_of(struct)} {{", f"{indent}        {name} result;"]
         for field in struct["fields"]:
             lines.append(f"{indent}        {self.field_from_c(context, owner, ContractType.parse(field['type']), field['name'])}")
-        lines += [f"{indent}        result.next = value.header.next;", f"{indent}        return result;", f"{indent}    }}", f"{indent}}};"]
+        lines += [f"{indent}        result.next = value.header.next;", f"{indent}        return result;", f"{indent}    }}"]
+        if members:
+            lines += ["", *members]
+        lines.append(f"{indent}}};")
         return lines
+
+    @staticmethod
+    def event_uses(event: dict[str, Any]) -> set[str]:
+        uses = {
+            "<array>",
+            "<cstdint>",
+            "<span>",
+            "<string_view>",
+            '"haylen/core/ContractError.hpp"',
+            '"haylen/core/EventsClient.hpp"',
+            '"haylen/core/TypeAccessorsClient.hpp"',
+            '"haylen/core/TypeAccessorsProvider.hpp"',
+            '"haylen/core/TypesClient.hpp"',
+            '"haylen/core/Variant.hpp"',
+        }
+        if any(ContractType.parse(field["type"]).kind == "string" for field in event["fields"]):
+            uses.add("<string>")
+        return uses
+
+    def event_members(self, context: str, owner: str, event: dict[str, Any], indent: str) -> list[str]:
+        """The members of an event besides its fields and its conversions: the name of its type, the accessors that read its fields for the type registry, `addType` and `emit`."""
+        name = event["name"]
+        c_name = ContractNames.c_type(context, owner, name)
+        fields = event["fields"]
+        lines = [
+            f"{indent}// The name of the type of the event in the type registry, by which plugins hear it and scripts hear it with a lowercase first letter.",
+            f'{indent}static constexpr std::string_view kName = "{name}";',
+            "",
+            f"{indent}// Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.",
+            f"{indent}class Accessors final : public core::TypeAccessorsProvider {{",
+            f"{indent}  public:",
+        ]
+        if fields:
+            lines += [
+                f"{indent}    [[nodiscard]] const core::Variant& read(HaylenInstance target, std::uint32_t property) override {{",
+                f"{indent}        const auto& event = *static_cast<const {c_name}*>(target.pointer);",
+                f"{indent}        switch (property) {{",
+            ]
+            for index, field in enumerate(fields):
+                lines += [
+                    f"{indent}        case {index}:",
+                    f"{indent}            value = {self.variant_of(ContractType.parse(field['type']), 'event.' + field['name'])};",
+                    f"{indent}            break;",
+                ]
+            lines += [
+                f"{indent}        default:",
+                f'{indent}            throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no property at that place.");',
+                f"{indent}        }}",
+                f"{indent}        return value;",
+                f"{indent}    }}",
+            ]
+        else:
+            lines += [
+                f"{indent}    [[nodiscard]] const core::Variant& read(HaylenInstance, std::uint32_t) override {{",
+                f'{indent}        throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no properties.");',
+                f"{indent}    }}",
+            ]
+        lines += [
+            f"{indent}    void write(HaylenInstance, std::uint32_t, const core::Variant&) override {{",
+            f'{indent}        throw core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \\"{name}\\" are read-only.");',
+            f"{indent}    }}",
+            f"{indent}    [[nodiscard]] const core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {{",
+            f'{indent}        throw core::ContractError(HAYLEN_RESULT_INVALID, "The event \\"{name}\\" has no methods.");',
+            f"{indent}    }}",
+            f"{indent}    [[nodiscard]] bool isValid(HaylenInstance) noexcept override {{",
+            f"{indent}        return true;",
+            f"{indent}    }}",
+        ]
+        if fields:
+            lines += ["", f"{indent}  private:", f"{indent}    core::Variant value;"]
+        lines += [f"{indent}}};", ""]
+        properties = [
+            f'{indent}        core::TypesClient::Property::toC({{.name = "{field["name"]}", .kind = core::TypesClient::Kind::{CppLayerWriter.PROPERTIES[ContractType.parse(field["type"]).kind][0]}, .access = core::TypesClient::Access::ReadOnly}}),'
+            for field in fields
+        ]
+        lines += [
+            f"{indent}// Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.",
+            f"{indent}[[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {{",
+            f"{indent}    static const std::array<HaylenCoreTypesProperty, {len(fields)}> properties{{{{",
+            *properties,
+            f"{indent}    }}}};",
+            f"{indent}    static Accessors& accessors = *new Accessors();",
+            f"{indent}    return types.add({{.name = kName, .category = core::TypesClient::Category::Event, .properties = properties, .methods = {{}}}}, accessors.getClient());",
+            f"{indent}}}",
+            "",
+            f"{indent}// Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.",
+            f"{indent}[[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const {name}& published, std::string_view channel) {{",
+            f"{indent}    {c_name} form = toC(published);",
+            f"{indent}    return events.emit({{.type = type, .pointer = &form}}, channel);",
+            f"{indent}}}",
+        ]
+        return lines
+
+    @staticmethod
+    def variant_of(parsed: ContractType, expression: str) -> str:
+        """The `core::Variant` that holds the value of a field of the C form of an event."""
+        function = CppLayerWriter.PROPERTIES[parsed.kind][1]
+        if parsed.kind == "string":
+            return f"core::Variant::{function}(std::string(core::ContractValues::fromC({expression})))"
+        if parsed.kind in ("i32", "u32", "i64", "u64"):
+            return f"core::Variant::{function}(static_cast<std::int64_t>({expression}))"
+        if parsed.kind in CppLayerWriter.MATH:
+            return f"core::Variant::{function}(core::ContractValues::fromC({expression}))"
+        return f"core::Variant::{function}({expression})"
 
     def noexcept_of(self, struct: dict[str, Any]) -> str:
         """Conversions of structs that hold a variant may fail, and the others cannot."""

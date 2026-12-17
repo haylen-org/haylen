@@ -8,11 +8,16 @@
   "properties": {
     "context": {"type": "string", "pattern": "^[a-z][a-z0-9]*$", "description": "The context, which names the namespace and the folder of the C++ layer, such as `core`."},
     "documentation": {"$ref": "#/$defs/documentation"},
+    "luaModules": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^haylen\\.[a-z][A-Za-z0-9]*$"},
+      "uniqueItems": true,
+      "description": "The Lua modules that bind the context through its generated clients, such as `haylen.events`, whose names follow the verbs of the Lua API."
+    },
     "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
     "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
     "interfaces": {"type": "array", "items": {"$ref": "#/$defs/interface"}},
     "services": {"type": "array", "items": {"$ref": "#/$defs/service"}},
-    "events": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
     "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}}
   },
   "$defs": {
@@ -95,6 +100,7 @@
         "documentation": {"$ref": "#/$defs/documentation"},
         "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
         "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/struct"}, "description": "The events that the provider of the service publishes, each a type of the type registry nested in the client of the service."},
         "functions": {"type": "array", "items": {"$ref": "#/$defs/function"}}
       }
     },

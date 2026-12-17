@@ -35,7 +35,7 @@ class CHeaderWriter:
             lines += ["", f"// {stage['documentation']}", f'static const char {ContractNames.stage_constant(context, stage["name"])}[] = "{ContractNames.stage(context, stage["name"])}";']
         for enum in document.get("enums", []):
             lines += self.enum(context, None, enum)
-        for struct in document.get("structs", []) + document.get("events", []):
+        for struct in document.get("structs", []):
             lines += self.struct(context, None, struct)
         for _, holder in self.description.holders(document):
             name = holder["name"]
@@ -43,6 +43,13 @@ class CHeaderWriter:
                 lines += self.enum(context, name, enum)
             for struct in holder.get("structs", []):
                 lines += self.struct(context, name, struct)
+            for event in holder.get("events", []):
+                lines += self.struct(context, name, event)
+                lines += [
+                    "",
+                    f"// The name of the type of `{ContractNames.c_type(context, name, event['name'])}` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.",
+                    f'static const char {ContractNames.c_constant(context, name, event["name"])}_NAME[] = "{event["name"]}";',
+                ]
         for category, holder in self.description.holders(document):
             lines += self.table(context, category, holder)
 

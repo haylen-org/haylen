@@ -1,6 +1,7 @@
 {
   "context": "core",
   "documentation": "The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.",
+  "luaModules": ["haylen.events", "haylen.types"],
   "stages": [
     {
       "name": "platform",
@@ -369,6 +370,17 @@
               "documentation": "The owner whose end also ends the new owner, or 0 for an owner that ends only when it is ended."
             }
           ]
+        },
+        {
+          "name": "Ended",
+          "documentation": "An owner that ended, which a callback of `onEnd` receives.",
+          "fields": [
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner that ended."
+            }
+          ]
         }
       ],
       "functions": [
@@ -421,6 +433,27 @@
             "type": "bool",
             "documentation": "Whether the owner ended, which is true for an owner that the kernel never made."
           }
+        },
+        {
+          "name": "onEnd",
+          "documentation": "Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "target",
+              "type": "owner",
+              "documentation": "The owner, which is not 0, since the owner 0 never ends."
+            },
+            {
+              "name": "callback",
+              "type": "callback<Ended>",
+              "documentation": "The callback, which receives the owner that ended."
+            }
+          ]
         }
       ]
     },

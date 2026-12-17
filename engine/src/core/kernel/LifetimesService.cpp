@@ -117,6 +117,31 @@ void LifetimesService::onEnd(HaylenOwner owner, std::function<void()> action) {
     slots[*index].actions.push_back(std::move(action));
 }
 
+// The callback is released right after it runs, or with the service when the process ends before its owner.
+void LifetimesService::onEnd(HaylenOwner target, HaylenCallback callback) {
+    auto held = std::make_shared<ContractCallback>(callback);
+    if (!held->isPresent()) {
+        throw ContractError(HAYLEN_RESULT_INVALID, "The function \"Lifetimes.onEnd\" needs a callback.");
+    }
+
+    if (target == 0) {
+        throw ContractError(HAYLEN_RESULT_INVALID, "The owner 0 never ends, so nothing waits for its end. Name an owner that \"Lifetimes.create\" made.");
+    }
+
+    // clang-format off
+    onEnd(target, [this, held, target] {
+        const HaylenCoreLifetimesEnded form = LifetimesClient::Ended::toC({.target = target, .next = nullptr});
+        try {
+            held->invoke(form.header);
+        } catch (...) {
+            report(std::current_exception());
+        }
+
+        held->release();
+    });
+    // clang-format on
+}
+
 void LifetimesService::releaseOnEnd(HaylenOwner owner, const std::shared_ptr<ContractCallback>& callback) {
     // clang-format off
     onEnd(owner, [weak = std::weak_ptr(callback)] {

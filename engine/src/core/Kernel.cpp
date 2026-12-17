@@ -3,6 +3,7 @@
 #include <array>
 #include <exception>
 #include <format>
+#include <functional>
 #include <mutex>
 #include <utility>
 
@@ -27,12 +28,16 @@
 namespace haylen::core {
 
 struct Kernel::State {
-    // A sink of the log that fails reaches the frame thread of the engine that runs as the failure of a delivery of the process.
-    // clang-format off
-    explicit State(Kernel& kernel) : log(lifetimes, [&kernel](std::exception_ptr failure) {
-        kernel.post([failure](EventBus&) { std::rethrow_exception(failure); });
-    }), process(kernel, lifetimes) {}
-    // clang-format on
+    explicit State(Kernel& kernel) : lifetimes(toFrame(kernel)), log(lifetimes, toFrame(kernel)), process(kernel, lifetimes) {}
+
+    // A callback of the contract that fails where no caller hears it, such as a sink of the log or the end of an owner, reaches the frame thread of the engine that runs as the failure of a delivery of the process.
+    [[nodiscard]] static std::function<void(std::exception_ptr)> toFrame(Kernel& kernel) {
+        // clang-format off
+        return [&kernel](std::exception_ptr failure) {
+            kernel.post([failure](EventBus&) { std::rethrow_exception(failure); });
+        };
+        // clang-format on
+    }
 
     ServiceRegistry services;
     LifetimesService lifetimes;
