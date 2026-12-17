@@ -98,6 +98,7 @@
         "kind": {"enum": ["singleton", "registry"]},
         "source": {"type": "boolean", "description": "Whether only code built from source with the SDK may require the service, which prebuilt binaries cannot."},
         "documentation": {"$ref": "#/$defs/documentation"},
+        "absent": {"type": "string", "minLength": 1, "description": "The sentence that says why every call of the service fails where no plugin provides it, which its client throws with the error `unsupported`."},
         "enums": {"type": "array", "items": {"$ref": "#/$defs/enum"}},
         "structs": {"type": "array", "items": {"$ref": "#/$defs/struct"}},
         "events": {"type": "array", "items": {"$ref": "#/$defs/struct"}, "description": "The events that the provider of the service publishes, each a type of the type registry nested in the client of the service."},
