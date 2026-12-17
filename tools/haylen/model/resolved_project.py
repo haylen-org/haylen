@@ -10,17 +10,16 @@ from haylen.model.package_layout import PackageLayout
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_value import ResolvedValue
 from haylen.model.selected_sdk import SelectedSdk
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 
 
 @dataclass(frozen=True)
 class ResolvedProject:
-    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
+    """Everything one effective target builds, resolved once from `haylen.json` and the plugins and never changed: the app, the target of its one architecture with the oldest system version that the resolution settled, the SDK slice, the plugins in load order with their parameters, the merged contributions, the settings of the app for the platform, the native libraries, the permissions and the oldest system version. Backends consume it and never resolve plugins again. Its paths name inputs that may change, so a backend detects changes before it reuses a preparation."""
 
     app: AppManifest
     package: PackageLayout
-    target: TargetId
-    target_name: str
+    target: Target
     platform: str
     engine_configuration: Configuration
     sdk: SelectedSdk
@@ -53,7 +52,6 @@ class ResolvedProject:
     def describe(self) -> dict[str, object]:
         return {
             "target": self.target.describe(),
-            "targetName": self.target_name,
             "platform": self.platform,
             "kind": self.app.kind.value,
             "engineConfiguration": self.engine_configuration.value,

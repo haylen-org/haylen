@@ -4,7 +4,7 @@ from haylen.core.errors.invalid_option_error import InvalidOptionError
 
 
 class OptionValues:
-    """The `--option name=value` arguments of the commands that hand options to a capability of a backend, such as a package format or a signing key. A name given more than once gathers its values into a list, such as the depots of a store."""
+    """The `--option name=value` arguments of the commands that hand options to an operation of a backend, such as a package format or a signing key. A name given more than once gathers its values into a list, such as the depots of a store."""
 
     @staticmethod
     def add(parser: argparse.ArgumentParser, help_text: str) -> None:

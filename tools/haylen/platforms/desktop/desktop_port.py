@@ -1,5 +1,5 @@
+import dataclasses
 import shutil
-from types import MappingProxyType
 
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.cmake.engine_sdk_tree import EngineSdkTree
@@ -11,11 +11,9 @@ from haylen.extensions.engine_port import EnginePort
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.host_tool import HostTool
 from haylen.model.port_description import PortDescription
-from haylen.model.port_target import PortTarget
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
-from haylen.model.target_environment import TargetEnvironment
 from haylen.native.desktop_system import DesktopSystem
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.apple_sdk import AppleSdk
@@ -33,31 +31,17 @@ class DesktopPort(EnginePort):
     TOOLS = ("cmake", "ninja", "haylen-shaderc")
 
     def describe(self) -> PortDescription:
-        targets = tuple(DesktopPort.port_target(system) for system in DesktopSystem.all())
-        return PortDescription(DesktopPort.NAME, Contract.ENGINE_PORT, DesktopPort.VERSION, targets, DesktopPort.TOOLS, (DesktopPort.PLAYER, DesktopPort.CONTENT_TOOL))
-
-    @staticmethod
-    def port_target(system: DesktopSystem) -> PortTarget:
-        return PortTarget(
-            name=f"desktop-{system.name}",
-            system=system.name,
-            environment=TargetEnvironment.HOST,
-            abis=system.abis,
-            toolchain=system.toolchain,
-            runtime=system.runtime,
-            minimum_system_version=system.minimum_system_version,
-            graphics_apis=system.graphics_apis,
-            shader_languages=system.shader_languages,
-            capabilities=DesktopSystem.CAPABILITIES,
-        )
+        targets = tuple(system.engine_target() for system in DesktopSystem.all())
+        return PortDescription(DesktopPort.NAME, Contract.ENGINE_PORT, DesktopPort.VERSION, targets, DesktopPort.TOOLS, (DesktopPort.PLAYER, DesktopPort.CONTENT_TOOL), frozenset())
 
     def check_environment(self, target: str) -> EnvironmentReport:
-        port_target = self.describe().target(target)
+        engine = self.describe().target(target)
         problems = []
-        if port_target is not None and port_target.system != Host.system():
-            problems.append(f'The engine port "{DesktopPort.NAME}" builds the SDK of "{port_target.system}" only on a "{port_target.system}" machine, and this one runs "{Host.system()}".')
+        if engine is not None and engine.target.system != Host.system():
+            system = engine.target.system
+            problems.append(f'The engine port "{DesktopPort.NAME}" builds the SDK of "{system}" only on a "{system}" machine, and this one runs "{Host.system()}".')
         tools = [BuildTools.CMAKE.status()]
-        if port_target is not None and port_target.system == "linux":
+        if engine is not None and engine.target.system == "linux":
             tools.extend(LinuxToolchain.statuses())
         # The build of Windows runs through Visual Studio, and the OpenSSL of its network configures itself with Perl and assembles with NASM, which other systems do not need.
         if Host.system() == "windows":
@@ -69,7 +53,7 @@ class DesktopPort(EnginePort):
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         system = DesktopSystem.host()
         description = self.describe()
-        foreign = [name for name in request.targets if description.target(name) is None or description.target(name).system != Host.system()]
+        foreign = [name for name in request.targets if description.target(name) is None or description.target(name).target.system != Host.system()]
         if foreign:
             raise UnsupportedTargetError(
                 f'The engine port "{DesktopPort.NAME}" builds only the SDK of this machine, "{Host.system()}", so it cannot build {", ".join(f'"{name}"' for name in foreign)}.'
@@ -101,19 +85,9 @@ class DesktopPort(EnginePort):
             "player": player.relative_to(request.folder).as_posix(),
             SdkSlice.SHADERS: (installed / SdkSlice.SHADERS_FOLDER).relative_to(request.folder).as_posix(),
         }
-        added = SdkSlice(
-            system=system.name,
-            environment=TargetEnvironment.HOST,
-            architectures=(Host.architecture(),),
-            abi=system.abis[Host.architecture()],
-            toolchain=system.toolchain,
-            runtime=system.runtime,
-            minimum_system_version=system.minimum_system_version,
-            graphics_apis=tree.graphics_apis(),
-            capabilities=DesktopSystem.CAPABILITIES,
-            libraries=MappingProxyType(EngineSdkTree.libraries(installed, request.folder)),
-            files=MappingProxyType(files),
-        )
+        # The slice holds the graphics APIs that the engine tree built, which a machine without the SDK of one leaves out.
+        built = dataclasses.replace(system.engine_target(), graphics_apis=tree.graphics_apis())
+        added = SdkSlice.of(built, (Host.architecture(),), EngineSdkTree.libraries(installed, request.folder), files)
         tools = (
             HostTool(DesktopPort.CONTENT_TOOL, system.name, Host.architecture(), content_tool.relative_to(request.folder).as_posix()),
             HostTool(DesktopPort.PLAYER, system.name, Host.architecture(), player.relative_to(request.folder).as_posix()),

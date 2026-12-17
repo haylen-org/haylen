@@ -14,22 +14,22 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.app_target import AppTarget
 from haylen.model.build_product import BuildProduct
-from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.contribution_type import ContributionType
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.merge_mode import MergeMode
+from haylen.model.operation import Operation
 from haylen.model.override_section import OverrideSection
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.model.target_description import TargetDescription
+from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
-from haylen.model.target_id import TargetId
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.preparation import Preparation
@@ -47,6 +47,7 @@ class PortBackend(PlatformBackend):
     TARGET = "test-port"
     SYSTEM = "test-port"
     TOOLCHAIN = "test-port-cc"
+    MINIMUM_SYSTEM_VERSION = "1.0"
     RELEASE_PROFILE = "test-port"
     # The runtime of the test port compiles on the desktops, whose machines play its apps.
     HOSTS = frozenset({"macos", "linux", "windows"})
@@ -67,14 +68,11 @@ class PortBackend(PlatformBackend):
 
     def describe(self) -> PlatformDescription:
         architecture = Host.architecture()
-        target = TargetDescription(
-            name=PortBackend.TARGET,
-            system=PortBackend.SYSTEM,
+        abis = MappingProxyType({architecture: f"{PortBackend.SYSTEM}-{architecture}"})
+        target = AppTarget(
+            target=Target(PortBackend.TARGET, PortBackend.SYSTEM, TargetEnvironment.HOST, abis, PortBackend.TOOLCHAIN, PortBackend.MINIMUM_SYSTEM_VERSION),
             platform=PortBackend.SYSTEM,
-            environment=TargetEnvironment.HOST,
-            abis=MappingProxyType({architecture: f"{PortBackend.SYSTEM}-{architecture}"}),
             default_architectures=(architecture,),
-            toolchain=PortBackend.TOOLCHAIN,
             kinds=frozenset({AppKind.LUA}),
             hosts=PortBackend.HOSTS,
             host_default=frozenset(),
@@ -97,13 +95,13 @@ class PortBackend(PlatformBackend):
             MappingProxyType({}),
             "The executable of the app of the test port.",
         )
-        capabilities = frozenset({Capability.PREPARE, Capability.BUILD, Capability.VERIFY, Capability.RUN})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
         return PlatformDescription(
             PortBackend.NAME,
             Contract.BACKEND,
             PortBackend.VERSION,
             (target,),
-            capabilities,
+            operations,
             ("cmake", "ninja"),
             MappingProxyType({LinkedParts.TYPE: part}),
             MappingProxyType({PortAppProject.SECTION: section}),
@@ -112,7 +110,7 @@ class PortBackend(PlatformBackend):
     def check_app(self, app: AppManifest, target: str) -> None:
         """Every app suits the targets of this backend, whatever `haylen.json` chooses."""
 
-    def check_environment(self, target: TargetId) -> EnvironmentReport:
+    def check_environment(self, target: Target) -> EnvironmentReport:
         problems = []
         if Host.system() not in PortBackend.HOSTS:
             problems.append(f'The apps of the test port build on macOS, Windows and Linux, and this machine runs "{Host.system()}".')

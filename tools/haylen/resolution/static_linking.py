@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.model.capability import Capability
 from haylen.model.native_library import NativeLibrary
 
 
@@ -9,17 +10,16 @@ class StaticLinking:
 
     # The platforms whose apps may choose to link a library statically while they load dynamic libraries too.
     CHOOSING_PLATFORMS = ("ios", "catalyst", "tvos", "visionos")
-    DYNAMIC_LIBRARIES = "dynamicLibraries"
 
     @staticmethod
-    def links_statically(library: NativeLibrary, capabilities: Iterable[str]) -> bool:
+    def links_statically(library: NativeLibrary, capabilities: Iterable[Capability]) -> bool:
         """Whether a library that ships to a target links statically, which every library does where the SDK slice loads no dynamic library."""
-        return library.static or StaticLinking.DYNAMIC_LIBRARIES not in set(capabilities)
+        return library.static or Capability.DYNAMIC_LIBRARIES not in set(capabilities)
 
     @staticmethod
-    def check(libraries: Iterable[NativeLibrary], platform: str, target_name: str, capabilities: Iterable[str]) -> None:
+    def check(libraries: Iterable[NativeLibrary], platform: str, target_name: str, capabilities: Iterable[Capability]) -> None:
         """Fails on a library that links statically where the target loads it dynamically, and on a library without symbols where the target links every library statically."""
-        loads_dynamic = StaticLinking.DYNAMIC_LIBRARIES in set(capabilities)
+        loads_dynamic = Capability.DYNAMIC_LIBRARIES in set(capabilities)
         for library in libraries:
             if library.static and loads_dynamic and platform not in StaticLinking.CHOOSING_PLATFORMS:
                 raise InvalidManifestError(

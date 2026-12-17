@@ -44,10 +44,10 @@ class AndroidLauncher:
             serial, state = line.split()[:2]
             kind = "emulator" if serial.startswith("emulator-") else "device"
             if state != "device":
-                found.append(Device(serial, serial, kind, AndroidLauncher.SYSTEM, "", state, (AndroidPlatform.TARGET,)))
+                found.append(Device(serial, serial, kind, AndroidLauncher.SYSTEM, "", state, (AndroidPlatform.TARGET.name,)))
                 continue
             version = self.bridge.property(serial, "ro.build.version.release")
-            found.append(Device(serial, self.bridge.name(serial), kind, AndroidLauncher.SYSTEM, version, "ready", (AndroidPlatform.TARGET,)))
+            found.append(Device(serial, self.bridge.name(serial), kind, AndroidLauncher.SYSTEM, version, "ready", (AndroidPlatform.TARGET.name,)))
         return tuple(found)
 
     @staticmethod

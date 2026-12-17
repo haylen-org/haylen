@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from haylen.model.port_capability import PortCapability
-from haylen.model.port_target import PortTarget
+from haylen.model.engine_target import EngineTarget
+from haylen.model.operation import Operation
 
 
 @dataclass(frozen=True)
@@ -11,10 +11,10 @@ class PortDescription:
     name: str
     contract: int
     version: str
-    targets: tuple[PortTarget, ...]
+    targets: tuple[EngineTarget, ...]
     tools: tuple[str, ...]
     host_tools: tuple[str, ...]
-    capabilities: frozenset[PortCapability] = frozenset()
+    operations: frozenset[Operation]
 
-    def target(self, name: str) -> PortTarget | None:
+    def target(self, name: str) -> EngineTarget | None:
         return next((target for target in self.targets if target.name == name), None)

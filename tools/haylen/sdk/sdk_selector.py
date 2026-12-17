@@ -7,7 +7,7 @@ from haylen.model.configuration import Configuration
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.model.selected_sdk import SelectedSdk
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 
 
 @dataclass(frozen=True)
@@ -17,8 +17,8 @@ class SdkSelector:
     manifests: tuple[SdkManifest, ...]
     revision: str
 
-    def select(self, target: TargetId, target_name: str, engine_configuration: Configuration, minimum_system_version: str | None, graphics_apis: tuple[str, ...]) -> SelectedSdk:
-        build = f'Build it with "haylen sdk build --target {target_name} --config {engine_configuration.value}".'
+    def select(self, target: Target, engine_configuration: Configuration, minimum_system_version: str | None, graphics_apis: tuple[str, ...]) -> SelectedSdk:
+        build = f'Build it with "haylen sdk build --target {target.name} --config {engine_configuration.value}".'
         reasons: list[str] = []
         for manifest in self.manifests:
             for candidate in manifest.slices:
@@ -30,11 +30,11 @@ class SdkSelector:
                 reasons.append(f"The SDK `{Repository.shown(manifest.folder)}` {reason}")
 
         if not reasons:
-            raise IncompatibleSdkError(f'No installed SDK holds the engine for "{target_name}" on "{target.architecture}". {build}')
+            raise IncompatibleSdkError(f'No installed SDK holds the engine for "{target.name}" on "{target.architecture}". {build}')
         lines = "\n".join(f"  {reason}" for reason in reasons)
-        raise IncompatibleSdkError(f'No installed SDK serves "{target_name}" on "{target.architecture}". {build}\n{lines}')
+        raise IncompatibleSdkError(f'No installed SDK serves "{target.name}" on "{target.architecture}". {build}\n{lines}')
 
-    def lacks(self, target: TargetId, engine_configuration: Configuration) -> bool:
+    def lacks(self, target: Target, engine_configuration: Configuration) -> bool:
         """Tells whether no installed SDK of the current engine sources in a configuration holds a slice of the system, environment, architecture, binary interface and toolchain of a target, which only a build of its SDK makes."""
         for manifest in self.manifests:
             if manifest.configuration is not engine_configuration or manifest.revision != self.revision:
@@ -49,7 +49,7 @@ class SdkSelector:
     def mismatch(
         manifest: SdkManifest,
         candidate: SdkSlice,
-        target: TargetId,
+        target: Target,
         engine_configuration: Configuration,
         minimum_system_version: str | None,
         graphics_apis: tuple[str, ...],

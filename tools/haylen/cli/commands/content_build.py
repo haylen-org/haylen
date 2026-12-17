@@ -23,7 +23,7 @@ class ContentBuildCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         target, profile = ContentArguments.profile(arguments, session)
-        source = session.pipeline.release_package(Arguments.app_folder(arguments), target.description.name)
+        source = session.pipeline.release_package(Arguments.app_folder(arguments), target.name)
         previous = Path(arguments.previous_release).expanduser() if arguments.previous_release else None
         release = ContentArguments.releases(session).build(source, profile, previous)
 

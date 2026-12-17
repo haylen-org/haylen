@@ -3,7 +3,7 @@ import argparse
 from haylen.cli.command_session import CommandSession
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.app_target import AppTarget
 
 
 class ContentArguments:
@@ -18,12 +18,12 @@ class ContentArguments:
         )
 
     @staticmethod
-    def profile(arguments: argparse.Namespace, session: CommandSession) -> tuple[BackendRegistry.Target, str]:
+    def profile(arguments: argparse.Namespace, session: CommandSession) -> tuple[AppTarget, str]:
         """Returns the target that the command names with the content profile that its backend declares for it."""
         target = session.registry.target(arguments.target)
-        profile = target.description.release_profile
+        profile = target.release_profile
         if not profile:
-            raise UnsupportedTargetError(f'The target "{target.description.name}" ships no release, so it has no protected release. Name a target that ships apps.')
+            raise UnsupportedTargetError(f'The target "{target.name}" ships no release, so it has no protected release. Name a target that ships apps.')
         return target, profile
 
     @staticmethod

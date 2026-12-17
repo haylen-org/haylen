@@ -13,21 +13,21 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.app_target import AppTarget
 from haylen.model.build_product import BuildProduct
 from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.operation import Operation
 from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.signing_request import SigningRequest
-from haylen.model.target_description import TargetDescription
-from haylen.model.target_environment import TargetEnvironment
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.pipeline.generated_tree import GeneratedTree
@@ -61,28 +61,24 @@ class AndroidBackend(PlatformBackend):
     APKS = "apks"
 
     def describe(self) -> PlatformDescription:
-        target = TargetDescription(
-            name=AndroidPlatform.TARGET,
-            system=AndroidPlatform.SYSTEM,
+        target = AppTarget(
+            target=AndroidPlatform.TARGET,
             platform=AndroidPlatform.PLATFORM,
-            environment=TargetEnvironment.DEVICE,
-            abis=AndroidPlatform.ABIS,
             default_architectures=AndroidNdk.ABIS,
-            toolchain=AndroidPlatform.TOOLCHAIN,
             kinds=frozenset({AppKind.LUA, AppKind.CPP}),
             hosts=frozenset({"macos", "linux", "windows"}),
             host_default=frozenset(),
-            requires=frozenset({"dynamicLibraries"}),
+            requires=frozenset({Capability.DYNAMIC_LIBRARIES}),
             release_profile=AndroidPlatform.RELEASE_PROFILE,
             description="Phones, tablets and Android TV, in one APK with every ABI it is built for.",
         )
-        capabilities = frozenset(Capability)
+        operations = frozenset(Operation) - {Operation.JOIN}
         return PlatformDescription(
             AndroidBackend.NAME,
             Contract.BACKEND,
             AndroidBackend.VERSION,
             (target,),
-            capabilities,
+            operations,
             ("Android SDK", "Android NDK", "JDK", "Gradle", "bundletool", "cmake", "ninja", "adb"),
             MappingProxyType(AndroidContributions.types()),
             MappingProxyType({AndroidContributions.SECTION: AndroidContributions.section()}),
@@ -91,7 +87,7 @@ class AndroidBackend(PlatformBackend):
     def check_app(self, app: AppManifest, target: str) -> None:
         """Every app suits the targets of this backend, whatever `haylen.json` chooses."""
 
-    def check_environment(self, target: TargetId) -> EnvironmentReport:
+    def check_environment(self, target: Target) -> EnvironmentReport:
         sdk = AndroidSdk(self.context.environment)
         tools = (sdk.status()[0], AndroidNdk(sdk).status(), Java(self.context.environment).status(), Gradle.status(), Bundletool.status(), BuildTools.CMAKE.status(), BuildTools.NINJA.status())
         return EnvironmentReport(tools, ())

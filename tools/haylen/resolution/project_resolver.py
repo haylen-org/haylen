@@ -10,6 +10,7 @@ from haylen.core.schema_validator import SchemaValidator
 from haylen.core.version import Version
 from haylen.extensions.backend_registry import BackendRegistry
 from haylen.model.app_manifest import AppManifest
+from haylen.model.app_target import AppTarget
 from haylen.model.configuration import Configuration
 from haylen.model.contribution import Contribution
 from haylen.model.contribution_type import ContributionType
@@ -22,8 +23,7 @@ from haylen.model.product_request import ProductRequest
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.model.resolved_project import ResolvedProject
 from haylen.model.resolved_value import ResolvedValue
-from haylen.model.target_description import TargetDescription
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 from haylen.resolution.contribution_merger import ContributionMerger
 from haylen.resolution.plugin_resolver import PluginResolver
 from haylen.resolution.static_linking import StaticLinking
@@ -50,14 +50,14 @@ class ProjectResolver:
         app = self.plugins.app
         if request.configuration is Configuration.RELEASE:
             app.require_identifier(ProjectResolver.RELEASE_IDENTIFIER)
-        target = self.registry.target(request.target)
-        description = target.description
+        entry = self.registry.entry(request.target)
+        description = self.registry.target(request.target)
         if app.kind not in description.kinds:
             raise UnsupportedTargetError(f'The target "{description.name}" does not build apps of the kind "{app.kind.value}", and `{app.origin}` describes one.', origin=app.origin)
         sections = self.sections(app, description.platform)
-        ProjectResolver.check_native_platforms(app, frozenset(known.description.platform for known in self.registry.targets()))
-        target.backend.check_app(app, description.name)
-        target_ids = ProjectResolver.target_ids(description, request, app)
+        ProjectResolver.check_native_platforms(app, frozenset(known.platform for known in self.registry.targets()))
+        entry.backend.check_app(app, description.name)
+        targets = ProjectResolver.targets(description, request, app)
         loaded = self.plugins.load(request.configuration)
         types = ProjectResolver.contribution_types(self.registry, description.platform)
         resolved = self.plugins.for_platform(loaded, description.platform, types)
@@ -75,9 +75,9 @@ class ProjectResolver:
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 
         projects = []
-        for target_id in target_ids:
+        for target in targets:
             floor = str(minimum.value) if minimum.value is not None else None
-            sdk = self.sdks.select(target_id, description.name, request.engine_configuration, floor, graphics)
+            sdk = self.sdks.select(target, request.engine_configuration, floor, graphics)
             effective = minimum
             if minimum.value is None or Version.parse(sdk.slice.minimum_system_version) > Version.parse(str(minimum.value)):
                 effective = ResolvedValue(sdk.slice.minimum_system_version, f"the SDK `{Repository.shown(sdk.manifest.folder)}`", "The SDK runs on no older system.")
@@ -89,8 +89,7 @@ class ProjectResolver:
                 ResolvedProject(
                     app=app,
                     package=package,
-                    target=target_id,
-                    target_name=description.name,
+                    target=target.of_architecture(target.architecture, str(effective.value)),
                     platform=description.platform,
                     engine_configuration=request.engine_configuration,
                     sdk=sdk,
@@ -104,19 +103,20 @@ class ProjectResolver:
                 )
             )
 
-        return ResolvedProduct(request, target.platform.name, identity, tuple(projects), None)
+        return ResolvedProduct(request, entry.description.name, identity, tuple(projects), None)
 
     @staticmethod
-    def architectures(description: TargetDescription, request: ProductRequest, app: AppManifest) -> tuple[str, ...]:
+    def architectures(description: AppTarget, request: ProductRequest, app: AppManifest) -> tuple[str, ...]:
         """Returns the architectures that a request builds: the ones it names, or else the `architectures` of the section of the platform in `haylen.json`, or else the default architectures of the target. A request that names an architecture that the app leaves out fails with both owners."""
         named = app.platforms.get(description.platform, {}).get("architectures")
+        built = description.target.architectures
         if named is None:
             return tuple(request.architectures or description.default_architectures)
         key = f"platforms.{description.platform}.architectures"
-        unknown = [architecture for architecture in named if architecture not in description.abis]
+        unknown = [architecture for architecture in named if architecture not in built]
         if unknown:
             raise InvalidManifestError(
-                f'The key "{key}" of `{app.origin}` names {SchemaValidator.choices(unknown, "and")}, while "{description.name}" builds for {SchemaValidator.choices(description.architectures)}.',
+                f'The key "{key}" of `{app.origin}` names {SchemaValidator.choices(unknown, "and")}, while "{description.name}" builds for {SchemaValidator.choices(list(built))}.',
                 origin=app.origin,
             )
         left_out = [architecture for architecture in request.architectures or () if architecture not in named]
@@ -128,15 +128,14 @@ class ProjectResolver:
         return tuple(request.architectures or named)
 
     @staticmethod
-    def target_ids(description: TargetDescription, request: ProductRequest, app: AppManifest) -> tuple[TargetId, ...]:
-        """Returns what the request builds on each of its architectures, and fails on an architecture that the target does not build for."""
+    def targets(description: AppTarget, request: ProductRequest, app: AppManifest) -> tuple[Target, ...]:
+        """Returns the target of each architecture that the request builds, and fails on an architecture that the target does not build for."""
         architectures = ProjectResolver.architectures(description, request, app)
-        unknown = [architecture for architecture in architectures if architecture not in description.abis]
+        built = description.target.architectures
+        unknown = [architecture for architecture in architectures if architecture not in built]
         if unknown:
-            raise UnsupportedTargetError(f'The target "{description.name}" builds for {SchemaValidator.choices(description.architectures)}, not for {SchemaValidator.choices(unknown, "and")}.')
-        return tuple(
-            TargetId(description.system, architecture, description.abis[architecture], description.environment, request.configuration, description.toolchain) for architecture in architectures
-        )
+            raise UnsupportedTargetError(f'The target "{description.name}" builds for {SchemaValidator.choices(list(built))}, not for {SchemaValidator.choices(unknown, "and")}.')
+        return tuple(description.target.of_architecture(architecture) for architecture in architectures)
 
     @staticmethod
     def contribution_types(registry: BackendRegistry, platform: str) -> Mapping[str, ContributionType]:

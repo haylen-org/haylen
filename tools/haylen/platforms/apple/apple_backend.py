@@ -8,17 +8,17 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_manifest import AppManifest
 from haylen.model.build_product import BuildProduct
-from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.device import Device
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
+from haylen.model.operation import Operation
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 from haylen.model.verification_report import VerificationReport
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.symbol_files import SymbolFiles
@@ -47,23 +47,23 @@ class AppleBackend(PlatformBackend):
 
     def describe(self) -> PlatformDescription:
         host = Host.architecture()
-        capabilities = frozenset({Capability.PREPARE, Capability.BUILD, Capability.VERIFY, Capability.RUN, Capability.DEVICES})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN, Operation.DEVICES})
         targets = tuple(target.describe(host) for target in AppleTargets.ALL)
         return PlatformDescription(
             AppleBackend.NAME,
             Contract.BACKEND,
             AppleBackend.VERSION,
             targets,
-            capabilities,
+            operations,
             AppleBackend.TOOLS,
             AppleContributions.types(),
             AppleContributions.sections(),
         )
 
-    def check_environment(self, target: TargetId) -> EnvironmentReport:
+    def check_environment(self, target: Target) -> EnvironmentReport:
         if Host.system() != "macos":
             return EnvironmentReport((), (f'Xcode builds the apps of Apple platforms only on macOS, and this machine runs "{Host.system()}".',))
-        apple = AppleTargets.of_system(target.system, target.environment)
+        apple = AppleTargets.named(target.name)
         return EnvironmentReport((XcodeTools.xcode(), XcodeTools.sdk(apple.sdk, apple.xcode_platform), *XcodeTools.host_tools()), ())
 
     def check_app(self, app: AppManifest, target: str) -> None:

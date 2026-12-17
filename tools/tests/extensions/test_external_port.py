@@ -136,7 +136,7 @@ class ExternalPortTest:
 
     def test_a_capability_that_the_backend_does_not_declare_stops_the_command(self, installed: ExtensionEnvironment, sdk: dict):
         failure = ExtensionEnvironment.error(ExternalPortTest.app(installed, "package", "--format", "installer", "--config", "Debug", "--json"))
-        assert failure == {"code": "missingCapability", "message": 'The backend "test-port" of "test-port" does not package apps.'}
+        assert failure == {"code": "missingOperation", "message": 'The backend "test-port" of "test-port" does not package apps.'}
 
     def test_an_architecture_that_the_target_does_not_build_stops_the_resolution(self, installed: ExtensionEnvironment):
         other = "x86_64" if Host.architecture() == "arm64" else "arm64"

@@ -16,22 +16,21 @@ from haylen.extensions.contract import Contract
 from haylen.extensions.platform_backend import PlatformBackend
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.app_target import AppTarget
 from haylen.model.build_product import BuildProduct
-from haylen.model.capability import Capability
 from haylen.model.configuration import Configuration
 from haylen.model.contribution_type import ContributionType
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.merge_mode import MergeMode
+from haylen.model.operation import Operation
 from haylen.model.override_section import OverrideSection
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_product import ResolvedProduct
-from haylen.model.target_description import TargetDescription
-from haylen.model.target_environment import TargetEnvironment
-from haylen.model.target_id import TargetId
+from haylen.model.target import Target
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 from haylen.native.machine_folders import MachineFolders
@@ -82,14 +81,10 @@ class WebBackend(PlatformBackend):
     ISOLATING_OPENER = "same-origin"
 
     def describe(self) -> PlatformDescription:
-        target = TargetDescription(
-            name=WebBackend.TARGET,
-            system=WebPort.SYSTEM,
+        target = AppTarget(
+            target=WebPort.TARGET,
             platform=WebBackend.PLATFORM,
-            environment=TargetEnvironment.DEVICE,
-            abis=WebPort.ABIS,
             default_architectures=(WebPort.ARCHITECTURE,),
-            toolchain=WebPort.TOOLCHAIN,
             kinds=frozenset({AppKind.LUA, AppKind.CPP}),
             hosts=frozenset({"macos", "windows", "linux"}),
             host_default=frozenset(),
@@ -102,13 +97,13 @@ class WebBackend(PlatformBackend):
             WebProject.CONTRIBUTION, platforms, MappingProxyType(WebBackend.WEB_MODULE), (), MergeMode.ACCUMULATE, "An ES module that the page imports and loads before the app starts."
         )
         section = OverrideSection(WebBackend.PLATFORM, platforms, MappingProxyType(WebBackend.SECTION), MappingProxyType({}), "The page scripts and the files of the site of the app.")
-        capabilities = frozenset({Capability.PREPARE, Capability.BUILD, Capability.VERIFY, Capability.RUN})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.RUN})
         return PlatformDescription(
             WebBackend.NAME,
             Contract.BACKEND,
             WebBackend.VERSION,
             (target,),
-            capabilities,
+            operations,
             ("cmake", "ninja", "Emscripten"),
             MappingProxyType({WebProject.CONTRIBUTION: module}),
             MappingProxyType({WebBackend.PLATFORM: section}),
@@ -117,7 +112,7 @@ class WebBackend(PlatformBackend):
     def check_app(self, app: AppManifest, target: str) -> None:
         """Every app suits the targets of this backend, whatever `haylen.json` chooses."""
 
-    def check_environment(self, target: TargetId) -> EnvironmentReport:
+    def check_environment(self, target: Target) -> EnvironmentReport:
         """Needs CMake and Ninja to link a runtime. Emscripten installs on the first build that links one."""
         return EnvironmentReport((BuildTools.CMAKE.status(), BuildTools.NINJA.status()), ())
 
