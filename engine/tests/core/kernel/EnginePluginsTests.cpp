@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +26,7 @@
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/plugins/NetPlugin.hpp"
+#include "haylen/plugins/VideoPlugin.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
@@ -225,6 +229,35 @@ TEST_F(EnginePluginsTest, ChoosesTheProviderOfAServiceThatTwoPluginsProvide) {
     const auto* chosen = static_cast<const Recorder*>(fixture.engine().findObject(Names::intern("test.Tool")).self);
     ASSERT_NE(chosen, nullptr);
     EXPECT_EQ(chosen->getId(), "test.second");
+}
+
+TEST_F(EnginePluginsTest, RemovesAndChoosesThePluginsThatTheEngineSectionOfHaylenJsonNames) {
+    std::vector<std::string> steps;
+    const std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Plugins", "identifier": "com.haylen.plugins", "engine": {"remove": ["haylen.video", "test.first"], "choose": {"test.Tool": "test.third"}}})"}};
+    // clang-format off
+    auto application = std::make_unique<test::TestApplication>(nullptr, [&steps](PluginSet& set) {
+        set.add(std::make_unique<Recorder>("test.first", steps, "test.Tool", ""));
+        set.add(std::make_unique<Recorder>("test.second", steps, "test.Tool", ""));
+        set.add(std::make_unique<Recorder>("test.third", steps, "test.Tool", ""));
+    });
+    // clang-format on
+    test::EngineFixture fixture(files, std::move(application));
+
+    EXPECT_EQ(fixture.engine().findService<plugins::VideoPlugin>(), nullptr);
+    EXPECT_NE(fixture.engine().findService<plugins::NetPlugin>(), nullptr);
+    const auto* chosen = static_cast<const Recorder*>(fixture.engine().findObject(Names::intern("test.Tool")).self);
+    ASSERT_NE(chosen, nullptr);
+    EXPECT_EQ(chosen->getId(), "test.third");
+    EXPECT_EQ(std::ranges::count(steps, "test.first"), 0);
+
+    // A removal of a plugin that neither the engine nor the app adds stops the app with the key of "haylen.json".
+    test::TestApplication emptyApplication(nullptr, {});
+    try {
+        (void)Engine::createPlugins(fixture.host(), emptyApplication, {.remove = {"test.missing"}, .choose = {}});
+        FAIL() << "The set removed a plugin that it does not hold.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The \"engine.remove\" list of \"haylen.json\" names the plugin \"test.missing\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".");
+    }
 }
 
 TEST_F(EnginePluginsTest, StacksWrappersInFrontOfAService) {

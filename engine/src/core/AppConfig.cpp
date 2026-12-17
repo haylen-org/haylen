@@ -24,7 +24,7 @@
 
 namespace haylen::core {
 
-const std::array<std::string_view, 30> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "graphics3d", "physics3d", "native", "plugins", "category", "kind", "cpp", "platforms"};
+const std::array<std::string_view, 31> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "debug", "content", "localization", "graphics3d", "physics3d", "native", "engine", "plugins", "category", "kind", "cpp", "platforms"};
 
 const std::array<std::pair<std::string_view, content::Delivery>, 3> AppConfig::kDeliveryNames{{{"required", content::Delivery::Required}, {"prefetch", content::Delivery::Prefetch}, {"onDemand", content::Delivery::OnDemand}}};
 
@@ -347,6 +347,47 @@ void AppConfig::readPlugins(const Json& section, AppConfig& config) {
     }
 }
 
+AppConfig::EnginePlugins AppConfig::readEngine(const Json& section) {
+    if (!section.is_object()) {
+        throw std::invalid_argument("The \"engine\" section of \"haylen.json\" must be an object with the optional keys \"remove\" and \"choose\".");
+    }
+
+    JsonValidator::requireKnownKeys(section, {"remove", "choose"}, "the \"engine\" section of \"haylen.json\"");
+
+    EnginePlugins engine;
+    if (const auto remove = section.find("remove"); remove != section.end()) {
+        const bool texts = remove->is_array() && std::ranges::all_of(*remove, [](const Json& id) { return id.is_string() && !id.get_ref<const std::string&>().empty(); });
+        if (!texts) {
+            throw std::invalid_argument("The \"engine.remove\" list of \"haylen.json\" must be a list of plugin ids, such as [\"haylen.video\"].");
+        }
+
+        for (const Json& id : *remove) {
+            const std::string& removed = id.get_ref<const std::string&>();
+            if (std::ranges::find(engine.remove, removed) != engine.remove.end()) {
+                throw std::invalid_argument("The \"engine.remove\" list of \"haylen.json\" names the plugin \"" + removed + "\" twice. Name it once.");
+            }
+
+            engine.remove.push_back(removed);
+        }
+    }
+
+    const auto choose = section.find("choose");
+    if (choose == section.end()) {
+        return engine;
+    }
+
+    const bool texts = choose->is_object() && std::ranges::all_of(choose->items(), [](const auto& item) { return item.value().is_string() && !item.value().template get_ref<const std::string&>().empty(); });
+    if (!texts) {
+        throw std::invalid_argument("The \"engine.choose\" section of \"haylen.json\" must name a plugin for each service, such as {\"haylen.physics2d.Backends\": \"my-physics\"}.");
+    }
+
+    for (const auto& [service, id] : choose->items()) {
+        engine.choose.emplace(service, id.get<std::string>());
+    }
+
+    return engine;
+}
+
 AppConfig::Plugin AppConfig::readPlugin(const std::string& id, const Json& entry) {
     if (!entry.is_object()) {
         throw std::invalid_argument("The plugin \"" + id + "\" in \"haylen.json\" must be an object with the optional keys \"path\", \"git\", \"ref\" and \"parameters\".");
@@ -491,6 +532,15 @@ std::map<std::string, AppConfig::Plugin> AppConfig::readPlugins(const io::Packag
 
     requirePluginManifests(package, config);
     return std::move(config.plugins);
+}
+
+AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package) {
+    const Json document = JsonValidator::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    if (!document.is_object() || !document.contains("engine")) {
+        return {};
+    }
+
+    return readEngine(document.at("engine"));
 }
 
 // The sections that the application reads itself stay as `haylen.json` wrote them, and every other key is one that the engine reads.
@@ -873,6 +923,10 @@ AppConfig AppConfig::fromJson(const Json& document, std::span<const std::string_
         config.native = document.at("native");
     }
 
+    if (document.contains("engine")) {
+        config.engine = readEngine(document.at("engine"));
+    }
+
     if (document.contains("plugins")) {
         readPlugins(document.at("plugins"), config);
     }
@@ -967,6 +1021,11 @@ Json AppConfig::toJson() const {
         pluginsJson[id] = std::move(written);
     }
 
+    Json engineJson = {{"remove", engine.remove}, {"choose", Json::object()}};
+    for (const auto& [service, id] : engine.choose) {
+        engineJson["choose"][service] = id;
+    }
+
     Json localizationJson = Json::object();
     if (!localization.folder.empty()) {
         localizationJson["folder"] = localization.folder;
@@ -981,7 +1040,7 @@ Json AppConfig::toJson() const {
     }
 
     Json document{
-        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", graphics::Viewport::scalingPolicyName(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", audio::Session::categoryName(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", audio::OutputSettings::latencyName(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"plugins", pluginsJson},
+        {"name", name}, {"identifier", identifier}, {"version", version}, {"build", build}, {"description", description}, {"company", company}, {"copyright", copyright}, {"website", website}, {"window", windowJson}, {"design", {{"width", JsonNumber::fromFloat(designSize.x)}, {"height", JsonNumber::fromFloat(designSize.y)}, {"scaling", graphics::Viewport::scalingPolicyName(scaling)}}}, {"orientation", platform::Window::orientationName(orientation)}, {"fixedRate", fixedRate}, {"maxFrameTime", maxFrameTime}, {"clearColor", clearColor.toHex()}, {"splash", splashJson}, {"lifecycle", {{"pauseOnBackground", lifecycle.pauseOnBackground}, {"pauseOnFocusLoss", lifecycle.pauseOnFocusLoss}, {"muteOnFocusLoss", lifecycle.muteOnFocusLoss}}}, {"audio", {{"iosSession", audio::Session::categoryName(audioSession.category)}, {"mixWithOthers", audioSession.mixWithOthers}, {"latency", audio::OutputSettings::latencyName(audioOutput.latency)}, {"limiter", audioOutput.limiter}}}, {"input", {{"mouseAsTouch", input.mouseAsTouch}, {"touchAsMouse", input.touchAsMouse}, {"scrollSpeed", JsonNumber::fromFloat(input.scrollSpeed)}}}, {"ui", {{"scaleMode", std::string(ui::Scaling::modeName(uiScaling.mode))}, {"scale", JsonNumber::fromFloat(uiScaling.factor)}}}, {"debug", debugJson}, {"content", contentJson}, {"localization", localizationJson}, {"graphics3d", graphics3d}, {"physics3d", physics3d}, {"native", native}, {"engine", engineJson}, {"plugins", pluginsJson},
     };
     for (const auto& [section, value] : sections) {
         document[section] = value;
