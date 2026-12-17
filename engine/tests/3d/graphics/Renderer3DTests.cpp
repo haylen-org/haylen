@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -1874,6 +1875,27 @@ TEST_F(Renderer3DTest, DrawsTheOutlinesOfAFrameThatRepeatsWithoutAllocating) {
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(drawn, empty);
+}
+
+// The numbers of logarithmic depth that a view hands its programs and effects let reversed depth, which `haylen_log_depth` of the shader library takes as the base 2 logarithm of the far distance over the distance times the second number, hold two surfaces ten centimeters apart fifty kilometers away more than 8 steps of a float apart, while the depth from the near plane onward, which reversed depth would subtract from 1, rounds them at most 3 steps apart, where the rounding of the logarithm of a GPU swaps them.
+TEST_F(Renderer3DTest, GivesReversedLogarithmicDepthTheStepsOfFloatsNearTheFarPlane) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({0.0F, 0.0F, -1.0F}, Material3D::create()));
+    camera.effects = {"recorded"};
+    camera.nearPlane = 0.01F;
+    camera.farPlane = 100000.0F;
+    camera.logarithmicDepth = true;
+    renderWorldEachFrame();
+    fixture.frames(1);
+    ASSERT_EQ(effect->runs, 1);
+
+    const std::array<float, 4>& numbers = effect->reconstruction.depth;
+    const auto reversed = [&](float distance) { return -std::log2(distance * numbers[3]) * numbers[1]; };
+    const auto spread = [&](float distance) { return std::log2(distance * numbers[0]) * numbers[1]; };
+    const auto steps = [](float larger, float smaller) { return std::bit_cast<std::int32_t>(larger) - std::bit_cast<std::int32_t>(smaller); };
+    EXPECT_GT(steps(reversed(49999.9F), reversed(50000.0F)), 8);
+    EXPECT_LE(steps(spread(50000.0F), spread(49999.9F)), 3);
 }
 
 // A camera that names effects draws its opaque and masked surfaces into a G-buffer of one sample before its view, without the blended ones, the effects run in the order it names them with the images and the numbers of the view, and the lit surfaces read the occlusion image only once an effect wrote it.
