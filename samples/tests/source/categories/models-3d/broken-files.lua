@@ -1,7 +1,6 @@
 -- Broken files: glTF files that the reader refuses, each with the sentence that names the file and what is wrong with it, next to a cottage that reads well. One file names an accessor it does not have, one a buffer that is not in the package, one a buffer outside the package, one has a node that is its own ancestor, one requires pictures in a format the engine does not read, and one is a picture with the extension of a model. The person steps through the files, read on the frame thread or in the background, and a refused file shows a red crate in place of the model with the sentence of the reader over it.
 local gltf = require('haylen.gltf')
 local graphics2d = require('haylen.graphics2d')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -43,10 +42,11 @@ function BrokenFiles:enter()
     self.background = false
     self.path = BrokenFiles.files[2].id
     self.spin = 0
-    self.crate = world:add({mesh = shapes.box(0.9), materials = {graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.24, b = 0.2, a = 1}, roughness = 0.6})}, transform = m.compose({0, 0.45, 0})})
+    self.crate = world:add({mesh = shapes.box(0.9), materials = {self:material('bad')}, transform = m.compose({0, 0.45, 0})})
     self:checkEvery()
     self:read()
-    self.orbit:frame(m.box({-1.4, 0, -1.4}, {1.4, 2, 1.4}))
+    self:look({bounds = m.box({-1.4, 0, -1.4}, {1.4, 2, 1.4})})
+    self:ground()
 
     self:frame({
         hint = 'A file that the reader refuses never shows half a model. The sentence names the file and what is wrong, and the app keeps running, so it can show something else in its place.',
