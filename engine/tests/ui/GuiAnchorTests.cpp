@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
@@ -15,6 +16,7 @@
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuiAnchor.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -160,6 +162,21 @@ TEST_F(GuiAnchorTest, RefusesAnAnchorOnAGuiOfARegion) {
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Region"})"), Placement::Region);
     EXPECT_THROW(gui->setAnchor(at({0.0F, 0.0F})), std::invalid_argument);
     EXPECT_EQ(gui->getAnchor(), nullptr);
+}
+
+// A GUI that its anchor scales shrinks around its pivot, while its leader still reaches the point it names, with the dot on that point.
+TEST_F(GuiAnchorTest, DrawsTheLeaderToItsPointWhileTheGuiScales) {
+    const std::shared_ptr<FixedAnchor> anchor = at({400.0F, 300.0F});
+    anchor->spot.scale = 0.5F;
+    anchor->spot.leader = GuiAnchor::Leader{.point = {520.0F, 460.0F}};
+    const std::shared_ptr<Gui> gui = mountAnchored("scaled", anchor);
+    frames();
+
+    const DrawListPlayer::Drawn drawn = inspect(getUi());
+    const auto dot = std::ranges::find_if(drawn.shapes, [](const graphics2d::Shape& shape) { return shape.kind == graphics2d::Shape::Kind::Ellipse; });
+    ASSERT_NE(dot, drawn.shapes.end());
+    EXPECT_NEAR(dot->bounds.getCenter().x, 520.0F, 0.01F);
+    EXPECT_NEAR(dot->bounds.getCenter().y, 460.0F, 0.01F);
 }
 
 // A leader draws as a line from the GUI to its point with a dot on the point, and none while the GUI slides along the edge of the safe area, where the arrow points instead.
