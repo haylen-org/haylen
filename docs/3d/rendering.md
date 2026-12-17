@@ -570,7 +570,7 @@ Each view of a panorama draws 32 pixels past its part, so the effects that read 
 
 ## Effects of the lens
 
-An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `effects` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
+An effect of the lens runs on the light of a view after its antialiasing, before its tone mapping, such as the glow of bright light, the blur of a lens out of focus or the blur of motion. The `effects` of the [`post`](../lua-api/graphics3d.md#the-post-chain) of a camera name the effects that its views run, in order, each on the light that the one before left, so a depth of field before the bloom blurs the glow with the rest of the image. The automatic exposure of a view measures its light before them, so a glow never darkens the view. An effect of the scene, such as the light shafts, which is light that the air of the scene scatters, runs on the light of the view before its antialiasing instead, so the antialiasing gathers its edges over the jitter of the frames as it gathers the edges of the surfaces, and the automatic exposure measures it. The view runs the effects of the scene that its camera names first, in their order, and then those of the lens. Two more stages run after the tone mapping, on colors of the display: the [post materials](#post-materials) of an app run there, such as scanlines or the palette of an old screen. The built-in effects are `'bloom'`, `'lensFlares'`, `'lightShafts'`, `'depthOfField'`, `'motionBlur'`, `'radialBlur'` and `'lens'`, and every one takes options of its own through its constructor, as the [reference](../lua-api/graphics3d.md#bloom3d) lists.
 
 ### Settings of each camera
 
@@ -704,13 +704,53 @@ graphics3d.addPostEffect('film', film, {owner = self})
 camera.post = {effects = {'bloom', 'film'}}
 ```
 
+### Post materials
+
+A post material is a shader of the app that a view runs on its image at a stage of its post chain, such as a vignette of its own, scanlines, a dither or the palette of an old screen. Its stage, `'display'` by default, says what the image holds. At the stage of the display, the image holds the linear colors of the display after the tone mapping and the grading, from 0 to 1. At the stage of the output, it holds the colors encoded for the destination, such as with the curve of sRGB, so a palette compares the colors that people see. A material may also run at the stage of the scene, on light before the antialiasing, or of the lens, on light after it, as the built-in effects do. The view runs the effects of each stage in the order that its camera names them, so a camera with scanlines and a palette always draws the palette after the scanlines when the palette runs at the stage of the output.
+
+The views of the display and the output draw on an image of half floats of the size of the area of the view, and the view copies the result into its destination, so a material sees whole pixels of the screen at any resolution scale. A view of a stereo display or a turned display gets the same copy that a view without post materials gets.
+
+A source includes `haylen/post3d.glsl`, pastes `haylen_post3d_fragment` into its fragment stage, defines `vec4 haylen_post(HaylenPost p)`, which returns the color of a pixel, pastes `haylen_post3d_main` after it and declares its one program with the vertex stage `haylen_post3d_vs`. Its own uniform blocks start at binding 2 and its own textures at binding 1, as the [shader library](../graphics/shaders.md#the-shader-library) lists. The command `haylen app shaders` compiles it like any other shader of the app.
+
+```glsl
+@include haylen/post3d.glsl
+
+@fs scanlines_fs
+@include_block haylen_post3d_fragment
+
+layout(binding=2) uniform scanlines_params {
+    float strength;
+};
+
+vec4 haylen_post(HaylenPost p) {
+    float row = mod(floor(p.pixel.y), 2.0);
+    return vec4(p.color.rgb * (1.0 - strength * row), p.color.a);
+}
+
+@include_block haylen_post3d_main
+@end
+
+@program scanlines haylen_post3d_vs scanlines_fs
+```
+
+The app makes the material with [`graphics3d.newPostMaterial`](../lua-api/graphics3d.md#graphics3dnewpostmaterialshader-options), offers it to cameras with `graphics3d.addPostEffect` and sets its uniforms and textures by name. A camera gives it values of its own in its `post` under the name of the material, which start from the values of the material, so each camera tunes one material.
+
+```lua
+local assets = require('haylen.assets')
+local graphics3d = require('haylen.graphics3d')
+
+local scanlines = graphics3d.newPostMaterial(assets.shader('shaders/scanlines.shader'), {stage = 'display', strength = 0.2})
+graphics3d.addPostEffect('scanlines', scanlines, {owner = self})
+camera.post = {effects = {'scanlines'}, scanlines = {strength = 0.3}}
+```
+
 ### Less motion
 
 While the person asks the system for less motion, which [`accessibility.settings().reducedMotion`](../lua-api/accessibility.md#what-follows-the-settings) reads, the motion blur and the radial blur leave the light as it is and the grain of the lens holds still, so a view never blurs or flickers for someone who gets sick from motion. The depth of field, the bloom and the other effects of the lens keep their look, since they hold still on a still image.
 
 ### Effects of the lens of plugins
 
-An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that every built-in effect of the lens implements. An effect tells with `getStage` whether it runs as an effect of the scene, before the antialiasing, or of the lens, and the matrices of the view that it reads place points on its light with the jitter of the frame before the antialiasing and without it after. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view, the name it took, the settings that the camera gives it, empty when it gives none, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it. In a view that clears only its depth and keeps the light that adds to what lies behind it, as [views over 2D](#views-and-2d-canvases) describe, the frame also hands the effect that light in `additive`, with `additiveOutput` for its result. An effect that moves or blurs the light does the same to it, an effect that adds light adds the same light to it and asks for `added` in its needs, so a view without blended surfaces keeps that light for it, and the effect returns the image of that light next to its light, as the antialiasing methods of apps do. Its settings are a `PostSettings3D`, a value of the options type of the effect that `PostSettings3D::of` makes, such as `Bloom3D::Options` for a bloom, so a plugin declares a type of its own as the built-in effects do: the effect checks a value with `checkSettings`, which refuses settings of another type or values its options refuse, and draws with `frame.settings` where they are not empty. A plugin lets Lua give its effect settings with `lua::PostEffects3D::add<Effect, Options, read, push>(L)` in the install of its Lua module, the functions that turn its options from and into a Lua table, which every built-in effect adds the same way, and `graphics3d.addPostEffect` then takes the Lua objects of its class. The frame also tells whether the person asked for less motion, which an effect that blurs or animates the image follows, and an effect that changes in every frame, such as grain, answers that it is settling, so an app that redraws on change keeps drawing.
+An app or a plugin adds an effect of its own with [`graphics3d.addPostEffect`](../lua-api/graphics3d.md#graphics3daddposteffectname-effect-options), or in C++ with `Renderer3D::addPostEffect` and a class that implements `PostEffect3D`, the interface that every built-in effect of the lens implements. An effect tells with `getStage` whether it runs as an effect of the scene, before the antialiasing, of the lens, of the display or of the output, where it reads the colors of the display or the encoded colors of the destination on an image of half floats of the size of the area of the view, as the [post materials](#post-materials) do, and the matrices of the view that it reads place points on its light with the jitter of the frame before the antialiasing and without it after. An effect asks the view for the depth, the normals or the motion of its G-buffer, and reads the light of the view, the camera with every setting of the view, the name it took, the settings that the camera gives it, empty when it gives none, and the lights of the world. It writes its result into the output image that the view hands it, or an image of its own, and returns the image that holds it. In a view that clears only its depth and keeps the light that adds to what lies behind it, as [views over 2D](#views-and-2d-canvases) describe, the frame also hands the effect that light in `additive`, with `additiveOutput` for its result, at every stage, as the colors of the display or the encoded colors of the added light at the stages of the display and the output. An effect that moves or blurs the light does the same to it, an effect that adds light adds the same light to it and asks for `added` in its needs, so a view without blended surfaces keeps that light for it, and the effect returns the image of that light next to its light, as the antialiasing methods of apps and the post materials do. Its settings are a `PostSettings3D`, a value of the options type of the effect that `PostSettings3D::of` makes, such as `Bloom3D::Options` for a bloom, so a plugin declares a type of its own as the built-in effects do: the effect checks a value with `checkSettings`, which refuses settings of another type or values its options refuse, and draws with `frame.settings` where they are not empty. A plugin lets Lua give its effect settings with `lua::PostEffects3D::add<Effect, Options, read, push>(L)` in the install of its Lua module, the functions that turn its options from and into a Lua table, which every built-in effect adds the same way, and `graphics3d.addPostEffect` then takes the Lua objects of its class. An effect whose settings depend on the effect itself, such as a post material, whose settings are values of its shader, adds a reader that takes the effect too, `read(L, index, effect)`, through the same `add`. The frame also tells whether the person asked for less motion, which an effect that blurs or animates the image follows, and an effect that changes in every frame, such as grain, answers that it is settling, so an app that redraws on change keeps drawing.
 
 ## Effects of the screen
 

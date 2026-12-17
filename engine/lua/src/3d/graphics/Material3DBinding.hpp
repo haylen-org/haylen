@@ -2,7 +2,6 @@
 
 #include <array>
 #include <string_view>
-#include <vector>
 
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -35,9 +34,6 @@ class Material3DBinding final {
     template <auto Field> static int setOption(lua_State* L);
     // The texture properties, which read `nil` for a material without the texture and take it away when set to `nil`.
     template <auto Field> static int getTexture(lua_State* L);
-
-    // Kept from call to call on the frame thread, so a list of numbers set every frame allocates nothing once it has grown.
-    inline static std::vector<float> valueScratch;
 
     // Sets a uniform or texture of the surface shader with `material:set(name, value)`: a number, a `Vec2`, a `Vec3`, a `Color` or color string, a `Mat4`, a `Texture` or `nil` for a texture, or a list of numbers, and reads it with `material:get(name)`.
     static int set(lua_State* L);
