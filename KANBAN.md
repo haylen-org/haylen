@@ -13167,7 +13167,7 @@ Portões: os de todo bloco do plano, mais `haylen test --sanitizers address` e `
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** A linha da GUI retoma os passos 2 a 5 no ramo gui-13, com o passo 1 (83f5585ef) por cima do gui-blocks-train.
+- **Progress:** O passo 1 está no ramo `gui-pointer` (83f5585ef, sobre `gui-blocks`): `ui::PointerFrame` guarda o ponteiro de cada quadro e todos os leitores da UI o leem dele, com testes que comparam cada quadro com o ImGui e um nó que relata toque, arrasto e soltura que o ImGui nunca ouve. Passaram `haylen test` (4518), GCC, os sanitizers de endereço e de threads, o projeto de testes sem janela e os testes de GPU da web, e as capturas não mudam. Decisões: `PointerFrame` e `GestureInterest` ganham binding Lua no passo 2, como a regra exige para toda capacidade pública, e o arrasto de seleção do `TextEditor`, que só arrasta no quadro do clique, se corrige no passo 2, quando o editor toma o arrasto do seu nó. A linha da GUI retoma os passos 2 a 5 no ramo `gui-13`, com o passo 1 por cima do `gui-blocks-train`.
 - **Parent:** [KB-431](#kb-431)
 - **Dependencies:** [KB-480](#kb-480), [KB-487](#kb-487), Bloco 3 do contrato de plugins, Bloco 4 do contrato de plugins
 
