@@ -58,6 +58,7 @@ jmethodID JavaBridge::announceMethod = nullptr;
 jclass JavaBridge::backgroundAudioClass = nullptr;
 jmethodID JavaBridge::backgroundAudioDeclaredMethod = nullptr;
 jmethodID JavaBridge::setBackgroundAudioMethod = nullptr;
+jmethodID JavaBridge::relaunchingMethod = nullptr;
 std::atomic<bool> JavaBridge::accessibilityWanted{false};
 
 jint JavaBridge::load(JavaVM* vm) {
@@ -99,6 +100,7 @@ jint JavaBridge::load(JavaVM* vm) {
     networkRequirementMethod = findMethod(*env, activityClass, "networkRequirement", "()[B");
     developmentServerMethod = findMethod(*env, activityClass, "developmentServer", "()[B");
     launchArgumentsMethod = findMethod(*env, activityClass, "launchArguments", "()[[B");
+    relaunchingMethod = findMethod(*env, activityClass, "isRelaunching", "(Landroid/app/Activity;)Z");
     openScreenMethod = findMethod(*env, screensClass, "open", "(J[B[B[B[[B[J[BZ)V");
     cancelScreenMethod = findMethod(*env, screensClass, "cancel", "(J)V");
     updateAccessibilityMethod = findMethod(*env, accessibilityClass, "update", "([B)V");
@@ -113,7 +115,7 @@ jint JavaBridge::load(JavaVM* vm) {
     const jmethodID idsMethod = findMethod(*env, pluginsClass, "ids", "()[B");
     const jmethodID attachNativeMethod = findMethod(*env, bridgeClass, "attachNative", "()V");
 
-    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
+    for (const jmethodID method : {dispatchMethod, cancelMethod, reportErrorMethod, editMethod, finishMethod, lockOrientationMethod, setStatusBarMethod, setSystemGesturesMethod, keepScreenOnMethod, captureBackMethod, systemInfoMethod, rumbleGamepadMethod, setClipboardMethod, clipboardMethod, networkRequirementMethod, developmentServerMethod, launchArgumentsMethod, openScreenMethod, cancelScreenMethod, updateAccessibilityMethod, announceMethod, backgroundAudioDeclaredMethod, setBackgroundAudioMethod, localNetworkAllowedMethod, relaunchingMethod, openOutputMethod, closeOutputMethod, showTurnScreenMethod, hideTurnScreenMethod, idsMethod, attachNativeMethod}) {
         if (method == nullptr) {
             return JNI_ERR;
         }
@@ -313,6 +315,16 @@ bool JavaBridge::isLocalNetworkAllowed() {
     JNIEnv& env = getEnv();
     const jboolean allowed = env.CallStaticBooleanMethod(networkClass, localNetworkAllowedMethod);
     return clearException(env) || allowed == JNI_TRUE;
+}
+
+bool JavaBridge::isRelaunching(jobject activity) {
+    JNIEnv& env = getEnv();
+    const jboolean relaunching = env.CallStaticBooleanMethod(activityClass, relaunchingMethod, activity);
+    if (clearException(env)) {
+        return false;
+    }
+
+    return relaunching == JNI_TRUE;
 }
 
 void JavaBridge::rumbleGamepad(std::int32_t device, float low, float high, std::int64_t milliseconds) {

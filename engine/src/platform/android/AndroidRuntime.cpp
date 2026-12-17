@@ -160,7 +160,8 @@ void AndroidRuntime::onDestroy(GameActivity* gameActivity) {
     BoundaryGuard::run(__func__, [&] {
         AndroidRuntime& runtime = from(gameActivity);
         gameActivity->instance = nullptr;
-        runtime.messages.waitHandled(runtime.messages.push(AndroidMessageQueue::Detached{.activity = gameActivity}));
+        const bool relaunching = JavaBridge::isRelaunching(gameActivity->javaGameActivity);
+        runtime.messages.waitHandled(runtime.messages.push(AndroidMessageQueue::Detached{.activity = gameActivity, .relaunching = relaunching}));
         const std::scoped_lock lock(runtime.threadMutex);
         if (!runtime.running && runtime.thread.joinable()) {
             runtime.thread.join();
@@ -364,7 +365,7 @@ void AndroidRuntime::handleMessages() {
         } else if (const auto* attached = std::get_if<AndroidMessageQueue::Attached>(&message.payload)) {
             attachActivity(*attached->activity);
         } else if (const auto* detached = std::get_if<AndroidMessageQueue::Detached>(&message.payload)) {
-            detachActivity(*detached->activity);
+            detachActivity(*detached);
         } else if (const auto* task = std::get_if<AndroidMessageQueue::Task>(&message.payload)) {
             task->run();
         } else if (const auto* motion = std::get_if<GameActivityMotionEvent>(&message.payload)) {
@@ -415,16 +416,17 @@ void AndroidRuntime::attachActivity(GameActivity& attached) {
     Player::handleEvent({.type = Event::Type::WindowAttached});
 }
 
-// An activity that goes while a hold lasts or a new activity comes leaves the app running without a window. Otherwise the app ends here, while the Java side of the activity that it may still call is there, and the frame thread stops. An older activity that goes after a newer one attached changes nothing.
-void AndroidRuntime::detachActivity(GameActivity& detached) {
-    if (activity != &detached) {
+// An activity that goes while a hold lasts, that relaunches or whose successor already comes leaves the app running without a window, so a relaunch keeps the state of the app. Otherwise the app ends here, while the Java side of the activity that it may still call is there, and the frame thread stops. An older activity that goes after a newer one attached changes nothing.
+void AndroidRuntime::detachActivity(const AndroidMessageQueue::Detached& detached) {
+    if (activity != detached.activity) {
         return;
     }
 
     activity = nullptr;
     {
         const std::scoped_lock lock(threadMutex);
-        if (attaching || (!ended && Player::getKernel().getEngineHolds().isHeld())) {
+        const bool kept = detached.relaunching || Player::getKernel().getEngineHolds().isHeld();
+        if (attaching || (!ended && kept)) {
             Player::handleEvent({.type = Event::Type::WindowDetached});
             return;
         }

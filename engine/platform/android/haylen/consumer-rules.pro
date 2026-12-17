@@ -34,6 +34,7 @@
     static byte[] networkRequirement();
     static byte[] developmentServer();
     static byte[][] launchArguments();
+    static boolean isRelaunching(android.app.Activity);
 }
 
 -keep class dev.haylen.HaylenNetwork {
