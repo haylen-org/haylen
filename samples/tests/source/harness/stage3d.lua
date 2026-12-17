@@ -1,4 +1,4 @@
--- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with a grid under a studio backdrop, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger drag a handle they press on, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
+-- The base of the tests of 3D: one shared stage where every test shows its subject the same way, a plinth with a grid under a studio backdrop, one sun that casts the shadows over a neutral sky fill, ambient occlusion where things touch, one palette of materials, labels beside what they name and a legend band, and a camera that frames the subject whole in the part of the view that the overlays leave free. A test names the box of its subject with `look`, and the stage frames it, orbits around it and frames it again with F, the right stick pressed or a double tap on empty space. Several render worlds that a test compares share the play area in panes. Every device reaches the handles, the camera and the action: the mouse and a finger select and drag the marker of a handle they press on, which shows a bright outline while it is selected, turn the camera when they press elsewhere and act where they tap, the wheel and a pinch move the camera closer, and the arrows, WASD, the left stick, the directional pad and the swipes of a TV remote move what the stepper `Move` picks, the aim cursor, the camera or a handle, while the right stick turns the camera, Z and X and the triggers move it closer, C and the shoulder buttons pick the next handle, and Space, Enter, the south button and select act at the aim cursor. The devices live in the `StageInput` of the stage under `input`, so a test keeps `orbit`, `input` and the fields whose names start with `stage` or `subject` for the harness, overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews` among the methods of the stage besides those of scenes and of `Test`, and gives its own methods other names than the methods of `Stage3D.owned`, which the stage checks as it starts.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
@@ -262,7 +262,7 @@ end
 function Stage3D:hint(options)
     local parts = {options.hint}
     if #self.input.handles > 0 then
-        parts[#parts + 1] = 'Drag a ring, or pick it under Move and steer it, to move what it marks.'
+        parts[#parts + 1] = 'Tap a marker to select it and drag it, or pick it under Move and steer it, to move what it marks, and tap elsewhere or press Back to let it go.'
     end
     if options.act then
         parts[#parts + 1] = options.act .. ' with a tap or at the aim cursor.'
@@ -271,7 +271,7 @@ function Stage3D:hint(options)
     return table.concat(parts, ' ')
 end
 
--- Adds a handle that the person drags through the world. The table `options` takes the `id` and the `text` of the handle, `get`, a function that returns where it stands, and `set`, a function that moves it there, the `color` of its ring, the index of its `pane`, the first by default, the `size`, the radius in meters of what it marks, which its name keeps clear of, and how it moves: `'ground'` across the level it stands at, `'wall'` up and across a wall that faces the camera, or `'sky'` around the point `center` at its distance, as the sun moves around the scene. The optional `box` keeps it inside a box of the world.
+-- Adds a handle that the person selects and drags through the world, shown as a marker that glows in its color and keeps its size on the screen. The table `options` takes the `id` and the `text` of the handle, `get`, a function that returns where it stands, and `set`, a function that moves it there, the `color` of its marker, the index of its `pane`, the first by default, the `size`, the radius in meters of what it marks, which its name keeps clear of, and how it moves: `'ground'` across the level it stands at, `'wall'` up and across a wall that faces the camera, or `'sky'` around the point `center` at its distance, as the sun moves around the scene. The optional `box` keeps it inside a box of the world.
 function Stage3D:addHandle(options)
     return self.input:addHandle(options)
 end
@@ -350,7 +350,7 @@ function Stage3D:update(dt)
     self:checkFraming()
 end
 
--- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, whether every label found a place clear of the others and whether every handle that stands where the test put it shows its whole ring, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, whose labels crowd it or whose handles start out of sight.
+-- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, whether every label found a place clear of the others and whether every handle that stands where the test put it shows its whole marker, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, whose labels crowd it or whose handles start out of sight.
 function Stage3D:checkFraming()
     local orbit = self.orbit
     if not self.subjectBounds or orbit.framings == self.stageFramings then
@@ -369,7 +369,7 @@ function Stage3D:checkFraming()
     end
     self.results:set('stageLabels', crowded and 'fail' or 'pass', 'The labels stand clear of each other', crowded and 'A label found no place beside what it names that no other label takes.' or 'Every label stands beside what it names, clear of the others.')
     local hidden = self.input:hiddenHandles()
-    self.results:set('stageHandles', #hidden > 0 and 'fail' or 'pass', 'The handles show whole', #hidden > 0 and string.format('The ring of the handle %s leaves the free view.', table.concat(hidden, ', ')) or 'Every handle shows its whole ring in the free view.')
+    self.results:set('stageHandles', #hidden > 0 and 'fail' or 'pass', 'The handles show whole', #hidden > 0 and string.format('The marker of the handle %s leaves the free view.', table.concat(hidden, ', ')) or 'Every handle shows its whole marker in the free view.')
     local free = orbit.panes[1].free
     local covered = self:screenBox(self.subjectBounds, 1)
     local name = 'The camera frames the subject'
