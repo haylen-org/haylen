@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 7 of the contract.
+The engine follows version 8 of the contract.
 
 ## The context core
 
@@ -204,6 +204,8 @@ The kind of the values of a property.
 | `vec4` | A 4D vector. |
 | `quat` | A rotation. |
 | `color` | A color. |
+| `list` | A list of values in order. |
+| `map` | Values by text keys. |
 
 #### The enum `Types.Access` of core
 

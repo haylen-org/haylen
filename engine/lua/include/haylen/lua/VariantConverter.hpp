@@ -12,14 +12,17 @@ struct lua_State;
 
 namespace haylen::lua {
 
-// Pushes the values of the type registry onto the Lua stack: nil, booleans, integers, numbers and strings as Lua values, vectors, rotations and colors as their userdata, and objects through the function that the binding of their type adds, such as the table of a scene. A property that holds an enum pushes the name of its value.
+// Moves the values of the type registry between C++ and the Lua stack: nil, booleans, integers, numbers and strings as Lua values, vectors, rotations and colors as their userdata, lists as sequences and maps as tables with text keys, and objects through the function that the binding of their type adds, such as the table of a scene. A property that holds an enum pushes the name of its value.
 class VariantConverter final {
   public:
     static void push(lua_State* L, const haylen::core::Variant& value);
     static void pushProperty(lua_State* L, const haylen::core::TypeDescriptor::Property& property, const haylen::core::Variant& value);
 
-    // Reads the Lua value at the index as a value for a property of the kind: nil, a boolean, a number, a string, which names the value of an enum or the color of a color property, or the userdata of a vector, rotation or color. Raises a Lua error for a value of another type.
+    // Reads the Lua value at the index as a value for a property of the kind: nil, a boolean, a number, a string, which names the value of an enum or the color of a color property, the userdata of a vector, rotation or color, or a table for a list or a map. Raises a Lua error for a value of another type.
     [[nodiscard]] static haylen::core::Variant read(lua_State* L, int index, haylen::core::Variant::Kind kind);
+
+    // Reads any Lua value that a value holds, by its own type: nil, a boolean, an integer, a number, a string, the userdata of a vector, rotation or color, and a table, which is a list when its keys are 1 to its length and a map when every key is a string. Raises a Lua error for any other value, such as a function, a table that mixes both kinds of keys or a table nested deeper than `kMaxDepth`, which a table that holds itself reaches.
+    [[nodiscard]] static haylen::core::Variant read(lua_State* L, int index);
 
     // Pushes a table with every property of the object, including those of the bases of its type, and leaves out the properties that hold nil.
     static void pushFields(lua_State* L, const haylen::core::TypeDescriptor& type, const void* object);
@@ -29,12 +32,19 @@ class VariantConverter final {
         objects.insert_or_assign(std::type_index(typeid(T)), [pushObject](lua_State* L, const void* object) { pushObject(L, *static_cast<const T*>(object)); });
     }
 
+    static constexpr int kMaxDepth = 64;
+
   private:
     using ObjectPusher = std::function<void(lua_State*, const void*)>;
 
     static std::unordered_map<std::type_index, ObjectPusher>& objects;
 
     static void pushObject(lua_State* L, const haylen::core::Variant::Object& object);
+    [[nodiscard]] static haylen::core::Variant readValue(lua_State* L, int index, int depth);
+    [[nodiscard]] static haylen::core::Variant readTable(lua_State* L, int index, int depth);
+    [[nodiscard]] static haylen::core::Variant readList(lua_State* L, int index, int depth);
+    [[nodiscard]] static haylen::core::Variant readMap(lua_State* L, int index, int depth);
+    [[nodiscard]] static bool isSequence(lua_State* L, int index);
 };
 
 } // namespace haylen::lua

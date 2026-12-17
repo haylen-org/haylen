@@ -12,7 +12,7 @@ The engine owns one `core::TypeRegistry`, which `Engine::getTypes()` returns. It
 - Its properties, each with the kind of its value, a getter and an optional setter, and its marks.
 - Its methods, which the console calls.
 
-A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color` and `object`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
+A property holds one value of a `core::Variant`. The kinds of a value are `null`, `bool`, `integer`, `number`, `string`, `vec2`, `vec3`, `vec4`, `quat`, `color`, `object`, `list` and `map`. An enum is an integer whose property knows the names of the enum through its `core::EnumNames` table. An object is a read-only reference to an object of a C++ type, valid while the call that hands it out runs, and a pointer field that the variant writes points to a constant object. A `std::optional` field or getter is a nullable property, which reads `null` while it is empty and takes `null` to empty it. The blackboard of an `ai::BehaviorTree` holds its values as variants too, so the tools that show variants show the blackboard of any tree.
 
 ## Registering a type
 
@@ -82,7 +82,7 @@ type.write(&spinner, *speed, haylen::core::Variant::fromNumber(2.5));
 const double current = type.read(&spinner, *speed).getNumber();
 ```
 
-The descriptor of the type of the object reads and writes the properties of its bases too, and turns the object into its base on the way. A write takes a value of the kind of the property, the name of a value of an enum, and a number for an integer property when the number has no fraction. Reading and writing a value of any kind but a string allocates nothing.
+The descriptor of the type of the object reads and writes the properties of its bases too, and turns the object into its base on the way. A write takes a value of the kind of the property, the name of a value of an enum, and a number for an integer property when the number has no fraction. Reading and writing a value of any kind but a string, a list and a map allocates nothing.
 
 ## Animating a property
 
@@ -131,7 +131,19 @@ engine.getEvents().on<Scored>([](const Scored& score, haylen::core::EventBus::Ev
 engine.getEvents().emit(Scored{.points = 3});
 ```
 
-A field that holds what a variant cannot hold, such as a list, stays a plain member of the event, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
+A field of an event that holds a collection, such as the list of the touches of a gesture, stays a plain member of its own type, and the Lua binding of its context pushes the table of such an event itself. The [events reference](../lua-api/events.md#c) shows the bus from C++.
+
+## Lists and maps
+
+A list holds values in order, and a map holds values by text keys, which it keeps in ascending byte order with no key twice. Both are values like the others, so a list holds lists and maps, and the same value passes from Lua to C++ to a plugin of C. They carry what a call hands over as it is, such as the parameters of a scene, where Lua passes a table: a table whose keys are 1 to its length becomes a list, a table whose keys are all strings becomes a map, and anything else is an error. A list and a map are immutable and shared by their copies, so copying one allocates nothing, and each one makes its C form once, so it crosses the plugin contract without a copy. A tween cannot travel between two lists or two maps, which have no value between two of their own.
+
+A list or a map is a value that a call hands over, not a document. The data of files and of the bridge stay JSON, and the events of the bus carry neither JSON nor a list or a map, since each of their fields is a plain member that the type registry describes.
+
+```cpp
+const haylen::core::Variant parameters = haylen::core::Variant::fromMap({{"level", haylen::core::Variant::fromInteger(3)}, {"tags", haylen::core::Variant::fromList({haylen::core::Variant::fromString("fast")})}});
+const haylen::core::Variant* level = parameters.find("level");
+haylen::core::Log::info("Level {} with {} tags.", level->getInteger(), parameters.find("tags")->getList().size());
+```
 
 ## Types of the UI
 
