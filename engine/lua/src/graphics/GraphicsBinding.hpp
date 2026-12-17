@@ -111,6 +111,7 @@ class GraphicsBinding final {
     static int vectorWidth(lua_State* L);
     static int vectorHeight(lua_State* L);
     static int rasterizeVector(lua_State* L);
+    static int rasterizeVectorImage(lua_State* L);
 
     static int open(lua_State* L);
 };
