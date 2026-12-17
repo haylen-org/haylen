@@ -188,6 +188,13 @@ class Simulation final : public physics3d::Simulation {
 
     static constexpr std::size_t kMegabyte = std::size_t{1} << 20;
 
+    // The bytes that a step keeps for each contact beside the contact itself, its place in the buffer, its links in the islands and its places in the split of a large island, and the bytes it keeps for each active body, in its islands and their statistics.
+    static constexpr std::size_t kContactBytes = 32;
+    static constexpr std::size_t kBodyBytes = 64;
+
+    // The temporary memory that a step of a world with these limits works in: Jolt lays out a constraint of the largest kind for every contact that the world may solve, the pairs of bodies it checks at once and the islands of the active bodies.
+    [[nodiscard]] static std::size_t getStepMemory(const WorldSettings& settings);
+
     [[nodiscard]] JPH::Body& getBody(BodyId id) const;
     [[nodiscard]] Record& getRecord(BodyId id);
     [[nodiscard]] const Record& getRecord(BodyId id) const;

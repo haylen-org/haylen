@@ -39,7 +39,7 @@ The section `physics3d` of `haylen.json` gives the settings that every world of 
 
 The list `categories` of the section names the collision categories of the app, as the section [Who collides with whom](#who-collides-with-whom) explains.
 
-Most settings change while the world lives, such as the gravity, the solver passes and sleeping. The limits stay for the life of the world, since the world reserves their memory when it is made: `maxBodies`, `maxBodyPairs`, `maxContactConstraints`, `threads` and `temporaryMemory`.
+Most settings change while the world lives, such as the gravity, the solver passes and sleeping. The limits stay for the life of the world, since the world reserves their memory when it is made: `maxBodies`, `maxBodyPairs`, `maxContactConstraints` and `threads`.
 
 ## Steps
 
@@ -65,7 +65,7 @@ Lua never runs on a worker. A step finishes before `world:step` returns, so ever
 
 ## Memory
 
-A world reserves its memory when it is made, and a step allocates nothing, whether its bodies rest or move. The broad phase, which finds the pairs of bodies whose bounds touch, rebuilds its trees as bodies move in memory that the world reserves for `maxBodies` bodies, and the data of one step lives in the temporary memory of the world, `temporaryMemory` megabytes, which every step reuses. A step that needs more than that still runs: it allocates the rest, which costs time, and the engine writes once in the log which setting to raise.
+A world reserves its memory when it is made, and a step allocates nothing, whether its bodies rest or move. The broad phase, which finds the pairs of bodies whose bounds touch, rebuilds its trees as bodies move in memory that the world reserves for `maxBodies` bodies, and the data of one step lives in the temporary memory of the world, which every step reuses. The world sizes it from its limits when it is made, mostly from `maxContactConstraints`, since a step lays out room for every contact it may solve, so a world with room for many contacts holds more of it. Joints and soft bodies add to what a step needs, so a step that needs more than the temporary memory holds still runs on memory it allocates for the rest, and the temporary memory then grows to at least what that step needed, so the steps after it allocate nothing again. The stats of the world show the size in `temporaryMemory` and the most that a step needed in `temporaryMemoryPeak`.
 
 ## Limits
 

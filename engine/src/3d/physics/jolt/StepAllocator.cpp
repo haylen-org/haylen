@@ -2,35 +2,49 @@
 
 #include <Jolt/Core/Memory.h>
 
+#include <algorithm>
+
 namespace haylen::physics3d::jolt {
 
-StepAllocator::StepAllocator(std::size_t size) : block(size) {}
+StepAllocator::StepAllocator(std::size_t bytes) : size(bytes), block(std::make_unique<JPH::TempAllocatorImpl>(bytes)) {}
 
-void* StepAllocator::Allocate(JPH::uint size) noexcept {
-    if (!block.CanAllocate(size)) {
-        overflow.store(true, std::memory_order_relaxed);
-        return JPH::AlignedAllocate(size, JPH_RVECTOR_ALIGNMENT);
+// The memory outside the block counts toward what the step needed, so the block grows to hold all of it.
+void* StepAllocator::Allocate(JPH::uint bytes) noexcept {
+    if (!block->CanAllocate(bytes)) {
+        const std::size_t aligned = JPH::AlignUp(bytes, JPH_RVECTOR_ALIGNMENT);
+        const std::size_t taken = outside.fetch_add(aligned, std::memory_order_relaxed) + aligned;
+        notePeak(block->GetUsage() + taken);
+        return JPH::AlignedAllocate(bytes, JPH_RVECTOR_ALIGNMENT);
     }
 
-    void* address = block.Allocate(size);
-    const std::size_t used = block.GetUsage();
-    std::size_t known = peak.load(std::memory_order_relaxed);
-    while (used > known && !peak.compare_exchange_weak(known, used, std::memory_order_relaxed)) {}
-
+    void* address = block->Allocate(bytes);
+    notePeak(block->GetUsage() + outside.load(std::memory_order_relaxed));
     return address;
 }
 
-void StepAllocator::Free(void* address, JPH::uint size) noexcept {
-    if (address != nullptr && !block.OwnsMemory(address)) {
+void StepAllocator::Free(void* address, JPH::uint bytes) noexcept {
+    if (address != nullptr && !block->OwnsMemory(address)) {
+        outside.fetch_sub(JPH::AlignUp(bytes, JPH_RVECTOR_ALIGNMENT), std::memory_order_relaxed);
         JPH::AlignedFree(address);
         return;
     }
 
-    block.Free(address, size);
+    block->Free(address, bytes);
 }
 
-bool StepAllocator::takeOverflow() noexcept {
-    return overflow.exchange(false, std::memory_order_relaxed);
+void StepAllocator::fit() {
+    const std::size_t needed = getPeak();
+    if (needed <= size) {
+        return;
+    }
+
+    size = std::max(needed, size * 2);
+    block = std::make_unique<JPH::TempAllocatorImpl>(size);
+}
+
+void StepAllocator::notePeak(std::size_t used) noexcept {
+    std::size_t known = peak.load(std::memory_order_relaxed);
+    while (used > known && !peak.compare_exchange_weak(known, used, std::memory_order_relaxed)) {}
 }
 
 } // namespace haylen::physics3d::jolt

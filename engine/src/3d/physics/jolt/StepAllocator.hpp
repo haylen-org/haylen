@@ -6,10 +6,11 @@
 
 #include <atomic>
 #include <cstddef>
+#include <memory>
 
 namespace haylen::physics3d::jolt {
 
-// The memory that one step of a world works in, a block of the size of its settings. A step that needs more allocates the rest and records that it did, so the world reports the limit once instead of the step failing.
+// The memory that the steps of a world work in, one block that every step reuses. A step that needs more than the block still runs on memory it allocates for the rest, and the block then grows to what that step needed, so the next steps fit in it again.
 class StepAllocator final : public JPH::TempAllocator {
   public:
     explicit StepAllocator(std::size_t size);
@@ -17,18 +18,25 @@ class StepAllocator final : public JPH::TempAllocator {
     void* Allocate(JPH::uint size) noexcept override;
     void Free(void* address, JPH::uint size) noexcept override;
 
-    // Tells whether a step needed more than the block since the last call.
-    [[nodiscard]] bool takeOverflow() noexcept;
+    // Grows the block to what the steps since the last call needed, at least twice its size, when they needed more than it holds. It runs between steps, while nothing of the block is in use.
+    void fit();
 
-    // The most bytes of the block that any step used.
+    [[nodiscard]] std::size_t getSize() const noexcept {
+        return size;
+    }
+
+    // The most bytes that any step needed.
     [[nodiscard]] std::size_t getPeak() const noexcept {
         return peak.load(std::memory_order_relaxed);
     }
 
   private:
-    JPH::TempAllocatorImpl block;
+    void notePeak(std::size_t used) noexcept;
+
+    std::size_t size;
+    std::unique_ptr<JPH::TempAllocatorImpl> block;
+    std::atomic<std::size_t> outside = 0;
     std::atomic<std::size_t> peak = 0;
-    std::atomic<bool> overflow = false;
 };
 
 } // namespace haylen::physics3d::jolt

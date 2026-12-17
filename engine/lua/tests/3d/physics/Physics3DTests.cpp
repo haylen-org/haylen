@@ -16,14 +16,15 @@ TEST(Physics3DLuaTest, MakesAndStepsWorldsInMeters) {
         world = physics3d.newWorld()
         for i = 1, 30 do world:step(1 / 60) end
         stats = world:stats()
+        roomy = physics3d.newWorld({maxContactConstraints = 65536}):stats()
     )");
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return world.backend .. ' ' .. table.concat(physics3d.backends(), ',')"), "jolt jolt");
     EXPECT_EQ(fixture.lua("return tostring(world.gravity == math3d.vec3(0, -math3d.standardGravity, 0))"), "true");
     EXPECT_EQ(fixture.lua("return world.velocitySteps .. ' ' .. world.positionSteps .. ' ' .. world.collisionSteps .. ' ' .. tostring(world.sleepEnabled)"), "10 2 1 true");
-    EXPECT_EQ(fixture.lua("return world.maxBodies .. ' ' .. world.maxBodyPairs .. ' ' .. world.maxContactConstraints .. ' ' .. world.temporaryMemory"), "10240 65536 20480 16");
-    EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepMilliseconds) .. ' ' .. math.type(world:stateHash())"), "0 0 0 number integer");
+    EXPECT_EQ(fixture.lua("return world.maxBodies .. ' ' .. world.maxBodyPairs .. ' ' .. world.maxContactConstraints"), "10240 65536 20480");
+    EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepMilliseconds) .. ' ' .. math.type(world:stateHash()) .. ' ' .. tostring(roomy.temporaryMemory > stats.temporaryMemory)"), "0 0 0 number integer true");
 }
 
 TEST(Physics3DLuaTest, ChangesTheSettingsOfAWorldAndRefusesValuesOutOfRange) {
@@ -67,8 +68,8 @@ TEST(Physics3DLuaTest, EndsAWorldWithItsOwnerOrWhenDestroyed) {
 }
 
 TEST(Physics3DLuaTest, StartsEveryWorldFromThePhysics3DSectionOfHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.app.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "temporaryMemory": 4}})"}});
-    EXPECT_EQ(fixture.lua("local world = require('haylen.physics3d').newWorld({positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.temporaryMemory)"), "-1.62 8 1 4");
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Moon Base", "identifier": "com.haylen.app.moon", "physics3d": {"gravity": [0, -1.62, 0], "velocitySteps": 8, "maxContactConstraints": 4096}})"}});
+    EXPECT_EQ(fixture.lua("local world = require('haylen.physics3d').newWorld({positionSteps = 1}) return string.format('%.2f %d %d %d', world.gravity.y, world.velocitySteps, world.positionSteps, world.maxContactConstraints)"), "-1.62 8 1 4096");
 }
 
 TEST(Physics3DLuaTest, MakesShapesInMetersWithTheirVolumeAndMass) {

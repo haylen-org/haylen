@@ -83,7 +83,6 @@ void WorldSettings::readSection(const core::Json& section) {
     readValue(section, "maxBodyPairs", maxBodyPairs);
     readValue(section, "maxContactConstraints", maxContactConstraints);
     readValue(section, "threads", threads);
-    readValue(section, "temporaryMemory", temporaryMemory);
     readValue(section, "interpolate", interpolate);
     readValue(section, "enhancedInternalEdgeRemoval", enhancedInternalEdgeRemoval);
     validate("physics3d.", " in \"haylen.json\"");
@@ -116,7 +115,6 @@ void WorldSettings::validate(std::string_view prefix, std::string_view place) co
     requireRange(prefix, place, "maxBodyPairs", maxBodyPairs, 1, kMaxCount);
     requireRange(prefix, place, "maxContactConstraints", maxContactConstraints, 1, kMaxCount);
     requireRange(prefix, place, "threads", threads, 1, kMaxThreads);
-    requireRange(prefix, place, "temporaryMemory", temporaryMemory, 1, kMaxTemporaryMemory);
 }
 
 } // namespace haylen::physics3d

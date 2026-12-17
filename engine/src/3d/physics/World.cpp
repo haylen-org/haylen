@@ -487,7 +487,7 @@ void World::writeTransforms(std::span<const Body> bodies, std::span<const float>
     }
 }
 
-// A full cache leaves contacts out of the step, so bodies may sink into each other, and full temporary memory makes the step allocate, so each is a limit of the settings that the developer raises.
+// A full cache leaves contacts out of the step, so bodies may sink into each other, so each is a limit of the settings that the developer raises.
 void World::reportLimits(const Simulation::StepReport& report) {
     if (report.bodyPairsFull && !reported.bodyPairsFull) {
         reported.bodyPairsFull = true;
@@ -497,11 +497,6 @@ void World::reportLimits(const Simulation::StepReport& report) {
     if (report.contactConstraintsFull && !reported.contactConstraintsFull) {
         reported.contactConstraintsFull = true;
         core::Log::warning("A step of a 3D physics world found more contacts than \"maxContactConstraints\" holds, so it left contacts out. Raise \"maxContactConstraints\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world.");
-    }
-
-    if (report.temporaryMemoryFull && !reported.temporaryMemoryFull) {
-        reported.temporaryMemoryFull = true;
-        core::Log::warning("A step of a 3D physics world needed more than the {} megabytes of \"temporaryMemory\", so it allocated the rest, which costs time. Raise \"temporaryMemory\" in the \"physics3d\" section of \"haylen.json\" or in the options of the world.", settings.temporaryMemory);
     }
 }
 

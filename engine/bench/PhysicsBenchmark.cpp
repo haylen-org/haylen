@@ -91,6 +91,7 @@ class PhysicsBenchmark final {
             measurePile3D(physics3d, threads);
         }
 
+        measureRoomyPile3D(physics3d);
         measureChain3D(physics3d);
         measureSync3D(physics3d);
         measureQueries3D(physics3d);
@@ -204,6 +205,17 @@ class PhysicsBenchmark final {
         const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
         static_cast<void>(addPile3D(physics3d, *world, 4000));
         measureSteps3D("3D pile of 4000 boxes falling, " + threadCount(threads), *world, 0, 240);
+    }
+
+    // The same pile in a world with room for 65536 contacts, as a bin of thousands of toys asks for, whose steps lay out a contact of the largest kind for each of them.
+    static void measureRoomyPile3D(plugins::Physics3DPlugin& physics3d) {
+        physics3d::WorldSettings settings = physics3d.getDefaultSettings();
+        settings.threads = 1;
+        settings.maxBodyPairs = 131072;
+        settings.maxContactConstraints = 65536;
+        const std::shared_ptr<physics3d::World> world = physics3d.createWorld(settings);
+        static_cast<void>(addPile3D(physics3d, *world, 4000));
+        measureSteps3D("3D pile of 4000 boxes falling, 1 thread, room for 65536 contacts", *world, 0, 240);
     }
 
     // A chain of 100 links on point joints that hangs from the world and swings.

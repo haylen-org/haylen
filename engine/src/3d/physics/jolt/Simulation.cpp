@@ -3,7 +3,9 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLockInterface.h>
+#include <Jolt/Physics/Body/BodyPair.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
+#include <Jolt/Physics/Constraints/ContactConstraintManager.h>
 
 #include <array>
 #include <chrono>
@@ -27,7 +29,7 @@
 namespace haylen::physics3d::jolt {
 
 // Jolt picks the number of mutexes of the bodies itself when it receives none.
-Simulation::Simulation(const WorldSettings& settings, core::JobSystem* jobSystem) : allocator(static_cast<std::size_t>(settings.temporaryMemory) * kMegabyte), jobs(std::make_shared<StepJobs>(jobSystem, settings.threads)), velocities(static_cast<JPH::uint>(settings.maxBodies)), recorder(contacts, velocities, static_cast<JPH::uint>(settings.maxBodies)) {
+Simulation::Simulation(const WorldSettings& settings, core::JobSystem* jobSystem) : allocator(getStepMemory(settings)), jobs(std::make_shared<StepJobs>(jobSystem, settings.threads)), velocities(static_cast<JPH::uint>(settings.maxBodies)), recorder(contacts, velocities, static_cast<JPH::uint>(settings.maxBodies)) {
     const auto maxBodies = static_cast<JPH::uint>(settings.maxBodies);
     const auto maxBodyPairs = static_cast<JPH::uint>(settings.maxBodyPairs);
     const auto maxContactConstraints = static_cast<JPH::uint>(settings.maxContactConstraints);
@@ -40,6 +42,14 @@ Simulation::Simulation(const WorldSettings& settings, core::JobSystem* jobSystem
 }
 
 Simulation::~Simulation() = default;
+
+std::size_t Simulation::getStepMemory(const WorldSettings& settings) {
+    const auto contacts = static_cast<std::size_t>(settings.maxContactConstraints);
+    const auto bodies = static_cast<std::size_t>(settings.maxBodies);
+    const auto pairs = static_cast<std::size_t>(JPH::PhysicsSettings().mMaxInFlightBodyPairs);
+    const std::size_t contactBytes = contacts * (JPH::ContactConstraintManager::cMaxConstraintSize + kContactBytes);
+    return contactBytes + pairs * sizeof(JPH::BodyPair) + bodies * kBodyBytes + kMegabyte;
+}
 
 void Simulation::configure(const WorldSettings& settings) {
     JPH::PhysicsSettings tuning = system.GetPhysicsSettings();
@@ -67,13 +77,13 @@ Simulation::StepReport Simulation::step(float deltaSeconds) {
     recorder.beginStep();
     const JPH::EPhysicsUpdateError errors = system.Update(deltaSeconds, collisionSteps, &allocator, jobs.get());
     recorder.endStep(system);
+    allocator.fit();
     stepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 
     const auto has = [errors](JPH::EPhysicsUpdateError error) { return (errors & error) != JPH::EPhysicsUpdateError::None; };
     return {
         .bodyPairsFull = has(JPH::EPhysicsUpdateError::BodyPairCacheFull),
         .contactConstraintsFull = has(JPH::EPhysicsUpdateError::ManifoldCacheFull) || has(JPH::EPhysicsUpdateError::ContactConstraintsFull),
-        .temporaryMemoryFull = allocator.takeOverflow(),
     };
 }
 
@@ -92,6 +102,7 @@ WorldStats Simulation::getStats() const {
         .activeBodies = static_cast<int>(system.GetNumActiveBodies(JPH::EBodyType::RigidBody) + system.GetNumActiveBodies(JPH::EBodyType::SoftBody)),
         .stepThreads = stepThreads,
         .stepMilliseconds = stepMilliseconds,
+        .temporaryMemory = allocator.getSize(),
         .temporaryMemoryPeak = allocator.getPeak(),
     };
 }

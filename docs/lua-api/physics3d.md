@@ -77,7 +77,6 @@ Creates an empty world and returns it. Its settings start from the `physics3d` s
 | `maxBodyPairs` | integer | `65536` | The most pairs of bodies whose bounds touch in one step, from 1 to 8388607. |
 | `maxContactConstraints` | integer | `20480` | The most contacts the world solves in one step, from 1 to 8388607. |
 | `threads` | integer | The workers of the engine, up to 4 | The threads that a step runs on, from 1 to 64, while enough bodies are awake. |
-| `temporaryMemory` | integer | `16` | The megabytes that one step works in, from 1 to 1024. |
 | `interpolate` | boolean | `false` | Whether the world keeps the transforms of the last two steps of the bodies that move, so they draw smoothly between fixed steps. |
 | `enhancedInternalEdgeRemoval` | boolean | `false` | Whether new bodies slide smoothly over the edges inside meshes unless they set their own. |
 | `owner` | table or userdata | The default owner | What the world belongs to. The world ends with its owner. |
@@ -184,7 +183,8 @@ Returns a table that tells what the world holds and what its last step cost.
 | `activeBodies` | integer | The rigid and soft bodies that are awake. |
 | `stepThreads` | integer | The threads that the last step ran on, or 0 before the first step. |
 | `stepMilliseconds` | number | The milliseconds that the last step took. |
-| `temporaryMemoryPeak` | integer | The most bytes of the temporary memory that any step used. |
+| `temporaryMemory` | integer | The bytes of the temporary memory that the steps of the world work in, which the limits of the world size and which grows when a step needs more. |
+| `temporaryMemoryPeak` | integer | The most bytes of temporary memory that any step needed. |
 
 ### world:stateHash()
 
@@ -231,7 +231,6 @@ world:restoreState(saved)
 | `maxBodyPairs` | integer | read | The option `maxBodyPairs`, which stays for the life of the world. |
 | `maxContactConstraints` | integer | read | The option `maxContactConstraints`, which stays for the life of the world. |
 | `threads` | integer | read | The option `threads`, which stays for the life of the world. |
-| `temporaryMemory` | integer | read | The option `temporaryMemory`, which stays for the life of the world. |
 | `interpolate` | boolean | read | The option `interpolate`, which stays for the life of the world. |
 | `enhancedInternalEdgeRemoval` | boolean | read and write | The option `enhancedInternalEdgeRemoval`, which the bodies made from then on take. |
 | `hitThreshold` | number | read and write | The option `hitThreshold`. |
