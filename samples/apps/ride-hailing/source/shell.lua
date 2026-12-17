@@ -32,16 +32,22 @@ function Shell.start()
     scene.push(Shell.scene)
 end
 
--- Mounts the frame, whose middle is the whole screen, with the stack of the screens on the map, and starts the routes of the links over the stack.
+-- Mounts the frame, whose middle is the whole screen, with the stack of the screens on the map, starts the routes of the links over the stack and the map of the displays of the car.
 function Shell.scene:enter()
     Shell.gui = ui.mount(ui.column{id = 'middle', grow = 1, gap = 0, align = 'stretch'}, {owner = self, placement = 'screen', sharedFocus = true})
     Shell.stack = ui.navigationStack{gui = Shell.gui, id = 'middle', root = require('screens.home')(), owner = self}
     Shell.router = require('routes').start(Shell.stack, self)
+    Shell.car = require('car-display')(self)
+end
+
+function Shell.scene:update(dt)
+    Shell.car:update(dt)
 end
 
 function Shell.scene:render()
     graphics2d.beginScreen()
     graphics2d.drawRect(viewport.visibleRect(), ui.themeColor('window'))
+    Shell.car:render()
 end
 
 -- Confirms what the person just did in a toast at the top, clear of the sheets of the ride at the bottom.

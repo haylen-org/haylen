@@ -1,0 +1,47 @@
+{
+    "interface": 1,
+    "id": "rides-car",
+    "name": "Rides Car",
+    "version": "1.0.0",
+    "description": "Shows the city map of Ride Hailing on the car display, the Dashboard and the instrument cluster of CarPlay, with the previews of the trips and the guidance of the trip that the driver drives, whose maneuvers come from the Lua route.",
+    "implementations": {"ios": "native", "catalyst": "lua", "tvos": "lua", "visionos": "lua", "macos": "lua", "android": "lua", "web": "lua", "windows": "lua", "linux": "lua"},
+    "parameters": {
+        "urlScheme": {"type": "string", "platforms": ["ios"], "default": "haylenridecar", "description": "URL scheme through which a shortcut of the CarPlay Dashboard brings the app to the car display."}
+    },
+    "contributions": [
+        {"type": "appleClass", "platforms": ["ios"], "name": "RidesCarPlugin"},
+        {"type": "appleSources", "platforms": ["ios"], "path": "apple"},
+        {"type": "framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+        {"type": "framework", "platforms": ["ios"], "name": "MapKit.framework"},
+        {
+            "type": "appleScene",
+            "platforms": ["ios"],
+            "role": "CPTemplateApplicationSceneSessionRoleApplication",
+            "delegateClass": "RidesCarSceneDelegate",
+            "sceneClass": "CPTemplateApplicationScene"
+        },
+        {
+            "type": "appleScene",
+            "platforms": ["ios"],
+            "role": "CPTemplateApplicationDashboardSceneSessionRoleApplication",
+            "delegateClass": "RidesCarDashboardDelegate",
+            "sceneClass": "CPTemplateApplicationDashboardScene"
+        },
+        {
+            "type": "appleScene",
+            "platforms": ["ios"],
+            "role": "CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication",
+            "delegateClass": "RidesCarClusterDelegate",
+            "sceneClass": "CPTemplateApplicationInstrumentClusterScene"
+        },
+        {
+            "type": "infoPlist",
+            "platforms": ["ios"],
+            "values": {
+                "UIApplicationSceneManifest": {"CPSupportsDashboardNavigationScene": true, "CPSupportsInstrumentClusterNavigationScene": true},
+                "CFBundleURLTypes": [{"CFBundleURLName": "com.haylen.plugins.rides-car", "CFBundleURLSchemes": ["${urlScheme}"]}]
+            }
+        },
+        {"type": "entitlements", "platforms": ["ios"], "values": {"com.apple.developer.carplay-maps": true}}
+    ]
+}
