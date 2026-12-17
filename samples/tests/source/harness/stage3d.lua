@@ -195,9 +195,9 @@ function Stage3D:screenBox(box, pane)
     return m.rect(left, top, right - left, bottom - top)
 end
 
--- Sets every label of each pane beside what it names as the camera sees it now, inside the free part of the pane, with the names of the handles where the handles stand now.
+-- Sets every label of each pane beside what it names as the camera sees it now, inside the free part of the pane, with the markers, the gizmo and the names of the handles where the handles stand now.
 function Stage3D:placeLabels()
-    self.input:followLabels()
+    self.input:follow()
     for index, pane in ipairs(self.orbit.panes) do
         if pane.free then
             self.stageLabels:place(index, pane.free)
