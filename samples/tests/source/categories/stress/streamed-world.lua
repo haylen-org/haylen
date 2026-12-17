@@ -1,5 +1,6 @@
 -- Streamed 3D world: a hot-air balloon flies over a land of hills, lakes and snowy peaks that a seed makes without end, in chunks of 32 by 32 meters around it. Each chunk samples its heights on the task pool, builds its vertices, colors and trees in a job of "haylen.jobs" within the budget of each frame, and becomes one mesh with three levels of detail, while the chunks the balloon leaves behind unload. The panel sets the view distance, the budget of the jobs and the autopilot and makes a new world, and a tap sends the balloon to a point of the land, so the readout shows the chunks loaded, building and waiting, the instances drawn and the triangles of the land.
 local debugging = require('haylen.debug')
+local graphics = require('haylen.graphics')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -11,14 +12,15 @@ local LandChunks = require('categories.stress.land-chunks')
 local Lathe = require('categories.stress.lathe')
 local OrbitView = require('harness.orbit-view')
 local Readout = require('categories.stress.readout')
-local Stage3D = require('harness.stage3d')
+local Test = require('harness.test')
 local Tour = require('categories.stress.tour')
 local shapes = require('categories.graphics-3d.shapes')
 
-local StreamedWorld = haylen.class('StreamedWorld', Stage3D)
+local StreamedWorld = haylen.class('StreamedWorld', Test)
 
+-- The camera starts at this turn around the balloon and looks down at it gently enough to keep the horizon in view.
 StreamedWorld.yaw = math.rad(180)
-StreamedWorld.pitch = math.rad(24)
+StreamedWorld.pitch = math.rad(12)
 
 StreamedWorld.firstSeed = 31
 StreamedWorld.distances = {{id = '3', text = '3 chunks'}, {id = '5', text = '5 chunks'}, {id = '7', text = '7 chunks'}}
@@ -32,6 +34,13 @@ StreamedWorld.cruise = 18
 StreamedWorld.fastest = 60
 StreamedWorld.acceleration = 20
 StreamedWorld.turnRate = 1.2
+
+-- The sky behind the land, light blue overhead and paler toward the horizon, in the light that the exposure of the camera shows as these colors.
+StreamedWorld.skyLight = {{0, '#FF5F9AE0'}, {1, '#FFCFE2F2'}}
+
+-- The camera sees this far in meters, and the sea reaches past it on every side, so the sea meets the sky at the horizon.
+StreamedWorld.farPlane = 2000
+StreamedWorld.seaWidth = 4400
 
 -- The camera frames the land around the balloon this many meters from it on each axis, and the balloon reaches a point that a tap names once it is this close.
 StreamedWorld.followReach = m.vec3(16, 5, 16)
@@ -54,9 +63,13 @@ StreamedWorld.actions = {
 function StreamedWorld:enter()
     self.startedBudget = jobs.budget()
     jobs.setBudget(StreamedWorld.startBudget)
-    local world = self:renderWorld()
+    self.orbit = OrbitView({bounds = m.box(-StreamedWorld.followReach, StreamedWorld.followReach), yaw = StreamedWorld.yaw, pitch = StreamedWorld.pitch})
     local pane = self.orbit.panes[1]
+    local world = pane.world
+    pane.ownRig = true
     pane.sun.shadowDistance = 90
+    pane.eye.background = {image = StreamedWorld.skyTexture(), fit = 'stretch', intensity = 1 / OrbitView.exposure}
+    pane.eye.farPlane = StreamedWorld.farPlane
     self.seed = StreamedWorld.firstSeed
     self.land = LandChunks(self, world, self.seed)
     self.distance = StreamedWorld.startDistance
@@ -71,8 +84,7 @@ function StreamedWorld:enter()
 
     self.water = world:add({mesh = shapes.floor(1), materials = {graphics3d.newMaterial({baseColor = {r = 0.16, g = 0.36, b = 0.52, a = 1}, roughness = 0.18})}, castsShadows = false})
     self.balloon = world:add({mesh = StreamedWorld.balloonMesh(), materials = {graphics3d.newMaterial({roughness = 0.6})}})
-    local middle = self.position + m.vec3(0, 6, 0)
-    self:look({bounds = m.box(middle - StreamedWorld.followReach, middle + StreamedWorld.followReach)})
+    self.orbit:moveSubject(self.position + m.vec3(0, 6, 0))
 
     self.readout = Readout(self, {
         {id = 'loaded', label = 'Chunks loaded'},
@@ -86,10 +98,8 @@ function StreamedWorld:enter()
         {id = 'luaMemory', label = 'Lua memory'},
     })
     self:frame({
-        hint = 'The arrows, WASD, the left stick or the remote turn the balloon and change its speed, P or the south button turns the autopilot on and off, and plus and minus or the north and west buttons change the view distance. Chunks build nearest first, a few at a time, and the chunks left behind unload.',
-        act = 'Send the balloon to a point of the land',
-        move = false,
-        actions = StreamedWorld.actions,
+        play = true,
+        hint = 'The arrows, WASD, the left stick or the remote turn the balloon and change its speed, P or the south button turns the autopilot on and off, and plus and minus or the north and west buttons change the view distance. Chunks build nearest first, a few at a time, and the chunks left behind unload. Tap the land to send the balloon there, drag to turn the view, and use the wheel, a pinch, the right stick or Z and X to move it.',
         controls = {
             self.readout.node,
             ui.divider{},
@@ -101,6 +111,13 @@ function StreamedWorld:enter()
             ui.button{id = 'newWorld', text = 'New world', onClick = function() self:newWorld() end},
         },
     })
+    local actions = {}
+    for _, list in ipairs({StreamedWorld.actions, OrbitView.actions()}) do
+        for _, action in ipairs(list) do
+            actions[#actions + 1] = action
+        end
+    end
+    self:loadActions({actions = actions})
     self:showCode()
     if Tour.wanted(self) then
         Tour(self, self:tourSteps())
@@ -110,6 +127,20 @@ end
 function StreamedWorld:exit()
     StreamedWorld.super.exit(self)
     jobs.setBudget(self.startedBudget)
+end
+
+-- The texture of the sky, painted once for the app.
+function StreamedWorld.skyTexture()
+    if not StreamedWorld.skyImage then
+        local sweep = graphics.newImage(4, 256)
+        sweep:fillGradient({angle = math.pi / 2, stops = StreamedWorld.skyLight})
+        StreamedWorld.skyImage = graphics.newTexture(sweep, {filter = 'linear'})
+    end
+    function StreamedWorld:render()
+    self.orbit:render(self.stage)
+end
+
+return StreamedWorld.skyImage
 end
 
 -- The balloon: a striped envelope, its neck and a basket under it, with its lowest point at its origin.
@@ -175,7 +206,7 @@ function StreamedWorld:goTo(point)
 end
 
 -- A tap sends the balloon to the point of the land under it, which the ray finds by walking over the heights.
-function StreamedWorld:act(ray)
+function StreamedWorld:sendBalloon(ray)
     local reach = (self.distance + 1) * LandChunks.size
     local last = 0
     for distance = 2, reach * 2, 2 do
@@ -217,9 +248,9 @@ function StreamedWorld:fly(dt)
     self.position = m.vec3(x, y, z)
     self.balloon.transform = m.compose(self.position, m.fromAxisAngle(m.vec3(0, 1, 0), self.heading))
 
-    -- The water follows the balloon on whole chunks, as wide as the land it can see.
+    -- The sea follows the balloon on whole chunks.
     local size = LandChunks.size
-    local width = (self.distance + 2) * size * 2
+    local width = StreamedWorld.seaWidth
     self.water.transform = m.compose({math.floor(x / size) * size, LandChunks.water - 0.05, math.floor(z / size) * size}, m.quat(), {width, 1, width})
 
     -- The camera follows the balloon, and turns behind it while the autopilot flies.
@@ -246,6 +277,10 @@ end
 
 function StreamedWorld:update(dt)
     StreamedWorld.super.update(self, dt)
+    self.orbit:update(dt, self.stage)
+    if self.orbit.tapped then
+        self:sendBalloon(self.orbit:ray(self.orbit.tapX, self.orbit.tapY))
+    end
     if input.pressed('farther') then
         self:setDistance(math.min(self.distance + 2, 7))
     end
@@ -275,6 +310,10 @@ function StreamedWorld:update(dt)
         readout:show('luaMemory', string.format('%.1f MB', readout.stats.memory.lua / 1048576))
         self:status(string.format('Chunks loaded %s, building %s and waiting %s, with %s triangles of land, at %.0f frames per second.', Readout.count(land.loadedCount), Readout.count(land.buildCount), Readout.count(land.waiting), Readout.count(land:triangles()), readout.stats.frame.fps))
     end
+end
+
+function StreamedWorld:render()
+    self.orbit:render(self.stage)
 end
 
 return StreamedWorld
