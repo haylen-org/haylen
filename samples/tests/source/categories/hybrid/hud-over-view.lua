@@ -1,6 +1,5 @@
 -- A HUD over a 3D view: a village in 3D with gold coins to collect, under a HUD of the UI and of the 2D renderer. A label of the UI counts the coins, and the 2D renderer draws a compass that turns with the camera and a minimap of the village seen from above with the coins and the camera on it. The person collects a coin with a tap or the action button at the cross, turns the view, and shows or hides each part of the HUD.
 local graphics2d = require('haylen.graphics2d')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -33,12 +32,13 @@ function HudOverView:enter()
     local world = self:renderWorld()
     self.village = Village({world = world})
     self.coinMesh = shapes.sphere(HudOverView.coinRadius)
-    self.gold = graphics3d.newMaterial({baseColor = {r = 1, g = 0.78, b = 0.25, a = 1}, metallic = 1, roughness = 0.3, emissiveColor = {r = 1, g = 0.7, b = 0.2, a = 1}, emissiveStrength = 0.4})
+    self.gold = self:material('accent', {emissive = 0.4})
     self.time = 0
     self.collected = 0
     self.parts = {compass = true, map = true, counter = true}
     self.coinsOut = {}
-    self.orbit:frame(m.box({-5, 0, -5.5}, {5, 3, 5}))
+    self:look({bounds = m.box({-5, 0, -5.5}, {5, 3.4, 5})})
+    self:ground(Village.plinth())
 
     self:frame({
         hint = 'The 3D view draws first and the HUD over it: the counter is a label of the UI and the compass and the minimap are drawn by the 2D renderer, so both stay sharp and flat whatever the camera does.',

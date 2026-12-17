@@ -43,7 +43,8 @@ function CanvasOrder:enter()
     self.mapEye:lookAt(m.vec3(0, 0, 0), m.vec3(0, 0, -1))
     self.order = {sky = 0, world = 1, leaves = 2, map = 3}
     self:eye().clear = 'depth'
-    self.orbit:frame(Village.bounds())
+    self:look({bounds = Village.bounds()})
+    self:ground(Village.plinth())
 
     local controls = {}
     for _, layer in ipairs(CanvasOrder.layers) do

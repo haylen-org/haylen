@@ -1,6 +1,5 @@
 -- Labels that follow the world: name plates of the 2D renderer over the buildings of a village in 3D and over a cart that rolls around its square, each placed every frame where its point of the world lands on the screen. The person turns and moves the view and the plates follow, drags a signpost whose plate goes with it, lets the plates shrink with distance, hides the plates of points that a building stands in front of, and shows an arrow at the edge of the view toward each point that is out of sight.
 local graphics2d = require('haylen.graphics2d')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local ui = require('haylen.ui')
@@ -32,9 +31,9 @@ function WorldLabels:enter()
     local world = self:renderWorld()
     self.village = Village({world = world})
     self.time = 0
-    self.cart = world:add({mesh = shapes.box(0.5), materials = {graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.45, b = 0.2, a = 1}, roughness = 0.7})}})
+    self.cart = world:add({mesh = shapes.box(0.5), materials = {self:material('bad')}})
     self.sign = {position = m.vec3(0, 0, 4.5)}
-    self.post = world:add({mesh = shapes.box(1), materials = {graphics3d.newMaterial({baseColor = {r = 0.45, g = 0.3, b = 0.18, a = 1}, roughness = 0.9})}})
+    self.post = world:add({mesh = shapes.box(1), materials = {self:material('wood')}})
 
     -- Every plate names a point of the world, the top of a building, the cart or the signpost.
     self.labels = {}
@@ -48,7 +47,8 @@ function WorldLabels:enter()
     self.focus = self.labels[5]
     self.options = {scale = true, hide = true, arrows = true}
     self:place(self.sign.position)
-    self.orbit:frame(m.box({-4.5, 0, -5.5}, {4.5, 3.4, 5}))
+    self:look({bounds = Village.bounds()})
+    self:ground(Village.plinth())
 
     self:addHandle({id = 'sign', text = 'Signpost', box = m.box({-6, 0, -6}, {6, 0, 6}), color = Test.warm, get = function() return self.sign.position end, set = function(point) self:place(point) end})
     self:frame({

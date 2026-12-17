@@ -894,7 +894,7 @@ Bodies and shapes, queries, joints, characters, vehicles, the physics of glTF fi
 
 #### 2D and 3D together (HYB)
 
-Scenes that mix the 2D and the 3D renderers: a HUD over a 3D view, labels that follow points of the world, a 3D view inside an interface and the order of the canvases of both. The tests that show a 3D view in the play area are small demos on the base `harness/stage3d.lua`, where the person turns and moves the camera, drags the rings of the handles and acts with a tap or the action button, by mouse, touch, keyboard, gamepad or TV remote, while the code card follows the values on screen. They share `village.lua`, a village of the glTF models of `content/models-3d/` on a meadow, whose windmill turns its sails through the animation of its file. The tests are in `source/categories/hybrid/`.
+Scenes that mix the 2D and the 3D renderers: a HUD over a 3D view, labels that follow points of the world, a 3D view inside an interface and the order of the canvases of both. The tests that show a 3D view in the play area are small demos on the base `harness/stage3d.lua`, where the person turns and moves the camera, drags the rings of the handles and acts with a tap or the action button, by mouse, touch, keyboard, gamepad or TV remote, while the code card follows the values on screen. They share `village.lua`, a village of the glTF models of `content/models-3d/` on the plinth of the stage, whose windmill turns its sails through the animation of its file. The tests are in `source/categories/hybrid/`.
 
 | Code | Test | What it shows | Unsupported on |
 | --- | --- | --- | --- |
