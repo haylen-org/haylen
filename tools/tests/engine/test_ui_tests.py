@@ -42,6 +42,7 @@ class UiTestsTest:
             "HOME": "/Users/me",
             "HAYLEN_UI_TESTS": "/app/ui-tests/apple",
             "HAYLEN_UI_RUNNER": "/build/runner",
+            "HAYLEN_UI_BUNDLE": "com.haylen.tests.uitests",
             "HAYLEN_UI_APP": "com.haylen.tests",
             "HAYLEN_UI_APP_PATH": "",
             "HAYLEN_UI_OUTPUT": "/build/screenshots",
@@ -210,7 +211,15 @@ class UiTestsTest:
         assert "path: ${HAYLEN_UI_TESTS}" in spec
         for variable in ("HAYLEN_UI_RUNNER", "HAYLEN_UI_APP", "HAYLEN_UI_OUTPUT", "HAYLEN_UI_INPUT_SOURCE"):
             assert f"${{{variable}}}" in spec
-        assert f"PRODUCT_BUNDLE_IDENTIFIER: {UiTests.RUNNER.removesuffix('.xctrunner')}" in spec
+        assert "PRODUCT_BUNDLE_IDENTIFIER: ${HAYLEN_UI_BUNDLE}" in spec
+
+    def test_the_runner_of_each_app_takes_the_identifier_of_the_app_so_two_apps_never_replace_each_other(self):
+        assert UiTests.runner("com.haylen.rides") == "com.haylen.rides.uitests.xctrunner"
+        assert UiTests.runner("com.haylen.music") == "com.haylen.music.uitests.xctrunner"
+        assert AndroidUiTests.runner("com.haylen.rides") == "com.haylen.rides.test"
+        assert AndroidUiTests.runner("com.haylen.music") == "com.haylen.music.test"
+        runner = (AndroidUiTests.PROJECT / "runner" / "build.gradle.kts").read_text(encoding="utf-8")
+        assert f'testApplicationId = "$app{AndroidUiTests.RUNNER_SUFFIX}"' in runner
 
     def test_the_ui_tests_take_an_apple_or_android_platform_and_an_app_with_tests_of_its_runner(self, tmp_path):
         tests = UiTests(RecordedCommands(tmp_path).context, None)
@@ -232,11 +241,17 @@ class UiTestsTest:
         command = [str(part) for part in AndroidUiTests(recorded.context, None).gradle(Path("/app/ui-tests/android"), "com.haylen.tests", Path("/build/android-ui-tests"))]
         assert command[1:4] == ["-p", str(AndroidUiTests.PROJECT), ":runner:assembleDebug"]
         assert command[-3:] == ["-PhaylenUiTests=/app/ui-tests/android", "-PhaylenUiApp=com.haylen.tests", "-PhaylenBuildDirectory=/build/android-ui-tests"]
-        assert AndroidUiTests.instrument() == ["am", "instrument", "-w", "-r", "com.haylen.uitests.test/androidx.test.runner.AndroidJUnitRunner"]
+        assert AndroidUiTests.instrument("com.haylen.tests") == ["am", "instrument", "-w", "-r", "com.haylen.tests.test/androidx.test.runner.AndroidJUnitRunner"]
         classes = ["-e", "class", "com.haylen.uitests.DeviceTests,com.haylen.uitests.PermissionTests"]
-        assert AndroidUiTests.instrument(["DeviceTests", "PermissionTests"]) == ["am", "instrument", "-w", "-r", *classes, "com.haylen.uitests.test/androidx.test.runner.AndroidJUnitRunner"]
+        assert AndroidUiTests.instrument("com.haylen.tests", ["DeviceTests", "PermissionTests"]) == [
+            "am",
+            "instrument",
+            "-w",
+            "-r",
+            *classes,
+            "com.haylen.tests.test/androidx.test.runner.AndroidJUnitRunner",
+        ]
         runner = (AndroidUiTests.PROJECT / "runner" / "build.gradle.kts").read_text(encoding="utf-8")
-        assert f'namespace = "{AndroidUiTests.RUNNER}"' in runner
         assert 'experimentalProperties["android.experimental.self-instrumenting"] = true' in runner
         manifest = (AndroidUiTests.PROJECT / "runner" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
         assert 'android:value="${haylenUiApp}"' in manifest
@@ -261,8 +276,8 @@ class UiTestsTest:
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, lambda command: "10\n" if command[-1] == "get-current-user" else "")
         output = tmp_path / "screenshots"
         output.mkdir()
-        AndroidUiTests(recorded.context, None).copy_results("SERIAL", output)
-        assert [command[3:8] for command in ran] == [["shell", "run-as", AndroidUiTests.RUNNER, "--user", "10"], ["exec-out", "run-as", AndroidUiTests.RUNNER, "--user", "10"]]
+        AndroidUiTests(recorded.context, None).copy_results("SERIAL", "com.haylen.tests", output)
+        assert [command[3:8] for command in ran] == [["shell", "run-as", "com.haylen.tests.test", "--user", "10"], ["exec-out", "run-as", "com.haylen.tests.test", "--user", "10"]]
         assert (output / "car-display.png").read_bytes() == UiTestsTest.PICTURE
 
     def test_the_android_run_passes_only_when_the_instrumentation_ended_and_no_test_failed(self):

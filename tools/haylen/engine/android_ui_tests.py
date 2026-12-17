@@ -27,11 +27,11 @@ class AndroidUiTests:
     """Runs the UI tests of an app on an Android device or emulator: the app builds through the pipeline for the ABI of the device, and the runner of `engine/tests/ui/android` builds with the Kotlin tests of the folder `ui-tests/android` of the app into a test APK that instruments itself. Its instrumentation drives the installed app through UI Automator, the dialogs, the notifications, the home screen, the recent apps and the back button of the system included. A test that turns the device asks the run in a status of its report, and the run turns the emulator by its accelerometer through the console of the emulator, which an app that follows the sensor obeys, and gives the accelerometer back its reading after the run. The run fails on a failed test, copies back the screenshots of the tests, uninstalls the app and the runner, and shuts down an emulator that it started."""
 
     PROJECT = Repository.ENGINE / "tests" / "ui" / "android"
-    # The test APK of the runner instruments itself, so the device holds only the app and that APK.
-    RUNNER = "com.haylen.uitests.test"
+    # The test APK of the runner instruments itself, so the device holds only the app and that APK, which takes the identifier of the app with ".test", as Android names the tests of an app, so the runners of two apps never replace each other on a device.
+    RUNNER_SUFFIX = ".test"
+    INSTRUMENTATION_RUNNER = "androidx.test.runner.AndroidJUnitRunner"
     # The package of the Kotlin tests of every app, whose classes "--ui-test" names.
     PACKAGE = "com.haylen.uitests"
-    INSTRUMENTATION = f"{RUNNER}/androidx.test.runner.AndroidJUnitRunner"
     # The folder of the screenshots in the files of the runner on the device.
     DEVICE_OUTPUT = "ui-tests"
     # The files that the tests save in that folder: the screenshots and the reports of the state of the keyboard that a failed test keeps.
@@ -61,12 +61,17 @@ class AndroidUiTests:
         self.bridge = AndroidDebugBridge(context, self.sdk)
 
     @staticmethod
-    def instrument(classes: Sequence[str] = ()) -> list[str]:
-        """The arguments of `adb shell` that run the tests of the runner, the classes that it names alone or every class, wait for them and report each test in its raw form."""
+    def runner(identifier: str) -> str:
+        """The package of the test APK of the runner that drives the app of the identifier."""
+        return f"{identifier}{AndroidUiTests.RUNNER_SUFFIX}"
+
+    @staticmethod
+    def instrument(identifier: str, classes: Sequence[str] = ()) -> list[str]:
+        """The arguments of `adb shell` that run the tests of the runner of the app of the identifier, the classes that it names alone or every class, wait for them and report each test in its raw form."""
         command = ["am", "instrument", "-w", "-r"]
         if classes:
             command += ["-e", "class", ",".join(f"{AndroidUiTests.PACKAGE}.{name}" for name in classes)]
-        return [*command, AndroidUiTests.INSTRUMENTATION]
+        return [*command, f"{AndroidUiTests.runner(identifier)}/{AndroidUiTests.INSTRUMENTATION_RUNNER}"]
 
     def gradle(self, tests: Path, identifier: str, builds: Path) -> list[object]:
         """The command that builds the test APK of the runner with the Kotlin tests of the app, which drives the app of the identifier, into the build folder of the engine."""
@@ -101,14 +106,14 @@ class AndroidUiTests:
             name = self.bridge.name(serial)
             self.context.terminal.step(f'Installing the app and the UI test runner on "{name}"')
             self.context.process.run(self.bridge.command(serial, "install", "-r", app))
-            self.bridge.install_test_app(serial, AndroidUiTests.RUNNER, runner)
+            self.bridge.install_test_app(serial, AndroidUiTests.runner(identifier), runner)
             self.context.terminal.step(f'Running the UI tests on "{name}"')
             kept = {setting: self.setting(serial, setting) for setting in AndroidUiTests.SETTINGS}
             for setting, value in AndroidUiTests.SETTINGS.items():
                 self.context.process.run(self.bridge.command(serial, "shell", "settings", "put", "secure", setting, value))
             acceleration = self.acceleration(serial) if AndroidUiTests.is_emulator(serial) else None
             try:
-                self.instrument_on(serial, classes)
+                self.instrument_on(serial, identifier, classes)
             except BuildError:
                 self.keep_log(serial, output)
                 raise
@@ -117,8 +122,8 @@ class AndroidUiTests:
                     self.restore_setting(serial, setting, value)
                 if acceleration is not None:
                     self.context.process.run(self.bridge.command(serial, "emu", "sensor", "set", "acceleration", acceleration))
-                self.copy_results(serial, output)
-                for package in (identifier, AndroidUiTests.RUNNER):
+                self.copy_results(serial, identifier, output)
+                for package in (identifier, AndroidUiTests.runner(identifier)):
                     subprocess.run([str(part) for part in self.bridge.command(serial, "uninstall", package)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         if any(output.iterdir()):
             self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
@@ -135,9 +140,9 @@ class AndroidUiTests:
         action = ["delete", "secure", name] if value is None else ["put", "secure", name, value or "''"]
         self.context.process.run(self.bridge.command(serial, "shell", "settings", *action))
 
-    def instrument_on(self, serial: str, classes: Sequence[str]) -> None:
-        """Runs the instrumentation, prints its report as it comes, answers the tests that turn the device and fails unless it reports that every test passed."""
-        command = self.bridge.command(serial, "shell", *AndroidUiTests.instrument(classes))
+    def instrument_on(self, serial: str, identifier: str, classes: Sequence[str]) -> None:
+        """Runs the instrumentation of the runner of the app of the identifier, prints its report as it comes, answers the tests that turn the device and fails unless it reports that every test passed."""
+        command = self.bridge.command(serial, "shell", *AndroidUiTests.instrument(identifier, classes))
         lines = UiTestRun(self.context.terminal, AndroidUiTests.STARTED, lambda line: self.answer(serial, line)).run(command, self.context.environment)
         if not AndroidUiTests.passed(lines):
             raise BuildError("The UI tests failed, and the report above shows which ones and why.")
@@ -179,13 +184,14 @@ class AndroidUiTests:
             subprocess.run([str(part) for part in self.bridge.command(serial, "logcat", "-d", "-v", "threadtime")], stdout=log, stderr=subprocess.STDOUT, check=False)
         self.context.terminal.info(f"The log of the device during the UI tests is in `{Repository.shown(path)}`.")
 
-    def copy_results(self, serial: str, output: Path) -> None:
-        """Copies the screenshots and the failure reports that the tests saved in the files of the runner in the current user of the device, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
+    def copy_results(self, serial: str, identifier: str, output: Path) -> None:
+        """Copies the screenshots and the failure reports that the tests saved in the files of the runner of the app of the identifier in the current user of the device, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
+        runner = AndroidUiTests.runner(identifier)
         folder = f"files/{AndroidUiTests.DEVICE_OUTPUT}"
-        exists = subprocess.run([str(part) for part in self.bridge.run_as(serial, "shell", AndroidUiTests.RUNNER, "test", "-d", folder)], capture_output=True, check=False)
+        exists = subprocess.run([str(part) for part in self.bridge.run_as(serial, "shell", runner, "test", "-d", folder)], capture_output=True, check=False)
         if exists.returncode != 0:
             return
-        command = [str(part) for part in self.bridge.run_as(serial, "exec-out", AndroidUiTests.RUNNER, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)]
+        command = [str(part) for part in self.bridge.run_as(serial, "exec-out", runner, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)]
         archived = subprocess.run(command, capture_output=True, check=True)
         with tarfile.open(fileobj=io.BytesIO(archived.stdout)) as archive:
             for member in archive.getmembers():
