@@ -28,6 +28,9 @@
     "lua": {
         "autoloads": ["rides"]
     },
+    "plugins": {
+        "rides-car": {}
+    },
     "graphics3d": {
         "features": []
     }
