@@ -128,7 +128,7 @@ class AndroidRuntime final {
     AndroidGraphics graphics;
     AndroidMessageQueue messages;
 
-    // The frame thread, whether it runs, which a new activity and a new hold read to start it again once it stopped, and whether an activity that it has not taken yet waits for it, which keeps it running.
+    // The frame thread, whether it runs, which a new activity and a new hold read to start it again once it stopped, and whether an activity that it has not taken yet waits for it or comes at once after a relaunch, which keeps it running.
     std::mutex threadMutex;
     std::thread thread;
     bool running = false;
