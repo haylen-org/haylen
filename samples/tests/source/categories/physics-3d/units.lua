@@ -23,13 +23,24 @@ Units.landing = 0.6
 -- The most force of the hand that grabs a body, as a multiple of its weight under standard gravity.
 Units.grip = 40
 
+-- The measuring pole beside each crate, as each pane draws it in meters: where it stands, its height, a mark at every meter and the bar that marks the height of the drop.
+Units.poleX = -1.4
+Units.poleHeight = 10
+Units.pole = physics3d.newBox({0.16, Units.poleHeight, 0.16})
+Units.tick = physics3d.newBox({0.5, 0.06, 0.18})
+Units.bar = physics3d.newBox({1, 0.12, 0.24})
+
 function Units:enter()
     self.unit = 'centimeters'
     self.scaled = false
     self.height = 5
     self:build()
-    -- The view frames the floor and the highest drop of the slider.
-    self:look({bounds = m.box({-4, 0, -2}, {4, 10.5, 2})})
+    -- The view frames the floor and the pole up to the highest drop of the slider.
+    self:look({pitch = math.rad(12), bounds = m.box({-4, 0, -2}, {4, Units.poleHeight + 0.5, 2})})
+    self.dropLabels = {}
+    for pane = 1, Units.panes do
+        self.dropLabels[pane] = self:label({text = self:dropText(), at = self:dropPoint(), box = m.box({-0.5, -0.1, -0.15}, {0.5, 0.1, 0.15}), side = 'left', pane = pane})
+    end
     self:frame{
         code = self:source(),
         hint = 'Both sides draw their crate at the same size on the screen. Each crate drops again a second after it lands, and the status shows how long each one fell and how long a real crate falls. Turn on the gravity and the speed limit in the unit of the left world to make its crate fall as a real one. Press and drag a crate, or hold the action button over it, to grab and throw it.',
@@ -59,9 +70,29 @@ function Units:build()
         local factor = self.scaled and unit or 1
         world.gravity = {0, -m.standardGravity * factor, 0}
         crate.maxLinearSpeed = Units.speedLimit * factor
+        self:showPole(index)
         self:reach(world, {pane = index, scale = 1 / unit, strength = Units.grip * factor})
         self.halves[index] = {world = world, crate = crate, unit = unit, clock = 0, fall = nil, landed = nil}
     end
+end
+
+-- Shows the measuring pole of a pane with a mark at every meter and the bar at the height of the drop, which follows the slider.
+function Units:showPole(pane)
+    self:showPart(function() return m.vec3(Units.poleX, Units.poleHeight / 2, 0), m.quat() end, {shape = Units.pole, pane = pane, color = 'wood'})
+    for meter = 1, Units.poleHeight do
+        self:showPart(function() return m.vec3(Units.poleX, meter, 0), m.quat() end, {shape = Units.tick, pane = pane, color = 'wood'})
+    end
+    self:showPart(function() return self:dropPoint(), m.quat() end, {shape = Units.bar, pane = pane, color = 'good'})
+end
+
+-- The point of the pole at the height of the drop.
+function Units:dropPoint()
+    return m.vec3(Units.poleX, self.height, 0)
+end
+
+-- The label of the bar at the height of the drop.
+function Units:dropText()
+    return string.format('Drop of %d m', self.height)
 end
 
 function Units:setUnit(id)
@@ -78,6 +109,10 @@ end
 
 function Units:setHeight(value)
     self.height = value
+    for _, label in ipairs(self.dropLabels) do
+        Units.moveLabel(label, self:dropPoint())
+        Units.setLabel(label, self:dropText())
+    end
     self:dropAll()
     self:setCode(self:source())
 end
