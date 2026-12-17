@@ -4,7 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
+#include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "graphics/DeviceState.hpp"
@@ -221,6 +224,24 @@ gpu::Device::Pipeline Shader::keepPipeline(std::uint64_t key, GpuObject<gpu::Dev
     return getWritable().pipelines.insert_or_assign(key, std::move(pipeline)).first->second.get();
 }
 
+bool Shader::sharesLibraryWith(std::string_view program, std::span<const Shader> others) const {
+    const ShaderResource& own = getChecked();
+    for (const std::optional<ShaderResource::Target>& target : own.getInfo(program).targets) {
+        if (!target) {
+            continue;
+        }
+
+        for (const ShaderResource::LibraryBinding& binding : own.layoutLibraries[target->layout]) {
+            const bool declared = std::ranges::any_of(others, [&binding](const Shader& other) { return std::ranges::binary_search(other.getChecked().library, binding); });
+            if (!declared) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 void Shader::replace(const Shader& fresh) {
     const ShaderResource& source = fresh.getChecked();
 
@@ -237,6 +258,8 @@ void Shader::replace(const Shader& fresh) {
     target.storageBuffers = source.storageBuffers;
     target.readUniforms = source.readUniforms;
     target.properties = source.properties;
+    target.library = source.library;
+    target.layoutLibraries = source.layoutLibraries;
     target.package = source.package;
     target.layouts = source.layouts;
     target.interfaces = source.interfaces;

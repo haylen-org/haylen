@@ -126,6 +126,9 @@ void main() {
     // clang-format on
 
     [[nodiscard]] static std::vector<std::uint8_t> compile(const std::string& name, const char* source);
+
+    // The compiled package as a former version of the shader library would have compiled it, whose block of the library of the name holds more bytes in every program.
+    [[nodiscard]] static std::vector<std::uint8_t> withGrownLibraryBlock(const std::vector<std::uint8_t>& package, const std::string& block, std::uint32_t bytes);
     [[nodiscard]] static const std::vector<std::uint8_t>& tint();
 
     // The tone mapping of 3D of the test data, `shaders/soft-tone.glsl`, which takes each channel of light x to 1 - exp(-x times the first of the tone settings of the camera).

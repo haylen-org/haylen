@@ -889,9 +889,10 @@ struct Renderer3D::State {
     [[nodiscard]] int bindMesh(gpu::Device::Bindings& bindings, const Mesh3D& mesh, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
     [[nodiscard]] int bindInstanceIndices(gpu::Device::Bindings& bindings, std::size_t slot, const WorldBuffer& buffer, const Stream& stream, const Draw& draw, const RenderWorld3D::Instances& instances) const;
 
-    // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
+    // The name of the variant of the surface program of the shader for the bits of a draw in the pass. Throws the sentence that says to compile the shader again when it was compiled with another version of the shader library, the sentence that names the feature of 3D to declare when the variant needs one that the app did not declare in `graphics3d.features` of `haylen.json`, and the sentence that names the features when the shader has no such variant.
     [[nodiscard]] std::string getVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass) const;
     [[nodiscard]] std::optional<std::string> findVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass, std::vector<std::string_view>& asked) const;
+    void checkLibrary(const graphics::Shader& shader, std::string_view variant) const;
 
     // Applies the draw block and the material blocks that the program of the pipeline declares: the block of the standard surface, or the blocks that a material of a surface shader holds.
     void applyMaterial(gpu::Device::Pipeline pipeline, const Material3D& material, AlphaDraw alpha, float noise, const View& view, const std::array<float, 16>& viewProjection, const std::array<float, 4>& outline = {});
@@ -1111,6 +1112,8 @@ struct Renderer3D::State {
     bool localDrawn = false;
 
     std::optional<graphics::Shader> meshShader;
+    // The standard surface and the surface shaders of the engine that the app carries, whose bindings of the shader library every surface shader that the renderer draws declares alike.
+    std::vector<graphics::Shader> librarySurfaces;
     std::optional<graphics::Shader> resolveShader;
     std::optional<graphics::Shader> exposureShader;
     std::optional<graphics::Shader> historyShader;
@@ -1438,6 +1441,7 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
     const std::uint32_t attributes = standard ? 0U : bits & kAttributeBits;
     std::vector<std::string_view> features;
     if (std::optional<std::string> variant = findVariant(shader, bits, pass, features)) {
+        checkLibrary(shader, *variant);
         return std::move(*variant);
     }
 
@@ -1455,6 +1459,7 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
             }
 
             if (std::optional<std::string> variant = findVariant(shader, bits & ~dropped, pass, fewer)) {
+                checkLibrary(shader, *variant);
                 return std::move(*variant);
             }
         }
@@ -1471,6 +1476,13 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
 
     const std::string program = getProgram(shader);
     throw std::invalid_argument(std::format("The shader \"{}\" has no variant with the features {}, which a draw of its material needs. Add them to its \"@variants {}\" lines, or leave those lines out to take the variants of \"haylen/{}.glsl\".", shader.getName(), names, program, program));
+}
+
+// The renderer fills the bindings of the shader library itself, so a variant of a surface shader compiled with another version of the library never reaches the device. The surface shaders of the engine that the app carries, which were compiled with the library of the engine, tell its bindings.
+void Renderer3D::State::checkLibrary(const graphics::Shader& shader, std::string_view variant) const {
+    if (!shader.sharesLibraryWith(variant, librarySurfaces)) {
+        throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".", shader.getName()));
+    }
 }
 
 // The variant of the shader with exactly the features of the bits in the pass, after the check that the app declared the features of 3D it needs, with the features it asked for, which the sentence of a missing variant names.
@@ -1818,6 +1830,13 @@ void Renderer3D::State::loadShaders() {
     }
 
     meshShader = shaders.get("mesh3d");
+    librarySurfaces.push_back(*meshShader);
+    for (const auto& [name, package] : Shaders3D::kSurfaces) {
+        if (!shaders.getFeatures().findMissingPackage(package)) {
+            librarySurfaces.push_back(shaders.get(package));
+        }
+    }
+
     tilesShader = shaders.get("shadowtiles3d");
     tilesShader->prepare(device);
     exposureShader = shaders.get("exposure3d");

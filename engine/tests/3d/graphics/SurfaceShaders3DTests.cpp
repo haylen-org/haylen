@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -259,6 +260,31 @@ TEST_F(SurfaceShaders3DTest, DrawsTheShadowTilesOfHookedCastersInEveryFrame) {
     const Renderer3D::Stats& stats = fixture.engine().getService<plugins::Graphics3DPlugin>().getRenderer().getStats();
     EXPECT_EQ(stats.shadowTiles, 1U);
     EXPECT_EQ(stats.shadowTilesCached, 0U);
+}
+
+// Every variant of a surface shader that an app compiles with the shader library of the engine shares the library of the standard surface.
+TEST_F(SurfaceShaders3DTest, AnAppSurfaceSharesTheLibraryOfTheStandardSurfaceInEveryVariant) {
+    const std::array<graphics::Shader, 1> standard{getShaders().get("mesh3d")};
+    const graphics::Shader glow = graphics::Shader::parse(test::MaterialShaders::compile("glow", kGlowSource));
+    using Features = std::vector<std::string_view>;
+    for (const Features& features : {Features{}, Features{"uv"}, Features{"color"}, Features{"uv", "color"}}) {
+        const std::optional<std::string> variant = glow.findVariant("surface3d", features);
+        ASSERT_TRUE(variant.has_value());
+        EXPECT_TRUE(glow.sharesLibraryWith(*variant, standard)) << *variant;
+    }
+}
+
+// A surface shader compiled with another version of the shader library, here one whose draw block the library has since made smaller, fails at its first draw with the sentence that names it and says to compile it again, where a draw that reached the device would have broken the contract of the device on the size of the block first.
+TEST_F(SurfaceShaders3DTest, RefusesASurfaceShaderCompiledWithAnotherVersionOfTheLibrary) {
+    const std::vector<std::uint8_t> compiled = test::MaterialShaders::compile("stale", kGlowSource);
+    fixture.package().setFile("content/shaders/stale.shader", test::MaterialShaders::withGrownLibraryBlock(compiled, "haylen_surface_draw", 16));
+    const graphics::Shader shader = fixture.engine().getAssets().shader("shaders/stale.shader");
+
+    static_cast<void>(world->add({.mesh = makeQuad(), .materials = {Material3D::create({.model = Material3D::Model::Unlit, .shader = shader})}}));
+    renderWorldEachFrame();
+    ASSERT_NO_THROW(fixture.frames(2));
+    ASSERT_NE(fixture.engine().getError(), nullptr);
+    EXPECT_STREQ(fixture.engine().getError()->what(), "The shader \"stale\" was compiled with another version of the shader library. Compile it again with \"haylen app shaders\".");
 }
 
 TEST_F(SurfaceShaders3DTest, RefusesASurfaceThatTheEngineDoesNotHaveAndNamesTheOnesItHas) {
