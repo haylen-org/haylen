@@ -28,17 +28,17 @@ AreasFilters.volumes = {
     {area = 'door', outline = {-1, -6, 1, -4}},
 }
 
--- The color of each area on the mesh and of each path, in sRGB.
-AreasFilters.areaColors = {
-    grass = {r = 0.45, g = 0.85, b = 0.4, a = 0.45},
-    road = {r = 0.75, g = 0.75, b = 0.8, a = 0.6},
-    water = {r = 0.25, g = 0.55, b = 1, a = 0.6},
-    door = {r = 0.85, g = 0.55, b = 0.3, a = 0.7},
+-- The name of the palette of the stage that paints each area on the mesh, with its opacity, and each path.
+AreasFilters.areaPaints = {
+    grass = {name = 'good', opacity = 0.55},
+    road = {name = 'scenery', opacity = 0.75},
+    water = {name = 'water', opacity = 0.75},
+    door = {name = 'wood', opacity = 0.85},
 }
 AreasFilters.routes = {
-    {key = 'shortest', text = 'Shortest', color = {r = 1, g = 1, b = 1, a = 1}},
-    {key = 'walker', text = 'Walker', color = {r = 1, g = 0.79, b = 0.24, a = 1}},
-    {key = 'cart', text = 'Cart', color = {r = 0.79, g = 0.63, b = 1, a = 1}},
+    {key = 'shortest', text = 'Shortest', paint = 'metal'},
+    {key = 'walker', text = 'Walker', paint = 'accent'},
+    {key = 'cart', text = 'Cart', paint = 'soft'},
 }
 
 -- How far from the road the cart looks for it, from the start and the goal.
@@ -52,13 +52,18 @@ function AreasFilters:enter()
     self:showLevel()
     self:makeFilters()
     self:plan()
-    self.orbit:frame(m.box({-12, 0, -8}, {12, 1, 8}))
+    self:look({bounds = m.box({-12, 0, -8}, {12, 2, 8})})
+    self:ground({size = m.vec2(24, 16)})
+    self:label({text = 'Road', at = m.vec3(-6, 0, 6.5), size = 1})
+    self:label({text = 'Pond', at = m.vec3(6, 0, 0), size = 3})
+    self:label({text = 'Door', at = m.vec3(0, 2, -5), size = 1})
+    self:legend({{'metal', 'Shortest'}, {'accent', 'Walker'}, {'soft', 'Cart'}})
 
     local reach = m.box({-12, 0, -8}, {12, 0, 8})
     self:addHandle({id = 'start', text = 'Start', color = Test.green, box = reach, get = function() return self.start end, set = function(point) self:moveEnd('start', point) end})
     self:addHandle({id = 'goal', text = 'Goal', color = Test.red, box = reach, get = function() return self.goal end, set = function(point) self:moveEnd('goal', point) end})
     self:frame({
-        hint = 'The mesh shows its areas: green grass, a gray road, a blue pond and the orange doorway. The white path weighs every area alike, the yellow walker pays the costs you set for grass and water, and the violet cart keeps to the road.',
+        hint = 'The mesh shows its areas: green grass, a gray road, a blue pond and the brown doorway. The white path weighs every area alike, the yellow walker pays the costs you set for grass and water, and the violet cart keeps to the road.',
         act = 'Put the goal where the view meets the mesh',
         code = self:source(),
         controls = {
@@ -69,7 +74,7 @@ function AreasFilters:enter()
     })
 end
 
--- Draws the field and bakes it with an area for the grass and a volume for each other area, and colors the mesh by the area under each of its triangles.
+-- Draws the wall of the field on the plinth of the stage, whose top is the field, and bakes the field with an area for the grass and a volume for each other area, and colors the mesh by the area under each of its triangles.
 function AreasFilters:showLevel()
     local world = self:renderWorld()
     local geometry = navigation3d.newGeometry()
@@ -77,8 +82,7 @@ function AreasFilters:showLevel()
     local field = AreasFilters.field
     local corners = {m.vec3(field[1], 0, field[2]), m.vec3(field[1], 0, field[4]), m.vec3(field[3], 0, field[4]), m.vec3(field[3], 0, field[2])}
     geometry:addMesh(corners, {1, 2, 3, 1, 3, 4}, {area = 'grass'})
-    world:add({mesh = graphics3d.newMesh({positions = corners, indices = {1, 2, 3, 1, 3, 4}, generateNormals = 0.5}), materials = {NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95})}})
-    local stone = NavDrawing.material(NavDrawing.colors.wall)
+    local stone = self:material('stone')
     for _, wall in ipairs(AreasFilters.walls) do
         NavDrawing.block(world, box, stone, wall.center, wall.half, geometry)
     end
@@ -86,18 +90,18 @@ function AreasFilters:showLevel()
         local outline = volume.outline
         geometry:addVolume({m.vec3(outline[1], 0, outline[2]), m.vec3(outline[1], 0, outline[4]), m.vec3(outline[3], 0, outline[4]), m.vec3(outline[3], 0, outline[2])}, -1, 1, {area = volume.area})
     end
-    self.door = world:add({mesh = box, materials = {NavDrawing.material({r = 0.55, g = 0.33, b = 0.2, a = 1})}, transform = m.compose({0, 1, -5}, nil, {0.3, 2, 2}), visible = false})
+    self.door = world:add({mesh = box, materials = {self:material('wood')}, transform = m.compose({0, 1, -5}, nil, {0.3, 2, 2}), visible = false})
 
     self.mesh = navigation3d.build(geometry, {agentRadius = 0.4, tileSize = 16})
     self:showAreas(world)
     self.picker = spatial3d.newMeshBvh(self.mesh:triangles())
     self.lines = {}
     for _, route in ipairs(AreasFilters.routes) do
-        self.lines[route.key] = NavDrawing.Line(world, box, NavDrawing.material(route.color, {model = 'unlit'}), 0.12)
+        self.lines[route.key] = NavDrawing.Line(world, box, self:material(route.paint), 0.12)
     end
     local ball = shapes.sphere(0.3)
-    self.startMarker = world:add({mesh = ball, materials = {NavDrawing.material(NavDrawing.colors.start)}})
-    self.goalMarker = world:add({mesh = ball, materials = {NavDrawing.material(NavDrawing.colors.goal)}})
+    self.startMarker = world:add({mesh = ball, materials = {self:material('good')}})
+    self.goalMarker = world:add({mesh = ball, materials = {self:material('bad')}})
 end
 
 -- Sorts the triangles of the mesh by the area that the mesh answers at the middle of each one, into one submesh for each area with the color of the area.
@@ -123,7 +127,8 @@ function AreasFilters:showAreas(world)
             end
         end
         if #bucket > 0 then
-            materials[#materials + 1] = NavDrawing.material(AreasFilters.areaColors[area], {model = 'unlit', doubleSided = true})
+            local paint = AreasFilters.areaPaints[area]
+            materials[#materials + 1] = self:material(paint.name, {opacity = paint.opacity, doubleSided = true})
             submeshes[#submeshes + 1] = {firstIndex = first, indexCount = #positions - first + 1, material = #materials}
         end
     end
