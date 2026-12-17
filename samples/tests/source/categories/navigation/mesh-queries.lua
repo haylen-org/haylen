@@ -37,7 +37,10 @@ function MeshQueries:enter()
     self.random = m.random(MeshQueries.seed)
     self.scatterCall = 'around'
     self:showLevel()
-    self.orbit:frame(m.box({-10, 0, -7}, {10, 2, 7}))
+    self:look({bounds = m.box({-10, 0, -7}, {10, 2.4, 7})})
+    self:ground({size = m.vec2(20, 14)})
+    self:label({text = 'Pillar', at = m.vec3(-5, 2.4, 3.5), size = 1.2})
+    self:legend({{'water', 'Walkable mesh'}, {'good', 'Seen'}, {'bad', 'Hidden'}, {'accent', 'Nearest wall'}})
     self:scatterAround(self.walker)
     self:castSight()
 
@@ -45,7 +48,7 @@ function MeshQueries:enter()
     self:addHandle({id = 'walker', text = 'Walker', color = Test.green, box = reach, get = function() return self.walker end, set = function(point) self:steer(point) end})
     self:addHandle({id = 'guard', text = 'Guard', color = Test.accent, box = reach, get = function() return self.guard end, set = function(point) self:placeGuard(point) end})
     self:frame({
-        hint = 'The walker slides along the walls instead of passing through them. The line of the guard runs along the ground and turns red where a wall hides the walker, with a tick along the normal of the wall. The orange line goes to the nearest wall of the walker. The scattered points stay on the side of the walls that the center reaches.',
+        hint = 'The walker slides along the walls instead of passing through them. The line of the guard runs along the ground and turns red where a wall hides the walker, with a tick along the normal of the wall. The yellow line goes to the nearest wall of the walker. The scattered points stay on the side of the walls that the center reaches.',
         act = 'Scatter the points around the spot',
         code = self:source(),
         controls = {
@@ -59,13 +62,13 @@ function MeshQueries:enter()
     })
 end
 
--- Draws the courtyard and bakes it, and keeps a hierarchy of the triangles of the mesh that a tap casts against.
+-- Draws the walls and the pillar of the courtyard on the plinth of the stage, whose top is its ground, and bakes them with the ground, and keeps a hierarchy of the triangles of the mesh that a tap casts against.
 function MeshQueries:showLevel()
     local world = self:renderWorld()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
-    local stone = NavDrawing.material(NavDrawing.colors.wall)
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), MeshQueries.floor.center, MeshQueries.floor.half, geometry)
+    local stone = self:material('stone')
+    geometry:addBox(m.obb(MeshQueries.floor.center, nil, MeshQueries.floor.half))
     for _, wall in ipairs(MeshQueries.walls) do
         NavDrawing.block(world, box, stone, wall.center, wall.half, geometry)
     end
@@ -75,20 +78,19 @@ function MeshQueries:showLevel()
     world:add({mesh = NavDrawing.cylinder(pillar.radius, pillar.height), materials = {stone}, transform = m.compose(base)})
 
     self.mesh = navigation3d.build(geometry, {agentRadius = 0.4, tileSize = 16})
-    self.meshSurface = NavDrawing.surface(world, self.mesh, NavDrawing.material(NavDrawing.colors.surface, {model = 'unlit', doubleSided = true}))
+    self.meshSurface = NavDrawing.surface(world, self.mesh, self:material('water', {opacity = 0.5, doubleSided = true}))
     self.picker = spatial3d.newMeshBvh(self.mesh:triangles())
 
-    local unlit = {model = 'unlit'}
-    self.clearSight = NavDrawing.material(NavDrawing.colors.start, unlit)
-    self.blockedSight = NavDrawing.material(NavDrawing.colors.goal, unlit)
+    self.clearSight = self:material('good')
+    self.blockedSight = self:material('bad')
     self.sight = NavDrawing.Line(world, box, self.clearSight, 0.1)
     self.blocked = NavDrawing.Line(world, box, self.blockedSight, 0.1)
     self.normalTick = NavDrawing.Line(world, box, self.blockedSight, 0.06)
-    self.wallLine = NavDrawing.Line(world, box, NavDrawing.material({r = 1, g = 0.6, b = 0.25, a = 1}, unlit), 0.08)
-    self.walkerMarker = world:add({mesh = NavDrawing.cylinder(0.4, 1.6), materials = {NavDrawing.material(NavDrawing.colors.start)}})
-    self.guardMarker = world:add({mesh = NavDrawing.cylinder(0.4, 1.6), materials = {NavDrawing.material({r = 0.56, g = 0.69, b = 1, a = 1})}})
+    self.wallLine = NavDrawing.Line(world, box, self:material('accent'), 0.08)
+    self.walkerMarker = world:add({mesh = NavDrawing.cylinder(0.4, 1.6), materials = {self:material('good')}})
+    self.guardMarker = world:add({mesh = NavDrawing.cylinder(0.4, 1.6), materials = {self:material('body')}})
     local dot = shapes.sphere(0.15)
-    local dotMaterial = NavDrawing.material({r = 0.79, g = 0.63, b = 1, a = 1})
+    local dotMaterial = self:material('soft')
     self.dots = {}
     for index = 1, MeshQueries.scatterCount do
         self.dots[index] = world:add({mesh = dot, materials = {dotMaterial}, visible = false})
