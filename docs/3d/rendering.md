@@ -127,6 +127,18 @@ end
 
 A view draws into an image of its own, and the capture takes it into the target once every view of the target drew, so a material that reads the target of its own view, such as a mirror that sees itself, shows what the target held in the frame before, and no pass samples the image it draws into. A material takes only the colors of a target, so a depth texture as the texture of a material raises `The base color texture of a material must hold colors, not the depth of a render target.`, and so does every other texture with its own name.
 
+## Scene transitions of 3D
+
+The 3D graphics plugin offers the scene manager three transitions that read the depth of the scenes: `depthBlend`, `depthWipe` and `depthDissolve`, which the [reference of `haylen.scene`](../lua-api/scene.md#effects-of-3d) lists. A change through one of them makes its outgoing and incoming images with a depth texture in the format of 3D views, so every 3D view that draws a scene into an image writes the depth of its opaque and masked surfaces there, as a view into any render target with depth does. The renderer keeps, for each image, the projection of the last view of the frame that drew into it and the nearest and the farthest distances of the bounds of the surfaces that its views drew. The transition turns the depth of each pixel into its distance along the camera through that projection and places it between those two distances, so the share runs from 0 at the nearest surface to 1 at the farthest one in every scene, whatever its size. A pixel where no surface drew, such as the sky, and an image that no 3D view filled, such as a scene of 2D, lie at 1 and come in last.
+
+```lua
+local scene = require('haylen.scene')
+
+scene.replace(nextLevel, {effect = 'depthBlend', duration = 1.5, ease = 'cubicInOut'})
+```
+
+In C++, `graphics3d::SceneTransition3D` is the effect, which `core::TransitionEffect::getDepthFormat` lets ask the scene manager for images with depth, and `Renderer3D::drawTransition` draws a frame of it over the destination that is open, so a plugin that keeps its own images draws the same transitions between them.
+
 ## What a view skips
 
 A view draws only the instances that its camera can see. It skips the instances whose `visible` is `false` and those whose `layers` share no bit with the `layers` of the camera. Then it skips every instance whose sphere lies outside the frustum of the camera, the space between its near and far planes inside its edges. The [statistics](../tools/developer-tools.md#statistics) count the instances that a frame drew and those that the cameras could not see.

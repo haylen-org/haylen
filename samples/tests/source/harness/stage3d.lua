@@ -88,7 +88,7 @@ function Stage3D:look(options)
     orbit:frame(options.bounds, options.yaw ~= nil or options.pitch ~= nil)
 end
 
--- Puts the plinth under the subject in a pane, or in every pane: a slab with rounded edges whose top lies at the ground, as large as the footprint of the subject with room around it, or as the `size` of the options, a `Vec2` of meters along `x` and `z`, around the `center` of the options. Its top shows a grid of 1 meter and 5 meters that tells scale and motion. The plinth takes the shadows of the subject and casts none, since nothing lies under it and a caster with a surface shader would draw the shadow tiles of the spot and point lights again in every frame. Returns the instance of the first pane.
+-- Puts the plinth under the subject in a pane, or in every pane: a slab with rounded edges whose top lies at the ground, as large as the footprint of the subject with room around it, or as the `size` of the options, a `Vec2` of meters along `x` and `z`, around the `center` of the options. Its top shows a grid of 1 meter and 5 meters that tells scale and motion. The plinth takes the shadows of the subject and casts none, since nothing lies under it and a caster with a surface shader would draw the shadow tiles of the spot and point lights again in every frame. The `world` of the options, a render world of the test, takes the plinth instead of the panes. Returns the instance of that world or of the first pane.
 function Stage3D:ground(options)
     options = options or {}
     local bounds = self.subjectBounds
@@ -104,10 +104,14 @@ function Stage3D:ground(options)
     local height = Stage3D.plinthHeight
     local mesh = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(size.x, height, size.y), radius = Stage3D.plinthRadius, segments = 4}))
     local material = self:material('ground')
+    local placed = {mesh = mesh, materials = {material}, transform = m.compose({center.x, -height / 2, center.y}), castsShadows = false}
+    if options.world then
+        return options.world:add(placed)
+    end
     local first
     for index = 1, #self.orbit.panes do
         if not options.pane or options.pane == index then
-            local instance = self:renderWorld(index):add({mesh = mesh, materials = {material}, transform = m.compose({center.x, -height / 2, center.y}), castsShadows = false})
+            local instance = self:renderWorld(index):add(placed)
             first = first or instance
         end
     end

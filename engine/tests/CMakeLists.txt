@@ -91,6 +91,7 @@ set(HAYLEN_TEST_SOURCES
   3d/graphics/ShadowPlanner3DTests.cpp
   3d/graphics/SurfaceShaders3DTests.cpp
   3d/graphics/RenderWorld3DTests.cpp
+  3d/graphics/SceneTransition3DTests.cpp
   3d/navigation/CrowdTests.cpp
   3d/navigation/NavMeshTests.cpp
   3d/navigation/NavVolume3DTests.cpp

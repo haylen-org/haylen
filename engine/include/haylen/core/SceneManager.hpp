@@ -414,7 +414,7 @@ class SceneManager final {
     template <typename Published> void publish(const Scene& scene);
     template <typename Published> void publishPhase(const Change& change);
     [[nodiscard]] const Scene* findPhaseTarget(const Change& change) const;
-    void prepareImages();
+    void prepareImages(const TransitionEffect& effect);
     void prepareLoadingImage();
     void reduceMotion(Transition& transition) const;
     void endTransition() noexcept;
