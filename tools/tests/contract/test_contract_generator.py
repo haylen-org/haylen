@@ -10,6 +10,7 @@ from haylen.contract.contract_description import ContractDescription
 from haylen.contract.contract_generator import ContractGenerator
 from haylen.contract.contract_rules import ContractRules
 from haylen.contract.cpp_layer_writer import CppLayerWriter
+from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.outdated_contract_error import OutdatedContractError
 from haylen.core.repository import Repository
@@ -17,7 +18,7 @@ from haylen.toolchains.build_tools import BuildTools
 
 
 class ContractGeneratorTest:
-    """The generator writes the C and C++ forms of every value kind and every kind of entry, the rules refuse each broken entry with a sentence that names the file and the entry, and the check fails on a description that changed without a new version and on a generated file edited by hand."""
+    """The generator writes the C and C++ forms of every value kind and every kind of entry, the events of a service with their registration and the client that a provider hands to a registry, the rules refuse each broken entry with a sentence that names the file and the entry, the check fails on a description that changed without a new version and on a generated file edited by hand, and the description of the tests writes its layers into a folder of its own."""
 
     KINDS: ClassVar[list[tuple[str, str, str]]] = [
         ("bool", "bool flag", "bool flag{};"),
@@ -91,6 +92,17 @@ class ContractGeneratorTest:
                     "structs": [
                         {"name": "Point", "documentation": "A point.", "fields": [{"name": "x", "type": "f32", "documentation": "The x."}]},
                         {"name": "Everything", "documentation": "Every kind.", "fields": fields},
+                    ],
+                    "events": [
+                        {
+                            "name": "Moved",
+                            "documentation": "A shape moved.",
+                            "fields": [
+                                {"name": "distance", "type": "f64", "documentation": "The distance."},
+                                {"name": "label", "type": "string", "documentation": "The label."},
+                                {"name": "position", "type": "vec2", "documentation": "The position."},
+                            ],
+                        }
                     ],
                     "functions": [
                         {"name": "getCount", "documentation": "Counts.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u32", "documentation": "The count."}},
@@ -185,6 +197,69 @@ class ContractGeneratorTest:
         assert 'core::ContractChain::requireKnown(options->header.next, static_cast<ShapesProvider*>(self)->getKnownChains(), ShapesClient::kName, "createShape");' in provider
         assert "template <> struct EnumNames<haylen::test::ShapesClient::Mode> {" in client
         assert "enum class Side : std::uint32_t {" in files["haylen/test/Side.hpp"]
+
+    def test_an_event_of_a_service_has_its_c_form_and_its_registration_and_publication_in_cpp(self, tmp_path):
+        description = ContractGeneratorTest.description(tmp_path, [ContractGeneratorTest.document()])
+        document = description.contexts[0][1]
+        header = CHeaderWriter(description).header(document)
+        client = CppLayerWriter(description).files(document)["haylen/test/ShapesClient.hpp"]
+
+        assert "} HaylenTestShapesMoved;" in header
+        assert 'static const char HAYLEN_TEST_SHAPES_MOVED_NAME[] = "Moved";' in header
+        assert "    struct Moved {" in client
+        assert '        static constexpr std::string_view kName = "Moved";' in client
+        assert "        class Accessors final : public core::TypeAccessorsProvider {" in client
+        assert "                    value = core::Variant::fromNumber(event.distance);" in client
+        assert "                    value = core::Variant::fromString(std::string(core::ContractValues::fromC(event.label)));" in client
+        assert "                    value = core::Variant::fromVec2(core::ContractValues::fromC(event.position));" in client
+        assert '                core::TypesClient::Property::toC({.name = "position", .kind = core::TypesClient::Kind::Vec2, .access = core::TypesClient::Access::ReadOnly}),' in client
+        assert "        [[nodiscard]] static std::uint32_t addType(const core::TypesClient& types) {" in client
+        assert "        [[nodiscard]] static bool emit(const core::EventsClient& events, std::uint32_t type, const Moved& published, std::string_view channel) {" in client
+        assert '#include "haylen/core/TypesClient.hpp"' in client
+
+    def test_every_provider_hands_its_client_to_a_registry(self, tmp_path):
+        description = ContractGeneratorTest.description(tmp_path, [ContractGeneratorTest.document()])
+        files = CppLayerWriter(description).files(description.contexts[0][1])
+        assert "    [[nodiscard]] PainterClient getClient() noexcept {" in files["haylen/test/PainterProvider.hpp"]
+        assert "    [[nodiscard]] ShapesClient getClient() noexcept {" in files["haylen/test/ShapesProvider.hpp"]
+
+    def test_the_reference_names_the_lua_modules_of_a_context(self, tmp_path):
+        document = {**ContractGeneratorTest.document(), "luaModules": ["haylen.shapes"]}
+        page = ReferenceWriter(ContractGeneratorTest.description(tmp_path, [document])).page()
+        assert "`haylen.shapes`" in page
+        assert "The event `Shapes.Moved`" in page
+
+    def test_an_event_that_no_property_holds_and_names_that_repeat_are_refused(self, tmp_path):
+        first = ContractGeneratorTest.document()
+        first["luaModules"] = ["haylen.shapes"]
+        first["services"][0]["events"][0]["fields"].append({"name": "corner", "type": "struct<Point>", "documentation": "The corner."})
+        second = {
+            "context": "other",
+            "documentation": "Another context.",
+            "luaModules": ["haylen.shapes"],
+            "services": [{"name": "Things", "kind": "singleton", "documentation": "Things.", "events": [{"name": "Moved", "documentation": "A thing moved.", "fields": []}], "functions": []}],
+        }
+        problems = ContractRules(ContractGeneratorTest.description(tmp_path, [first, second])).problems()
+        kinds = '"bool", "color", "f32", "f64", "i32", "i64", "quat", "string", "u32", "u64", "vec2", "vec3", "vec4"'
+        assert problems == [
+            'The events "Things.Moved" and "Shapes.Moved" of the description share the name "Moved", which names one type of the type registry. Give one of them another name.',
+            'The files `other.json` and `test.json` both name the Lua module "haylen.shapes". Name it in the description of the one context that it binds.',
+            f'The file `test.json` gives the field "corner" of the event "Shapes.Moved" the type "struct<Point>", which no property of the type registry holds. Use one of {kinds}.',
+        ]
+
+    def test_the_description_of_the_tests_writes_its_layers_into_its_own_folder(self, tmp_path):
+        ContractGeneratorTest.folder(tmp_path, [ContractGeneratorTest.document()])
+        folder = tmp_path / "engine" / "tests" / "data" / "contract" / "description"
+        shutil.move(tmp_path / "engine" / "contract", folder)
+        generator = ContractGenerator.tests(tmp_path, BuildTools.CLANG_FORMAT.require())
+        written = generator.generate()["written"]
+
+        include = "engine/tests/data/contract/include"
+        assert f"{include}/haylen/contract/c/HaylenTest.h" in written
+        assert f"{include}/haylen/test/ShapesClient.hpp" in written
+        assert not any(name.endswith(CHeaderWriter.VERSION) for name in written)
+        assert not (tmp_path / "docs").exists()
+        assert generator.check()["files"] == len(written)
 
     def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
         function = {"documentation": "Does it.", "parameters": []}

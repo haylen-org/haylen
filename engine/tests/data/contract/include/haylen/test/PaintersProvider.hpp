@@ -1,0 +1,65 @@
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `79746200820283265d8df07159451026b9d739d00eb0eb6fb370a155143aaebe`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/test/PainterClient.hpp"
+#include "haylen/test/PaintersClient.hpp"
+
+namespace haylen::test {
+
+// The base of an implementation of `haylen.test.Painters`, whose object fills the table of the contract with the functions of the class.
+class PaintersProvider {
+  public:
+    virtual ~PaintersProvider() = default;
+
+    PaintersProvider(const PaintersProvider&) = delete;
+    PaintersProvider& operator=(const PaintersProvider&) = delete;
+
+    [[nodiscard]] HaylenObject getObject() noexcept {
+        return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] PaintersClient getClient() noexcept {
+        return PaintersClient(getObject());
+    }
+
+    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
+    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
+        return {};
+    }
+
+    [[nodiscard]] virtual HaylenHandle add(PainterClient painter, HaylenOwner owner) = 0;
+    virtual void remove(HaylenHandle painter) = 0;
+    [[nodiscard]] virtual std::uint32_t paintAll(std::uint32_t strokes, std::string_view label) = 0;
+
+  protected:
+    PaintersProvider() = default;
+
+  private:
+    static HaylenResult addEntry(void* self, HaylenObject painter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PaintersClient::kName, "add", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->add(PainterClient(painter), owner); });
+    }
+
+    static HaylenResult removeEntry(void* self, HaylenHandle painter, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PaintersClient::kName, "remove", {}}, [&] { static_cast<PaintersProvider*>(self)->remove(painter); });
+    }
+
+    static HaylenResult paintAllEntry(void* self, uint32_t strokes, HaylenString label, uint32_t* result, HaylenError* error) noexcept {
+        return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, PaintersClient::kName, "paintAll", {}}, [&] { *result = static_cast<PaintersProvider*>(self)->paintAll(strokes, core::ContractValues::fromC(label)); });
+    }
+
+    [[nodiscard]] static const HaylenTestPaintersTable& getTable() noexcept {
+        static constexpr HaylenTestPaintersTable table{.add = &PaintersProvider::addEntry, .remove = &PaintersProvider::removeEntry, .paintAll = &PaintersProvider::paintAllEntry};
+        return table;
+    }
+};
+
+} // namespace haylen::test

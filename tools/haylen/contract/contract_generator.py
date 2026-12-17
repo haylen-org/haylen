@@ -16,19 +16,20 @@ from haylen.core.errors.outdated_contract_error import OutdatedContractError
 
 
 class ContractGenerator:
-    """Generates the C headers and the C++ layer of the plugin contract and its reference page from the description, or checks with `check` that the tree holds exactly what the description generates, that the description follows the rules of its entries, and that the version grew with every change of the description. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a test finds a file edited by hand without running the generator."""
+    """Generates the C headers and the C++ layer of the plugin contract and its reference page from the description, or checks with `check` that the tree holds exactly what the description generates, that the description follows the rules of its entries, and that the version grew with every change of the description. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a test finds a file edited by hand without running the generator. The description of the tests of the engine in `engine/tests/data/contract` adds contexts to the contract of the engine, so its generator writes their layers into a folder of the tests and writes neither the version header nor the reference page."""
 
     STAMP = re.compile(r'^// The command "haylen engine contract" generates this file from `([^`]+)`, and the digest of the rest of the file is `([0-9a-f]{64})`\.$')
 
     @dataclass(frozen=True)
     class Paths:
-        """Where the description, the boundary header, the public headers and the reference page lie, with the root that messages show paths from."""
+        """Where the description, the boundary header, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. A description of the tests has no version header and no reference page of its own."""
 
         root: Path
         description: Path
         boundary: Path
         include: Path
-        reference: Path
+        version: Path | None
+        reference: Path | None
 
     def __init__(self, paths: ContractGenerator.Paths, clang_format: str) -> None:
         self.paths = paths
@@ -36,12 +37,28 @@ class ContractGenerator:
 
     @staticmethod
     def repository(root: Path, clang_format: str) -> ContractGenerator:
+        include = root / "engine" / "include"
         paths = ContractGenerator.Paths(
             root=root,
             description=root / "engine" / "contract",
-            boundary=root / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h",
-            include=root / "engine" / "include",
+            boundary=include / "haylen" / "contract" / "HaylenContract.h",
+            include=include,
+            version=include / CHeaderWriter.VERSION,
             reference=root / "docs" / "reference" / "contract.md",
+        )
+        return ContractGenerator(paths, clang_format)
+
+    @staticmethod
+    def tests(root: Path, clang_format: str) -> ContractGenerator:
+        """The generator of the description of the tests of the engine, whose layers the engine tests include from `engine/tests/data/contract/include`."""
+        folder = root / "engine" / "tests" / "data" / "contract"
+        paths = ContractGenerator.Paths(
+            root=root,
+            description=folder / "description",
+            boundary=root / "engine" / "include" / "haylen" / "contract" / "HaylenContract.h",
+            include=folder / "include",
+            version=None,
+            reference=None,
         )
         return ContractGenerator(paths, clang_format)
 
@@ -101,15 +118,17 @@ class ContractGenerator:
         c_header = CHeaderWriter(description)
         cpp_layer = CppLayerWriter(description)
         sources: dict[Path, tuple[str, str]] = {}
-        version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
-        sources[self.paths.include / CHeaderWriter.VERSION] = (version_source, c_header.version_header())
+        if self.paths.version is not None:
+            version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
+            sources[self.paths.version] = (version_source, c_header.version_header())
         for file, document in description.contexts:
             source = f"{self.shown(self.paths.description)}/{file}"
             sources[self.paths.include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
             for relative, text in cpp_layer.files(document).items():
                 sources[self.paths.include / relative] = (source, text)
         outputs = {path: self.stamped(source, self.formatted(path, text)) for path, (source, text) in sources.items()}
-        outputs[self.paths.reference] = ReferenceWriter(description).page()
+        if self.paths.reference is not None:
+            outputs[self.paths.reference] = ReferenceWriter(description).page()
         return outputs
 
     def formatted(self, path: Path, text: str) -> str:

@@ -25,13 +25,17 @@ class ReferenceWriter:
     def context(self, document: dict[str, Any]) -> list[str]:
         context = document["context"]
         lines = ["", f"## The context {context}", "", document["documentation"]]
+        modules = document.get("luaModules", [])
+        if modules:
+            named = ", ".join(f"`{module}`" for module in modules)
+            lines += ["", f"The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: {named}."]
         stages = document.get("stages", [])
         if stages:
             lines += ["", f"### The stages of {context}", "", "| Stage | Per view | Description |", "| --- | --- | --- |"]
             lines += [f"| `{ContractNames.stage(context, stage['name'])}` | {'Yes' if stage.get('perView') else 'No'} | {stage['documentation']} |" for stage in stages]
         for enum in document.get("enums", []):
             lines += self.enum(context, None, enum)
-        for struct in document.get("structs", []) + document.get("events", []):
+        for struct in document.get("structs", []):
             lines += self.struct(context, None, struct)
         for category, holder in self.description.holders(document):
             lines += self.holder(context, category, holder)
@@ -60,6 +64,8 @@ class ReferenceWriter:
             lines += self.enum(context, name, enum)
         for struct in holder.get("structs", []):
             lines += self.struct(context, name, struct)
+        for event in holder.get("events", []):
+            lines += self.struct(context, name, event, "event")
         return lines
 
     def enum(self, context: str, owner: str | None, enum: dict[str, Any]) -> list[str]:
@@ -68,8 +74,8 @@ class ReferenceWriter:
         lines += [f"| `{value['name']}` | {value['documentation']} |" for value in enum["values"]]
         return lines
 
-    def struct(self, context: str, owner: str | None, struct: dict[str, Any]) -> list[str]:
+    def struct(self, context: str, owner: str | None, struct: dict[str, Any], word: str = "struct") -> list[str]:
         local = f"{owner}.{struct['name']}" if owner else struct["name"]
-        lines = ["", f"#### The struct `{local}` of {context}", "", struct["documentation"], "", "| Field | Type | Description |", "| --- | --- | --- |"]
+        lines = ["", f"#### The {word} `{local}` of {context}", "", struct["documentation"], "", "| Field | Type | Description |", "| --- | --- | --- |"]
         lines += [f"| `{field['name']}` | `{field['type']}` | {field['documentation']} |" for field in struct["fields"]]
         return lines

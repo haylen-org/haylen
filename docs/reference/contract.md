@@ -2,11 +2,13 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 6 of the contract.
+The engine follows version 7 of the contract.
 
 ## The context core
 
 The kernel, which every plugin reaches and none removes: the stages of the frame, the plugin set, the log, the accounting of memory, the process, the owners of registrations, the types, the events, the jobs, the requests of frames, the profiler and the holds of the start of the app.
+
+The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.events`, `haylen.types`.
 
 ### The stages of core
 
@@ -146,6 +148,7 @@ A singleton service. The owners of what plugins register, each one a lifetime of
 | `create(options: struct<Options>)` | `owner` | `frame` | `stale`, `unsupported` | Makes an owner, which lasts until it is ended or its parent ends. |
 | `end(target: owner)` | Nothing | `frame` | None | Ends an owner with the owners made under it, which releases the callbacks of everything registered under them. Ending an owner that ended already does nothing. |
 | `isEnded(target: owner)` | `bool` | `any` | None | Tells whether an owner ended. |
+| `onEnd(target: owner, callback: callback<Ended>)` | Nothing | `frame` | `invalid`, `stale` | Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it. |
 
 #### The struct `Lifetimes.Options` of core
 
@@ -154,6 +157,14 @@ How an owner is made.
 | Field | Type | Description |
 | --- | --- | --- |
 | `parent` | `owner` | The owner whose end also ends the new owner, or 0 for an owner that ends only when it is ended. |
+
+#### The struct `Lifetimes.Ended` of core
+
+An owner that ended, which a callback of `onEnd` receives.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `target` | `owner` | The owner that ended. |
 
 ### `haylen.core.Types`
 
