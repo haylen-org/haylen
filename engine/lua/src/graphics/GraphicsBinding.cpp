@@ -802,6 +802,32 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
     return 1;
 }
 
+// Rasterizes the image on the task pool with `image:rasterizeImage(scale)`, and returns a promise of the image of the raster, which needs no graphics device, such as for the bytes of a PNG file that a plugin hands the system.
+int GraphicsBinding::rasterizeVectorImage(lua_State* L) {
+    const haylen::graphics::VectorImage image = lua::Userdata::check<haylen::graphics::VectorImage>(L, 1);
+    const auto scale = lua::Stack::read<float>(L, 2);
+    const haylen::math::Vec2 size = image.getSize() * scale;
+    if (!(scale > 0.0F && std::isfinite(scale)) || std::max(size.x, size.y) > static_cast<float>(haylen::graphics::Image::kMaxSide)) {
+        throw std::invalid_argument(std::format("A vector image rasterizes into an image at a positive scale whose raster has at most {} pixels on a side.", haylen::graphics::Image::kMaxSide));
+    }
+
+    haylen::core::Engine& engine = lua::Runtime::getEngine(L);
+    auto promise = std::make_shared<varn::async::Promise>(engine.getService<lua::ScriptPlugin>().getRuntime());
+    // clang-format off
+    engine.getJobs().run([image, scale] { return image.rasterize(scale); }, [promise](haylen::core::JobSystem::Result<haylen::graphics::Image> result) {
+        if (!result.isOk()) {
+            promise->reject(result.error);
+            return;
+        }
+
+        auto raster = std::make_shared<haylen::graphics::Image>(std::move(*result.value));
+        promise->resolveCustom([raster](lua_State* state) { ImageBinding::push(state, *raster); });
+    });
+    // clang-format on
+    varn::async::Promise::push(L, promise);
+    return 1;
+}
+
 // Captures the entries of every renderer that begin next with `beginCapture(target, options)`, whose `clear` color is transparent unless given.
 int GraphicsBinding::beginCapture(lua_State* L) {
     haylen::math::Color clear = haylen::math::Color::transparent();
@@ -913,7 +939,7 @@ void GraphicsBinding::install(lua_State* L) {
         .install();
     // clang-format on
     lua::ClassBuilder<haylen::graphics::Shader>(L).property("name", &shaderName).property("uniforms", &shaderUniforms).property("textures", &shaderTextures).property("storageBuffers", &shaderStorageBuffers).property("properties", &shaderProperties).meta("__eq", &lua::Userdata::equal<haylen::graphics::Shader>).install();
-    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterize", &lua::Binding::native<&rasterizeVector>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
+    lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &vectorWidth).property("height", &vectorHeight).function("rasterize", &lua::Binding::native<&rasterizeVector>).function("rasterizeImage", &lua::Binding::native<&rasterizeVectorImage>).meta("__eq", &lua::Userdata::equal<haylen::graphics::VectorImage>).install();
     FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &open);
 }
