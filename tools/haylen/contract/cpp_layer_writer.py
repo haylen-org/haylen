@@ -114,6 +114,9 @@ class CppLayerWriter:
             uses |= self.function_uses(context, name, function)
         for event in holder.get("events", []):
             uses |= self.struct_uses(context, name, event) | CppLayerWriter.event_uses(event)
+        absent = holder.get("absent")
+        if absent is not None:
+            uses |= {"<string>", '"haylen/core/ContractError.hpp"'}
         uses.discard(f'"haylen/{context}/{client}.hpp"')
 
         word = "service" if category == "service" else "interface"
@@ -139,6 +142,7 @@ class CppLayerWriter:
             lines.append("")
         lines += [
             f'    static constexpr std::string_view kName = "{ContractNames.qualified(context, None, name)}";',
+            *([f"    static constexpr std::string_view kAbsent = {CppLayerWriter.literal(absent)};"] if absent is not None else []),
             "",
             f"    {client}() = default;",
             f"    explicit {client}(HaylenObject object) noexcept : table(static_cast<const {table}*>(object.table)), self(object.self) {{}}",
@@ -152,7 +156,7 @@ class CppLayerWriter:
         ]
         for function in holder.get("functions", []):
             lines.append("")
-            lines += self.client_function(context, name, function)
+            lines += self.client_function(context, name, function, absent is not None)
         lines += ["", "  private:", f"    const {table}* table = nullptr;", "    void* self = nullptr;", "};", ""]
         names = [(f"haylen::{context}::{client}::{enum['name']}", enum) for enum in holder.get("enums", [])]
         lines += self.closing(context, names)
@@ -430,7 +434,8 @@ class CppLayerWriter:
             return f"{cpp}::fromC({expression})" if parsed.kind == "struct" else f"{cpp}({expression})"
         return expression
 
-    def client_function(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
+    def client_function(self, context: str, owner: str, function: dict[str, Any], answers_absent: bool) -> list[str]:
+        """The function of a client that calls the table. The client of a service that answers without a provider throws `unsupported` with its sentence from a function that can fail, and returns at once, with a value-initialized result, from one that cannot."""
         fails = bool(function.get("errors"))
         returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
         result_type = self.cpp_type(context, owner, returned) if returned is not None else "void"
@@ -438,6 +443,9 @@ class CppLayerWriter:
         qualifiers = " const" + ("" if fails else " noexcept")
         nodiscard = "[[nodiscard]] " if returned is not None else ""
         lines = [f"    {nodiscard}{result_type} {function['name']}({parameters}){qualifiers} {{"]
+        if answers_absent:
+            answer = "throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));" if fails else ("return {};" if returned is not None else "return;")
+            lines += ["        if (table == nullptr) {", f"            {answer}", "        }"]
 
         arguments = ["self"]
         for parameter in function["parameters"]:
@@ -470,6 +478,12 @@ class CppLayerWriter:
             lines.append(f"        return {self.from_c(context, owner, returned, 'result')};")
         lines.append("    }")
         return lines
+
+    @staticmethod
+    def literal(text: str) -> str:
+        """A C++ string literal of a sentence of the description."""
+        escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{escaped}"'
 
     def parameter(self, context: str, owner: str, parameter: dict[str, Any]) -> str:
         parsed = ContractType.parse(parameter["type"])

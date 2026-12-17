@@ -5,7 +5,7 @@ from haylen.contract.contract_type import ContractType
 
 
 class ContractRules:
-    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
+    """The rules that every entry of the description follows so the contract seldom changes, each broken one as a sentence that names the file and the entry: a creation or configuration function takes an options struct, a function that takes a struct fails with `unsupported` for a required struct that it does not know, a stage has one name, a service that answers without a provider lists `unsupported` in the errors of every function that can fail, a boolean is only the one switch of a function, an enum names its values, every function declares its thread and its errors, and every type names a kind of the contract and an entry that exists."""
 
     # The categories that each kind with an argument names.
     TARGETS: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -19,6 +19,8 @@ class ContractRules:
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The kinds of the fields of an event, which the type registry holds as the values of its properties.
+    # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
+    SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider"}
     EVENT_KINDS: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "quat", "color"})
 
     def __init__(self, description: ContractDescription) -> None:
@@ -34,6 +36,7 @@ class ContractRules:
             found += ContractRules.event_problems(file, document)
             found += ContractRules.stage_problems(file, document)
             found += ContractRules.documentation_problems(file, document, document["context"])
+            found += ContractRules.absent_problems(file, document)
             for _, holder in self.description.holders(document):
                 for function in holder.get("functions", []):
                     found += ContractRules.function_problems(file, holder["name"], function)
@@ -118,6 +121,20 @@ class ContractRules:
         return found
 
     @staticmethod
+    def absent_problems(file: str, document: dict[str, Any]) -> list[str]:
+        """The client of a service that answers without a provider throws `unsupported` from every function that can fail, so each one declares it, while a function that cannot fail returns at once."""
+        found = []
+        for service in document.get("services", []):
+            if "absent" not in service:
+                continue
+            for function in service["functions"]:
+                if function.get("errors") and "unsupported" not in function["errors"]:
+                    found.append(
+                        f'The file `{file}` describes the function "{service["name"]}.{function["name"]}" of a service that answers without a provider, without the error "unsupported", which its client throws where no plugin provides the service. Add "unsupported" to its errors.'
+                    )
+        return found
+
+    @staticmethod
     def stage_problems(file: str, document: dict[str, Any]) -> list[str]:
         names = [stage["name"] for stage in document.get("stages", [])]
         repeated = sorted({name for name in names if names.count(name) > 1})
@@ -134,12 +151,13 @@ class ContractRules:
         if not isinstance(node, dict):
             return found
         named = f"{place}.{node['name']}" if isinstance(node.get("name"), str) and node.get("name") != place else place
-        text = node.get("documentation")
-        sentence = isinstance(text, str) and (text[:1].isupper() or text.startswith("`")) and text.endswith(".")
-        if isinstance(text, str) and not sentence:
-            found.append(f'The file `{file}` documents "{named}" with "{text}", which is no sentence. Start it with a capital letter and end it with a period.')
+        for key in ContractRules.SENTENCES:
+            text = node.get(key)
+            sentence = isinstance(text, str) and (text[:1].isupper() or text.startswith("`")) and text.endswith(".")
+            if isinstance(text, str) and not sentence:
+                found.append(f'The file `{file}` gives "{named}" the {ContractRules.SENTENCES[key]} "{text}", which is no sentence. Start it with a capital letter and end it with a period.')
         for key, value in node.items():
-            if key != "documentation":
+            if key not in ContractRules.SENTENCES:
                 found += ContractRules.documentation_problems(file, value, named)
         return found
 
