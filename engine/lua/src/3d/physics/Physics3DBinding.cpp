@@ -36,7 +36,7 @@
 
 namespace haylen::lua::physics3d {
 
-// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, temporaryMemory, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
+// Creates a world with `newWorld({gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, owner})`, whose settings start from the `physics3d` section of `haylen.json`. The world ends with its owner.
 int Physics3DBinding::newWorld(lua_State* L) {
     haylen::plugins::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::plugins::Physics3DPlugin>();
     haylen::physics3d::WorldSettings settings = plugin.getDefaultSettings();
@@ -59,7 +59,6 @@ int Physics3DBinding::newWorld(lua_State* L) {
         lua::Table::readField(L, 1, "maxBodyPairs", settings.maxBodyPairs);
         lua::Table::readField(L, 1, "maxContactConstraints", settings.maxContactConstraints);
         lua::Table::readField(L, 1, "threads", settings.threads);
-        lua::Table::readField(L, 1, "temporaryMemory", settings.temporaryMemory);
         lua::Table::readField(L, 1, "interpolate", settings.interpolate);
         lua::Table::readField(L, 1, "enhancedInternalEdgeRemoval", settings.enhancedInternalEdgeRemoval);
         if (lua_getfield(L, 1, "owner") == LUA_TNIL) {

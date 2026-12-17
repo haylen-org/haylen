@@ -47,11 +47,10 @@ class Simulation {
     // The id of a soft body names its slot and the generation of the slot, as the id of a body does.
     using SoftBodyId = std::uint32_t;
 
-    // The limits that a step ran into, whose contacts or temporary data the step left out, which the world reports once each.
+    // The limits that a step ran into, whose contacts the step left out, which the world reports once each.
     struct StepReport {
         bool bodyPairsFull = false;
         bool contactConstraintsFull = false;
-        bool temporaryMemoryFull = false;
     };
 
     // The filter of a query, with the bodies it ignores by their ids, which the world checked.

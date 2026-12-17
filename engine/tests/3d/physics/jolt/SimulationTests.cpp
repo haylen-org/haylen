@@ -71,7 +71,7 @@ TEST_F(SimulationTest, LetsABoxRestStillOnAPlane) {
     const JPH::BodyID box = addBox(simulation, JPH::RVec3(0.0F, 2.0F, 0.0F));
     for (int step = 0; step < 180; ++step) {
         const Simulation::StepReport report = simulation.step(kStep);
-        ASSERT_FALSE(report.bodyPairsFull || report.contactConstraintsFull || report.temporaryMemoryFull);
+        ASSERT_FALSE(report.bodyPairsFull || report.contactConstraintsFull);
     }
 
     const JPH::BodyInterface& bodies = simulation.getSystem().GetBodyInterface();
@@ -164,17 +164,40 @@ TEST_F(SimulationTest, FindsWithAQueryOnlyTheBodiesWhoseCategoryItsMaskTakes) {
     EXPECT_NEAR(groundHit->fraction * 20.0F, 10.0F, 1.0e-3F);
 }
 
-TEST_F(SimulationTest, AllocatesWhatAStepNeedsBeyondItsTemporaryMemoryAndRecordsIt) {
+// A step that needs more than the block runs on memory it allocates for the rest, and the block then grows to hold all that the step needed.
+TEST_F(SimulationTest, GrowsTheTemporaryMemoryToWhatAStepNeeded) {
     StepAllocator allocator(256);
     void* inside = allocator.Allocate(128);
-    EXPECT_FALSE(allocator.takeOverflow());
     void* beyond = allocator.Allocate(1024);
-    EXPECT_TRUE(allocator.takeOverflow());
-    EXPECT_FALSE(allocator.takeOverflow());
-
     allocator.Free(beyond, 1024);
     allocator.Free(inside, 128);
-    EXPECT_EQ(allocator.getPeak(), 128U);
+    EXPECT_EQ(allocator.getPeak(), 1152U);
+
+    allocator.fit();
+    EXPECT_EQ(allocator.getSize(), 1152U);
+    const test::AllocationTracker tracker;
+    inside = allocator.Allocate(128);
+    beyond = allocator.Allocate(1024);
+    allocator.Free(beyond, 1024);
+    allocator.Free(inside, 128);
+    EXPECT_EQ(tracker.getTotal(), 0U);
+}
+
+// The contacts of a step take the size of the largest kind for every contact that the world may solve, so a world with room for many contacts works in a block sized from its limits from its first step on.
+TEST_F(SimulationTest, SizesTheTemporaryMemoryFromTheLimitsOfTheWorld) {
+    Simulation simulation(WorldSettings{.sleepEnabled = false, .maxContactConstraints = 65536}, nullptr);
+    addGround(simulation);
+    for (int index = 0; index < 40; ++index) {
+        addBox(simulation, JPH::RVec3(static_cast<float>(index % 5) * 1.2F - 2.4F, 1.0F + static_cast<float>(index / 5) * 1.5F, static_cast<float>(index % 3) * 0.3F));
+    }
+
+    const std::size_t size = simulation.getStats().temporaryMemory;
+    for (int step = 0; step < 60; ++step) {
+        static_cast<void>(simulation.step(kStep));
+    }
+
+    EXPECT_EQ(simulation.getStats().temporaryMemory, size);
+    EXPECT_LE(simulation.getStats().temporaryMemoryPeak, size);
 }
 
 } // namespace haylen::physics3d::jolt

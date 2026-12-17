@@ -91,12 +91,11 @@ TEST_F(PhysicsWorld3DTest, HashesTheSameStateOfTwoWorldsThatStepAlike) {
 
 TEST_F(PhysicsWorld3DTest, ReadsThePhysics3DSectionOfHaylenJson) {
     WorldSettings settings;
-    settings.readSection(core::Json::parse(R"({"gravity": [0, -1.62, 0], "velocitySteps": 8, "sleepEnabled": false, "maxBodies": 2048, "temporaryMemory": 4})"));
+    settings.readSection(core::Json::parse(R"({"gravity": [0, -1.62, 0], "velocitySteps": 8, "sleepEnabled": false, "maxBodies": 2048})"));
     EXPECT_EQ(settings.gravity.y, -1.62F);
     EXPECT_EQ(settings.velocitySteps, 8);
     EXPECT_FALSE(settings.sleepEnabled);
     EXPECT_EQ(settings.maxBodies, 2048);
-    EXPECT_EQ(settings.temporaryMemory, 4);
 }
 
 TEST_F(PhysicsWorld3DTest, NamesTheKeyOfHaylenJsonThatItRefuses) {
