@@ -1,12 +1,12 @@
 import os
 import re
 import shutil
-import subprocess
-import time
 from pathlib import Path
 from typing import BinaryIO
 
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
@@ -38,9 +38,9 @@ class AndroidTestDevice:
         self.sdk = sdk
         self.bridge = AndroidDebugBridge(context, sdk)
         self.requested = requested
-        self.emulator: subprocess.Popen | None = None
+        self.emulator: Child | None = None
         self.output: BinaryIO | None = None
-        self.device_log: subprocess.Popen | None = None
+        self.device_log: Child | None = None
         self.device_output: BinaryIO | None = None
         self.started = 0.0
         self.booted = False
@@ -97,7 +97,7 @@ class AndroidTestDevice:
         self.output = AndroidTestDevice.LOG.open("wb")
         # The file system stamps the crash dumps with a clock of its own, which can trail the clock of Python by a tick, so the start is the stamp of the log it just created.
         self.started = AndroidTestDevice.LOG.stat().st_mtime
-        self.emulator = subprocess.Popen([str(part) for part in command], stdout=self.output, stderr=subprocess.STDOUT)
+        self.emulator = self.context.process.spawn(command, output=self.output)
         try:
             self.wait_for_boot()
             self.booted = True
@@ -111,16 +111,16 @@ class AndroidTestDevice:
         """Streams every buffer of the log of the booted emulator, the kernel and the system among them, into the log of the device until the run ends."""
         self.device_output = AndroidTestDevice.DEVICE_LOG.open("wb")
         command = self.bridge.command(self.serial, "logcat", "-b", "all", "-v", "threadtime")
-        self.device_log = subprocess.Popen([str(part) for part in command], stdout=self.device_output, stderr=subprocess.STDOUT)
+        self.device_log = self.context.process.spawn(command, output=self.device_output)
 
     def wait_for_boot(self) -> None:
-        deadline = time.monotonic() + AndroidTestDevice.BOOT_SECONDS
+        deadline = self.context.clock.monotonic() + AndroidTestDevice.BOOT_SECONDS
         while self.serial not in self.bridge.devices() or self.bridge.property(self.serial, "sys.boot_completed") != "1":
             if self.emulator.poll() is not None:
                 raise BuildError(f'The emulator of "{self.name}" ended before it started. {self.evidence()}')
-            if time.monotonic() > deadline:
+            if self.context.clock.monotonic() > deadline:
                 raise BuildError(f'The emulator of "{self.name}" did not start within {AndroidTestDevice.BOOT_SECONDS} seconds. Its output is in `{Repository.shown(AndroidTestDevice.LOG)}`.')
-            time.sleep(2)
+            self.context.clock.sleep(2)
 
     def __exit__(self, failure: type[BaseException] | None = None, *_: object) -> None:
         if self.emulator is None:
@@ -132,17 +132,18 @@ class AndroidTestDevice:
         elif self.booted and failure is not None:
             self.keep_records()
         if self.device_log is not None:
-            self.device_log.terminate()
-            self.device_log.wait(timeout=AndroidTestDevice.EXIT_SECONDS)
+            self.device_log.stop(AndroidTestDevice.EXIT_SECONDS)
             self.device_log = None
             self.device_output.close()
             self.device_output = None
-        subprocess.run([str(self.sdk.adb), "-s", self.serial, "emu", "kill"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        # The emulator ends on its own once the console asks it to, and is killed when it does not.
         try:
-            self.emulator.wait(timeout=AndroidTestDevice.EXIT_SECONDS)
-        except subprocess.TimeoutExpired:
+            self.context.process.attempt([self.sdk.adb, "-s", self.serial, "emu", "kill"], seconds=AndroidTestDevice.EXIT_SECONDS)
+        except HaylenError as error:
+            self.context.terminal.warning(error.message)
+        if self.emulator.wait(AndroidTestDevice.EXIT_SECONDS) is None:
             self.emulator.kill()
-            self.emulator.wait()
+            self.emulator.wait(AndroidTestDevice.EXIT_SECONDS)
         self.emulator = None
         self.booted = False
         self.output.close()
@@ -152,12 +153,13 @@ class AndroidTestDevice:
         """Writes the records that the system keeps about apps and parts of the system that stopped responding or crashed, and names them with the log of the device."""
         with AndroidTestDevice.SYSTEM_RECORDS.open("w", encoding="utf-8") as written:
             for tag in AndroidTestDevice.RECORD_TAGS:
-                command = [str(part) for part in self.bridge.command(self.serial, "shell", "dumpsys", "dropbox", "--print", tag)]
-                written.flush()
+                command = self.bridge.command(self.serial, "shell", "dumpsys", "dropbox", "--print", tag)
                 try:
-                    subprocess.run(command, stdout=written, stderr=subprocess.STDOUT, check=False, timeout=AndroidTestDevice.RECORD_SECONDS)
-                except subprocess.TimeoutExpired:
-                    written.write(f'The device did not print the records of "{tag}" within {AndroidTestDevice.RECORD_SECONDS} seconds.\n')
+                    printed = self.context.process.attempt(command, seconds=AndroidTestDevice.RECORD_SECONDS)
+                except HaylenError as error:
+                    written.write(f"{error.message}\n")
+                    continue
+                written.write(printed.text + printed.error_text)
         log = Repository.shown(AndroidTestDevice.DEVICE_LOG)
         records = Repository.shown(AndroidTestDevice.SYSTEM_RECORDS)
         self.context.terminal.info(f"The log of the device is in `{log}`, and the records of the system about apps that stopped responding or crashed are in `{records}`.")

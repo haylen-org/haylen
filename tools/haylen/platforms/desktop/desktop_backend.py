@@ -165,11 +165,11 @@ class DesktopBackend(PlatformBackend):
         problems = []
         if target.system != Host.system():
             problems.append(f'The apps of "{target.system}" build on a "{target.system}" machine alone, and this one runs "{Host.system()}".')
-        tools = [BuildTools.CMAKE.status()]
+        tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
-            tools.append(BuildTools.NINJA.status())
+            tools.append(BuildTools.NINJA.status(self.context.process))
         if target.system == "linux":
-            tools.extend(LinuxToolchain.statuses())
+            tools.extend(LinuxToolchain.statuses(self.context.process))
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     @staticmethod

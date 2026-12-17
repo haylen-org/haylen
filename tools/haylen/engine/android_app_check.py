@@ -1,6 +1,4 @@
 import re
-import subprocess
-import time
 from pathlib import Path
 from typing import ClassVar
 
@@ -62,13 +60,13 @@ class AndroidAppCheck:
                 self.launcher.start(serial, package, None)
                 api = self.follow(serial, package)
             finally:
-                subprocess.run([str(part) for part in self.bridge.command(serial, "uninstall", package)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                self.bridge.uninstall(serial, package)
         self.context.terminal.success(f'The app "{package}" started on "{name}" and drew through "{api}" for {AndroidAppCheck.SETTLE_SECONDS} seconds without an error.')
         return {"app": str(folder), "target": AndroidAppCheck.TARGET, "configuration": configuration, "device": name, "graphicsApi": api}
 
     def follow(self, serial: str, package: str) -> str:
         """Reads the log of the app until it settles after it logged its graphics API, and returns that API, or fails with the first reason of a start that went wrong and the last lines of the log."""
-        deadline = time.monotonic() + AndroidAppCheck.START_SECONDS
+        deadline = self.context.clock.monotonic() + AndroidAppCheck.START_SECONDS
         settled: float | None = None
         while True:
             lines = self.context.process.capture(self.bridge.command(serial, "logcat", "-d", "-b", "main", "-b", "crash", "-v", "tag", *AndroidAppCheck.FILTERS)).splitlines()
@@ -81,7 +79,7 @@ class AndroidAppCheck:
                 raise BuildError(f'The app "{package}" stopped while it started. The last lines of its log follow.', details=details)
 
             drawn = next((found[1] for _, tag, message in entries if tag == AndroidLauncher.LOG_TAG and (found := AndroidAppCheck.DRAWS_THROUGH.search(message))), None)
-            now = time.monotonic()
+            now = self.context.clock.monotonic()
             if drawn is not None and settled is None:
                 settled = now + AndroidAppCheck.SETTLE_SECONDS
             if settled is not None and now >= settled:
@@ -90,4 +88,4 @@ class AndroidAppCheck:
                 raise BuildError(
                     f'The app "{package}" did not log the graphics API it draws through within {AndroidAppCheck.START_SECONDS} seconds. The last lines of its log follow.', details=details
                 )
-            time.sleep(AndroidAppCheck.POLL_SECONDS)
+            self.context.clock.sleep(AndroidAppCheck.POLL_SECONDS)

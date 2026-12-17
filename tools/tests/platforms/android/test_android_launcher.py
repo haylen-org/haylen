@@ -1,9 +1,10 @@
+import functools
 import re
-import subprocess
 
 import pytest
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.process import Process
 from haylen.development.app_run import AppRun
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
@@ -25,6 +26,11 @@ class AndroidLauncherTest:
         if arguments[-1] == "ro.product.cpu.abi":
             return "x86_64\n"
         raise AssertionError(f"Unexpected command {arguments}.")
+
+    @staticmethod
+    def record(recorded: list[list[str]], command: list[object], **options: object) -> Process.Answer:
+        recorded.append([str(part) for part in command[1:]])
+        return Process.Answer(0, b"", b"")
 
     def test_the_log_shows_the_engine_as_it_writes_and_other_tags_with_their_level(self):
         assert AndroidLauncher.log_line("I/haylen  : The app started.") == "The app started."
@@ -75,6 +81,6 @@ class AndroidLauncherTest:
         assert ran[0] == ["-s", "emulator-5554", "install", "-r", str(tmp_path / "app.apk")]
 
         stopped: list[list[str]] = []
-        monkeypatch.setattr(subprocess, "run", lambda command, **options: stopped.append(command[1:]))
+        monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AndroidLauncherTest.record, stopped))
         stops[0]()
         assert stopped == [["-s", "emulator-5554", "shell", "am", "force-stop", "com.haylen.app.tests"]]

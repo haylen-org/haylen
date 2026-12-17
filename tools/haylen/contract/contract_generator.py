@@ -1,7 +1,6 @@
 import hashlib
 import json
 import re
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,12 +12,16 @@ from haylen.contract.cpp_layer_writer import CppLayerWriter
 from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.outdated_contract_error import OutdatedContractError
+from haylen.core.process import Process
 
 
 class ContractGenerator:
     """Generates the C headers and the C++ layer of the plugin contract and its reference page from the description, or checks with `check` that the tree holds exactly what the description generates, that the description follows the rules of its entries, and that the version grew with every change of the description. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a test finds a file edited by hand without running the generator. The description of the tests of the engine in `engine/tests/data/contract` adds contexts to the contract of the engine, so its generator writes their layers into a folder of the tests and writes neither the version header nor the reference page."""
 
     STAMP = re.compile(r'^// The command "haylen engine contract" generates this file from `([^`]+)`, and the digest of the rest of the file is `([0-9a-f]{64})`\.$')
+
+    # The bound of one run of "clang-format" on one generated file, which takes far less.
+    FORMAT_SECONDS = 60
 
     @dataclass(frozen=True)
     class Paths:
@@ -73,7 +76,7 @@ class ContractGenerator:
             raise InvalidManifestError(f"The description of the plugin contract breaks these rules:\n{lines}", origin=self.shown(self.paths.description))
         return description
 
-    def generate(self) -> dict[str, object]:
+    def generate(self, process: Process) -> dict[str, object]:
         """Grows the version when the description changed, writes every generated file and removes the generated files that the description no longer names."""
         description = self.load()
         digest = description.digest()
@@ -82,7 +85,7 @@ class ContractGenerator:
             description.recorded = digest
             record = {"version": description.version, "digest": digest}
             (self.paths.description / ContractDescription.VERSION_FILE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-        outputs = self.outputs(description)
+        outputs = self.outputs(process, description)
         written = []
         for path, text in outputs.items():
             if not path.is_file() or path.read_text(encoding="utf-8") != text:
@@ -94,14 +97,14 @@ class ContractGenerator:
             (self.paths.root / name).unlink()
         return {"version": description.version, "written": written, "removed": removed}
 
-    def check(self) -> dict[str, object]:
+    def check(self, process: Process) -> dict[str, object]:
         description = self.load()
         problems = []
         if description.digest() != description.recorded:
             problems.append(
                 f'The description in `{self.shown(self.paths.description)}` changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
             )
-        outputs = self.outputs(description)
+        outputs = self.outputs(process, description)
         for path, text in outputs.items():
             if not path.is_file():
                 problems.append(f'The file `{self.shown(path)}` is missing. Run "haylen engine contract" to generate it.')
@@ -113,7 +116,7 @@ class ContractGenerator:
             raise OutdatedContractError(f"The plugin contract is not what its description generates:\n{lines}", origin=self.shown(self.paths.description))
         return {"version": description.version, "files": len(outputs)}
 
-    def outputs(self, description: ContractDescription) -> dict[Path, str]:
+    def outputs(self, process: Process, description: ContractDescription) -> dict[Path, str]:
         """Every generated file with its content."""
         c_header = CHeaderWriter(description)
         cpp_layer = CppLayerWriter(description)
@@ -126,18 +129,18 @@ class ContractGenerator:
             sources[self.paths.include / CHeaderWriter.FOLDER / ContractNames.c_header(document["context"])] = (source, c_header.header(document))
             for relative, text in cpp_layer.files(document).items():
                 sources[self.paths.include / relative] = (source, text)
-        outputs = {path: self.stamped(source, self.formatted(path, text)) for path, (source, text) in sources.items()}
+        outputs = {path: self.stamped(source, self.formatted(process, path, text)) for path, (source, text) in sources.items()}
         if self.paths.reference is not None:
             outputs[self.paths.reference] = ReferenceWriter(description).page()
         return outputs
 
-    def formatted(self, path: Path, text: str) -> str:
+    def formatted(self, process: Process, path: Path, text: str) -> str:
         """Formats a generated file as `clang-format` formats the file at its path."""
         command = [self.clang_format, "--style=file", f"--assume-filename={path}"]
-        finished = subprocess.run(command, input=text, capture_output=True, text=True, check=False, cwd=self.paths.root)
-        if finished.returncode != 0:
-            raise OutdatedContractError(f'The command "clang-format" could not format the generated file `{self.shown(path)}`: {finished.stderr.strip()}', origin=self.shown(path))
-        return finished.stdout
+        finished = process.attempt(command, cwd=self.paths.root, seconds=ContractGenerator.FORMAT_SECONDS, text=text)
+        if finished.code != 0:
+            raise OutdatedContractError(f'The command "clang-format" could not format the generated file `{self.shown(path)}`: {finished.error_text.strip()}', origin=self.shown(path))
+        return finished.text
 
     @staticmethod
     def stamped(source: str, text: str) -> str:

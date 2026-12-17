@@ -2,7 +2,6 @@ import contextlib
 import hashlib
 import json
 import re
-import subprocess
 from pathlib import Path
 from typing import ClassVar
 
@@ -32,6 +31,8 @@ class AppShaders:
     PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
     # The record of the packages that the command compiled, in the build folder of the app, with the digest of the inputs and of the package of each source.
     RECORD = "haylen-shaders.json"
+    # The bound of one compilation, which writes every variant of a source and runs the shader tool of a port on each stage.
+    COMPILE_SECONDS = 600
 
     def __init__(self, context: ToolingContext, sdk: SelectedSdk | None = None) -> None:
         self.context = context
@@ -140,9 +141,11 @@ class AppShaders:
             )
         port = self.port_arguments(port_tool) if port_tool is not None else []
         command = [str(ShaderCompiler.path(self.context)), str(source.resolve()), "--output", str(output.resolve()), "--include", str(AppShaders.LIBRARY), *port]
-        compiled = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-        if compiled.returncode != 0:
-            raise BuildError(f"The shader `{Repository.shown(source)}` does not compile, and the Haylen shader compiler names the lines below.", details=f"{compiled.stdout}{compiled.stderr}".strip())
+        compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
+        if compiled.code != 0:
+            raise BuildError(
+                f"The shader `{Repository.shown(source)}` does not compile, and the Haylen shader compiler names the lines below.", details=f"{compiled.text}{compiled.error_text}".strip()
+            )
         self.context.terminal.success(f"Compiled `{Repository.shown(source)}` into `{Repository.shown(output)}`.")
 
     def port_arguments(self, tool: Path) -> list[str]:

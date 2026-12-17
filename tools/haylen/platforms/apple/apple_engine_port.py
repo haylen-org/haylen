@@ -49,7 +49,7 @@ class AppleEnginePort(EnginePort):
         if Host.system() != "macos":
             return EnvironmentReport((), (f'The engine port "{AppleEnginePort.NAME}" builds the Apple SDK only on macOS, and this machine runs "{Host.system()}".',))
         apple = AppleTargets.of_slice(target)
-        tools = [XcodeTools.xcode(), XcodeTools.sdk(apple.sdk, apple.xcode_platform), *XcodeTools.host_tools()]
+        tools = [XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)]
         return EnvironmentReport(tuple(tools), ())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:

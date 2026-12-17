@@ -4,7 +4,6 @@ import http.server
 import json
 import os
 import threading
-import time
 import urllib.parse
 import zipfile
 from collections.abc import Iterable, Mapping
@@ -175,7 +174,7 @@ class DevelopmentServer:
         removed = sorted(path for path in self.files if path not in current)
 
         if changed:
-            time.sleep(DevelopmentServer.SETTLE_SECONDS)
+            self.context.clock.sleep(DevelopmentServer.SETTLE_SECONDS)
             settled = self.snapshot()
             for path in [path for path in changed if settled.get(path) != current[path]]:
                 changed.remove(path)

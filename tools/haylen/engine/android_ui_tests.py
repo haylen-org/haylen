@@ -1,6 +1,5 @@
 import io
 import re
-import subprocess
 import tarfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -38,6 +37,8 @@ class AndroidUiTests:
     RESULT_SUFFIXES = (".png", ".txt")
     # The file of the log of the device after a failed run, next to the screenshots of the run.
     DEVICE_LOG = "logcat.txt"
+    # The bound of each command that copies the log or the results of the tests from the device.
+    COPY_SECONDS = 300
     # The line of the output of "am instrument -r" that starts the status of a test, which the bound of the start of the run waits for.
     STARTED = re.compile(r"INSTRUMENTATION_STATUS: (test|class)=")
     FARM_ABI = "arm64-v8a"
@@ -123,7 +124,7 @@ class AndroidUiTests:
                 self.restore_acceleration(serial)
                 self.copy_results(serial, identifier, output)
                 for package in (identifier, AndroidUiTests.runner(identifier)):
-                    subprocess.run([str(part) for part in self.bridge.command(serial, "uninstall", package)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                    self.bridge.uninstall(serial, package)
         if any(output.iterdir()):
             self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
         self.context.terminal.success(f'The UI tests passed on "{name}".')
@@ -142,7 +143,7 @@ class AndroidUiTests:
     def instrument_on(self, serial: str, identifier: str, classes: Sequence[str]) -> None:
         """Runs the instrumentation of the runner of the app of the identifier, prints its report as it comes, answers the tests that turn the device and fails unless it reports that every test passed."""
         command = self.bridge.command(serial, "shell", *AndroidUiTests.instrument(identifier, classes))
-        lines = UiTestRun(self.context.terminal, AndroidUiTests.STARTED, lambda line: self.answer(serial, line)).run(command, self.context.environment)
+        lines = UiTestRun(self.context, AndroidUiTests.STARTED, lambda line: self.answer(serial, line)).run(command, self.context.environment)
         if not AndroidUiTests.passed(lines):
             raise BuildError("The UI tests failed, and the report above shows which ones and why.")
 
@@ -189,20 +190,22 @@ class AndroidUiTests:
     def keep_log(self, serial: str, output: Path) -> None:
         """Keeps the log of the device after a failed run next to the screenshots, so a run on a machine that nobody watches, such as continuous integration, tells what the app and the system did meanwhile."""
         path = output / AndroidUiTests.DEVICE_LOG
-        with path.open("w", encoding="utf-8") as log:
-            subprocess.run([str(part) for part in self.bridge.command(serial, "logcat", "-d", "-v", "threadtime")], stdout=log, stderr=subprocess.STDOUT, check=False)
+        dumped = self.context.process.attempt(self.bridge.command(serial, "logcat", "-d", "-v", "threadtime"), seconds=AndroidUiTests.COPY_SECONDS)
+        path.write_text(dumped.text + dumped.error_text, encoding="utf-8")
         self.context.terminal.info(f"The log of the device during the UI tests is in `{Repository.shown(path)}`.")
 
     def copy_results(self, serial: str, identifier: str, output: Path) -> None:
         """Copies the screenshots and the failure reports that the tests saved in the files of the runner of the app of the identifier in the current user of the device, which a debuggable app lets adb read. A run whose tests saved none, such as one that passed before its first screenshot, leaves no folder to copy."""
         runner = AndroidUiTests.runner(identifier)
         folder = f"files/{AndroidUiTests.DEVICE_OUTPUT}"
-        exists = subprocess.run([str(part) for part in self.bridge.run_as(serial, "shell", runner, "test", "-d", folder)], capture_output=True, check=False)
-        if exists.returncode != 0:
+        exists = self.context.process.attempt(self.bridge.run_as(serial, "shell", runner, "test", "-d", folder), seconds=AndroidUiTests.COPY_SECONDS)
+        if exists.code != 0:
             return
-        command = [str(part) for part in self.bridge.run_as(serial, "exec-out", runner, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)]
-        archived = subprocess.run(command, capture_output=True, check=True)
-        with tarfile.open(fileobj=io.BytesIO(archived.stdout)) as archive:
+        command = self.bridge.run_as(serial, "exec-out", runner, "tar", "-c", "-C", "files", AndroidUiTests.DEVICE_OUTPUT)
+        archived = self.context.process.attempt(command, seconds=AndroidUiTests.COPY_SECONDS)
+        if archived.code != 0:
+            raise BuildError(f'The results of the UI tests could not be copied from the device "{serial}".', details=archived.error_text.strip())
+        with tarfile.open(fileobj=io.BytesIO(archived.output)) as archive:
             for member in archive.getmembers():
                 if member.isfile() and member.name.endswith(AndroidUiTests.RESULT_SUFFIXES):
                     (output / Path(member.name).name).write_bytes(archive.extractfile(member).read())

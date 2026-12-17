@@ -89,7 +89,15 @@ class AndroidBackend(PlatformBackend):
 
     def check_environment(self, target: Target) -> EnvironmentReport:
         sdk = AndroidSdk(self.context.environment)
-        tools = (sdk.status()[0], AndroidNdk(sdk).status(), Java(self.context.environment).status(), Gradle.status(), Bundletool.status(), BuildTools.CMAKE.status(), BuildTools.NINJA.status())
+        tools = (
+            sdk.status()[0],
+            AndroidNdk(sdk).status(),
+            Java(self.context.environment).status(),
+            Gradle.status(),
+            Bundletool.status(),
+            BuildTools.CMAKE.status(self.context.process),
+            BuildTools.NINJA.status(self.context.process),
+        )
         return EnvironmentReport(tools, ())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
