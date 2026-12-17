@@ -126,11 +126,11 @@ function Particles:kart()
         self.wheels[index] = self.world:add({mesh = wheel, materials = {self:material('rubber')}})
     end
     local rubber = graphics3d.newMaterial({shader = graphics3d.getShader('trail'), alphaMode = 'blend', doubleSided = true})
-    rubber:set('trail_color', {0.05, 0.05, 0.05, 0.8})
+    rubber:set('trail_color', {0.02, 0.02, 0.02, 0.95})
     rubber:set('trail_settings', {0, 0, 1, 0})
     self.marks = {}
     for side = 1, 2 do
-        local mark = particles3d.newTrail({maxPoints = 128, lifetime = 3, minDistance = 0.08, startWidth = 0.1, endWidth = 0.1, startColor = {r = 1, g = 1, b = 1, a = 1}, endColor = {r = 1, g = 1, b = 1, a = 0}, facing = 'aligned', alignment = m.vec3(0, 1, 0)})
+        local mark = particles3d.newTrail({maxPoints = 128, lifetime = 4, minDistance = 0.08, startWidth = 0.1, endWidth = 0.1, startColor = {r = 1, g = 1, b = 1, a = 1}, endColor = {r = 1, g = 1, b = 1, a = 0}, facing = 'aligned', alignment = m.vec3(0, 1, 0)})
         self.world:add({mesh = mark.mesh, materials = {rubber}})
         self.marks[side] = mark
     end
