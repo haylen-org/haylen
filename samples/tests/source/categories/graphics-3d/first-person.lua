@@ -79,7 +79,7 @@ function FirstPerson:enter()
     self:light(world, layer)
     self:buildTool(world)
     self.headCamera = OrbitView.newEye({fieldOfView = 1.2, layers = FirstPerson.worldLayer})
-    self.toolCamera = graphics3d.newCamera({fieldOfView = 0.8, nearPlane = 0.05, farPlane = 5, clear = 'depth', exposure = OrbitView.exposure, toneMapping = OrbitView.toneMapping, layers = FirstPerson.toolLayer})
+    self.toolCamera = graphics3d.newCamera({fieldOfView = 0.8, nearPlane = 0.05, farPlane = 5, clear = 'depth', exposure = OrbitView.exposure, post = {toneMapping = OrbitView.toneMapping}, layers = FirstPerson.toolLayer})
     self:place(0)
     self:frame({
         hint = 'Walk up to a wall: in its own view the tool keeps its shape and stays in front of the wall, while with the world it sinks into the wall. WASD, the arrows, the left stick, the directional pad or the remote walk and turn, and the right stick or a drag looks around. A finger that drags in the left third of the view walks.',
