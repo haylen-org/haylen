@@ -51,7 +51,7 @@ Stage3D.leastFill = 0.65
 Stage3D.mostFill = 0.85
 
 -- The methods of the stage that a test calls or the harness calls on every 3D stage, which a test that names one of its own methods after them would replace. A test overrides only the hooks `act`, `hold`, `press`, `hint` and `drawViews`.
-Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend'}
+Stage3D.owned = {'checkOwned', 'cancel', 'isTouring', 'look', 'ground', 'rig', 'material', 'label', 'setLabel', 'showLabel', 'moveLabel', 'removeLabel', 'screenBox', 'placeLabels', 'legend', 'legendColor', 'title', 'needBand', 'addHandle', 'eye', 'renderWorld', 'rayAt', 'covers', 'checkFraming', 'checkHiddenOverlays', 'drawBands', 'drawLegend', 'paletteColors'}
 
 function Stage3D:init(entry)
     Stage3D.super.init(self, entry)
@@ -434,13 +434,22 @@ function Stage3D:drawBands()
             local middle = rect.y + self.orbit.caption / 2
             local x = rect.x + 10
             if self.stageTitles[index] then
-                Test.caption(self.stageTitles[index], x, middle, {size = 16, color = Test.ink, anchor = {0, 0.5}, wrap = false, layer = 40})
+                Test.caption(self.stageTitles[index], x, middle, {size = 16, color = Test.ink, anchor = {0, 0.5}, wrap = false, maxWidth = rect.width - 20, minScale = 0.5, layer = 40})
             end
             if index == 1 and self.stageLegend then
                 self:drawLegend(rect, middle)
             end
         end
     end
+end
+
+-- The colors of a list of names of the palette, such as the tints that the instances of one mesh take, so a test that colors its instances keeps to the palette too.
+function Stage3D.paletteColors(names)
+    local colors = {}
+    for index, name in ipairs(names) do
+        colors[index] = m.color(Stage3D.palette[name].color)
+    end
+    return colors
 end
 
 -- The color of a chip of the legend: a color of the test as it is, or the color of a name of the palette.
