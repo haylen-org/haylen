@@ -149,7 +149,7 @@ const PathTessellation::Triangles& PathTessellation::getStroke(const Path& path,
     return build.triangles;
 }
 
-// Every outline strokes on its own, white and with rows that start at the top, which the draw tints and flips for its texture.
+// Every outline strokes on its own, white and with rows that start at the top, which the draw tints for its texture.
 void PathTessellation::buildStroke(StrokeBuild& stroke, const Stroke& value, float pixel, math::Vec2 textureSize, StrokeBuilder& strokes) {
     const Path::Outlines& outlines = stroke.build.outlines;
     Triangles& triangles = stroke.build.triangles;
