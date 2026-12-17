@@ -289,6 +289,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/3d/graphics/RailControl3D.cpp
   src/3d/graphics/Renderer3D.cpp
   src/3d/graphics/RenderWorld3D.cpp
+  src/3d/graphics/SceneTransition3D.cpp
   src/3d/graphics/ScreenGlobalIllumination3D.cpp
   src/3d/graphics/ScreenPass3D.cpp
   src/3d/graphics/ScreenReflections3D.cpp
@@ -1180,6 +1181,7 @@ haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/outline3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/shafts3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/bloom3d.glsl")
 haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/camera3d.glsl")
+haylen_compile_shader(haylen-engine SOURCE "${shader_dir}/3d/transition3d.glsl")
 get_target_property(haylen_shader_files haylen-engine HAYLEN_SHADER_FILES)
 add_custom_target(haylen-shaders ALL DEPENDS ${haylen_shader_files})
 add_dependencies(haylen-engine haylen-shaders)
