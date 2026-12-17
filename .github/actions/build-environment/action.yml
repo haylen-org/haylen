@@ -70,10 +70,16 @@ runs:
           echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)"
         } >> "$GITHUB_ENV"
 
+    # The packages come from the archive of Ubuntu alone, so apt reads only its sources, and a repository of another vendor that the runner image lists cannot stop the build when it fails.
     - name: Install the Linux packages
       if: runner.os == 'Linux' && inputs.packages != ''
       shell: bash
-      run: sudo apt-get update && sudo apt-get install -y ${{ inputs.packages }}
+      run: |
+        sources="$RUNNER_TEMP/apt-sources"
+        mkdir -p "$sources"
+        cp /etc/apt/sources.list.d/ubuntu.sources "$sources/"
+        sudo apt-get update -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources"
+        sudo apt-get install -y -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts="$sources" ${{ inputs.packages }}
 
     - name: Set up MSVC
       if: runner.os == 'Windows'
