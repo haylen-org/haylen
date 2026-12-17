@@ -12,7 +12,6 @@ local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local primitives = graphics3d.primitives
 
@@ -20,6 +19,9 @@ local ManyNodes = haylen.class('ManyNodes3D', Stage3D)
 
 ManyNodes.yaw = math.rad(-18)
 ManyNodes.pitch = math.rad(22)
+
+-- The box that the flock flies in as it turns, which the camera frames whole.
+ManyNodes.bounds = m.box({-3.2, 0.4, -3.2}, {3.2, 3.4, 3.2})
 
 -- The most birds, how many the flock starts with, how many it grows to in the tour, and the number of changed nodes from which an update runs on the worker threads.
 ManyNodes.maxCount = 6000
@@ -56,7 +58,8 @@ function ManyNodes:enter()
     self.matrices = {}
 
     local world = self:renderWorld()
-    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
+    self:look({bounds = ManyNodes.bounds})
+    self:ground()
     self:makeBirds()
     self.flock = self.tree:add({name = 'Flock', position = m.vec3(0, ManyNodes.height, 0)})
     self:makeMarker(world)
@@ -67,7 +70,6 @@ function ManyNodes:enter()
     self.birdLabel = self:label({node = self.birds[1], text = '', size = 0.25})
 
     self:addHandle({id = 'flock', text = 'Flock', color = Test.green, box = m.box({-2.5, 0, -2.5}, {2.5, 0, 2.5}), get = function() local place = self.flock.position return m.vec3(place.x, 0, place.z) end, set = function(point) self:moveFlock(point) end})
-    self.orbit:frame(m.box({-3.2, 0.4, -3.2}, {3.2, 3.4, 3.2}))
 
     self:frame({
         hint = 'Every bird is a node under the flock node, so moving or turning the flock node carries them all. One call writes the local places of every bird from a float buffer, and one call reads their world places back for their meshes. Drag or turn the flock, and grow it past 4096 birds to see its update run on the worker threads.',

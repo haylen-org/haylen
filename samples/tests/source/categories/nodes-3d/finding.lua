@@ -11,7 +11,6 @@ local Props = require('categories.nodes-3d.props')
 local Results = require('harness.results')
 local Stage3D = require('harness.stage3d')
 local parts = require('categories.animation-3d.parts')
-local shapes = require('categories.graphics-3d.shapes')
 
 local primitives = graphics3d.primitives
 
@@ -19,6 +18,9 @@ local Finding = haylen.class('Finding3D', Stage3D)
 
 Finding.yaw = math.rad(-8)
 Finding.pitch = math.rad(24)
+
+-- The box of the three beds and their plants, which the camera frames whole.
+Finding.bounds = m.box({-3.5, 0, -0.6}, {3.5, 2.6, 0.6})
 
 Finding.tagItems = {{id = 'red', text = 'Red'}, {id = 'flower', text = 'Flower'}, {id = 'yellow', text = 'Yellow'}, {id = 'tall', text = 'Tall'}, {id = 'shrub', text = 'Shrub'}, {id = 'watered', text = 'Watered'}}
 
@@ -66,7 +68,8 @@ function Finding:enter()
 
     local world = self:renderWorld()
     self.meshes = NodeMeshes(world)
-    world:add({mesh = shapes.floor(200), materials = {parts.material('grass')}})
+    self:look({bounds = Finding.bounds})
+    self:ground()
     self:makeLooks()
     local glow = parts.material('sun', {emissiveColor = parts.colors.sun, emissiveStrength = 2.5})
     local lilac = parts.material('lilac', {emissiveColor = parts.colors.lilac, emissiveStrength = 2.5})
@@ -81,7 +84,6 @@ function Finding:enter()
     self.picked = self.garden:find('BedA/Tulip1')
     self:water()
     self:checkFinding()
-    self.orbit:frame(m.box({-3.5, 0, -0.6}, {3.5, 2.6, 0.6}))
 
     self:frame({
         hint = 'Every plant is a node with tags and a data table, and its label shows them. The test finds each tag by itself until you pick one: the plants of the tag light up. Tap a plant to pick it and see its path, key, tags and data, water it to add a tag, pull it out and see that its key finds nothing, or turn bed B off.',
