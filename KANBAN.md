@@ -18075,7 +18075,7 @@ No round6 a pasta `.cache` do clone é um link simbólico, e o `engine/cmake/hay
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** A partida travada da release se reproduziu na sondagem e não é falta de CPU: logo depois do boot a interface do sistema aplica as sobreposições do tema, o que reinicia toda atividade, e a nossa travou dentro do reinício, um impasse do motor que ganhou o card KB-668. A segunda sondagem (50106934663) reinicia o app 12 vezes trocando a paleta do sistema e guarda as pilhas das threads de cada trava. O perfil small_phone falha no teste da localização, então a tela fica no medium_phone, e a medida dos núcleos segue nas sondagens.
+- **Progress:** A sondagem mostrou no medium_phone com 4 núcleos (a CI de hoje) um ANR da tela inicial e a voz parada no teste do serviço, com pressão de CPU do runner em 74%; com 2 núcleos as três partidas e as duas rodadas dos testes de UI passaram limpas, com 56%. O small_phone quebra o teste da localização, então a tela fica no medium_phone. A ferramenta passa a iniciar o emulador com metade dos núcleos da máquina, a CI tira o hw.cpu.ncore e o job guarda o log do aparelho, a saída do emulador e os registros de ANR e falhas do sistema em toda falha. A partida travada da release é o impasse do KB-668.
 
 #### Description
 
@@ -18311,7 +18311,7 @@ Em 2026-12-17 a linha 3d-graphics-stage viu que uma vista 3D que limpa só a pro
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 6
-- **Progress:** A linha android-ci-emulator procura a trava exata nas pilhas das threads de cada partida travada.
+- **Progress:** A troca das sobreposições do tema logo depois do boot reinicia a atividade no meio da partida e a thread principal trava depois do onStop; a sondagem 50106934663 reinicia o app 12 vezes trocando a paleta do sistema para guardar as pilhas nativas e Java da trava e nomear o impasse.
 
 #### Description
 
