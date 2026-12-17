@@ -14,7 +14,7 @@ namespace haylen::port {
 // Plays apps for the runtime of a port, the way the player plays them on every platform: it reads the command line, plays the package it names or the bundled one, replaces the running app whenever a package restarts it and hands the app the events of the platform. The runtime installs the services of its platform once, runs the launch phases of the process, creates the player with its window, opens the window for the graphics APIs of `getGraphicsApis` until a device starts, calls `initialize`, then `frame` once a frame and `cleanup` when the window closes.
 class Player final {
   public:
-    // Installs the services of the platform for the rest of the process, before the first player. Throws `std::invalid_argument` when the platform or the displays are missing or the services were installed already.
+    // Starts the process as every platform does, with the check of the processor and the handlers of native crashes, and installs the services of the platform for the rest of the process, before the first player. Throws `std::runtime_error` with the sentence that names the instructions that the processor lacks, and `std::invalid_argument` when the platform or the displays are missing or the services were installed already.
     static void installServices(Services services);
 
     // Starts the plugins of the process and runs its launch phases up to this one, at the points of the platform that they name: `Early` before anything else and `Platform` once the application object of the platform exists, while the first app runs the phases that are left. Returns `false` once the process ends before its first app, because a plugin of the process asked for it or could not start, with the status of `getExitStatus`.

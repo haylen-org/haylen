@@ -13,7 +13,6 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/CrashGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/Services.hpp"
 #include "platform/worker/Host.hpp"
@@ -47,10 +46,7 @@ EM_JS(int, haylen_js_read_gamepads, (float* values, int capacity, int recordSize
 namespace haylen::platform::worker {
 
 // The worker needs the animation frames of the browser, which every browser that runs WebGPU or WebGL2 in workers gives them, so a browser without them gets the reason instead of frames that a timer paces on its own.
-int Runtime::run(int argc, char* argv[], port::Services services) {
-    CrashGuard::install();
-    Services::install(std::move(services));
-
+int Runtime::run(int argc, char* argv[]) {
     if (!hasAnimationFrames()) {
         const std::string reason = "This browser runs no animation frames in workers, which the Worker mode of the runtime needs. Run the runtime on the page instead.";
         core::Log::error("{}", reason);
