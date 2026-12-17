@@ -185,7 +185,7 @@ PostEffect3D::Support LightShafts3D::getSupport(Tier3D, const gpu::Device::Capab
 }
 
 PostEffect3D::Needs LightShafts3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) const {
-    return {.depth = true};
+    return {.depth = true, .added = true};
 }
 
 // The shafts are light that the air of the scene scatters, so the antialiasing gathers the edges of their glow with the jitter of its frames.
@@ -201,11 +201,11 @@ std::vector<std::string> LightShafts3D::getTileChanges(int reach, const PostSett
     return {std::format("Light shafts gather the glow at most {} pixels toward the light, so a shaft whose length reaches farther ends there.", reach)};
 }
 
-// For each light that casts shafts, the glow of the open sky around it spreads toward it in three passes, the last of which adds the shafts of the light to their sum, and the sum joins the light of the view in its output. A view without such a light keeps its light as it is.
+// For each light that casts shafts, the glow of the open sky around it spreads toward it in three passes, the last of which adds the shafts of the light to their sum, and the sum joins the light of the view in its output, and the added light of a view that keeps it in the output of that light. A view without such a light keeps its light as it is.
 PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     State& current = *state;
     if (std::ranges::none_of(frame.lights, &State::isCasting)) {
-        return {.light = frame.light};
+        return {.light = frame.light, .additive = frame.additive};
     }
 
     current.loadShader(frame.shaders);
@@ -272,7 +272,7 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     }
 
     if (!summed) {
-        return {.light = frame.light};
+        return {.light = frame.light, .additive = frame.additive};
     }
 
     const State::CombineBlock settings{.settings = {frame.compresses ? 1.0F : 0.0F, 1.0F / static_cast<float>(frame.width), 1.0F / static_cast<float>(frame.height), 0.0F}};
@@ -284,7 +284,14 @@ PostEffect3D::Result LightShafts3D::render(const Frame& frame) {
     const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 2, State::kPrograms[2], frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-pass");
-    return {.light = frame.output, .settling = changed};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output, .settling = changed};
+    }
+
+    combine.textures[State::kSourceSlot] = frame.additive;
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-shafts3d-combine-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput, .settling = changed};
 }
 
 } // namespace haylen::graphics3d

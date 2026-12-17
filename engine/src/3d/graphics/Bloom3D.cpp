@@ -186,7 +186,7 @@ PostEffect3D::Support Bloom3D::getSupport(Tier3D, const gpu::Device::Capabilitie
 }
 
 PostEffect3D::Needs Bloom3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) const {
-    return {};
+    return {.added = true};
 }
 
 PostEffect3D::Stage Bloom3D::getStage() const noexcept {
@@ -207,7 +207,7 @@ std::vector<std::string> Bloom3D::getTileChanges(int reach, const PostSettings3D
     return {std::format("Bloom spreads through its first {} levels of {}, whose glow stays within {} pixels.", levels, options.levels, reach)};
 }
 
-// The light shrinks down the chain, each image spreads back over the one before it from the smallest up, and the first image of the chain glows over the light of the view into its output.
+// The light shrinks down the chain, each image spreads back over the one before it from the smallest up, and the first image of the chain glows over the light of the view into its output, and over the added light of a view that keeps it into the output of that light.
 PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     State& current = *state;
     current.loadShader(frame.shaders);
@@ -261,7 +261,14 @@ PostEffect3D::Result Bloom3D::render(const Frame& frame) {
     const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 3, State::kPrograms[3], frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, bindings, std::as_bytes(std::span(&block, 1)), "haylen-bloom3d-combine-pass");
-    return {.light = frame.output, .settling = false};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output, .settling = false};
+    }
+
+    bindings.textures[State::kSourceSlot] = frame.additive;
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, combining, bindings, std::as_bytes(std::span(&block, 1)), "haylen-bloom3d-combine-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput, .settling = false};
 }
 
 } // namespace haylen::graphics3d

@@ -17,7 +17,7 @@ class Features3D final {
     // The keys of the `graphics3d` section of `haylen.json`.
     static constexpr std::array<std::string_view, 1> kKeys{"features"};
 
-    static constexpr std::array<std::string_view, 12> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "transmission", "vertexColors", "weightedTransparency"};
+    static constexpr std::array<std::string_view, 13> kNames{"alphaMask", "logarithmicDepth", "materialTextures", "morphTargets", "outlines", "screenEffects", "shadows", "skinning", "softShadows", "transmission", "transparentViews", "vertexColors", "weightedTransparency"};
 
     // A feature of the shaders of 3D with the features of an app that keep it, any one of them, such as the G-buffer, which the effects of the screen and the transmissive surfaces both read. The features of shaders that no row names, such as `lit`, `normal` and `uv`, belong to every app that draws in 3D.
     struct ShaderFeature {
@@ -25,25 +25,8 @@ class Features3D final {
         std::array<std::string_view, 2> keptBy{};
     };
 
-    static constexpr std::array<ShaderFeature, 18> kShaderFeatures{{
-        {"caster", {"shadows"}},
-        {"color", {"vertexColors"}},
-        {"gbuffer", {"screenEffects", "transmission"}},
-        {"logdepth", {"logarithmicDepth"}},
-        {"maps", {"materialTextures"}},
-        {"mask", {"alphaMask"}},
-        {"moments", {"softShadows"}},
-        {"morph", {"morphTargets"}},
-        {"motion", {"screenEffects"}},
-        {"occlusion", {"screenEffects"}},
-        {"outline", {"outlines"}},
-        {"pcss", {"softShadows"}},
-        {"reveal", {"weightedTransparency"}},
-        {"shadows", {"shadows"}},
-        {"skin", {"skinning"}},
-        {"tangent", {"materialTextures"}},
-        {"transmission", {"transmission"}},
-        {"transmittance", {"shadows"}},
+    static constexpr std::array<ShaderFeature, 19> kShaderFeatures{{
+        {"additive", {"transparentViews"}}, {"caster", {"shadows"}}, {"color", {"vertexColors"}}, {"gbuffer", {"screenEffects", "transmission"}}, {"logdepth", {"logarithmicDepth"}}, {"maps", {"materialTextures"}}, {"mask", {"alphaMask"}}, {"moments", {"softShadows"}}, {"morph", {"morphTargets"}}, {"motion", {"screenEffects"}}, {"occlusion", {"screenEffects"}}, {"outline", {"outlines"}}, {"pcss", {"softShadows"}}, {"reveal", {"weightedTransparency"}}, {"shadows", {"shadows"}}, {"skin", {"skinning"}}, {"tangent", {"materialTextures"}}, {"transmission", {"transmission"}}, {"transmittance", {"shadows"}},
     }};
 
     // A shader package of 3D, which the folder `haylen-shaders` of a package holds, with the features of an app that the whole package needs, none for a package that every app that draws in 3D carries, such as the trail, whose every variant reads the tangents and the colors of its strip.

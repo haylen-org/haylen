@@ -76,6 +76,13 @@ struct Renderer3D::State {
         Overlay,
     };
 
+    // The pass that a draw of a view draws in: the pass of the view, a pass of the blended surfaces into the light alone, or into the light and the light that the blended surfaces add, which an overlay cut by a mask never draws in, since the variants that draw into both take no mask.
+    enum class DrawPass : std::uint8_t {
+        View,
+        Light,
+        Added,
+    };
+
     // A light of the world that a view may take, with the rank it takes it by: the lights without a position first, then those that shine strongest at the camera.
     struct LightCandidate {
         bool positional = false;
@@ -121,6 +128,7 @@ struct Renderer3D::State {
         bool writesDepth = true;
         DepthTest depthTest = DepthTest::Nearer;
         AlphaDraw alpha = AlphaDraw::Solid;
+        bool adds = false;
     };
 
     // What the draws of a pass applied last, so each draw applies only what changed.
@@ -381,6 +389,16 @@ struct Renderer3D::State {
         int weightedHeight = 0;
         int weightedSamples = 0;
 
+        // The count of the draws of blended surfaces in the frame. A view whose camera clears only its depth keeps the light that its blended surfaces and the effects that add light add to what lies behind it, which `additive` names as `light` names the light, through its effects, its antialiasing and its scale, in an image of each step that the light has one of: its blended surfaces draw it into a second color of the image of the view in a pass of their own, and without them it starts as a cleared image.
+        std::size_t blendedDraws = 0;
+        bool blendsAdded = false;
+        bool keepsAdded = false;
+        gpu::Device::Image additive;
+        graphics::GpuObject<gpu::Device::Image> clearedAdditive;
+        std::array<graphics::GpuObject<gpu::Device::Image>, 2> postAdditive;
+        graphics::GpuObject<gpu::Device::Image> antialiasedAdditive;
+        graphics::GpuObject<gpu::Device::Image> scaledAdditive;
+
         // The count of the draws of transmissive surfaces in the frame, whether the device lets them transmit, and the copy of the light of the view behind them, with its mip levels.
         std::size_t transmissiveDraws = 0;
         bool transmits = false;
@@ -565,6 +583,7 @@ struct Renderer3D::State {
     // The passes that a surface program draws in: the views, the G-buffer and the depth prepass, the revealage of weighted transparency, the shadow maps and the mask of outlines.
     enum class Pass : std::uint8_t {
         View,
+        Additive,
         Surfaces,
         Reveal,
         Caster,
@@ -787,6 +806,9 @@ struct Renderer3D::State {
     static constexpr std::uint64_t kRevealKey = 1ULL << 51U;
     static constexpr std::uint64_t kOutlineKey = 1ULL << 52U;
 
+    // The pipelines of the views and of the depth prepass that draw in the pass of the blended surfaces of a view that keeps the light they add, into its light and that light, take a bit of their own past those keys.
+    static constexpr std::uint64_t kAddsKey = 1ULL << 53U;
+
     // The places of the count of samples and of the depth format in the key of a caster pipeline, past its caster bits, so a caster draws into the atlas and into the depth of a render target through pipelines of their own.
     static constexpr std::uint32_t kCasterSamplesShift = 24U;
     static constexpr std::uint32_t kCasterFormatShift = 32U;
@@ -798,10 +820,9 @@ struct Renderer3D::State {
     // The step of the turn of the noise of hashed alpha from one frame to the next, in steps of 1 over `ViewEffect3D::kNoiseFrames`, an odd number near that count times the fraction of the golden ratio. The frames of a turn thus take each of that many evenly spaced turns once, so every pixel of a view whose antialiasing gathers those frames meets every threshold of its noise once and averages into its alpha, the first frames already spread over 0 to 1, and the frames of each offset of the jitter spread too.
     static constexpr std::uint64_t kAlphaNoiseStride = 39;
 
-    // The features of the variants of every tone mapping, for a view without a color table and an automatic exposure, with a table, with an automatic exposure and with both.
-    static constexpr std::array<std::string_view, 1> kTableFeature{"lut"};
-    static constexpr std::array<std::string_view, 1> kAdaptsFeature{"auto"};
-    static constexpr std::array<std::string_view, 2> kOutputFeatures{"lut", "auto"};
+    // The features of the variants of every tone mapping in the order of `haylen/output3d.glsl`: a color table, an automatic exposure and the light that the blended surfaces of a view that clears only its depth add to what lies behind it, which the bits of a variant pick in that order.
+    static constexpr std::array<std::string_view, 3> kOutputFeatures{"lut", "auto", "additive"};
+    static constexpr unsigned kOutputVariants = 1U << kOutputFeatures.size();
 
     // The tone mappings of the engine by their names, whose packages are the shader packages of 3D `tone3d-<name>`.
     static constexpr std::array<std::string_view, 6> kBuiltInToneMappings{"agx", "aces", "reinhard", "cineon", "neutral", "none"};
@@ -997,7 +1018,7 @@ struct Renderer3D::State {
     [[nodiscard]] gpu::Device::Pipeline getWhitePipeline();
     void drawSurfaces(View& view);
     void drawDepthSurfaces(const View& view, Queue last, std::uint32_t passBits, bool prepass);
-    void drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, Applied& applied);
+    void drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, bool adds, Applied& applied);
     void drawSurface(const View& view, const Draw& draw, const MeshState& meshState, Applied& applied);
     void collectOutlines(View& view);
     [[nodiscard]] static math::Rect getPixelBounds(const math::Mat4& viewProjection, const math::Sphere& sphere, int width, int height) noexcept;
@@ -1010,6 +1031,12 @@ struct Renderer3D::State {
     [[nodiscard]] bool canWeigh(int samples) const noexcept;
     void prepareTransparency(View& view);
     [[nodiscard]] gpu::Device::ColorAttachment getViewColor(const View& view, bool first, bool last, bool resolves) const;
+    [[nodiscard]] static DrawPass getDrawPass(const View& view, const Material3D& material) noexcept;
+    void layOverlays(const View& view, std::size_t overlays, bool clearsAdded);
+    [[nodiscard]] static std::size_t findOverlays(const View& view);
+    [[nodiscard]] static std::size_t findLastPass(const View& view, std::size_t first, std::size_t end, DrawPass pass);
+    void beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label);
+    void resolveAdded(const View& view, DrawPass lastPass);
     [[nodiscard]] gpu::Device::DepthStencilAttachment getViewDepth(const View& view, bool first, bool last) const;
     void drawWeighted(const View& view);
     void drawRevealage(const View& view, const Draw& draw, Applied& applied);
@@ -1029,14 +1056,15 @@ struct Renderer3D::State {
     void drawView(const View& view);
     [[nodiscard]] VertexInputs getVertexInputs(const graphics::Shader& shader, std::string_view program, const Mesh3D& mesh) const;
     [[nodiscard]] gpu::Device::Pipeline getMeshPipeline(const graphics::Shader& shader, const MeshState& meshState, std::uint32_t bits, const Mesh3D& mesh, const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass);
+    [[nodiscard]] gpu::Device::Pipeline getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass, bool adds);
     [[nodiscard]] gpu::Device::Pipeline getSkyPipeline(int samples, gpu::Device::PixelFormat format);
     [[nodiscard]] bool drawsLight(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
     [[nodiscard]] bool drawsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] int getDefaultSamples(gpu::Device::PixelFormat format) const noexcept;
     [[nodiscard]] bool weighsSamples(int samples, gpu::Device::PixelFormat format) const noexcept;
-    void resolveView(const View& view);
+    void resolveView(const View& view, std::size_t index);
+    [[nodiscard]] gpu::Device::Image getAdded(const View& view);
     void adaptExposure(View& view);
     [[nodiscard]] bool canAdapt(const Camera3D& camera);
     [[nodiscard]] static math::Color getClearLight(const View& view) noexcept;
@@ -1047,7 +1075,8 @@ struct Renderer3D::State {
     void drawTargetDepth(const View& view);
     [[nodiscard]] static bool keepsDepth(const graphics::RenderTarget& target) noexcept;
     [[nodiscard]] static OutputBlock makeOutputBlock(const View& view);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
+    [[nodiscard]] static std::span<const std::string_view> getOutputFeatures(unsigned variant, std::array<std::string_view, kOutputFeatures.size()>& features) noexcept;
 
     graphics::Device& device;
     core::JobSystem& jobs;
@@ -1447,7 +1476,9 @@ std::string Renderer3D::State::getVariant(const graphics::Shader& shader, std::u
 // The variant of the shader with exactly the features of the bits in the pass, after the check that the app declared the features of 3D it needs, with the features it asked for, which the sentence of a missing variant names.
 std::optional<std::string> Renderer3D::State::findVariant(const graphics::Shader& shader, std::uint32_t bits, Pass pass, std::vector<std::string_view>& asked) const {
     asked.clear();
-    if (pass == Pass::Surfaces) {
+    if (pass == Pass::Additive) {
+        asked.emplace_back("additive");
+    } else if (pass == Pass::Surfaces) {
         asked.emplace_back("gbuffer");
     } else if (pass == Pass::Reveal) {
         asked.emplace_back("reveal");
@@ -1892,14 +1923,15 @@ bool Renderer3D::State::weighsSamples(int samples, gpu::Device::PixelFormat form
     return capabilities.multisampledTextures && (capabilities.getFormat(format).sampledCounts & static_cast<unsigned>(samples)) != 0;
 }
 
-// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too.
+// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, and a view that keeps the light that its blended surfaces add holds it in a second color, which its blended surfaces draw in a pass of their own.
 void Renderer3D::State::prepareTarget(View& view) {
-    view.split = view.weightedDraws > 0 || view.transmits;
+    view.split = view.weightedDraws > 0 || view.transmits || view.blendsAdded;
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split;
     const bool weighted = view.samples > 1 && weighsSamples(view.samples, view.format);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
-    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth;
+    const std::size_t colors = view.blendsAdded ? 2 : 1;
+    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth && view.target.getColorCount() == colors;
     if (kept) {
         return;
     }
@@ -1912,19 +1944,30 @@ void Renderer3D::State::prepareTarget(View& view) {
     view.weighted = weighted;
     view.transientDepth = transientDepth;
     view.targetFormat = view.format;
+    std::vector<gpu::Device::PixelFormat> formats(colors, view.format);
     if (!weighted) {
         view.sampleDepth = {};
-        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {view.format}, .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
+        view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .depthFormat = depthFormat, .samples = view.samples, .memoryless = memoryless});
         return;
     }
 
-    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {view.format}, .samples = view.samples});
+    view.target = device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .samples = view.samples});
     view.sampleDepth = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"}));
 }
 
 // A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
 void Renderer3D::State::prepareSurfaces(View& view) {
     const gpu::Device::Capabilities& capabilities = device.getGpu().getCapabilities();
+    const bool depthOnly = view.camera.clear == Camera3D::Clear::Depth;
+    view.blendsAdded = depthOnly && view.blendedDraws > 0;
+    view.keepsAdded = view.blendsAdded || (depthOnly && view.postNeeds.added);
+    if (view.keepsAdded) {
+        constexpr std::array<std::string_view, 1> kAdditive{"additive"};
+        if (const std::optional<std::string_view> missing = shaders.getFeatures().findMissing(kAdditive)) {
+            throw std::invalid_argument(Features3D::describeMissing(*missing));
+        }
+    }
+
     view.transmits = view.transmissiveDraws > 0 && shadowFormat.has_value() && capabilities.getFormat(depthFormat).sample;
     if (view.transmissiveDraws > 0 && !view.transmits && !transmissionWarned) {
         transmissionWarned = true;
@@ -2212,19 +2255,28 @@ void Renderer3D::State::findPostEffects(View& view) {
         view.postNeeds.depth = view.postNeeds.depth || needs.depth;
         view.postNeeds.normals = view.postNeeds.normals || needs.normals;
         view.postNeeds.motion = view.postNeeds.motion || needs.motion;
+        view.postNeeds.added = view.postNeeds.added || needs.added;
         view.postEffects.push_back(entry.value);
         view.postEntries.push_back(&effect);
     }
 }
 
-// The two images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects.
+// The two images that the effects of the lens write into keep the size and format of the view while they hold, and leave with the effects, as the two of the added light do in a view that keeps it. A view that keeps the light that only its effects add starts it as an image of its own.
 void Renderer3D::State::preparePostEffects(View& view) {
+    const bool cleared = view.keepsAdded && !view.blendsAdded;
+    if (!cleared) {
+        view.clearedAdditive = {};
+    } else if (!view.clearedAdditive.isValid() || view.postWidth != view.width || view.postHeight != view.height || view.postFormat != view.format) {
+        view.clearedAdditive = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-added3d"}));
+    }
+
     if (view.postEffects.empty()) {
         view.postImages = {};
+        view.postAdditive = {};
         return;
     }
 
-    const bool kept = view.postImages[0].isValid() && view.postWidth == view.width && view.postHeight == view.height && view.postFormat == view.format;
+    const bool kept = view.postImages[0].isValid() && view.postWidth == view.width && view.postHeight == view.height && view.postFormat == view.format && view.postAdditive[0].isValid() == view.keepsAdded;
     if (kept) {
         return;
     }
@@ -2234,6 +2286,15 @@ void Renderer3D::State::preparePostEffects(View& view) {
     view.postFormat = view.format;
     for (graphics::GpuObject<gpu::Device::Image>& image : view.postImages) {
         image = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d"}));
+    }
+
+    view.postAdditive = {};
+    if (!view.keepsAdded) {
+        return;
+    }
+
+    for (graphics::GpuObject<gpu::Device::Image>& image : view.postAdditive) {
+        image = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-post3d-added"}));
     }
 }
 
@@ -2246,6 +2307,7 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
         }
 
         const gpu::Device::Image output = view.postImages[0].get() == view.light ? view.postImages[1].get() : view.postImages[0].get();
+        const gpu::Device::Image additiveOutput = !view.keepsAdded ? gpu::Device::Image{} : view.postAdditive[0].get() == view.additive ? view.postAdditive[1].get() : view.postAdditive[0].get();
         const PostEffect3D::Frame input{
             .device = device,
             .composer = composer,
@@ -2263,6 +2325,8 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .exposure = view.exposure,
             .light = view.light,
             .output = output,
+            .additive = view.additive,
+            .additiveOutput = additiveOutput,
             .viewMatrix = view.viewMatrix,
             .projection = scene ? view.projection : view.steadyProjection,
             .reconstruction = makeReconstruction(view),
@@ -2277,7 +2341,12 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
             .reducedMotion = reducedMotion,
         };
         const PostEffect3D::Result result = view.postEffects[index]->render(input);
+        if (view.keepsAdded && !result.additive.isValid()) {
+            throw std::invalid_argument(std::format("The effect of the lens of 3D views \"{}\" returned no image of the light that a view whose camera clears only its depth adds to what lies behind it. Return that image with the light of the effect.", view.postEntries[index]->name));
+        }
+
         view.light = result.light;
+        view.additive = result.additive;
         view.settling = view.settling || result.settling;
         ++stats.effects;
     }
@@ -2287,12 +2356,18 @@ void Renderer3D::State::runPostEffects(View& view, PostEffect3D::Stage stage) {
 void Renderer3D::State::rescale(View& view) {
     if (view.width == view.areaWidth && view.height == view.areaHeight) {
         view.scaled = {};
+        view.scaledAdditive = {};
         return;
     }
 
-    const bool kept = view.scaled.isValid() && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format;
+    const bool kept = view.scaled.isValid() && view.scaledWidth == view.areaWidth && view.scaledHeight == view.areaHeight && view.scaledFormat == view.format && view.scaledAdditive.isValid() == view.keepsAdded;
     if (!kept) {
         view.scaled = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-scale3d"}));
+        view.scaledAdditive = {};
+        if (view.keepsAdded) {
+            view.scaledAdditive = device.own(device.getGpu().makeImage({.width = view.areaWidth, .height = view.areaHeight, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-scale3d-added"}));
+        }
+
         view.scaledWidth = view.areaWidth;
         view.scaledHeight = view.areaHeight;
         view.scaledFormat = view.format;
@@ -2310,16 +2385,25 @@ void Renderer3D::State::rescale(View& view) {
     const gpu::Device::ColorAttachment color{.image = view.scaled.get(), .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(device, composer, color, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-pass");
     view.light = view.scaled.get();
-}
-
-// The image that the antialiasing of a view may write keeps the size and format of the view while they hold, and leaves with the antialiasing.
-void Renderer3D::State::prepareAntialiasing(View& view) {
-    if (!view.antialiasing) {
-        view.antialiased = {};
+    if (!view.keepsAdded) {
         return;
     }
 
-    const bool kept = view.antialiased.isValid() && view.antialiasedWidth == view.width && view.antialiasedHeight == view.height && view.antialiasedFormat == view.format;
+    bindings.textures[0] = view.additive;
+    const gpu::Device::ColorAttachment added{.image = view.scaledAdditive.get(), .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(device, composer, added, view.areaWidth, view.areaHeight, pipeline, bindings, std::as_bytes(std::span(&block, 1)), "haylen-scale3d-added-pass");
+    view.additive = view.scaledAdditive.get();
+}
+
+// The image that the antialiasing of a view may write keeps the size and format of the view while they hold, and leaves with the antialiasing, as the one of the added light does in a view that keeps it.
+void Renderer3D::State::prepareAntialiasing(View& view) {
+    if (!view.antialiasing) {
+        view.antialiased = {};
+        view.antialiasedAdditive = {};
+        return;
+    }
+
+    const bool kept = view.antialiased.isValid() && view.antialiasedWidth == view.width && view.antialiasedHeight == view.height && view.antialiasedFormat == view.format && view.antialiasedAdditive.isValid() == view.keepsAdded;
     if (kept) {
         return;
     }
@@ -2328,6 +2412,10 @@ void Renderer3D::State::prepareAntialiasing(View& view) {
     view.antialiasedHeight = view.height;
     view.antialiasedFormat = view.format;
     view.antialiased = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-antialiased3d"}));
+    view.antialiasedAdditive = {};
+    if (view.keepsAdded) {
+        view.antialiasedAdditive = device.own(device.getGpu().makeImage({.width = view.width, .height = view.height, .format = view.format, .kind = gpu::Device::ImageKind::RenderTarget, .label = "haylen-antialiased3d-added"}));
+    }
 }
 
 // The antialiasing of the view smooths the light that its samples resolved into, and the later steps of the view read the light it returns. It takes the frames of a still view as still only once the effects of the view keep their results, so it never gathers the noise of an effect that still gathers its own.
@@ -2353,6 +2441,8 @@ void Renderer3D::State::antialias(View& view) {
         .compresses = view.compresses,
         .light = view.light,
         .output = view.antialiased.get(),
+        .additive = view.additive,
+        .additiveOutput = view.antialiasedAdditive.get(),
         .depth = moving ? view.surfaceDepths[view.depthIndex].get() : gpu::Device::Image{},
         .farDepth = depth.reversedDepth ? 0.0F : 1.0F,
         .motion = view.motion.get(),
@@ -2363,7 +2453,12 @@ void Renderer3D::State::antialias(View& view) {
         .tile = view.tile,
     };
     const Antialiasing3D::Result result = view.antialiasing->render(input);
+    if (view.keepsAdded && !result.additive.isValid()) {
+        throw std::invalid_argument(std::format("The antialiasing of 3D views \"{}\" returned no image of the light that a view whose camera clears only its depth adds to what lies behind it. Return that image with the light it smooths.", view.camera.antialiasing));
+    }
+
     view.light = result.light;
+    view.additive = result.additive;
     view.resolved = view.settledFrames > 0 && !result.settling;
     view.settling = view.settling || result.settling;
 }
@@ -2390,6 +2485,7 @@ void Renderer3D::State::cull(View& view) const {
     // The share of an instance is measured on the narrower side of the view, whose projection scale is the larger one, so a tall view and a wide view that see the same angle across their narrower side pick the same level.
     const float scale = std::max(projection.get(0, 0), projection.get(1, 1));
     view.weightedDraws = 0;
+    view.blendedDraws = 0;
     view.transmissiveDraws = 0;
     view.softDraws = 0;
     view.readsTime = false;
@@ -2443,6 +2539,7 @@ void Renderer3D::State::cull(View& view) const {
             view.digest = fold(fold(fold(view.digest, place), submesh), level);
             foldSurface(view, mesh, material);
             view.weightedDraws += isWeighted(view, material) ? 1U : 0U;
+            view.blendedDraws += getQueue(material) == Queue::Blend ? 1U : 0U;
             view.transmissiveDraws += isTransmissive(material.getOptions()) ? 1U : 0U;
             view.readsTime = view.readsTime || readsTime(material);
             view.softDraws += isSoft(material) ? 1U : 0U;
@@ -2511,6 +2608,7 @@ void Renderer3D::State::follow(View& view, const View& leader) const {
     view.distanceCulled = leader.distanceCulled;
     view.occlusionCulled = leader.occlusionCulled;
     view.lodDraws = leader.lodDraws;
+    view.blendedDraws = leader.blendedDraws;
     view.transmissiveDraws = leader.transmissiveDraws;
     view.softDraws = leader.softDraws;
     view.readsTime = leader.readsTime;
@@ -3817,11 +3915,11 @@ void Renderer3D::State::drawDepthSurfaces(const View& view, Queue last, std::uin
             continue;
         }
 
-        drawDepthSurface(view, draw, passBits, prepass, applied);
+        drawDepthSurface(view, draw, passBits, prepass, false, applied);
     }
 }
 
-void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, Applied& applied) {
+void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std::uint32_t passBits, bool prepass, bool adds, Applied& applied) {
     gpu::Device& gpu = device.getGpu();
     const RenderWorld3D::Instances instances = view.world->getInstances();
     const Mesh3D& mesh = instances.meshes[draw.place];
@@ -3833,7 +3931,7 @@ void Renderer3D::State::drawDepthSurface(const View& view, const Draw& draw, std
     }
 
     const std::uint32_t bits = getSurfaceBits(mesh, material, getPipelineBits(mesh, material, false, false)) | passBits;
-    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, prepass ? &view : nullptr);
+    const gpu::Device::Pipeline pipeline = getSurfacePipeline(getSurfaceShader(material), bits, mesh, prepass ? &view : nullptr, adds);
     if (pipeline != applied.pipeline) {
         gpu.applyPipeline(pipeline);
         gpu.applyUniforms(kViewBlock, std::as_bytes(std::span(&view.block, 1)));
@@ -4167,11 +4265,13 @@ void Renderer3D::State::drawView(const View& view) {
 
     // The weighted surfaces draw in passes of their own after the pass of the view, and the overlays after them in the pass that lays them over the view.
     const RenderWorld3D::Instances instances = view.world->getInstances();
+    const std::size_t overlays = weighing ? findOverlays(view) : view.draws.size();
+    const std::size_t lastPass = weighing ? view.draws.size() : findLastPass(view, 0, overlays, DrawPass::View);
     Applied applied;
     bool skyDrawn = view.camera.clear != Camera3D::Clear::Image;
-    bool copied = false;
-    std::size_t overlays = view.draws.size();
-    for (std::size_t index = 0; index < view.draws.size(); ++index) {
+    DrawPass current = DrawPass::View;
+    bool addedCleared = false;
+    for (std::size_t index = 0; index < overlays; ++index) {
         const Draw& draw = view.draws[index];
         const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
         const Material3D::Options& options = material.getOptions();
@@ -4183,30 +4283,25 @@ void Renderer3D::State::drawView(const View& view) {
             applied = {};
         }
 
-        // The transmissive surfaces show the light of the opaque and masked surfaces and the sky behind them, which the pass of the view ends to copy.
-        if (view.transmits && !copied && drawQueue >= Queue::Blend) {
-            composer.endPass();
-            copyLight(view);
-            gpu::Device::ColorAttachment again = getViewColor(view, false, !weighing, false);
-            const gpu::Device::DepthStencilAttachment againDepth = getViewDepth(view, false, !weighing);
-            composer.beginPass({.colors = std::span(&again, 1), .depthStencil = againDepth, .label = "haylen-transmission3d-pass"});
-            ++stats.passes;
-            gpu.applyViewport(pixels);
-            gpu.applyScissor(pixels);
-            copied = true;
-            applied = {};
-        }
-
-        if (weighing && drawQueue == Queue::Overlay) {
-            overlays = index;
-            break;
-        }
-
         if (weighing && isWeighted(view, material)) {
             continue;
         }
 
-        MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples)};
+        // The blended surfaces draw in a pass of their own where the transmissive ones read the light behind them, which the pass of the view ends to copy, and where the view keeps the light that they add in the second color of its image.
+        const DrawPass pass = getDrawPass(view, material);
+        if (pass != current) {
+            composer.endPass();
+            if (view.transmits && current == DrawPass::View) {
+                copyLight(view);
+            }
+
+            beginBlendedPass(view, pass, !addedCleared, index == lastPass, view.transmits && current == DrawPass::View ? "haylen-transmission3d-pass" : "haylen-blended3d-pass");
+            addedCleared = addedCleared || pass == DrawPass::Added;
+            current = pass;
+            applied = {};
+        }
+
+        MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = writesDepth(options), .alpha = getAlphaDraw(options, view.samples), .adds = pass == DrawPass::Added};
         if (drawQueue == Queue::Overlay) {
             meshState.depthTest = DepthTest::Always;
             meshState.writesDepth = false;
@@ -4217,7 +4312,7 @@ void Renderer3D::State::drawView(const View& view) {
 
         // A blended surface that draws its depth first draws its color only where that depth is its own, on its nearest layer, and a double-sided blended surface draws its back faces before its front faces.
         if (queue == Queue::Blend && options.depthWrite == Material3D::DepthWrite::Prepass && drawQueue != Queue::Overlay) {
-            drawDepthSurface(view, draw, view.logarithmicDepth ? kLogDepthBit : 0U, true, applied);
+            drawDepthSurface(view, draw, view.logarithmicDepth ? kLogDepthBit : 0U, true, meshState.adds, applied);
             meshState.depthTest = DepthTest::Equal;
             meshState.writesDepth = false;
         } else if (queue == Queue::Blend && options.doubleSided) {
@@ -4235,29 +4330,127 @@ void Renderer3D::State::drawView(const View& view) {
 
     composer.endPass();
     if (weighing) {
-        drawWeighted(view);
-        gpu::Device::ColorAttachment over = getViewColor(view, false, true, false);
-        const gpu::Device::DepthStencilAttachment overDepth = getViewDepth(view, false, true);
-        composer.beginPass({.colors = std::span(&over, 1), .depthStencil = overDepth, .label = "haylen-weighted3d-pass"});
-        ++stats.passes;
-        gpu.applyViewport(pixels);
-        gpu.applyScissor(pixels);
-        layWeighted(view);
-        Applied overlaid;
-        for (std::size_t index = overlays; index < view.draws.size(); ++index) {
-            const Draw& draw = view.draws[index];
-            const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
-            const Material3D::Options& options = material.getOptions();
-            const MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .depthTest = DepthTest::Always, .alpha = getAlphaDraw(options, view.samples)};
-            drawSurface(view, draw, meshState, overlaid);
-        }
-
-        composer.endPass();
+        layOverlays(view, overlays, !addedCleared);
+    } else {
+        resolveAdded(view, current);
     }
 
     if (view.weighted) {
-        resolveView(view);
+        resolveView(view, 0);
+        if (view.blendsAdded) {
+            resolveView(view, 1);
+        }
     }
+}
+
+// The weighted surfaces of a view draw into their sums and their revealage, which a pass lays over the light of the view, and the overlays draw over them in that pass, or in passes of the light alone from an overlay cut by a mask on, in a view that keeps the light that its blended surfaces add.
+void Renderer3D::State::layOverlays(const View& view, std::size_t overlays, bool clearsAdded) {
+    drawWeighted(view);
+    const DrawPass laid = view.blendsAdded ? DrawPass::Added : DrawPass::Light;
+    const std::size_t lastPass = view.blendsAdded ? findLastPass(view, overlays, view.draws.size(), laid) : overlays;
+    beginBlendedPass(view, laid, clearsAdded, lastPass == overlays, "haylen-weighted3d-pass");
+    layWeighted(view);
+
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    DrawPass current = laid;
+    Applied overlaid;
+    for (std::size_t index = overlays; index < view.draws.size(); ++index) {
+        const Draw& draw = view.draws[index];
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        const Material3D::Options& options = material.getOptions();
+        const DrawPass pass = view.blendsAdded ? getDrawPass(view, material) : DrawPass::Light;
+        if (pass != current) {
+            composer.endPass();
+            beginBlendedPass(view, pass, false, index == lastPass, "haylen-blended3d-pass");
+            current = pass;
+            overlaid = {};
+        }
+
+        const MeshState meshState{.faces = options.doubleSided ? Faces::Both : Faces::Front, .writesDepth = false, .depthTest = DepthTest::Always, .alpha = getAlphaDraw(options, view.samples), .adds = pass == DrawPass::Added};
+        drawSurface(view, draw, meshState, overlaid);
+    }
+
+    composer.endPass();
+    resolveAdded(view, current);
+}
+
+// The place of the first overlay of a view that weighs, whose overlays draw after its weighted surfaces, past every draw of the other queues, which the order of the draws keeps before them.
+std::size_t Renderer3D::State::findOverlays(const View& view) {
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    for (std::size_t index = 0; index < view.draws.size(); ++index) {
+        const Draw& draw = view.draws[index];
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        if (getDrawQueue(material) == Queue::Overlay) {
+            return index;
+        }
+    }
+
+    return view.draws.size();
+}
+
+// A draw of the blended queues draws in a pass of the blended surfaces in a view whose transmissive surfaces read the light behind them or that keeps the light that its blended surfaces add, into that light too unless an alpha mask cuts it.
+Renderer3D::State::DrawPass Renderer3D::State::getDrawPass(const View& view, const Material3D& material) noexcept {
+    if (!(view.transmits || view.blendsAdded) || getDrawQueue(material) < Queue::Blend) {
+        return DrawPass::View;
+    }
+
+    return view.blendsAdded && getQueue(material) != Queue::Mask ? DrawPass::Added : DrawPass::Light;
+}
+
+// The place of the draw from which the draws of a range draw in their last pass, past the weighted surfaces that a view draws apart, or the end of the range when they never leave the pass they start in, so that pass resolves the samples of the view as it ends.
+std::size_t Renderer3D::State::findLastPass(const View& view, std::size_t first, std::size_t end, DrawPass pass) {
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    std::size_t last = first;
+    for (std::size_t index = first; index < end; ++index) {
+        const Draw& draw = view.draws[index];
+        const Material3D& material = getMaterial(instances.materials[draw.place], instances.meshes[draw.place].getSubmeshes(draw.level)[draw.submesh].material);
+        if (view.weightedDraws > 0 && isWeighted(view, material)) {
+            continue;
+        }
+
+        const DrawPass drawn = getDrawPass(view, material);
+        if (drawn != pass) {
+            last = index;
+            pass = drawn;
+        }
+    }
+
+    return last;
+}
+
+// The samples of the added light of a view resolve as its last pass ends, and in a pass of their own after a last pass that drew the light alone.
+void Renderer3D::State::resolveAdded(const View& view, DrawPass lastPass) {
+    if (!view.blendsAdded || view.samples == 1 || view.weighted || lastPass == DrawPass::Added) {
+        return;
+    }
+
+    const gpu::Device::ColorAttachment added{.image = view.target.getColorAttachment(1), .load = gpu::Device::Load::Keep, .resolve = view.target.getTexture(1).getResource()->getImage()};
+    composer.beginPass({.colors = std::span(&added, 1), .label = "haylen-added3d-resolve-pass"});
+    ++stats.passes;
+    composer.endPass();
+}
+
+// A pass of the blended surfaces keeps the light and the depth of the view, and takes the light that they add as its second color where they draw it, cleared in the first such pass. Its last pass resolves the samples of both.
+void Renderer3D::State::beginBlendedPass(const View& view, DrawPass pass, bool clearsAdded, bool last, std::string_view label) {
+    std::array<gpu::Device::ColorAttachment, 2> colors{};
+    colors[0] = getViewColor(view, false, last, false);
+    std::size_t count = 1;
+    if (pass == DrawPass::Added) {
+        colors[1] = {.image = view.target.getColorAttachment(1), .load = clearsAdded ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::transparent()};
+        if (view.samples > 1 && !view.weighted && last) {
+            colors[1].resolve = view.target.getTexture(1).getResource()->getImage();
+        }
+
+        count = 2;
+    }
+
+    const gpu::Device::DepthStencilAttachment depthAttachment = getViewDepth(view, false, last);
+    composer.beginPass({.colors = std::span(colors.data(), count), .depthStencil = depthAttachment, .label = label});
+    ++stats.passes;
+
+    const math::Rect pixels{0.0F, 0.0F, static_cast<float>(view.width), static_cast<float>(view.height)};
+    device.getGpu().applyViewport(pixels);
+    device.getGpu().applyScissor(pixels);
 }
 
 // The color of the pass of a view: cleared as the camera says in its first pass and kept in the passes after it, and with several samples, kept for the passes after it, and resolved into the image of the view at the end of its last pass or of a pass that the copy of its light reads, unless a pass of its own resolves them.
@@ -4469,7 +4662,7 @@ gpu::Device::Pipeline Renderer3D::State::getRevealPipeline(const graphics::Shade
 // Copies the light of the view, resolved into one sample, into the copy that transmissive surfaces read, and fills its smaller mip levels, which blur it for rough surfaces.
 void Renderer3D::State::copyLight(const View& view) {
     if (view.weighted) {
-        resolveView(view);
+        resolveView(view, 0);
     }
 
     const ScaleBlock block{.settings = {1.0F, 1.0F, 1.0F, 0.0F}, .size = {1.0F / static_cast<float>(view.width), 1.0F / static_cast<float>(view.height), 0.0F, 0.0F}};
@@ -4488,14 +4681,18 @@ void Renderer3D::State::copyLight(const View& view) {
 // Lays the weighted average of the light of the weighted surfaces over the view, premultiplied by the share of each pixel that they cover, into every sample of the view, with the depth of the view that the overlays after it draw with.
 void Renderer3D::State::layWeighted(const View& view) {
     gpu::Device& gpu = device.getGpu();
-    const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U);
+    const bool adds = view.blendsAdded;
+    const std::uint64_t key = static_cast<std::uint64_t>(view.format) | (static_cast<std::uint64_t>(view.samples) << 8U) | (adds ? 1ULL << 16U : 0U);
     gpu::Device::Pipeline pipeline = weightedShader->findPipeline(key);
     if (!pipeline.isValid()) {
         using Factor = gpu::Device::BlendFactor;
         const gpu::Device::ColorTarget color{.format = view.format, .blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha}};
+        const std::array<gpu::Device::ColorTarget, 2> colors{color, color};
         const gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = gpu::Device::CompareFunction::Always, .depthWrite = false};
-        const graphics::Shader::Program& program = weightedShader->getProgram(device, "weighted3d");
-        pipeline = weightedShader->keepPipeline(key, device.own(gpu.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"})));
+        const std::array<std::string_view, 1> additive{"additive"};
+        const std::optional<std::string> name = weightedShader->findVariant("weighted3d", adds ? std::span<const std::string_view>(additive) : std::span<const std::string_view>());
+        const graphics::Shader::Program& program = weightedShader->getProgram(device, name.value());
+        pipeline = weightedShader->keepPipeline(key, device.own(gpu.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .label = "haylen-weighted3d"})));
     }
 
     gpu.applyPipeline(pipeline);
@@ -4692,18 +4889,20 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
     const int samples = view.samples;
     const gpu::Device::PixelFormat format = meshState.alpha == AlphaDraw::Weighted ? kSumsFormat : view.format;
     const std::uint64_t stateBits = static_cast<std::uint64_t>(meshState.faces) | (meshState.writesDepth ? 1ULL << 2U : 0U) | (static_cast<std::uint64_t>(meshState.depthTest) << 3U) | (static_cast<std::uint64_t>(meshState.alpha) << 5U);
-    const std::uint64_t key = bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U);
+    const std::uint64_t key = bits | (static_cast<std::uint64_t>(samples) << 21U) | (static_cast<std::uint64_t>(format) << 32U) | (stateBits << 42U) | (meshState.adds ? kAddsKey : 0U);
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
 
-    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits), Pass::View);
+    const std::string name = getVariant(shader, bits & (kVariantBits | kLogDepthBit | kOcclusionBit | kTransmissionBit | kSoftBit | kPcssBit | kMomentsBit | kDeformBits), meshState.adds ? Pass::Additive : Pass::View);
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
 
-    // A blended surface draws premultiplied over what lies behind it, or adds its weighted light and alpha to the sums of weighted transparency. A masked surface with several samples writes its color to the samples that its alpha covers, which the device picks by the alpha, and the alpha of those samples takes it over what they held.
+    // A blended surface draws premultiplied over what lies behind it, or adds its weighted light and alpha to the sums of weighted transparency. A masked surface with several samples writes its color to the samples that its alpha covers, which the device picks by the alpha, and the alpha of those samples takes it over what they held. The light that a blended surface adds takes the same blending in the second color of a pass that keeps it, so a device without blending of its own for each color draws it too.
     using Factor = gpu::Device::BlendFactor;
-    gpu::Device::ColorTarget color{.format = format};
+    std::array<gpu::Device::ColorTarget, 2> colors{};
+    gpu::Device::ColorTarget& color = colors[0];
+    color.format = format;
     if (meshState.alpha == AlphaDraw::Blend) {
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     } else if (meshState.alpha == AlphaDraw::Coverage) {
@@ -4712,6 +4911,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::One, .sourceAlpha = Factor::One, .destinationAlpha = Factor::One};
     }
 
+    colors[1] = color;
     using Compare = gpu::Device::CompareFunction;
     gpu::Device::DepthStencil depthStencil{.format = depthFormat, .depthCompare = depth.reversedDepth ? Compare::Greater : Compare::Less, .depthWrite = meshState.writesDepth};
     if (meshState.depthTest == DepthTest::Always) {
@@ -4726,7 +4926,7 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
         .indexType = mesh.getIndexType(),
-        .colors = std::span(&color, 1),
+        .colors = std::span(colors.data(), meshState.adds ? 2 : 1),
         .depthStencil = depthStencil,
         .cullMode = kCullModes[static_cast<std::size_t>(meshState.faces)],
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
@@ -4738,8 +4938,8 @@ gpu::Device::Pipeline Renderer3D::State::getMeshPipeline(const graphics::Shader&
 }
 
 // The pipelines of the G-buffer live with the surface shader, one for each set of surface bits, and draw the folded normal and the roughness with depth, one sample each, and the motion into a second image where the bits ask for it. Those of the depth prepass of a view draw depth alone into the samples and the format of the view, one for each set of surface bits, samples and format.
-gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass) {
-    const std::uint64_t key = prepass != nullptr ? kPrepassKey | bits | (static_cast<std::uint64_t>(prepass->samples) << 23U) | (static_cast<std::uint64_t>(prepass->format) << 32U) : kSurfaceKey | bits;
+gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shader& shader, std::uint32_t bits, const Mesh3D& mesh, const View* prepass, bool adds) {
+    const std::uint64_t key = prepass != nullptr ? kPrepassKey | bits | (static_cast<std::uint64_t>(prepass->samples) << 23U) | (static_cast<std::uint64_t>(prepass->format) << 32U) | (adds ? kAddsKey : 0U) : kSurfaceKey | bits;
     if (const gpu::Device::Pipeline found = shader.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -4748,8 +4948,11 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
     const graphics::Shader::Program& program = shader.getProgram(device, name);
     const VertexInputs inputs = getVertexInputs(shader, name, mesh);
     std::array<gpu::Device::ColorTarget, 2> colors{{{.format = ViewEffect3D::kNormalsFormat}, {.format = ViewEffect3D::kMotionFormat}}};
+    std::size_t count = (bits & kMotionBit) != 0 ? 2 : 1;
     if (prepass != nullptr) {
         colors[0] = {.format = prepass->format, .writeMask = gpu::Device::ColorMask::None};
+        colors[1] = colors[0];
+        count = adds ? 2 : 1;
     }
 
     const bool doubleSided = ((bits >> 8U) & 1U) != 0;
@@ -4759,7 +4962,7 @@ gpu::Device::Pipeline Renderer3D::State::getSurfacePipeline(const graphics::Shad
         .buffers = std::span(inputs.layouts.data(), inputs.bufferCount),
         .attributes = std::span(inputs.attributes.data(), inputs.attributeCount),
         .indexType = mesh.getIndexType(),
-        .colors = std::span(colors.data(), (bits & kMotionBit) != 0 ? 2 : 1),
+        .colors = std::span(colors.data(), count),
         .depthStencil = depthStencil,
         .cullMode = doubleSided ? gpu::Device::CullMode::None : gpu::Device::CullMode::Back,
         .frontFace = gpu::Device::FrontFace::CounterClockwise,
@@ -5132,9 +5335,9 @@ gpu::Device::Pipeline Renderer3D::State::getExposurePipeline(std::string_view pr
     return exposureShader->keepPipeline(key, std::move(pipeline));
 }
 
-void Renderer3D::State::resolveView(const View& view) {
+void Renderer3D::State::resolveView(const View& view, std::size_t index) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::ColorAttachment color{.image = view.target.getTexture().getResource()->getImage(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment color{.image = view.target.getTexture(index).getResource()->getImage(), .load = gpu::Device::Load::DontCare};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-resolve3d-pass"});
     ++stats.passes;
 
@@ -5144,7 +5347,7 @@ void Renderer3D::State::resolveView(const View& view) {
     gpu.applyPipeline(getResolvePipeline(view.format));
 
     gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.target.getColorAttachment(0);
+    bindings.textures[0] = view.target.getColorAttachment(index);
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     gpu.applyBindings(bindings);
 
@@ -5155,6 +5358,23 @@ void Renderer3D::State::resolveView(const View& view) {
     gpu.draw(0, 3, 1);
     ++stats.drawCalls;
     composer.endPass();
+}
+
+// The light that the blended surfaces of a view add lies in the second color of its image, and a view whose effects alone add light starts it as an image that a pass clears.
+gpu::Device::Image Renderer3D::State::getAdded(const View& view) {
+    if (view.blendsAdded) {
+        return view.target.getTexture(1).getResource()->getImage();
+    }
+
+    if (!view.keepsAdded) {
+        return {};
+    }
+
+    const gpu::Device::ColorAttachment cleared{.image = view.clearedAdditive.get(), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    composer.beginPass({.colors = std::span(&cleared, 1), .label = "haylen-added3d-pass"});
+    ++stats.passes;
+    composer.endPass();
+    return view.clearedAdditive.get();
 }
 
 gpu::Device::Pipeline Renderer3D::State::getResolvePipeline(gpu::Device::PixelFormat format) {
@@ -5235,10 +5455,10 @@ Renderer3D::State::OutputSpace Renderer3D::State::getOutputSpace(graphics::Textu
     return {.toOutput = math::Mat3::fromColumns(to[0], to[1], to[2]), .fromOutput = math::Mat3::fromColumns(from[0], from[1], from[2]), .luminance = luminance};
 }
 
-// The pipelines of the output live with the shader of each tone mapping, one for each color table and automatic exposure, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
-gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, bool table, bool adapts, gpu::Device::ColorMask channels) {
+// The pipelines of the output live with the shader of each tone mapping, one for each variant, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
+gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(channels) << 32U) | (table ? 1ULL << 40U : 0U) | (adapts ? 1ULL << 41U : 0U);
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(channels) << 32U) | (static_cast<std::uint64_t>(variant) << 40U);
     if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid()) {
         return found;
     }
@@ -5251,11 +5471,23 @@ gpu::Device::Pipeline Renderer3D::State::getOutputPipeline(const graphics::Frame
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const std::span<const std::string_view> features = table && adapts ? std::span(kOutputFeatures) : table ? std::span(kTableFeature) : adapts ? std::span(kAdaptsFeature) : std::span<const std::string_view>();
-    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), features);
+    std::array<std::string_view, kOutputFeatures.size()> storage{};
+    const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), getOutputFeatures(variant, storage));
     const graphics::Shader::Program& program = tone.getProgram(device, name.value());
     graphics::GpuObject<gpu::Device::Pipeline> made = device.own(device.getGpu().makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-output3d"}));
     return tone.keepPipeline(key, std::move(made));
+}
+
+// The features of a variant of a tone mapping, which its bits pick from `kOutputFeatures` in their order.
+std::span<const std::string_view> Renderer3D::State::getOutputFeatures(unsigned variant, std::array<std::string_view, kOutputFeatures.size()>& features) noexcept {
+    std::size_t count = 0;
+    for (std::size_t index = 0; index < kOutputFeatures.size(); ++index) {
+        if ((variant & (1U << index)) != 0) {
+            features[count++] = kOutputFeatures[index];
+        }
+    }
+
+    return std::span<const std::string_view>(features.data(), count);
 }
 
 // The tone mappings of the engine take their names now and their packages the first time a view draws.
@@ -5708,7 +5940,7 @@ core::Connection Renderer3D::addEffect(std::string name, std::shared_ptr<ViewEff
     return State::connect<std::shared_ptr<ViewEffect3D>>(state->effects, std::move(name), std::move(effect), std::move(owner), "effect");
 }
 
-// A tone mapping holds the four programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into.
+// A tone mapping holds the eight programs of the output of a view, which every source of `haylen/output3d.glsl` compiles into.
 core::Connection Renderer3D::addAntialiasing(std::string name, std::shared_ptr<Antialiasing3D> antialiasing, core::Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("An antialiasing of 3D views needs a name.");
@@ -5748,10 +5980,10 @@ core::Connection Renderer3D::addToneMapping(std::string name, graphics::Shader s
     }
 
     const std::vector<std::string> programs = shader.isValid() ? shader.getSourcePrograms() : std::vector<std::string>();
-    const std::array<std::span<const std::string_view>, 4> variants{std::span<const std::string_view>(), std::span(State::kTableFeature), std::span(State::kAdaptsFeature), std::span(State::kOutputFeatures)};
-    for (const std::span<const std::string_view> features : variants) {
-        if (programs.size() != 1 || !shader.findVariant(programs.front(), features)) {
-            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table and an automatic exposure. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the four variants of a tone mapping.", name));
+    std::array<std::string_view, State::kOutputFeatures.size()> features{};
+    for (unsigned variant = 0; variant < State::kOutputVariants; ++variant) {
+        if (programs.size() != 1 || !shader.findVariant(programs.front(), State::getOutputFeatures(variant, features))) {
+            throw std::invalid_argument(std::format("The shader of the tone mapping of 3D views \"{}\" holds no variant of one program with the features of a color table, an automatic exposure and added light. Compile a source that includes \"haylen/output3d.glsl\" with \"haylen app shaders\", which makes the eight variants of a tone mapping.", name));
         }
     }
 
@@ -5960,6 +6192,7 @@ void Renderer3D::renderOffscreen(graphics::FrameComposer&, std::size_t entry) {
     state->runEffects(view);
     state->drawView(view);
     view.light = view.target.getTexture().getResource()->getImage();
+    view.additive = state->getAdded(view);
     state->runPostEffects(view, PostEffect3D::Stage::Scene);
     state->antialias(view);
     state->keepLight(view);
@@ -6006,7 +6239,9 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
     gpu.applyScissor(clip);
     const graphics::Texture& table = view.camera.post.grading.lut;
     const bool clearsColor = view.camera.clear == Camera3D::Clear::Color || view.camera.clear == Camera3D::Clear::Image;
-    gpu.applyPipeline(current.getOutputPipeline(pass, !clearsColor, view.tone->value, table.isValid(), view.adapts, view.channels));
+    const bool adds = view.additive.isValid();
+    const unsigned variant = (table.isValid() ? 1U : 0U) | (view.adapts ? 2U : 0U) | (adds ? 4U : 0U);
+    gpu.applyPipeline(current.getOutputPipeline(pass, !clearsColor, view.tone->value, variant, view.channels));
 
     gpu::Device::Bindings bindings;
     bindings.textures[0] = view.light;
@@ -6020,6 +6255,11 @@ void Renderer3D::composite(graphics::FrameComposer&, std::size_t entry, const gr
         const graphics::RenderTarget& exposure = view.lockedExposure.isValid() ? view.lockedExposure : view.adapted[view.adaptedIndex];
         bindings.textures[2] = exposure.getTexture().getResource()->getImage();
         bindings.samplers[2] = current.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
+    }
+
+    if (adds) {
+        bindings.textures[3] = view.additive;
+        bindings.samplers[3] = bindings.samplers[0];
     }
 
     gpu.applyBindings(bindings);

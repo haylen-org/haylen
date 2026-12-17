@@ -233,7 +233,7 @@ PostEffect3D::Support LensFlares3D::getSupport(Tier3D, const gpu::Device::Capabi
 }
 
 PostEffect3D::Needs LensFlares3D::getNeeds(Tier3D, const gpu::Device::Capabilities&) const {
-    return {.depth = true};
+    return {.depth = true, .added = true};
 }
 
 PostEffect3D::Stage LensFlares3D::getStage() const noexcept {
@@ -249,11 +249,11 @@ std::vector<std::string> LensFlares3D::getTileChanges(int, const PostSettings3D&
     return {std::format("Lens flares fade by what a view of the whole image of at most {} pixels on a side sees of each light, the same in every tile.", Renderer3D::kExposureSide)};
 }
 
-// Each element of the flare of each light that asks for one adds its light to the image of the flares, and the image joins the light of the view in its output. A view without such a light keeps its light as it is.
+// Each element of the flare of each light that asks for one adds its light to the image of the flares, and the image joins the light of the view in its output, and the added light of a view that keeps it in the output of that light. A view without such a light keeps its light as it is.
 PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     State& current = *state;
     if (std::ranges::none_of(frame.lights, &State::isFlaring)) {
-        return {.light = frame.light};
+        return {.light = frame.light, .additive = frame.additive};
     }
 
     current.loadShader(frame.shaders);
@@ -268,7 +268,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     }
 
     if (current.placements.empty()) {
-        return {.light = frame.light};
+        return {.light = frame.light, .additive = frame.additive};
     }
 
     // A tile of a capture reads what the view of the whole image saw of each light, so a flare fades alike in every tile, and every other view measures it, a view of the screen into an image of its own, so the views that the app draws between the frames of a capture keep what the capture measured.
@@ -347,7 +347,14 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
     const gpu::Device::Pipeline combining = ScreenPass3D::getPipeline(current.device, *current.shader, 1, "flare3d_combine", frame.format, gpu::Device::ColorMask::All);
     const gpu::Device::ColorAttachment output{.image = frame.output, .load = gpu::Device::Load::DontCare};
     ScreenPass3D::draw(current.device, frame.composer, output, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-flare3d-combine-pass");
-    return {.light = frame.output};
+    if (!frame.additive.isValid()) {
+        return {.light = frame.output};
+    }
+
+    combine.textures[State::kLightSlot] = frame.additive;
+    const gpu::Device::ColorAttachment added{.image = frame.additiveOutput, .load = gpu::Device::Load::DontCare};
+    ScreenPass3D::draw(current.device, frame.composer, added, frame.width, frame.height, combining, combine, std::as_bytes(std::span(&settings, 1)), "haylen-flare3d-combine-added-pass");
+    return {.light = frame.output, .additive = frame.additiveOutput};
 }
 
 } // namespace haylen::graphics3d
