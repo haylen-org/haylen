@@ -63,8 +63,9 @@ class HaylenSplash {
         }
     }
 
-    // Replaces the bar with the failure of a start that never reached the app, and with its details where the page has room for them.
+    // Replaces the bar with the failure of a start that never reached the app, and with its details where the page has room for them. The failure reaches the console too, so the log of the page tells why the app never started.
     fail(message, detail) {
+        console.error(detail ? message + "\n\n" + detail : message);
         this.splash.classList.remove("starting", "hidden");
         this.splash.classList.add("failed");
         this.status.textContent = message;
@@ -129,10 +130,11 @@ class HaylenSplash {
 
     failStart(error) {
         const traceback = error.traceback ? "\n\n" + error.traceback : "";
-        console.error(error.message + traceback);
-
-        if (!this.started) {
-            this.fail("The app could not start.", error.message + traceback);
+        if (this.started) {
+            console.error(error.message + traceback);
+            return;
         }
+
+        this.fail("The app could not start.", error.message + traceback);
     }
 }

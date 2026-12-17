@@ -648,8 +648,8 @@ class HaylenDownloads {
     downloadPackage(url) {
         const download = this.fetch(url).then((buffer) => ({ buffer }), (error) => ({ error }));
         Module.preRun.push(() => {
-            addRunDependency("haylen-package");
-            download.then((result) => this.writePackage(url, result)).finally(() => removeRunDependency("haylen-package"));
+            this.runtime.holdStart("haylen-package", "the package");
+            download.then((result) => this.writePackage(url, result)).finally(() => this.runtime.releaseStart("haylen-package", "the package"));
         });
     }
 
@@ -670,11 +670,12 @@ class HaylenDownloads {
 class HaylenUserData {
     static kNamespace = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-    constructor(storageNamespace) {
+    constructor(runtime, storageNamespace) {
         if (storageNamespace !== undefined && (typeof storageNamespace !== "string" || !HaylenUserData.kNamespace.test(storageNamespace))) {
             throw new Error("The field \"Module.haylen.storageNamespace\" must be 1 to 64 letters, digits, dots, dashes or underscores, starting with a letter or a digit.");
         }
 
+        this.runtime = runtime;
         this.storageNamespace = storageNamespace;
         this.root = storageNamespace === undefined ? "/persistent" : "/persistent/" + storageNamespace;
         this.lock = "haylen-user-data:" + this.root;
@@ -710,12 +711,12 @@ class HaylenUserData {
     // Mounts and loads the database before the app starts, unless another tab holds it.
     load() {
         FS.mkdirTree(this.root);
-        addRunDependency("haylen-user-data");
+        this.runtime.holdStart("haylen-user-data", "the user data");
         this.take().then((refusal) => {
             this.refusal = refusal;
             if (refusal !== "") {
                 console.warn(refusal);
-                removeRunDependency("haylen-user-data");
+                this.runtime.releaseStart("haylen-user-data", "the user data");
                 return;
             }
 
@@ -725,7 +726,7 @@ class HaylenUserData {
                     console.error("Loading user data failed.", error);
                 }
 
-                removeRunDependency("haylen-user-data");
+                this.runtime.releaseStart("haylen-user-data", "the user data");
             });
         });
     }
@@ -1485,7 +1486,7 @@ class HaylenRuntime {
         this.ready = false;
         this.waiting = [];
         this.projectBudget = HaylenRuntime.readProjectBudget(options.projectBudget);
-        this.userData = new HaylenUserData(options.storageNamespace);
+        this.userData = new HaylenUserData(this, options.storageNamespace);
         this.editor = new HaylenEditorHost(this);
         this.sockets = new HaylenSockets();
         this.contentStore = new HaylenContentStoreLink();
@@ -1537,7 +1538,19 @@ class HaylenRuntime {
         this.waiting.push(work);
     }
 
+    // Holds the start of the app until the work of the dependency `name` releases it, and tells the console at the level of debug messages what the start waits for, so the log of a page whose app never starts names what it stopped at.
+    holdStart(name, purpose) {
+        console.debug("The start of the app waits for " + purpose + ".");
+        addRunDependency(name);
+    }
+
+    releaseStart(name, purpose) {
+        console.debug("The start of the app no longer waits for " + purpose + ".");
+        removeRunDependency(name);
+    }
+
     started() {
+        console.debug("The runtime started the engine, which opens the graphics device of the app.");
         this.ready = true;
         for (const work of this.waiting.splice(0)) {
             work();
@@ -1559,8 +1572,8 @@ class HaylenRuntime {
                 FS.writeFile("/app/" + file.name, HaylenRuntime.view(file.bytes), { canOwn: true });
             }
 
-            addRunDependency("haylen-content-store");
-            this.contentStore.open(release.identifier).finally(() => removeRunDependency("haylen-content-store"));
+            this.holdStart("haylen-content-store", "the content store");
+            this.contentStore.open(release.identifier).finally(() => this.releaseStart("haylen-content-store", "the content store"));
         });
     }
 
