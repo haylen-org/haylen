@@ -1,11 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <atomic>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "debug/PackageEditTest.hpp"
@@ -16,8 +13,12 @@ namespace haylen::lua::debug {
 
 class PackageWatcherTest : public PackageEditTest {
   protected:
-    // The writer of a test stops at this bound even when the test never tells it to, so a test that fails early never hangs on its thread.
-    static constexpr std::chrono::seconds kWriterBound{10};
+    // Appends to a file the way an editor or a copy that still writes it does, so its size moves whatever the resolution of the file times.
+    static void append(const std::filesystem::path& file) {
+        std::ofstream stream(file, std::ios::app);
+        stream << ' ';
+        ASSERT_TRUE(stream) << "The test could not append to \"" << file.generic_string() << "\".";
+    }
 };
 
 TEST_F(PackageWatcherTest, ReportsAddedChangedAndRemovedFiles) {
@@ -80,34 +81,24 @@ TEST_F(PackageWatcherTest, IgnoresHiddenBackupAndNonLuaSourceFiles) {
 TEST_F(PackageWatcherTest, WaitsForFilesToSettle) {
     const test::TemporaryDirectory directory;
     directory.write("content/level.json", "{}");
-    haylen::io::PackageWatcher watcher(directory.getPath());
-
-    // A file that grows while the scan looks at it is still being written, so the scan leaves it for later, whether it changes or is new. The writer appends to the files, since a file truncated and written again can make the file system flush it when it closes and hold the writer up for longer than the scan waits.
-    std::atomic<bool> writing = true;
+    int waits = 0;
     // clang-format off
-    std::thread writer([&directory, &writing] {
-        const auto deadline = std::chrono::steady_clock::now() + kWriterBound;
-        while (writing && std::chrono::steady_clock::now() < deadline) {
-            for (const char* file : {"content/level.json", "content/added.json"}) {
-                std::ofstream stream(directory.getPath() / file, std::ios::app);
-                stream << ' ';
-                if (!stream) {
-                    ADD_FAILURE() << "The writer could not append to \"" << file << "\".";
-                    return;
-                }
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    haylen::io::PackageWatcher watcher(directory.getPath(), [&directory, &waits] {
+        ++waits;
+        if (waits == 1) {
+            append(directory.getPath() / "content/level.json");
+            append(directory.getPath() / "content/added.json");
         }
     });
     // clang-format on
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    const std::vector<std::string> busy = watcher.scan();
-    writing = false;
-    writer.join();
-    EXPECT_TRUE(busy.empty());
+
+    // A file that grows while the scan waits is still being written, so the scan leaves it for later, whether it changes or is new, and the next scan reports it once it held still.
+    append(directory.getPath() / "content/level.json");
+    append(directory.getPath() / "content/added.json");
+    EXPECT_TRUE(watcher.scan().empty());
     EXPECT_EQ(watcher.scan(), (std::vector<std::string>{"content/added.json", "content/level.json"}));
     EXPECT_TRUE(watcher.scan().empty());
+    EXPECT_EQ(waits, 2);
 }
 
 } // namespace haylen::lua::debug
