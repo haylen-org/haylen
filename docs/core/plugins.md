@@ -10,7 +10,7 @@ A plugin describes itself in a `HaylenPluginDefinition`:
 
 - `contractVersion`, the version of the contract that the plugin was built for, which comes first, so the engine refuses another version before it reads anything else.
 - `scope`, which says whether the plugin starts with each engine or once for the process, as [scopes](#scopes) describes.
-- `id`, `name` and `version`. The id names the plugin in every sentence of the engine, such as `haylen.ui` or `my-studio.leaderboards`.
+- `id`, `name` and `version`. The id names the plugin in every sentence of the engine, such as `haylen.ui` or `my-studio.leaderboards`, and follows the grammar of [ids](#ids).
 - `provisions`, the services that the plugin provides or wraps, and `requirements`, the services that it uses.
 - `configSections`, the sections of `haylen.json` that the plugin reads, which the engine keeps for it instead of refusing them.
 - `stages`, the hooks that run in the stages of each frame, and `launchHooks`, the hooks of the launch phases of the process.
@@ -39,7 +39,7 @@ namespace app {
 // Counts the frames that the app played, which other parts of the app read through the service of the class.
 class FrameCounter final : public haylen::core::Plugin {
   public:
-    static constexpr std::string_view kService = "app.FrameCounter";
+    static constexpr std::string_view kService = "app.frames.FrameCounter";
 
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("app.frames");
@@ -185,9 +185,18 @@ HaylenResult haylen_plugin_c_counter(const HaylenKernel* kernel, HaylenPluginDef
 
 An app adds it to its plugin set by its id and its entry, as [the plugin set](#the-plugin-set) shows.
 
+## Ids
+
+A plugin id is words of lowercase letters, digits and dashes that start with a letter, joined by dots, such as `camera-scanner` or `my-studio.leaderboards`. The plugins of the engine take the prefix `haylen.` with their context, such as `haylen.audio` or `haylen.development`, and the name of a second plugin of a context after it, such as `haylen.platform.return-hold` and `haylen.lua.execution-budget`. Only the engine takes that prefix: `plugins::BuiltInPlugins` and the Lua layer add their plugins with `PluginSet::addBuiltIn`, and `PluginSet::add` refuses an id with the prefix, of a plugin of C++ or of an entry of C, with the problem `Reserved`. A plugin that replaces a part of the engine still provides or wraps the `haylen.` service of that part under an id of its own, as [replacing a built-in](#replacing-a-built-in) shows. The [API policy](../tools/api-policy.md#ids-and-names) lists the grammar of every other name of the contract.
+
+```cpp
+set.add(std::make_unique<Leaderboards>()); // An id such as "my-studio.leaderboards" joins the set.
+set.add(std::make_unique<Audio>());        // An id such as "haylen.audio" throws "PluginSet::Error" with the problem "Reserved".
+```
+
 ## The plugin set
 
-The plugins of an engine form one `core::PluginSet`, which `Engine::createPlugins` builds before any plugin starts: the built-in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, and then the plugins that the application adds in `Application::configurePlugins`. There the application adds plugins, removes built-ins and chooses the provider of a service that several plugins provide.
+The plugins of an engine form one `core::PluginSet`, which `Engine::createPlugins` builds before any plugin starts: the built-in plugins of the engine first, in the order that `plugins::BuiltInPlugins` adds them, then the plugins that the application adds in `Application::configurePlugins`, and then the removals and choices of the `engine` section of `haylen.json`. There the application adds plugins, removes built-ins and chooses the provider of a service that several plugins provide.
 
 ```cpp
 class App final : public haylen::core::Application {
@@ -220,6 +229,20 @@ The engine checks the whole set before the first plugin starts, and refuses it w
 | `Cycle` | Plugins require each other, or their wrappers stand before and after each other. |
 | `Scope` | A plugin of the process is in the set of an engine, or a plugin of an engine in the set of the process. |
 | `Stage` | A plugin hooks a stage or a launch phase that does not exist, or a plugin of an engine hooks a launch phase. |
+| `Id` | A plugin id breaks the grammar of [ids](#ids). |
+| `Reserved` | A plugin outside the engine takes the prefix `haylen.`, or a plugin that the engine adds as a built-in lacks it. |
+
+### Removing and choosing plugins
+
+An app removes plugins of the engine and chooses providers in the `engine` section of `haylen.json` too, which the engine reads before any Lua runs, so a Lua app leaves out what it never uses without a line of C++. The engine applies the section after `Application::configurePlugins`: it removes every plugin of `remove` and then chooses the plugin of each service of `choose`.
+
+```json
+{
+  "engine": {"remove": ["haylen.physics3d", "haylen.video"], "choose": {"my-studio.Telemetry": "my-studio.cloud-telemetry"}}
+}
+```
+
+A removal of a plugin that neither the engine nor the app adds stops the app with a sentence that names `engine.remove`, and a choice of a plugin that does not provide the service fails the check of the set with the problem `Choice`. Scripts read the section as `haylen.config.engine`, and the [manifest reference](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) lists its keys. A built app still links every plugin of the engine.
 
 Plugins start after the plugins that provide what they require, and otherwise in the order of the set, and they stop in reverse. The engine publishes `pluginStarted` with the id of each plugin after it started and `pluginStopped` after it stopped, so a plugin that started earlier hears the plugins that start after it.
 
@@ -235,14 +258,14 @@ void define(haylen::core::PluginDefinition& definition) override {
 }
 ```
 
-The C++ layer gives every service of the contract a client class that calls its table and a provider class that implements it, such as `core::LogClient` and `core::LogProvider`. A plugin of C++ also provides the object of a class as a source-only service named by the `kService` of the class, which only plugins built from the source of the engine find, through `Engine::getService<T>()`, which throws when no plugin provides it, or `Engine::findService<T>()`, which returns a null pointer. Every built-in plugin is such a service, such as `engine.getService<haylen::plugins::Graphics2DPlugin>()`. A Lua binding reaches the engine of its state through `lua::Runtime::getEngine(L)` and finds a service from there.
+The C++ layer gives every service of the contract a client class that calls its table and a provider class that implements it, such as `core::LogClient` and `core::LogProvider`. A plugin of C++ also provides the object of a class as a source-only service named by the `kService` of the class, which only plugins built from the source of the engine find, through `Engine::getService<T>()`, which throws when no plugin provides it, or `Engine::findService<T>()`, which returns a null pointer. Every built-in plugin is such a service, named after what it offers and never after the plugin, such as `haylen.graphics2d.Graphics2D`, which `engine.getService<haylen::plugins::Graphics2DPlugin>()` finds. A Lua binding reaches the engine of its state through `lua::Runtime::getEngine(L)` and finds a service from there.
 
 The kernel provides these services, which no plugin removes:
 
 | Service | What it offers |
 | --- | --- |
 | `haylen.core.Kernel` | The kernel of the process itself, for the plugins of C++. |
-| `haylen.core.Lifetimes` | Makes the owners of the registrations of plugins and ends them, with every owner it made under them. |
+| `haylen.core.Lifetimes` | Makes the owners of the registrations of plugins and ends them, with every owner it made under them, and calls a callback of `onEnd` once when an owner ends, so a registry ends the entries of the owner with it. |
 | `haylen.core.Log` | Writes records into the log of the engine from any thread, with the plugin that writes them when it chains a `Context`, and hands every line to the sinks of plugins until their owners end. |
 | `haylen.core.Memory` | Counts the memory that plugins allocate themselves by category, with its usage and its peak. |
 | `haylen.core.Plugins` | The plugins of the set of the process and of the engine, in the order they start. |
@@ -298,7 +321,7 @@ A plugin that changes a detail of a service without replacing all of it wraps th
 class LogCounter final : public haylen::core::Plugin, public haylen::core::LogProvider {
   public:
     void define(haylen::core::PluginDefinition& definition) override {
-        definition.setId("app.logCounter");
+        definition.setId("app.log-counter");
         definition.wrap(haylen::core::LogClient::kName, getObject(), inner);
     }
 
@@ -335,7 +358,7 @@ void App::configurePlugins(haylen::core::PluginSet& set) {
 }
 ```
 
-Without the `remove`, the set holds two providers of `haylen.net.NetPlugin`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app calls `set.choose(haylen::plugins::NetPlugin::kService, "my-studio.net")`.
+Without the `remove`, the set holds two providers of `haylen.net.Net`, and the engine refuses it with the problem `TwoProviders` and both ids, unless the app calls `set.choose(haylen::plugins::NetPlugin::kService, "my-studio.net")`.
 
 ## Scopes
 
