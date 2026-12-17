@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,6 +45,7 @@ class Camera3DBinding final {
     static constexpr std::array<std::string_view, 4> kStereoFields{"eyeSeparation", "convergence", "layout", "swapEyes"};
     static constexpr std::array<std::string_view, 5> kAutoExposureFields{"minStops", "maxStops", "compensation", "speedUp", "speedDown"};
     static constexpr std::array<std::string_view, 6> kPostFields{"effects", "toneMapping", "toneSettings", "agxLook", "whitePoint", "grading"};
+    static constexpr std::array<std::string_view, 3> kMaskFields{"layers", "stencil", "invert"};
     static constexpr std::array<std::string_view, 11> kGradingFields{"temperature", "tint", "hue", "saturation", "contrast", "brightness", "lift", "gamma", "gain", "lut", "lutStrength"};
 
     static int getEdges(lua_State* L);
@@ -64,6 +66,10 @@ class Camera3DBinding final {
     static int setPost(lua_State* L);
     static void checkPostKeys(lua_State* L, int index, const std::vector<std::string>& names);
     [[nodiscard]] static haylen::graphics3d::PostSettings3D readPostSettings(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, const std::string& name);
+    [[nodiscard]] static std::shared_ptr<haylen::graphics3d::PostEffect3D> findPostEffect(lua_State* L, const haylen::graphics3d::Renderer3D& renderer, const std::string& name);
+    static void readPostEffect(lua_State* L, int index, const haylen::graphics3d::Renderer3D& renderer, haylen::graphics3d::Camera3D::PostEffect& effect);
+    [[nodiscard]] static haylen::graphics3d::Camera3D::PostMask readPostMask(lua_State* L, int index, const std::string& name);
+    static void pushPostEffect(lua_State* L, const haylen::graphics3d::Camera3D::PostEffect& effect);
     static int eyeProjectionMatrix(lua_State* L);
     static int getScissor(lua_State* L);
     static int setScissor(lua_State* L);
