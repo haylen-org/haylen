@@ -27,7 +27,7 @@ ViewInInterface.pointerTurn = 0.01
 ViewInInterface.stickTurn = 2
 ViewInInterface.pitch = math.rad(18)
 
--- The colors the render target clears to.
+-- The colors the render target clears to, which show around the model because the camera clears only the depth.
 ViewInInterface.backdrop = '#FF2A3550'
 ViewInInterface.clear = '#00000000'
 
@@ -37,7 +37,7 @@ ViewInInterface.actions = {
 
 ViewInInterface.code = [[
 local target = graphics.newRenderTarget(256, 256, {filter = 'linear'})
-ui.setImage('@preview', target)
+local camera = graphics3d.newCamera({clear = 'depth'})
 graphics.beginCapture(target, {clear = '#FF2A3550'})
 graphics3d.render(world, camera)
 graphics.endCapture()
@@ -47,7 +47,7 @@ function ViewInInterface:enter()
     self.world = graphics3d.newRenderWorld()
     self.world:addLight({type = 'hemisphere', color = {r = 0.62, g = 0.74, b = 1, a = 1}, groundColor = {r = 0.32, g = 0.27, b = 0.22, a = 1}, intensity = 0.9})
     self.world:addLight({type = 'directional', color = {r = 1, g = 0.95, b = 0.86, a = 1}, intensity = 3, direction = m.vec3(-0.6, -2, -0.9), castsShadows = true})
-    self.eye3d = graphics3d.newCamera({fieldOfView = math.rad(40), farPlane = 100})
+    self.eye3d = graphics3d.newCamera({fieldOfView = math.rad(40), farPlane = 100, clear = 'depth'})
     self.picked = ViewInInterface.models[2]
     self.size = 256
     self.turn = math.rad(-30)
@@ -58,7 +58,7 @@ function ViewInInterface:enter()
     self:show(self.picked.id)
 
     self:frame({
-        hint = 'The camera draws the model into a render target, and the texture of the target is a picture like any other: the 2D renderer draws it turned on the card, and the UI shows it as an image. A transparent clear leaves only the model, so the card shows around it. Drag over the play area or use the arrows, WASD, the left stick or the remote to turn the model.',
+        hint = 'The camera draws the model into a render target, and the texture of the target is a picture like any other: the 2D renderer draws it turned on the card, and the UI shows it as an image that "ui.setImage" names. The camera clears only the depth, so the clear of the capture shows around the model, and a transparent clear leaves only the model, so the card shows around it. Drag over the play area or use the arrows, WASD, the left stick or the remote to turn the model.',
         play = true,
         controls = {
             ui.image{id = 'preview', image = '@preview', width = 220, height = 220, radius = 16},
@@ -142,7 +142,7 @@ end
 function ViewInInterface:showCode()
     local text = table.concat({
         string.format("local target = graphics.newRenderTarget(%d, %d, {filter = 'linear'})", self.size, self.size),
-        "ui.setImage('@preview', target)",
+        "local camera = graphics3d.newCamera({clear = 'depth'})",
         string.format("graphics.beginCapture(target, {clear = '%s'})", self.transparent and ViewInInterface.clear or ViewInInterface.backdrop),
         'graphics3d.render(world, camera)',
         'graphics.endCapture()',
