@@ -11,9 +11,10 @@ local GltfPhysics = haylen.class('GltfPhysicsFile3D', PhysicsView3D)
 
 GltfPhysics.file = 'physics-3d/playground.gltf'
 
--- The node that the person picks first, the highest crate over the ramp, and the node of the pendulum, by their places in the list of nodes, counted from one.
+-- The node that the person picks first, the highest crate over the ramp, the node of the pendulum and the node of the ground, by their places in the list of nodes, counted from one.
 GltfPhysics.firstNode = 7
 GltfPhysics.pendulumNode = 10
+GltfPhysics.groundNode = 1
 
 -- The time after which every run checks that the pendulum swung from its start at a sixth of a turn through the bottom of its swing.
 GltfPhysics.checkTime = 1.5
@@ -36,7 +37,10 @@ function GltfPhysics:enter()
     end, {owner = self})
     self:reach(self.world)
     self:addFile()
-    self:look({yaw = math.rad(-30)})
+    -- The file is the subject, so the camera frames every body of the file where its node stands.
+    self:look({yaw = math.rad(-12), pitch = math.rad(24), bounds = self:extent()})
+    self:label({text = 'Pendulum on the joint of the file', at = self.pendulum.position, size = 0.3})
+    self:label({text = 'Trigger zone', at = self.zone.position, size = 0.6})
 
     -- The stepper lists every node of the file that made a body, by its name in the file.
     local items = {}
@@ -97,10 +101,13 @@ function GltfPhysics:pick(place)
     self:set('restitution', {value = body.restitution})
 end
 
--- The picked body draws green, the zone draws as water until a body enters it, and what does not move draws darker than what moves.
+-- The picked body draws green, the ground of the file draws as the ground of the stage, the zone draws as water until a body enters it, and what does not move draws darker than what moves.
 function GltfPhysics:paint(body)
     if body == self:pickedBody() then
         return 'good'
+    end
+    if body == self.physics:body(self.document.nodes[GltfPhysics.groundNode]) then
+        return 'ground'
     end
     if body.sensor then
         return self.inside > 0 and 'accent' or 'water'
