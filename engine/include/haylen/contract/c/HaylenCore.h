@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a3dd7ea8a13ae74754db6fccdb939294af8e12a00c3be0a961a1081856e7a3e4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fe0721b02bcfd76ae9df41e5f65ffbed82561a65367774ce072246910869a5a0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -108,6 +108,15 @@ typedef struct HaylenCoreLifetimesOptions {
 
 // The id of the type of `HaylenCoreLifetimesOptions`, the hash of `haylen.core.Lifetimes.Options`.
 static const uint64_t HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE = 0x3E4F661C9143748BULL;
+
+// An owner that ended, which a callback of `onEnd` receives.
+typedef struct HaylenCoreLifetimesEnded {
+    HaylenStruct header;
+    HaylenOwner target;
+} HaylenCoreLifetimesEnded;
+
+// The id of the type of `HaylenCoreLifetimesEnded`, the hash of `haylen.core.Lifetimes.Ended`.
+static const uint64_t HAYLEN_CORE_LIFETIMES_ENDED_TYPE = 0x6059AA98F41E6CADULL;
 
 // What a type describes.
 enum HaylenCoreTypesCategory { HAYLEN_CORE_TYPES_CATEGORY_OBJECT = 0, HAYLEN_CORE_TYPES_CATEGORY_EVENT = 1 };
@@ -351,6 +360,8 @@ typedef struct HaylenCoreLifetimesTable {
     void (*end)(void* self, HaylenOwner target);
     // Tells whether an owner ended.
     bool (*isEnded)(void* self, HaylenOwner target);
+    // Calls a callback once on the frame thread when an owner ends and releases it then, so the provider of a registry ends the entries of an owner with it.
+    HaylenResult (*onEnd)(void* self, HaylenOwner target, HaylenCallback callback, HaylenError* error);
 } HaylenCoreLifetimesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreTypesTable`.

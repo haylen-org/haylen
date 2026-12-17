@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `aec544ef439294e93d548a53261fecf5c69c96add66ecb0fa426328e4b2a8c0a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `97e185514dd6c111d333d23e8cfcb71f508226957e16aa2f635a13dd65617db0`.
 #pragma once
 
 #include <cstdint>
@@ -26,6 +26,11 @@ class TypesProvider {
 
     [[nodiscard]] HaylenObject getObject() noexcept {
         return {&getTable(), this};
+    }
+
+    // The client of this object, which a plugin hands to a registry or to another plugin that calls it.
+    [[nodiscard]] TypesClient getClient() noexcept {
+        return TypesClient(getObject());
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.

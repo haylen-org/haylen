@@ -18,16 +18,20 @@ class ContractRules:
     # The names of members that the C forms of structs use themselves.
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
+    # The kinds of the fields of an event, which the type registry holds as the values of its properties.
+    EVENT_KINDS: ClassVar[frozenset[str]] = frozenset({"bool", "i32", "u32", "i64", "u64", "f32", "f64", "string", "vec2", "vec3", "vec4", "quat", "color"})
 
     def __init__(self, description: ContractDescription) -> None:
         self.description = description
 
     def problems(self) -> list[str]:
         found: list[str] = []
+        found += self.unique_problems()
         for file, document in self.description.contexts:
             found += self.type_problems(file, document)
             found += self.enum_problems(file, document)
             found += self.member_problems(file, document)
+            found += ContractRules.event_problems(file, document)
             found += ContractRules.stage_problems(file, document)
             found += ContractRules.documentation_problems(file, document, document["context"])
             for _, holder in self.description.holders(document):
@@ -69,14 +73,48 @@ class ContractRules:
 
     def member_problems(self, file: str, document: dict[str, Any]) -> list[str]:
         found = []
-        structs = [(None, item) for key in ("structs", "events") for item in document.get(key, [])]
+        structs = [(None, item) for item in document.get("structs", [])]
         for _, holder in self.description.holders(document):
-            structs += [(holder["name"], item) for item in holder.get("structs", [])]
+            structs += [(holder["name"], item) for key in ("structs", "events") for item in holder.get(key, [])]
         for owner, struct in structs:
             local = f"{owner}.{struct['name']}" if owner else struct["name"]
             for field in struct["fields"]:
                 if field["name"] in ContractRules.RESERVED:
                     found.append(f'The file `{file}` names a field of the struct "{local}" "{field["name"]}", which the C form of every struct keeps for itself. Give the field another name.')
+        return found
+
+    @staticmethod
+    def event_problems(file: str, document: dict[str, Any]) -> list[str]:
+        """Every field of an event is a property of its type in the type registry, which the inspector, the bus and the scripts read, so it takes a kind that a property holds."""
+        found = []
+        for service in document.get("services", []):
+            for event in service.get("events", []):
+                for field in event["fields"]:
+                    parsed = ContractType.parse(field["type"])
+                    if parsed is not None and parsed.kind not in ContractRules.EVENT_KINDS:
+                        kinds = ", ".join(f'"{kind}"' for kind in sorted(ContractRules.EVENT_KINDS))
+                        found.append(
+                            f'The file `{file}` gives the field "{field["name"]}" of the event "{service["name"]}.{event["name"]}" the type "{field["type"]}", which no property of the type registry holds. Use one of {kinds}.'
+                        )
+        return found
+
+    def unique_problems(self) -> list[str]:
+        """The type registry names an event by its name alone and a Lua module binds one context, so no two events share a name and no two contexts name one Lua module."""
+        found = []
+        events: dict[str, str] = {}
+        for entry in self.description.events():
+            local = f"{entry.owner}.{entry.name}"
+            if entry.name in events:
+                found.append(
+                    f'The events "{events[entry.name]}" and "{local}" of the description share the name "{entry.name}", which names one type of the type registry. Give one of them another name.'
+                )
+            events.setdefault(entry.name, local)
+        modules: dict[str, str] = {}
+        for file, document in self.description.contexts:
+            for module in document.get("luaModules", []):
+                if module in modules:
+                    found.append(f'The files `{modules[module]}` and `{file}` both name the Lua module "{module}". Name it in the description of the one context that it binds.')
+                modules.setdefault(module, file)
         return found
 
     @staticmethod

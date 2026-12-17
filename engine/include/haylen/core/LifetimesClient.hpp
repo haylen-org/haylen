@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `09c202c73d351a25ba987ec507a3ec5f81dc36eda5ab3d4c66199f688c028f89`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8735d00b0befeb4aeb17b2f22571a6940b2752a18e5d58861053b8867ae345c4`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,26 @@ class LifetimesClient final {
         }
     };
 
+    // An owner that ended, which a callback of `onEnd` receives.
+    struct Ended {
+        HaylenOwner target{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreLifetimesEnded toC(const Ended& value) noexcept {
+            HaylenCoreLifetimesEnded result{};
+            result.header.type = HAYLEN_CORE_LIFETIMES_ENDED_TYPE;
+            result.header.next = value.next;
+            result.target = value.target;
+            return result;
+        }
+        [[nodiscard]] static Ended fromC(const HaylenCoreLifetimesEnded& value) noexcept {
+            Ended result;
+            result.target = value.target;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.core.Lifetimes";
 
     LifetimesClient() = default;
@@ -60,6 +80,12 @@ class LifetimesClient final {
 
     [[nodiscard]] bool isEnded(HaylenOwner target) const noexcept {
         return table->isEnded(self, target);
+    }
+
+    void onEnd(HaylenOwner target, HaylenCallback callback) const {
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->onEnd(self, target, callback, failure.getError());
+        failure.check(code, kName, "onEnd");
     }
 
   private:

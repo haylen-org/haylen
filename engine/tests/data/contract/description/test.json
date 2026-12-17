@@ -1,0 +1,138 @@
+{
+  "context": "test",
+  "documentation": "A context of the tests of the engine, which proves the events that a description generates and the registries that take the objects of an interface that plugins implement.",
+  "interfaces": [
+    {
+      "name": "Painter",
+      "documentation": "Paints strokes for the registry of painters, which a plugin implements and adds under an owner.",
+      "functions": [
+        {
+          "name": "paint",
+          "documentation": "Paints strokes.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {
+              "name": "strokes",
+              "type": "u32",
+              "documentation": "The strokes to paint."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "The strokes that the painter painted."
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Painters",
+      "kind": "registry",
+      "documentation": "The registry of painters, which asks every painter to paint and publishes how much they painted.",
+      "events": [
+        {
+          "name": "Painted",
+          "documentation": "The painters painted, which every listener of the type hears.",
+          "fields": [
+            {
+              "name": "strokes",
+              "type": "i64",
+              "documentation": "The strokes that every painter painted together."
+            },
+            {
+              "name": "painters",
+              "type": "u32",
+              "documentation": "How many painters painted."
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "documentation": "The label of the round of painting."
+            },
+            {
+              "name": "ratio",
+              "type": "f64",
+              "documentation": "The strokes of each painter on average."
+            },
+            {
+              "name": "complete",
+              "type": "bool",
+              "documentation": "Whether every painter painted every stroke that it was asked for."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "Where the round of painting happened."
+            },
+            {
+              "name": "tint",
+              "type": "color",
+              "documentation": "The color of the round of painting."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a painter under an owner, whose end removes it.",
+          "thread": "frame",
+          "errors": ["invalid", "stale"],
+          "parameters": [
+            {
+              "name": "painter",
+              "type": "object<Painter>",
+              "documentation": "The painter."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the painter, or 0 for a painter that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<Painter>",
+            "documentation": "The handle of the painter in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a painter.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {
+              "name": "painter",
+              "type": "handle<Painter>",
+              "documentation": "The handle of the painter."
+            }
+          ]
+        },
+        {
+          "name": "paintAll",
+          "documentation": "Asks every painter to paint and publishes the event `Painted`.",
+          "thread": "frame",
+          "errors": ["failed"],
+          "parameters": [
+            {
+              "name": "strokes",
+              "type": "u32",
+              "documentation": "The strokes that each painter paints."
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "documentation": "The label of the round of painting."
+            }
+          ],
+          "returns": {
+            "type": "u32",
+            "documentation": "How many painters painted."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -280,6 +281,41 @@ TEST_F(ContractServicesTest, ReleasesTheCallbacksOfAnOwnerOnceWhenItEnds) {
     // A registration under an owner that ended fails, and its callback is released too.
     EXPECT_EQ(resultOf([&] { events.listen(pinged, listener(), {.owner = child, .priority = 0, .channel = "", .next = nullptr}); }), HAYLEN_RESULT_STALE);
     EXPECT_EQ(releases, 2);
+}
+
+TEST_F(ContractServicesTest, CallsTheEndOfAnOwnerOnceAndReleasesItsCallback) {
+    Fixture fixture(nullptr, {});
+    Engine& engine = fixture.engine();
+    const LifetimesClient lifetimes = find<LifetimesClient>(engine);
+    const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
+    const HaylenOwner child = lifetimes.create({.parent = owner, .next = nullptr});
+    int releases = 0;
+    std::vector<HaylenOwner> ended;
+    // clang-format off
+    const auto watcher = [&releases, &ended] {
+        auto witness = std::make_shared<Witness>(releases);
+        return ContractCallback::make<LifetimesClient::Ended>([witness, &ended](const LifetimesClient::Ended& end) { ended.push_back(end.target); });
+    };
+    // clang-format on
+    lifetimes.onEnd(child, watcher());
+
+    lifetimes.end(owner);
+    EXPECT_EQ(ended, std::vector<HaylenOwner>{child});
+    EXPECT_EQ(releases, 1);
+
+    // The owner 0 never ends and an owner that ended ends no more, so both refuse the callback and release it.
+    EXPECT_EQ(resultOf([&] { lifetimes.onEnd(0, watcher()); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { lifetimes.onEnd(child, watcher()); }), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(releases, 3);
+    EXPECT_EQ(ended.size(), 1U);
+
+    // A callback that fails inside the end of its owner reaches the frame as an error of the engine.
+    const HaylenOwner failing = lifetimes.create({.parent = 0, .next = nullptr});
+    lifetimes.onEnd(failing, ContractCallback::make<LifetimesClient::Ended>([](const LifetimesClient::Ended&) { throw std::runtime_error("The end of the owner failed."); }));
+    lifetimes.end(failing);
+    fixture.frames(1);
+    ASSERT_NE(engine.getError(), nullptr);
+    EXPECT_STREQ(engine.getError()->what(), "The end of the owner failed.");
 }
 
 TEST_F(ContractServicesTest, EndsEveryJobOnceOnTheFrameThread) {
