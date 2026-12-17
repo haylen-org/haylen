@@ -1,4 +1,4 @@
--- Ambient occlusion: a corner of a room with boxes, a stack and spheres on its floor under the sky, shown without ambient occlusion on the left of a line that the person drags and with it on the right. The person sets the radius and the strength of the occlusion and how it measures, drags a ball and a box across the floor toward the walls and each other, and a tap rolls the ball to where it lands. The code card shows the calls with the values on screen.
+-- Ambient occlusion: a corner of two walls on the plinth of the stage with boxes, a stack and spheres on its floor under the sky, shown without ambient occlusion on the left of a line that the person drags and with it on the right. The person sets the radius and the strength of the occlusion and how it measures, drags a ball and a box across the floor toward the walls and each other, and a tap rolls the ball to where it lands. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
@@ -7,7 +7,6 @@ local ui = require('haylen.ui')
 
 local Test = require('harness.test')
 local WipeStage = require('categories.graphics-3d.wipe-stage')
-local shapes = require('categories.graphics-3d.shapes')
 
 local AmbientOcclusion = haylen.class('AmbientOcclusion', WipeStage)
 
@@ -16,10 +15,13 @@ AmbientOcclusion.methods = {{id = 'horizons', text = 'Horizons'}, {id = 'hemisph
 AmbientOcclusion.yaw = math.rad(30)
 AmbientOcclusion.pitch = math.rad(26)
 
--- The radius of the ball and the size of the box that the person moves, and the part of the floor they stay on, inside the walls.
+-- The radius of the ball and the size of the box that the person moves, the part of the floor they stay on, inside the walls, the height and the thickness of the walls, and the box of the scene that the camera frames.
 AmbientOcclusion.ballRadius = 0.4
 AmbientOcclusion.boxSize = 0.8
-AmbientOcclusion.floor = m.box({-2.1, 0, -1.6}, {2.4, 0, 2.4})
+AmbientOcclusion.floor = m.box({-2.25, 0, -1.75}, {2.4, 0, 2.4})
+AmbientOcclusion.wallHeight = 2.4
+AmbientOcclusion.wallThickness = 0.16
+AmbientOcclusion.bounds = m.box({-2.5, 0, -2}, {2.4, 2.4, 2.4})
 
 AmbientOcclusion.code = [[
 local occlusion = graphics3d.newAmbientOcclusion({radius = 0.5, intensity = 1, method = 'horizons'})
@@ -27,37 +29,39 @@ graphics3d.addEffect('roomOcclusion', occlusion, {owner = self})
 camera.effects = {'roomOcclusion'}]]
 
 function AmbientOcclusion:enter()
+    self:look({bounds = AmbientOcclusion.bounds, yaw = AmbientOcclusion.yaw, pitch = AmbientOcclusion.pitch})
+    self:ground()
     local world = self:renderWorld()
-    local pane = self.orbit.panes[1]
-    local plaster = graphics3d.newMaterial({baseColor = {r = 0.82, g = 0.8, b = 0.76, a = 1}, roughness = 0.95})
-    local clay = graphics3d.newMaterial({baseColor = {r = 0.78, g = 0.45, b = 0.3, a = 1}, roughness = 0.8})
-    local stone = graphics3d.newMaterial({baseColor = {r = 0.55, g = 0.62, b = 0.7, a = 1}, roughness = 0.7})
-    local floor = shapes.floor(5)
-    local box = shapes.box(AmbientOcclusion.boxSize)
-    local sphere = shapes.sphere(AmbientOcclusion.ballRadius)
-    -- The floor and two walls meet in a corner behind the objects.
-    world:add({mesh = floor, materials = {plaster}, transform = m.compose({0, 0, 0.5})})
-    world:add({mesh = floor, materials = {plaster}, transform = m.compose({0, 2.5, -2}, m.fromAxisAngle(m.right(), math.pi / 2))})
-    world:add({mesh = floor, materials = {plaster}, transform = m.compose({-2.5, 2.5, 0.5}, m.fromAxisAngle(m.forward(), math.pi / 2))})
-    world:add({mesh = box, materials = {clay}, transform = m.compose({-1.6, 0.4, -1.1})})
-    world:add({mesh = box, materials = {stone}, transform = m.compose({-1.6, 1.2, -1.1}, m.fromAxisAngle(m.up(), 0.3))})
+    local rig = self:rig()
+    local size = AmbientOcclusion.boxSize
+    local box = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(size, size, size), radius = 0.03, segments = 3}))
+    local sphere = graphics3d.newMesh(graphics3d.primitives.sphere({radius = AmbientOcclusion.ballRadius, widthSegments = 48, heightSegments = 24}))
+    -- Two walls meet in a corner behind the objects.
+    local height, thickness = AmbientOcclusion.wallHeight, AmbientOcclusion.wallThickness
+    local wall = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.01, segments = 2}))
+    local stone = self:material('stone')
+    world:add({mesh = wall, materials = {stone}, transform = m.compose({0, height / 2, -2 - thickness / 2}, nil, {5 + thickness * 2, height, thickness})})
+    world:add({mesh = wall, materials = {stone}, transform = m.compose({-2.5 - thickness / 2, height / 2, 0.2}, nil, {thickness, height, 4.4})})
+    world:add({mesh = box, materials = {self:material('scenery')}, transform = m.compose({-1.75, 0.4, -1.25})})
+    world:add({mesh = box, materials = {self:material('body')}, transform = m.compose({-1.75, 1.2, -1.25}, m.fromAxisAngle(m.up(), 0.3))})
     for index = 1, 2 do
-        world:add({mesh = sphere, materials = {stone}, transform = m.compose({0.5 + (index - 1) * 0.95, 0.4, -0.2 - (index - 1) * 0.35})})
+        world:add({mesh = sphere, materials = {self:material('body')}, transform = m.compose({0.5 + (index - 1) * 0.95, 0.4, -0.2 - (index - 1) * 0.35})})
     end
     self.ballPoint = m.vec3(0.3, 0.4, 1.2)
-    self.ball = world:add({mesh = sphere, materials = {clay}, transform = m.compose(self.ballPoint)})
+    self.ball = world:add({mesh = sphere, materials = {self:material('accent')}, transform = m.compose(self.ballPoint)})
     self.boxPoint = m.vec3(-0.6, 0.4, -1.4)
-    self.box = world:add({mesh = box, materials = {clay}, transform = m.compose(self.boxPoint, m.fromAxisAngle(m.up(), 0.4))})
+    self.box = world:add({mesh = box, materials = {self:material('wood')}, transform = m.compose(self.boxPoint, m.fromAxisAngle(m.up(), 0.4))})
 
-    -- The occlusion darkens only the light of the sky, so the sky carries most of the light and the sun stays low.
-    pane.sky.intensity = 2.2
-    pane.sun.intensity = 0.8
-    pane.sun.direction = m.vec3(1, -2, -1.5)
+    -- The occlusion darkens only the light of the sky, so the sky carries most of the light and the sun stays low and soft.
+    rig.sky.intensity = 5
+    rig.sun.intensity = 1.5
+    rig.sun.direction = m.vec3(1, -2, -1.5)
+    rig.sun.shadowCascades = 2
+    rig.sun.shadowDistance = 14
     self.occlusion = graphics3d.newAmbientOcclusion({radius = 0.5, intensity = 1, method = 'horizons'})
     graphics3d.addEffect('roomOcclusion', self.occlusion, {owner = self})
     self:eye().effects = {'roomOcclusion'}
     self:setLabels('Without occlusion', 'With occlusion')
-    self.orbit:frame(m.box({-2.5, 0, -2}, {2.4, 2.2, 2.4}))
 
     self:addHandle({id = 'ball', text = 'Ball', color = Test.warm, get = function() return self.ballPoint end, set = function(point) self:moveBall(point) end})
     self:addHandle({id = 'box', text = 'Box', color = Test.accent, get = function() return self.boxPoint end, set = function(point) self:moveBox(point) end})
