@@ -22,8 +22,8 @@ struct ReaderSource::Feed {
         try {
             decode(served);
         } catch (...) {
+            // A failed feed keeps the slot of its fill, so no fill starts after the failure, whatever the frame thread read of the feed before it landed.
             failed.store(true, std::memory_order_release);
-            filling.store(false, std::memory_order_release);
             throw;
         }
 
@@ -158,9 +158,6 @@ void ReaderSource::setLoopRegion(std::uint64_t begin, std::uint64_t end) noexcep
 
 std::function<void()> ReaderSource::takeFill() {
     Feed& state = *feed;
-    if (state.failed.load(std::memory_order_acquire)) {
-        return {};
-    }
 
     // The counts move while they are read, so the free room is only an estimate, which the next frame corrects.
     const bool moved = state.ready.load(std::memory_order_acquire) != state.generation.load(std::memory_order_acquire);

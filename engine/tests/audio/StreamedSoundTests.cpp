@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -14,6 +17,7 @@
 
 #include "audio/MixerFixture.hpp"
 #include "audio/ReaderDecoder.hpp"
+#include "audio/ReaderSource.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/Mixer.hpp"
@@ -250,6 +254,42 @@ TEST_F(StreamedSoundTest, EndsAVoiceWhoseReadsFail) {
     ASSERT_EQ(jobErrors.size(), 1U);
     EXPECT_EQ(jobErrors.front(), "The record of the file failed its checks.");
     jobErrors.clear();
+}
+
+TEST_F(StreamedSoundTest, StartsNoFillAfterAFillFailed) {
+    const SoundData::Content sound{.reader = std::make_shared<FailingReader>(makePositions(kRate), 0), .channels = 2, .sampleRate = kRate, .frames = kRate};
+
+    // The frame thread keeps asking for fills while the fill fails on another thread, so the failure lands at every point of a request.
+    for (int attempt = 0; attempt < 1000; ++attempt) {
+        ReaderSource source(sound);
+        std::function<void()> fill = source.takeFill();
+        ASSERT_TRUE(fill);
+
+        std::atomic<bool> failed{false};
+        std::atomic<bool> done{false};
+        // clang-format off
+        std::thread worker([&] {
+            try {
+                fill();
+            } catch (const std::runtime_error&) {
+                failed.store(true);
+            }
+
+            done.store(true);
+        });
+        // clang-format on
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        int started = 0;
+        while (!done.load() && std::chrono::steady_clock::now() < deadline) {
+            started += source.takeFill() ? 1 : 0;
+        }
+
+        started += source.takeFill() ? 1 : 0;
+        worker.join();
+        ASSERT_TRUE(done.load());
+        ASSERT_TRUE(failed.load());
+        ASSERT_EQ(started, 0) << "A fill started after the fill of attempt " << attempt << " failed.";
+    }
 }
 
 TEST_F(StreamedSoundTest, DecodesThroughAWindowOfTheFile) {
