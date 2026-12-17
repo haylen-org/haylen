@@ -1,12 +1,11 @@
-import subprocess
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar, TextIO
 
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
-from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
@@ -47,7 +46,7 @@ class RunSession:
         self.keys = {key: text for key, text in RunSession.KEYS.items() if development is not None or key not in RunSession.DEVELOPMENT_KEYS}
         self.reader = KeyReader(sys.stdin) if sys.stdin.isatty() else None
         self.stop: Callable[[], None] | None = None
-        self.process: subprocess.Popen | None = None
+        self.process: Child | None = None
         self.quitting = threading.Event()
         self.console = ConsoleLine()
         self.typing = False
@@ -66,11 +65,9 @@ class RunSession:
             return
 
         self.quit()
-        try:
-            self.process.wait(RunSession.STOP_SECONDS)
-        except subprocess.TimeoutExpired:
+        if self.process.wait(RunSession.STOP_SECONDS) is None:
             self.process.kill()
-            self.process.wait()
+            self.process.wait(RunSession.STOP_SECONDS)
 
     def show(self, rows: list[tuple[str, str]], stop: Callable[[], None] | None = None) -> None:
         """Prints the summary of the run with its keys, and takes the keys from then on. Quitting calls the stop of the platform, or else ends the process that the session follows."""
@@ -186,29 +183,18 @@ class RunSession:
         if self.terminal.verbose:
             self.terminal.command(parts)
         variables = {**self.context.environment, **(environment or {})}
-        # The input of the terminal belongs to the keys of the session, so the process never takes them.
-        try:
-            self.process = subprocess.Popen(
-                parts,
-                cwd=cwd or Repository.ROOT,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                env=variables,
-            )
-        except FileNotFoundError as error:
-            raise Process.missing(parts[0]) from error
+        self.process = self.context.process.spawn(parts, cwd=cwd or Repository.ROOT, env=variables, errors=Child.Errors.PIPED)
         if self.quitting.is_set():
             self.process.terminate()
 
-        errors = threading.Thread(target=self.relay, args=(self.process.stderr, line, True), daemon=True)
+        errors = threading.Thread(target=self.relay, args=(self.process.errors, line, True), daemon=True)
         errors.start()
-        self.relay(self.process.stdout, line, False)
-        errors.join()
-        code = self.process.wait()
+        self.relay(self.process.output, line, False)
+        errors.join(RunSession.STOP_SECONDS)
+        # The output of a process ends as the process ends, so one that still runs once it closed its output is stopped.
+        code = self.process.wait(RunSession.STOP_SECONDS)
+        if code is None:
+            code = self.process.stop(RunSession.STOP_SECONDS)
         if self.quitting.is_set() or code == 0:
             return
 

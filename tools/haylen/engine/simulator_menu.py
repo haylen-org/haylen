@@ -1,7 +1,8 @@
 import re
-import subprocess
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.haylen_error import HaylenError
+from haylen.core.process import Process
 
 
 class SimulatorMenu:
@@ -43,34 +44,33 @@ end run
 """
     TIMEOUT_SECONDS = 30
 
-    @staticmethod
-    def answer(line: str, device: str) -> None:
+    def __init__(self, process: Process) -> None:
+        self.process = process
+
+    def answer(self, line: str, device: str) -> None:
         """Connects the CarPlay display of the simulator with the name again or locks it when the line asks for it."""
         request = line.strip()
         if SimulatorMenu.CONNECT_CAR_PLAY.search(request) is not None:
-            SimulatorMenu.connect_car_play(device)
+            self.connect_car_play(device)
         elif SimulatorMenu.LOCK_DEVICE.search(request) is not None:
-            SimulatorMenu.lock(device)
+            self.lock(device)
 
-    @staticmethod
-    def connect_car_play(device: str) -> None:
+    def connect_car_play(self, device: str) -> None:
         """Detaches the display of the simulator with the name in the Simulator app and attaches the CarPlay one, as a car that connects again."""
-        SimulatorMenu.choose(device, *SimulatorMenu.DISPLAYS, SimulatorMenu.DETACH)
-        SimulatorMenu.choose(device, *SimulatorMenu.DISPLAYS, SimulatorMenu.ATTACH)
+        self.choose(device, *SimulatorMenu.DISPLAYS, SimulatorMenu.DETACH)
+        self.choose(device, *SimulatorMenu.DISPLAYS, SimulatorMenu.ATTACH)
 
-    @staticmethod
-    def lock(device: str) -> None:
+    def lock(self, device: str) -> None:
         """Locks the simulator with the name, as a person who presses the side button of the phone."""
-        SimulatorMenu.choose(device, SimulatorMenu.DEVICE, "", SimulatorMenu.LOCK)
+        self.choose(device, SimulatorMenu.DEVICE, "", SimulatorMenu.LOCK)
 
-    @staticmethod
-    def choose(device: str, menu: str, submenu: str, item: str) -> None:
+    def choose(self, device: str, menu: str, submenu: str, item: str) -> None:
         command = ["osascript", "-e", SimulatorMenu.SCRIPT, device, menu, submenu, item]
         try:
-            chosen = subprocess.run(command, capture_output=True, text=True, timeout=SimulatorMenu.TIMEOUT_SECONDS, check=False)
-        except subprocess.TimeoutExpired:
-            chosen = None
-        if chosen is not None and chosen.returncode == 0:
+            chosen = self.process.attempt(command, seconds=SimulatorMenu.TIMEOUT_SECONDS).code == 0
+        except HaylenError:
+            chosen = False
+        if chosen:
             return
         path = " > ".join(name for name in (menu, submenu, item) if name)
         raise BuildError(

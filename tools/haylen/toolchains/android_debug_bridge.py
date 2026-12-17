@@ -10,6 +10,9 @@ from haylen.toolchains.android_sdk import AndroidSdk
 class AndroidDebugBridge:
     """The `adb` of the Android SDK, through which the tooling finds the connected devices and emulators and reads what they run."""
 
+    # The bound of the uninstall of an app.
+    UNINSTALL_SECONDS = 120
+
     def __init__(self, context: ToolingContext, sdk: AndroidSdk) -> None:
         self.context = context
         self.sdk = sdk
@@ -47,6 +50,10 @@ class AndroidDebugBridge:
         if self.holds(serial, package):
             self.context.process.run(self.command(serial, "uninstall", package))
         self.context.process.run(self.command(serial, "install", apk))
+
+    def uninstall(self, serial: str, package: str) -> None:
+        """Uninstalls an app of a run as the run ends, where an app that is gone already is no failure."""
+        self.context.process.settle(self.command(serial, "uninstall", package), seconds=AndroidDebugBridge.UNINSTALL_SECONDS)
 
     def user(self, serial: str) -> str:
         """The current user of the device, which runs the apps that the tooling starts and keeps the files of its apps apart from those of other users. A device whose system user runs headless, such as an Android Automotive OS emulator, runs them as another user than the system user."""

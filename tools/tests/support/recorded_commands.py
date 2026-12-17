@@ -2,6 +2,7 @@ import io
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from haylen.core.clock import Clock
 from haylen.core.process import Process
 from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
@@ -17,7 +18,7 @@ class RecordedCommands:
         process.run = self.run
         process.capture = self.capture
         process.attempt = self.attempt
-        self.context = ToolingContext(terminal, process, 4, dict(environment or {}))
+        self.context = ToolingContext(terminal, process, Clock(), 4, dict(environment or {}))
         self.answer = answer or (lambda command: "")
         self.commands: list[list[str]] = []
         self.options: list[dict[str, object]] = []
@@ -26,11 +27,11 @@ class RecordedCommands:
         self.commands.append([str(part) for part in command])
         self.options.append(options)
 
-    def attempt(self, command: Sequence[object]) -> tuple[int, bytes]:
+    def attempt(self, command: Sequence[object], **options: object) -> Process.Answer:
         parts = [str(part) for part in command]
         self.commands.append(parts)
-        self.options.append({})
-        return 0, self.answer(parts).encode("utf-8")
+        self.options.append(options)
+        return Process.Answer(0, self.answer(parts).encode("utf-8"), b"")
 
     def capture(self, command: Sequence[object], **options: object) -> str:
         parts = [str(part) for part in command]

@@ -2,6 +2,7 @@ import io
 import json
 from pathlib import Path
 
+from haylen.core.clock import Clock
 from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
@@ -29,7 +30,7 @@ class ToolingFixture:
         self.folder = folder
         self.output = io.StringIO()
         terminal = Terminal(self.output, self.output, {}, folder / "logs" / "test.log")
-        self.context = ToolingContext(terminal, Process(terminal), 1, {})
+        self.context = ToolingContext(terminal, Process(terminal), Clock(), 1, {})
         self.sdks: list[SdkManifest] = []
 
     def registry(self, backends: list[type] | None = None) -> BackendRegistry:

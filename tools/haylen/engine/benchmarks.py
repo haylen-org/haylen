@@ -1,4 +1,3 @@
-import subprocess
 from typing import ClassVar
 
 from haylen.cmake.engine_tree import EngineTree
@@ -36,6 +35,8 @@ class Benchmarks:
     # The exit status of a benchmark whose device cannot start on this machine, `BenchmarkGpu::kUnavailable`.
     UNAVAILABLE = 3
     CONFIGURATION = "Release"
+    # The bound of one benchmark on one graphics API, which ends far sooner.
+    RUN_SECONDS = 3600
     RESULT_COLUMNS = (Terminal.Column("Graphics API"), Terminal.Column("Result"))
     # What the results name the run without a graphics API: the null device of the headless host, or the first API of the window that starts.
     DEFAULT_API = "Default"
@@ -82,9 +83,7 @@ class Benchmarks:
         for api in apis:
             self.context.terminal.step(f'Running the "{suite}" benchmark on "{api}"' if api else f'Running the "{suite}" benchmark')
             command = [str(executable), *(["--graphics-api", api] if api else [])]
-            if self.context.terminal.verbose:
-                self.context.terminal.command(command)
-            code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=self.context.terminal.tool_output, check=False).returncode
+            code = self.context.process.stream(command, seconds=Benchmarks.RUN_SECONDS)
             if code == Benchmarks.UNAVAILABLE:
                 results.append((api or Benchmarks.DEFAULT_API, Terminal.Cell("Cannot start on this machine", Terminal.Sign.IDLE)))
                 continue

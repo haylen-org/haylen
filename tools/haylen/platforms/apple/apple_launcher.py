@@ -1,7 +1,5 @@
 import json
 import re
-import signal
-import subprocess
 from typing import ClassVar
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -22,6 +20,8 @@ class AppleLauncher:
     """Launches a built Apple app on this Mac, a simulator or a device and follows it until it ends or the developer quits. The engine writes to the standard output of a macOS app and to the unified log elsewhere, which the launcher relays next to the output of the process. A development launch starts the app with the frame capture of Metal, which simulators take through variables that start with `SIMCTL_CHILD_` and devices through the variables of devicectl."""
 
     CAPTURE: ClassVar[dict[str, str]] = {"MTL_CAPTURE_ENABLED": "1"}
+    # The bound of the end of an app on a simulator.
+    TERMINATE_SECONDS = 30
     # A device gives the Mac no stream of its unified log, so the launch asks the process to mirror its records to its error output, which devicectl relays.
     DEVICE_LOG: ClassVar[dict[str, str]] = {"OS_ACTIVITY_DT_MODE": "YES"}
     # A record that the unified log mirrors to the output of a process: its time, the process with its identifiers, the category in brackets and the message.
@@ -47,7 +47,7 @@ class AppleLauncher:
                 run.show("This Mac")
                 run.follow(command, environment=environment)
                 return
-            with UnifiedLog(self.context.terminal, bundle.executable.name, []):
+            with UnifiedLog(self.context, bundle.executable.name, []):
                 run.show("This Mac, with Mac Catalyst")
                 run.follow(command, environment=environment)
 
@@ -57,10 +57,10 @@ class AppleLauncher:
             udid = simulator["udid"]
             self.context.terminal.step(f'Installing the app on the simulator "{simulator["name"]}"')
             simulators.install(simulator, product.path)
-            with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run, UnifiedLog(self.context.terminal, bundle.executable.name, ["xcrun", "simctl", "spawn", udid]):
+            with AppRun(self.context, product, launch, DevelopmentReach.LOOPBACK, bundle.package) as run, UnifiedLog(self.context, bundle.executable.name, ["xcrun", "simctl", "spawn", udid]):
                 environment = {f"SIMCTL_CHILD_{name}": value for name, value in AppleLauncher.CAPTURE.items()} if run.developing else None
                 identifier = bundle.identifier
-                run.show(f"{simulator['name']}, simulator", lambda: AppleLauncher.terminate(udid, identifier))
+                run.show(f"{simulator['name']}, simulator", lambda: self.terminate(udid, identifier))
                 command = ["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", udid, identifier, *run.arguments]
                 run.follow(command, line=lambda line: AppleLauncher.simulator_line(identifier, line), environment=environment)
 
@@ -79,13 +79,13 @@ class AppleLauncher:
             environment = {**AppleLauncher.DEVICE_LOG, **AppleLauncher.CAPTURE} if run.developing else AppleLauncher.DEVICE_LOG
             variables = ["--environment-variables", json.dumps(environment)]
             # The launch ends the app when it stops, as Ctrl+C does.
-            run.show(f"{device.name}, device", lambda: run.process.send_signal(signal.SIGINT))
+            run.show(f"{device.name}, device", lambda: run.process.interrupt())
             command = ["xcrun", "devicectl", "device", "process", "launch", "--console", "--device", device.identifier, *variables, bundle.identifier, *run.arguments]
             run.follow(command, line=AppleLauncher.device_line)
 
-    @staticmethod
-    def terminate(udid: str, identifier: str) -> None:
-        subprocess.run(["xcrun", "simctl", "terminate", udid, identifier], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    def terminate(self, udid: str, identifier: str) -> None:
+        """Ends the app on a simulator, where an app that already ended is no failure."""
+        self.context.process.attempt(["xcrun", "simctl", "terminate", udid, identifier], seconds=AppleLauncher.TERMINATE_SECONDS)
 
     @staticmethod
     def simulator_line(identifier: str, line: str) -> str | None:

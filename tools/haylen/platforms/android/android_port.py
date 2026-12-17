@@ -44,7 +44,14 @@ class AndroidPort(EnginePort):
 
     def check_environment(self, target: str) -> EnvironmentReport:
         sdk = AndroidSdk(self.context.environment)
-        tools = (sdk.status()[0], AndroidNdk(sdk).status(), Java(self.context.environment).status(), Gradle.status(), BuildTools.CMAKE.status(), BuildTools.NINJA.status())
+        tools = (
+            sdk.status()[0],
+            AndroidNdk(sdk).status(),
+            Java(self.context.environment).status(),
+            Gradle.status(),
+            BuildTools.CMAKE.status(self.context.process),
+            BuildTools.NINJA.status(self.context.process),
+        )
         return EnvironmentReport(tools, ())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:

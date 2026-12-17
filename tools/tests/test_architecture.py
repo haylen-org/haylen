@@ -7,11 +7,23 @@ from tests.support.tracked_files import TrackedFiles
 
 
 class ArchitectureTest:
-    """The rules of the code of the tooling that its design depends on: the imports form no cycle, and every Python file of the repository follows the code rules."""
+    """The rules of the code of the tooling that its design depends on: the imports form no cycle, every Python file of the repository follows the code rules, and the tooling starts its processes and waits only through `Process`, `Child` and `Clock`."""
 
     PACKAGE = Repository.ROOT / "tools" / "haylen"
     # The entry point of the command line, which ends the process with its status.
     COMMAND_LINE = "tools/haylen/cli/application.py"
+    # What starts a process or waits, which only the modules of `PROCESS_MODULES` use, and the code of the tooling and of the backend of the test port, which reach them through those modules.
+    DIRECT = frozenset(
+        {
+            *(("subprocess", name) for name in ("run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput")),
+            ("os", "system"),
+            ("os", "popen"),
+            ("time", "sleep"),
+            ("time", "monotonic"),
+        }
+    )
+    PROCESS_MODULES = frozenset({"tools/haylen/core/process.py", "tools/haylen/core/child.py", "tools/haylen/core/clock.py"})
+    PROCESS_FOLDERS = ("tools/haylen/", "engine/tests/data/port/testport/")
 
     @staticmethod
     def modules(root: Path) -> dict[str, Path]:
@@ -89,6 +101,17 @@ class ArchitectureTest:
         return found
 
     @staticmethod
+    def direct_processes(name: str, text: str) -> list[str]:
+        """Returns the places of a Python file that start a process or wait without `Process`, `Child` and `Clock`, through which every process starts with its bounds and every wait takes its time, which tests move themselves."""
+        found = []
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and (node.value.id, node.attr) in ArchitectureTest.DIRECT:
+                found.append(f"{name}:{node.lineno} uses {node.value.id}.{node.attr}")
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                found += [f"{name}:{node.lineno} imports {node.module}.{alias.name}" for alias in node.names if (node.module, alias.name) in ArchitectureTest.DIRECT]
+        return found
+
+    @staticmethod
     def rule_problems(name: str, text: str) -> list[str]:
         """Returns how a Python file breaks the code rules: an `__init__.py` holds nothing, and any other file holds its docstring, its imports, one class and the `__main__` guard that calls the static `main` of that class, with no `from __future__`, no `TYPE_CHECKING` and no function inside a function."""
         if name.endswith("__init__.py"):
@@ -124,6 +147,18 @@ class ArchitectureTest:
         # The doubles of the tests raise the failures of the system and the defects of the parts that they stand in for, so the tests stay out.
         names = [name for name in TrackedFiles.names("*.py") if not name.startswith("tools/tests/")]
         assert [problem for name in names for problem in ArchitectureTest.raised_builtins(name, (Repository.ROOT / name).read_text(encoding="utf-8"))] == []
+
+    def test_processes_and_waits_go_through_the_process_and_the_clock(self):
+        names = [name for name in TrackedFiles.names("*.py") if name.startswith(ArchitectureTest.PROCESS_FOLDERS) and name not in ArchitectureTest.PROCESS_MODULES]
+        assert [problem for name in names for problem in ArchitectureTest.direct_processes(name, (Repository.ROOT / name).read_text(encoding="utf-8"))] == []
+
+    def test_a_process_or_a_wait_outside_the_process_and_the_clock_is_found(self):
+        source = "import subprocess\nimport time\nfrom time import sleep\n\nsubprocess.run([])\ntime.sleep(1)\ncommand = subprocess.list2cmdline([])\n"
+        assert ArchitectureTest.direct_processes("tools/haylen/tool.py", source) == [
+            "tools/haylen/tool.py:3 imports time.sleep",
+            "tools/haylen/tool.py:5 uses subprocess.run",
+            "tools/haylen/tool.py:6 uses time.sleep",
+        ]
 
     def test_a_raise_of_a_built_in_exception_is_found(self):
         source = 'import argparse\n\nraise ValueError("A value.")\nraise argparse.ArgumentTypeError("A type.")\nraise SystemExit(1)\n'

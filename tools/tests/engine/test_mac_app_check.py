@@ -1,9 +1,11 @@
+import dataclasses
 import signal
 from pathlib import Path
 
 import pytest
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.process import Process
 from haylen.engine.mac_app_check import MacAppCheck
 from tests.support.manual_clock import ManualClock
 from tests.support.recorded_commands import RecordedCommands
@@ -78,7 +80,7 @@ class MacAppCheckTest:
         """Runs the check of one way of quitting on `app` and returns the ways that the check asked for."""
         mac = MacAppCheckTest.Mac(app)
         recorded = RecordedCommands(tmp_path, answer=mac.answer)
-        MacAppCheck(recorded.context, None, app.clock, lambda executable: app).check(MacAppCheckTest.EXECUTABLE, way)
+        MacAppCheck(dataclasses.replace(recorded.context, clock=app.clock), None, lambda executable: app).check(MacAppCheckTest.EXECUTABLE, way)
         return mac.asked
 
     @staticmethod
@@ -129,18 +131,18 @@ class MacAppCheckTest:
     def test_a_mac_that_keeps_the_windows_from_the_check_names_the_setting(self, tmp_path):
         app = MacAppCheckTest.App(ManualClock(), 0, 0)
         recorded = RecordedCommands(tmp_path)
-        recorded.context.process.attempt = lambda command: (1, b"")
+        recorded.context.process.attempt = lambda command, **options: Process.Answer(1, b"", b"")
         with pytest.raises(BuildError, match='Allow the app that runs the check, such as the terminal, in "Accessibility"'):
-            MacAppCheck(recorded.context, None, app.clock, lambda executable: app).check(MacAppCheckTest.EXECUTABLE, "closeButton")
+            MacAppCheck(dataclasses.replace(recorded.context, clock=app.clock), None, lambda executable: app).check(MacAppCheckTest.EXECUTABLE, "closeButton")
 
     def test_the_process_of_an_app_keeps_its_last_lines_and_ends_when_it_stops(self, tmp_path):
-        ended = MacAppCheck.Run(MacAppCheckTest.script(tmp_path, "echo 'The app could not start.'\nexit 1"))
+        ended = MacAppCheck.Run(RecordedCommands(tmp_path).context.process, MacAppCheckTest.script(tmp_path, "echo 'The app could not start.'\nexit 1"))
         assert ended.wait(MacAppCheckTest.PROCESS_SECONDS) == 1
         ended.reader.join(MacAppCheckTest.PROCESS_SECONDS)
         assert not ended.reader.is_alive()
         assert ended.failed("The app stopped while it started.").details == "The app could not start."
 
-        running = MacAppCheck.Run(MacAppCheckTest.script(tmp_path, "exec sleep 600"))
+        running = MacAppCheck.Run(RecordedCommands(tmp_path).context.process, MacAppCheckTest.script(tmp_path, "exec sleep 600"))
         assert running.poll() is None
         running.stop()
         assert running.poll() == -signal.SIGKILL
