@@ -230,7 +230,7 @@ An unknown name raises `The engine has no surface shader "<name>". The surface s
 
 ### Water
 
-The water surface moves a flat grid of the app, such as a plane of many cells, by the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, so what floats rides the waves that show. The function `graphics3d.setWaves(material, waves, time)` writes up to 16 waves and their time into the material each frame, and the time comes from the water of the physics, so both see the same sea. The uniforms `water_color`, `water_foam`, `water_surface` and `water_transmission` give its color, its foam, its roughness with its ripples and the light that passes through it.
+The water surface moves a flat grid of the app, such as a plane of many cells, by the same Gerstner waves that the water of [3D physics](physics.md) floats bodies on, so what floats rides the waves that show. The function `graphics3d.setWaves(material, waves, time)` writes up to 16 waves and their time into the material each frame, and the time comes from the water of the physics, so both see the same sea. The uniforms `water_color`, `water_foam`, `water_surface`, `water_transmission` and `water_grid` give its color, its foam, its roughness with its ripples, the light that passes through it and the cells of its grid.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')
@@ -245,6 +245,13 @@ sea:set('water_surface', {0.05, 0.2, 2, 0.5})
 function scene:update(dt)
     graphics3d.setWaves(sea, waves, field.time)
 end
+```
+
+A grid draws a wave only where it has more than two cells along the length of the wave, and a pixel shows a ripple only where the ripple spans more than a few pixels. Past that point the wave or the ripple turns into false lines and specks. The water fades each wave out where the cells of its grid grow past a quarter of its length, and it is gone where they reach half of it. It fades each ripple out where the ripple turns too fast from one pixel to the next, as a texture takes a smaller level of its mipmap. Far water therefore shows the long swell that its cells follow and reflects the sky smoothly. The uniform `water_grid` describes the cells: the size in meters of a cell under the camera, and how much it grows for each meter away from the camera, followed by two zeros. A grid whose cells grow with the distance, such as rings around the camera whose spacing grows by the same share each time, reaches the horizon with few vertices. Without `water_grid`, every wave shows at every distance. The fade changes only what shows, and the water of the physics floats bodies on every wave.
+
+```lua
+-- Rings around the camera, 256 cells around each ring, so a cell spans 2 pi over 256 of its distance.
+sea:set('water_grid', {0, 2 * math.pi / 256, 0, 0})
 ```
 
 Water reads as water by its depth as much as by its waves. A water material with a `softDistance` fades by the depth of the water over what lies under it, measured along the camera: over a bed a few centimeters down it shows the bed, over deep water it keeps its own color, and the line where it meets a hull, a rock or a quay is soft instead of a hard cut. The fade reads the depth of the opaque surfaces of the view, so a soft water material makes its view draw a G-buffer, as soft particles do. A soft material takes no transmission.
