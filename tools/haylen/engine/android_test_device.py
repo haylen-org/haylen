@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidTestDevice:
-    """The Android device that the GPU tests run on: the one that `--device` names, the only one connected, or else an emulator of the first virtual device, which it starts without a window and shuts down afterwards. With `HAYLEN_TEST_GPU_SOFTWARE=1` that emulator draws through SwiftShader, as a machine without a GPU for it needs. The emulator writes its output into a log of the build folder, and an emulator that ends on its own, before it booted or while the run used it, or that stops answering while the run uses it, leaves the crash dumps it wrote next to that log, which the run names. While the run uses the emulator, every buffer of the log of the device streams into a log of the build folder, so a device that stops answering leaves its last lines there."""
+    """The Android device that the GPU tests run on: the one that `--device` names, the only one connected, or else an emulator of the first virtual device, which it starts without a window and with half the cores of the machine, and shuts down afterwards. With `HAYLEN_TEST_GPU_SOFTWARE=1` that emulator draws through SwiftShader, as a machine without a GPU for it needs. The emulator writes its output into a log of the build folder, and an emulator that ends on its own, before it booted or while the run used it, or that stops answering while the run uses it, leaves the crash dumps it wrote next to that log, which the run names. While the run uses the emulator, every buffer of the log of the device streams into a log of the build folder, so a device that stops answering leaves its last lines there. A run that fails while the emulator answers also keeps the records of the system about apps that stopped responding or crashed, with the stacks of their threads, next to that log, and names both."""
 
     EMULATOR_PORT = 5554
     BOOT_SECONDS = 300
@@ -24,6 +25,11 @@ class AndroidTestDevice:
     LOG = Repository.LOGS / "android-emulator.log"
     CRASHES = Repository.LOGS / "android-emulator-crashes"
     DEVICE_LOG = Repository.LOGS / "android-device.log"
+    SYSTEM_RECORDS = Repository.LOGS / "android-system-records.txt"
+    # The tags of the records that the system keeps in its drop box when an app or a part of the system stops responding or crashes, which "dumpsys dropbox" prints one tag at a time.
+    RECORD_TAGS = ("system_app_anr", "data_app_anr", "system_server_watchdog", "system_app_native_crash", "data_app_native_crash", "SYSTEM_TOMBSTONE")
+    # The bound of each command that reads the records, so a device that stops answering never holds the end of the run.
+    RECORD_SECONDS = 60
     # The emulator names the folder of its crash dumps in a line of its output as it starts.
     CRASH_FOLDER = re.compile(r"Storing crashdata in: (.+?), detection")
 
@@ -52,6 +58,11 @@ class AndroidTestDevice:
                 return line.split("=", 1)[1].strip()
         raise UnsupportedTargetError(f'The virtual device "{name}" names no ABI in its configuration. Create it again with the Device Manager of Android Studio.')
 
+    @staticmethod
+    def emulator_cores() -> int:
+        """The cores that the emulator takes: half of those of the machine. The emulator draws through a renderer on the machine, which runs on its processor where the machine has no GPU for it, such as a runner of continuous integration, so an emulator with every core leaves that renderer without processor time, and the windows of the system stop answering."""
+        return max(1, (os.cpu_count() or 2) // 2)
+
     def first_virtual_device(self) -> str:
         devices = self.virtual_devices()
         if not devices:
@@ -76,9 +87,11 @@ class AndroidTestDevice:
 
         self.name = self.first_virtual_device()
         self.serial = f"emulator-{AndroidTestDevice.EMULATOR_PORT}"
-        self.context.terminal.step(f'Starting the emulator of "{self.name}" without a window')
+        cores = AndroidTestDevice.emulator_cores()
+        self.context.terminal.step(f'Starting the emulator of "{self.name}" with {cores} cores without a window')
         software = ["-gpu", "swiftshader_indirect"] if self.context.environment.get("HAYLEN_TEST_GPU_SOFTWARE") == "1" else []
-        command = [self.sdk.emulator, "-avd", self.name, "-port", str(AndroidTestDevice.EMULATOR_PORT), "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot-save", *software]
+        options = ["-port", str(AndroidTestDevice.EMULATOR_PORT), "-cores", str(cores), "-no-window", "-no-audio", "-no-boot-anim", "-no-snapshot-save"]
+        command = [self.sdk.emulator, "-avd", self.name, *options, *software]
         AndroidTestDevice.LOG.parent.mkdir(parents=True, exist_ok=True)
         Folders.remove(AndroidTestDevice.CRASHES)
         self.output = AndroidTestDevice.LOG.open("wb")
@@ -109,13 +122,15 @@ class AndroidTestDevice:
                 raise BuildError(f'The emulator of "{self.name}" did not start within {AndroidTestDevice.BOOT_SECONDS} seconds. Its output is in `{Repository.shown(AndroidTestDevice.LOG)}`.')
             time.sleep(2)
 
-    def __exit__(self, *_: object) -> None:
+    def __exit__(self, failure: type[BaseException] | None = None, *_: object) -> None:
         if self.emulator is None:
             return
         if self.booted and self.emulator.poll() is not None:
             self.context.terminal.warning(f'The emulator of "{self.name}" ended while the run used it, so the device went offline. {self.evidence()}')
         elif self.booted and self.serial not in self.bridge.devices():
             self.context.terminal.warning(f'The emulator of "{self.name}" stopped answering while the run used it, so the device went offline. {self.evidence()}')
+        elif self.booted and failure is not None:
+            self.keep_records()
         if self.device_log is not None:
             self.device_log.terminate()
             self.device_log.wait(timeout=AndroidTestDevice.EXIT_SECONDS)
@@ -132,6 +147,20 @@ class AndroidTestDevice:
         self.booted = False
         self.output.close()
         self.output = None
+
+    def keep_records(self) -> None:
+        """Writes the records that the system keeps about apps and parts of the system that stopped responding or crashed, and names them with the log of the device."""
+        with AndroidTestDevice.SYSTEM_RECORDS.open("w", encoding="utf-8") as written:
+            for tag in AndroidTestDevice.RECORD_TAGS:
+                command = [str(part) for part in self.bridge.command(self.serial, "shell", "dumpsys", "dropbox", "--print", tag)]
+                written.flush()
+                try:
+                    subprocess.run(command, stdout=written, stderr=subprocess.STDOUT, check=False, timeout=AndroidTestDevice.RECORD_SECONDS)
+                except subprocess.TimeoutExpired:
+                    written.write(f'The device did not print the records of "{tag}" within {AndroidTestDevice.RECORD_SECONDS} seconds.\n')
+        log = Repository.shown(AndroidTestDevice.DEVICE_LOG)
+        records = Repository.shown(AndroidTestDevice.SYSTEM_RECORDS)
+        self.context.terminal.info(f"The log of the device is in `{log}`, and the records of the system about apps that stopped responding or crashed are in `{records}`.")
 
     def evidence(self) -> str:
         """Copies the crash dumps that the emulator wrote since it started next to its log, and names where its output and those dumps are."""
