@@ -16,6 +16,8 @@ class SimulatorDiagnostics:
     # The files of a kept folder: the simulator with its state as the run ended, its unified log, the log of the service of the simulators and the crash reports of its processes.
     SIMULATOR_FILE = "simulator.json"
     LOG_FILE = "simulator.log"
+    # The bound of the read of the unified log of the simulator since the run started.
+    LOG_SECONDS = 300
     SERVICE_FILE = "core-simulator.log"
     CRASH_FOLDER = "crash-reports"
 
@@ -61,10 +63,10 @@ class SimulatorDiagnostics:
         described = {"name": self.simulator["name"], "udid": udid, "stateAtTheEnd": state or "missing"}
         (folder / SimulatorDiagnostics.SIMULATOR_FILE).write_text(json.dumps(described, indent=2) + "\n", encoding="utf-8")
 
-        code, log = self.context.process.attempt(SimulatorDiagnostics.log_command(Path(self.simulator["dataPath"]), self.started))
-        (folder / SimulatorDiagnostics.LOG_FILE).write_bytes(log)
-        if code != 0:
-            self.context.terminal.warning(f'The unified log of the simulator "{self.simulator["name"]}" could not be read, since "log" failed with exit code {code}.')
+        log = self.context.process.attempt(SimulatorDiagnostics.log_command(Path(self.simulator["dataPath"]), self.started), seconds=SimulatorDiagnostics.LOG_SECONDS)
+        (folder / SimulatorDiagnostics.LOG_FILE).write_bytes(log.output)
+        if log.code != 0:
+            self.context.terminal.warning(f'The unified log of the simulator "{self.simulator["name"]}" could not be read, since "log" failed with exit code {log.code}.')
 
         service_log = SimulatorDiagnostics.service_log_file()
         if service_log.exists():

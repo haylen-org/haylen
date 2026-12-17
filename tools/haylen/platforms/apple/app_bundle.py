@@ -12,6 +12,8 @@ class AppBundle:
 
     # The first bytes of a Mach-O file of 32 or 64 bits and of a universal file, which the files of Apple platforms store big-endian or little-endian.
     MACH_O = frozenset({bytes.fromhex(magic) for magic in ("feedface", "cefaedfe", "feedfacf", "cffaedfe", "cafebabe", "bebafeca")})
+    # The bound of a tool that reads the signature or a section of the app.
+    TOOL_SECONDS = 60
 
     def __init__(self, context: ToolingContext, path: Path, mac: bool) -> None:
         self.context = context
@@ -75,7 +77,7 @@ class AppBundle:
 
     def entitlements(self) -> dict:
         """The entitlements that the app is signed with. Apps for simulators carry them in a section of their executable instead of their signature, whose entitlements are then empty."""
-        _, signed = self.context.process.attempt(["codesign", "-d", "--entitlements", "-", "--xml", self.path])
+        signed = self.context.process.attempt(["codesign", "-d", "--entitlements", "-", "--xml", self.path], seconds=AppBundle.TOOL_SECONDS).output
         if signed.strip():
             entitlements = plistlib.loads(signed)
             if entitlements:
@@ -89,7 +91,7 @@ class AppBundle:
                 self.context.process.run(["lipo", executable, "-thin", architectures[0], "-output", thin])
                 executable = thin
             section = Path(scratch) / "entitlements"
-            self.context.process.attempt(["segedit", executable, "-extract", "__TEXT", "__entitlements", section])
+            self.context.process.attempt(["segedit", executable, "-extract", "__TEXT", "__entitlements", section], seconds=AppBundle.TOOL_SECONDS)
             return plistlib.loads(section.read_bytes()) if section.is_file() and section.read_bytes().strip() else {}
 
     def privacy(self) -> dict:

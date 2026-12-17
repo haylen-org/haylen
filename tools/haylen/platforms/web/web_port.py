@@ -48,7 +48,7 @@ class WebPort(EnginePort):
 
     def check_environment(self, target: str) -> EnvironmentReport:
         """Needs CMake and Ninja on the path. Emscripten installs on the first build, so its absence is no problem here."""
-        return EnvironmentReport((BuildTools.CMAKE.status(), BuildTools.NINJA.status()), ())
+        return EnvironmentReport((BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), ())
 
     def build_sdk(self, request: SdkRequest) -> SdkManifest:
         architectures = request.architectures or (WebPort.ARCHITECTURE,)

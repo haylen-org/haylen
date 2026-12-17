@@ -114,9 +114,9 @@ class PortBackend(PlatformBackend):
         problems = []
         if Host.system() not in PortBackend.HOSTS:
             problems.append(f'The apps of the test port build on macOS, Windows and Linux, and this machine runs "{Host.system()}".')
-        tools = [BuildTools.CMAKE.status()]
+        tools = [BuildTools.CMAKE.status(self.context.process)]
         if Host.system() != "windows":
-            tools.append(BuildTools.NINJA.status())
+            tools.append(BuildTools.NINJA.status(self.context.process))
         return EnvironmentReport(tuple(tools), tuple(problems))
 
     @staticmethod

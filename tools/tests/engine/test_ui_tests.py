@@ -4,16 +4,17 @@ import io
 import json
 import plistlib
 import re
-import subprocess
 import tarfile
 import types
 from pathlib import Path
 
 import pytest
 
+from haylen.core.clock import Clock
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.core.process import Process
 from haylen.core.terminal import Terminal
 from haylen.engine.android_ui_tests import AndroidUiTests
 from haylen.engine.mac_keyboard import MacKeyboard
@@ -80,10 +81,10 @@ class UiTestsTest:
             return None
 
     @staticmethod
-    def record_tool(recorded: RecordedCommands, command: list, **options: object) -> subprocess.CompletedProcess:
-        """Records a command that the run starts itself, such as the read of a preference of the keyboard, which finds none, or the removal of the app."""
+    def record_tool(recorded: RecordedCommands, command: list, **options: object) -> Process.Answer:
+        """Records a command whose failure is an answer, such as the read of a preference of the keyboard, which finds none, or the removal of the app."""
         recorded.run(command)
-        return subprocess.CompletedProcess(command, 1, "", "")
+        return Process.Answer(1, b"", b"")
 
     @staticmethod
     def record_tests(run: UiTestRun, recorded: RecordedCommands, command: list, environment: dict[str, str]) -> list[str]:
@@ -96,7 +97,7 @@ class UiTestsTest:
         recorded = PhoneSimulator.recorded(tmp_path, monkeypatch)
         monkeypatch.setattr("haylen.engine.ui_tests.UnifiedLog", UiTestsTest.SilentLog)
         monkeypatch.setattr(UiTestRun, "run", functools.partialmethod(UiTestsTest.record_tests, recorded))
-        monkeypatch.setattr(subprocess, "run", functools.partial(UiTestsTest.record_tool, recorded))
+        monkeypatch.setattr(recorded.context.process, "attempt", functools.partial(UiTestsTest.record_tool, recorded))
         app = tmp_path / "Tests.app"
         app.mkdir()
         (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.tests", "CFBundleExecutable": "Tests"}))
@@ -150,9 +151,9 @@ class UiTestsTest:
         results = tmp_path / "macos.xcresult"
         results.mkdir()
         recorded.context.process.run = UiTestsTest.fail
-        UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source"), results, tmp_path / "attachments", tmp_path)
+        UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source", Clock()), results, tmp_path / "attachments", tmp_path)
         assert "could not be exported" in recorded.output.getvalue()
-        UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source"), tmp_path / "missing.xcresult", tmp_path / "attachments", tmp_path)
+        UiTests(recorded.context, None).clean_up_failed_mac_run(MacKeyboard(tmp_path / "input-source", Clock()), tmp_path / "missing.xcresult", tmp_path / "attachments", tmp_path)
 
     def test_a_failed_run_keeps_its_results_in_a_folder_of_its_own_that_names_the_device_and_the_tests(self, tmp_path):
         # A run that failed lost its result bundle and the log of its simulator to the runs that came after it, so the cause of a stop of the app at its start could not be read.
@@ -259,7 +260,7 @@ class UiTestsTest:
     PICTURE = b"The bytes of a screenshot."
 
     @staticmethod
-    def runner_files(ran: list[list[str]], command: list, **_: object) -> subprocess.CompletedProcess:
+    def runner_files(ran: list[list[str]], command: list, **_: object) -> Process.Answer:
         """Answers adb for a device whose runner saved one screenshot, which the archive of its folder holds."""
         ran.append([str(part) for part in command])
         archive = io.BytesIO()
@@ -267,13 +268,13 @@ class UiTestsTest:
             entry = tarfile.TarInfo("ui-tests/car-display.png")
             entry.size = len(UiTestsTest.PICTURE)
             files.addfile(entry, io.BytesIO(UiTestsTest.PICTURE))
-        return subprocess.CompletedProcess(command, 0, archive.getvalue(), b"")
+        return Process.Answer(0, archive.getvalue(), b"")
 
     def test_the_android_run_copies_the_screenshots_from_the_files_of_the_current_user(self, tmp_path, monkeypatch):
         ran: list[list[str]] = []
-        monkeypatch.setattr(subprocess, "run", functools.partial(UiTestsTest.runner_files, ran))
         (tmp_path / "sdk" / "platform-tools").mkdir(parents=True)
         recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(tmp_path / "sdk")}, lambda command: "10\n" if command[-1] == "get-current-user" else "")
+        monkeypatch.setattr(recorded.context.process, "attempt", functools.partial(UiTestsTest.runner_files, ran))
         output = tmp_path / "screenshots"
         output.mkdir()
         AndroidUiTests(recorded.context, None).copy_results("SERIAL", "com.haylen.tests", output)

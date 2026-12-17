@@ -64,7 +64,7 @@ class AppleBackend(PlatformBackend):
         if Host.system() != "macos":
             return EnvironmentReport((), (f'Xcode builds the apps of Apple platforms only on macOS, and this machine runs "{Host.system()}".',))
         apple = AppleTargets.named(target.name)
-        return EnvironmentReport((XcodeTools.xcode(), XcodeTools.sdk(apple.sdk, apple.xcode_platform), *XcodeTools.host_tools()), ())
+        return EnvironmentReport((XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)), ())
 
     def check_app(self, app: AppManifest, target: str) -> None:
         IosDevices.check(app, AppleTargets.named(target))

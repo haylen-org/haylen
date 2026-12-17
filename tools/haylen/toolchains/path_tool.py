@@ -1,9 +1,10 @@
 import shutil
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
+from haylen.core.process import Process
 from haylen.model.tool_status import ToolStatus
 
 
@@ -27,18 +28,14 @@ class PathTool:
             raise MissingToolchainError(f'The command "{self.name}" was not found. {self.install}')
         return found
 
-    def status(self) -> ToolStatus:
+    def status(self, process: Process) -> ToolStatus:
         """Tells whether the tool is on the path and its version, which the first line of `--version` names, or why it does not answer."""
         found = self.find()
         if found is None:
             return ToolStatus(self.name, ToolStatus.Role.HOST, None, None, f'The command "{self.name}" was not found. {self.install}')
         try:
-            completed = subprocess.run([found, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PathTool.VERSION_SECONDS, check=False)
-        except subprocess.TimeoutExpired:
-            problem = f'The command "{self.name}" at `{found}` did not answer "--version" within {PathTool.VERSION_SECONDS} seconds, so it hangs or the machine is too busy to start it.'
-            return ToolStatus(self.name, ToolStatus.Role.HOST, None, found, problem)
-        except OSError as error:
-            problem = f'The command "{self.name}" at `{found}` does not start, and the system says "{error.strerror or error}". Install it again.'
-            return ToolStatus(self.name, ToolStatus.Role.HOST, None, found, problem)
-        lines = completed.stdout.strip().splitlines()
+            answer = process.attempt([found, "--version"], seconds=PathTool.VERSION_SECONDS)
+        except HaylenError as error:
+            return ToolStatus(self.name, ToolStatus.Role.HOST, None, found, error.message)
+        lines = answer.text.strip().splitlines()
         return ToolStatus(self.name, ToolStatus.Role.HOST, lines[0] if lines else None, found, None)

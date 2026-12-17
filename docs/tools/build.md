@@ -93,6 +93,14 @@ The package `tools/haylen` holds layers that depend on each other in one directi
 | `engine/`, `scaffold/` | The trees, tests, benchmarks, fuzzers, coverage and format of the engine itself, and the app and plugin that `new` and `plugin new` create. |
 | `cli/` | The command line: the tree of commands, their options and the printing of results. |
 
+Every native tool runs through the `Process` of the context, and every wait takes its time from its `Clock`. A tool whose output the developer reads streams it, any other tool writes into the log of the command, and a check reads what a tool answers through `attempt`, which returns its exit status with its output. A long-running child, such as an app, a log stream, an emulator or a browser, starts through `spawn`, which returns a `Child` whose waits all have a bound, and a command that cleans up after a run, such as the uninstall of an app, runs through `settle`, which warns instead of failing. A tool or a child that passes its bound is stopped with a sentence that names it.
+
+```python
+answer = self.context.process.attempt(["xcrun", "simctl", "terminate", udid, identifier], seconds=30)
+log = self.context.process.spawn(["adb", "-s", serial, "logcat"], output=file)
+log.stop(10)
+```
+
 The package `schemas/` holds the JSON Schemas of `haylen.json`, `plugin.json` and `haylen-sdk.json` and no code. Only the command line discovers the installed backends and engine ports, and every other part receives the registry or what it found, such as the content tool of this machine, which the pipeline locates once it resolved a product and hands the backend in the product.
 
 No layer below `platforms/` imports a backend. Backends and engine ports register through the entry point groups `haylen.backends` and `haylen.engine_ports` of `pyproject.toml`, the ones of the repository like any other, and the registry matches them by what they describe, as the [guide to ports](../platform/ports.md) explains. The rules of the code of the package, and the tests that check them, are in the [testing guide](testing.md#the-tests-of-the-tooling).

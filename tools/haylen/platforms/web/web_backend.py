@@ -114,7 +114,7 @@ class WebBackend(PlatformBackend):
 
     def check_environment(self, target: Target) -> EnvironmentReport:
         """Needs CMake and Ninja to link a runtime. Emscripten installs on the first build that links one."""
-        return EnvironmentReport((BuildTools.CMAKE.status(), BuildTools.NINJA.status()), ())
+        return EnvironmentReport((BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), ())
 
     @staticmethod
     def cmake_folder(folders: ProductFolders) -> Path:

@@ -1,3 +1,4 @@
+from haylen.core.clock import Clock
 from haylen.engine import mac_keyboard
 from haylen.engine.mac_keyboard import MacKeyboard
 
@@ -22,16 +23,16 @@ class MacKeyboardTest:
 
     def test_a_line_that_asks_holds_its_key_with_its_repeats(self, monkeypatch, tmp_path):
         held: list[tuple[int, int]] = []
-        monkeypatch.setattr(MacKeyboard, "hold", lambda code, repeats: held.append((code, repeats)))
-        keyboard = MacKeyboard(tmp_path / "input-source")
+        keyboard = MacKeyboard(tmp_path / "input-source", Clock())
+        monkeypatch.setattr(keyboard, "hold", lambda code, repeats: held.append((code, repeats)))
         for line in ("Test Case '-[HaylenUITests.MacTextInputTests testHolding]' started.", "HaylenHoldKey: 51 3\r", "HaylenHoldKey: delete 3"):
             keyboard.answer(line)
         assert held == [(51, 3)]
 
     def test_a_line_that_asks_presses_its_keys_one_after_the_other(self, monkeypatch, tmp_path):
         posted: list[list[tuple[int, bool, bool, float]]] = []
-        monkeypatch.setattr(MacKeyboard, "post", lambda presses: posted.append(presses))
-        keyboard = MacKeyboard(tmp_path / "input-source")
+        keyboard = MacKeyboard(tmp_path / "input-source", Clock())
+        monkeypatch.setattr(keyboard, "post", lambda presses: posted.append(presses))
         for line in ("HaylenPressKeys: 45 34\r", "HaylenPressKeys: n i", "HaylenPressKeys:"):
             keyboard.answer(line)
         pause = MacKeyboard.TYPING_SECONDS
@@ -40,7 +41,7 @@ class MacKeyboardTest:
     def test_a_line_that_asks_selects_an_input_source_until_the_mac_gets_its_sources_back(self, monkeypatch, tmp_path):
         calls: list[str] = []
         monkeypatch.setattr(mac_keyboard, "MacInputSources", lambda: MacKeyboardTest.Sources(calls))
-        keyboard = MacKeyboard(tmp_path / "input-source")
+        keyboard = MacKeyboard(tmp_path / "input-source", Clock())
         status = tmp_path / "input-source"
         keyboard.restore()
         assert status.read_text(encoding="utf-8") == ""
@@ -54,7 +55,7 @@ class MacKeyboardTest:
     def test_a_line_that_asks_sets_a_preference_of_an_input_method_before_its_input_source(self, monkeypatch, tmp_path):
         calls: list[str] = []
         monkeypatch.setattr(mac_keyboard, "MacInputSources", lambda: MacKeyboardTest.Sources(calls))
-        keyboard = MacKeyboard(tmp_path / "input-source")
+        keyboard = MacKeyboard(tmp_path / "input-source", Clock())
         for line in (
             "HaylenInputMethodPreference: com.apple.inputmethod.Kotoeri JIMPrefLiveConversionKey false\r",
             "HaylenInputMethodPreference: com.apple.inputmethod.Kotoeri JIMPrefLiveConversionKey no",

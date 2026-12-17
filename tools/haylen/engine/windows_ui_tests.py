@@ -55,7 +55,7 @@ class WindowsUiTests:
 
         self.context.terminal.step(f'Running the UI tests of "{product.prepared.product.app.name}" on this machine')
         executable = product.components[0].path
-        UiTestRun(self.context.terminal, WindowsUiTests.STARTED).run(WindowsUiTests.command(tests, classes), WindowsUiTests.environment(dict(self.context.environment), executable, output))
+        UiTestRun(self.context, WindowsUiTests.STARTED).run(WindowsUiTests.command(tests, classes), WindowsUiTests.environment(dict(self.context.environment), executable, output))
         if any(output.iterdir()):
             self.context.terminal.info(f"The screenshots of the UI tests are in `{Repository.shown(output)}`.")
         self.context.terminal.success("The UI tests passed on this machine.")

@@ -20,7 +20,7 @@ class ContentFixture:
         monkeypatch.setenv("HOME", str(folder / "home"))
         environment = {"APPDATA": str(folder / "home" / "AppData"), "XDG_CONFIG_HOME": str(folder / "home" / ".config")}
         base = self.tooling.context
-        self.context = ToolingContext(base.terminal, base.process, 1, environment)
+        self.context = ToolingContext(base.terminal, base.process, base.clock, 1, environment)
         self.tool = RecordingContentTool(self.context)
         self.releases = ProtectedReleases(self.context, self.tool)
 

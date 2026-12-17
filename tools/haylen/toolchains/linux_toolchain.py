@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.host import Host
+from haylen.core.process import Process
 from haylen.model.tool_status import ToolStatus
 from haylen.toolchains.path_tool import PathTool
 
@@ -59,8 +60,8 @@ class LinuxToolchain:
         )
 
     @staticmethod
-    def statuses() -> tuple[ToolStatus, ...]:
-        return tuple(tool.status() for tool in LinuxToolchain.tools())
+    def statuses(process: Process) -> tuple[ToolStatus, ...]:
+        return tuple(tool.status(process) for tool in LinuxToolchain.tools())
 
     @staticmethod
     def compilers() -> tuple[Path, Path] | None:

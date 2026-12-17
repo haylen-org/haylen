@@ -2,7 +2,6 @@ import functools
 import json
 import re
 import shutil
-import subprocess
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -11,6 +10,7 @@ import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
+from haylen.core.process import Process
 from haylen.core.repository import Repository
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.selected_sdk import SelectedSdk
@@ -108,7 +108,7 @@ class AppShadersTest:
         gone = shaders / "gone.glsl"
         listed = Path.rglob
         monkeypatch.setattr(Path, "rglob", functools.partialmethod(AppShadersTest.rglob_with_gone, listed, shaders, gone))
-        monkeypatch.setattr(subprocess, "run", AppShadersTest.compiler)
+        monkeypatch.setattr(fixture.context.process, "attempt", AppShadersTest.compiler)
 
         assert AppShaders.sources(app) == [shaders / "glow.glsl"]
         assert AppShaders.newest_input(app) >= (shaders / "glow.glsl").stat().st_mtime
@@ -120,10 +120,10 @@ class AppShadersTest:
         return Path("haylen-shaderc")
 
     @staticmethod
-    def record_command(recorded: list, command: list, **options: object) -> subprocess.CompletedProcess:
+    def record_command(recorded: list, command: list, **options: object) -> Process.Answer:
         """Keeps the command of the compiler, and writes no package."""
-        recorded.extend(command)
-        return subprocess.CompletedProcess(command, 0, "", "")
+        recorded.extend(str(part) for part in command)
+        return Process.Answer(0, b"", b"")
 
     def test_a_material_a_tone_mapping_a_surface_and_a_raw_shader_compile_the_variants_that_their_library_declares(self, tmp_path, monkeypatch):
         fixture = ToolingFixture(tmp_path)
@@ -138,7 +138,7 @@ class AppShadersTest:
         (shaders / "stars.glsl").write_text("@include haylen/raw3d.glsl\n@program raw3d stars_vs stars_fs\n", encoding="utf-8")
         (shaders / "misnamed.glsl").write_text("@include haylen/raw3d.glsl\n@program sky sky_vs sky_fs\n", encoding="utf-8")
         recorded: list[str] = []
-        monkeypatch.setattr(subprocess, "run", functools.partial(AppShadersTest.record_command, recorded))
+        monkeypatch.setattr(fixture.context.process, "attempt", functools.partial(AppShadersTest.record_command, recorded))
         monkeypatch.setattr(ShaderCompiler, "path", staticmethod(AppShadersTest.compiler_path))
 
         assert AppShaders.sources(app) == [shaders / name for name in ("glow.glsl", "lava.glsl", "misnamed.glsl", "other.glsl", "soft.glsl", "stars.glsl", "twice.glsl")]

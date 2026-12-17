@@ -1,5 +1,4 @@
 import shlex
-import subprocess
 import threading
 
 from haylen.core.errors.build_error import BuildError
@@ -28,6 +27,8 @@ class AndroidLauncher:
     LOG_TAG = "haylen"
     CRASH_TAG = "AndroidRuntime"
     POLL_SECONDS = 1.0
+    # The bound of a command of adb that asks a device a question or undoes a setting.
+    ANSWER_SECONDS = 30
     SYSTEM = "Android"
 
     def __init__(self, context: ToolingContext) -> None:
@@ -62,8 +63,8 @@ class AndroidLauncher:
 
     def pid(self, serial: str, package: str) -> str:
         """The process of an app on a device, or an empty text when it runs none."""
-        completed = subprocess.run([str(part) for part in self.bridge.command(serial, "shell", "pidof", package)], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-        return completed.stdout.strip()
+        answer = self.context.process.attempt(self.bridge.command(serial, "shell", "pidof", package), seconds=AndroidLauncher.ANSWER_SECONDS)
+        return answer.text.strip()
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         resolved = product.prepared.product
@@ -95,7 +96,7 @@ class AndroidLauncher:
                 run.follow(self.bridge.command(serial, "logcat", "-v", "tag", f"--pid={pid}", *filters), line=AndroidLauncher.log_line)
             finally:
                 if forward is not None:
-                    subprocess.run([str(part) for part in self.bridge.command(serial, "reverse", "--remove", forward)], capture_output=True, check=False)
+                    self.context.process.settle(self.bridge.command(serial, "reverse", "--remove", forward), seconds=AndroidLauncher.ANSWER_SECONDS)
 
     def install(self, product: BuildProduct, serial: str, name: str) -> None:
         resolved = product.prepared.product
@@ -114,7 +115,7 @@ class AndroidLauncher:
 
     def stop(self, run: AppRun, serial: str, package: str) -> None:
         """Ends the app, which may have ended already, and the log that follows it."""
-        subprocess.run([str(part) for part in self.bridge.command(serial, "shell", "am", "force-stop", package)], capture_output=True, check=False)
+        self.context.process.settle(self.bridge.command(serial, "shell", "am", "force-stop", package), seconds=AndroidLauncher.ANSWER_SECONDS)
         if run.process is not None:
             run.process.terminate()
 

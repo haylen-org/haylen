@@ -1,16 +1,15 @@
 import io
 import shlex
 import shutil
-import subprocess
 import tarfile
 import threading
-import time
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TextIO
 
 from haylen.cmake.engine_tree import EngineTree
+from haylen.core.child import Child
 from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
@@ -39,6 +38,11 @@ class AndroidGpuTests:
     KEY_SIZE = 2048
     KEY_DAYS = 10000
     LOG_BEGINNING = "--------- beginning of"
+    # The bound of a run of the tests on a device, which ends far sooner, and of the end of the stream of its log.
+    RUN_SECONDS = 3600
+    STOP_SECONDS = 10
+    # The bound of each command that copies the results from the device.
+    COPY_SECONDS = 300
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -131,13 +135,18 @@ class AndroidGpuTests:
             return
         log = [str(part) for part in self.log_command(serial, process)]
         printed: list[str] = []
-        with subprocess.Popen(log, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace") as reader:
-            follower = threading.Thread(target=self.forward, args=(reader.stdout, printed), daemon=True)
-            follower.start()
+        reader = self.context.process.spawn(log, errors=Child.Errors.DISCARDED)
+        follower = threading.Thread(target=self.forward, args=(reader.output, printed), daemon=True)
+        follower.start()
+        deadline = self.context.clock.monotonic() + AndroidGpuTests.RUN_SECONDS
+        try:
             while self.process_id(serial) == process:
-                time.sleep(1)
-            reader.terminate()
-            follower.join()
+                if self.context.clock.monotonic() > deadline:
+                    raise BuildError(f"The GPU tests did not end on the device within {AndroidGpuTests.RUN_SECONDS // 60} minutes.")
+                self.context.clock.sleep(1)
+        finally:
+            reader.stop(AndroidGpuTests.STOP_SECONDS)
+            follower.join(AndroidGpuTests.STOP_SECONDS)
         dumped = self.context.process.capture([*log[:4], "-d", *log[4:]]).splitlines()
         lines = [line for line in dumped if not line.startswith(AndroidGpuTests.LOG_BEGINNING)]
         for line in lines[len(printed) :]:
@@ -172,11 +181,11 @@ class AndroidGpuTests:
     def copy_results(self, serial: str, output: Path) -> None:
         """Copies the results of the test app and the images of the scenes that differ into the tree through `run-as`, since the files of an app are its own. A run that wrote nothing, such as one that crashed first, leaves nothing to copy."""
         test = [str(part) for part in self.bridge.run_as(serial, "shell", AndroidGpuTests.APP, "test", "-d", f"files/{output.name}")]
-        if subprocess.run(test, capture_output=True, check=False).returncode != 0:
+        if self.context.process.attempt(test, seconds=AndroidGpuTests.COPY_SECONDS).code != 0:
             return
         # The command `exec-out` ends with the status 0 even when the command on the device fails, and hands its error text as the output.
-        archive = subprocess.run([str(part) for part in self.bridge.run_as(serial, "exec-out", AndroidGpuTests.APP, "tar", "-c", "-C", "files", output.name)], capture_output=True, check=False)
-        if archive.returncode != 0 or not archive.stdout:
+        archive = self.context.process.attempt(self.bridge.run_as(serial, "exec-out", AndroidGpuTests.APP, "tar", "-c", "-C", "files", output.name), seconds=AndroidGpuTests.COPY_SECONDS)
+        if archive.code != 0 or not archive.output:
             return
-        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as files:
+        with tarfile.open(fileobj=io.BytesIO(archive.output)) as files:
             files.extractall(output.parent, filter="data")

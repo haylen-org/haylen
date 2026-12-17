@@ -26,14 +26,14 @@ class EngineContractCommand(Command):
         terminal = session.context.terminal
         if arguments.check:
             terminal.step("Checking the plugin contract against its description")
-            result = generator.check()
+            result = generator.check(session.context.process)
             terminal.success(f"The {result['files']} generated files follow version {result['version']} of the plugin contract.")
-            checked = tests.check()
+            checked = tests.check(session.context.process)
             terminal.success(f"The {checked['files']} generated files of the tests follow version {checked['version']} of their description.")
             return {**result, "tests": checked}
         terminal.step("Generating the plugin contract from its description")
-        result = generator.generate()
+        result = generator.generate(session.context.process)
         terminal.success(f"The plugin contract has version {result['version']}, with {len(result['written'])} files written and {len(result['removed'])} removed.")
-        generated = tests.generate()
+        generated = tests.generate(session.context.process)
         terminal.success(f"The description of the tests has version {generated['version']}, with {len(generated['written'])} files written and {len(generated['removed'])} removed.")
         return {**result, "tests": generated}

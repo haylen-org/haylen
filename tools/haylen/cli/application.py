@@ -7,6 +7,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.command_tree import CommandTree
 from haylen.cli.terminated import Terminated
+from haylen.core.clock import Clock
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.host import Host
 from haylen.core.process import Process
@@ -33,7 +34,7 @@ class Application:
         terminal.log.unlink(missing_ok=True)
         # The OpenSSL build that Varn adds runs as many jobs as `CMAKE_BUILD_PARALLEL_LEVEL` named when its tree was configured, so every build keeps to its `--jobs` without it.
         os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
-        session = CommandSession(ToolingContext(terminal, Process(terminal), arguments.jobs, os.environ), arguments.json)
+        session = CommandSession(ToolingContext(terminal, Process(terminal), Clock(), arguments.jobs, os.environ), arguments.json)
 
         try:
             result = command.run(arguments, session)

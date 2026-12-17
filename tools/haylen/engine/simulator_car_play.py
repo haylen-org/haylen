@@ -1,7 +1,8 @@
 import re
-import subprocess
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.errors.haylen_error import HaylenError
+from haylen.core.process import Process
 
 
 class SimulatorCarPlay:
@@ -32,26 +33,26 @@ end run
 """
     TIMEOUT_SECONDS = 30
 
-    @staticmethod
-    def answer(line: str, device: str) -> None:
+    def __init__(self, process: Process) -> None:
+        self.process = process
+
+    def answer(self, line: str, device: str) -> None:
         """Turns the CarPlay display of the simulator with the name off and on when the line asks for it."""
         if SimulatorCarPlay.REQUEST.search(line.strip()) is not None:
-            SimulatorCarPlay.connect(device)
+            self.connect(device)
 
-    @staticmethod
-    def connect(device: str) -> None:
+    def connect(self, device: str) -> None:
         """Detaches the display of the simulator with the name in the Simulator app and attaches the CarPlay one, as a car that connects again."""
-        SimulatorCarPlay.choose(SimulatorCarPlay.DETACH, device)
-        SimulatorCarPlay.choose(SimulatorCarPlay.ATTACH, device)
+        self.choose(SimulatorCarPlay.DETACH, device)
+        self.choose(SimulatorCarPlay.ATTACH, device)
 
-    @staticmethod
-    def choose(item: str, device: str) -> None:
+    def choose(self, item: str, device: str) -> None:
         command = ["osascript", "-e", SimulatorCarPlay.SCRIPT, item, device]
         try:
-            chosen = subprocess.run(command, capture_output=True, text=True, timeout=SimulatorCarPlay.TIMEOUT_SECONDS, check=False)
-        except subprocess.TimeoutExpired:
-            chosen = None
-        if chosen is not None and chosen.returncode == 0:
+            chosen = self.process.attempt(command, seconds=SimulatorCarPlay.TIMEOUT_SECONDS).code == 0
+        except HaylenError:
+            chosen = False
+        if chosen:
             return
         raise BuildError(
             f'The run could not choose "{item}" in the menu "I/O > External Displays" of the Simulator app for the simulator "{device}" to connect the car again. '

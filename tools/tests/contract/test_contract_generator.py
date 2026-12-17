@@ -15,6 +15,7 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.outdated_contract_error import OutdatedContractError
 from haylen.core.repository import Repository
 from haylen.toolchains.build_tools import BuildTools
+from tests.support.tooling_fixture import ToolingFixture
 
 
 class ContractGeneratorTest:
@@ -293,14 +294,14 @@ class ContractGeneratorTest:
         folder = tmp_path / "engine" / "tests" / "data" / "contract" / "description"
         shutil.move(tmp_path / "engine" / "contract", folder)
         generator = ContractGenerator.tests(tmp_path, BuildTools.CLANG_FORMAT.require())
-        written = generator.generate()["written"]
+        written = generator.generate(ToolingFixture(tmp_path).context.process)["written"]
 
         include = "engine/tests/data/contract/include"
         assert f"{include}/haylen/contract/c/HaylenTest.h" in written
         assert f"{include}/haylen/test/ShapesClient.hpp" in written
         assert not any(name.endswith(CHeaderWriter.VERSION) for name in written)
         assert not (tmp_path / "docs").exists()
-        assert generator.check()["files"] == len(written)
+        assert generator.check(ToolingFixture(tmp_path).context.process)["files"] == len(written)
 
     def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
         function = {"documentation": "Does it.", "parameters": []}
@@ -357,31 +358,31 @@ class ContractGeneratorTest:
         folder = ContractGeneratorTest.folder(tmp_path, [document])
         generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
         (tmp_path / "docs" / "reference").mkdir(parents=True)
-        assert generator.generate()["version"] == 3
-        assert generator.check()["version"] == 3
+        assert generator.generate(ToolingFixture(tmp_path).context.process)["version"] == 3
+        assert generator.check(ToolingFixture(tmp_path).context.process)["version"] == 3
 
         document["documentation"] = "A context of the tests that changed."
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
         with pytest.raises(OutdatedContractError) as raised:
-            generator.check()
+            generator.check(ToolingFixture(tmp_path).context.process)
         assert "The description in `engine/contract` changed since version 3 of the contract." in raised.value.message
 
-        assert generator.generate()["version"] == 4
-        assert generator.check()["version"] == 4
+        assert generator.generate(ToolingFixture(tmp_path).context.process)["version"] == 4
+        assert generator.check(ToolingFixture(tmp_path).context.process)["version"] == 4
         assert json.loads((folder / "contract.json").read_text(encoding="utf-8"))["version"] == 4
 
     def test_a_generated_file_edited_by_hand_fails_the_check_and_is_found_without_the_generator(self, tmp_path):
         ContractGeneratorTest.folder(tmp_path, [ContractGeneratorTest.document()])
         generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
         (tmp_path / "docs" / "reference").mkdir(parents=True)
-        generator.generate()
+        generator.generate(ToolingFixture(tmp_path).context.process)
         client = tmp_path / "engine" / "include" / "haylen" / "test" / "ShapesClient.hpp"
         assert not ContractGenerator.edited_by_hand(client)
 
         client.write_text(client.read_text(encoding="utf-8").replace("getCount", "getTotal"), encoding="utf-8")
         assert ContractGenerator.edited_by_hand(client)
         with pytest.raises(OutdatedContractError) as raised:
-            generator.check()
+            generator.check(ToolingFixture(tmp_path).context.process)
         assert "The file `engine/include/haylen/test/ShapesClient.hpp` differs from what the description generates." in raised.value.message
 
     def test_a_generated_file_that_no_entry_names_is_removed(self, tmp_path):
@@ -389,10 +390,10 @@ class ContractGeneratorTest:
         folder = ContractGeneratorTest.folder(tmp_path, [document])
         generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
         (tmp_path / "docs" / "reference").mkdir(parents=True)
-        generator.generate()
+        generator.generate(ToolingFixture(tmp_path).context.process)
 
         document["interfaces"] = []
         document["services"][0]["structs"][1]["fields"] = [field for field in document["services"][0]["structs"][1]["fields"] if field["type"] != "object<Painter>"]
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
-        removed = generator.generate()["removed"]
+        removed = generator.generate(ToolingFixture(tmp_path).context.process)["removed"]
         assert removed == ["engine/include/haylen/test/PainterClient.hpp", "engine/include/haylen/test/PainterProvider.hpp"]
