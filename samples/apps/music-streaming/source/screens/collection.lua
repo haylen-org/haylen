@@ -14,7 +14,7 @@ local Collection = haylen.class('Collection', Page)
 
 function Collection:init(params)
     Page.init(self, params)
-    local source = self:source(self.params.collection)
+    local source = Catalog.collection(self.params.collection)
     self.source = source
     self.glow = source.genre or (source.tracks[1] and source.tracks[1].genre)
     self.onTracks = Widgets.onTracks(function() return source.tracks end, self)
@@ -135,28 +135,6 @@ function Collection:askDelete()
         Shell.notify(playlist.name .. ' is deleted.')
         self.stack:pop()
     end)
-end
-
--- The album, the playlist or the mix with the id, or the songs of a genre for an id that starts with "genre-".
-function Collection:source(id)
-    local genreId = id:match('^genre%-(.+)$')
-    if not genreId then
-        return Catalog.find(id)
-    end
-    local genre = Catalog.genre(genreId)
-    local tracks = {}
-    for _, track in ipairs(Catalog.tracks) do
-        if track.genre == genreId then
-            tracks[#tracks + 1] = track
-        end
-    end
-    local mix = Catalog.mixes[1]
-    for _, other in ipairs(Catalog.mixes) do
-        if other.id == 'mix-' .. genreId then
-            mix = other
-        end
-    end
-    return {type = 'genre', genre = genreId, name = genre.name, caption = string.format('%s songs', Catalog.thousands(#tracks)), description = 'The ' .. string.lower(genre.name) .. ' of the whole library.', cover = mix.cover, tracks = tracks}
 end
 
 return Collection

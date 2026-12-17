@@ -49,6 +49,7 @@ function Queue:tree()
                         self:drop(position)
                     else
                         Player.index = position
+                        Player.playing = true
                         Player.load()
                     end
                 end
