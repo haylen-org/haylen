@@ -1,4 +1,4 @@
--- The app on the displays of the car: the car of the driver, the guidance of its trips and a city map for each display that the plugin `rides-car` adds, the car display, the Dashboard of CarPlay and the instrument cluster. Each map draws on an output of its display while the plugin adds it, so it comes and goes with the car, also while the phone shows another app or the car started the app alone.
+-- The app on the displays of the car: the car of the driver, the guidance of its trips and a city map for each display that the plugin `rides-car` adds, the car display, the Dashboard and the instrument cluster of CarPlay and the car display of Android Auto and Android Automotive OS. Each map draws on an output of its display while the plugin adds it, so it comes and goes with the car, also while the phone shows another app or the car started the app alone.
 local display = require('haylen.display')
 local events = require('haylen.events')
 local haylen = require('haylen')
@@ -15,8 +15,9 @@ local Places = require('data.places')
 
 local CarDisplay = haylen.class('CarDisplay')
 
--- The surfaces of the plugin that show a map, the car display first.
-CarDisplay.surfaces = {'carplay', 'dashboard', 'cluster'}
+-- The surfaces of the plugin that show a map, and the car display of each platform, which pans, previews the trips and shows the buttons of the car.
+CarDisplay.surfaces = {'carplay', 'dashboard', 'cluster', 'androidAuto'}
+CarDisplay.carSurfaces = {ios = 'carplay', android = 'androidAuto'}
 -- How much one press of a zoom button zooms, and the range of the zoom.
 CarDisplay.zoomStep = 1.3
 CarDisplay.minZoom = 0.5
@@ -35,8 +36,10 @@ function CarDisplay:init(owner)
     for index, surface in ipairs(CarDisplay.surfaces) do
         local zoom = surface == 'cluster' and self.clusterZoom or self.zoom
         self.views[index] = {display = car.displays[surface], map = CarMap(self.drive, zoom, self.guidance), output = nil}
+        if surface == CarDisplay.carSurfaces[haylen.platform] then
+            self.carView = self.views[index]
+        end
     end
-    self.carView = self.views[1]
 
     for _, shown in ipairs(display.list()) do
         self:open(shown.id)
@@ -50,13 +53,13 @@ function CarDisplay:init(owner)
     local carMap = self.carView.map
     car.onRecenter(function() carMap:recenter() end, {owner = owner})
     car.onPreview(function(event) carMap:preview(event.trip) end, {owner = owner})
-    car.onZoom(function(event) CarDisplay.changeZoom(self.zoom, event.direction) end, {owner = owner})
-    car.onClusterZoom(function(event) CarDisplay.changeZoom(self.clusterZoom, event.direction) end, {owner = owner})
+    car.onZoom(function(event) CarDisplay.changeZoom(self.zoom, event) end, {owner = owner})
+    car.onClusterZoom(function(event) CarDisplay.changeZoom(self.clusterZoom, event) end, {owner = owner})
 end
 
--- Zooms a zoom in or out by one step, within its range.
-function CarDisplay.changeZoom(zoom, direction)
-    local step = direction == 'in' and CarDisplay.zoomStep or 1 / CarDisplay.zoomStep
+-- Zooms a zoom by the factor of a pinch, or in or out by one step for the direction of a button, within its range.
+function CarDisplay.changeZoom(zoom, event)
+    local step = event.factor or (event.direction == 'in' and CarDisplay.zoomStep or 1 / CarDisplay.zoomStep)
     zoom.zoom = math.max(CarDisplay.minZoom, math.min(CarDisplay.maxZoom, zoom.zoom * step))
 end
 
@@ -107,7 +110,8 @@ function CarDisplay:render()
         end
     end
 
-    local output = self.carView.output
+    -- A platform without a car display of the plugin has no view of it.
+    local output = self.carView and self.carView.output
     if car.available() and output and output.shown then
         self.buttons:request(output.scale)
     end

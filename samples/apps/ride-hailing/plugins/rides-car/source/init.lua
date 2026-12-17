@@ -1,13 +1,13 @@
--- Lua API of the plugin `rides-car`, which an app loads with `require('rides-car')`. It hands the car displays of CarPlay the trips of the app and the guidance of the trip that drives, and tells the app what the driver does there.
+-- Lua API of the plugin `rides-car`, which an app loads with `require('rides-car')`. It hands the car displays of CarPlay, Android Auto and Android Automotive OS the trips of the app and the guidance of the trip that drives, and tells the app what the driver does there.
 local platform = require('haylen.platform')
 
 local handle = platform.plugin('rides-car')
 local car = {}
 
--- The ids of the displays of CarPlay that show the map of the app, which the engine lists among its displays while CarPlay shows them, so the app opens an output on each and draws its map there: the car display, under the map template of the app, the Dashboard of CarPlay and the instrument cluster of a car that has one.
-car.displays = {carplay = 'rides-car.carplay', dashboard = 'rides-car.dashboard', cluster = 'rides-car.cluster'}
+-- The ids of the displays of the car that show the map of the app, which the engine lists among its displays while the car shows them, so the app opens an output on each and draws its map there: on CarPlay the car display, under the map template of the app, the Dashboard and the instrument cluster of a car that has one, and on Android Auto and Android Automotive OS the car display, under the navigation template of the app.
+car.displays = {carplay = 'rides-car.carplay', dashboard = 'rides-car.dashboard', cluster = 'rides-car.cluster', androidAuto = 'rides-car.androidAuto'}
 
--- Whether the native part of the plugin runs on this platform, which only iOS loads.
+-- Whether the native part of the plugin runs on this platform, which iOS and Android load.
 function car.available()
     return handle.native
 end
@@ -36,7 +36,7 @@ function car.updateGuidance(progress)
     handle:send('updateGuidance', progress)
 end
 
--- Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise. Answers `{connected}`.
+-- Ends the guidance, as an arrival when `arrived` is true and as a cancellation otherwise. Android Auto and Android Automotive OS end a navigation the same way for both. Answers `{connected}`.
 function car.endGuidance(arrived)
     return handle:call('endGuidance', {arrived = arrived})
 end
@@ -46,7 +46,7 @@ function car.onTripStarted(listener, options)
     return handle:on('tripStarted', listener, options)
 end
 
--- Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map.
+-- Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map, and with `{factor}`, the zoom from the step before, when the driver pinches the map of Android Auto or Android Automotive OS or taps it twice.
 function car.onZoom(listener, options)
     return handle:on('zoom', listener, options)
 end

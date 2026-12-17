@@ -16,6 +16,7 @@ The commands run from the root of the repository:
 | Browser | `haylen app run samples/apps/ride-hailing --target web` |
 | Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/ride-hailing` |
 | iOS CarPlay test | `haylen test --ui samples/apps/ride-hailing --target ios-simulator` |
+| Android Automotive OS test | `haylen test --ui samples/apps/ride-hailing --target android --device <serial>` |
 
 On the headless platform the app runs a tour by itself: it checks the trips, the guidance, the camera, the street names and the drawing of the maps of the car displays, searches a destination, compares the kinds of ride, requests one, follows the trip through the search, the driver on the way, the messages, the safety tools and the ride with its details in a sheet over the map, rates it with a tip, opens the menu, the trips, a past trip, the wallet and the account, opens links of the scheme and of the web, and requests a second ride that it cancels after the reasons and the alert, logs every step and quits.
 
@@ -28,9 +29,15 @@ On iOS the app also shows its city on CarPlay through its local plugin [`rides-c
 - the names of the streets, the river and the destination, which keep their place in the city while they still fit in the free part of the display, so they move only with the map while the car drives and turns, and once one no longer fits there it hides for a moment and fades in at a new place
 - a day palette of the map of the phone and a calm night palette of dark blocks, muted avenues and a yellow route, which take the content style of CarPlay at once and cross over half a second when it changes
 
-The car of the driver waits at the corner of the rider. The trips go from the car to the saved places and to a station, a museum and a stadium of the city, and the module `source/car-guidance.lua` turns the route of the trip that the driver starts into its turns onto the named streets of the city and its arrival, with the lanes of each turn, and sends the distance and the time left as the car of `source/car-drive.lua` drives at city speed. A trip that arrives or that the driver ends leaves the car at a corner, from where the next trips start. CarPlay takes buttons only from its templates and gives the map no touch, so the engine renders the images of every button in the look of the app in `source/car-buttons.lua`: white badges with an ink glyph by day and dark badges with a yellow glyph by night for the zoom and pan buttons, and glyphs for the buttons of the bar, which CarPlay tints like its own symbols.
+The car of the driver waits at the corner of the rider. The trips go from the car to the saved places and to a station, a museum and a stadium of the city, and the module `source/car-guidance.lua` turns the route of the trip that the driver starts into its turns onto the named streets of the city and its arrival, with the lanes of each turn, and sends the distance and the time left as the car of `source/car-drive.lua` drives at city speed. A trip that arrives or that the driver ends leaves the car at a corner, from where the next trips start. CarPlay takes buttons only from its templates and gives the map no touch, so the engine renders the images of every button in the look of the app in `source/car-buttons.lua`: white badges with an ink glyph by day and dark badges with a yellow glyph by night for the zoom and pan buttons, and glyphs for the buttons of the bar, which CarPlay tints like its own symbols. Android Auto and Android Automotive OS draw every button themselves and tint its image, so there the zoom and pan buttons take their glyphs alone too.
 
 To see it in the iOS Simulator, run the app on an iPhone simulator of iOS 18, open that simulator in the Simulator app of Xcode 26, attach its CarPlay display with I/O > External Displays > CarPlay and open Ride Hailing there. Its home button moves between the home screen of apps and the Dashboard, which shows the map of the app with the guidance, or with shortcuts to the first two trips while nothing guides. The plugin declares the entitlement `com.apple.developer.carplay-maps`, which the simulator honors, while a device needs a provisioning profile with that entitlement. Apple granted it to the bundle identifier `com.haylen.rides`, so a device run with a profile that holds it shows the car display on a real car. The [plugin](plugins/rides-car/README.md#limits) lists the limits of the CarPlay simulator, and `ui-tests/apple/CarPlayTests.swift` connects the car again, opens the app on the car display, previews the trips, opens one from the Dashboard and follows its guidance with the phone on its Home Screen, before and after the app opened on the phone. It also ends the app in the app switcher of the phone, after which CarPlay goes back to its home screen of apps and starts the app again for its scenes, and opens the app again on the car display.
+
+## Android Auto
+
+On Android the same plugin shows the city on Android Auto and on Android Automotive OS as a navigation app of the Car App Library of AndroidX. The car draws its navigation template with the buttons `Routes` and `End`, the zoom and pan buttons, the trips with their times and distances and the steps of the guidance with their lanes, and the app draws the same map of `source/car-map.lua` on the whole surface of the car under them, on the display `rides-car.androidAuto`. A pan of the map moves its camera, a pinch or a double tap zooms it, and the session of the car holds the engine, so the map keeps drawing while the phone shows another app or sleeps with its screen off.
+
+To see it, connect a phone with Android 11 or later and the Android Auto app to a car, or to the desktop head unit of the Android SDK with the developer settings of Android Auto, run the app on that phone with `haylen app run samples/apps/ride-hailing --target android --device <serial>` and open Ride Hailing in the launcher of the car. On an emulator of Android Automotive OS the app runs on the car itself, and `ui-tests/android/CarDisplayTests.kt` opens the car app, previews the routes, starts the guidance of a trip, checks that the map draws the route and keeps moving while the window of the app is stopped behind the car app and ends the trip. The [plugin](plugins/rides-car/README.md#limits) lists the limits of Android Auto.
 
 ## Screens
 
@@ -102,7 +109,7 @@ The app follows the [navigation](../../../docs/ui/navigation.md) of the engine. 
 
 ```text
 ride-hailing/
-  haylen.json               Window with the status bar in dark content, physical UI scale, any orientation, the rides autoload, the plugin of the car and the identifier.
+  haylen.json               Window with the status bar in dark content, physical UI scale, any orientation, Android 10 as the oldest system of Android, the rides autoload, the plugin of the car and the identifier.
   source/
     main.lua             Registers the theme and starts the shell.
     style.lua            The palette of the screens and of the map, the type scale, the spacing scale, the shapes and the theme.
@@ -115,7 +122,7 @@ ride-hailing/
     city.lua             The city: its blocks, its named streets, its routes and its drawing.
     random.lua           The seeded generator of the fake data.
     tour.lua             The automatic run of the headless platform.
-    car-display.lua      The maps of the displays of the car, their outputs and the zoom of the buttons of CarPlay.
+    car-display.lua      The maps of the displays of the car, their outputs and the zoom of their buttons and pinches.
     car-drive.lua        The car of the driver on the car display.
     car-guidance.lua     The trips, maneuvers and progress that the car display shows.
     car-map.lua          The map of a display of the car with its camera, street names and palettes.
@@ -123,8 +130,9 @@ ride-hailing/
     car-checks.lua       The checks of the car displays that the tour runs.
     data/places.lua      The places of the city and the saved places.
     screens/             Map, search, ride, trip, menu, trips, trip details, wallet and account.
-  plugins/rides-car/       The scenes of the car display, the Dashboard and the instrument cluster of CarPlay, the map template, the trip previews and the navigation session on iOS.
+  plugins/rides-car/       The scenes of the car display, the Dashboard and the instrument cluster of CarPlay, the map template, the trip previews and the navigation session on iOS, and the car app of Android Auto and Android Automotive OS with its map, routes and guidance on Android.
   ui-tests/apple/          The CarPlay test.
+  ui-tests/android/        The test of the car display of Android Automotive OS.
   content/
     rides/               The vehicles of the kinds of ride.
     icons/               The icons.
