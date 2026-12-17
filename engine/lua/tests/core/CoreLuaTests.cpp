@@ -10,6 +10,8 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/plugins/NetPlugin.hpp"
+#include "haylen/plugins/VideoPlugin.hpp"
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -158,6 +160,15 @@ TEST(CoreLuaTest, ReadsWhatAnAppPackageSaysAboutItself) {
     const std::string read = fixture.lua("return read");
     EXPECT_EQ(read.substr(0, read.find("|nil|")), "Guest|com.haylen.guest|2.1.0|7|brand/logo.svg|<svg/>|Plain|1");
     EXPECT_NE(read.find("The app package could not be read. No app package is at"), std::string::npos);
+}
+
+TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "engine": {"remove": ["haylen.video"], "choose": {"haylen.net.Net": "haylen.net"}}})"}});
+    fixture.runLua("haylen = require('haylen')");
+    EXPECT_EQ(fixture.lua("return haylen.config.engine.remove[1] .. ' ' .. #haylen.config.engine.remove"), "haylen.video 1");
+    EXPECT_EQ(fixture.lua("return haylen.config.engine.choose['haylen.net.Net']"), "haylen.net");
+    EXPECT_EQ(fixture.engine().findService<haylen::plugins::VideoPlugin>(), nullptr);
+    EXPECT_NE(fixture.engine().findService<haylen::plugins::NetPlugin>(), nullptr);
 }
 
 TEST(CoreLuaTest, ReportsTheFixedStepClock) {
