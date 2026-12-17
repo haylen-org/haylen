@@ -12,20 +12,27 @@ Tunneling.panes = 2
 
 -- Where the wall stands across the x axis, its height and its depth, in meters.
 Tunneling.wallX = 2
-Tunneling.wallHeight = 3
+Tunneling.wallHeight = 2
 Tunneling.wallDepth = 4
 
--- The gun on the floor fires along x from its muzzle every half second, and every ball goes once its time runs out.
+-- The gun on the floor fires along x from its muzzle every half second, and every ball goes once its time runs out, which leaves the last balls of each world lying where the wall left them.
 Tunneling.muzzle = m.vec3(-4, 1, 0)
 Tunneling.interval = 0.5
-Tunneling.lifetime = 1.5
+Tunneling.lifetime = 4
+
+-- The speed in meters per second that a ball which passed the wall keeps, so it rolls clear of the wall where the camera sees it.
+Tunneling.drift = 1.5
+
+-- The barrel and the stand of the gun, in meters.
+Tunneling.barrel = physics3d.newBox({0.9, 0.22, 0.22})
+Tunneling.stand = physics3d.newBox({0.2, 0.9, 0.2})
 
 -- The time after which every run checks that no ball of linear cast passed the wall and that one stopped at it.
 Tunneling.checkTime = 1.2
 
 function Tunneling:enter()
     self.speed = 80
-    self.radius = 0.1
+    self.radius = 0.15
     self.thickness = 0.05
     self.firing = true
     self.shot = physics3d.newSphere(self.radius)
@@ -40,12 +47,17 @@ function Tunneling:enter()
         end, {owner = self})
         self:show(floor, {pane = index, color = 'ground'})
         self:show(wall, {pane = index, color = 'scenery'})
+        self:showPart(function() return Tunneling.muzzle - m.vec3(0.45, 0, 0), m.quat() end, {shape = Tunneling.barrel, pane = index, color = 'metal'})
+        self:showPart(function() return Tunneling.muzzle - m.vec3(0.6, 0.55, 0), m.quat() end, {shape = Tunneling.stand, pane = index, color = 'rubber'})
+        self:label({text = 'Gun', at = Tunneling.muzzle - m.vec3(0.45, 0, 0), around = m.box({-4.9, 0, -0.2}, {-4, 1.2, 0.2}), pane = index, side = 'left'})
+        self:label({text = 'Thin wall', at = m.vec3(Tunneling.wallX, Tunneling.wallHeight, 0), around = m.box({Tunneling.wallX - 0.1, 0, -2}, {Tunneling.wallX + 0.1, Tunneling.wallHeight, 2}), pane = index})
         self.halves[index] = half
     end
     self.clock = 0
     self.time = 0
     self.checked = false
-    self:look({yaw = math.rad(-35), pitch = math.rad(25), bounds = m.box({-5, 0, -3}, {5, 3, 3})})
+    self:look({yaw = math.rad(-35), pitch = math.rad(40), bounds = m.box({-5.2, 0, -2}, {5.2, 2, 2})})
+    self:legend({{'accent', 'Flying'}, {'bad', 'Passed the wall'}, {'good', 'Stopped at it'}})
 
     self:frame({
         code = self:codeText(),
@@ -89,8 +101,9 @@ end
 function Tunneling:fire(start, direction)
     for _, half in ipairs(self.halves) do
         local ball = half.world:addBody({shape = self.shot, position = start, linearVelocity = direction * self.speed, gravityScale = 0, motionQuality = half.quality})
-        half.shots[#half.shots + 1] = {body = ball, age = 0, last = start, touched = false, crossed = false}
-        self:show(ball, {shape = self.shot, pane = half.pane, color = 'accent'})
+        local shot = {body = ball, age = 0, last = start, touched = false, crossed = false}
+        half.shots[#half.shots + 1] = shot
+        self:show(ball, {shape = self.shot, pane = half.pane, color = function() return Tunneling.paint(shot) end})
     end
 end
 
@@ -127,7 +140,11 @@ function Tunneling:follow(half, shot)
     local crossing = before + (now - before) * share
     local reach = self.radius + self.thickness / 2
     if crossing.y < Tunneling.wallHeight + reach and math.abs(crossing.z) < Tunneling.wallDepth / 2 + reach then
+        -- The ball slows where it came out and rolls on behind the wall, so the balls that passed lie clear of it for the person to see.
         shot.crossed = true
+        local heading = (now - before):normalized()
+        shot.body.linearVelocity = heading * Tunneling.drift
+        shot.body.gravityScale = 1
         half.through = half.through + 1
         if shot.touched then
             half.stopped = half.stopped - 1
@@ -162,7 +179,7 @@ end
 -- The card shows the wall and the ball with the sizes and the speed on screen.
 function Tunneling:codeText()
     return table.concat({
-        string.format("local wall = world:addBody({type = 'static', shape = physics3d.newBox({%.2f, 3, 4})})", self.thickness),
+        string.format("local wall = world:addBody({type = 'static', shape = physics3d.newBox({%.2f, 2, 4})})", self.thickness),
         '-- A ball of linear cast sweeps its path, so it never jumps over a thin wall.',
         string.format('world:addBody({shape = physics3d.newSphere(%.2f), linearVelocity = direction * %d,', self.radius, math.floor(self.speed + 0.5)),
         "    gravityScale = 0, motionQuality = 'linearCast'})  -- The first world keeps 'discrete'.",
@@ -178,6 +195,14 @@ function Tunneling:update(dt)
         self.checked = true
         self:check('linearCast', cast.through == 0 and cast.stopped > 0, 'Balls of linear cast stop at the wall', string.format('%d passed it and %d stopped at it.', cast.through, cast.stopped))
     end
+end
+
+-- A ball draws in the color of what the wall did to it: none yet, passed through or stopped.
+function Tunneling.paint(shot)
+    if shot.crossed then
+        return 'bad'
+    end
+    return shot.touched and 'good' or 'accent'
 end
 
 function Tunneling:draw()
