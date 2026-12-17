@@ -38,7 +38,6 @@ function Skinning:enter()
     self.results = Results(self.entry.code)
     self.bones = self.buddy.skeleton.bones
 
-    local floor = parts.material('grass')
     local body = Buddy.material()
     local stick = graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.sun, overlay = true})
     local joint = graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.coral, overlay = true})
@@ -48,7 +47,6 @@ function Skinning:enter()
     for pane = 1, 2 do
         local world = self:renderWorld(pane)
         local copy = self.buddy:newCopy()
-        world:add({mesh = shapes.floor(6), materials = {floor}})
         world:add({mesh = copy.mesh, materials = {body}})
         local view = {copy = copy, ball = world:add({mesh = sphere, materials = {ball}}), bones = {}, joints = {}}
         for index, bone in ipairs(self.bones) do
@@ -59,7 +57,10 @@ function Skinning:enter()
         end
         self.views[pane] = view
     end
-    self.orbit:frame(m.box({-1, 0, -0.6}, {1, 2, 0.6}))
+    self:look({bounds = m.box({-1, 0, -0.6}, {1, 2, 0.6})})
+    self:ground()
+    self:title(1, 'Blended matrices')
+    self:title(2, 'Dual quaternions')
 
     self:addHandle({id = 'ball', text = 'Ball', color = Test.warm, box = m.box({-2.5, 0.3, -2.5}, {2.5, 2.5, 2.5}), get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
     self:frame({
@@ -208,15 +209,6 @@ function Skinning:checkVolume(blended, dual)
     self.checked = true
     local kept = dual > 0.12 and blended < dual * 0.6
     self.results:set('volume', kept and 'pass' or 'fail', 'Dual quaternions keep the volume of a twisted forearm', string.format('At a twist of %d degrees the middle of the forearm is %.1f cm thick with matrices and %.1f cm with dual quaternions.', self.twist, blended * 100, dual * 100))
-end
-
-function Skinning:draw()
-    for pane, text in ipairs({'Blended matrices', 'Dual quaternions'}) do
-        local rect = self.orbit.panes[pane].rect
-        if rect then
-            Test.caption(text, rect.x + 12, rect.y + self.caption / 2, {color = Test.ink, anchor = {0, 0.5}, wrap = false, maxWidth = rect.width - 24, minScale = 0.5, layer = 40})
-        end
-    end
 end
 
 return Skinning
