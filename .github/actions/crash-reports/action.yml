@@ -1,0 +1,14 @@
+name: Crash reports
+description: Prints the crash reports that macOS wrote for the shader compiler since the checkout of the run, so a compiler that crashes in a job leaves the backtrace of its faulting thread in the log.
+
+runs:
+  using: composite
+  steps:
+    - name: Print the crash reports of the shader compiler
+      shell: bash
+      run: |
+        find "$HOME/Library/Logs/DiagnosticReports" -name 'haylen-shaderc*.ips' -newer "$GITHUB_ACTION_PATH/action.yml" | while read -r report; do
+          echo "::group::$report"
+          cat "$report"
+          echo "::endgroup::"
+        done
