@@ -18073,7 +18073,7 @@ No round6 a pasta `.cache` do clone é um link simbólico, e o `engine/cmake/hay
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** O job da CI dá hoje ao emulador todos os núcleos do runner de propósito, porque os serviços das APIs do Google trabalham nos primeiros minutos depois do boot enquanto os testes rodam, então só cortar núcleos troca uma fome pela outra. O custo do desenho por software cresce com os pixels da tela, e o perfil `medium_phone` tem 1080 por 2400. Na matriz 50071660687 do carplay-rides apareceu outro sintoma da mesma fome: a versão protegida do projeto de testes carregou os plugins e não chegou a registrar a API gráfica em 180 segundos. Uma linha nova, android-ci-emulator, mede no runner da CI a tela e os núcleos com uma branch de sonda e fica com o ajuste que deixa as duas partes com CPU sem mudar o que os testes conferem.
+- **Progress:** O job da CI dá ao emulador todos os núcleos do runner de propósito, porque os serviços das APIs do Google trabalham nos primeiros minutos depois do boot enquanto os testes rodam, então só cortar núcleos troca uma fome pela outra, e o custo do desenho por software cresce com os pixels da tela (o perfil `medium_phone` tem 1080 por 2400). A linha android-ci-emulator abriu o ramo de sondagem android-ci-probe (execução 50085783787), que mede no runner da CI os perfis medium_phone e small_phone com 4, 3 e 2 núcleos, três partidas da release protegida e duas rodadas dos testes de UI cada, com a carga e a pressão de CPU do runner e do emulador. A partida que travou na matriz 50071660687 não mostrou o primeiro quadro em 10 s e o log do dispositivo não foi guardado, então a correção também guarda o log do aparelho em toda falha do job.
 
 #### Description
 
