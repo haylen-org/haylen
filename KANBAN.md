@@ -17926,7 +17926,7 @@ Em 2026-12-17 a linha 3d-graphics-stage viu que uma vista 3D que limpa só a pro
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 6
-- **Progress:** Causa achada: o onDestroy da activity espera para sempre porque a última passada do thread de quadros, que não pegou mensagem nenhuma, zerava a marca de mensagens tratadas depois de marcar o Detached, e o thread da UI perdia o aviso. A correção: a classe AndroidHandledMessages marca como tratadas só as mensagens que o thread pegou, então a marca nunca volta. Teste de regressão no host (falha sem a correção) e teste de UI RelaunchTests que relança a activity 8 vezes no meio da abertura pela paleta do sistema. Falta a sonda no emulador da CI e o push, e depois entra no próximo trem.
+- **Progress:** O teste da câmera (CameraTests) falhava às vezes na CI porque o plugin de demonstração convertia cada quadro de 640x480 com cerca de dois milhões de chamadas ao ByteBuffer. No emulador da CI isso dava uns 0,6 quadros por segundo, e o teste precisa de 30 quadros em 60 s: passou com 47 s e falhou com 11 quadros em 68 s. A correção (android-demo-camera, e88fef0b7) copia cada plano de uma vez e converte em arrays, com a mesma conta e os mesmos bytes, sem mudar o teste nem o tempo de espera. As sondas estão rodando.
 
 #### Description
 
