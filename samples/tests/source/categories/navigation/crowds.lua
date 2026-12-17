@@ -29,8 +29,8 @@ Crowds.radius = 0.4
 Crowds.speed = 3.5
 Crowds.spacing = 1.2
 
--- The color of each group in sRGB.
-Crowds.groups = {{r = 1, g = 0.79, b = 0.24, a = 1}, {r = 0.45, g = 0.65, b = 1, a = 1}}
+-- The name of the palette of the stage that paints each group.
+Crowds.groups = {'accent', 'body'}
 
 function Crowds:enter()
     self.count = 120
@@ -48,7 +48,11 @@ function Crowds:enter()
     end
     self:showLevel()
     self:fill()
-    self.orbit:frame(m.box({-18, 0, -12}, {18, 2, 12}))
+    self:look({bounds = m.box({-18, 0, -12}, {18, 2.5, 12})})
+    self:ground({size = m.vec2(36, 24)})
+    self:label({text = 'Pillar', at = m.vec3(Crowds.ringRadius, 2.5, 0), size = 0.8})
+    self:label({text = 'Planter', at = m.vec3(0, 0.8, -10.2), size = 1})
+    self:legend({{'accent', 'Gold group'}, {'body', 'Blue group'}})
     self:frame({
         hint = 'Each group heads for the other side, so the two groups cross in the middle and every agent picks a velocity that misses its neighbors and the pillars. With no avoidance they push through each other, and pushing apart keeps them farther from each other.',
         act = 'Send every agent to the spot',
@@ -62,13 +66,13 @@ function Crowds:enter()
     })
 end
 
--- Draws the plaza and bakes it, and makes a body for every agent the crowd may hold.
+-- Draws the pillars and the planters on the plinth of the stage, whose top is the plaza, bakes the plaza, and makes a body for every agent the crowd may hold.
 function Crowds:showLevel()
     local world = self:renderWorld()
     local geometry = navigation3d.newGeometry()
     local box = shapes.box(1)
-    local stone = NavDrawing.material(NavDrawing.colors.wall)
-    NavDrawing.block(world, box, NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95}), Crowds.floor.center, Crowds.floor.half, geometry)
+    local stone = self:material('stone')
+    geometry:addBox(m.obb(Crowds.floor.center, nil, Crowds.floor.half))
     local pillar = NavDrawing.cylinder(0.8, 2.5)
     for index = 1, Crowds.pillarCount do
         local angle = math.pi * 2 * index / Crowds.pillarCount
@@ -77,12 +81,12 @@ function Crowds:showLevel()
         world:add({mesh = pillar, materials = {stone}, transform = m.compose(base)})
     end
     for _, planter in ipairs(Crowds.planters) do
-        NavDrawing.block(world, box, NavDrawing.material({r = 0.42, g = 0.62, b = 0.32, a = 1}), planter.center, planter.half, geometry)
+        NavDrawing.block(world, box, self:material('good'), planter.center, planter.half, geometry)
     end
     self.mesh = navigation3d.build(geometry, {agentRadius = Crowds.radius, tileSize = 16})
 
     local body = NavDrawing.cylinder(Crowds.radius, 1.6)
-    local materials = {NavDrawing.material(Crowds.groups[1]), NavDrawing.material(Crowds.groups[2])}
+    local materials = {self:material(Crowds.groups[1]), self:material(Crowds.groups[2])}
     self.bodies = {}
     for index = 1, Crowds.maxAgents do
         self.bodies[index] = world:add({mesh = body, materials = {materials[(index - 1) % 2 + 1]}, visible = false})
