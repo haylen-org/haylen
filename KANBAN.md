@@ -18189,7 +18189,7 @@ Em 2026-12-17 o dono pediu que o Music Streaming apareça no carro como app de �
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Um agente leva o Ride Hailing ao Android Auto pelo plugin car-app do haylen-plugins, com o mapa da cidade do app na tela do carro, provado no head unit de desktop com o moto g8 plus do dono.
+- **Progress:** O moto g8 plus do dono, no Android 10, não roda mais o Android Auto: com o head unit de desktop conectado, a configuração recusou o carro com "Este smartphone não tem mais suporte ao Android Auto", e o Google pede o Android 11 ou mais novo. A prova pelo celular espera o dono escolher entre emprestar um Android 11 ou mais novo ou ficar só com o emulador do Android Automotive OS. Enquanto isso, a linha faz o módulo Android do plugin rides-car com a androidx.car.app 1.8.0 e os testes no emulador do Android Automotive OS na round7.
 
 #### Description
 
