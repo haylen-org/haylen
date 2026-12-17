@@ -1,6 +1,5 @@
 -- The spatial structures of 3D: three hundred boxes of many sizes floating over a floor, stored in the structure that the person picks, a spatial hash, a loose octree, a tree of boxes, a bounding volume hierarchy or a k-d tree, and asked by the query that the person picks, a box, a sphere, the frustum of a small camera, a ray or the nearest boxes. The person drags the probe and the point it aims at, sets the size of the query and how many it finds, and lets the boxes drift, which every structure follows. The boxes that the query finds light up. The code card shows the calls with the values on screen.
 local collections = require('haylen.collections')
-local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local profiler = require('haylen.debug')
@@ -30,9 +29,6 @@ SpatialStructures.fieldOfView = math.rad(40)
 SpatialStructures.aspect = 1.5
 SpatialStructures.nearPlane = 0.3
 
--- The colors of the boxes and of what the query finds, in sRGB.
-SpatialStructures.plain = {r = 1, g = 1, b = 1, a = 1}
-SpatialStructures.found = {r = 1, g = 0.5, b = 0.15, a = 1}
 
 function SpatialStructures:enter()
     self.structureKind = 'bvh'
@@ -48,7 +44,9 @@ function SpatialStructures:enter()
     self.lit = {}
     self:showItems()
     self:makeStructure()
-    self.orbit:frame(m.box({-10, 0, -10}, {10, 6, 10}))
+    self:look({bounds = m.box({-10, 0, -10}, {10, 6, 10})})
+    self:ground()
+    self:legend({{'resting', 'Box'}, {'bad', 'Found'}, {'accent', 'Query'}})
 
     self:addHandle({id = 'probe', text = 'Probe', color = Test.warm, box = m.box({-10, 0.5, -10}, {10, 6, 10}), get = function() return self.probe end, set = function(point) self.probe = point end})
     self:addHandle({id = 'aim', text = 'Aim', color = Test.accent, box = m.box({-10, 0.5, -10}, {10, 6, 10}), get = function() return self.aim end, set = function(point) self.aim = point end})
@@ -69,18 +67,14 @@ function SpatialStructures:enter()
     })
 end
 
--- Scatters the boxes and draws them, and makes the shapes that show the query.
+-- Scatters the boxes and draws them over the plinth of the stage, and makes the shapes that show the query.
 function SpatialStructures:showItems()
     local world = self:renderWorld()
     local box = shapes.box(1)
-    world:add({mesh = shapes.floor(24), materials = {NavDrawing.material(NavDrawing.colors.ground, {roughness = 0.95})}})
     local random = m.random(SpatialStructures.seed)
     local space = SpatialStructures.space
-    local palette = {{r = 0.62, g = 0.8, b = 1, a = 1}, {r = 0.8, g = 0.7, b = 1, a = 1}, {r = 0.7, g = 0.95, b = 0.8, a = 1}}
-    local materials = {}
-    for index, color in ipairs(palette) do
-        materials[index] = NavDrawing.material(color, {roughness = 0.6})
-    end
+    self.plainMaterials = {self:material('resting')}
+    self.foundMaterials = {self:material('bad')}
     self.items = {}
     self.instances = {}
     self.bounds = collections.newFloatBuffer(SpatialStructures.itemCount * 6)
@@ -93,7 +87,7 @@ function SpatialStructures:showItems()
             width = random:range(0.2, 1), height = random:range(0.2, 1), depth = random:range(0.2, 1),
             phase = random:range(0, math.pi * 2),
         }
-        item.instance = world:add({mesh = box, materials = {materials[index % 3 + 1]}})
+        item.instance = world:add({mesh = box, materials = self.plainMaterials})
         self.matrices:set((index - 1) * 16 + 1, item.width, 0, 0, 0, 0, item.height, 0, 0, 0, 0, item.depth, 0, item.x, item.y, item.z, 1)
         self.items[index] = item
         self.instances[index] = item.instance
@@ -101,16 +95,15 @@ function SpatialStructures:showItems()
     world:setTransforms(self.instances, self.matrices)
     self:writeBounds()
 
-    local unlit = {model = 'unlit', doubleSided = true}
-    local shell = NavDrawing.material({r = 1, g = 0.79, b = 0.24, a = 0.18}, unlit)
+    local shell = self:material('accent', {opacity = 0.18, doubleSided = true})
     self.boxShape = world:add({mesh = box, materials = {shell}, castsShadows = false, visible = false})
     self.sphereShape = world:add({mesh = shapes.sphere(1), materials = {shell}, castsShadows = false, visible = false})
-    local edge = NavDrawing.material({r = 1, g = 0.79, b = 0.24, a = 1}, {model = 'unlit'})
+    local edge = self:material('accent')
     self.edges = {}
     for index = 1, 20 do
         self.edges[index] = NavDrawing.Line(world, box, edge, 0.05)
     end
-    self.probeMarker = world:add({mesh = shapes.sphere(0.2), materials = {NavDrawing.material(NavDrawing.colors.path)}})
+    self.probeMarker = world:add({mesh = shapes.sphere(0.2), materials = {self:material('accent')}})
 end
 
 -- Writes the box of every item and the sphere around it into the buffers that the structures read in one call.
@@ -195,18 +188,18 @@ function SpatialStructures:ask()
     return self.structure:kNearest(self.probe, self.limit, math.huge, self.answers)
 end
 
--- Lights the items that the query found and puts the others back to their plain color, touching only the items that changed.
+-- Paints the items that the query found and puts the others back to their plain material, touching only the items that changed.
 function SpatialStructures:light(found)
     local now = {}
     for _, item in ipairs(found) do
         now[item] = true
         if not self.lit[item] then
-            item.instance.tint = SpatialStructures.found
+            item.instance.materials = self.foundMaterials
         end
     end
     for item in pairs(self.lit) do
         if not now[item] then
-            item.instance.tint = SpatialStructures.plain
+            item.instance.materials = self.plainMaterials
         end
     end
     self.lit = now
