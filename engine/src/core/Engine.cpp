@@ -62,10 +62,23 @@ std::atomic<bool>& Engine::Claim::getClaimed() noexcept {
     return claimed;
 }
 
-PluginSet Engine::createPlugins(platform::Host& host, Application& application) {
+PluginSet Engine::createPlugins(platform::Host& host, Application& application, const AppConfig::EnginePlugins& engine) {
     PluginSet set(host.getKernel());
     plugins::BuiltInPlugins::addAll(set, host);
     application.configurePlugins(set);
+
+    for (const std::string& id : engine.remove) {
+        if (!set.contains(id)) {
+            throw std::invalid_argument(std::format("The \"engine.remove\" list of \"haylen.json\" names the plugin \"{}\", which the app does not have. Name a plugin of the engine or of the app, such as \"haylen.video\".", id));
+        }
+
+        set.remove(id);
+    }
+
+    for (const auto& [service, id] : engine.choose) {
+        set.choose(service, id);
+    }
+
     return set;
 }
 

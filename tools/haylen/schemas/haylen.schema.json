@@ -213,6 +213,24 @@
             "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_-]*$"},
             "additionalProperties": {"$ref": "#/$defs/nativeLibrary"}
         },
+        "engine": {
+            "type": "object",
+            "description": "The plugins of the engine that the app removes and the plugin that it chooses for each service that several plugins provide, which the engine applies before any Lua runs.",
+            "additionalProperties": false,
+            "properties": {
+                "remove": {
+                    "type": "array",
+                    "description": "The ids of the plugins that the app leaves out, such as \"haylen.video\".",
+                    "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"},
+                    "uniqueItems": true
+                },
+                "choose": {
+                    "type": "object",
+                    "description": "The id of the plugin that provides each service, by the name of the service, such as {\"haylen.physics2d.Backends\": \"my-physics\"}.",
+                    "additionalProperties": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"}
+                }
+            }
+        },
         "plugins": {
             "type": "object",
             "description": "The plugins of the app by their id.",

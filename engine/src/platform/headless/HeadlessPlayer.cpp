@@ -168,7 +168,8 @@ std::unique_ptr<core::Engine> HeadlessPlayer::returnToLauncher(HeadlessHost& hos
 
 std::unique_ptr<core::Engine> HeadlessPlayer::launch(HeadlessHost& host, const std::shared_ptr<io::Package>& package) {
     std::unique_ptr<core::Application> application = core::Application::create();
-    core::PluginSet plugins = core::Engine::createPlugins(host, *application);
+    const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*package);
+    core::PluginSet plugins = core::Engine::createPlugins(host, *application, enginePlugins);
     core::AppConfig config = core::AppConfig::fromPackage(*package, plugins.getConfigSections());
     application->configure(config);
     host.setTransparencySupported(config.window.transparent);
