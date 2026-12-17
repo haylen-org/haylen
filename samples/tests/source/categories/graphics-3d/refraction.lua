@@ -47,6 +47,7 @@ glass.attenuationDistance = math.huge
 ball.transform = m.compose({0.00, 0.55, 0.60})]]
 
 function Refraction:enter()
+    self:look({bounds = m.box({-2.3, 0, -2}, {2.3, 1.8, 1.3})})
     local world = self:renderWorld()
     local light = graphics3d.newMaterial({baseColor = {r = 0.85, g = 0.83, b = 0.78, a = 1}, roughness = 0.8})
     local dark = graphics3d.newMaterial({baseColor = {r = 0.25, g = 0.25, b = 0.28, a = 1}, roughness = 0.8})
@@ -57,7 +58,7 @@ function Refraction:enter()
             world:add({mesh = tile, materials = {material}, transform = m.compose({-2.25 + column * 0.5, 0, -2.25 + row * 0.5})})
         end
     end
-    local bar = shapes.box(1)
+    local bar = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     for index, color in ipairs(Refraction.bars) do
         local paint = graphics3d.newMaterial({baseColor = color, roughness = 0.6})
         world:add({mesh = bar, materials = {paint}, transform = m.compose({-1.8 + (index - 1) * 0.6, 0.9, -1.8}, nil, {0.3, 1.8, 0.3})})
@@ -68,7 +69,6 @@ function Refraction:enter()
     self.ball = world:add({mesh = shapes.sphere(Refraction.radius), materials = {self.glass}})
     self:eye().clear = 'color'
     self:eye().clearColor = {r = 0.2, g = 0.24, b = 0.3, a = 1}
-    self.orbit:frame(m.box({-2.3, 0, -2}, {2.3, 1.8, 1.3}))
     local items = {}
     for _, kind in ipairs(Refraction.kinds) do
         items[#items + 1] = {id = kind.id, text = kind.text}
