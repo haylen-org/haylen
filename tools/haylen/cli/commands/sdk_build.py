@@ -4,7 +4,7 @@ from pathlib import Path
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.core.configuration import Configuration
+from haylen.model.configuration import Configuration
 from haylen.sdk.sdk_builder import SdkBuilder
 
 

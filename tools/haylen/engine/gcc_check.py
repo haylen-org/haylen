@@ -1,11 +1,11 @@
 import json
 from pathlib import Path
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.engine.engine_tree import EngineTree
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.path_tool import PathTool
 

@@ -4,11 +4,11 @@ import shutil
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.core.app_category import AppCategory
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
+from haylen.model.app_category import AppCategory
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
 
 
 class AppScaffold:

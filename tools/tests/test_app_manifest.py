@@ -3,11 +3,11 @@ import re
 
 import pytest
 
-from haylen.core.app_category import AppCategory
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
+from haylen.model.app_category import AppCategory
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
 from tests.support.tooling_fixture import ToolingFixture
 
 

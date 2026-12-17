@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from haylen.core.repository import Repository
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.verification_check import VerificationCheck
+from haylen.model.build_product import BuildProduct
+from haylen.model.verification_check import VerificationCheck
 from testport.linked_parts import LinkedParts
 
 

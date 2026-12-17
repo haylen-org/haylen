@@ -5,7 +5,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.repository import Repository
-from haylen.plugins.app_plugins import AppPlugins
+from haylen.resolution.app_plugins import AppPlugins
 
 
 class PluginAddCommand(Command):

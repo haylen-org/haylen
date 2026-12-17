@@ -2,19 +2,19 @@ import shlex
 import subprocess
 import threading
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
+from haylen.model.build_product import BuildProduct
+from haylen.model.configuration import Configuration
+from haylen.model.device import Device
+from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.android.android_bundle_install import AndroidBundleInstall
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.device import Device
-from haylen.platforms.launch_request import LaunchRequest
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
 

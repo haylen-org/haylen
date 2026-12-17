@@ -4,9 +4,9 @@ import pytest
 
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.missing_keys_error import MissingKeysError
+from haylen.model.signing_request import SigningRequest
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
 from haylen.platforms.android.java_properties import JavaProperties
-from haylen.platforms.signing_request import SigningRequest
 from tests.platforms.android.android_fixture import AndroidFixture
 
 

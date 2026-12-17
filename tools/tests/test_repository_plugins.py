@@ -2,7 +2,7 @@ import shutil
 from typing import ClassVar
 
 from haylen.core.repository import Repository
-from haylen.plugins.plugin_manifest import PluginManifest
+from haylen.model.plugin_manifest import PluginManifest
 
 
 class RepositoryPluginsTest:

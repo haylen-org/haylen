@@ -3,7 +3,7 @@ import argparse
 from haylen.cli.command_session import CommandSession
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.platforms.backend_registry import BackendRegistry
+from haylen.extensions.backend_registry import BackendRegistry
 
 
 class ContentArguments:
@@ -28,7 +28,7 @@ class ContentArguments:
 
     @staticmethod
     def releases(session: CommandSession) -> ProtectedReleases:
-        return ProtectedReleases.locate(session.context, session.registry)
+        return ProtectedReleases(session.context, session.pipeline.content_tool())
 
     @staticmethod
     def report(session: CommandSession, text: str) -> list[str]:

@@ -4,9 +4,9 @@ from collections.abc import Mapping
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.errors.haylen_error import HaylenError
-from haylen.platforms.capability import Capability
-from haylen.platforms.device import Device
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
+from haylen.model.capability import Capability
+from haylen.model.device import Device
 
 
 class DevicesCommand(Command):

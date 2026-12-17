@@ -6,24 +6,24 @@ from typing import ClassVar
 
 import pytest
 
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
-from haylen.core.product_request import ProductRequest
-from haylen.core.project_resolver import ProjectResolver
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_folders import ProductFolders
+from haylen.model.product_request import ProductRequest
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_manifest import SdkManifest
 from haylen.platforms.apple.apple_backend import AppleBackend
 from haylen.platforms.apple.apple_engine_port import AppleEnginePort
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.apple_targets import AppleTargets
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_folders import ProductFolders
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_resolver import PluginResolver
-from haylen.plugins.plugin_source import PluginSource
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.plugin_source import PluginSource
+from haylen.resolution.project_resolver import ProjectResolver
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.xcodegen import XcodeGen
 from tests.support.recorded_commands import RecordedCommands

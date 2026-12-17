@@ -8,8 +8,8 @@ from haylen.cli.command_session import CommandSession
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
+from haylen.model.resolved_product import ResolvedProduct
 
 
 class ProjectInspectCommand(Command):

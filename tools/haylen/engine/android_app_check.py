@@ -4,17 +4,17 @@ import time
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.app_manifest import AppManifest
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.web_start_report import WebStartReport
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.product_request import ProductRequest
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk

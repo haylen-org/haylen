@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import ClassVar, TextIO
 
 from haylen.core.errors.build_error import BuildError
+from haylen.core.process import Process
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.console_line import ConsoleLine
 from haylen.development.development_server import DevelopmentServer
 from haylen.development.key_reader import KeyReader
-from haylen.process import Process
-from haylen.terminal import Terminal
 
 
 class RunSession:

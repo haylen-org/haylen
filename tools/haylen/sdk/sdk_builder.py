@@ -1,12 +1,12 @@
 from pathlib import Path
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.sdk_request import SdkRequest
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.configuration import Configuration
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
 
 
 class SdkBuilder:

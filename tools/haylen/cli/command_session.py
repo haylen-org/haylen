@@ -1,10 +1,10 @@
 from functools import cached_property
 
-from haylen.core.app_pipeline import AppPipeline
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.pipeline.app_pipeline import AppPipeline
 from haylen.sdk.sdk_catalog import SdkCatalog
-from haylen.terminal import Terminal
 
 
 class CommandSession:

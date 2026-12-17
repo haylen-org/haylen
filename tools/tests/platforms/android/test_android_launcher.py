@@ -5,9 +5,9 @@ import pytest
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.development.app_run import AppRun
+from haylen.model.build_product import BuildProduct
+from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.android.android_launcher import AndroidLauncher
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.launch_request import LaunchRequest
 from tests.platforms.android.android_fixture import AndroidFixture
 
 

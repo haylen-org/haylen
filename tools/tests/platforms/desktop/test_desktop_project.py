@@ -6,16 +6,19 @@ from types import MappingProxyType
 
 import pytest
 
-from haylen.core.app_category import AppCategory
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
+from haylen.cmake.cmake_app import CMakeApp
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
-from haylen.core.generic_verifier import GenericVerifier
-from haylen.core.project_resolver import ProjectResolver
 from haylen.core.repository import Repository
-from haylen.native.cmake_app import CMakeApp
-from haylen.platforms.build_product import BuildProduct
+from haylen.model.app_category import AppCategory
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.configuration import Configuration
+from haylen.model.package_request import PackageRequest
+from haylen.model.preparation_state import PreparationState
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.verification_check import VerificationCheck
+from haylen.pipeline.generic_verifier import GenericVerifier
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
@@ -23,10 +26,7 @@ from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
 from haylen.platforms.desktop.linux_categories import LinuxCategories
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.platforms.desktop.windows_resources import WindowsResources
-from haylen.platforms.package_request import PackageRequest
-from haylen.platforms.preparation_state import PreparationState
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.verification_check import VerificationCheck
+from haylen.resolution.project_resolver import ProjectResolver
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
 

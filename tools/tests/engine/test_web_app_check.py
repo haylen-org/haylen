@@ -10,7 +10,7 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.served_site import ServedSite
 from haylen.engine.web_app_check import WebAppCheck
-from haylen.platforms.verification_report import VerificationReport
+from haylen.model.verification_report import VerificationReport
 from haylen.toolchains.emscripten import Emscripten
 from tests.support.recorded_commands import RecordedCommands
 

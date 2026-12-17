@@ -4,13 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from haylen.core.repository import Repository
+from haylen.model.product_folders import ProductFolders
+from haylen.model.verification_check import VerificationCheck
+from haylen.native.machine_folders import MachineFolders
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_verifier import AndroidVerifier
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_verifier import AppleVerifier
-from haylen.platforms.machine_folders import MachineFolders
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.verification_check import VerificationCheck
 from haylen.platforms.web.web_backend import WebBackend
 
 
@@ -110,7 +110,7 @@ class MachineFoldersTest:
             archive.writestr(entry, b"\0" + str(tmp_path / "plugins" / "store" / "native" / "Store.cpp").encode())
         android = tmp_path / "android-sdk"
         android.mkdir()
-        verifier = AndroidVerifier(SimpleNamespace(environment={"ANDROID_HOME": str(android)}), lambda: None)
+        verifier = AndroidVerifier(SimpleNamespace(environment={"ANDROID_HOME": str(android)}))
         apk = AndroidApk(product.path)
 
         clean = verifier.machine_folders(product, apk, apk.entries(), tmp_path / "missing.aab")
@@ -154,7 +154,7 @@ class MachineFoldersTest:
             apk.writestr("lib/x86_64/libnative-test.so", b"\x7fELF" + str(header).encode() + b"\0")
         apk = AndroidApk(product.path)
 
-        check = AndroidVerifier(SimpleNamespace(environment={"ANDROID_HOME": str(android)}), lambda: None).machine_folders(product, apk, apk.entries(), tmp_path / "missing.aab")
+        check = AndroidVerifier(SimpleNamespace(environment={"ANDROID_HOME": str(android)})).machine_folders(product, apk, apk.entries(), tmp_path / "missing.aab")
 
         assert check.outcome is VerificationCheck.Outcome.FAILED
         assert check.detail.startswith(f'The file "lib/x86_64/libnative-test.so" of `{Repository.shown(product.path)}` names the folder `{android.as_posix()}` of this machine')

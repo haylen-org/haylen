@@ -8,8 +8,8 @@ from haylen.development.development_server import DevelopmentServer
 from haylen.development.run_session import RunSession
 from haylen.development.server_options import ServerOptions
 from haylen.development.site_server import SiteServer
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.launch_request import LaunchRequest
+from haylen.model.build_product import BuildProduct
+from haylen.model.launch_request import LaunchRequest
 
 
 class SiteRun:

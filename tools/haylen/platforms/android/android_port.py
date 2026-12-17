@@ -2,23 +2,23 @@ import json
 import shutil
 from typing import ClassVar
 
+from haylen.cmake.cmake_tree import CMakeTree
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
-from haylen.core.target_environment import TargetEnvironment
-from haylen.native.cmake_tree import CMakeTree
+from haylen.extensions.contract import Contract
+from haylen.extensions.engine_port import EnginePort
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.port_description import PortDescription
+from haylen.model.port_target import PortTarget
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
+from haylen.model.sdk_slice import SdkSlice
+from haylen.model.target_environment import TargetEnvironment
 from haylen.platforms.android.android_library_check import AndroidLibraryCheck
 from haylen.platforms.android.android_platform import AndroidPlatform
-from haylen.platforms.contract import Contract
-from haylen.platforms.engine_port import EnginePort
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.port_description import PortDescription
-from haylen.platforms.port_target import PortTarget
-from haylen.platforms.sdk_request import SdkRequest
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.sdk_slice import SdkSlice
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.build_tools import BuildTools

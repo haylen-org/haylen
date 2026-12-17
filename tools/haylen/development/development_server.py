@@ -11,22 +11,22 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
-from haylen.assets.app_shaders import AppShaders
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.development_error import DevelopmentError
 from haylen.core.errors.haylen_error import HaylenError
-from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.debug_relay import DebugRelay
 from haylen.development.development_client import DevelopmentClient
 from haylen.development.development_record import DevelopmentRecord
 from haylen.development.websocket import WebSocket
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_resolver import PluginResolver
-from haylen.plugins.plugin_source import PluginSource
-from haylen.sdk.selected_sdk import SelectedSdk
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.package_layout import PackageLayout
+from haylen.model.selected_sdk import SelectedSdk
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.plugin_source import PluginSource
+from haylen.shaders.app_shaders import AppShaders
 
 
 class DevelopmentServer:

@@ -1,8 +1,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from haylen.process import Process
-from haylen.terminal import Terminal
+from haylen.core.process import Process
+from haylen.core.terminal import Terminal
 
 
 @dataclass(frozen=True)

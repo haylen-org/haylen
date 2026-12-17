@@ -3,16 +3,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
-from haylen.engine.engine_tree import EngineTree
 from haylen.engine.gpu_test_results import GpuTestResults
+from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.toolchains.apple_sdk import AppleSdk
-from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class AppleGpuTests:

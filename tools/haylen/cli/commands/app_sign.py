@@ -7,7 +7,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.option_values import OptionValues
 from haylen.core.repository import Repository
-from haylen.platforms.signing_request import SigningRequest
+from haylen.model.signing_request import SigningRequest
 
 
 class AppSignCommand(Command):

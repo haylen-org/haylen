@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from haylen.assets.app_shaders import AppShaders
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.selected_sdk import SelectedSdk
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.selected_sdk import SelectedSdk
+from haylen.shaders.app_shaders import AppShaders
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from tests.support.tooling_fixture import ToolingFixture
 

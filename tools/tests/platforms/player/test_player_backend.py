@@ -4,14 +4,14 @@ from typing import ClassVar
 
 import pytest
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
-from haylen.platforms.launch_request import LaunchRequest
+from haylen.model.configuration import Configuration
+from haylen.model.launch_request import LaunchRequest
+from haylen.model.preparation_state import PreparationState
+from haylen.model.verification_check import VerificationCheck
 from haylen.platforms.player import player_backend
 from haylen.platforms.player.player_backend import PlayerBackend
-from haylen.platforms.preparation_state import PreparationState
-from haylen.platforms.verification_check import VerificationCheck
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
 

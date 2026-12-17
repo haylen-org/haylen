@@ -8,10 +8,15 @@ from pathlib import Path
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
-from haylen.core.configuration import Configuration
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.build_product import BuildProduct
+from haylen.model.configuration import Configuration
+from haylen.model.verification_check import VerificationCheck
+from haylen.model.verification_report import VerificationReport
+from haylen.native.machine_folders import MachineFolders
+from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_project import AppleProject
@@ -21,12 +26,6 @@ from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.property_lists import PropertyLists
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.machine_folders import MachineFolders
-from haylen.platforms.symbol_resolution import SymbolResolution
-from haylen.platforms.verification_check import VerificationCheck
-from haylen.platforms.verification_report import VerificationReport
 
 
 class AppleVerifier:
@@ -107,7 +106,7 @@ class AppleVerifier:
         checks.append(self.check("resources", not absent_resources, "The app holds the resources of its plugins.", f"The app lacks the resources {', '.join(absent_resources)} of its plugins."))
 
         if resolved.configuration is Configuration.RELEASE:
-            releases = ProtectedReleases.locate(self.context, BackendRegistry.discover(self.context))
+            releases = ProtectedReleases.of(self.context, resolved)
             folder = bundle.package.relative_to(product.path).as_posix()
             checks += releases.inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(product.path), folder)
             dsym = product.prepared.folders.symbols / f"{product.path.name}.dSYM"

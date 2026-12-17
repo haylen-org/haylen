@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from haylen.native.cmake_tree import CMakeTree
-from haylen.toolchains.toolchain_identity import ToolchainIdentity
+from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.toolchain_identity import ToolchainIdentity
 from tests.support.recorded_commands import RecordedCommands
 
 

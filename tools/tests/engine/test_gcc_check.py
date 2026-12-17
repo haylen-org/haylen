@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.engine.engine_tree import EngineTree
 from haylen.engine.gcc_check import GccCheck
 from haylen.toolchains.build_tools import BuildTools
 from tests.support.recorded_commands import RecordedCommands

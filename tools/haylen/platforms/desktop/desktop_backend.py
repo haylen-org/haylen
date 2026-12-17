@@ -4,15 +4,12 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar
 
+from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.protected_releases import ProtectedReleases
 from haylen.content.release_entry import ReleaseEntry
 from haylen.content.release_package import ReleasePackage
 from haylen.content.steam_depots import SteamDepots
-from haylen.core.app_category import AppCategory
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
@@ -20,49 +17,51 @@ from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.core.target_environment import TargetEnvironment
-from haylen.core.target_id import TargetId
 from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
-from haylen.native.cmake_tree import CMakeTree
+from haylen.extensions.contract import Contract
+from haylen.extensions.platform_backend import PlatformBackend
+from haylen.model.app_category import AppCategory
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.launch_request import LaunchRequest
+from haylen.model.merge_mode import MergeMode
+from haylen.model.override_section import OverrideSection
+from haylen.model.package_request import PackageRequest
+from haylen.model.platform_description import PlatformDescription
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_component import ProductComponent
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.target_description import TargetDescription
+from haylen.model.target_environment import TargetEnvironment
+from haylen.model.target_id import TargetId
+from haylen.model.verification_check import VerificationCheck
+from haylen.model.verification_report import VerificationReport
+from haylen.native.desktop_system import DesktopSystem
 from haylen.native.elf_symbols import ElfSymbols
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.capability import Capability
-from haylen.platforms.contract import Contract
-from haylen.platforms.contribution_type import ContributionType
+from haylen.native.host_native_libraries import HostNativeLibraries
+from haylen.native.machine_folders import MachineFolders
+from haylen.native.prefix_maps import PrefixMaps
+from haylen.native.symbol_files import SymbolFiles
+from haylen.native.symbol_resolution import SymbolResolution
+from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.pipeline.preparation import Preparation
 from haylen.platforms.desktop.appimage_tools import AppImageTools
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.desktop_links import DesktopLinks
 from haylen.platforms.desktop.desktop_project import DesktopProject
-from haylen.platforms.desktop.desktop_system import DesktopSystem
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
-from haylen.platforms.desktop.host_native_libraries import HostNativeLibraries
 from haylen.platforms.desktop.inno_setup import InnoSetup
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.platforms.desktop.pdb_symbols import PdbSymbols
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.launch_request import LaunchRequest
-from haylen.platforms.machine_folders import MachineFolders
-from haylen.platforms.merge_mode import MergeMode
-from haylen.platforms.override_section import OverrideSection
-from haylen.platforms.package_request import PackageRequest
-from haylen.platforms.platform_backend import PlatformBackend
-from haylen.platforms.platform_description import PlatformDescription
-from haylen.platforms.prefix_maps import PrefixMaps
-from haylen.platforms.preparation import Preparation
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_component import ProductComponent
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.symbol_files import SymbolFiles
-from haylen.platforms.symbol_resolution import SymbolResolution
-from haylen.platforms.target_description import TargetDescription
-from haylen.platforms.verification_check import VerificationCheck
-from haylen.platforms.verification_report import VerificationReport
-from haylen.plugins.core_contributions import CoreContributions
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.path_tool import PathTool
@@ -188,9 +187,6 @@ class DesktopBackend(PlatformBackend):
     def profile(self, product: ResolvedProduct) -> str:
         return self.describe().target(product.target_name).release_profile
 
-    def releases(self) -> ProtectedReleases:
-        return ProtectedReleases.locate(self.context, BackendRegistry.discover(self.context))
-
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
         """Generates the project, after the staged package of a Debug build, or the protected release with the bootstrap of a Release build, which the content tool builds every time, since the keys of the app are no input of the preparation, and the native libraries of this machine."""
         platform = product.platform
@@ -202,7 +198,7 @@ class DesktopBackend(PlatformBackend):
 
         bootstrap = None
         if release:
-            releases = self.releases()
+            releases = ProtectedReleases.of(self.context, product)
             built = releases.build(ReleasePackage.of(product), self.profile(product), product.request.previous_release)
             content = built.shipped
             bootstrap = releases.bootstrap_source(product.app, self.profile(product))
@@ -258,7 +254,7 @@ class DesktopBackend(PlatformBackend):
         checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, DesktopBackend.native_folder(product.prepared.folders))
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
-            checks += self.releases().inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
+            checks += ProtectedReleases.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
             checks += self.symbols(product, layout)
         return VerificationReport(tuple(checks))
 

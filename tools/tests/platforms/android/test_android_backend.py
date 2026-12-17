@@ -1,15 +1,15 @@
 import json
 
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.configuration import Configuration
 from haylen.core.repository import Repository
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.configuration import Configuration
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
 from haylen.platforms.android.android_backend import AndroidBackend
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
 from haylen.platforms.android.android_port import AndroidPort
 from haylen.platforms.android.android_signing_key import AndroidSigningKey
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.sdk_request import SdkRequest
-from haylen.sdk.sdk_manifest import SdkManifest
 from tests.content.recording_content_tool import RecordingContentTool
 from tests.platforms.android.android_fixture import AndroidFixture
 from tests.support.tooling_fixture import ToolingFixture
@@ -46,7 +46,7 @@ class AndroidBackendTest:
         monkeypatch.setattr(Repository, "APPS", tmp_path / "apps")
         monkeypatch.setenv("HOME", str(tmp_path / "home"))
         tool = RecordingContentTool(fixture.context)
-        monkeypatch.setattr(AndroidBackend, "releases", lambda backend: ProtectedReleases(backend.context, tool))
+        monkeypatch.setattr(ProtectedReleases, "of", staticmethod(lambda context, product: ProtectedReleases(context, tool)))
         app = fixture.app({})
 
         prepared = fixture.prepare(fixture.resolve(app, "Release"))

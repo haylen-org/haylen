@@ -4,16 +4,16 @@ from pathlib import Path
 
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.frozen import Frozen
-from haylen.core.product_inputs import ProductInputs
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
+from haylen.model.implementation import Implementation
+from haylen.model.merged_contribution import MergedContribution
+from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.resolved_plugin import ResolvedPlugin
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.pipeline.product_inputs import ProductInputs
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_template import AndroidTemplate
-from haylen.plugins.implementation import Implementation
-from haylen.plugins.merged_contribution import MergedContribution
-from haylen.plugins.parameter_substitution import ParameterSubstitution
-from haylen.plugins.plugin_manifest import PluginManifest
-from haylen.plugins.resolved_plugin import ResolvedPlugin
+from haylen.resolution.parameter_substitution import ParameterSubstitution
 
 
 @dataclass(frozen=True)

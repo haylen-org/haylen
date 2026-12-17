@@ -1,13 +1,28 @@
 from pathlib import Path
 
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.core.target_id import TargetId
+from haylen.extensions.contract import Contract
+from haylen.extensions.platform_backend import PlatformBackend
+from haylen.model.app_manifest import AppManifest
+from haylen.model.build_product import BuildProduct
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.device import Device
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.launch_request import LaunchRequest
+from haylen.model.platform_description import PlatformDescription
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_component import ProductComponent
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.target_id import TargetId
+from haylen.model.verification_report import VerificationReport
+from haylen.native.prefix_maps import PrefixMaps
+from haylen.native.symbol_files import SymbolFiles
+from haylen.pipeline.preparation import Preparation
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
@@ -20,21 +35,6 @@ from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.xcode_tools import XcodeTools
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.capability import Capability
-from haylen.platforms.contract import Contract
-from haylen.platforms.device import Device
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.launch_request import LaunchRequest
-from haylen.platforms.platform_backend import PlatformBackend
-from haylen.platforms.platform_description import PlatformDescription
-from haylen.platforms.prefix_maps import PrefixMaps
-from haylen.platforms.preparation import Preparation
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_component import ProductComponent
-from haylen.platforms.product_folders import ProductFolders
-from haylen.platforms.symbol_files import SymbolFiles
-from haylen.platforms.verification_report import VerificationReport
 
 
 class AppleBackend(PlatformBackend):

@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.app_colors import AppColors
-from haylen.core.app_kind import AppKind
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.model.app_colors import AppColors
+from haylen.model.app_kind import AppKind
 from haylen.platforms.apple.apple_engine_port import AppleEnginePort
 from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.platforms.apple.apple_targets import AppleTargets
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.toolchains.apple_sdk import AppleSdk
-from haylen.toolchains.apple_simulators import AppleSimulators
 from haylen.toolchains.simulator_diagnostics import SimulatorDiagnostics
 from tests.platforms.apple.apple_fixture import AppleFixture
 from tests.support.phone_simulator import PhoneSimulator

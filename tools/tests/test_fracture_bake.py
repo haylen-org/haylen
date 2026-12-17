@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from haylen.assets.fracture_bake import FractureBake
+from haylen.content.fracture_bake import FractureBake
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from tests.support.tooling_fixture import ToolingFixture
 

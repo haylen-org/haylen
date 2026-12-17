@@ -1,10 +1,10 @@
 import re
 
 from haylen.core.repository import Repository
-from haylen.native.static_linking import StaticLinking
+from haylen.native.desktop_system import DesktopSystem
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.apple.apple_targets import AppleTargets
-from haylen.platforms.desktop.desktop_system import DesktopSystem
+from haylen.resolution.static_linking import StaticLinking
 
 
 class PortContractTest:

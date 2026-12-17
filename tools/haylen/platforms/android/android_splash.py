@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from haylen.core.app_colors import AppColors
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
+from haylen.model.app_colors import AppColors
+from haylen.model.app_manifest import AppManifest
 
 
 class AndroidSplash:

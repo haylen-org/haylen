@@ -2,6 +2,7 @@ import subprocess
 from collections.abc import Mapping
 from typing import ClassVar
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -9,7 +10,6 @@ from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
-from haylen.engine.engine_tree import EngineTree
 from haylen.engine.gpu_test_results import GpuTestResults
 from haylen.toolchains.apple_sdk import AppleSdk
 

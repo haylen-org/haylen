@@ -5,9 +5,9 @@ import socket
 import pytest
 
 from haylen.core.errors.development_error import DevelopmentError
-from haylen.core.package_layout import PackageLayout
 from haylen.development.debug_message import DebugMessage
 from haylen.development.debug_relay import DebugRelay
+from haylen.model.package_layout import PackageLayout
 from tests.development.development_fixture import DevelopmentFixture
 
 

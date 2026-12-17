@@ -3,11 +3,11 @@ from types import MappingProxyType
 from typing import ClassVar
 
 from haylen.core.frozen import Frozen
+from haylen.model.contribution_type import ContributionType
+from haylen.model.core_contributions import CoreContributions
+from haylen.model.merge_mode import MergeMode
+from haylen.model.override_section import OverrideSection
 from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.platforms.contribution_type import ContributionType
-from haylen.platforms.merge_mode import MergeMode
-from haylen.platforms.override_section import OverrideSection
-from haylen.plugins.core_contributions import CoreContributions
 
 
 class AppleContributions:

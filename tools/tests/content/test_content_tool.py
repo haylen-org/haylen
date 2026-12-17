@@ -7,7 +7,7 @@ from haylen.content.content_tool import ContentTool
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.model.sdk_manifest import SdkManifest
 
 
 class ContentToolTest:

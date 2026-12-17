@@ -8,14 +8,14 @@ from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.app_run import AppRun
 from haylen.development.development_reach import DevelopmentReach
-from haylen.engine.unified_log import UnifiedLog
+from haylen.model.build_product import BuildProduct
+from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_devices import AppleDevices
+from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.platforms.apple.apple_target import AppleTarget
 from haylen.platforms.apple.ios_devices import IosDevices
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.launch_request import LaunchRequest
-from haylen.toolchains.apple_simulators import AppleSimulators
+from haylen.platforms.apple.unified_log import UnifiedLog
 
 
 class AppleLauncher:

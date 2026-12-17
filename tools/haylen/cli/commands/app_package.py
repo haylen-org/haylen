@@ -6,12 +6,12 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.option_values import OptionValues
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.configuration import Configuration
 from haylen.core.repository import Repository
-from haylen.platforms.capability import Capability
-from haylen.platforms.package_request import PackageRequest
-from haylen.platforms.product_folders import ProductFolders
+from haylen.model.capability import Capability
+from haylen.model.configuration import Configuration
+from haylen.model.package_request import PackageRequest
+from haylen.model.product_folders import ProductFolders
+from haylen.pipeline.report_printer import ReportPrinter
 
 
 class AppPackageCommand(Command):
