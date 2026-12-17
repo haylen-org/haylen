@@ -15,6 +15,11 @@ StretchyJoints.linkLength = 0.3
 StretchyJoints.top = 5.5
 StretchyJoints.radius = 0.25
 
+-- The gallows that holds each anchor: a post that stands beside the chain on the ground and an arm over to the anchor, in meters.
+StretchyJoints.postX = -0.8
+StretchyJoints.post = physics3d.newBox({0.16, StretchyJoints.top + 0.2, 0.16})
+StretchyJoints.arm = physics3d.newBox({0.96, 0.14, 0.16})
+
 -- The weight starts a hundred times heavier than a link. A weight a thousand times heavier throws the links of the chain alone apart, which no joint holds, as the guide explains.
 StretchyJoints.weight = 20
 StretchyJoints.passes = 10
@@ -26,12 +31,13 @@ function StretchyJoints:enter()
     self.weight = StretchyJoints.weight
     self.passes = StretchyJoints.passes
     self.tethered = true
-    self.link = physics3d.newBox({0.06, StretchyJoints.linkLength, 0.06})
+    self.link = physics3d.newBox({0.1, StretchyJoints.linkLength, 0.1})
     self.ballShape = physics3d.newSphere(StretchyJoints.radius)
     self:build()
-    -- The view frames the chains with a meter of room under the weights, which the heaviest weight of the slider stretches the chain alone into.
-    local bottom = StretchyJoints.top - StretchyJoints.links * StretchyJoints.linkLength - 0.5
-    self:look({pitch = math.rad(12), bounds = m.box({-0.5, bottom - 1, -0.25}, {0.6, StretchyJoints.top + 0.1, 0.25})})
+    -- The view frames the gallows from the ground up, with room under the weights, which the heaviest weight of the slider stretches the chain alone into.
+    self:look({pitch = math.rad(12), bounds = m.box({StretchyJoints.postX - 0.1, 0, -0.3}, {0.6, StretchyJoints.top + 0.3, 0.3})})
+    self:ground()
+    self:label({text = 'Length at rest', at = m.vec3(0.5, StretchyJoints.top - StretchyJoints.restLength() / 2, 0), size = 0.1})
     self:frame{
         code = self:source(),
         hint = 'Both chains hold a weight a hundred times heavier than one of their links, and the green line beside each chain marks its length at rest. Make the weight heavier, give the solver more passes or turn the tethers off, and pull the weight down to feel the tethers hold the chain. Press and drag a body, or hold the action button over it, to grab and throw it.',
@@ -61,6 +67,8 @@ function StretchyJoints:build()
         local world = physics3d.newWorld({owner = self, velocitySteps = self.passes})
         local anchor = world:addBody({type = 'static', shape = physics3d.newBox({0.4, 0.1, 0.4}), position = {0, top + 0.05, 0}})
         self:show(anchor, {pane = index})
+        self:showPart(function() return m.vec3(StretchyJoints.postX, (StretchyJoints.top + 0.2) / 2, 0), m.quat() end, {shape = StretchyJoints.post, pane = index, color = 'wood'})
+        self:showPart(function() return m.vec3(StretchyJoints.postX / 2 + 0.08, top + 0.17, 0), m.quat() end, {shape = StretchyJoints.arm, pane = index, color = 'wood'})
         local weight = world:addBody({shape = self.ballShape, position = {0, bottom - StretchyJoints.radius, 0}, mass = self.weight})
         local chain = world:addChain({start = {0, top, 0}, ['end'] = {0, bottom, 0}, links = StretchyJoints.links, shape = self.link, mass = 0.2, startBody = anchor, endBody = weight, tethers = tethered})
         for number = 1, chain.linkCount do
