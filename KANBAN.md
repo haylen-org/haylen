@@ -18117,7 +18117,7 @@ Nas capturas da web com o tamanho de texto 1,75 do navegador, vários testes de 
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** O dono habilitou a navegação do CarPlay no App ID com.haylen.rides, e um build Release do Ride Hailing para aparelho já sai assinado com com.apple.developer.carplay-maps. Um agente move o CarPlay para o Ride Hailing sobre a branch carplay-dashboard-3 e corrige a tela preta e os nomes das ruas que trocam de lado.
+- **Progress:** O dono habilitou a navegação do CarPlay no App ID com.haylen.rides, e um build Release do Ride Hailing para aparelho já sai assinado com com.apple.developer.carplay-maps. A branch carplay-rides (32c2da997) traz o plugin rides-car com nomes de ruas presos ao mundo enquanto cabem, um teste de quadros seguidos e um teste de UI do CarPlay. A tela preta do carro vinha do build do Car Dashboard feito a partir da main, cujo plugin não segurava o motor quando só o carro abria o app; o rides-car segura o motor por cena do CarPlay, e o caso do app do iPhone no fundo está sendo provado no simulador de CarPlay.
 
 #### Description
 
