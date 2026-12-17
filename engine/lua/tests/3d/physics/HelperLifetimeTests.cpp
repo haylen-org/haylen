@@ -77,7 +77,16 @@ class PhysicsHelperLifetime3DLuaTest : public ::testing::Test {
             kept.ragdoll = world('ragdoll'):addRagdoll({skeleton = skeleton, parts = {{bone = 'hips', shape = block}, {bone = 'spine', shape = block}}, position = {0, 2, 0}})
             hips = kept.ragdoll:body(1)
 
-            kinds = {'field', 'raycast', 'shapeCast', 'grabber', 'character', 'rigidCharacter', 'wheeledVehicle', 'trackedVehicle', 'boat', 'gltf', 'ragdoll'}
+            local hanging = world('chain', false)
+            weight = hanging:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
+            kept.chain = hanging:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = weight})
+
+            local breaking = world('fracture')
+            vase = breaking:addBody({shape = physics3d.newBox({0.6, 0.6, 0.6}), position = {0, 6, 0}})
+            kept.fracture = breaking:addFracture({maxPieces = 64, pieceLifetime = 30, seed = 5})
+            kept.fracture:add(vase, {energy = 50, cuts = 3})
+
+            kinds = {'field', 'raycast', 'shapeCast', 'grabber', 'character', 'rigidCharacter', 'wheeledVehicle', 'trackedVehicle', 'boat', 'gltf', 'ragdoll', 'chain', 'fracture'}
             collectgarbage()
             collectgarbage()
             function steps(count)
@@ -86,6 +95,20 @@ class PhysicsHelperLifetime3DLuaTest : public ::testing::Test {
                         each:step(1 / 60)
                     end
                 end
+            end
+            function hold()
+                local strong = {}
+                for _, kind in ipairs(kinds) do
+                    strong[kind] = kept[kind]
+                end
+                return strong
+            end
+            function validity()
+                local states = {}
+                for _, kind in ipairs(kinds) do
+                    states[#states + 1] = tostring(holding[kind].valid)
+                end
+                return table.concat(states, ' ')
             end
             function alive()
                 local names = {}
@@ -107,6 +130,9 @@ class PhysicsHelperLifetime3DLuaTest : public ::testing::Test {
         return package;
     }
 
+    // The validity of every kind of helper once each one ended.
+    static constexpr const char* kAllEnded = "false false false false false false false false false false false false false";
+
     test::LuaFixture fixture{files()};
 };
 
@@ -114,27 +140,27 @@ TEST_F(PhysicsHelperLifetime3DLuaTest, KeepsEveryHelperActingWhileTheAppHoldsNoH
     fixture.runLua("steps(180) collectgarbage() collectgarbage()");
 
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
-    EXPECT_EQ(fixture.lua("return alive()"), "field raycast shapeCast grabber character rigidCharacter wheeledVehicle trackedVehicle boat gltf ragdoll");
+    EXPECT_EQ(fixture.lua("return alive()"), "field raycast shapeCast grabber character rigidCharacter wheeledVehicle trackedVehicle boat gltf ragdoll chain fracture");
     EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(crate.y > 0.5), tostring(kept.raycast.hit ~= nil), tostring(kept.shapeCast.hit ~= nil))"), "true true true");
     EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(box.y > 2), tostring(kept.character.position.x > 4), tostring(kept.rigidCharacter.onGround))"), "true true true");
     EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(-car.linearVelocity.z > 1), tostring(-tank.linearVelocity.z > 0.5), tostring(-hull.linearVelocity.z > 1))"), "true true true");
     EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(ball.valid and ball.y < 13), tostring(hips.valid and hips.y < 2), tostring(worlds.gltf.bodyCount > 1))"), "true true true");
+    EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(weight.y > 1), tostring(vase.valid), tostring(worlds.fracture.bodyCount > 2))"), "true false true");
 }
 
-TEST_F(PhysicsHelperLifetime3DLuaTest, EndsAHelperWithItsDestroyOrTheEndOfItsWorld) {
-    // clang-format off
-    fixture.runLua(R"(
-        for _, kind in ipairs({'field', 'grabber', 'wheeledVehicle', 'boat', 'gltf'}) do
-            kept[kind]:destroy()
-        end
-        for _, kind in ipairs({'raycast', 'shapeCast', 'character', 'rigidCharacter', 'trackedVehicle', 'ragdoll'}) do
-            worlds[kind]:destroy()
-        end
-    )");
-    // clang-format on
+TEST_F(PhysicsHelperLifetime3DLuaTest, EndsEveryHelperWithItsDestroy) {
+    fixture.runLua("holding = hold() for _, kind in ipairs(kinds) do holding[kind]:destroy() end");
 
-    EXPECT_EQ(fixture.lua("local names = {} for _, kind in ipairs(kinds) do names[#names + 1] = tostring(kept[kind].valid) end return table.concat(names, ' ')"), "false false false false false false false false false false false");
-    EXPECT_EQ(fixture.lua("collectgarbage() collectgarbage() local names = {} for _, kind in ipairs(kinds) do names[#names + 1] = tostring(kept[kind] == nil) end return table.concat(names, ' ')"), "true true true true true true true true true true true");
+    EXPECT_EQ(fixture.lua("return validity()"), kAllEnded);
+    EXPECT_EQ(fixture.lua("local names = {} for name, each in pairs(worlds) do if each.destroyed then names[#names + 1] = name end end return table.concat(names, ' ')"), "");
+    EXPECT_EQ(fixture.lua("holding = nil collectgarbage() collectgarbage() return tostring(next(kept) == nil)"), "true");
+}
+
+TEST_F(PhysicsHelperLifetime3DLuaTest, EndsEveryHelperWithTheEndOfItsWorld) {
+    fixture.runLua("holding = hold() for _, each in pairs(worlds) do each:destroy() end");
+
+    EXPECT_EQ(fixture.lua("return validity()"), kAllEnded);
+    EXPECT_EQ(fixture.lua("holding = nil collectgarbage() collectgarbage() return tostring(next(kept) == nil)"), "true");
 }
 
 } // namespace haylen::lua::physics3d
