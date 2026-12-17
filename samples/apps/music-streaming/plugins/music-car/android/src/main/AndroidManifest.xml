@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- A foreground service of the type that plays media, which Android 14 and later grant with the permission of the type. The media notification needs no permission to post, since Android exempts the notifications of a media session. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <application>
+        <!-- The media browser service that Android Auto binds to, which lists the library of the app and holds the media session of what plays. It keeps the app in the foreground while the app plays, so the engine keeps the sound playing in the background, as it does for every app whose merged manifest declares a service of this type. -->
+        <!-- Android Auto finds a media app by this intent filter and binds to the service, which must be exported without a permission, as the page https://developer.android.com/training/cars/media#manifest-service sets. Its callers reach only the made-up library of the app and the controls that the media notification offers to every app, so the lint finding "ExportedService" is ignored on this element alone. -->
+        <service
+            android:name="com.haylen.plugins.musiccar.MusicCarService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Hands the pictures of the library to Android Auto, which reads artwork only from a content address. Each caller of the library receives the right to read the addresses of the pictures that it lists. -->
+        <provider
+            android:name="com.haylen.plugins.musiccar.MusicCarArtwork"
+            android:authorities="${applicationId}.music-car"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!-- Declares the app as a media app of Android Auto (https://developer.android.com/training/cars/media#manifest-car-app). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- The provider of the `haylen-plugins` library creates and loads the plugin class that this entry names when the app process starts. -->
+        <meta-data
+            android:name="dev.haylen.plugin.music-car"
+            android:value="com.haylen.plugins.musiccar.MusicCarPlugin" />
+    </application>
+</manifest>

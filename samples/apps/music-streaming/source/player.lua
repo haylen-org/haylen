@@ -21,6 +21,10 @@ Player.cache = {}
 Player.cacheOrder = {}
 Player.random = Random(5)
 Player.sleepLeft = nil
+Player.jobShare = 0.25
+-- The time between two frames of a display of 120 hertz and of an app in the background, the shortest and the longest that the jobs take a share of.
+Player.shortestFrame = 1 / 120
+Player.backgroundFrame = 0.1
 
 function Player.current()
     return Player.queue[Player.index]
@@ -40,6 +44,7 @@ function Player.playList(tracks, first)
     if Player.shuffle then
         Player.shuffleQueue()
     end
+    Player.playing = true
     Player.load()
 end
 
@@ -52,7 +57,7 @@ function Player.shuffleQueue()
     end
 end
 
--- Makes the song that should play, or takes it from the cache, and starts it from `startAt` seconds.
+-- Makes the song that should play, or takes it from the cache, and starts it from `startAt` seconds, or holds it there while the player is paused, so moving along the queue keeps a paused song paused.
 function Player.load(startAt)
     local track = Player.current()
     if not track then
@@ -63,7 +68,6 @@ function Player.load(startAt)
         audio.stop(Player.voice, 0.25)
         Player.voice = nil
     end
-    Player.playing = true
     Player.position = startAt or 0
     Player.loading = Player.cache[track.id] == nil
     Player.changed()
@@ -240,6 +244,10 @@ function Player.setSleep(value)
 end
 
 function Player:update(dt)
+    -- The jobs that make the songs take a quarter of the time between two frames, so a song is made as fast in the background and without a window, where the frames come ten times a second, as in the foreground.
+    local frame = math.max(Player.shortestFrame, math.min(dt, Player.backgroundFrame))
+    jobs.setBudget(frame * 1000 * Player.jobShare)
+
     local track = Player.current()
     if not track or not Player.playing or Player.loading then
         return
