@@ -1,13 +1,10 @@
-from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
-from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.native.cmake_tree import CMakeTree
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 
 
 class Emscripten:
@@ -78,12 +75,3 @@ class Emscripten:
             return False
         marker = folder / Emscripten.MARKER
         return not marker.is_file() or marker.read_text(encoding="utf-8").strip() != Emscripten.VERSION
-
-    @staticmethod
-    def configure(context: ToolingContext, tree: CMakeTree, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
-        """Configures a web build tree through `emcmake` with the pinned version, deleting the tree first when another version configured it, and records the version once the configure succeeded."""
-        emcmake = Emscripten.install(context)
-        if Emscripten.is_stale(tree.folder):
-            Folders.remove(tree.folder)
-        tree.configure([emcmake, *command], env)
-        (tree.folder / Emscripten.MARKER).write_text(Emscripten.VERSION, encoding="utf-8")

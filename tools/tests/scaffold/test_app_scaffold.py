@@ -5,9 +5,9 @@ import pytest
 
 from haylen.cli.application import Application
 from haylen.cli.command_session import CommandSession
-from haylen.core.app_kind import AppKind
-from haylen.core.app_manifest import AppManifest
 from haylen.core.repository import Repository
+from haylen.model.app_kind import AppKind
+from haylen.model.app_manifest import AppManifest
 from tests.support.tooling_fixture import ToolingFixture
 
 

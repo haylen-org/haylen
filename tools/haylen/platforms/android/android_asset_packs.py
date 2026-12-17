@@ -7,8 +7,8 @@ from typing import ClassVar
 from haylen.content.protected_release import ProtectedRelease
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.model.merged_contribution import MergedContribution
 from haylen.platforms.android.android_template import AndroidTemplate
-from haylen.plugins.merged_contribution import MergedContribution
 
 
 @dataclass(frozen=True)

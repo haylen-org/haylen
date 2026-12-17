@@ -4,9 +4,9 @@ from pathlib import Path
 
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.core.app_category import AppCategory
-from haylen.core.app_kind import AppKind
 from haylen.core.repository import Repository
+from haylen.model.app_category import AppCategory
+from haylen.model.app_kind import AppKind
 from haylen.scaffold.app_scaffold import AppScaffold
 
 

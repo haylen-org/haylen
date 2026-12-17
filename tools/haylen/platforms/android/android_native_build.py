@@ -1,17 +1,17 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.app_kind import AppKind
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.native.cmake_app import CMakeApp
-from haylen.native.native_library import NativeLibrary
+from haylen.model.app_kind import AppKind
+from haylen.model.configuration import Configuration
+from haylen.model.native_library import NativeLibrary
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.native.prefix_maps import PrefixMaps
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
-from haylen.platforms.prefix_maps import PrefixMaps
 
 
 @dataclass(frozen=True)

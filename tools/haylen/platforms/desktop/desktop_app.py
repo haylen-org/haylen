@@ -3,9 +3,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from haylen.core.app_category import AppCategory
-from haylen.core.app_manifest import AppManifest
-from haylen.core.resolved_product import ResolvedProduct
+from haylen.model.app_category import AppCategory
+from haylen.model.app_manifest import AppManifest
+from haylen.model.resolved_product import ResolvedProduct
 
 
 @dataclass(frozen=True)

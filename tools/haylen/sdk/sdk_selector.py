@@ -1,13 +1,13 @@
 from dataclasses import dataclass
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
-from haylen.core.target_id import TargetId
 from haylen.core.version import Version
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.sdk_slice import SdkSlice
-from haylen.sdk.selected_sdk import SelectedSdk
+from haylen.model.configuration import Configuration
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_slice import SdkSlice
+from haylen.model.selected_sdk import SelectedSdk
+from haylen.model.target_id import TargetId
 
 
 @dataclass(frozen=True)

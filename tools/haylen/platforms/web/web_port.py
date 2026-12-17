@@ -1,19 +1,19 @@
 import shutil
 from types import MappingProxyType
 
+from haylen.cmake.engine_sdk_tree import EngineSdkTree
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.repository import Repository
-from haylen.core.target_environment import TargetEnvironment
-from haylen.native.engine_sdk_tree import EngineSdkTree
-from haylen.platforms.contract import Contract
-from haylen.platforms.engine_port import EnginePort
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.port_description import PortDescription
-from haylen.platforms.port_target import PortTarget
-from haylen.platforms.sdk_request import SdkRequest
+from haylen.extensions.contract import Contract
+from haylen.extensions.engine_port import EnginePort
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.port_description import PortDescription
+from haylen.model.port_target import PortTarget
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
+from haylen.model.sdk_slice import SdkSlice
+from haylen.model.target_environment import TargetEnvironment
 from haylen.sdk.sdk_folder import SdkFolder
-from haylen.sdk.sdk_manifest import SdkManifest
-from haylen.sdk.sdk_slice import SdkSlice
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.emscripten import Emscripten
 
@@ -105,4 +105,4 @@ class WebPort(EnginePort):
             return
         command = tree.command(configuration, "-G", "Ninja", "-DHAYLEN_BUILD_TOOLS=OFF")
         self.context.terminal.step(f"Configuring the engine of the web in `{Repository.shown(tree.folder)}`")
-        Emscripten.configure(self.context, tree.tree, command)
+        tree.tree.configure_for_web(command)

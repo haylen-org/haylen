@@ -1,7 +1,7 @@
 from typing import ClassVar
 
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.model.app_manifest import AppManifest
 from haylen.platforms.apple.apple_target import AppleTarget
 
 

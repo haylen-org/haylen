@@ -130,7 +130,7 @@ The engine port of the console reads that file into `haylen-sdk.json`, the manif
 
 ## The tooling of a port
 
-The command line `haylen` finds every platform through two contracts of `tools/haylen/platforms`, which a port implements in a Python package of its private repository:
+The command line `haylen` finds every platform through two contracts of `tools/haylen/extensions`, which a port implements in a Python package of its private repository:
 
 | Contract | What it does | Entry point group |
 | --- | --- | --- |

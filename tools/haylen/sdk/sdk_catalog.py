@@ -5,7 +5,7 @@ from pathlib import Path
 
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.model.sdk_manifest import SdkManifest
 
 
 class SdkCatalog:

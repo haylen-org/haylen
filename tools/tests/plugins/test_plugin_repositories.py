@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.repository import Repository
-from haylen.plugins.app_plugins import AppPlugins
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_manifest import PluginManifest
-from haylen.plugins.plugin_source import PluginSource
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.plugin_manifest import PluginManifest
+from haylen.resolution.app_plugins import AppPlugins
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_source import PluginSource
 from tests.support.tooling_fixture import ToolingFixture
 
 

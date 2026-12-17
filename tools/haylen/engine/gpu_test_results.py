@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from haylen.core.repository import Repository
-from haylen.terminal import Terminal
+from haylen.core.terminal import Terminal
 
 
 class GpuTestResults:

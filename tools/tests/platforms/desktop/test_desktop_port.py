@@ -4,23 +4,23 @@ from types import MappingProxyType
 
 import pytest
 
-from haylen.core.configuration import Configuration
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
-from haylen.core.target_environment import TargetEnvironment
-from haylen.core.target_id import TargetId
-from haylen.platforms.backend_registry import BackendRegistry
+from haylen.extensions.backend_registry import BackendRegistry
+from haylen.model.configuration import Configuration
+from haylen.model.host_tool import HostTool
+from haylen.model.sdk_request import SdkRequest
+from haylen.model.sdk_slice import SdkSlice
+from haylen.model.target_environment import TargetEnvironment
+from haylen.model.target_id import TargetId
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_port import DesktopPort
 from haylen.platforms.player.player_backend import PlayerBackend
-from haylen.platforms.sdk_request import SdkRequest
 from haylen.platforms.web.web_backend import WebBackend
 from haylen.platforms.web.web_port import WebPort
-from haylen.sdk.host_tool import HostTool
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.sdk.sdk_selector import SdkSelector
-from haylen.sdk.sdk_slice import SdkSlice
 from tests.support.tooling_fixture import ToolingFixture
 
 

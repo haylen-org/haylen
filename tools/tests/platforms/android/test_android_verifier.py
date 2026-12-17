@@ -1,10 +1,10 @@
 import zipfile
 from collections.abc import Mapping
 
+from haylen.model.build_product import BuildProduct
+from haylen.model.product_component import ProductComponent
 from haylen.platforms.android.android_apk import AndroidApk
 from haylen.platforms.android.android_verifier import AndroidVerifier
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.product_component import ProductComponent
 from tests.platforms.android.android_fixture import AndroidFixture
 from tests.support.native_binaries import NativeBinaries
 
@@ -34,7 +34,7 @@ class AndroidVerifierTest:
         (app / "physics").mkdir()
         (app / "physics" / "CMakeLists.txt").write_text("", encoding="utf-8")
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: {"activity": {"dev.haylen.HaylenActivity"}})
-        verifier = AndroidVerifier(fixture.context, lambda: None)
+        verifier = AndroidVerifier(fixture.context)
 
         whole = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/lib{name}.so" for abi in ("arm64-v8a", "x86_64") for name in ("haylen", "physics")])
         lacking = AndroidVerifierTest.product(fixture, app, ["lib/arm64-v8a/libhaylen.so", "lib/arm64-v8a/libphysics.so", "lib/x86_64/libhaylen.so"])
@@ -54,7 +54,7 @@ class AndroidVerifierTest:
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: merged)
         product = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")])
 
-        checks = AndroidVerifierTest.outcomes(AndroidVerifier(fixture.context, lambda: None).verify(product))["manifest"]
+        checks = AndroidVerifierTest.outcomes(AndroidVerifier(fixture.context).verify(product))["manifest"]
 
         assert checks == [
             (
@@ -71,7 +71,7 @@ class AndroidVerifierTest:
         manifest = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <application>\n        <activity android:name="dev.haylen.HaylenLinkActivity" android:exported="true" />\n    </application>\n</manifest>\n'
         (plugin / "android" / "src" / "main" / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
         product = AndroidVerifierTest.product(fixture, app, [f"lib/{abi}/libhaylen.so" for abi in ("arm64-v8a", "x86_64")])
-        verifier = AndroidVerifier(fixture.context, lambda: None)
+        verifier = AndroidVerifier(fixture.context)
 
         without_class = {"activity": {"dev.haylen.HaylenActivity", "dev.haylen.HaylenLinkActivity"}}
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: without_class)
@@ -87,7 +87,7 @@ class AndroidVerifierTest:
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({})
         monkeypatch.setattr(AndroidApk, "manifest", lambda apk, context: {"activity": {"dev.haylen.HaylenActivity"}})
-        verifier = AndroidVerifier(fixture.context, lambda: None)
+        verifier = AndroidVerifier(fixture.context)
         abis = ("arm64-v8a", "armeabi-v7a")
         entries = [f"lib/{abi}/libhaylen.so" for abi in abis]
 

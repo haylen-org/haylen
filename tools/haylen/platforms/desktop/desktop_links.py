@@ -3,8 +3,8 @@ import shutil
 from pathlib import Path
 
 from haylen.core.repository import Repository
-from haylen.core.resolved_project import ResolvedProject
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.resolved_project import ResolvedProject
 from haylen.platforms.desktop.desktop_app import DesktopApp
 
 

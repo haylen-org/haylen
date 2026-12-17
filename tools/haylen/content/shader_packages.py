@@ -4,11 +4,11 @@ from pathlib import Path
 
 from haylen.content.content_tool import ContentTool
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
-from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
 from haylen.core.tooling_context import ToolingContext
-from haylen.sdk.sdk_slice import SdkSlice
+from haylen.model.package_layout import PackageLayout
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.sdk_slice import SdkSlice
 
 
 @dataclass(frozen=True)

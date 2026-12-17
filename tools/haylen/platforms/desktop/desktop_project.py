@@ -2,20 +2,20 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.native.cmake_app import CMakeApp
+from haylen.model.configuration import Configuration
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_links import DesktopLinks
 from haylen.platforms.desktop.linux_categories import LinuxCategories
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.platforms.desktop.windows_resources import WindowsResources
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.project_files import ProjectFiles
 
 
 @dataclass(frozen=True)

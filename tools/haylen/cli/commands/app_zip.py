@@ -5,13 +5,13 @@ from pathlib import Path
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
-from haylen.core.package_layout import PackageLayout
 from haylen.core.repository import Repository
-from haylen.plugins.plugin_lock import PluginLock
-from haylen.plugins.plugin_resolver import PluginResolver
-from haylen.plugins.plugin_source import PluginSource
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.package_layout import PackageLayout
+from haylen.resolution.plugin_lock import PluginLock
+from haylen.resolution.plugin_resolver import PluginResolver
+from haylen.resolution.plugin_source import PluginSource
 
 
 class AppZipCommand(Command):

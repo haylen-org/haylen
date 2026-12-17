@@ -5,16 +5,16 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.protected_releases import ProtectedReleases
-from haylen.core.app_kind import AppKind
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.native.cmake_app import CMakeApp
-from haylen.platforms.generated_tree import GeneratedTree
-from haylen.platforms.project_files import ProjectFiles
+from haylen.model.app_kind import AppKind
+from haylen.model.configuration import Configuration
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.web.web_splash import WebSplash
 
 

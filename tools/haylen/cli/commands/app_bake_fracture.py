@@ -1,12 +1,12 @@
 import argparse
 from collections.abc import Mapping
 
-from haylen.assets.fracture_bake import FractureBake
 from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.cli.content_arguments import ContentArguments
 from haylen.content.content_tool import ContentTool
+from haylen.content.fracture_bake import FractureBake
 
 
 class AppBakeFractureCommand(Command):

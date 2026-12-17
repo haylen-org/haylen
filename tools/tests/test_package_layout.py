@@ -1,4 +1,4 @@
-from haylen.core.package_layout import PackageLayout
+from haylen.model.package_layout import PackageLayout
 from tests.support.tooling_fixture import ToolingFixture
 
 

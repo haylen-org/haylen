@@ -2,9 +2,9 @@ import io
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from haylen.core.process import Process
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
-from haylen.process import Process
-from haylen.terminal import Terminal
 
 
 class RecordedCommands:

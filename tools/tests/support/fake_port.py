@@ -1,12 +1,12 @@
 from types import MappingProxyType
 
-from haylen.core.target_environment import TargetEnvironment
-from haylen.platforms.engine_port import EnginePort
-from haylen.platforms.environment_report import EnvironmentReport
-from haylen.platforms.port_description import PortDescription
-from haylen.platforms.port_target import PortTarget
-from haylen.platforms.sdk_request import SdkRequest
-from haylen.sdk.sdk_manifest import SdkManifest
+from haylen.extensions.engine_port import EnginePort
+from haylen.model.environment_report import EnvironmentReport
+from haylen.model.port_description import PortDescription
+from haylen.model.port_target import PortTarget
+from haylen.model.sdk_manifest import SdkManifest
+from haylen.model.sdk_request import SdkRequest
+from haylen.model.target_environment import TargetEnvironment
 
 
 class FakePort(EnginePort):

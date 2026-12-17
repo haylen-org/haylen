@@ -3,8 +3,8 @@ from pathlib import Path
 
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.repository import Repository
-from haylen.core.resolved_product import ResolvedProduct
-from haylen.platforms.generated_tree import GeneratedTree
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.pipeline.generated_tree import GeneratedTree
 from testport.linked_parts import LinkedParts
 
 

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from haylen.core.errors.build_error import BuildError
-from haylen.process import Process
-from haylen.terminal import Terminal
+from haylen.core.process import Process
+from haylen.core.terminal import Terminal
 
 
 class ProcessTest:

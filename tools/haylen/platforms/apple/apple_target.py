@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from haylen.core.app_kind import AppKind
-from haylen.core.target_environment import TargetEnvironment
-from haylen.platforms.port_target import PortTarget
-from haylen.platforms.target_description import TargetDescription
+from haylen.model.app_kind import AppKind
+from haylen.model.port_target import PortTarget
+from haylen.model.target_description import TargetDescription
+from haylen.model.target_environment import TargetEnvironment
 
 
 @dataclass(frozen=True)

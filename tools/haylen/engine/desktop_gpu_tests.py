@@ -1,6 +1,6 @@
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.engine.engine_tree import EngineTree
 
 
 class DesktopGpuTests:

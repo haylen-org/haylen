@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from haylen.core.app_category import AppCategory
+from haylen.model.app_category import AppCategory
 
 
 class LinuxCategories:

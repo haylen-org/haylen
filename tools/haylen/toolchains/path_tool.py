@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 
 
 @dataclass(frozen=True)

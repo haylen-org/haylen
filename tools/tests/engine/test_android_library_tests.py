@@ -1,9 +1,9 @@
 from pathlib import Path
 
+from haylen.cmake.cmake_tree import CMakeTree
+from haylen.cmake.engine_tree import EngineTree
 from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.android_test_device import AndroidTestDevice
-from haylen.engine.engine_tree import EngineTree
-from haylen.native.cmake_tree import CMakeTree
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.toolchains.gradle import Gradle
 from haylen.toolchains.shader_compiler import ShaderCompiler

@@ -1,20 +1,20 @@
 from pathlib import Path
 from types import MappingProxyType
 
-from haylen.assets.app_shaders import AppShaders
 from haylen.content.content_profile import ContentProfile
 from haylen.content.content_tool import ContentTool
 from haylen.content.key_folder import KeyFolder
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
-from haylen.core.app_manifest import AppManifest
 from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.platforms.backend_registry import BackendRegistry
-from haylen.platforms.product_folders import ProductFolders
+from haylen.model.app_manifest import AppManifest
+from haylen.model.product_folders import ProductFolders
+from haylen.model.resolved_product import ResolvedProduct
+from haylen.shaders.app_shaders import AppShaders
 
 
 class ProtectedReleases:
@@ -31,8 +31,9 @@ class ProtectedReleases:
         self.tool = tool
 
     @staticmethod
-    def locate(context: ToolingContext, registry: BackendRegistry) -> ProtectedReleases:
-        return ProtectedReleases(context, ContentTool.locate(context, registry))
+    def of(context: ToolingContext, product: ResolvedProduct) -> ProtectedReleases:
+        """The protected releases of a product with the content tool that the pipeline located for it."""
+        return ProtectedReleases(context, ContentTool(context, product.content_tool))
 
     @staticmethod
     def root(app: AppManifest) -> Path:

@@ -4,8 +4,11 @@ import plistlib
 import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.core.product_record import ProductRecord
-from haylen.native.native_library import NativeLibrary
+from haylen.model.build_product import BuildProduct
+from haylen.model.native_library import NativeLibrary
+from haylen.model.product_component import ProductComponent
+from haylen.model.verification_check import VerificationCheck
+from haylen.pipeline.product_record import ProductRecord
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_backend import AppleBackend
 from haylen.platforms.apple.apple_devices import AppleDevices
@@ -15,9 +18,6 @@ from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_targets import AppleTargets
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.product_component import ProductComponent
-from haylen.platforms.verification_check import VerificationCheck
 from tests.platforms.apple.apple_fixture import AppleFixture
 
 

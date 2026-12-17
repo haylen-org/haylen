@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from haylen.platforms.tool_status import ToolStatus
+from haylen.model.tool_status import ToolStatus
 from haylen.toolchains.build_tools import BuildTools
 from haylen.toolchains.xcodegen import XcodeGen
 

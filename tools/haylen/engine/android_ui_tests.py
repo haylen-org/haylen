@@ -6,18 +6,18 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar
 
-from haylen.cli.report_printer import ReportPrinter
-from haylen.core.app_pipeline import AppPipeline
-from haylen.core.configuration import Configuration
 from haylen.core.errors.build_error import BuildError
 from haylen.core.folders import Folders
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.engine.ui_test_run import UiTestRun
-from haylen.platforms.product_folders import ProductFolders
+from haylen.model.configuration import Configuration
+from haylen.model.product_folders import ProductFolders
+from haylen.model.product_request import ProductRequest
+from haylen.pipeline.app_pipeline import AppPipeline
+from haylen.pipeline.report_printer import ReportPrinter
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
 from haylen.toolchains.gradle import Gradle

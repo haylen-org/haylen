@@ -2,12 +2,12 @@ import argparse
 from pathlib import Path
 
 from haylen.cli.command_session import CommandSession
-from haylen.core.app_manifest import AppManifest
-from haylen.core.configuration import Configuration
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
-from haylen.core.product_request import ProductRequest
 from haylen.core.repository import Repository
+from haylen.model.app_manifest import AppManifest
+from haylen.model.configuration import Configuration
+from haylen.model.product_request import ProductRequest
 
 
 class Arguments:

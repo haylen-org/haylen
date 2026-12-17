@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from haylen.extensions.platform_backend import PlatformBackend
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
-from haylen.platforms.platform_backend import PlatformBackend
 from haylen.platforms.web.web_backend import WebBackend
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 

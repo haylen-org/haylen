@@ -9,17 +9,17 @@ from types import MappingProxyType
 
 import pytest
 
-from haylen.core.package_layout import PackageLayout
+from haylen.core.process import Process
 from haylen.core.repository import Repository
+from haylen.core.terminal import Terminal
 from haylen.core.tooling_context import ToolingContext
 from haylen.development.development_server import DevelopmentServer
-from haylen.platforms.build_product import BuildProduct
-from haylen.platforms.launch_request import LaunchRequest
-from haylen.platforms.preparation_state import PreparationState
-from haylen.platforms.prepared_project import PreparedProject
-from haylen.platforms.product_folders import ProductFolders
-from haylen.process import Process
-from haylen.terminal import Terminal
+from haylen.model.build_product import BuildProduct
+from haylen.model.launch_request import LaunchRequest
+from haylen.model.package_layout import PackageLayout
+from haylen.model.preparation_state import PreparationState
+from haylen.model.prepared_project import PreparedProject
+from haylen.model.product_folders import ProductFolders
 from tests.support.tooling_fixture import ToolingFixture
 
 
