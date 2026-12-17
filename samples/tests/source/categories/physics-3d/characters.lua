@@ -62,7 +62,13 @@ function Characters:enter()
         self:reach(world, {pane = index})
         self.halves[index] = half
     end
-    self:look({yaw = math.rad(-20), bounds = m.box({-8, 0, -5}, {8, 3, 5})})
+    self:look({yaw = math.rad(-20), bounds = m.box({-8.1, 0, -3.1}, {8.1, 2.6, 3.1})})
+    self:label({text = 'Slope', at = m.vec3(-3, 0.6, 0), around = m.box({-4.4, 0, -2}, {-1.6, 1.2, 2})})
+    self:label({text = 'Stairs', at = m.vec3(1, 0.9, 0), around = m.box({0.25, 0, -2}, {1.75, 0.9, 2})})
+    self.liftLabel = self:label({text = 'Lift', at = self.halves[1].lift.position, box = m.box({-0.8, -0.1, -1}, {0.8, 0.1, 1})})
+    self:label({text = 'Crate', at = m.vec3(6, 0.8, 0), around = m.box({5.6, 0, -0.4}, {6.4, 0.8, 0.4})})
+    self:title(1, 'Character3D, moved by its shape')
+    self:title(2, 'RigidCharacter3D, moved by the solver')
 
     self:frame({
         code = self:codeText(),
@@ -91,13 +97,13 @@ end
 
 -- The course of a world: a floor inside low walls with a slope, three stairs, a lift and a crate along its middle. Returns the floor and the other bodies that never move.
 function Characters.course(world)
-    local floor = world:addBody({type = 'static', shape = physics3d.newBox({16, 0.2, 10}), position = {0, -0.1, 0}})
+    local floor = world:addBody({type = 'static', shape = physics3d.newBox({16, 0.2, 6}), position = {0, -0.1, 0}})
     local statics = {
         world:addBody({type = 'static', shape = physics3d.newBox({3, 0.2, 4}), position = {-3, 0.5, 0}, rotation = m.fromAxisAngle({0, 0, 1}, math.rad(25))}),
-        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.5, 10}), position = {-8, 0.75, 0}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.5, 10}), position = {8, 0.75, 0}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({16, 1.5, 0.2}), position = {0, 0.75, -5}}),
-        world:addBody({type = 'static', shape = physics3d.newBox({16, 1.5, 0.2}), position = {0, 0.75, 5}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.5, 6}), position = {-8, 0.75, 0}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({0.2, 1.5, 6}), position = {8, 0.75, 0}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({16, 1.5, 0.2}), position = {0, 0.75, -3}}),
+        world:addBody({type = 'static', shape = physics3d.newBox({16, 1.5, 0.2}), position = {0, 0.75, 3}}),
     }
     for stair = 1, 3 do
         statics[#statics + 1] = world:addBody({type = 'static', shape = physics3d.newBox({0.5, stair * 0.3, 4}), position = {stair * 0.5, stair * 0.15, 0}})
@@ -143,8 +149,9 @@ function Characters:update(dt)
         self.jump = true
     end
     self:setCode(self:codeText())
+    Characters.moveLabel(self.liftLabel, self.halves[1].lift.position)
     local first, second = self.halves[1].character, self.halves[2].character
-    self:status(string.format('Character %s, %.2f m up. Rigid character %s, %.2f m up.', Characters.grounds[first:ground().state], first.position.y, Characters.grounds[second:ground().state], second.position.y))
+    self:status(string.format('Character %s, %.2f m up. Rigid character %s, %.2f m up.', Characters.grounds[first:ground().state], Characters.centimeters(first.position.y), Characters.grounds[second:ground().state], Characters.centimeters(second.position.y)))
 end
 
 -- The direction both walk in the world: the input along the ground the way the camera faces, or without input a walk to the far wall and back that jumps onto the lift.
@@ -185,6 +192,11 @@ function Characters:fixedUpdate(step)
     self.jump = false
 end
 
+-- A height in meters rounded to whole centimeters, so a character that rests a hair under the floor reads as 0.00 and never as -0.00.
+function Characters.centimeters(meters)
+    return math.floor(meters * 100 + 0.5) / 100
+end
+
 -- The card shows how the input walks the character the way the camera faces, with the speed, the step and the slope on screen.
 function Characters:codeText()
     return table.concat({
@@ -195,10 +207,6 @@ function Characters:codeText()
         'hero.velocity = m.vec3(walk.x, hero.velocity.y, walk.z)',
         string.format("if hero.onGround and input.pressed('jump') then hero.velocity = m.vec3(walk.x, %d, walk.z) end", Characters.jumpSpeed),
     }, '\n')
-end
-
-function Characters:draw()
-    self:compare('Character3D', 'RigidCharacter3D')
 end
 
 return Characters
