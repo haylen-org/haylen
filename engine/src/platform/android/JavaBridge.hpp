@@ -77,6 +77,9 @@ class JavaBridge final {
     // Whether Android lets the app reach the local network now, from any thread and without a prompt, for the failures that explain why it blocked a request, which an app that targets Android 17 reaches only with the permission `ACCESS_LOCAL_NETWORK`.
     [[nodiscard]] static bool isLocalNetworkAllowed();
 
+    // Whether the system destroys the activity only to make it again at once, such as for a new configuration.
+    [[nodiscard]] static bool isRelaunching(jobject activity);
+
     // Whether the merged manifest of the app declares a service of the type `mediaPlayback`, which lets it play audio in the background.
     [[nodiscard]] static bool isBackgroundAudioDeclared();
 
@@ -183,6 +186,7 @@ class JavaBridge final {
     static jmethodID closeOutputMethod;
     static jclass networkClass;
     static jmethodID localNetworkAllowedMethod;
+    static jmethodID relaunchingMethod;
     static std::atomic<bool> accessibilityWanted;
 };
 
