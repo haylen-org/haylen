@@ -18158,7 +18158,7 @@ Primeira fase do desenho `structure-v2.md`. Ela destrava as linhas paralelas.
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
-- **Progress:** A linha de render investiga com o binário fixado em laço neste Mac e, se preciso, com o compilador construído com sanitizers.
+- **Progress:** A linha de render investiga com o binário fixado em laço neste Mac e, se preciso, com o compilador construído com sanitizers. A queda não se repetiu em 18 execuções do comando exato neste Mac, três de cada vez inclusive, e as saídas são idênticas byte a byte. As builds com ThreadSanitizer e com AddressSanitizer mais UBSan, no Linux, não acusam nada, e a pilha mais funda usa 88 KB de 512 KB. Achado: o compilador roda `xcrun metal` por `std::system` em várias threads ao mesmo tempo. Isso serializa a fase Metal, e o POSIX não garante que `system()` seja seguro entre threads, pois ele mexe nos sinais do processo inteiro, o que pode ser a causa. A correção troca por `posix_spawn` com um `waitpid` por processo filho. Ela entra no compilador como commit local e chega com o próximo pin, junto de um trem. A CI do macOS passa a imprimir o relatório de queda do compilador quando um passo falha, para pegar a pilha numa próxima ocorrência.
 
 #### Description
 
