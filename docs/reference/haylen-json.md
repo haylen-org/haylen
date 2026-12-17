@@ -133,7 +133,7 @@ These fields load the texts of the app before any Lua runs, as the [localization
 | `localization.fallback` | string | The first language of the folder | The language that gives the texts that the current language lacks, and the current language when no language of the app is close to the one wanted. Its file must be in the folder. |
 | `localization.language` | string | Absent | The language that the app starts in, as [`localization.setLanguage`](../lua-api/localization.md#localizationsetlanguagetag) picks it. Without it the app follows the languages of the system. |
 
-## Content, native libraries and plugins
+## Content, native libraries, the engine and plugins
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -147,6 +147,7 @@ These fields load the texts of the app before any Lua runs, as the [localization
 | `native` | object | `{}` | The native libraries that the app ships, by name, each with its prebuilt `files` by platform or a `cmake` project with the `platforms` it builds for, which name the platforms of the installed backends: `macos`, `ios`, `catalyst`, `tvos`, `visionos`, `android`, `windows`, `linux` and the platform of a port, as the [native code guide](../platform/native.md#packaging-libraries-with-an-app) describes. The engine keeps the section as `haylen.json` wrote it. |
 | `graphics3d` | object | `{}` | The features of 3D that the app draws with in `features`, a list of `"alphaMask"`, `"logarithmicDepth"`, `"materialTextures"`, `"morphTargets"`, `"outlines"`, `"screenEffects"`, `"shadows"`, `"skinning"`, `"softShadows"`, `"transmission"`, `"vertexColors"` and `"weightedTransparency"`, so the app carries only the variants of the shaders of 3D that they need, such as `{"features": ["shadows", "materialTextures"]}`. Without `features` the app carries every variant, and `[]` leaves 3D out of the app. A draw that needs a feature the list leaves out fails with a sentence that names it, as the [rendering guide](../3d/rendering.md#features-of-3d) explains. The engine reads it before any Lua runs and refuses an unknown key, an unknown feature or a feature given twice. |
 | `physics3d` | object | `{}` | The settings that every 3D physics world of the app starts from, with the keys of the options of [`physics3d.newWorld`](../lua-api/physics3d.md#physics3dnewworldoptions) but `owner`, such as `{"gravity": [0, -1.62, 0], "velocitySteps": 12}`. The engine reads it before any Lua runs and refuses an unknown key or a value out of its range with a sentence that names the key, such as `physics3d.velocitySteps`. |
+| `engine` | object | `{"remove": [], "choose": {}}` | The plugins of the engine that the app leaves out and the plugin that it picks for a service that several plugins provide, which the engine applies before any plugin starts and before any Lua runs. `remove` lists plugin ids, such as `["haylen.physics3d", "haylen.video"]`, and `choose` maps the name of a service to the id of the plugin that provides it, such as `{"haylen.physics2d.Backends": "my-physics"}`. A C++ app says the same in `Application::configurePlugins`, as the [plugins guide](../core/plugins.md#removing-and-choosing-plugins) describes. The built app still links every plugin of the engine. |
 | `plugins` | object | `{}` | The [plugins](../platform/plugins.md) that the app uses, by id in `dash-case`, each with its entry: the values of its parameters under `parameters`, and the `path` or the `git` repository at `ref` that the tooling takes it from, such as `{"ads": {"parameters": {"testMode": true}}, "camera": {"path": "../plugins/camera"}}`. Every id needs `plugins/<id>/plugin.json` in the package, which the tooling places there wherever the plugin comes from, and `haylen.lock` pins a plugin of a git repository to a commit. The field [`platform.plugin(id).config`](../lua-api/platform.md#appplugin) adds the defaults of their parameters. |
 
 ## Platforms
@@ -223,6 +224,13 @@ The engine checks `haylen.json` before any Lua runs. A package whose `haylen.jso
 | `The "lua.executionBudget" value in "haylen.json" must be a number of seconds from 0.1 to 600.` | The execution budget is not a number of seconds in its range. |
 | `The "lua.memoryBudget" value in "haylen.json" must be a number of megabytes from 16 to 4096.` | The memory budget is not a number of megabytes in its range. |
 | `The "native" section of "haylen.json" must be an object of libraries.` | The section `native` is not an object. |
+| `The "engine" section of "haylen.json" must be an object with the optional keys "remove" and "choose".` | The section `engine` is not an object. |
+| `The "engine.remove" list of "haylen.json" must be a list of plugin ids, such as ["haylen.video"].` | The list `engine.remove` is not a list of texts. |
+| `The "engine.remove" list of "haylen.json" names the plugin "<id>" twice. Name it once.` | The list `engine.remove` repeats a plugin. |
+| `The "engine.remove" list of "haylen.json" names the plugin "<id>", which the app does not have. Name a plugin of the engine or of the app, such as "haylen.video".` | The list `engine.remove` names a plugin that neither the engine nor the app adds. |
+| `The "engine.choose" section of "haylen.json" must name a plugin for each service, such as {"haylen.physics2d.Backends": "my-physics"}.` | The section `engine.choose` is not an object of texts. |
+| `The app chooses the plugin "<id>" for the service "<service>", and the plugin set holds no plugin "<id>".` | The section `engine.choose` names a plugin that the app does not have. |
+| `The app chooses the plugin "<id>" for the service "<service>", which the plugin does not provide.` | The section `engine.choose` names a plugin that does not provide the service. |
 | `The "plugins" section of "haylen.json" must be an object of plugins by id.` | The section `plugins` is not an object. |
 | `The plugin id "<id>" in "haylen.json" is not in "dash-case", such as "cloud-analytics".` | A plugin id has other characters. |
 | `The plugin "<id>" in "haylen.json" must be an object with the optional keys "path", "git", "ref" and "parameters".` | The entry of a plugin is not an object. |

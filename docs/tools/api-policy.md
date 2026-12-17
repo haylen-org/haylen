@@ -92,6 +92,72 @@ Each platform decides on its own when a person grants a capability, such as the 
 - An error message is a complete sentence that says what was wrong and what is expected. The messages that a reference page lists are part of the API.
 - Bridge errors carry a stable `code`, such as `unsupported` or `timeout`, which apps compare instead of the message.
 
+## One vocabulary
+
+Every language of Haylen names one idea with one word, so a person who knows the C++ API reads the Lua API, the contract and the native parts of plugins without a dictionary.
+
+### The words of every language
+
+| Idea | C contract | C++ | Lua | Swift and Objective-C | Kotlin and Java | JavaScript |
+| --- | --- | --- | --- | --- | --- | --- |
+| The entry of a plugin | `haylen_plugin_<id>` fills `HaylenPluginDefinition` | `define(PluginDefinition&)` | a definition table | a class of `HaylenPlugin` | a subclass of `HaylenPlugin` | the default export |
+| Start and stop | `start`, `stop`, `startProcess`, `stopProcess` | `start`, `stop` | `start`, `stop` | `start`, `stop` | `start`, `stop` | `start`, `stop` |
+| The id of a plugin | `id` | `getId` | `id` | `id` | `id` | `id` |
+| The values of the parameters of a plugin | — | `getParameters` | `parameters` | `parameters` | `parameters` | `parameters` |
+| Add something to a registry | `add` | `add` | `add` | `add` | `add` | `add` |
+| Take it out again | `remove`, or the end of the owner | `remove`, or `Connection::disconnect` | `remove`, or `disconnect` | `remove` | `remove` | `remove` |
+| Answer a native call | `addHandler` | `addHandler` | — | `addHandler` | `addHandler` | `addHandler` |
+| Send an event | `emit` | `emit` | `emit` | `emit` | `emit` | `emit` |
+| Hear an event | `listen` | `on` | `on` | `on` | `on` | `on` |
+| Keep the engine running | `holdEngine` | `holdEngine` | — | `holdEngine` | `holdEngine` | — |
+| End a hold | `release` | `release` | `release` | `release` | `release` | `release` |
+| A requirement of the platform | `require` | `require` | — | `require` | `require` | `require` |
+
+- `register` is never a verb, since it is a keyword of C++ and does not say which registry. A registration is an `add` of the thing it adds, such as `addHandler` or `addDisplay`, and `remove` takes it out.
+- Every registration has an owner, and it ends when its owner ends, or earlier through the `Connection` or the handle that it returns.
+- Options come last, as a struct or a table, and a cancellation is an option, never a second function.
+
+The tests `VocabularyTest` of `tools/tests/repository/test_vocabulary.py` read the boundary header of the contract, every file that its description generates and the plugin, its definition and the plugin set, and fail on a name outside these words, such as `registerType`, `init`, `onLoad` or `endHold`. Each native face of plugins joins them once it speaks these words.
+
+### Ids and names
+
+| Name | Grammar | Examples |
+| --- | --- | --- |
+| Plugin id | Words of lowercase letters, digits and dashes that start with a letter, joined by dots | `camera-scanner`, `maps.tiles` |
+| Plugin of the engine | `haylen.` and its context, and the name of a second plugin of a context after it | `haylen.audio`, `haylen.development`, `haylen.platform.return-hold`, `haylen.lua.execution-budget` |
+| Service of the engine | `haylen.<context>.<Interface>`, whose interface names what it is and never ends in `Plugin` | `haylen.core.Events`, `haylen.ui.Ui` |
+| Service of a plugin | `<plugin id>.<Interface>` | `maps.Tiles` |
+| Registry | A service whose interface is plural, with `add` and `remove` | `haylen.test.Painters` |
+| Stage | `haylen.stage.<name>`, and `<plugin id>.<name>` for a stage that a plugin adds | `haylen.stage.update` |
+| Event | The type of its publisher, in `PascalCase` and nested in its class, which Lua hears with a lowercase first letter | `Engine::AppBackground` is `appBackground` |
+| Registered type | The C++ type with its dimension, and the id of its plugin in front for a type of a plugin | `Body2D`, `maps.MapView` |
+| Asset type | `camelCase`, with the dimension of its context once the context has a description | `texture`, `prefab` |
+| Native method and event | `<plugin id>.<camelCase>` | `camera-scanner.scan` |
+
+Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plugin of an app with a sentence that names the plugin, and a plugin that replaces a part of the engine provides or wraps its `haylen.` service under an id of its own, as the [plugins guide](../core/plugins.md#ids) describes. The tests `ContractNamesTest` of `tools/tests/repository/test_contract_names.py` check this grammar in the descriptions of the contract, in every `setId` and C plugin id, in the services of the source and in the asset types.
+
+### The verbs of the Lua API
+
+| Meaning | Verb | Example |
+| --- | --- | --- |
+| Make a free object | `module.newX(options)` | `physics2d.newWorld{}` |
+| Make a part of a parent | `parent:addX(options)` | `world:addBody{}` |
+| Make a value | a lowercase factory | `m.vec3(1, 2, 3)` |
+| End a free object | `destroy()` | `world:destroy()` |
+| End a part | `remove()` | `body:remove()` |
+| End a stream, a file, a socket or a window | `close()` | `socket:close()` |
+| End a task, a timer, a promise or a wait | `cancel()` | `timer:cancel()` |
+| End a listener | `disconnect()` of its `Connection` | `connection:disconnect()` |
+| End a hold or a reference to an asset | `release()` | `hold:release()` |
+| Control what plays | `play()`, `pause()`, `stop()` | `voice:pause()` |
+| Listen | `object:on(event, fn, {owner})`, which returns a `Connection` | `events.on('appBackground', fn)` |
+| Call something that finishes later | `nameAsync(..., {owner, cancel})`, which returns a promise | `assets.loadAsync(path)` |
+| Keep and bring back a state | `save()` returns a table and `restore(table)` takes it, while `encode` and `decode` work on bytes | `world:save()` |
+| Read a state that the app does not change | a property | `world.bodyCount` |
+| Fail | one shape, `{code, message, data}`, through `lua::Promise::reject` | — |
+
+The description of a context names in `luaModules` the Lua modules that bind the context through its generated clients, such as `haylen.events` and `haylen.types` of `engine/contract/core.json`, as the [contract guide](contract.md#the-description) describes. The tests `LuaVocabularyTest` of `tools/tests/repository/test_lua_vocabulary.py` fail on a function of such a module that creates, kills, frees, deletes, registers or unregisters, and the modules of a context join them once their binding speaks through the contract.
+
 ## How deprecation is avoided
 
 The engine has no deprecated names, aliases or compatibility branches. It keeps its API stable by design instead:

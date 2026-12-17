@@ -51,6 +51,8 @@ A file of the description names its context and lists its entries. A service is 
 }
 ```
 
+The key `luaModules` of a context names the Lua modules that bind the context through its generated clients, such as `"luaModules": ["haylen.events", "haylen.types"]` of `core.json`. No two contexts name one module, and the tests `LuaVocabularyTest` hold these modules to the verbs of the Lua API, as the [API policy](api-policy.md#the-verbs-of-the-lua-api) lists them.
+
 The threads are `frame`, the thread of the frames, `any`, `worker`, a thread of the task pool, and `realtime`, a thread that neither allocates nor locks, such as the one of the audio device. The errors are the results of `HaylenContract.h` by their names: `invalid`, `notFound`, `unsupported`, `denied`, `cancelled`, `timeout`, `stale`, `wrongThread`, `outOfMemory` and `failed`.
 
 ## Value kinds
@@ -113,6 +115,8 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
 - Every documentation is a sentence that starts with a capital letter or a backtick and ends with a period.
+- Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `quat` or `color`.
+- No two events of the description share a name, which names one type of the type registry, and no two contexts name one Lua module.
 
 ## The generated layers
 
@@ -145,6 +149,60 @@ class Memory final : public haylen::core::MemoryProvider {
     haylen::core::MemoryClient::Usage getUsage(HaylenName category) override;
 };
 ```
+
+## Events
+
+A service lists in `events` the events that its provider publishes, each a struct whose name is the name of its type in the type registry, so scripts hear it with a lowercase first letter. The C header writes the struct of the event and the constant of its name, and the client of the service nests the C++ face of the event with three members: `Accessors`, which reads its fields for the type registry, so the inspector, the listeners of every plugin and the scripts read them while nothing writes them, `addType`, which registers its type through `haylen.core.Types` and returns its id, and `emit`, which publishes it through `haylen.core.Events`.
+
+```json
+{
+  "name": "Painters",
+  "kind": "registry",
+  "documentation": "The registry of painters.",
+  "events": [
+    {
+      "name": "Painted",
+      "documentation": "The painters painted.",
+      "fields": [{"name": "strokes", "type": "i64", "documentation": "The strokes that every painter painted together."}]
+    }
+  ],
+  "functions": []
+}
+```
+
+```cpp
+// In the start of the provider, which publishes the event after every round.
+paintedType = haylen::test::PaintersClient::Painted::addType(haylen::core::TypesClient(typesObject));
+(void)haylen::test::PaintersClient::Painted::emit(haylen::core::EventsClient(eventsObject), paintedType, {.strokes = 12}, "");
+```
+
+## Registries
+
+A registry is a service whose many entries come from many plugins, each entry an object of an interface that a plugin implements, such as a painter, a backend or a kind of asset. Every provider of the C++ layer hands its object to a registry as a client through `getClient`, and the header-only `core::ContractRegistry` of `haylen/core/ContractRegistry.hpp` keeps the entries of a registry: `add` answers a handle and takes an owner, whose end removes the entry through `onEnd` of `haylen.core.Lifetimes`, `remove` takes the handle back, `get` and `forEach` reach the entries, and a handle of an entry that left fails with `stale`.
+
+```cpp
+class Painters final : public haylen::core::Plugin, public haylen::test::PaintersProvider {
+  public:
+    HaylenHandle add(haylen::test::PainterClient painter, HaylenOwner owner) override {
+        return registry->add(painter, owner);
+    }
+
+    void remove(HaylenHandle painter) override {
+        registry->remove(painter);
+    }
+
+  private:
+    // Made in the start of the plugin with the client of "haylen.core.Lifetimes" that the plugin requires.
+    std::optional<haylen::core::ContractRegistry<haylen::test::PainterClient>> registry;
+};
+
+// A plugin adds its painter under an owner of its own.
+const HaylenHandle handle = painters.add(brush.getClient(), owner);
+```
+
+## The description of the tests
+
+The folder `engine/tests/data/contract/description` holds a description of the tests of the engine, the context `test` with the registry `haylen.test.Painters`, its interface `Painter` and its event `Painted`, which proves the events and the registries that the generator writes. The command `haylen engine contract` writes its layers into `engine/tests/data/contract/include`, which only the engine tests include, and grows its own version in its `contract.json`, while it writes neither the version header nor the reference page of the contract.
 
 ## The version and the checks
 
