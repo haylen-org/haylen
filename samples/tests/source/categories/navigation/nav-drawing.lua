@@ -9,22 +9,6 @@ local NavDrawing = haylen.class('NavDrawing')
 -- How high above the ground the surface of a mesh and the lines of paths float, so they never fight the floor for depth.
 NavDrawing.lift = 0.04
 
--- The colors that the tests share, in sRGB.
-NavDrawing.colors = {
-    ground = {r = 0.56, g = 0.62, b = 0.5, a = 1},
-    wall = {r = 0.78, g = 0.72, b = 0.62, a = 1},
-    surface = {r = 0.35, g = 0.75, b = 1, a = 0.35},
-    path = {r = 1, g = 0.79, b = 0.24, a = 1},
-    start = {r = 0.42, g = 0.86, b = 0.62, a = 1},
-    goal = {r = 1, g = 0.45, b = 0.4, a = 1},
-}
-
--- A material of the color, lit by default, blended when the color is see-through.
-function NavDrawing.material(color, options)
-    options = options or {}
-    return graphics3d.newMaterial({baseColor = color, roughness = options.roughness or 0.8, model = options.model or 'lit', alphaMode = color.a < 1 and 'blend' or 'opaque', doubleSided = options.doubleSided or false})
-end
-
 -- Adds a block of the half extents around the center to the render world with the box mesh and the material, and to the geometry of a navigation mesh when one is given, with the options of the geometry, such as its area.
 function NavDrawing.block(world, box, material, center, half, geometry, options)
     if geometry then
