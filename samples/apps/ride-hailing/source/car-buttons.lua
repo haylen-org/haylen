@@ -1,4 +1,4 @@
--- The images of the buttons that CarPlay draws over the map of the car display, which the engine renders in the look of the app, for the day and the night of the car, and the plugin `rides-car` hands to the map template. CarPlay takes buttons only from its templates, so these images are the one part of the buttons that the app draws.
+-- The images of the buttons that the car draws over the map of the car display, which the engine renders in the look of the app, for the day and the night of the car, and the plugin `rides-car` hands to the map template. CarPlay takes buttons only from its templates, so these images are the one part of the buttons that the app draws.
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -9,9 +9,9 @@ local Style = require('style')
 
 local CarButtons = haylen.class('CarButtons')
 
--- The kinds of buttons with the side of their images in points. CarPlay shows a map button as its image whole, so its image is a round badge in the colors of the map, and tints the image of a button of its navigation bar like its own symbols, so that image is the glyph alone, whose shape is all that shows.
+-- The kinds of buttons with the side of their images in points. CarPlay shows a map button as its image whole, so its image is a round badge in the colors of the map, and tints the image of a button of its navigation bar like its own symbols, so that image is the glyph alone, whose shape is all that shows. Android Auto and Android Automotive OS draw every button themselves and tint every image, so there a map button is its glyph alone too.
 CarButtons.kinds = {
-    map = {points = 30, glyph = 0.71, badge = true},
+    map = {points = 30, glyph = 0.71, badge = haylen.platform ~= 'android'},
     bar = {points = 24, glyph = 0.85, badge = false},
 }
 -- Every button with its kind and the glyph it shows.

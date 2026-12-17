@@ -1,4 +1,4 @@
--- The checks of the car displays that the automatic run of the headless platform makes, where no car connects: the trips and the guidance that the plugin `rides-car` receives, the camera of the car map, the names of the streets that stay where they are while the car turns, the images of the buttons and the maps that draw on the outputs of the displays of the car.
+-- The checks of the car displays that the automatic run of the headless platform makes, where no car connects: the trips and the guidance that the plugin `rides-car` receives, the camera of the car map, the names of the streets that stay where they are while the car turns, the zoom of the buttons and of a pinch, the images of the buttons and the maps that draw on the outputs of the displays of the car.
 local async = require('async')
 local graphics = require('haylen.graphics')
 local haylen = require('haylen')
@@ -6,6 +6,7 @@ local log = require('haylen.log')
 local scene = require('haylen.scene')
 
 local CarButtons = require('car-buttons')
+local CarDisplay = require('car-display')
 local CarDrive = require('car-drive')
 local CarGuidance = require('car-guidance')
 local CarMap = require('car-map')
@@ -273,15 +274,16 @@ function CarChecks.checkButtons(display)
     log.info('The images of the buttons of the car display checks passed.')
 end
 
--- The maps of the car display, the Dashboard and the instrument cluster draw their city, the car and the names into outputs of their displays, each laid out for its own display, by night and by day, and the car display shows a trip that the driver previews while the Dashboard keeps following the car.
+-- The maps of the car display, the Dashboard and the instrument cluster of CarPlay and of the car display of Android Auto draw their city, the car and the names into outputs of their displays, each laid out for its own display, by night and by day, and the car display shows a trip that the driver previews while the Dashboard keeps following the car.
 function CarChecks.checkDraws(display)
     local views = display.views
     local outputs = {
         {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(1600, 960), workArea = {x = 300, y = 0, width = 500, height = 480}},
         {id = 0, shown = true, scale = 2, appearance = 'dark', target = graphics.newRenderTarget(560, 480), workArea = {x = 0, y = 0, width = 280, height = 240}},
         {id = 0, shown = true, scale = 3, appearance = 'dark', target = graphics.newRenderTarget(900, 600), workArea = {x = 0, y = 40, width = 300, height = 160}},
+        {id = 0, shown = true, scale = 1, appearance = 'dark', target = graphics.newRenderTarget(1280, 720), workArea = {x = 120, y = 0, width = 1160, height = 720}},
     }
-    assert(#views == #outputs, 'The car display, the Dashboard and the instrument cluster must each have a map.')
+    assert(#views == #outputs, 'The car display, the Dashboard and the instrument cluster of CarPlay and the car display of Android Auto must each have a map.')
     for index, view in ipairs(views) do
         view.output = outputs[index]
     end
@@ -314,11 +316,26 @@ function CarChecks.checkDraws(display)
     log.info('The maps of the car displays drew.')
 end
 
+-- The zoom buttons of the car step the zoom in and out, the pinch of a car zooms it by its factor, and the zoom stays within its range.
+function CarChecks.checkZoom()
+    local zoom = {zoom = 1}
+    CarDisplay.changeZoom(zoom, {direction = 'in'})
+    assert(math.abs(zoom.zoom - CarDisplay.zoomStep) < 1e-9, 'A zoom button must zoom in by one step.')
+    CarDisplay.changeZoom(zoom, {factor = 1.1})
+    assert(math.abs(zoom.zoom - CarDisplay.zoomStep * 1.1) < 1e-9, 'A pinch must zoom by its factor.')
+    CarDisplay.changeZoom(zoom, {factor = 100})
+    assert(zoom.zoom == CarDisplay.maxZoom, 'A pinch must not zoom past the range of the zoom.')
+    CarDisplay.changeZoom(zoom, {direction = 'out'})
+    assert(math.abs(zoom.zoom - CarDisplay.maxZoom / CarDisplay.zoomStep) < 1e-9, 'A zoom button must zoom out by one step.')
+    log.info('The zoom of the car display checks passed.')
+end
+
 -- Runs every check, the ones that wait for frames in a coroutine of `owner`.
 function CarChecks.run(owner, display)
     CarChecks.checkGuidance(owner)
     CarChecks.checkMap(owner)
     CarChecks.checkLabels(owner)
+    CarChecks.checkZoom()
     scene.spawn(owner, function()
         CarChecks.checkButtons(display)
         CarChecks.checkDraws(display)
