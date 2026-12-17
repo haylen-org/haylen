@@ -5,6 +5,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/Player.hpp"
 #include "platform/android/AndroidActivity.hpp"
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidOutputs.hpp"
@@ -57,7 +58,7 @@ void AndroidHost::releaseProvidedSurface(std::uint32_t number) noexcept {
 }
 
 std::unique_ptr<gpu::Device> AndroidHost::createGpuDevice() {
-    return runtime.getGraphics().createDevice();
+    return Player::openGpuDevice(runtime.getGraphics());
 }
 
 // Native events wait in Java while no app runs, so the ones that come while an app stops reach the next app instead of none. The scenes that the app pushed as it started enter only in its first frame, which decides whether the app takes back, so back stays with the app until that frame played.

@@ -67,31 +67,23 @@ int Runtime::run(int argc, char* argv[]) {
     return status != 0 ? status : Player::getExitStatus();
 }
 
-// A context of OpenGL that the GPU lost takes no more commands, so the device that replaces a lost one draws through a new context.
-// The device of the last app is gone once the player asks for another one, and on Apple platforms every device that draws the window paces its frames where it can, through the display link of its layer.
+// The device starts in `prepareDevice`, and on Apple platforms every device that draws the window paces its frames where it can, through the display link of its layer.
 std::unique_ptr<gpu::Device> Runtime::createDevice() {
-#if defined(__APPLE__)
-    AppleFramePacer::followDevice(nullptr);
-#endif
-    if (recovering) {
-        recovering = false;
-        window.renewGlContext();
-    }
-
-    std::unique_ptr<gpu::Device> device = openedDevice != nullptr ? std::move(openedDevice) : gpu::DeviceFactory::create(window.getApi(), window.getSurface(), getDeviceOptions());
+    std::unique_ptr<gpu::Device> device = std::move(openedDevice);
 #if defined(__APPLE__)
     AppleFramePacer::followDevice(device.get());
 #endif
     return device;
 }
 
-// A page makes the device that replaces a lost one only once the browser restored the WebGL2 context of its canvas.
+// The device of every app after the first, and the one that replaces a lost device, start through the graphics startup of the player too.
 bool Runtime::prepareDevice() {
-    if (recovering && window.isGlContextLost()) {
-        return false;
+    if (openedDevice == nullptr) {
+        StartupWindow target(window);
+        openedDevice = Player::openGpuDevice(target);
     }
 
-    return openedDevice != nullptr || gpu::DeviceFactory::prepare(window.getApi(), getDeviceOptions());
+    return openedDevice != nullptr;
 }
 
 void Runtime::post(const platform::Event& event) {
@@ -254,7 +246,6 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
 
     // AppKit and UIKit lay out the views of the services over the window as soon as they create it, before the first frame initializes the app.
     platform::NativeWindow::install(&window);
-    apiFallback.emplace(Player::getGraphicsApis(), "No graphics API could start on this machine, so the app cannot open its window.");
     return start();
 }
 
@@ -312,41 +303,51 @@ bool Runtime::isHiddenUntilComplete() noexcept {
     return Services::hasDesktop() && !WaylandDisplays::isSession();
 }
 
-// The fallback opens the window and starts the device of the first graphics API of the app that starts. The services of the platform place the window where `haylen.json` puts it on the desktop, since they know the desktop points of each monitor. A window without area, such as a canvas that its page hides, holds the start until it has one, so no device starts on a drawable without pixels.
+// The graphics startup opens the window and starts the device of the first graphics API of the app that starts. The services of the platform place the window where `haylen.json` puts it on the desktop, since they know the desktop points of each monitor. A window without area, such as a canvas that its page hides, holds the start until it has one, so no device starts on a drawable without pixels.
 bool Runtime::openWindow() {
 #if defined(__APPLE__)
     AppleApplication::prepareWindow(Player::getOpeningConfig());
 #endif
-    FallbackWindow target(window);
-    openedDevice = apiFallback->open(target);
+    StartupWindow target(window);
+    openedDevice = Player::openGpuDevice(target);
     return openedDevice != nullptr;
 }
 
-bool Runtime::FallbackWindow::prepare(gpu::Device::Api api) {
+// A page makes the device that replaces a lost one only once the browser restored the WebGL2 context of its canvas.
+bool Runtime::StartupWindow::prepare(gpu::Device::Api api, bool renewed) {
+    if (renewed && window.isGlContextLost()) {
+        return false;
+    }
+
     return gpu::DeviceFactory::prepare(api, getDeviceOptions());
 }
 
-gpu::Device::Api Runtime::FallbackWindow::getApi() const noexcept {
+gpu::Device::Api Runtime::StartupWindow::getApi() const noexcept {
     return window.getApi();
 }
 
-void Runtime::FallbackWindow::open(gpu::Device::Api api) {
+void Runtime::StartupWindow::open(gpu::Device::Api api) {
     window.open(Player::getOpeningConfig().window, api);
     if (const std::optional<math::Rect> frame = Player::getOpeningFrame()) {
         Services::setWindowFrame(*frame);
     }
 }
 
-bool Runtime::FallbackWindow::hasArea() {
+bool Runtime::StartupWindow::hasArea() {
     window.refresh();
     return window.getSurfaceSize().hasArea();
 }
 
-std::unique_ptr<gpu::Device> Runtime::FallbackWindow::createDevice(gpu::Device::Api api) {
+// A context of OpenGL that the GPU lost takes no more commands, so the device that replaces a lost one draws through a new context.
+std::unique_ptr<gpu::Device> Runtime::StartupWindow::createDevice(gpu::Device::Api api, bool renewed) {
+    if (renewed) {
+        window.renewGlContext();
+    }
+
     return gpu::DeviceFactory::create(api, window.getSurface(), getDeviceOptions());
 }
 
-void Runtime::FallbackWindow::close() noexcept {
+void Runtime::StartupWindow::close() noexcept {
     window.close();
 }
 
@@ -418,24 +419,16 @@ void Runtime::playBackgroundFrame() {
 }
 #endif
 
-// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, which the app starts again on once the graphics API prepared it. A device gets one replacement, and a replacement that stops working too shows a GPU that keeps no device for the app, which then ends with the reason.
+// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, which the app starts again on once the graphics API prepared it.
 void Runtime::recover() {
     const gpu::Device* device = Player::getGpuDevice();
     if (device == nullptr || !device->isLost()) {
         return;
     }
 
-    if (const std::optional<std::string> failure = deviceRecovery.recordLoss(window.getApi())) {
-        Player::fail(*failure);
-        return;
-    }
-
-    if (window.isGlContextLost()) {
+    if (Player::recoverLostDevice() && window.isGlContextLost()) {
         core::Log::info("The browser lost the WebGL2 context of the canvas, so the app starts again once the browser restores it.");
     }
-
-    recovering = true;
-    Player::restart();
 }
 
 // Controllers open as SDL connects them, also the ones connected before the app started, while the other events before the app started find no app to hear them.
