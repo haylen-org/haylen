@@ -18213,7 +18213,7 @@ Em 2026-12-17 o dono ligou um celular Android com Android Auto no Mac junto com 
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
-- **Progress:** Uma linha nova, stage-labels, procura a causa na medida do texto rico das GUIs ancoradas a partir da main.
+- **Progress:** A causa está no arredondamento das bordas da UI para pixels: na densidade fracionária (25/24 na página de 1600x900 a 1,25) muitas bordas caem no meio de dois pixels e o erro de float fazia a borda esquerda subir e a direita descer, então o rótulo perdia o último pixel do que mediu e quebrava a última letra ou palavra numa linha que a placa corta. A correção arredonda o meio sempre para cima com uma folga de 1/64 de pixel para o erro de float. O teste GuiAnchorTest.GivesTheLabelOfAPlateThePixelsItMeasuredAtEveryScale falha sem a correção e passa com ela. Faltam as capturas antes e depois e os gates.
 
 #### Description
 
