@@ -31,12 +31,14 @@ class HeadlessBrowser:
     OUTPUT_LINES = 20
     # The flags that keep the browser from downloading and running what Chrome fetches in the background, such as the models of its optimization guide, whose inference takes the processor from the pages under check and opens a WebGPU device of its own.
     NO_BACKGROUND_WORK = ("--disable-background-networking", "--disable-component-update", "--disable-features=OptimizationHints,OptimizationGuideModelDownloading")
-    # The flags that make WebGPU and WebGL2 draw through SwiftShader, so the pages start on a machine without a GPU for them.
-    SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader")
+    # Chrome draws WebGL2 through SwiftShader on a machine without a GPU only for a browser that opts in with this flag, and a page in a browser without it finds neither WebGPU nor WebGL2 there, so its app cannot start. Every browser of the tooling opts in.
+    SOFTWARE_WEBGL = "--enable-unsafe-swiftshader"
+    # The flags that make WebGPU draw through SwiftShader too, so the pages that need WebGPU start on a machine without a GPU for it.
+    SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--use-angle=swiftshader")
     # The flag that makes the SwiftShader that ships with Chrome the Vulkan driver of its compositor and of WebGPU.
     SWIFTSHADER_VULKAN = "--use-vulkan=swiftshader"
     # Chrome on Linux presents a WebGPU canvas only while it composites through Vulkan, so ANGLE and the compositor run on the Vulkan of SwiftShader there. The flag "--disable-vulkan-surface" stays out, since headless Chrome then leaves a WebGPU canvas out of every frame of the page after the first.
-    LINUX_SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-angle=vulkan", SWIFTSHADER_VULKAN, "--enable-features=Vulkan")
+    LINUX_SOFTWARE_GPU = ("--enable-unsafe-webgpu", "--use-angle=vulkan", SWIFTSHADER_VULKAN, "--enable-features=Vulkan")
     # The manifest of the SwiftShader Vulkan driver that ships next to the executable of Chrome.
     SWIFTSHADER_DRIVER = "vk_swiftshader_icd.json"
     # The variable of the Vulkan loader that names the only drivers it loads.
@@ -44,7 +46,7 @@ class HeadlessBrowser:
 
     @staticmethod
     def software_gpu() -> tuple[str, ...]:
-        """The flags that make WebGPU and WebGL2 draw through SwiftShader on this machine."""
+        """The flags that make WebGPU draw through SwiftShader on this machine, next to the WebGL2 of SwiftShader that every browser of the tooling has."""
         return HeadlessBrowser.LINUX_SOFTWARE_GPU if Host.system() == "linux" else HeadlessBrowser.SOFTWARE_GPU
 
     def __init__(self, context: ToolingContext, arguments: Sequence[str], purpose: str) -> None:
@@ -69,6 +71,7 @@ class HeadlessBrowser:
             f"--user-data-dir={self.profile}",
             "--no-first-run",
             *HeadlessBrowser.NO_BACKGROUND_WORK,
+            HeadlessBrowser.SOFTWARE_WEBGL,
             *self.arguments,
             "about:blank",
         ]
