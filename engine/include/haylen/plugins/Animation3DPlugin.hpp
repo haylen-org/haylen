@@ -26,7 +26,7 @@ class Animation3DPlugin final : public core::Plugin {
     Animation3DPlugin(const Animation3DPlugin&) = delete;
     Animation3DPlugin& operator=(const Animation3DPlugin&) = delete;
 
-    static constexpr std::string_view kService = "haylen.animation3d.Animation3DPlugin";
+    static constexpr std::string_view kService = "haylen.animation3d.Animation3D";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

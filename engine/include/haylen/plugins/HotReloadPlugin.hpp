@@ -89,7 +89,7 @@ class HotReloadPlugin final : public core::Plugin {
 
     explicit HotReloadPlugin(platform::DevelopmentSession* developmentSession) noexcept : session(developmentSession) {}
 
-    static constexpr std::string_view kService = "haylen.development.HotReloadPlugin";
+    static constexpr std::string_view kService = "haylen.development.HotReload";
 
     void define(core::PluginDefinition& definition) override;
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);

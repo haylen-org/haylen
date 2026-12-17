@@ -32,30 +32,30 @@
 namespace haylen::plugins {
 
 void BuiltInPlugins::addAll(core::PluginSet& set, platform::Host& host) {
-    set.add(std::make_unique<Graphics2DPlugin>());
-    set.add(std::make_unique<Graphics3DPlugin>());
-    set.add(std::make_unique<ContentPlugin>());
-    set.add(std::make_unique<TextPlugin>(host));
-    set.add(std::make_unique<Animation2DPlugin>());
-    set.add(std::make_unique<Particles2DPlugin>());
-    set.add(std::make_unique<AudioPlugin>());
-    set.add(std::make_unique<VideoPlugin>(host));
-    set.add(std::make_unique<TiledPlugin>());
-    set.add(std::make_unique<Nodes2DPlugin>());
-    set.add(std::make_unique<Nodes3DPlugin>());
-    set.add(std::make_unique<Animation3DPlugin>());
-    set.add(std::make_unique<Navigation3DPlugin>());
-    set.add(std::make_unique<LocalizationPlugin>());
-    set.add(std::make_unique<ConversationPlugin>());
-    set.add(std::make_unique<StoragePlugin>());
-    set.add(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
-    set.add(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
-    set.add(std::make_unique<Physics2DPlugin>());
-    set.add(std::make_unique<Physics3DPlugin>());
-    set.add(std::make_unique<UiPlugin>());
-    set.add(std::make_unique<ReturnHoldPlugin>(host));
-    set.add(std::make_unique<NetPlugin>(host.getNetworkRequirement(), host.getBlockedReason()));
-    set.add(std::make_unique<PlatformPlugin>());
+    set.addBuiltIn(std::make_unique<Graphics2DPlugin>());
+    set.addBuiltIn(std::make_unique<Graphics3DPlugin>());
+    set.addBuiltIn(std::make_unique<ContentPlugin>());
+    set.addBuiltIn(std::make_unique<TextPlugin>(host));
+    set.addBuiltIn(std::make_unique<Animation2DPlugin>());
+    set.addBuiltIn(std::make_unique<Particles2DPlugin>());
+    set.addBuiltIn(std::make_unique<AudioPlugin>());
+    set.addBuiltIn(std::make_unique<VideoPlugin>(host));
+    set.addBuiltIn(std::make_unique<TiledPlugin>());
+    set.addBuiltIn(std::make_unique<Nodes2DPlugin>());
+    set.addBuiltIn(std::make_unique<Nodes3DPlugin>());
+    set.addBuiltIn(std::make_unique<Animation3DPlugin>());
+    set.addBuiltIn(std::make_unique<Navigation3DPlugin>());
+    set.addBuiltIn(std::make_unique<LocalizationPlugin>());
+    set.addBuiltIn(std::make_unique<ConversationPlugin>());
+    set.addBuiltIn(std::make_unique<StoragePlugin>());
+    set.addBuiltIn(std::make_unique<DebugPlugin>(host.getDevelopmentSession()));
+    set.addBuiltIn(std::make_unique<HotReloadPlugin>(host.getDevelopmentSession()));
+    set.addBuiltIn(std::make_unique<Physics2DPlugin>());
+    set.addBuiltIn(std::make_unique<Physics3DPlugin>());
+    set.addBuiltIn(std::make_unique<UiPlugin>());
+    set.addBuiltIn(std::make_unique<ReturnHoldPlugin>(host));
+    set.addBuiltIn(std::make_unique<NetPlugin>(host.getNetworkRequirement(), host.getBlockedReason()));
+    set.addBuiltIn(std::make_unique<PlatformPlugin>());
 }
 
 } // namespace haylen::plugins

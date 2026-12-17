@@ -776,7 +776,7 @@ namespace app {
 // Keeps the best score of the session.
 class ScorePlugin final : public haylen::core::Plugin {
   public:
-    static constexpr std::string_view kService = "app.ScorePlugin";
+    static constexpr std::string_view kService = "app.score.Score";
 
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("app.score");

@@ -36,7 +36,7 @@ class LocalizationPlugin final : public core::Plugin {
         }
     };
 
-    static constexpr std::string_view kService = "haylen.localization.LocalizationPlugin";
+    static constexpr std::string_view kService = "haylen.localization.Localization";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

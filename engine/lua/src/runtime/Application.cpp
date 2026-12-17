@@ -24,9 +24,9 @@ void Application::configure(haylen::core::AppConfig& config) {
 
 // The tools of development follow the Lua state, so they start after the script plugin made it.
 void Application::configurePlugins(haylen::core::PluginSet& set) {
-    set.add(std::make_unique<ScriptPlugin>());
-    set.add(std::make_unique<lua::plugins::ExecutionBudgetPlugin>());
-    set.add(std::make_unique<lua::plugins::DebuggerPlugin>());
+    set.addBuiltIn(std::make_unique<ScriptPlugin>());
+    set.addBuiltIn(std::make_unique<lua::plugins::ExecutionBudgetPlugin>());
+    set.addBuiltIn(std::make_unique<lua::plugins::DebuggerPlugin>());
 }
 
 void Application::start(haylen::core::Engine& engine) {

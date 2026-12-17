@@ -12,7 +12,7 @@ namespace haylen::plugins {
 // Owns the 3D renderer of the engine and the shader packages of 3D that the app declares the features of, and adds the renderer to the frame composer as a source of the frame, so the views of 3D take their places among the canvases of 2D. A plugin draws in 3D through `getRenderer`.
 class Graphics3DPlugin final : public core::Plugin {
   public:
-    static constexpr std::string_view kService = "haylen.graphics3d.Graphics3DPlugin";
+    static constexpr std::string_view kService = "haylen.graphics3d.Graphics3D";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

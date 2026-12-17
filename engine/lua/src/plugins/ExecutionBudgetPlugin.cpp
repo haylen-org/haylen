@@ -11,7 +11,7 @@
 namespace haylen::lua::plugins {
 
 void ExecutionBudgetPlugin::define(haylen::core::PluginDefinition& definition) {
-    definition.setId("haylen.lua.executionBudget");
+    definition.setId("haylen.lua.execution-budget");
     definition.setName("Lua execution budget");
     definition.provide(*this);
 }

@@ -80,7 +80,7 @@ class UiPlugin final : public core::Plugin {
     UiPlugin();
     ~UiPlugin() override;
 
-    static constexpr std::string_view kService = "haylen.ui.UiPlugin";
+    static constexpr std::string_view kService = "haylen.ui.Ui";
 
     void define(core::PluginDefinition& definition) override;
     void start(core::Engine& engine) override;

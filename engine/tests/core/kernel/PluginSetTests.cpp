@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -73,8 +74,27 @@ class PluginSetTest : public ::testing::Test {
         return HAYLEN_RESULT_OK;
     }
 
+    static HaylenResult enterWithTheReservedPrefix(const HaylenKernel*, HaylenPluginDefinition* definition) {
+        std::memset(definition, 0, sizeof *definition);
+        definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+        definition->id = {kReservedId.data(), kReservedId.size()};
+        return HAYLEN_RESULT_OK;
+    }
+
+    // Expects the set to refuse the plugin that the call adds with a problem whose sentence is the text.
+    static void expectRefused(const std::function<void()>& add, PluginSet::Error::Problem problem, std::string_view text) {
+        try {
+            add();
+            FAIL() << "The set took the plugin.";
+        } catch (const PluginSet::Error& error) {
+            EXPECT_EQ(error.getProblem(), problem) << error.what();
+            EXPECT_EQ(std::string_view(error.what()), text);
+        }
+    }
+
     static constexpr int kTable = 0;
     static constexpr std::string_view kOtherId = "test.other";
+    static constexpr std::string_view kReservedId = "haylen.counter";
 
     Kernel kernel;
     PluginSet set{kernel};
@@ -110,6 +130,21 @@ TEST_F(PluginSetTest, RefusesAnEntryThatFailsOrDefinesAnotherPlugin) {
     }
 }
 
+TEST_F(PluginSetTest, RefusesTheReservedPrefixOutsideTheEngineAndIdsThatBreakTheGrammar) {
+    expectRefused([this] { set.add(makePlugin("haylen.audio")); }, PluginSet::Error::Problem::Reserved, "The plugin \"haylen.audio\" takes the prefix \"haylen.\", which only the plugins of the engine take. Give the plugin an id of its own, such as \"audio\", and provide or wrap the services of the engine under it.");
+    expectRefused([this] { set.add(std::string(kReservedId), &PluginSetTest::enterWithTheReservedPrefix); }, PluginSet::Error::Problem::Reserved, "The plugin \"haylen.counter\" takes the prefix \"haylen.\", which only the plugins of the engine take. Give the plugin an id of its own, such as \"counter\", and provide or wrap the services of the engine under it.");
+    expectRefused([this] { set.addBuiltIn(makePlugin("test.audio")); }, PluginSet::Error::Problem::Reserved, "The plugin \"test.audio\" of the engine needs the prefix \"haylen.\" and its context.");
+    for (const std::string_view id : {"Test.first", "test.", ".test", "test..first", "camera_scanner", "9lives", "test.First", "test.-first"}) {
+        expectRefused([this, id] { set.add(makePlugin(std::string(id))); }, PluginSet::Error::Problem::Id, std::format("The plugin id \"{}\" is not valid. A plugin id is words of lowercase letters, digits and dashes that start with a letter, joined by dots, such as \"camera-scanner\" or \"maps.tiles\".", id));
+    }
+
+    set.addBuiltIn(makePlugin("haylen.platform.return-hold"));
+    set.add(makePlugin("camera-scanner.preview2"));
+    EXPECT_TRUE(set.contains("haylen.platform.return-hold"));
+    EXPECT_TRUE(set.contains("camera-scanner.preview2"));
+    EXPECT_FALSE(set.contains("haylen.audio"));
+}
+
 TEST_F(PluginSetTest, HoldsEachIdOnceAndRemovesOnlyWhatItHolds) {
     set.add(makePlugin("test.first"));
     try {
@@ -134,10 +169,10 @@ TEST_F(PluginSetTest, HoldsEachIdOnceAndRemovesOnlyWhatItHolds) {
 
 TEST_F(PluginSetTest, StopsTwoProvidersOfAServiceUntilTheAppChoosesOne) {
     set.add(makePlugin("test.maps", {"test.Maps"}));
-    set.add(makePlugin("test.offlineMaps", {"test.Maps"}));
-    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::TwoProviders, {"\"test.maps\"", "\"test.offlineMaps\"", "\"test.Maps\""});
+    set.add(makePlugin("test.offline-maps", {"test.Maps"}));
+    expectProblem(set, PluginDefinition::Scope::Engine, PluginSet::Error::Problem::TwoProviders, {"\"test.maps\"", "\"test.offline-maps\"", "\"test.Maps\""});
 
-    set.choose("test.Maps", "test.offlineMaps");
+    set.choose("test.Maps", "test.offline-maps");
     EXPECT_NO_THROW(set.check(PluginDefinition::Scope::Engine));
 }
 

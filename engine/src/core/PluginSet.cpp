@@ -29,6 +29,14 @@ PluginSet::PluginSet(PluginSet&& other) noexcept = default;
 PluginSet& PluginSet::operator=(PluginSet&& other) noexcept = default;
 
 void PluginSet::add(std::unique_ptr<Plugin> plugin) {
+    adopt(describe(std::move(plugin)), false);
+}
+
+void PluginSet::addBuiltIn(std::unique_ptr<Plugin> plugin) {
+    adopt(describe(std::move(plugin)), true);
+}
+
+std::unique_ptr<PluginSet::Entry> PluginSet::describe(std::unique_ptr<Plugin> plugin) {
     auto entry = std::make_unique<Entry>();
     entry->built = std::make_unique<PluginDefinition>();
     plugin->describe(*entry->built);
@@ -39,7 +47,7 @@ void PluginSet::add(std::unique_ptr<Plugin> plugin) {
         throw Error(Error::Problem::Entry, "A plugin of C++ defines no id, so the plugin set cannot hold it.");
     }
 
-    adopt(std::move(entry));
+    return entry;
 }
 
 // The version comes first in the definition, so a plugin of another version is refused before anything else of its definition is read.
@@ -59,10 +67,24 @@ void PluginSet::add(std::string_view id, HaylenPluginEntry function) {
         throw Error(Error::Problem::Entry, std::format("The entry of the plugin \"{}\" defines the plugin \"{}\" instead.", id, getText(entry->definition.id)));
     }
 
-    adopt(std::move(entry));
+    adopt(std::move(entry), false);
 }
 
-void PluginSet::adopt(std::unique_ptr<Entry> entry) {
+void PluginSet::adopt(std::unique_ptr<Entry> entry, bool builtIn) {
+    const std::string_view id = entry->id;
+    if (!isValidId(id)) {
+        throw Error(Error::Problem::Id, std::format("The plugin id \"{}\" is not valid. A plugin id is words of lowercase letters, digits and dashes that start with a letter, joined by dots, such as \"camera-scanner\" or \"maps.tiles\".", id));
+    }
+
+    const bool reserved = id.starts_with(kReservedPrefix);
+    if (reserved && !builtIn) {
+        throw Error(Error::Problem::Reserved, std::format("The plugin \"{}\" takes the prefix \"{}\", which only the plugins of the engine take. Give the plugin an id of its own, such as \"{}\", and provide or wrap the services of the engine under it.", id, kReservedPrefix, id.substr(kReservedPrefix.size())));
+    }
+
+    if (!reserved && builtIn) {
+        throw Error(Error::Problem::Reserved, std::format("The plugin \"{}\" of the engine needs the prefix \"{}\" and its context.", id, kReservedPrefix));
+    }
+
     if (find(entry->id) != nullptr) {
         throw Error(Error::Problem::Duplicate, std::format("The plugin set holds the plugin \"{}\" already, so a second plugin with that id cannot join it.", entry->id));
     }
@@ -82,6 +104,26 @@ void PluginSet::remove(std::string_view id) {
 void PluginSet::choose(std::string_view service, std::string_view id) {
     std::erase_if(choices, [service](const auto& choice) { return choice.first == service; });
     choices.emplace_back(service, id);
+}
+
+bool PluginSet::isValidId(std::string_view id) noexcept {
+    std::size_t start = 0;
+    while (start <= id.size()) {
+        const std::size_t dot = std::min(id.find('.', start), id.size());
+        const std::string_view word = id.substr(start, dot - start);
+        if (word.empty() || word.front() < 'a' || word.front() > 'z') {
+            return false;
+        }
+
+        const bool plain = std::ranges::all_of(word, [](char letter) { return (letter >= 'a' && letter <= 'z') || (letter >= '0' && letter <= '9') || letter == '-'; });
+        if (!plain) {
+            return false;
+        }
+
+        start = dot + 1;
+    }
+
+    return true;
 }
 
 bool PluginSet::contains(std::string_view id) const noexcept {
