@@ -21,6 +21,22 @@ Attachments.pitch = math.rad(14)
 Attachments.clipItems = {{id = 'march', text = 'March'}, {id = 'wave', text = 'Wave'}, {id = 'bow', text = 'Bow'}}
 Attachments.boneItems = {{id = 'HandR', text = 'Right hand'}, {id = 'HandL', text = 'Left hand'}, {id = 'Head', text = 'Head'}, {id = 'Chest', text = 'Back'}, {id = 'FootL', text = 'Left foot'}}
 
+-- The flag stands along its own axis `y` from its grip, with the cloth out along its axis `x`. The grip of each bone places it in the space of the bone: a fist holds the pole across the forearm with the cloth outward, the head carries it on top, the back carries it behind the chest and the foot plants it beside the leg.
+Attachments.grips = {
+    HandR = {position = m.vec3(0, -0.01, 0), rotation = m.fromAxisAngle(m.vec3(0, 0, 1), math.pi) * m.fromAxisAngle(m.vec3(1, 0, 0), math.pi / 2)},
+    HandL = {position = m.vec3(0, -0.01, 0), rotation = m.fromAxisAngle(m.vec3(1, 0, 0), math.pi / 2)},
+    Head = {position = m.vec3(0, 0.42, 0), rotation = m.quat()},
+    Chest = {position = m.vec3(0, 0.12, -0.16), rotation = m.quat()},
+    FootL = {position = m.vec3(0.12, 0.12, 0), rotation = m.quat()},
+}
+
+-- The pole and the cloth of the flag in its own space, in meters: the pole reaches a little below the grip, and the cloth hangs from its top.
+Attachments.pole = m.compose({0, 0.38, 0}, nil, {0.036, 1, 0.036})
+Attachments.cloth = m.compose({0.21, 0.72, 0}, nil, {0.42, 0.28, 0.012})
+
+-- The most the pole leans from upright, in degrees, while the puppet marches with the flag in its right hand.
+Attachments.mostLean = 15
+
 -- The bones of the puppet in its rest pose, parents first, with its arms and legs hanging down.
 Attachments.bones = {
     {name = 'Hips', position = {0, 0.95, 0}},
@@ -69,8 +85,8 @@ Attachments.clipTurns = {
         {bone = 'ThighR', axis = {1, 0, 0}, angles = {0, 0.5, 0, -0.6, 0}},
         {bone = 'ShinR', axis = {1, 0, 0}, angles = {0, 0.1, 0.1, 0.7, 0}},
         {bone = 'UpperArmL', axis = {1, 0, 0}, angles = {0, 0.5, 0, -0.5, 0}},
-        {bone = 'UpperArmR', axis = {1, 0, 0}, angles = {0, -0.5, 0, 0.5, 0}},
-        {bone = 'ForearmR', axis = {1, 0, 0}, angles = {-0.6, -0.9, -0.6, -0.3, -0.6}},
+        {bone = 'UpperArmR', axis = {1, 0, 0}, angles = {0, -0.12, 0, 0.12, 0}},
+        {bone = 'ForearmR', axis = {1, 0, 0}, angles = {-1.5, -1.56, -1.5, -1.44, -1.5}},
     }},
     wave = {duration = 1.6, turns = {
         {bone = 'UpperArmR', axis = {0, 0, 1}, angles = {-0.2, -2.7, -2.5, -2.7, -2.5, -0.2}},
@@ -106,7 +122,7 @@ function Attachments:enter()
     end
 
     local world = self:renderWorld()
-    world:add({mesh = shapes.floor(12), materials = {parts.material('grass')}})
+    self:ground({size = m.vec2(5.6, 5.6), center = m.vec2(0, 0)})
     self.meshes = NodeMeshes(world)
     for _, limb in ipairs(Attachments.limbs) do
         local node = self.puppet:add({name = 'Limb' .. limb.bone})
@@ -116,9 +132,9 @@ function Attachments:enter()
 
     self.flag = self.puppet:add({name = 'Flag'})
     self.holder = self.flag:addComponent('boneAttachment', {bone = self.bone})
-    local pole, cloth = parts.cylinder(), shapes.box(1)
-    self.meshes:add(self.flag, pole, parts.material('ink'), m.compose({0, 0.2, 0}, nil, {0.03, 0.7, 0.03}))
-    self.meshes:add(self.flag, cloth, parts.material('sun', {doubleSided = true}), m.compose({0, 0.45, 0.14}, nil, {0.015, 0.18, 0.26}))
+    self:applyOffset()
+    self.meshes:add(self.flag, parts.cylinder(), parts.material('ink'), Attachments.pole)
+    self.meshes:add(self.flag, shapes.box(1), parts.material('sun', {doubleSided = true}), Attachments.cloth)
 
     local dot = graphics3d.newMaterial({model = 'unlit', baseColor = parts.colors.lilac, overlay = true})
     self.dots = {}
@@ -127,7 +143,9 @@ function Attachments:enter()
     end
 
     self:addHandle({id = 'puppet', text = 'Puppet', color = Test.green, box = m.box({-2.5, 0, -2.5}, {2.5, 0, 2.5}), get = function() return self.puppet.position end, set = function(point) self.puppet.position = m.vec3(point.x, 0, point.z) end})
-    self.orbit:frame(m.box({-0.9, 0, -0.6}, {0.9, 2, 0.6}))
+    self:look({yaw = Attachments.yaw, pitch = Attachments.pitch, bounds = m.box({-0.7, 0, -0.4}, {0.5, 2.1, 0.6})})
+    self:label({text = 'Flag', node = self.flag, box = m.box({-0.1, -0.15, -0.1}, {0.5, 0.9, 0.1})})
+    self:legend({{'#FFB899F2', 'Bones of the animator'}})
 
     self:frame({
         hint = 'The puppet is a tree of nodes, and each limb follows its bone through a bone attachment, so the animator moves the skeleton and nothing else. Hand the flag to another bone, lift it and turn it by its offset, and drag the puppet: the lilac dots are the bones that the animator reports.',
@@ -201,14 +219,28 @@ end
 function Attachments:setBone(bone)
     self.bone = bone
     self.holder:set('bone', bone)
+    self:applyOffset()
     self:setCode(self:source())
 end
 
 function Attachments:setOffset(lift, turn)
     self.lift, self.turn = lift, turn
-    self.holder:set('offsetPosition', m.vec3(0, lift, 0))
-    self.holder:set('offsetRotation', m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(turn)))
+    self:applyOffset()
     self:setCode(self:source())
+end
+
+-- The offset of the flag from its bone: the grip of the bone, lifted along the pole and tilted about the axis `x` of the flag by the controls.
+function Attachments:offset()
+    local grip = Attachments.grips[self.bone]
+    local rotation = grip.rotation * m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(self.turn))
+    local position = grip.position + rotation:rotate(m.vec3(0, self.lift, 0))
+    return position, rotation
+end
+
+function Attachments:applyOffset()
+    local position, rotation = self:offset()
+    self.holder:set('offsetPosition', position)
+    self.holder:set('offsetRotation', rotation)
 end
 
 function Attachments:act(ray)
@@ -225,8 +257,10 @@ function Attachments:source()
         'animator.skeleton = animation3d.newSkeleton(bones)  -- 16 bones, parents first.',
         "limb:addComponent('boneAttachment', {bone = 'ThighL'})  -- One for each limb.",
         string.format("local holder = flag:addComponent('boneAttachment', {bone = '%s'})", self.bone),
-        string.format("holder:set('offsetPosition', m.vec3(0, %.2f, 0))", self.lift),
-        string.format("holder:set('offsetRotation', m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(%d)))", self.turn),
+        string.format("local grip = grips.%s  -- Where the bone holds the pole of the flag.", self.bone),
+        string.format('local tilt = grip.rotation * m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(%d))', self.turn),
+        string.format("holder:set('offsetPosition', grip.position + tilt:rotate(m.vec3(0, %.2f, 0)))", self.lift),
+        "holder:set('offsetRotation', tilt)",
         string.format("local hand = puppet.worldMatrix * animator:modelMatrix('%s')", self.bone),
     }
     return table.concat(lines, '\n')
@@ -261,10 +295,16 @@ function Attachments:checkPlacement()
         local gap = (self.puppet:toLocal(self.flag.worldPosition) - self.expected):length()
         self.checked = true
         self.results:set('placement', gap < 0.001 and 'pass' or 'fail', 'A bone attachment places its node at its bone moved by its offset', string.format('The flag stands %.2f mm from where the bone %s of the pose of the animator puts it, lifted %.2f m.', gap * 1000, self.bone, self.lift))
+
+        -- The marching puppet carries the flag in its right fist with the forearm held forward, so the pole stands upright.
+        local pole = self.flag.worldRotation:rotate(m.vec3(0, 1, 0))
+        local lean = math.deg(math.acos(math.min(1, pole.y)))
+        self.results:set('upright', lean < Attachments.mostLean and 'pass' or 'fail', 'The marching puppet holds the flag upright', string.format('The pole leans %.0f degrees from upright, and at most %.0f is expected.', lean, Attachments.mostLean))
         return
     end
     if self.animator.time > 0 then
-        local offset = m.compose(m.vec3(0, self.lift, 0), m.fromAxisAngle(m.vec3(1, 0, 0), math.rad(self.turn)))
+        local position, rotation = self:offset()
+        local offset = m.compose(position, rotation)
         self.expected = (self.animator:modelMatrix(self.bone) * offset):translation()
     end
 end
