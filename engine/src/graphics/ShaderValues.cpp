@@ -1,0 +1,180 @@
+#include "haylen/graphics/ShaderValues.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <format>
+#include <stdexcept>
+#include <utility>
+
+#include "gpu/ImageInfo.hpp"
+
+namespace haylen::graphics {
+
+const Shader::Uniform& ShaderValues::findUniform(const Shader& shader, std::string_view name) {
+    const Shader::Uniform* uniform = shader.findUniform(name);
+    if (uniform == nullptr) {
+        throw std::invalid_argument(std::format("The shader \"{}\" has no uniform named \"{}\".", shader.getName(), name));
+    }
+
+    return *uniform;
+}
+
+const Shader::TextureSlot& ShaderValues::findTexture(const Shader& shader, std::string_view name) {
+    const Shader::TextureSlot* slot = shader.findTexture(name);
+    if (slot == nullptr) {
+        throw std::invalid_argument(std::format("The shader \"{}\" has no texture named \"{}\".", shader.getName(), name));
+    }
+
+    return *slot;
+}
+
+std::size_t ShaderValues::getCount(const Shader::Uniform& uniform) noexcept {
+    return static_cast<std::size_t>(uniform.count * Shader::getComponentCount(uniform.type));
+}
+
+void ShaderValues::set(const Shader& shader, std::string_view name, std::span<const float> numbers) {
+    const Shader::Uniform& uniform = findUniform(shader, name);
+    const std::size_t expected = getCount(uniform);
+    if (numbers.size() != expected) {
+        const std::string shape = uniform.count > 1 ? std::format("an array of {}", uniform.count) : std::string("a");
+        throw std::invalid_argument(std::format("The uniform \"{}\" is {} \"{}\", which takes {} numbers, not {}.", name, shape, Shader::uniformTypeName(uniform.type), expected, numbers.size()));
+    }
+
+    if (!std::ranges::all_of(numbers, [](float number) { return std::isfinite(number); })) {
+        throw std::invalid_argument(std::format("The uniform \"{}\" takes finite numbers.", name));
+    }
+
+    // A value set every frame, such as a time, reuses the storage of the last one.
+    if (const auto found = values.find(name); found != values.end()) {
+        found->second.assign(numbers.begin(), numbers.end());
+        return;
+    }
+
+    values.emplace(std::string(name), std::vector<float>(numbers.begin(), numbers.end()));
+}
+
+void ShaderValues::set(const Shader& shader, std::string_view name, math::Color value) {
+    if (findUniform(shader, name).type == Shader::UniformType::Vec3) {
+        const std::array<float, 3> numbers{value.r, value.g, value.b};
+        set(shader, name, numbers);
+        return;
+    }
+
+    const std::array<float, 4> numbers{value.r, value.g, value.b, value.a};
+    set(shader, name, numbers);
+}
+
+void ShaderValues::setTexture(const Shader& shader, std::string_view name, Texture texture) {
+    const Shader::TextureSlot& slot = findTexture(shader, name);
+    if (texture.isValid() && texture.getType() != slot.type) {
+        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes a texture of the kind \"{}\", not one of \"{}\".", name, shader.getName(), Texture::typeName(slot.type), Texture::typeName(texture.getType())));
+    }
+
+    const bool depthSlot = slot.sampleType == gpu::Device::SampleType::Depth;
+    if (texture.isValid() && depthSlot != gpu::ImageInfo::isDepth(texture.getFormat())) {
+        throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes {}.", name, shader.getName(), depthSlot ? "the depth texture of a render target" : "a texture of colors, not the depth texture of a render target"));
+    }
+
+    // A texture set every frame, such as the images that a terrain surface keeps, takes the place of the last one without allocating.
+    const auto found = textures.find(name);
+    if (!texture.isValid()) {
+        if (found != textures.end()) {
+            textures.erase(found);
+        }
+        return;
+    }
+
+    if (found != textures.end()) {
+        found->second = std::move(texture);
+        return;
+    }
+
+    textures.emplace(std::string(name), std::move(texture));
+}
+
+std::vector<float> ShaderValues::get(const Shader& shader, std::string_view name) const {
+    const std::size_t expected = getCount(findUniform(shader, name));
+    const auto found = values.find(name);
+    return found != values.end() && found->second.size() == expected ? found->second : std::vector<float>(expected, 0.0F);
+}
+
+Texture ShaderValues::getTexture(const Shader& shader, std::string_view name) const {
+    static_cast<void>(findTexture(shader, name));
+    const auto found = textures.find(name);
+    return found != textures.end() ? found->second : Texture{};
+}
+
+Texture ShaderValues::getTextureAt(const Shader& shader, int slot) const {
+    for (const Shader::TextureSlot& texture : shader.getTextures()) {
+        if (texture.slot != slot) {
+            continue;
+        }
+
+        const auto found = textures.find(texture.name);
+        return found != textures.end() ? found->second : Texture{};
+    }
+
+    return {};
+}
+
+void ShaderValues::check(const Shader& shader) const {
+    for (const auto& [name, numbers] : values) {
+        const Shader::Uniform& uniform = findUniform(shader, name);
+        if (numbers.size() != getCount(uniform)) {
+            throw std::invalid_argument(std::format("The uniform \"{}\" of the shader \"{}\" takes {} numbers, not {}.", name, shader.getName(), getCount(uniform), numbers.size()));
+        }
+    }
+
+    for (const auto& [name, texture] : textures) {
+        const Shader::TextureSlot& slot = findTexture(shader, name);
+        if (texture.getType() != slot.type) {
+            throw std::invalid_argument(std::format("The texture \"{}\" of the shader \"{}\" takes a texture of the kind \"{}\", not one of \"{}\".", name, shader.getName(), Texture::typeName(slot.type), Texture::typeName(texture.getType())));
+        }
+    }
+}
+
+std::size_t ShaderValues::getPackedSize(const Shader& shader) {
+    std::size_t size = 0;
+    for (const Shader::Block& block : shader.getBlocks()) {
+        size += block.size;
+    }
+
+    return size;
+}
+
+// The blocks lie one after another, the elements of an array lie a stride apart, and integer uniforms hold 32-bit integers while every other uniform holds 32-bit floats.
+void ShaderValues::pack(const Shader& shader, std::span<std::byte> bytes) const {
+    using Type = Shader::UniformType;
+    std::ranges::fill(bytes, std::byte{0});
+    const std::vector<Shader::Block>& blocks = shader.getBlocks();
+    for (const Shader::Uniform& uniform : shader.getUniforms()) {
+        const auto found = values.find(uniform.name);
+        if (found == values.end() || found->second.size() != getCount(uniform)) {
+            continue;
+        }
+
+        std::size_t start = 0;
+        for (std::size_t block = 0; block < uniform.block; ++block) {
+            start += blocks[block].size;
+        }
+
+        const auto components = static_cast<std::size_t>(Shader::getComponentCount(uniform.type));
+        const std::size_t stride = Shader::getArrayStride(uniform.type);
+        const bool integer = uniform.type == Type::Int || uniform.type == Type::IVec2 || uniform.type == Type::IVec3 || uniform.type == Type::IVec4;
+        for (std::size_t index = 0; index < found->second.size(); ++index) {
+            std::byte* target = bytes.data() + start + uniform.offset + (index / components) * stride + (index % components) * sizeof(float);
+            const float value = found->second[index];
+            if (integer) {
+                const auto number = static_cast<std::int32_t>(std::lround(value));
+                std::memcpy(target, &number, sizeof(number));
+            } else {
+                std::memcpy(target, &value, sizeof(value));
+            }
+        }
+    }
+}
+
+} // namespace haylen::graphics

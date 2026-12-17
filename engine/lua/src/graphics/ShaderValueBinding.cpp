@@ -1,0 +1,110 @@
+#include "graphics/ShaderValueBinding.hpp"
+
+#include <algorithm>
+#include <format>
+#include <stdexcept>
+
+#include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
+
+namespace haylen::lua::graphics {
+
+const haylen::graphics::Shader::Uniform& ShaderValueBinding::findUniform(const haylen::graphics::Shader& shader, std::string_view name) {
+    const haylen::graphics::Shader::Uniform* uniform = shader.findUniform(name);
+    if (uniform == nullptr) {
+        throw std::invalid_argument(std::format("The shader \"{}\" has no uniform named \"{}\".", shader.getName(), name));
+    }
+
+    return *uniform;
+}
+
+ShaderValueBinding::Value ShaderValueBinding::read(lua_State* L, int index, const haylen::graphics::Shader& shader, std::string_view name) {
+    if (shader.findTexture(name) != nullptr) {
+        return {.texture = true, .image = lua_isnil(L, index) ? haylen::graphics::Texture{} : lua::Stack::read<haylen::graphics::Texture>(L, index)};
+    }
+
+    const haylen::graphics::Shader::Uniform& uniform = findUniform(shader, name);
+    if (lua_type(L, index) == LUA_TNUMBER) {
+        fixed[0] = lua::Stack::read<float>(L, index);
+        return {.numbers = std::span(fixed).first(1)};
+    }
+
+    if (const haylen::math::Mat4* matrix = lua::Userdata::test<haylen::math::Mat4>(L, index)) {
+        std::ranges::copy(matrix->values, fixed.begin());
+        return {.numbers = std::span(fixed)};
+    }
+
+    if (lua::Userdata::test<haylen::math::Vec3>(L, index) != nullptr) {
+        const auto vector = lua::Stack::read<haylen::math::Vec3>(L, index);
+        fixed = {vector.x, vector.y, vector.z};
+        return {.numbers = std::span(fixed).first(3)};
+    }
+
+    if (lua::Userdata::test<haylen::math::Vec2>(L, index) != nullptr) {
+        const auto vector = lua::Stack::read<haylen::math::Vec2>(L, index);
+        fixed = {vector.x, vector.y};
+        return {.numbers = std::span(fixed).first(2)};
+    }
+
+    if (lua_type(L, index) == LUA_TTABLE && lua_rawlen(L, index) > 0) {
+        lua::Stack::readInto(L, index, scratch);
+        return {.numbers = scratch};
+    }
+
+    const auto color = lua::Stack::read<haylen::math::Color>(L, index);
+    fixed = {color.r, color.g, color.b, color.a};
+    const bool rgb = uniform.type == haylen::graphics::Shader::UniformType::Vec3;
+    return {.numbers = std::span(fixed).first(rgb ? 3 : 4)};
+}
+
+void ShaderValueBinding::push(lua_State* L, const haylen::graphics::Shader& shader, std::string_view name, const haylen::graphics::Texture& image, std::span<const float> numbers) {
+    using Type = haylen::graphics::Shader::UniformType;
+    if (shader.findTexture(name) != nullptr) {
+        if (!image.isValid()) {
+            lua_pushnil(L);
+            return;
+        }
+
+        lua::Stack::push(L, image);
+        return;
+    }
+
+    const haylen::graphics::Shader::Uniform& uniform = findUniform(shader, name);
+    if (uniform.count == 1) {
+        switch (uniform.type) {
+        case Type::Float:
+            lua::Stack::push(L, numbers[0]);
+            return;
+        case Type::Int:
+            lua::Stack::push(L, static_cast<lua_Integer>(numbers[0]));
+            return;
+        case Type::Vec2:
+            lua::Stack::push(L, haylen::math::Vec2{numbers[0], numbers[1]});
+            return;
+        case Type::Vec3:
+            lua::Stack::push(L, haylen::math::Vec3{numbers[0], numbers[1], numbers[2]});
+            return;
+        case Type::Vec4:
+            lua::Stack::push(L, haylen::math::Color{numbers[0], numbers[1], numbers[2], numbers[3]});
+            return;
+        case Type::IVec2:
+        case Type::IVec3:
+        case Type::IVec4:
+        case Type::Mat4:
+            break;
+        }
+    }
+
+    lua_createtable(L, static_cast<int>(numbers.size()), 0);
+    for (std::size_t index = 0; index < numbers.size(); ++index) {
+        lua_pushnumber(L, numbers[index]);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
+    }
+}
+
+} // namespace haylen::lua::graphics

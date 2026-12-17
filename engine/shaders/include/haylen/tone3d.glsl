@@ -25,6 +25,28 @@ vec3 haylen_decode_srgb(vec3 encoded) {
 }
 @end
 
+// The encoding of linear colors of a display with the curve of sRGB, which a program pastes in with `@include_block haylen_encode3d`. Only values past the linear segment take the curve, which are positive, so the power takes a base that cannot be negative.
+@block haylen_encode3d
+vec3 haylen_encode_srgb(vec3 linear) {
+    vec3 low = linear * 12.92;
+    vec3 high = 1.055 * pow(max(linear, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+    return mix(high, low, vec3(lessThanEqual(linear, vec3(0.0031308))));
+}
+@end
+
+// The lines of the display that an eye of a stereo view leaves to the other eye, which a program pastes in with `@include_block haylen_lines3d`. The first number of `lines` is 0 for a view that covers every line, 1 for one that covers alternate columns and 2 for alternate rows, its second number is the parity of the lines it covers, and `area` is the rectangle of the view in pixels of the destination from its top-left corner, whose coordinates give the lines in the turn of the display.
+@block haylen_lines3d
+bool haylen_skips_line(vec2 lines, vec4 area, vec2 uv) {
+    if (lines.x < 0.5) {
+        return false;
+    }
+
+    vec2 pixel = floor(area.xy + uv * area.zw);
+    float line = lines.x > 1.5 ? pixel.y : pixel.x;
+    return mod(line, 2.0) != lines.y;
+}
+@end
+
 // The expansion of the light that a view of 8 bits keeps compressed as x / (1 + x) on each channel back into light, up to 255 times white for a channel that reached 1, which a program pastes in with `@include_block haylen_expand3d`.
 @block haylen_expand3d
 vec3 haylen_expand_light(vec3 compressed) {

@@ -44,6 +44,7 @@
 #include "haylen/3d/graphics/OrbitControl3D.hpp"
 #include "haylen/3d/graphics/PlanarCamera3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
+#include "haylen/3d/graphics/PostMaterial3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
@@ -2244,6 +2245,40 @@ TEST_P(GpuRenderer3DTest, WritesTheColorsOfEveryOutputColorSpaceThroughAToneMapp
     expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0xFF0000FFU));
 }
 
+// A post material of the display multiplies the linear colors of the display, which the view encodes after it, and one of the output multiplies the encoded colors of the destination, so half of the gray of 0x80 is the encoded half of its linear color at the display and 0x40 at the output. Scanlines at full strength keep the even rows of pixels and darken the odd ones.
+TEST_P(GpuRenderer3DTest, RunsThePostMaterialsOfTheDisplayAndTheOutputOnTheirColors) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostScanlinesShader());
+    const auto display = std::make_shared<graphics3d::PostMaterial3D>(graphics, graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Display});
+    const auto output = std::make_shared<graphics3d::PostMaterial3D>(graphics, graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Output});
+    const math::Color half{0.5F, 0.5F, 0.5F, 1.0F};
+    display->set("tint", half);
+    output->set("tint", half);
+    const core::Connection displayConnection = renderer.addPostEffect("halfDisplay", display);
+    const core::Connection outputConnection = renderer.addPostEffect("halfOutput", output);
+    const graphics3d::Material3D gray = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::fromHex(0x808080FFU)});
+    static_cast<void>(world->add({.mesh = makeWall(false), .materials = {gray}}));
+    camera.post.toneMapping = "none";
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
+
+    camera.post.effects = {{"halfDisplay"}};
+    const float linear = math::Color::fromHex(0x808080FFU).getLinear().r * 0.5F;
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromLinear({linear, linear, linear, 1.0F}));
+
+    camera.post.effects = {{"halfOutput"}};
+    expectColor(readScene(), kSize / 2, kSize / 2, math::Color::fromHex(0x404040FFU));
+
+    const std::array<float, 1> full{1.0F};
+    graphics3d::PostMaterial3D::Settings lines{.shader = shader};
+    lines.values.set(shader, "tint", math::Color::white());
+    lines.values.set(shader, "strength", full);
+    camera.post.effects = {{.name = "halfOutput", .settings = graphics3d::PostSettings3D::of(lines)}};
+    const graphics::Image striped = readScene();
+    expectColor(striped, kSize / 2, kSize / 2, math::Color::fromHex(0x808080FFU));
+    expectColor(striped, kSize / 2, kSize / 2 + 1, math::Color::black());
+}
+
 // The light of an orange glow, 1.05 times its color, takes the colors that the extended curve of Reinhard with a white point of 4 on each channel and the curve of Cineon give it, and twice that light takes brighter ones. The looks of AgX change its colors, a grading without saturation takes the clipped light to the gray of its luminance, and the brightness of a grading scales the colors of the screen.
 TEST_P(GpuRenderer3DTest, TakesTheLightOfAViewThroughEveryCurveLookAndGrading) {
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFAC59FFU), .emissiveStrength = 1.05F});
@@ -3159,6 +3194,55 @@ TEST_P(GpuRenderer3DTest, AddsTheLightOfAnAdditiveParticleToThe2DUnderAViewThatC
         const math::Color seen = image.getPixel(kSize / 2, kSize / 2).getLinear();
         EXPECT_NEAR(seen.r, 0.5F, kLightTolerance) << "with an additive share of " << additive;
         EXPECT_NEAR(seen.b, blue, kLightTolerance) << "with an additive share of " << additive;
+        expectColor(image, 1, 1, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+    }
+}
+
+// The post materials of the display and the output of a view whose camera clears only its depth take the light that an additive particle adds to the 2D under the view as they take its colors, so a material that keeps the colors keeps that light, half of the colors of the display halves its linear red and half of the colors of the output halves its encoded red, while the 2D under the view stays as it is.
+TEST_P(GpuRenderer3DTest, RunsThePostMaterialsOfTheDisplayAndTheOutputOnTheLightAddedToThe2D) {
+    graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getRenderer();
+    graphics::Device& graphics = fixture->engine().getGraphics();
+    const graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getPostScanlinesShader());
+    const auto display = std::make_shared<graphics3d::PostMaterial3D>(graphics, graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Display});
+    const auto output = std::make_shared<graphics3d::PostMaterial3D>(graphics, graphics3d::PostMaterial3D::Options{.shader = shader, .stage = graphics3d::PostEffect3D::Stage::Output});
+    const core::Connection displayConnection = renderer.addPostEffect("display", display);
+    const core::Connection outputConnection = renderer.addPostEffect("output", output);
+
+    graphics3d::Material3D::Options options{.model = graphics3d::Material3D::Model::Unlit, .alphaMode = graphics3d::Material3D::AlphaMode::Blend};
+    options.shader = fixture->engine().getService<haylen::plugins::Graphics3DPlugin>().getShaders().getSurface("particle");
+    graphics3d::Material3D glow = graphics3d::Material3D::create(options);
+    const std::array color{0.5F, 0.0F, 0.0F, 1.0F};
+    const std::array settings{1.0F, 0.0F, 0.0F, 0.0F};
+    glow.set("particle_color", color);
+    glow.set("particle_settings", settings);
+    const graphics3d::Mesh3D quad = graphics3d::Mesh3D::create(graphics, particles3d::Emitter3D::makeQuad());
+    const graphics3d::MeshInstance3D spark = world->add({.mesh = quad, .materials = {glow}});
+    const std::array copies{math::Mat4::compose({}, math::Quat::identity(), {2.0F, 2.0F, 2.0F})};
+    world->setBatch(spark, copies);
+    camera.clear = graphics3d::Camera3D::Clear::Depth;
+    camera.post.toneMapping = "none";
+
+    const float halfEncoded = math::Color::fromLinear({0.5F, 0.0F, 0.0F, 1.0F}).r * 0.5F;
+    const float outputRed = math::Color{.r = halfEncoded, .g = 0.0F, .b = 0.0F, .a = 1.0F}.getLinear().r;
+    const std::array cases{
+        std::tuple{"display", math::Color::white(), 0.5F},
+        std::tuple{"output", math::Color::white(), 0.5F},
+        std::tuple{"display", math::Color{0.5F, 0.5F, 0.5F, 1.0F}, 0.25F},
+        std::tuple{"output", math::Color{0.5F, 0.5F, 0.5F, 1.0F}, outputRed},
+    };
+    for (const auto& [name, tint, red] : cases) {
+        display->set("tint", tint);
+        output->set("tint", tint);
+        camera.post.effects = {{name}};
+        // clang-format off
+        const graphics::Image image = readScene([](graphics2d::Renderer2D& renderer2d) {
+            renderer2d.beginScreen({.order = -1});
+            renderer2d.drawRect({-10000.0F, -10000.0F, 20000.0F, 20000.0F}, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
+        });
+        // clang-format on
+        const math::Color seen = image.getPixel(kSize / 2, kSize / 2).getLinear();
+        EXPECT_NEAR(seen.r, red, kLightTolerance) << "with the material of the " << name << " and a tint of " << tint.r;
+        EXPECT_NEAR(seen.b, 1.0F, kLightTolerance) << "with the material of the " << name << " and a tint of " << tint.r;
         expectColor(image, 1, 1, math::Color{.r = 0.0F, .g = 0.0F, .b = 1.0F, .a = 1.0F});
     }
 }

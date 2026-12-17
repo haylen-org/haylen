@@ -24,8 +24,14 @@ gpu::Device::Pipeline ScreenPass3D::getPipeline(graphics::Device& device, graphi
     return shader.keepPipeline(key, std::move(pipeline));
 }
 
-// The images of effects are never turned, so the turn of the vertex stage is the identity.
 void ScreenPass3D::draw(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const std::byte> settings, std::string_view label) {
+    const Uniforms block{.slot = kSettingsBlock, .bytes = settings};
+    const std::span<const Uniforms> uniforms = settings.empty() ? std::span<const Uniforms>() : std::span(&block, 1);
+    drawUniforms(device, composer, color, width, height, pipeline, bindings, uniforms, label);
+}
+
+// The images of effects are never turned, so the turn of the vertex stage is the identity.
+void ScreenPass3D::drawUniforms(graphics::Device& device, graphics::FrameComposer& composer, const gpu::Device::ColorAttachment& color, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label) {
     gpu::Device& gpu = device.getGpu();
     composer.beginPass({.colors = std::span(&color, 1), .label = label});
 
@@ -37,8 +43,8 @@ void ScreenPass3D::draw(graphics::Device& device, graphics::FrameComposer& compo
 
     constexpr std::array<float, 4> kTurn{1.0F, 0.0F, 0.0F, 1.0F};
     gpu.applyUniforms(kTurnBlock, std::as_bytes(std::span(kTurn)));
-    if (!settings.empty()) {
-        gpu.applyUniforms(kSettingsBlock, settings);
+    for (const Uniforms& block : uniforms) {
+        gpu.applyUniforms(block.slot, block.bytes);
     }
 
     gpu.draw(0, 3, 1);
