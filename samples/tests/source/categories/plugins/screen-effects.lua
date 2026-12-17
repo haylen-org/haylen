@@ -27,6 +27,8 @@ ScreenEffects.lists = {
 ScreenEffects.listItems = {{id = 'none', text = 'No effects'}, {id = 'wide', text = 'Wide occlusion'}, {id = 'tight', text = 'Tight occlusion'}, {id = 'wideContact', text = 'Wide occlusion and contact'}, {id = 'all', text = 'Tight, contact and mirror'}}
 
 function ScreenEffects:enter()
+    self:look({bounds = RenderGallery.bounds})
+    self:ground(RenderGallery.plinth)
     self.turnAngle = 0
     self.wide = graphics3d.newAmbientOcclusion({radius = 1.2, intensity = 1.2})
     self.offers = RenderOffers(graphics3d.addEffect, self, {
@@ -36,13 +38,12 @@ function ScreenEffects:enter()
         {name = 'floorMirror', value = graphics3d.newScreenReflections({distance = 8})},
     })
     self.picks = {'none', 'wideContact'}
-    self.galleries = {RenderGallery(self:renderWorld(1)), RenderGallery(self:renderWorld(2))}
+    self.galleries = {RenderGallery(self, 1), RenderGallery(self, 2)}
     for index = 1, 2 do
         self:eye(index).antialiasing = 'temporal'
     end
     self:applyLists()
     self.ballPoint = m.vec3(-1.2, RenderGallery.ballRadius, 0.6)
-    self.orbit:frame(RenderGallery.bounds)
 
     self:addHandle({id = 'ball', text = 'Ball', pane = 2, box = RenderGallery.ballBox, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
     self:frame({
@@ -122,16 +123,20 @@ function ScreenEffects:update(dt)
         gallery:placeBall(self.ballPoint)
     end
     self:showCode()
+    self:showTitles()
     local rendering = debugging.stats().rendering
     self:status(string.format('Wide occlusion %s, %s on this device. Left names %d, right names %d, effects run %d.', self.offers:describe('wideOcclusion'), self.wide:support().state, #self:eye(1).effects, #self:eye(2).effects, rendering.effects3D or 0))
 end
 
-function ScreenEffects:draw(area)
+-- The title of each pane names what its camera draws with.
+function ScreenEffects:showTitles()
     local texts = {}
     for index, id in ipairs(self.picks) do
         texts[index] = string.format('%s camera: %s', index == 1 and 'Left' or 'Right', ScreenEffects.textOf(id))
     end
-    RenderGallery.captions(self, texts)
+    for index, text in ipairs(texts) do
+        self:title(index, text)
+    end
 end
 
 -- The text of a list of effects by its id.

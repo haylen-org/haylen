@@ -26,6 +26,8 @@ AppAntialiasing.makers = {
 }
 
 function AppAntialiasing:enter()
+    self:look({bounds = m.box({0.5, 0, -2.6}, {4.5, 2.2, 2.2})})
+    self:ground(RenderGallery.plinth)
     self.turnAngle = 0
     self.methodsByName = {
         calm = graphics3d.newTemporalAntialiasing({feedback = 0.95}),
@@ -38,14 +40,13 @@ function AppAntialiasing:enter()
         {name = 'sharp', value = self.methodsByName.sharp},
     })
     self.picks = {'crisp', 'calm'}
-    self.galleries = {RenderGallery(self:renderWorld(1)), RenderGallery(self:renderWorld(2))}
+    self.galleries = {RenderGallery(self, 1), RenderGallery(self, 2)}
     for index, name in ipairs(self.picks) do
         local eye = self:eye(index)
         eye.samples = 1
         eye.antialiasing = name
     end
     self.ballPoint = m.vec3(0.4, RenderGallery.ballRadius, 0.8)
-    self.orbit:frame(m.box({0.5, 0, -2.6}, {4.5, 2.2, 2.2}))
 
     local calm, crisp, sharp = self.methodsByName.calm, self.methodsByName.crisp, self.methodsByName.sharp
     self:addHandle({id = 'ball', text = 'Ball', pane = 2, box = RenderGallery.ballBox, color = Test.accent, get = function() return self.ballPoint end, set = function(point) self.ballPoint = point end})
@@ -134,6 +135,7 @@ function AppAntialiasing:update(dt)
         gallery:placeBall(self.ballPoint)
     end
     self:showCode()
+    self:showTitles()
     local right = self.picks[2]
     local method = self.methodsByName[right]
     local offer = method and string.format('%s, %s on this device', self.offers:describe(right), method:support().state) or 'built in'
@@ -142,13 +144,16 @@ function AppAntialiasing:update(dt)
     self:status(string.format('Right camera %s, %s. Calm feedback %.2f, crisp subpixel %.2f, sharp threshold %.2f. Passes %d.', right, offer, methods.calm.feedback, methods.crisp.subpixel, methods.sharp.threshold, rendering.passes or 0))
 end
 
-function AppAntialiasing:draw(area)
+-- The title of each pane names what its camera draws with.
+function AppAntialiasing:showTitles()
     local texts = {}
     for index, name in ipairs(self.picks) do
         local paused = name == self.pausedName and ', paused' or ''
         texts[index] = string.format('%s camera: %s%s', index == 1 and 'Left' or 'Right', AppAntialiasing.textOf(name), paused)
     end
-    RenderGallery.captions(self, texts)
+    for index, text in ipairs(texts) do
+        self:title(index, text)
+    end
 end
 
 -- The text of a method by its name.
