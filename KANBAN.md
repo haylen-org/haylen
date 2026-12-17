@@ -18189,7 +18189,7 @@ Em 2026-12-17 o dono pediu que o Music Streaming apareça no carro como app de �
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** No emulador do Android Automotive OS o mapa da cidade do Ride Hailing já desenha na tela do carro, e a linha corrige as imagens dos botões e as ações das linhas. A tentativa no AWS Device Farm parou no limite combinado: o Pixel 8 traz só o stub do Android Auto, e o app de verdade vem do Google Play com uma conta Google, que as regras não permitem; custo de cerca de US$ 0,21 e projeto apagado e conferido. A prova do Android Auto projetado num celular depende de uma decisão do dono.
+- **Progress:** A prova no emulador do Android Automotive OS passou: o CarDisplayTests mostra o mapa da cidade do Ride Hailing à noite com os nomes das ruas, a prévia da rota da primeira viagem ao lado da lista e a navegação com manobra, faixas, estimativa e o botão de encerrar, com o app no fundo. A prévia não andava porque a tela de rotas parava a tela do mapa e o primeiro plano da tela do carro seguia essa tela; agora segue a sessão do carro. A branch rides-android-auto-5 (fee634e26) roda os gates na round7 e a matriz completa. A tentativa no AWS Device Farm parou no limite combinado, porque o Pixel 8 traz só o stub do Android Auto, e o app de verdade vem do Google Play com uma conta Google, que as regras não permitem; custo de cerca de US$ 0,21, projeto apagado e conferido. A prova do Android Auto projetado num celular depende de uma decisão do dono.
 
 #### Description
 
