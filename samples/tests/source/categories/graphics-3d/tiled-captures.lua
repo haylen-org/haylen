@@ -28,17 +28,17 @@ for _, change in ipairs(shot.changes) do print(change) end
 local loupe = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
 
 function TiledCaptures:enter()
+    self:look({bounds = m.box({-3.5, 0, -2}, {3.5, 1.5, 1.8})})
     self.scale = 2
     self.tileSize = 0
     self.loupe = {x = 0.5, y = 0.5}
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
-    local moss = graphics3d.newMaterial({baseColor = {r = 0.36, g = 0.46, b = 0.3, a = 1}, roughness = 0.9})
     local stone = graphics3d.newMaterial({baseColor = {r = 0.62, g = 0.6, b = 0.56, a = 1}, roughness = 0.8})
     local wood = graphics3d.newMaterial({baseColor = {r = 0.5, g = 0.34, b = 0.22, a = 1}, roughness = 0.7})
     local glow = graphics3d.newMaterial({baseColor = {r = 0, g = 0, b = 0, a = 1}, emissiveColor = {r = 1, g = 0.7, b = 0.35, a = 1}, emissiveStrength = 20})
-    world:add({mesh = shapes.floor(16), materials = {moss}})
-    local post = shapes.box(1)
+    self:ground()
+    local post = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(1, 1, 1), radius = 0.04, segments = 3}))
     local rock = shapes.sphere(0.4)
     for index = 0, 6 do
         local x = -3 + index
@@ -60,7 +60,6 @@ function TiledCaptures:enter()
     eye.antialiasing = 'smaa'
     eye.postEffects = {'bloom'}
     eye.autoExposure = {}
-    self.orbit:frame(m.box({-3.5, 0, -2}, {3.5, 1.5, 1.8}))
 
     self:addHandle({id = 'lantern', text = 'Lantern', box = TiledCaptures.lanternBox, color = Test.warm, get = function() return self.lanternPoint end, set = function(point) self.lanternPoint = point end})
     self:frame({
