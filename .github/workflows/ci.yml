@@ -281,6 +281,10 @@ jobs:
           name: macos-sdk
           folder: build/sdk/desktop-release
           upload: "true"
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -332,6 +336,10 @@ jobs:
       - name: GPU tests on Metal
         if: github.event_name == 'workflow_dispatch' && runner.os == 'macOS'
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --graphics-api metal
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -787,6 +795,10 @@ jobs:
           path: build/engine/*-simulator-ui-tests/results
           retention-days: 3
           if-no-files-found: ignore
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -908,6 +920,10 @@ jobs:
           path: build/engine/*-ui-tests/results
           retention-days: 3
           if-no-files-found: ignore
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -960,6 +976,10 @@ jobs:
         uses: ./.github/actions/browser
       - name: Start the protected web release on WebGPU
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} app check samples/tests --target web --config Release --graphics-api webGpu
+      - name: Print the crash reports
+        uses: ./.github/actions/crash-reports
+        if: failure() && runner.os == 'macOS'
+        timeout-minutes: 5
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
