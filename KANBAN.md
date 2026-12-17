@@ -18406,7 +18406,7 @@ No carro do dono, com o iPhone 13, o Music Streaming mostra "Loading your music"
 
 #### Description
 
-O dono pediu nomes curtos: Haylen Music, Haylen Rides e assim por diante, e identificadores com.haylen.app.<produto>, como com.haylen.app.music e com.haylen.app.rides. Vale para todo app do repositório: amostras, projeto de testes, benchmarks, apps dos testes da engine, a porta de teste e o consumidor. A regra do AGENTS.md, os testes que a conferem, os executores dos testes de UI, a documentação e os READMEs mudam junto, sem sobrar o nome antigo em lugar nenhum.
+O dono pediu nomes curtos: Haylen Music, Haylen Rides e assim por diante, e identificadores com.haylen.app.<produto>, como com.haylen.app.music e com.haylen.app.rides. Vale para todo app do repositório: amostras, projeto de testes, benchmarks, apps dos testes da engine, a porta de teste e o consumidor. A regra do AGENTS.md, os testes que a conferem, os executores dos testes de UI, a documentação e os READMEs mudam junto, e nenhum outro identificador ou nome de app fica em lugar nenhum.
 
 #### Acceptance criteria
 
