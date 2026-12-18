@@ -651,7 +651,7 @@ TEST_F(PhysicsWorld2DTest, DrawsDebugShapes) {
     world.createJoint(Joint::Type::Revolute, body, dynamic, {.anchorA = {100.0F, 0.0F}});
 
     // clang-format off
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&world](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         graphics2d::DebugDraw2D drawing(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
         world.debugDraw(drawing);

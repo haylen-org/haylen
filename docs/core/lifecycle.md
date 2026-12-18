@@ -1015,7 +1015,7 @@ class Level final : public haylen::core::Scene {
 };
 
 void openLevel(haylen::core::Engine& engine) {
-    engine.getScenes().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)});
+    engine.getService<haylen::core::SceneManager>().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)});
 }
 ```
 

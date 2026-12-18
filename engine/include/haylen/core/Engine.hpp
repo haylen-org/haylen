@@ -96,10 +96,7 @@ class Kernel;
 class FrameQueue;
 class FrameRunner;
 class JobSystem;
-class SceneManager;
 class StartHolds;
-class TimerScheduler;
-class TweenManager;
 class TypeRegistry;
 struct EngineState;
 
@@ -447,8 +444,6 @@ class Engine final {
     [[nodiscard]] io::Package& getPackage() noexcept;
     [[nodiscard]] storage::UserStorage& getStorage() noexcept;
     [[nodiscard]] JobSystem& getJobs() noexcept;
-    [[nodiscard]] TimerScheduler& getTimers() noexcept;
-    [[nodiscard]] TweenManager& getTweens() noexcept;
     [[nodiscard]] debug::Profiler& getProfiler() noexcept;
     [[nodiscard]] FrameClock& getClock() noexcept;
     [[nodiscard]] EventBus& getEvents() noexcept;
@@ -477,7 +472,6 @@ class Engine final {
     [[nodiscard]] input::GamepadMotion& getGamepadMotion() noexcept;
     [[nodiscard]] input::PointerEmulation& getPointerEmulation() noexcept;
     [[nodiscard]] input::AppTextField& getAppTextField() noexcept;
-    [[nodiscard]] SceneManager& getScenes() noexcept;
     [[nodiscard]] assets::Manager& getAssets() noexcept;
     [[nodiscard]] content::ContentManager& getContent() noexcept;
     [[nodiscard]] platform::Bridge& getPlatform() noexcept;

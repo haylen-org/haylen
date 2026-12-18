@@ -52,7 +52,7 @@ class DebugDrawingTest : public ::testing::Test {
     // Draws a texture in a world canvas and another in a screen canvas every frame, and returns the number of quads the last frame drew.
     std::size_t drawFrame(const haylen::graphics::Texture& texture) {
         // clang-format off
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([texture](haylen::core::Engine& engine) {
+        fixture.engine().getService<haylen::core::SceneManager>().replace(std::make_shared<test::DrawingScene>([texture](haylen::core::Engine& engine) {
             haylen::graphics2d::Camera camera;
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().draw({.texture = texture, .position = {10.0F, 10.0F}});
@@ -283,7 +283,7 @@ TEST(DebugDrawingConfigTest, NamesScriptedScenesAfterTheirClass) {
     test::LuaFixture fixture;
     fixture.runLua("local haylen = require('haylen') local scene = require('haylen.scene') local Menu = haylen.class('Menu') scene.push(Menu()) scene.push({name = 'pause'}) scene.push({})");
     fixture.frames(1);
-    const haylen::core::SceneManager& scenes = fixture.engine().getScenes();
+    const haylen::core::SceneManager& scenes = fixture.engine().getService<haylen::core::SceneManager>();
     ASSERT_EQ(scenes.size(), 3U);
     EXPECT_EQ(scenes.at(0).getName(), "Menu");
     EXPECT_EQ(scenes.at(1).getName(), "pause");

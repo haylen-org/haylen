@@ -358,7 +358,7 @@ TEST(ParallaxTest, ScrollsRepeatsAndStopsOutsideItsLimits) {
     Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     layer.repeatSize = {};
     layer.size = {0.0F, 10.0F};
-    fixture.engine().getScenes().clear();
+    fixture.engine().getService<core::SceneManager>().clear();
     renderer.beginWorld(camera);
     EXPECT_THROW(layer.draw(renderer, camera), std::invalid_argument);
 

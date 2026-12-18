@@ -135,7 +135,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     world.step(kStep);
 
     // clang-format off
-    fixture.engine().getScenes().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(haylen::graphics2d::Camera{});
         sight.debugDraw(engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer(), {.layer = 10});
     }));

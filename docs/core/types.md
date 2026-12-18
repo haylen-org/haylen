@@ -95,7 +95,7 @@ A tween animates a property of a registered object by its name through `core::Pr
 auto tween = std::make_shared<haylen::core::PropertyTween>(0.5F);
 const haylen::core::TypeDescriptor& type = engine.getTypes().get<Spinner>();
 tween->addTrack(haylen::core::PropertyTrack::forProperty(type, &spinner, "speed", spinner.lifetime.getLifetime(), haylen::core::TweenProperty::to(haylen::core::Variant::fromNumber(4.0))));
-engine.getTweens().add(tween);
+engine.getService<haylen::core::TweenManager>().add(tween);
 ```
 
 A property that the type does not have, or does not mark `animate`, throws `std::invalid_argument` with `The type "<type>" has no property "<name>" that tweens animate.`. Scripts animate the properties of bound objects with [`haylen.tween`](../lua-api/tween.md).
@@ -154,7 +154,7 @@ haylen::ui::Component* slider = gui->find("volume");
 const haylen::core::TypeDescriptor& type = slider->getKindDescriptor().getType();
 auto tween = std::make_shared<haylen::core::PropertyTween>(0.5F);
 tween->addTrack(haylen::core::PropertyTrack::forProperty(type, slider, "value", slider->getLifetime(), haylen::core::TweenProperty::to(haylen::core::Variant::fromNumber(8.0))));
-engine.getTweens().add(tween);
+engine.getService<haylen::core::TweenManager>().add(tween);
 ```
 
 ## Types without a C++ type

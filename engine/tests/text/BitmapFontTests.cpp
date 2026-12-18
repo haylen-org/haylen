@@ -209,7 +209,7 @@ TEST_F(BitmapFontTest, LoadsAsAssetsAndDrawsLikeAnyFont) {
 
     fixture.frames(1);
     // clang-format off
-    engine.getScenes().push(std::make_shared<test::DrawingScene>([&](core::Engine& current) {
+    engine.getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&](core::Engine& current) {
         graphics2d::Renderer2D& renderer = current.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawText(*font, "AB", {10.0F, 10.0F}, {.size = 32.0F, .shadowOffset = {1.0F, 1.0F}, .shadowColor = math::Color::black()});

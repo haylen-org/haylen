@@ -504,7 +504,7 @@ TEST_F(BoxTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
     }
 
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&boxes](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&boxes](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         for (std::size_t index = 0; index < boxes.size(); ++index) {
