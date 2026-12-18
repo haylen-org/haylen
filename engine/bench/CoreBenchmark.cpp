@@ -42,6 +42,7 @@ class CoreBenchmark final {
   public:
     static int run() {
         platform::HeadlessHost host(std::filesystem::temp_directory_path() / "haylen-core-benchmark");
+        host.launchProcess();
         std::map<std::string, std::vector<std::uint8_t>> files;
         const auto add = [&files](const std::string& path, std::string_view text) { files.insert_or_assign(path, std::vector<std::uint8_t>(text.begin(), text.end())); };
         add("haylen.json", R"({"name": "Core Benchmark", "identifier": "com.haylen.app.corebenchmark"})");

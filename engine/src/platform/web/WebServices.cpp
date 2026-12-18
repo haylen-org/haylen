@@ -19,6 +19,8 @@
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/SystemService.hpp"
+#include "platform/UserDataService.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/WebDisplays.hpp"
 #include "platform/web/WebPage.hpp"
@@ -121,11 +123,11 @@ namespace haylen::platform {
 
 port::Services WebServices::create() {
     const auto services = std::make_shared<WebServices>();
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .audio = std::make_shared<audio::BrowserAudioOutput>(), .provisions = {port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
-}
-
-std::string_view WebServices::getName() const noexcept {
-    return "web";
+    // clang-format off
+    const auto system = std::make_shared<SystemService>("web", &WebServices::getSystemInfo, [] { return true; }, [] { return true; });
+    // clang-format on
+    const auto userData = std::make_shared<UserDataService>(&WebServices::getUserDataDirectory, &WebServices::persistUserData, &WebServices::getUserDataRefusal);
+    return {.platform = services, .displays = services, .screen = services, .bridge = services, .video = services, .audio = std::make_shared<audio::BrowserAudioOutput>(), .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
@@ -213,14 +215,6 @@ math::Insets WebServices::getSafeAreaInsets() {
     std::array<float, 4> insets{};
     haylen_js_safe_area(insets.data());
     return {.left = insets[0], .top = insets[1], .right = insets[2], .bottom = insets[3]};
-}
-
-bool WebServices::hasPointerDevice() const noexcept {
-    return true;
-}
-
-bool WebServices::hasKeyRepeats() const noexcept {
-    return true;
 }
 
 Orientation WebServices::getOrientation() {

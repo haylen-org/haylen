@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "TestPortSystem.hpp"
+#include "TestPortUserData.hpp"
 #include "TestPortWindow.hpp"
 #include "haylen/io/Package.hpp"
 
@@ -9,11 +11,7 @@ namespace haylen::platform {
 
 port::Services TestPortServices::create(std::filesystem::path executableFolder, std::shared_ptr<port::AudioOutput> audio) {
     const auto services = std::make_shared<TestPortServices>(std::move(executableFolder));
-    return {.platform = services, .displays = services, .audio = std::move(audio)};
-}
-
-std::string_view TestPortServices::getName() const noexcept {
-    return "test-port";
+    return {.platform = services, .displays = services, .audio = std::move(audio), .provisions = {port::Provision::of(std::make_shared<TestPortSystem>()), port::Provision::of(std::make_shared<TestPortUserData>())}};
 }
 
 // The test port follows no theme, battery or languages of a system, so every app hears the defaults of the engine.
@@ -29,32 +27,6 @@ std::shared_ptr<io::Package> TestPortServices::openBundledPackage() {
     }
 
     return io::Package::openDirectory(folder);
-}
-
-std::filesystem::path TestPortServices::getUserDataDirectory(std::string_view identifier) {
-    return std::filesystem::temp_directory_path() / "haylen-test-port" / std::string(identifier) / "data";
-}
-
-// Every write of the test port lands in a folder of the machine that builds it, which saves it.
-void TestPortServices::persistUserData() {}
-
-// Nothing keeps the user data of the apps from them on this platform.
-std::string TestPortServices::getUserDataRefusal() {
-    return {};
-}
-
-SystemInfo TestPortServices::getSystemInfo() {
-    return {.os = SystemInfo::Os::Port, .osVersion = "1.0", .deviceModel = "Test port", .deviceKind = SystemInfo::DeviceKind::Tv};
-}
-
-// The test port has a screen and a controller, like a console on a TV, rather than a mouse or a touch screen.
-bool TestPortServices::hasPointerDevice() const noexcept {
-    return false;
-}
-
-// The test port takes no keyboard.
-bool TestPortServices::hasKeyRepeats() const noexcept {
-    return false;
 }
 
 std::vector<Display> TestPortServices::getDisplays() {

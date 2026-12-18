@@ -37,6 +37,7 @@
 #include "haylen/platform/SystemColors.hpp"
 #include "haylen/platform/TextCurve.hpp"
 #include "haylen/platform/Theme.hpp"
+#include "haylen/platform/UserDataClient.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "io/OverlayPackage.hpp"
 #include "platform/AccessibilityRelay.hpp"
@@ -46,8 +47,8 @@
 #include "platform/LinkRelay.hpp"
 #include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/ScreenRelay.hpp"
-#include "platform/Services.hpp"
 #include "platform/web/WebTextInput.hpp"
 
 // clang-format off
@@ -554,7 +555,7 @@ void WebPage::setVisible(bool visible) {
 // The page usually hides before it goes away, which already sent the app to the background, so its files are persisted once more in case anything changed since.
 void WebPage::hide() {
     Player::handleEvent({.type = Event::Type::Suspended});
-    Services::persistUserData();
+    RuntimeServices::find<UserDataClient>(Player::getKernel()).persist();
 }
 
 void WebPage::setOnline(bool online) {

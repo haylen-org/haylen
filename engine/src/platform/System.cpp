@@ -10,15 +10,18 @@
 #include <utility>
 
 #include "haylen/core/EventBus.hpp"
+#include "haylen/platform/SystemClient.hpp"
 #include "localization/LocalTime.hpp"
 #include "platform/Host.hpp"
+#include "platform/RuntimeServices.hpp"
+#include "platform/SystemService.hpp"
 
 namespace haylen::platform {
 
 const std::array<std::pair<std::string_view, Theme>, 2> System::kThemeNames{{{"light", Theme::Light}, {"dark", Theme::Dark}}};
 const std::array<std::pair<std::string_view, ThermalState>, 5> System::kThermalStateNames{{{"unknown", ThermalState::Unknown}, {"nominal", ThermalState::Nominal}, {"fair", ThermalState::Fair}, {"serious", ThermalState::Serious}, {"critical", ThermalState::Critical}}};
 
-System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), info(owner.getSystemInfo()), theme(owner.getTheme()), battery(owner.getBattery()), powerSaving(owner.getPowerSaving()), thermalState(owner.getThermalState()), timeZone(owner.getTimeZone()), languagesRevision(owner.getLanguagesRevision()) {
+System::System(Host& owner, core::EventBus& bus, std::string gpuName) : host(owner), events(bus), info(SystemService::fromContract(RuntimeServices::require<SystemClient>(owner.getKernel()).getInfo())), theme(owner.getTheme()), battery(owner.getBattery()), powerSaving(owner.getPowerSaving()), thermalState(owner.getThermalState()), timeZone(owner.getTimeZone()), languagesRevision(owner.getLanguagesRevision()) {
     languages = owner.getLanguages();
     info.gpuName = std::move(gpuName);
 }
