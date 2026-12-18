@@ -1290,7 +1290,7 @@ set(HAYLEN_RUNTIME_SOURCES
 )
 # A port brings the platform layer and the services of its platform, which reach the engine through the public API of `haylen/port`.
 if(HAYLEN_PORT_PLATFORM)
-  list(APPEND HAYLEN_RUNTIME_SOURCES src/port/CheckingDevice.cpp src/port/Player.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
+  list(APPEND HAYLEN_RUNTIME_SOURCES src/port/CheckingDevice.cpp src/port/Process.cpp ${HAYLEN_PORT_RUNTIME_SOURCES})
 elseif(APPLE)
   set(HAYLEN_APPLE_SOURCES
     src/platform/apple/AppleAccessibility.mm
