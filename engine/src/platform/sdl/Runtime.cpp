@@ -23,6 +23,8 @@
 #include <SDL3/SDL_video.h>
 
 #include "haylen/core/AppError.hpp"
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/platform/DesktopClient.hpp"
@@ -30,6 +32,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/ContractDisplays.hpp"
 #include "platform/Player.hpp"
+#include "platform/Process.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/sdl/Hints.hpp"
 #include "platform/sdl/Host.hpp"
@@ -46,6 +49,8 @@
 #include "platform/sdl/apple/AppleFramePacer.hpp"
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
+
+#include "platform/web/WebPage.hpp"
 #elif defined(_WIN32)
 #include <windows.h>
 #else
@@ -233,6 +238,15 @@ Player::Options Runtime::getPlayerOptions() noexcept {
 #endif
 }
 
+// The frame pacer of Apple platforms follows the device of each app, and a page hears what the player does with its apps.
+void Runtime::listenToPlayer() {
+#if defined(__APPLE__)
+    Process::getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&AppleFramePacer::hear), {});
+#elif defined(__EMSCRIPTEN__)
+    Process::getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
+#endif
+}
+
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.
 SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     running = this;
@@ -243,6 +257,7 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     try {
         Player::create(argc, argv, std::make_unique<Host>(), getPlayerOptions());
         playerCreated = true;
+        listenToPlayer();
     } catch (const std::exception& error) {
         return failStart(std::format("The player could not start: {}", error.what()));
     }

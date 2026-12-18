@@ -2,9 +2,7 @@
 
 #include <cstdint>
 
-namespace haylen::gpu {
-class Device;
-}
+#include "haylen/core/EmbeddingClient.hpp"
 
 namespace haylen::platform::sdl {
 
@@ -17,8 +15,8 @@ class AppleFramePacer final {
     // Paces at the frames per second, or at every refresh for 0, through a display link while the window shows, and at the hidden rate through the timer while a macOS window shows nothing or no screen shows it.
     static void pace(int rate, int hiddenRate, bool hidden);
 
-    // Paces the window through the device, which the runtime hands every device that draws the window as it makes it, and nothing once that device is gone.
-    static void followDevice(gpu::Device* device);
+    // Hears the reports of the player and paces the window through the device of each app that starts, and through nothing once the app stopped and its device is gone.
+    static void hear(const core::EmbeddingClient::Report& report);
 
     // Moves the display link onto the screen that the window shows on now, and on UIKit follows whether the window lies in a scene.
     static void followScreen();

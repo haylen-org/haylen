@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/port/Services.hpp"
+#include "platform/EmbeddingService.hpp"
 #include "platform/EventQueueService.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/RuntimePlugin.hpp"
@@ -31,6 +32,9 @@ class Process final {
 
     // The events that a runtime posts through the contract, which the plugin of the runtime provides as `haylen.platform.EventQueue`.
     [[nodiscard]] static EventQueueService& getEventQueue() noexcept;
+
+    // The player of the process as `haylen.core.Embedding`, which the kernel provides from the start of the process, before the plugins of the process start, so a runtime launches them through it.
+    [[nodiscard]] static EmbeddingService& getEmbedding() noexcept;
 
     // What the native parts of plugins of a port answer, which the plugin of the runtime provides as `haylen.platform.NativeReplies`.
     [[nodiscard]] static NativeRepliesService& getNativeReplies() noexcept;
