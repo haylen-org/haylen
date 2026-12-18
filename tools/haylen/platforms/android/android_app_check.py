@@ -1,27 +1,22 @@
 import re
-from pathlib import Path
+from collections.abc import Callable, Mapping
 from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
-from haylen.core.errors.invalid_manifest_error import InvalidManifestError
-from haylen.core.repository import Repository
+from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.web_start_report import WebStartReport
-from haylen.model.app_manifest import AppManifest
-from haylen.model.configuration import Configuration
-from haylen.model.product_request import ProductRequest
-from haylen.pipeline.app_pipeline import AppPipeline
-from haylen.pipeline.report_printer import ReportPrinter
+from haylen.model.build_product import BuildProduct
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_sdk import AndroidSdk
 
 
 class AndroidAppCheck:
-    """Checks that an app starts on Android: the app builds for the ABI of the device that `--device` names, the only one connected or an emulator that the check starts without a window, in the configuration it is asked for, installs and starts from its launcher intent, while the check reads the log of the engine and the crashes of Java. The check fails when the process of the app ends, Java reports a crash, such as a native method that the library of the app lacks, the engine logs an error, such as the report of the error screen, or the app does not log the graphics API it draws through within `START_SECONDS`, and it passes once the app has run `SETTLE_SECONDS` after that line without any of those. It uninstalls the app, and shuts down an emulator that it started."""
+    """Checks that an app starts on Android: the app builds for the ABI of the device that the request names, the only one connected or an emulator that the check starts without a window, through the build that the pipeline hands the backend, installs and starts from its launcher intent, while the check reads the log of the engine and the crashes of Java. The check fails when the process of the app ends, Java reports a crash, such as a native method that the library of the app lacks, the engine logs an error, such as the report of the error screen, or the app does not log the graphics API it draws through within `START_SECONDS`, and it passes once the app has run `SETTLE_SECONDS` after that line without any of those. It uninstalls the app, and shuts down an emulator that it started."""
 
-    TARGET = "android"
     START_SECONDS = 180
     SETTLE_SECONDS = 10
     POLL_SECONDS = 1.0
@@ -33,22 +28,19 @@ class AndroidAppCheck:
     FAILURES: ClassVar[dict[str, tuple[str, ...]]] = {AndroidLauncher.LOG_TAG: ("E", "F"), AndroidLauncher.CRASH_TAG: ("E", "F")}
     FILTERS = (f"{AndroidLauncher.LOG_TAG}:V", f"{AndroidLauncher.CRASH_TAG}:E", "*:S")
 
-    def __init__(self, context: ToolingContext, pipeline: AppPipeline) -> None:
+    def __init__(self, context: ToolingContext) -> None:
         self.context = context
-        self.pipeline = pipeline
         self.sdk = AndroidSdk(context.environment)
         self.bridge = AndroidDebugBridge(context, self.sdk)
         self.launcher = AndroidLauncher(context)
 
-    def run(self, app: str, configuration: str, requested: str | None) -> dict[str, object]:
-        folder = Path(app).expanduser().resolve()
-        if not AppManifest.is_app(folder):
-            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app that the check starts.')
-        device = AndroidTestDevice(self.context, self.sdk, requested)
-        request = ProductRequest(folder, AndroidAppCheck.TARGET, Configuration.parse(configuration), Configuration.RELEASE, (device.abi(),))
-        product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))
-        ReportPrinter.verification(self.pipeline.verify(product), self.context.terminal, f"`{Repository.shown(product.path)}`")
+    def run(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        if request.graphics_api is not None:
+            raise UnsupportedTargetError('An Android app draws through the first graphics API of its order that starts, so its start check takes no "--graphics-api".')
+        device = AndroidTestDevice(self.context, self.sdk, request.device)
+        product = build((device.abi(),))
         package = product.prepared.product.app.identifier
+        configuration = request.product.configuration.value
 
         with device as serial:
             name = self.bridge.name(serial)
@@ -62,7 +54,7 @@ class AndroidAppCheck:
             finally:
                 self.bridge.uninstall(serial, package)
         self.context.terminal.success(f'The app "{package}" started on "{name}" and drew through "{api}" for {AndroidAppCheck.SETTLE_SECONDS} seconds without an error.')
-        return {"app": str(folder), "target": AndroidAppCheck.TARGET, "configuration": configuration, "device": name, "graphicsApi": api}
+        return {"app": str(request.product.app_folder), "target": request.product.target, "configuration": configuration, "device": name, "graphicsApi": api}
 
     def follow(self, serial: str, package: str) -> str:
         """Reads the log of the app until it settles after it logged its graphics API, and returns that API, or fails with the first reason of a start that went wrong and the last lines of the log."""

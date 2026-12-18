@@ -15,7 +15,7 @@ plugins {
 }
 
 val buildDirectory = providers.gradleProperty("haylenBuildDirectory").orNull
-    ?: error("Pass \"-PhaylenBuildDirectory\" with the folder that receives the build outputs. The command \"haylen test --ui\" passes a folder of \"build/engine\".")
+    ?: error("Pass \"-PhaylenBuildDirectory\" with the folder that receives the build outputs. The command \"haylen app test\" passes a folder of \"build/engine\".")
 
 layout.buildDirectory.set(file(buildDirectory))
 subprojects {

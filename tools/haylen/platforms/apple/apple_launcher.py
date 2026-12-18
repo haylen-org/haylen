@@ -9,11 +9,11 @@ from haylen.development.running_app import RunningApp
 from haylen.model.build_product import BuildProduct
 from haylen.model.launch_request import LaunchRequest
 from haylen.platforms.apple.app_bundle import AppBundle
-from haylen.platforms.apple.apple_devices import AppleDevices
-from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.unified_log import UnifiedLog
 from haylen.platforms.apple.xcode_target import XcodeTarget
+from haylen.toolchains.apple_devices import AppleDevices
+from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class AppleLauncher:
@@ -67,7 +67,7 @@ class AppleLauncher:
     def run_on_device(self, product: BuildProduct, launch: LaunchRequest, target: XcodeTarget, bundle: AppBundle) -> None:
         device = AppleDevices(self.context).device(launch.device, target.name)
         app = product.prepared.product.app
-        if target.folder == "ios" and device.system != AppleDevices.IPAD and IosDevices.of(app) == (IosDevices.IPAD,):
+        if target.folder == "ios" and device.system != AppleDevices.IPAD and IosDevices.of(app) == (AppleSimulators.IPAD,):
             raise UnsupportedTargetError(
                 f'The app runs on iPads alone, as "platforms.ios.devices" of `{app.origin}` says, so it does not install on the iPhone "{device.name}". Name an iPad with "--device".',
                 origin=app.origin,

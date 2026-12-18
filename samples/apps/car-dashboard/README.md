@@ -16,7 +16,7 @@ haylen app run samples/apps/car-dashboard
 | Apple TV simulator | `haylen app run samples/apps/car-dashboard --target tvos-simulator` |
 | Android emulator | `haylen app run samples/apps/car-dashboard --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/car-dashboard --target web` |
-| iOS touch and orientation tests | `haylen test --ui samples/apps/car-dashboard --target ios-simulator` |
+| iOS touch and orientation tests | `haylen app test samples/apps/car-dashboard --target ios-simulator` |
 
 ## Use the controls
 

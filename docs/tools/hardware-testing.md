@@ -45,7 +45,7 @@ The windowed runs of the test project need a desktop session that nobody is usin
 | visionOS simulator | `haylen test --gpu --target visionos-simulator --device <name>`. Install the visionOS platform first with `xcodebuild -downloadPlatform visionOS`. |
 | Android emulator | `haylen test --gpu --target android` builds the GPU test app, installs it, runs it on Vulkan and OpenGL ES, reads the results back and uninstalls it. It starts an emulator without a window when none is running. |
 
-The UI tests of an app run on the iOS, iPadOS, tvOS and visionOS simulators with `haylen test --ui <app> --target ios-simulator|tvos-simulator|visionos-simulator --device <name>`, which taps, drags, presses the remote, answers the prompts and taps the notifications there without a window on the Mac, and on the Android emulator with `haylen test --ui <app> --target android`, which starts the emulator without a window when none is running, as [the UI tests](testing.md#the-ui-tests) describe.
+The UI tests of an app run on the iOS, iPadOS, tvOS and visionOS simulators with `haylen app test <app> --target ios-simulator|tvos-simulator|visionos-simulator --device <name>`, which taps, drags, presses the remote, answers the prompts and taps the notifications there without a window on the Mac, and on the Android emulator with `haylen app test <app> --target android`, which starts the emulator without a window when none is running, as [the UI tests](testing.md#the-ui-tests) describe.
 
 Run the test project with `haylen app run samples/tests --target <target>`. Start its run-all mode from the developer console of the run with `lua require('harness.runner').start()`, so no input reaches the device.
 
@@ -65,9 +65,9 @@ Each run installs a signed test app, runs it, copies the results back and uninst
 The plugin tests of the test project and the samples of the plugins run on a device for what a simulator or an emulator cannot show: the camera, the microphone, the haptics, the motion sensors and Bluetooth, and the prompts, the notifications, the back button of Android and the remote of a TV on real hardware. They are [UI tests](testing.md#the-ui-tests), which answer the prompts, tap the notifications, go home, close the app and open it again from a notification without a person:
 
 ```sh
-haylen test --ui samples/tests --target ios --device <name or UDID>
-haylen test --ui samples/tests --target tvos --device <name or UDID>
-haylen test --ui samples/tests --target android --device <serial>
+haylen app test samples/tests --target ios --device <name or UDID>
+haylen app test samples/tests --target tvos --device <name or UDID>
+haylen app test samples/tests --target android --device <serial>
 ```
 
 Each run installs the app and its runner, runs the tests, copies the screenshots back and uninstalls both. An iPhone or an iPad stays unlocked during the run, and an Android device has the confirmation of installs over USB turned off, as the settings of its maker name it. tvOS launches no app while the Apple TV sleeps, so each test of the Apple TV presses the remote before it launches the app, which wakes it as the press of a person does. The checks of each test are the tables of [the UI tests](testing.md#the-tests-of-the-test-project) and of the samples of the plugins.
@@ -176,8 +176,8 @@ The paravirtual GPU of a virtual Mac is not the GPU of a real one, while an EC2 
 Device Farm runs in `us-west-2` and costs about US$ 0.17 per device minute. The UI tests of an app run there through the tooling, on the phones that `--device-farm` names by the names that Device Farm gives them:
 
 ```sh
-haylen test --ui samples/tests --target android --device-farm "Google Pixel 9,Samsung Galaxy S24"
-haylen test --ui samples/tests --target ios --device-farm "Apple iPhone 16"
+haylen app test samples/tests --target android --device-farm "Google Pixel 9,Samsung Galaxy S24"
+haylen app test samples/tests --target ios --device-farm "Apple iPhone 16"
 ```
 
 The run builds the app and the runner, the test APK that instruments itself on Android and the runner of the team of the app as an IPA on iOS, creates a project of Device Farm for the run, uploads both, runs them once on each device with a timeout of 30 minutes per device, prints what each device ended with and copies the files that Device Farm keeps of each job, such as the log and the video, into `ui-tests/device-farm-<platform>` of the build folder of the app. Device Farm runs every test on its own, so the files of a job hold the output of its last test alone, and the files of each test that did not pass go into a folder of their own inside the folder of its device. Whatever the run ends with, it deletes the project with its uploads and its run, and then checks that Device Farm no longer lists it. The AWS command line takes the credentials from the environment. A run of the test project and the GPU app on one device takes about 5 to 20 minutes. It rents real iPhones and iPads too: build the test project and the GPU test app as signed `.ipa` files for your team, upload them, and run them the same way.
@@ -222,7 +222,7 @@ The [UI tests of Windows](testing.md#windows) click and type into the desktop of
 3. Copy the sources and build the app with `haylen app build samples/tests --target windows` over SSH, from the environment of `vcvars64.bat`. An archive made with `tar` on macOS holds a file `._<name>` of the attributes of each file unless `COPYFILE_DISABLE=1` is set, and those files break the build.
 4. Sign the user in on the console at every start with the `AutoAdminLogon` values of `Winlogon`, turn off the lock screen, the screen saver and the privacy screen of the first sign-in, with the policy `DisablePrivacyExperience` of `OOBE`, and the offers of Windows, with the policies `DisableWindowsConsumerFeatures` and `DisableSoftLanding` of `CloudContent`. Then restart the machine twice, since the first sign-in of a new user can leave the Start menu open, and check that no window is in front of the desktop before the tests run.
 5. Give the console a resolution that holds the window of the app whole, 1920 by 1080, since the console of a machine of the cloud starts at 1024 by 768. Windows 11 has no `Set-DisplayResolution`, so a PowerShell script in the session of the user calls `ChangeDisplaySettings` of `user32`, which keeps the resolution for the next sign-ins.
-6. Run `haylen test --ui samples/tests --target windows` in the session of that user through a scheduled task that runs only while the user is signed in, `schtasks /create ... /it`, since a command of SSH runs in a session without a desktop, and start the task through `conhost.exe --headless`, so no console window covers the app. Read its log over SSH.
+6. Run `haylen app test samples/tests --target windows` in the session of that user through a scheduled task that runs only while the user is signed in, `schtasks /create ... /it`, since a command of SSH runs in a session without a desktop, and start the task through `conhost.exe --headless`, so no console window covers the app. Read its log over SSH.
 7. Delete the resource group and check with `az group exists` that it is gone.
 
 Windows keeps an app that the tests start behind the window that is active, so any other window, such as the Start menu or an app that a click opened, takes the clicks meant for the app. The click of a test therefore fails with the name of the window that covers the element, instead of clicking into it.

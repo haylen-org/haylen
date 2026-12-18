@@ -11,7 +11,7 @@ from haylen.model.product_request import ProductRequest
 
 
 class Arguments:
-    """The arguments that several commands share, with the same names and defaults everywhere: the app folder, the target, the configurations and the architectures."""
+    """The arguments that several commands share, with the same names and defaults everywhere: the app folder, the target, the configurations, the architectures and the device."""
 
     @staticmethod
     def add_app(parser: argparse.ArgumentParser) -> None:
@@ -43,6 +43,10 @@ class Arguments:
             dest="architectures",
             help="An architecture to build, which repeats. The default architectures of the target otherwise.",
         )
+
+    @staticmethod
+    def add_device(parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--device", help='The identifier of the simulator, emulator or device, which "haylen devices" lists. The default device of the target otherwise.')
 
     @staticmethod
     def add_previous_release(parser: argparse.ArgumentParser) -> None:

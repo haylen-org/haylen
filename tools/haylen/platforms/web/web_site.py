@@ -4,6 +4,7 @@ from pathlib import Path
 from haylen.content.protected_release import ProtectedRelease
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.preparation_state import PreparationState
+from haylen.model.web_site_files import WebSiteFiles
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.platforms.web.web_project import WebProject
 from haylen.toolchains.emscripten import Emscripten
@@ -29,7 +30,7 @@ class WebSite:
         """Writes the site from the page files of the project, the files of the runtime in `runtime` and the part of a release that ships with the page, and deletes the files of an earlier build that it no longer holds."""
         for path in sorted(self.project.rglob("*")):
             relative = path.relative_to(self.project).as_posix()
-            if path.is_file() and relative.split("/")[0] != WebProject.RUNTIME and relative not in (WebProject.CONFIG, PreparationState.FILE):
+            if path.is_file() and relative.split("/")[0] != WebProject.RUNTIME and relative not in (WebSiteFiles.CONFIG, PreparationState.FILE):
                 self.tree.copy(relative, path)
         for path in sorted(runtime.iterdir()):
             if path.is_file() and path.name not in WebSite.SHELL_FILES:
@@ -38,13 +39,13 @@ class WebSite:
             for path in sorted(release.shipped.iterdir()):
                 self.tree.copy(f"{WebSite.RELEASE}/{path.name}", path)
 
-        config = json.loads((self.project / WebProject.CONFIG).read_text(encoding="utf-8"))
-        downloads = [f"{WebSite.RELEASE}/{name}" for name in release_files] if release is not None else [WebProject.ARCHIVE]
+        config = json.loads((self.project / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))
+        downloads = [f"{WebSite.RELEASE}/{name}" for name in release_files] if release is not None else [WebSiteFiles.ARCHIVE]
         config["wasmEncoding"] = "identity"
         config["sizes"] = {path: (self.folder / path).stat().st_size for path in (*downloads, WebSite.RUNTIME)}
         if release is not None:
             config["release"] = {"files": list(release_files)}
-        self.tree.write_bytes(WebProject.CONFIG, (json.dumps(config, indent=4) + "\n").encode("utf-8"))
+        self.tree.write_bytes(WebSiteFiles.CONFIG, (json.dumps(config, indent=4) + "\n").encode("utf-8"))
         self.tree.finish()
 
     def minify(self) -> None:
