@@ -644,4 +644,24 @@ TEST(SceneLuaTest, AKeyHeldAcrossAChangePressesOnce) {
     EXPECT_EQ(fixture.lua("return table.concat(log, ' ') .. ' ' .. scene.size()"), "open close 1");
 }
 
+// A transition that shows both scenes draws a view for each, and the autoloads still draw once in each frame, in the view of the current scenes.
+TEST(SceneLuaTest, AutoloadsDrawOnceInEachFrameOfATransition) {
+    test::LuaFixture fixture({{"source/counter.lua", "return {render = function() renders = renders + 1 end}"}});
+    // clang-format off
+    fixture.runLua(R"(
+        haylen = require('haylen')
+        scene = require('haylen.scene')
+        renders = 0
+        haylen.autoload('counter')
+        scene.push({})
+    )");
+    // clang-format on
+    fixture.frames(1);
+    fixture.runLua("scene.push({}, {duration = 1, effect = 'crossFade'})");
+    fixture.frames(2, 0.1);
+    fixture.runLua("renders = 0");
+    fixture.frames(3, 0.1);
+    EXPECT_EQ(fixture.lua("return renders .. ' ' .. tostring(scene.transitioning())"), "3 true");
+}
+
 } // namespace haylen::lua::core

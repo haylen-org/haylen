@@ -155,7 +155,12 @@ void ScriptPlugin::lateUpdate(haylen::core::Engine& engine, const haylen::core::
     autoloads->lateUpdate(engine, deltaSeconds);
 }
 
-void ScriptPlugin::render(haylen::core::Engine&, const haylen::core::Plugin::StageContext&) {
+// The autoloads draw once in each frame, in the view of the current scenes.
+void ScriptPlugin::render(haylen::core::Engine&, const haylen::core::Plugin::StageContext& context) {
+    if (!context.view->current) {
+        return;
+    }
+
     autoloads->render();
 }
 

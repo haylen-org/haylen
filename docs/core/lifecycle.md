@@ -1018,3 +1018,35 @@ void openLevel(haylen::core::Engine& engine) {
     engine.getScenes().replace(std::make_shared<Level>(), {.transition = haylen::graphics2d::SceneTransition::fade(0.8F), .parameters = haylen::core::Variant::fromInteger(2)});
 }
 ```
+
+The built-in plugin `haylen.scenes` owns the stack, which C++ finds with `engine.getService<haylen::core::SceneManager>()`. Plugins of every language add types of scenes by name through the service `haylen.scenes.SceneTypes` of the [contract](../reference/contract.md), whose object hears every hook of each scene of the type with the handle of the scene, and change the stack through `haylen.scenes.Scenes`. A change names its transition effect and its easing curve, and its callback hears whether it `completed`, was `dropped` or `failed` with the sentence of the error. `Scenes.getOwner` gives the owner of a scene, which ends when the scene unloads, so what a plugin registers with it ends with the scene.
+
+```cpp
+#include "haylen/core/Names.hpp"
+#include "haylen/scenes/SceneTypeProvider.hpp"
+#include "haylen/scenes/SceneTypesClient.hpp"
+#include "haylen/scenes/ScenesClient.hpp"
+
+// A map screen of the plugin "maps", which the plugin pushes with a fade of half a second.
+class Overview final : public haylen::scenes::SceneTypeProvider {
+  public:
+    void load(HaylenHandle, const haylen::core::Variant&) override {}
+    void enter(HaylenHandle, const haylen::core::Variant&) override {}
+    void exit(HaylenHandle) override {}
+    void unload(HaylenHandle) override {}
+    void pause(HaylenHandle) override {}
+    void resume(HaylenHandle) override {}
+    void fixedUpdate(HaylenHandle, float) override {}
+    void update(HaylenHandle, float) override {}
+    void lateUpdate(HaylenHandle, float) override {}
+    void render(HaylenHandle) override {}
+    void ui(HaylenHandle) override {}
+};
+
+void openOverview(haylen::core::Engine& engine, Overview& overview, HaylenOwner owner) {
+    const haylen::scenes::SceneTypesClient types(engine.findObject(haylen::core::Names::intern(haylen::scenes::SceneTypesClient::kName)));
+    const haylen::scenes::ScenesClient scenes(engine.findObject(haylen::core::Names::intern(haylen::scenes::ScenesClient::kName)));
+    (void)types.add("maps.Overview", overview.getClient(), owner);
+    (void)scenes.push("maps.Overview", {.parameters = {}, .transition = "fade", .seconds = 0.5F, .easing = "quadOut", .owner = owner, .ended = {}, .next = nullptr});
+}
+```

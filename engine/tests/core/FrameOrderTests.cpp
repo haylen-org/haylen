@@ -17,7 +17,7 @@
 
 namespace haylen::core {
 
-// The plugins update before the scenes and update late after them, in the same frame.
+// A plugin that orders its update before the scenes updates before them and updates late after them, in the same frame.
 class FrameOrderTest : public ::testing::Test {
   protected:
     // Writes the updates that the scene ran when each hook of the plugin runs.
@@ -28,7 +28,7 @@ class FrameOrderTest : public ::testing::Test {
         void define(PluginDefinition& definition) override {
             definition.setId("test.watcher");
             definition.setName("Watcher");
-            definition.hook<&Watcher::update>(Stages::kUpdate);
+            definition.hook<&Watcher::update>(Stages::kUpdate, {.before = {"haylen.scenes"}, .after = {}});
             definition.hook<&Watcher::lateUpdate>(Stages::kLateUpdate);
             definition.hook<&Watcher::render>(Stages::kRender);
         }

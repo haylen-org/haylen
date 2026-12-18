@@ -29,6 +29,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
+#include "haylen/scenes/Outcome.hpp"
 
 namespace haylen::core {
 
@@ -50,14 +51,8 @@ class SceneManager final {
     };
 
     // How a change or a preload ended: done, dropped by a clear or by cancelling the preload, or failed because the next scene could not load.
-    enum class Outcome : std::uint8_t {
-        Completed,
-        Dropped,
-        Failed,
-    };
-
     struct Result {
-        Outcome outcome = Outcome::Completed;
+        scenes::Outcome outcome = scenes::Outcome::Completed;
         std::optional<core::AppError> error{};
     };
 
@@ -200,7 +195,9 @@ class SceneManager final {
     // Registers the events that scenes and transitions publish.
     static void registerEvents(TypeRegistry& types);
 
-    explicit SceneManager(Engine& owner);
+    static constexpr std::string_view kService = "haylen.core.SceneManager";
+
+    SceneManager() = default;
     ~SceneManager();
 
     SceneManager(const SceneManager&) = delete;
@@ -226,8 +223,16 @@ class SceneManager final {
     // Unloads a preloaded scene that no change took, stopping its load when it still runs.
     void cancelPreload(const Scene& scene);
 
+    // Takes the engine whose scenes the manager runs, once the built-in plugin `haylen.scenes` starts.
+    void start(Engine& owner) noexcept {
+        engine = &owner;
+    }
+
     // Removes every scene at once, from the top down, together with the scenes still leaving, loading or preloaded, and drops pending changes.
     void clear();
+
+    // Removes every scene as `clear` does, lets go of the views of the last frame and takes no change and no preload from then on, which the stop of the app needs.
+    void close();
 
     [[nodiscard]] Scene* getTop() const noexcept;
 
@@ -421,7 +426,8 @@ class SceneManager final {
     [[nodiscard]] std::shared_ptr<Scene> getTopShared() const noexcept;
     [[nodiscard]] bool canProcessTop(const FrameClock& clock) const;
 
-    Engine& engine;
+    Engine* engine = nullptr;
+    bool closed = false;
     std::vector<std::shared_ptr<Scene>> stack;
     std::vector<std::shared_ptr<Scene>> leaving;
     std::vector<std::shared_ptr<Scene>> outgoing;

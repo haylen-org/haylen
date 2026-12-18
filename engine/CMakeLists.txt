@@ -781,7 +781,11 @@ set(HAYLEN_ENGINE_SOURCES
   src/plugins/Physics2DPlugin.cpp
   src/plugins/Physics3DPlugin.cpp
   src/plugins/PlatformPlugin.cpp
+  src/plugins/PluginScene.cpp
   src/plugins/ReturnHoldPlugin.cpp
+  src/plugins/SceneTypesService.cpp
+  src/plugins/ScenesPlugin.cpp
+  src/plugins/ScenesService.cpp
   src/plugins/StoragePlugin.cpp
   src/plugins/TextPlugin.cpp
   src/plugins/TiledPlugin.cpp

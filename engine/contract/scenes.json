@@ -1,0 +1,452 @@
+{
+  "context": "scenes",
+  "documentation": "The scenes of the engine, which the built-in plugin `haylen.scenes` provides: the stack of the screens of the app, such as a menu or a level, which changes through one pipeline that loads the next scene, plays the transition and enters it, and the types of scenes that plugins add by name. The scenes on top hear the stages of the frame with the hooks named after them.",
+  "enums": [
+    {
+      "name": "Outcome",
+      "documentation": "How a change of the stack ended.",
+      "values": [
+        {
+          "name": "completed",
+          "documentation": "The change happened."
+        },
+        {
+          "name": "dropped",
+          "documentation": "A clear of the stack, or the stop of the app, dropped the change before it happened."
+        },
+        {
+          "name": "failed",
+          "documentation": "The next scene could not load."
+        }
+      ]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "SceneType",
+      "documentation": "A type of scene that a plugin adds by name, whose hooks the engine calls for every scene of the type with the handle of the scene, through the states that every scene passes: it loads, enters, is covered while other scenes sit on top, exits and unloads.",
+      "functions": [
+        {
+          "name": "load",
+          "documentation": "Loads what the scene needs before it enters, while the transition covers the screen or before an effect that shows both scenes starts. A failure fails the load, which the change reports.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            },
+            {
+              "name": "parameters",
+              "type": "variant",
+              "documentation": "The parameters of the change."
+            }
+          ]
+        },
+        {
+          "name": "enter",
+          "documentation": "The scene enters the stack with the parameters of the change.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            },
+            {
+              "name": "parameters",
+              "type": "variant",
+              "documentation": "The parameters of the change."
+            }
+          ]
+        },
+        {
+          "name": "exit",
+          "documentation": "The scene leaves the stack.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ]
+        },
+        {
+          "name": "unload",
+          "documentation": "Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ]
+        },
+        {
+          "name": "pause",
+          "documentation": "Another scene covers the scene.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ]
+        },
+        {
+          "name": "resume",
+          "documentation": "The scenes that covered the scene left.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ]
+        },
+        {
+          "name": "fixedUpdate",
+          "documentation": "Takes one fixed step while the scene runs on top.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            },
+            {
+              "name": "step",
+              "type": "f32",
+              "documentation": "The seconds of the step."
+            }
+          ]
+        },
+        {
+          "name": "update",
+          "documentation": "Updates the scene once in each frame that updates the app while it runs on top.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            },
+            {
+              "name": "delta",
+              "type": "f32",
+              "documentation": "The seconds since the last update."
+            }
+          ]
+        },
+        {
+          "name": "lateUpdate",
+          "documentation": "Updates the scene once more after the plugins updated in the stage `haylen.stage.lateUpdate`.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            },
+            {
+              "name": "delta",
+              "type": "f32",
+              "documentation": "The seconds since the last update."
+            }
+          ]
+        },
+        {
+          "name": "render",
+          "documentation": "Draws the world of the scene in each view of the frame that shows it.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ]
+        },
+        {
+          "name": "ui",
+          "documentation": "Draws the interface of the scene in each view of the frame that shows it, after the world.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "Scenes",
+      "kind": "singleton",
+      "documentation": "The stack of scenes of one engine. A change starts at the next update and plays its transition on real time, so it runs while the game is paused, and changes that the app asks for during a change wait for it in order.",
+      "structs": [
+        {
+          "name": "Ended",
+          "documentation": "How a change of the stack ended.",
+          "fields": [
+            {
+              "name": "outcome",
+              "type": "enum<Outcome>",
+              "documentation": "How it ended."
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "documentation": "The sentence of the error of a failed load, or an empty text."
+            }
+          ]
+        },
+        {
+          "name": "Change",
+          "documentation": "How a change of the stack plays.",
+          "fields": [
+            {
+              "name": "parameters",
+              "type": "variant",
+              "documentation": "The value that the load and enter hooks of the next scene receive."
+            },
+            {
+              "name": "transition",
+              "type": "string",
+              "documentation": "The name of the effect of the transition, or an empty text for a change without one."
+            },
+            {
+              "name": "seconds",
+              "type": "f32",
+              "documentation": "How long the transition plays, on real time."
+            },
+            {
+              "name": "easing",
+              "type": "string",
+              "documentation": "The name of the easing curve of the transition, or an empty text for a straight line."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end drops the callback of the change, or 0."
+            },
+            {
+              "name": "ended",
+              "type": "callback<Ended>",
+              "documentation": "The callback that hears how the change ended, or an empty callback."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "push",
+          "documentation": "Loads a scene of a type and puts it on top of the stack, which covers the scene below.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The name of the type of the scene, which `SceneTypes.add` added."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change plays."
+            }
+          ],
+          "returns": {
+            "type": "handle<Scene>",
+            "documentation": "The handle of the scene, which its hooks receive."
+          }
+        },
+        {
+          "name": "replace",
+          "documentation": "Loads a scene of a type and puts it in place of the scene on top of the stack.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "notFound",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "string",
+              "documentation": "The name of the type of the scene, which `SceneTypes.add` added."
+            },
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change plays."
+            }
+          ],
+          "returns": {
+            "type": "handle<Scene>",
+            "documentation": "The handle of the scene, which its hooks receive."
+          }
+        },
+        {
+          "name": "pop",
+          "documentation": "Takes the scene on top off the stack, which uncovers the scene below.",
+          "thread": "frame",
+          "errors": [
+            "failed",
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "options",
+              "type": "struct<Change>",
+              "documentation": "How the change plays, whose parameters it ignores."
+            }
+          ]
+        },
+        {
+          "name": "getOwner",
+          "documentation": "Returns the owner that ends when the scene unloads, which owns the listeners, timers, tweens and jobs that the scene registers.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "scene",
+              "type": "handle<Scene>",
+              "documentation": "The scene."
+            }
+          ],
+          "returns": {
+            "type": "owner",
+            "documentation": "The owner of the scene."
+          }
+        },
+        {
+          "name": "getDepth",
+          "documentation": "Counts the scenes of the stack.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "u32",
+            "documentation": "The number of scenes."
+          }
+        },
+        {
+          "name": "isTransitioning",
+          "documentation": "Tells whether a change of the stack plays.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "bool",
+            "documentation": "Whether a change plays."
+          }
+        }
+      ]
+    },
+    {
+      "name": "SceneTypes",
+      "kind": "registry",
+      "documentation": "The types of scenes that plugins add by name, which `Scenes.push` and `Scenes.replace` make scenes of.",
+      "functions": [
+        {
+          "name": "add",
+          "documentation": "Adds a type of scene under an owner, whose end removes it. The name starts with the id of the plugin and a dot, such as `maps.Overview`.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name of the type."
+            },
+            {
+              "name": "type",
+              "type": "object<SceneType>",
+              "documentation": "The type."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner of the type, or 0 for a type that stays until it is removed."
+            }
+          ],
+          "returns": {
+            "type": "handle<SceneType>",
+            "documentation": "The handle of the type in the registry."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a type of scene. The scenes of the type that the stack holds keep their hooks until they unload.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "type",
+              "type": "handle<SceneType>",
+              "documentation": "The handle of the type."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
