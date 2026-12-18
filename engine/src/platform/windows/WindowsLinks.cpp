@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "haylen/core/Log.hpp"
-#include "platform/LinkRelay.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/windows/WindowsText.hpp"
 
 namespace haylen::platform {
@@ -53,7 +53,7 @@ void WindowsLinks::serve(const std::wstring& name) {
         DWORD read = 0;
         if (connected && ReadFile(pipe, url.data(), kMaxLinkBytes, &read, nullptr) && read > 0) {
             url.resize(read);
-            LinkRelay::receive(std::move(url));
+            SystemStateService::reportLink(std::move(url));
         }
 
         HANDLE next = CreateNamedPipeW(name.c_str(), PIPE_ACCESS_INBOUND, kMode, PIPE_UNLIMITED_INSTANCES, 0, kMaxLinkBytes, 0, nullptr);

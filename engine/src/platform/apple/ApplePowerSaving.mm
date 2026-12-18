@@ -3,8 +3,7 @@
 #import <Foundation/Foundation.h>
 
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
@@ -14,7 +13,7 @@ void ApplePowerSaving::observe() {
 }
 
 void ApplePowerSaving::report() {
-    NativeHost::getSystemState().setPowerSaving(NSProcessInfo.processInfo.lowPowerModeEnabled == YES);
+    Process::getSystemState().reportPowerSaving(NSProcessInfo.processInfo.lowPowerModeEnabled == YES);
 }
 
 } // namespace haylen::platform

@@ -1,19 +1,26 @@
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemClient.hpp"
+#include "haylen/platform/SystemColors.hpp"
+#include "haylen/platform/SystemStateClient.hpp"
+#include "haylen/platform/TextCurve.hpp"
 #include "platform/SystemService.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/SystemStateService.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
 
@@ -190,14 +197,14 @@ TEST_F(SystemTest, PublishesEveryChangeOfTheThermalStateOnce) {
 }
 
 TEST_F(SystemTest, KeepsTheLastReportOfEveryThread) {
-    SystemState state;
+    SystemStateService state;
     std::vector<std::thread> reporters;
     for (int index = 0; index < 4; ++index) {
         // clang-format off
         reporters.emplace_back([&state, index] {
             for (int step = 0; step < 100; ++step) {
-                state.setTheme(step % 2 == 0 ? Theme::Dark : Theme::Light);
-                state.setBattery({.level = static_cast<float>(index) / 4.0F});
+                state.reportTheme(step % 2 == 0 ? Theme::Dark : Theme::Light);
+                state.reportBattery({.level = static_cast<float>(index) / 4.0F});
             }
         });
         // clang-format on
@@ -207,8 +214,58 @@ TEST_F(SystemTest, KeepsTheLastReportOfEveryThread) {
         reporter.join();
     }
 
-    EXPECT_EQ(state.getTheme(), Theme::Light);
-    EXPECT_TRUE(state.getBattery().level.has_value());
+    EXPECT_EQ(SystemStateService::fromContract(state.getTheme()), Theme::Light);
+    EXPECT_TRUE(SystemStateService::fromContract(state.getBattery()).level.has_value());
+}
+
+// A report that changes nothing leaves the revision, so the engine reads the reports again only after a change.
+TEST_F(SystemTest, GrowsTheRevisionOnlyWhenAReportChangesSomething) {
+    SystemStateService state;
+    const SystemStateClient reports = state.getClient();
+    const std::uint64_t first = reports.getRevision();
+    reports.setTheme(SystemStateClient::Theme::Light);
+    reports.setPowerSaving(SystemStateClient::PowerSaving::Unknown);
+    EXPECT_EQ(reports.getRevision(), first);
+
+    reports.setTheme(SystemStateClient::Theme::Dark);
+    reports.setTimeZone("Asia/Tokyo");
+    const std::array<HaylenString, 3> tags{core::ContractValues::toC("pt_br"), core::ContractValues::toC("PT-BR"), core::ContractValues::toC("en")};
+    reports.setLanguages({.tags = tags});
+    EXPECT_EQ(reports.getRevision(), first + 3);
+    EXPECT_EQ(reports.getTheme(), SystemStateClient::Theme::Dark);
+    EXPECT_EQ(reports.getTimeZone(), "Asia/Tokyo");
+
+    const SystemStateClient::Languages languages = reports.getLanguages();
+    ASSERT_EQ(languages.tags.size(), 2U);
+    EXPECT_EQ(core::ContractValues::fromC(languages.tags[0]), "pt-BR");
+    EXPECT_EQ(core::ContractValues::fromC(languages.tags[1]), "en");
+}
+
+// The accessibility settings cross the contract with the curve of every family of text and the forced colors of every role, and a list that holds only some of its values is refused.
+TEST_F(SystemTest, CarriesTheAccessibilitySettingsThroughTheContract) {
+    SystemStateService state;
+    const SystemStateClient reports = state.getClient();
+    AccessibilitySettings settings{.textScale = 1.5F, .textCurve = TextCurve::uniform(1.5F), .reducedMotion = true, .screenReader = true};
+    settings.textCurve.setSize(TextCurve::Family::Caption, 0, 11.0F);
+    SystemColors colors;
+    colors.set(SystemColors::Role::Highlight, math::Color{1.0F, 1.0F, 0.0F, 1.0F});
+    settings.forcedColors = colors;
+    state.reportAccessibilitySettings(settings);
+
+    const AccessibilitySettings read = SystemStateService::fromContract(reports.getAccessibilitySettings());
+    EXPECT_EQ(read, settings);
+
+    const std::array<float, 3> sizes{8.0F, 10.0F, 12.0F};
+    EXPECT_THROW(reports.setAccessibilitySettings({.textScale = 1.0F, .textSizes = sizes}), core::ContractError);
+    EXPECT_EQ(SystemStateService::fromContract(reports.getAccessibilitySettings()), settings);
+}
+
+// The interface of the engine takes the actions of screen readers that it handles, and refuses the others instead of dropping them.
+TEST_F(SystemTest, RefusesTheActionsOfAScreenReaderThatTheInterfaceDoesNotTake) {
+    SystemStateService state;
+    const SystemStateClient reports = state.getClient();
+    EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ScrollForward}), core::ContractError);
+    EXPECT_THROW(reports.performAccessibility({.element = 7, .action = AccessibilityClient::Action::ReplaceText, .text = "Island"}), core::ContractError);
 }
 
 TEST_F(SystemTest, WritesAndReadsTheClipboardWithAnswersOnALaterFrame) {

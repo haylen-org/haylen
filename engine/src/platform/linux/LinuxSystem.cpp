@@ -9,8 +9,7 @@
 #include <system_error>
 #include <thread>
 
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 #include "platform/linux/LinuxSystemReader.hpp"
 
 namespace haylen::platform {
@@ -36,20 +35,20 @@ bool LinuxSystem::isTimeZoneFixed() {
 
 void LinuxSystem::reportTimeZone() {
     std::error_code error;
-    NativeHost::getSystemState().setTimeZone(LinuxSystemReader::readTimeZone(getVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
+    Process::getSystemState().reportTimeZone(LinuxSystemReader::readTimeZone(getVariable("TZ"), std::filesystem::read_symlink(kLocalTime, error).string()));
 }
 
 void LinuxSystem::reportLanguages() {
-    NativeHost::getSystemState().setLanguages(LinuxSystemReader::readLanguages(getVariable("LANGUAGE"), getVariable("LC_ALL"), getVariable("LC_MESSAGES"), getVariable("LANG")));
+    Process::getSystemState().reportLanguages(LinuxSystemReader::readLanguages(getVariable("LANGUAGE"), getVariable("LC_ALL"), getVariable("LC_MESSAGES"), getVariable("LANG")));
 }
 
 void LinuxSystem::watchBattery() {
-    NativeHost::getSystemState().setBattery(LinuxSystemReader::readBattery(kPowerSupplies));
+    Process::getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
     // clang-format off
     std::thread([] {
         for (;;) {
             std::this_thread::sleep_for(kBatteryInterval);
-            NativeHost::getSystemState().setBattery(LinuxSystemReader::readBattery(kPowerSupplies));
+            Process::getSystemState().reportBattery(LinuxSystemReader::readBattery(kPowerSupplies));
         }
     }).detach();
     // clang-format on

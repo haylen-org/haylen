@@ -22,6 +22,7 @@
 #include "haylen/platform/Battery.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
+#include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Theme.hpp"
 #include "haylen/platform/ThermalState.hpp"
 
@@ -161,17 +162,19 @@ class System final {
 
     // Publishes what the platform reported since the last pump, each value once per change.
     bool publishChanges();
+    [[nodiscard]] static std::vector<std::string> readLanguages(const SystemStateClient& reports);
 
     Host& host;
     core::EventBus& events;
+    SystemStateClient reports;
     SystemInfo info;
+    std::uint64_t revision = 0;
     Theme theme;
     Battery battery;
     std::optional<bool> powerSaving;
     ThermalState thermalState;
     std::string timeZone;
     std::vector<std::string> languages;
-    std::uint64_t languagesRevision = 0;
     std::bitset<input::Input::kMaxGamepads> rumbling;
     std::uint64_t nextRequest = 1;
     std::unordered_map<std::uint64_t, Callback> pending;

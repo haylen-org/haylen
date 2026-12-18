@@ -283,38 +283,6 @@ void NativeHost::reportError(const core::Json& report) {
     Services::reportError(report);
 }
 
-Theme NativeHost::getTheme() const {
-    return getSystemState().getTheme();
-}
-
-Battery NativeHost::getBattery() const {
-    return getSystemState().getBattery();
-}
-
-std::optional<bool> NativeHost::getPowerSaving() const {
-    return getSystemState().getPowerSaving();
-}
-
-ThermalState NativeHost::getThermalState() const {
-    return getSystemState().getThermalState();
-}
-
-std::string NativeHost::getTimeZone() const {
-    return getSystemState().getTimeZone();
-}
-
-std::vector<std::string> NativeHost::getLanguages() const {
-    return getSystemState().getLanguages();
-}
-
-std::uint64_t NativeHost::getLanguagesRevision() const {
-    return getSystemState().getLanguagesRevision();
-}
-
-AccessibilitySettings NativeHost::getAccessibilitySettings() const {
-    return getSystemState().getAccessibility();
-}
-
 std::unique_ptr<VideoDecoder> NativeHost::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return Services::openVideo(std::move(file), path);
 }
@@ -334,11 +302,6 @@ core::Kernel& NativeHost::getKernel() noexcept {
 NativeViews& NativeHost::getNativeViews() noexcept {
     static NativeViews& views = *new NativeViews();
     return views;
-}
-
-SystemState& NativeHost::getSystemState() noexcept {
-    static SystemState& state = *new SystemState();
-    return state;
 }
 
 } // namespace haylen::platform

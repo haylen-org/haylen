@@ -6,8 +6,7 @@
 #include <vector>
 
 #include "platform/BoundaryGuard.hpp"
-#include "platform/NativeHost.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 
 namespace haylen::platform {
 
@@ -22,7 +21,7 @@ void AppleLanguages::report() {
         languages.emplace_back(language.UTF8String);
     }
 
-    NativeHost::getSystemState().setLanguages(languages);
+    Process::getSystemState().reportLanguages(languages);
 }
 
 } // namespace haylen::platform

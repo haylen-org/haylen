@@ -2,10 +2,8 @@
 
 #include "haylen/platform/Event.hpp"
 #include "platform/BoundaryGuard.hpp"
-#include "platform/MemoryWarning.hpp"
-#include "platform/NativeHost.hpp"
 #include "platform/Player.hpp"
-#include "platform/SystemState.hpp"
+#include "platform/Process.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 #include "platform/linux/LinuxSystem.hpp"
 
@@ -83,11 +81,11 @@ void LinuxMonitors::networkChanged(void*, int available, void*) {
 
 // GIO warns at a low, a medium and a critical level, and only the last one says that the system is about to end processes.
 void LinuxMonitors::memoryWarned(void*, std::uint32_t level, void*) {
-    BoundaryGuard::run(__func__, [&] { MemoryWarning::raise(level >= kCriticalMemory ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); });
+    BoundaryGuard::run(__func__, [&] { SystemStateService::reportMemoryWarning(level >= kCriticalMemory ? Event::MemoryLevel::Critical : Event::MemoryLevel::Warning); });
 }
 
 void LinuxMonitors::powerSaverChanged(void* monitor, void*, void*) {
-    BoundaryGuard::run(__func__, [&] { NativeHost::getSystemState().setPowerSaving(isPowerSaverEnabled(monitor) != 0); });
+    BoundaryGuard::run(__func__, [&] { Process::getSystemState().reportPowerSaving(isPowerSaverEnabled(monitor) != 0); });
 }
 
 void LinuxMonitors::localTimeChanged(void*, void*, void*, int, void*) {
