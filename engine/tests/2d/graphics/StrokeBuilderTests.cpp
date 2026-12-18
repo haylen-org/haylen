@@ -12,6 +12,7 @@
 #include "haylen/2d/graphics/Mesh.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/plugins/Graphics2DPlugin.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -285,7 +286,7 @@ TEST(MeshTest, DeformsKeptVerticesAndDrawsThemWithoutAllocating) {
     const std::array<math::Vec2, 4> path{{{0.0F, 0.0F}, {200.0F, 40.0F}, {80.0F, 160.0F}, {300.0F, 220.0F}}};
     const std::array<float, 2> pattern{30.0F, 12.0F};
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginWorld(camera);
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawMesh(grid, {}, math::Transform2D::compose({5.0F, 5.0F}, 0.5F, {2.0F, 2.0F}));
         engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().drawStroke(path, {.width = 12.0F, .join = Stroke::Join::Round, .cap = Stroke::Cap::Round, .dashes = pattern});

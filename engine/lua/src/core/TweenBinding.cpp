@@ -206,7 +206,7 @@ void TweenBinding::start(lua_State* L, const std::shared_ptr<haylen::core::Tween
         tween->setParentMode(lua::ScriptedScene::followOwnerMode(L, owner));
     }
 
-    engine.getTweens().add(tween);
+    engine.getService<haylen::core::TweenManager>().add(tween);
 
     if (owner != 0) {
         tween->setOwner(lua::Owners::getLifetime(L, owner));
@@ -517,7 +517,7 @@ void TweenBinding::applyOverwrite(lua_State* L, int options, const haylen::core:
     }
 
     if (overwrite) {
-        lua::Runtime::getEngine(L).getTweens().overwrite(tween);
+        lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().overwrite(tween);
     }
 }
 
@@ -932,32 +932,32 @@ int TweenBinding::stagger(lua_State* L) {
 }
 
 int TweenBinding::killTag(lua_State* L) {
-    lua::Runtime::getEngine(L).getTweens().killTag(lua::Stack::read<std::string_view>(L, 1));
+    lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().killTag(lua::Stack::read<std::string_view>(L, 1));
     return 0;
 }
 
 int TweenBinding::completeTag(lua_State* L) {
-    lua::Runtime::getEngine(L).getTweens().completeTag(lua::Stack::read<std::string_view>(L, 1), lua_isnoneornil(L, 2) || lua_toboolean(L, 2) != 0);
+    lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().completeTag(lua::Stack::read<std::string_view>(L, 1), lua_isnoneornil(L, 2) || lua_toboolean(L, 2) != 0);
     return 0;
 }
 
 int TweenBinding::pauseTag(lua_State* L) {
-    lua::Runtime::getEngine(L).getTweens().pauseTag(lua::Stack::read<std::string_view>(L, 1), true);
+    lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().pauseTag(lua::Stack::read<std::string_view>(L, 1), true);
     return 0;
 }
 
 int TweenBinding::resumeTag(lua_State* L) {
-    lua::Runtime::getEngine(L).getTweens().pauseTag(lua::Stack::read<std::string_view>(L, 1), false);
+    lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().pauseTag(lua::Stack::read<std::string_view>(L, 1), false);
     return 0;
 }
 
 int TweenBinding::setTimeScale(lua_State* L) {
-    lua::Runtime::getEngine(L).getTweens().setTimeScale(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<float>(L, 2));
+    lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().setTimeScale(lua::Stack::read<std::string_view>(L, 1), lua::Stack::read<float>(L, 2));
     return 0;
 }
 
 int TweenBinding::getTimeScale(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getTweens().getTimeScale(lua::Stack::read<std::string_view>(L, 1)));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().getTimeScale(lua::Stack::read<std::string_view>(L, 1)));
     return 1;
 }
 
@@ -966,19 +966,19 @@ int TweenBinding::killTarget(lua_State* L) {
     luaL_checkany(L, 1);
     const int type = lua_type(L, 1);
     if (type == LUA_TTABLE || type == LUA_TUSERDATA) {
-        lua::Runtime::getEngine(L).getTweens().killTarget(lua::Owners::getLifetime(L, 1));
+        lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().killTarget(lua::Owners::getLifetime(L, 1));
     }
 
     return 0;
 }
 
 int TweenBinding::killAll(lua_State* L) {
-    lua::Runtime::getEngine(L).getTweens().killAll();
+    lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().killAll();
     return 0;
 }
 
 int TweenBinding::size(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getTweens().size());
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::core::TweenManager>().size());
     return 1;
 }
 

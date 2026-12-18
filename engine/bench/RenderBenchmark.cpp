@@ -194,7 +194,7 @@ class RenderBenchmark final {
     }
 
     static void measure(core::Engine& engine, BenchmarkGpu& gpu, std::string_view name, Draw draw) {
-        engine.getScenes().replace(std::make_shared<DrawingScene>(std::move(draw)));
+        engine.getService<core::SceneManager>().replace(std::make_shared<DrawingScene>(std::move(draw)));
 
         for (int frame = 0; frame < kWarmupFrames; ++frame) {
             engine.frame(kFrameSeconds);

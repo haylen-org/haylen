@@ -605,7 +605,7 @@ TEST(Renderer2DTest, CapturesCanvasesIntoTargets) {
     EXPECT_EQ(stats.drawCalls, 9U);
 
     Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
-    engine.getScenes().clear();
+    engine.getService<core::SceneManager>().clear();
     EXPECT_THROW(engine.getFrameComposer().beginCapture({}), std::invalid_argument);
     EXPECT_THROW(engine.getFrameComposer().endCapture(), std::logic_error);
     engine.getFrameComposer().beginCapture(first);
@@ -856,7 +856,7 @@ TEST(RendererTest, GrowsTheBuffersOfAFrameOnceForADrawThatKeepsGrowing) {
 
     std::size_t quads = 20;
     // clang-format off
-    fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&vertices, &indices, &quads](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
         renderer.beginScreen();
         renderer.drawMesh({}, std::span(vertices).first(quads * 4), std::span(indices).first(quads * 6), {}, false);
@@ -887,7 +887,7 @@ TEST(Renderer2DTest, RunsCanvasOverlaysWithoutAllocating) {
     Renderer2D& renderer = fixture.engine().getService<haylen::plugins::Graphics2DPlugin>().getRenderer();
     // clang-format off
     const auto measure = [&fixture] {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>([](core::Engine& engine) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([](core::Engine& engine) {
             engine.getService<haylen::plugins::Graphics2DPlugin>().getRenderer().beginScreen();
         }));
         fixture.frames(5);
@@ -943,7 +943,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
 
     // clang-format off
     const auto measure = [&fixture](std::function<void(core::Engine&)> draw) {
-        fixture.engine().getScenes().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>(std::move(draw)));
         fixture.frames(5);
         const test::AllocationTracker tracker;
         fixture.frames(10);

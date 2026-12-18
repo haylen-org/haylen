@@ -22,7 +22,7 @@ class TakingFramesTest : public ::testing::Test {
 TEST_F(TakingFramesTest, RunsTimersWithoutDrawingWhileTheWindowTakesNoFrame) {
     app.frames(10);
     int ticks = 0;
-    (void)app.engine().getTimers().every(0.1F, [&ticks] { ++ticks; });
+    (void)app.engine().getService<core::TimerScheduler>().every(0.1F, [&ticks] { ++ticks; });
 
     app.host().setTakingFrames(false);
     const std::uint64_t before = committed();

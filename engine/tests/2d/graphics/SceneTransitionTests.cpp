@@ -45,14 +45,14 @@ TEST_F(SceneTransitionTest, OffersEveryKindToTheSceneManagerByItsName) {
     std::set<SceneTransition::Kind> kinds;
     for (const auto& [name, kind] : SceneTransition::kKindNames) {
         kinds.insert(kind);
-        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getScenes().makeEffect(name, {.direction = SceneTransition::Direction::Up});
+        const std::shared_ptr<core::TransitionEffect> effect = fixture.engine().getService<core::SceneManager>().makeEffect(name, {.direction = SceneTransition::Direction::Up});
         ASSERT_NE(effect, nullptr) << name;
         EXPECT_NE(dynamic_cast<SceneTransition*>(effect.get()), nullptr) << name;
     }
 
     EXPECT_EQ(kinds.size(), SceneTransition::kKindNames.size());
     EXPECT_EQ(static_cast<int>(*kinds.rbegin()), static_cast<int>(SceneTransition::Kind::Pixelate));
-    EXPECT_EQ(fixture.engine().getScenes().makeEffect("swirl", {}), nullptr);
+    EXPECT_EQ(fixture.engine().getService<core::SceneManager>().makeEffect("swirl", {}), nullptr);
 }
 
 } // namespace haylen::graphics2d

@@ -27,7 +27,7 @@ class App final : public haylen::core::Application {
   public:
     void start(haylen::core::Engine& engine) override {
         registerDesktopHandlers(engine);
-        engine.getScenes().push(std::make_shared<HomeScene>());
+        engine.getService<haylen::core::SceneManager>().push(std::make_shared<HomeScene>());
     }
 
   private:
