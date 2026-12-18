@@ -381,6 +381,27 @@ class Context final {
     void applyControls(input::VirtualInput& controls);
     void releaseControls(input::VirtualInput& controls);
 
+    // An entry that the pointer drags between nodes, in one GUI or between GUIs: the node and the entry it left, where the pointer is, and whether the pointer let go of it in the last frame, which drops it on the target under it in this frame.
+    struct PointerDrag {
+        std::string source;
+        std::string item;
+        math::Vec2 position;
+        bool released = false;
+        bool delivered = false;
+    };
+
+    // Keeps the drag of an entry while the press of its source holds it, and lets go of it where the press ended, which the targets hear in the frame the pointer lifted before. A drag whose source stops holding it without letting go, such as when a second finger cancels the press, ends at the next frame.
+    void holdDrag(std::string_view source, std::string_view item, math::Vec2 position);
+    void releaseDrag(math::Vec2 position) noexcept;
+
+    // The drag of the pointer, or nothing, and the drop of a released drag, which the first target under it takes.
+    [[nodiscard]] const PointerDrag* getPointerDrag() const noexcept {
+        return dragActive ? &drag : nullptr;
+    }
+    void takeDrop() noexcept {
+        drag.delivered = true;
+    }
+
     // The stacks the messages of the navigation share, so messages shown together never cover each other.
     [[nodiscard]] MessageStack& getMessages() noexcept {
         return messages;
@@ -437,12 +458,8 @@ class Context final {
         queue.push(getRedirectId(), event, &cell);
     }
 
-    // A node keeps the pointer from the app or from the GUIs under it over an area, unless it draws inside a node that lets the pointer through.
+    // The node being drawn takes the pointer over an area of the window being built, such as the frame of its popup or the box of a touch control while it shows, which keeps the pointer from the app and from what lies under it, unless the node draws inside a node that lets the pointer through.
     void blockPointer(const math::Rect& area);
-    void takePointer(const math::Rect& area);
-
-    // A play area takes the pointer over its box so ImGui hears its presses for the focus, while a finger that lands there stays the app's.
-    void takePlayPointer(const math::Rect& area);
 
     // A node whose `pointer` is `none` draws itself and the nodes inside it between these calls, so the areas they block or take keep no pointer.
     void beginIgnoringPointer() noexcept {
@@ -468,15 +485,11 @@ class Context final {
         return nodeTable;
     }
 
-    // The window that what draws now shows in, the window of the GUIs or a window of a node of its own, such as a popup, which the display list keeps with each node, so a press hits what the person saw on top.
-    [[nodiscard]] std::uint32_t getPointerWindow() const;
+    // The window that what draws now shows in, the window of the GUIs or a window of a node of its own, such as a popup, which the display list keeps with each node, so a press hits what the person saw on top. The window then belongs to the GUIs, which answer for the pointer over it.
+    [[nodiscard]] std::uint32_t getPointerWindow();
 
     // Adds a part of the node being drawn that a press presses on its own, such as the arrow of a stepper or a row of a list, to the display list of its GUI, inside the node, with the id that names it in the pointer state of the node and whether a press on it claims the pointer at once, such as the knob of a slider that follows the pointer wherever it moves.
     void addPointerPart(const math::Rect& area, std::uint32_t part, bool claims = false);
-
-    // A node that lies over its siblings, such as one with a z-index or an absolute position, draws between these calls, so the areas it takes keep the pointer from the nodes under it, as the GUIs drawn over others do.
-    void beginPointerLayer(const void* layer);
-    void endPointerLayer();
 
     // The layout of the GUIs depends on what every node reads from around it, the theme, the fonts, the text scale, the direction of the UI and the images, so a change of any of them changes the revision, and every measure that the GUIs kept from an earlier revision is measured again.
     void changeLayoutEnvironment() noexcept {
@@ -624,6 +637,7 @@ class Context final {
 
     [[nodiscard]] static Reshape compose(const Reshape& outer, const Transform& shape, math::Vec2 center, math::Vec2 shift) noexcept;
     [[nodiscard]] static ImGuiID getCurrentWindowId() noexcept;
+    void advanceDrag() noexcept;
 
     struct Enclosure {
         math::Rect bounds;
@@ -655,6 +669,10 @@ class Context final {
     std::vector<ReshapeLevel> reshapes;
     std::vector<Enclosure> enclosures;
     MessageStack messages;
+    PointerDrag drag;
+    bool dragActive = false;
+    bool dragHeld = false;
+    bool dragReleasing = false;
 
     // The texts the frame keeps, in slots that frames reuse and that never move while the frame draws.
     std::deque<std::string> frameTexts;

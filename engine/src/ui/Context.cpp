@@ -25,6 +25,7 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/ImGuiConverter.hpp"
+#include "haylen/ui/input/PointerFrame.hpp"
 #include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
@@ -480,6 +481,7 @@ void Context::releaseControls(input::VirtualInput& controls) {
 
 void Context::beginFrame(double now, float delta) noexcept {
     ++frame;
+    advanceDrag();
     ignoringPointer = 0;
     frameTextCount = 0;
     frameCodePointCount = 0;
@@ -534,20 +536,57 @@ const NodeEvent::Cell& Context::describeCell(const Component& component, bool no
     return redirectCollection->describeCell(*redirectCell, component, notice);
 }
 
+void Context::holdDrag(std::string_view source, std::string_view item, math::Vec2 position) {
+    drag.source.assign(source);
+    drag.item.assign(item);
+    drag.position = position;
+    drag.released = false;
+    drag.delivered = false;
+    dragActive = true;
+    dragHeld = true;
+    dragReleasing = false;
+}
+
+void Context::releaseDrag(math::Vec2 position) noexcept {
+    if (!dragActive || drag.released) {
+        return;
+    }
+
+    drag.position = position;
+    dragReleasing = true;
+}
+
+// A drag lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that.
+void Context::advanceDrag() noexcept {
+    const PointerFrame& pointer = backend.getPointer();
+    const bool lifted = dragActive && !drag.released && !pointer.isDown();
+    if (lifted && !dragReleasing) {
+        drag.position = pointer.getLastPosition();
+    }
+
+    if (dragReleasing || lifted) {
+        drag.released = true;
+    } else if (!dragHeld) {
+        dragActive = false;
+    }
+
+    dragHeld = false;
+    dragReleasing = false;
+}
+
 void Context::blockPointer(const math::Rect& area) {
-    if (ignoringPointer == 0) {
-        backend.blockPointer(area);
+    if (displayList == nullptr || drawingNode == nullptr) {
+        return;
     }
+
+    displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .window = getPointerWindow(), .coverage = PointerCoverage::Block, .ignoresPointer = ignoringPointer > 0});
+    displayList->leave();
 }
 
-void Context::takePointer(const math::Rect& area) {
-    if (ignoringPointer == 0) {
-        backend.takePointer(area);
-    }
-}
-
-std::uint32_t Context::getPointerWindow() const {
-    return ImGui::GetCurrentWindow()->RootWindow->ID;
+std::uint32_t Context::getPointerWindow() {
+    const ImGuiID window = ImGui::GetCurrentWindow()->RootWindow->ID;
+    backend.noteGuiWindow(window);
+    return window;
 }
 
 void Context::addPointerPart(const math::Rect& area, std::uint32_t part, bool claims) {
@@ -557,20 +596,6 @@ void Context::addPointerPart(const math::Rect& area, std::uint32_t part, bool cl
 
     displayList->enter({.handle = drawingNode->getHandle(), .rect = area, .window = getPointerWindow(), .coverage = PointerCoverage::Take, .ignoresPointer = ignoringPointer > 0, .part = part, .claims = claims});
     displayList->leave();
-}
-
-void Context::takePlayPointer(const math::Rect& area) {
-    if (ignoringPointer == 0) {
-        backend.takePlayPointer(area);
-    }
-}
-
-void Context::beginPointerLayer(const void* layer) {
-    backend.beginPointerLayer(layer);
-}
-
-void Context::endPointerLayer() {
-    backend.endPointerLayer();
 }
 
 void Context::pushTranslation(math::Vec2 offset) {

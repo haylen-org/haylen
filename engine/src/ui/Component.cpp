@@ -805,15 +805,8 @@ void Component::draw(Context& context) {
         context.beginIgnoringPointer();
     }
 
-    if (common.cursor && isPointerOver(context, bounds)) {
+    if (common.cursor && isPointerOver()) {
         context.getBackend().setCursor(*common.cursor);
-    }
-
-    // A raised node takes the pointer over its bounds from the nodes it lies on, as it draws over them.
-    const bool raised = isRaised();
-    if (raised) {
-        context.beginPointerLayer(this);
-        context.takePointer(bounds);
     }
 
     // A shared element that flies between two screens draws with what lies inside it above both screens.
@@ -844,10 +837,6 @@ void Component::draw(Context& context) {
         context.endFlight();
     }
 
-    if (raised) {
-        context.endPointerLayer();
-    }
-
     if (ignoresPointer) {
         context.endIgnoringPointer();
     }
@@ -865,14 +854,14 @@ void Component::draw(Context& context) {
 
     // A node that is disabled, itself or through a node around it, reports nothing of the pointer.
     if (isListeningToPointer() && (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) == 0) {
-        reportPointer(context, bounds);
+        reportPointer(context);
     }
 
     if (!common.enabled) {
         ImGui::EndDisabled();
     }
 
-    drawTooltip(context, bounds);
+    drawTooltip(context);
 
     if (writing) {
         context.popWriting();
@@ -1116,14 +1105,9 @@ std::optional<FocusDirection> Component::takeFocusDirection(Context& context) co
     return context.getFocus().takeDirection(drawId);
 }
 
-// The pointer is over a node inside the visible clip of the window being drawn, while no window above it takes the pointer.
-bool Component::isPointerOver(const Context& context, const math::Rect& bounds) {
-    return context.getBackend().isPointerIn(bounds) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-}
-
-// Every listening node under the pointer reports it, in the visible part of the node and while no window above takes the pointer.
-void Component::reportPointer(Context& context, const math::Rect& bounds) {
-    const bool over = isPointerOver(context, bounds);
+// Every listening node under the pointer reports it, where the hit test of its GUI found it under the pointer of the frame.
+void Component::reportPointer(Context& context) {
+    const bool over = isPointerOver();
     if (over != hovered) {
         hovered = over;
 
@@ -1199,8 +1183,8 @@ void Component::reportFocus(Context& context, FocusNavigator::Notice notice) {
     }
 }
 
-void Component::drawTooltip(Context& context, const math::Rect& bounds) {
-    if (common.tooltip.isEmpty() || !isPointerOver(context, bounds)) {
+void Component::drawTooltip(Context& context) {
+    if (common.tooltip.isEmpty() || !isPointerOver()) {
         hoverStarted = -1.0;
         return;
     }
@@ -1223,6 +1207,9 @@ void Component::drawTooltip(Context& context, const math::Rect& bounds) {
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0F);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, windowPadding);
 
+    const std::string_view text = context.getText(common.tooltip);
+    const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
+    context.getBackend().placeTooltip({measured.x + windowPadding.x * 2.0F, measured.y + windowPadding.y * 2.0F});
     if (ImGui::BeginTooltip()) {
         context.pushPlainReshape();
 
@@ -1234,8 +1221,6 @@ void Component::drawTooltip(Context& context, const math::Rect& bounds) {
         Surfaces::drawShadow(painter, context, frame, context.getMetric(Theme::Metric::ControlRadius));
         Surfaces::draw(painter, context, Theme::Surface::Tooltip, frame, context.getColor(Theme::Color::Tooltip));
 
-        const std::string_view text = context.getText(common.tooltip);
-        const math::Vec2 measured = Typography::measureParagraph(context, Theme::Font::Caption, text, context.getMetric(Theme::Metric::TooltipWidth));
         const ImVec2 cursor = ImGui::GetCursorScreenPos();
         Typography::drawParagraph(painter, context, Theme::Font::Caption, {cursor.x, cursor.y, measured.x, measured.y}, context.getColor(Theme::Color::OnTooltip), text, Alignment::Start);
         context.play(list);

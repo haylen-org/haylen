@@ -302,10 +302,43 @@ TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "label", "id": "hint", "text": "Axe", "tooltip": "Chops trees", "align": "start"}]})");
     EXPECT_FALSE(drawFrame().contains("ui/panel.png"));
 
-    // Only the tooltip draws with the surface, so the surface shows once the tooltip opens over the label.
-    pointer(platform::Event::Type::MouseMove, getBounds(*gui, "hint").getCenter());
+    // Only the tooltip draws with the surface, so the surface shows once the tooltip opens over the label, below and after the mouse, which Dear ImGui sees away from the GUIs.
+    const math::Vec2 mouse = getBounds(*gui, "hint").getCenter();
+    pointer(platform::Event::Type::MouseMove, mouse);
     frames(45);
-    EXPECT_TRUE(drawFrame().contains("ui/panel.png"));
+    const auto drawn = drawFrame();
+    ASSERT_TRUE(drawn.contains("ui/panel.png"));
+    EXPECT_GT(drawn.at("ui/panel.png").x, mouse.x);
+    EXPECT_GT(drawn.at("ui/panel.png").y, mouse.y);
+}
+
+TEST_F(ComponentAssetTest, ShowsATooltipAfterTheMouseWhereItFitsAndBelowItByTheEdge) {
+    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    frames();
+    const math::Rect display = getUi().getBackend().getDisplayRect();
+    ASSERT_GT(display.width, 0.0F);
+    const std::string start = std::to_string(static_cast<int>(display.width * 0.6F));
+    auto gui = mount(R"({"kind": "stack", "children": [{"kind": "label", "id": "axe", "text": "Axe", "tooltip": "Chops trees", "position": "absolute", "inset": {"top": 40, "start": )" + start + R"(}}, {"kind": "label", "id": "saw", "text": "Saw", "tooltip": "Cuts planks", "position": "absolute", "inset": {"top": 40, "end": 0}}]})");
+
+    // A mouse on the right half of the display with room after it keeps the tooltip after it.
+    const math::Vec2 axe = getBounds(*gui, "axe").getCenter();
+    ASSERT_GT(axe.x, display.getCenter().x);
+    ASSERT_LT(axe.x, display.x + display.width * 0.75F);
+    pointer(platform::Event::Type::MouseMove, axe);
+    frames(45);
+    const auto beside = drawFrame();
+    ASSERT_TRUE(beside.contains("ui/panel.png"));
+    EXPECT_GT(beside.at("ui/panel.png").x, axe.x);
+    EXPECT_GT(beside.at("ui/panel.png").y, axe.y);
+
+    // A mouse by the right edge, with no room after it, shows the tooltip below it inside the display.
+    const math::Vec2 saw = getBounds(*gui, "saw").getCenter();
+    pointer(platform::Event::Type::MouseMove, saw);
+    frames(45);
+    const auto below = drawFrame();
+    ASSERT_TRUE(below.contains("ui/panel.png"));
+    EXPECT_LE(below.at("ui/panel.png").getRight(), display.getRight());
+    EXPECT_GT(below.at("ui/panel.png").y, saw.y);
 }
 
 TEST_F(ComponentAssetTest, DrawsRadioMarksWithTheirSurfaces) {

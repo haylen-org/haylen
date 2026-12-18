@@ -216,34 +216,6 @@ TEST_F(BackendTest, TypesTextThroughKeyboardEvents) {
     EXPECT_TRUE(fixture.host().isKeyboardVisible());
 }
 
-TEST_F(BackendTest, PassesThePointerThroughTransparentWindows) {
-    // clang-format off
-    const auto build = [&] {
-        beginWindow("hud", {0.0F, 0.0F}, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground);
-        backend.setTransparentWindow();
-        ImGui::SetCursorScreenPos({300.0F, 100.0F});
-        (void)ImGui::Button("Pause", {80.0F, 40.0F});
-        backend.blockPointer({20.0F, 20.0F, 60.0F, 60.0F});
-        ImGui::End();
-    };
-    // clang-format on
-
-    send(PointerEvent::Kind::Move, {200.0F, 150.0F});
-    frame(build);
-    frame(build);
-    EXPECT_FALSE(backend.isUsingPointer());
-
-    send(PointerEvent::Kind::Move, {40.0F, 40.0F});
-    frame(build);
-    frame(build);
-    EXPECT_TRUE(backend.isUsingPointer());
-
-    send(PointerEvent::Kind::Move, {320.0F, 120.0F});
-    frame(build);
-    frame(build);
-    EXPECT_TRUE(backend.isUsingPointer());
-}
-
 TEST_F(BackendTest, RecoversFromFramesLeftOpenAndReportsMisuse) {
     EXPECT_THROW(frame([] { ImGui::End(); }), std::logic_error);
 

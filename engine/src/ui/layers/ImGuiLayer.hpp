@@ -45,6 +45,9 @@ class ImGuiLayer final : public Layer {
     void feed(const KeyEvent& event);
     void feed(const TextEvent& event);
 
+    // Hands a pointer that a GUI took to the pointer frame of the UI alone, while Dear ImGui sees the pointer away from its windows.
+    void record(const PointerEvent& event);
+
     [[nodiscard]] int getOrder() const noexcept override {
         return kGuiOrder;
     }

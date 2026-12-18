@@ -19,10 +19,16 @@ class Popup final {
     [[nodiscard]] std::optional<math::Rect> begin(Context& context, const char* name, ImGuiWindowFlags flags, float padding, math::Vec2 content, const math::Rect& anchor, float minimumWidth);
     void end(Context& context);
 
+    // The frame of the open popup, which its shadow and surface fill.
+    [[nodiscard]] const math::Rect& getFrame() const noexcept {
+        return frame;
+    }
+
   private:
     static constexpr float kAnchorGap = 4.0F;
 
     ClampedScroll scroll;
+    math::Rect frame;
     math::Rect box;
     bool overflowing = false;
     bool faded = false;

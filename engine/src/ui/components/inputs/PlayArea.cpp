@@ -28,7 +28,6 @@ GestureInterest PlayArea::getGestureInterest(const PointerEvent&) const {
 void PlayArea::render(Context& context, const math::Rect&) {
     const math::Rect& bounds = getBounds();
     const ImGuiID itemId = ImGui::GetID("##play");
-    context.takePlayPointer(bounds);
     context.getFocus().addPlayArea(itemId, bounds);
 
     const std::optional<PointerState::Press>& press = getPointerState().getPress();

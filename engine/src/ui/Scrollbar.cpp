@@ -80,7 +80,6 @@ std::optional<double> Scrollbar::interact(Context& context, const math::Rect& ar
     thumb = horizontal ? math::Rect{track.x + start, track.y, length, size} : math::Rect{track.x, track.y + start, size, length};
 
     const ImGuiID id = ImGui::GetID("##scrollbar");
-    context.takePointer(hit);
     Component* node = context.getDrawingNode();
     if (!Widgets::isVisible(context, hit) || node == nullptr) {
         hovered = held = grabbing = false;

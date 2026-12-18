@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 #include "haylen/math/Rect.hpp"
@@ -35,6 +36,7 @@ class PresentationView final {
 
     // Draws the backdrop, the surface, the arrow and the grabber before the screen draws over them, and follows the drags and taps of the topmost presentation, or of a presentation that is not modal.
     void drawChrome(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, bool interactive);
+    void followRegions(Presentation& presentation, const Presentation::Layout& layout, const Navigation::Look& look, math::Vec2 offset, const math::Rect& surface, std::uint32_t window);
 
     // Returns how much the GUIs behind the presentation shrink, from the layout it last drew with and how far it arrived.
     [[nodiscard]] float getBehindScale(const Presentation& presentation, const Navigation::Look& look) const;
