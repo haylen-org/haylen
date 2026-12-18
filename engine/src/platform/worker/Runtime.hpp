@@ -56,9 +56,6 @@ class Runtime final {
     // Paces the frames at the frames per second of the app, or at every animation frame for 0.
     void setFrameRate(int framesPerSecond);
 
-    // Caps the framebuffer pixels in each CSS pixel of the canvas, or takes every pixel for 0, and resizes the drawable of the GPU device after it.
-    void setMaxPixelDensity(float cap);
-
     // What the page posts of the canvas and of itself, which reaches the runtime while its window lives and goes nowhere before or after.
     static void receiveKey(std::string_view code, bool down, bool repeat, int modifiers);
     static void receiveMouse(Events::Mouse change, int button, math::Vec2 position, math::Vec2 movement, int modifiers);
@@ -86,9 +83,7 @@ class Runtime final {
     void frame();
     void start();
     [[nodiscard]] bool openWindow();
-    void recover();
     void deliver(const Event& event);
-    void followDrawable();
     void readGamepads();
     void updateTiming();
     void quit() noexcept;

@@ -52,10 +52,6 @@ HaylenObject Player::findService(std::string_view name) {
     return platform::Player::getKernel().getServices().find(name).value_or(HaylenObject{});
 }
 
-gpu::Device* Player::getGpuDevice() noexcept {
-    return platform::Player::getGpuDevice();
-}
-
 int Player::getExitStatus() noexcept {
     return platform::Player::getExitStatus();
 }

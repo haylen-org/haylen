@@ -15,7 +15,6 @@
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
@@ -77,11 +76,6 @@ void Runtime::setFrameRate(int framesPerSecond) {
     updateTiming();
 }
 
-void Runtime::setMaxPixelDensity(float cap) {
-    window.setMaxPixelDensity(cap);
-    followDrawable();
-}
-
 void Runtime::receiveKey(std::string_view code, bool down, bool repeat, int modifiers) {
     if (running == nullptr) {
         return;
@@ -118,7 +112,7 @@ void Runtime::receiveScroll(math::Vec2 value, bool precise, int modifiers) {
     }
 }
 
-// The canvas box changed size or density, so the swapchain follows the drawable before the app hears it.
+// The canvas box changed size or density, which the window reads again before the player resizes the swapchain to its drawable and the app hears it.
 void Runtime::receiveChange(Change change) {
     if (running == nullptr) {
         return;
@@ -138,7 +132,7 @@ void Runtime::receiveChange(Change change) {
         running->deliver({.type = Event::Type::MouseLeave});
         return;
     case Change::Resized:
-        running->followDrawable();
+        running->window.refresh();
         running->deliver({.type = Event::Type::Resized});
         return;
     }
@@ -203,12 +197,8 @@ void Runtime::frame() {
         return;
     }
 
-    // A lost device gives way at every refresh, before the device answers whether it takes a frame, since the frames in flight on a context that the browser lost and restored never end.
-    recover();
-
     const double milliseconds = emscripten_get_now();
-    // A refresh plays no frame while the GPU still runs as many frames as the device keeps in flight, which only a device whose thread may never wait for them, such as WebGPU, reports.
-    if (!Player::canTakeFrame() || !frameRate.takeFrame(milliseconds / 1000.0)) {
+    if (!frameRate.takeFrame(milliseconds / 1000.0)) {
         return;
     }
 
@@ -237,32 +227,10 @@ bool Runtime::openWindow() {
     return Player::openGpuDevice();
 }
 
-// A device that stopped working, such as a WebGL2 context that the browser lost, gives way to a new one, which the app starts again on.
-void Runtime::recover() {
-    const gpu::Device* device = Player::getGpuDevice();
-    if (device == nullptr || !device->isLost()) {
-        return;
-    }
-
-    if (Player::recoverLostDevice() && window.isGlContextLost()) {
-        core::Log::info("The browser lost the WebGL2 context of the canvas, so the app starts again once the browser restores it.");
-    }
-}
-
 // The events before the app started find no app to hear them.
 void Runtime::deliver(const Event& event) {
     if (started && !closing) {
         Player::handleEvent(event);
-    }
-}
-
-// A canvas without area, such as one that its page hides, leaves the device with the last surface that had one, since the engine draws nothing until the canvas has an area again.
-void Runtime::followDrawable() {
-    window.refresh();
-    const gpu::Surface::Size size = window.getSurfaceSize();
-    gpu::Device* device = Player::getGpuDevice();
-    if (device != nullptr && size.hasArea()) {
-        device->resizeSurface(size);
     }
 }
 

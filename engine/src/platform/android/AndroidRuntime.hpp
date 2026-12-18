@@ -58,7 +58,7 @@ class AndroidRuntime final {
     // Plays a frame every few refreshes of the display for a frame rate below its refresh, and asks Android for the refresh that suits the rate, or for the highest refresh of the display for 0. It runs on the frame thread.
     void setFrameRate(int framesPerSecond);
 
-    // Caps the framebuffer pixels in each point of the window, or takes every pixel for 0, and resizes the drawable of the GPU device after it.
+    // Caps the framebuffer pixels in each point of the window, or takes every pixel for 0, and reads the size of the window again.
     void setMaxPixelDensity(float cap);
 
     // Runs the task on the frame thread in order with the messages of the activity, or at once on this thread while the frame thread does not run, from any thread, and returns the sequence of its message for `waitHandled`, or 0 when it ran at once.
@@ -116,7 +116,6 @@ class AndroidRuntime final {
     [[nodiscard]] static float getHighestRefreshRate();
     void startApp();
     void drawFrame(double now);
-    void replaceLostDevice();
     [[nodiscard]] int tick();
     void finishFrame();
     void reportBack();

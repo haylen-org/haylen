@@ -9,7 +9,7 @@ class ContextLossCheck {
     static kMagenta = [255, 0, 255];
     static kGreen = [0, 255, 0];
     static kReady = "The context loss check is ready.";
-    static kWaiting = "so the app starts again once the browser restores it.";
+    static kWaiting = "so the app starts again once the context comes back.";
     // The device that finds its context lost says so as an error, which this check expects.
     static kLost = "was lost, so the device stops drawing.";
     // The extension stays with the canvas for the restore, since a lost context answers no extension.
