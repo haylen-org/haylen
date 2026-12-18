@@ -7,8 +7,6 @@
 
 namespace haylen::input {
 
-GamepadMotion::GamepadMotion(platform::GamepadsClient value) : gamepads(value) {}
-
 GamepadMotion::~GamepadMotion() {
     clear();
 }
