@@ -262,6 +262,7 @@ set(HAYLEN_TEST_SOURCES
   platform/CrashGuardTests.cpp
   platform/CrashReportsServiceTests.cpp
   platform/FoldTests.cpp
+  platform/LaunchStackTests.cpp
   platform/NativeViewsTests.cpp
   platform/StreamTests.cpp
   platform/SystemFontReaderTests.cpp

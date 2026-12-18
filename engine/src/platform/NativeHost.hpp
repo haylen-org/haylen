@@ -23,6 +23,7 @@
 #include "platform/ContractTextInput.hpp"
 #include "platform/Host.hpp"
 #include "platform/KeyboardTranslator.hpp"
+#include "platform/LaunchStack.hpp"
 #include "platform/SharedTextInput.hpp"
 
 namespace haylen::core {
@@ -93,20 +94,17 @@ class NativeHost : public Host {
     [[nodiscard]] bool isAppCovered() const override;
     [[nodiscard]] core::Kernel& getKernel() noexcept override;
     [[nodiscard]] DevelopmentSession* getDevelopmentSession() const noexcept override {
-        return developmentSession.get();
+        return launches.getDevelopmentSession();
     }
     [[nodiscard]] bool canHaltFrames() const noexcept override;
     [[nodiscard]] bool isLaunched() const noexcept override {
-        return launched;
+        return launches.isLaunched();
     }
-    void setLaunched(bool value) noexcept {
-        launched = value;
+    [[nodiscard]] const ReturnOverlayStyle& getReturnOverlayStyle() const noexcept override {
+        return launches.getReturnOverlay();
     }
     [[nodiscard]] std::span<const std::string> getLaunchArguments() const noexcept override {
-        return launchArguments;
-    }
-    void setLaunchArguments(std::vector<std::string> value) noexcept {
-        launchArguments = std::move(value);
+        return launches.getArguments();
     }
     [[nodiscard]] std::string_view getLaunchReason() const noexcept override {
         return launchReason;
@@ -115,20 +113,17 @@ class NativeHost : public Host {
         launchReason = std::move(value);
     }
     [[nodiscard]] bool hasNativeAccess() const noexcept override {
-        return nativeAccess;
-    }
-    void setNativeAccess(bool value) noexcept {
-        nativeAccess = value;
+        return launches.hasNativeAccess();
     }
 
-    // Plays the apps of this runtime in development, with a session that scans the package folder it is given or connects to the development server whose address the launch gave.
+    // The apps that launched the one that plays, with what the app that plays started with.
+    [[nodiscard]] LaunchStack& getLaunches() noexcept {
+        return launches;
+    }
+
+    // Plays the app that plays in development, with a session that scans the package folder it is given or connects to the development server whose address the launch gave.
     void enableDevelopment(std::optional<std::filesystem::path> folder, std::string server) {
-        developmentSession = std::make_unique<DevelopmentSession>(*this, std::move(folder), std::move(server));
-    }
-
-    // Takes the development session of the next app and hands back the one of the app before it, such as when a launched app plays with a session of its own, or with none, while the app that launched it keeps its own for its return.
-    [[nodiscard]] std::unique_ptr<DevelopmentSession> exchangeDevelopmentSession(std::unique_ptr<DevelopmentSession> value) noexcept {
-        return std::exchange(developmentSession, std::move(value));
+        launches.setDevelopmentSession(std::make_unique<DevelopmentSession>(*this, std::move(folder), std::move(server)));
     }
 
     // Records the options the window opens with, before it exists, so the options the engine applies when the app starts find the window as it already is.
@@ -171,11 +166,8 @@ class NativeHost : public Host {
     ContractTextInput platformText;
     SharedTextInput textInput{platformText};
     KeyboardTranslator keyboard;
-    std::unique_ptr<DevelopmentSession> developmentSession;
-    bool launched = false;
+    LaunchStack launches;
     std::string launchReason = std::string(kWindowLaunchReason);
-    std::vector<std::string> launchArguments;
-    bool nativeAccess = true;
     WindowStyle style;
     Passthrough passthrough = Passthrough::Off;
     StatusBar statusBar = StatusBar::Hidden;
