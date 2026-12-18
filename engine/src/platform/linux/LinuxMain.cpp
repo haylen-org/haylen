@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "platform/BoundaryGuard.hpp"
+#include "platform/CrashReportsService.hpp"
 #include "platform/Process.hpp"
 #include "platform/linux/LinuxServices.hpp"
 #include "platform/sdl/Runtime.hpp"
@@ -13,7 +14,7 @@
 namespace haylen::platform {
 
 int LinuxMain::run(int argc, char* argv[]) {
-    if (const std::optional<std::string_view> missing = Process::start(&LinuxServices::create)) {
+    if (const std::optional<std::string_view> missing = Process::start({.name = "sdl", .capabilities = {&CrashReportsService::install}, .createServices = &LinuxServices::create})) {
         std::fprintf(stderr, "%.*s\n", static_cast<int>(missing->size()), missing->data());
         return EXIT_FAILURE;
     }
