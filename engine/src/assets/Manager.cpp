@@ -310,7 +310,7 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
             return core::Json::object();
         },
         .decode = [](Request& request) -> std::shared_ptr<void> {
-            return graphics::Shader::parse(request.bytes, request.path).getResource();
+            return graphics::Shader::parse(std::move(request.bytes), request.path).getResource();
         },
         .finalize = [this](std::shared_ptr<void> decoded, const Request&) -> std::shared_ptr<void> {
             const graphics::Shader shader(std::static_pointer_cast<graphics::ShaderResource>(decoded));
@@ -319,7 +319,7 @@ Manager::Manager(io::Package& contentPackage, core::JobSystem& jobSystem, graphi
         },
         .reload = [this](const std::shared_ptr<void>& asset, Request& request) {
             graphics::Shader live(std::static_pointer_cast<graphics::ShaderResource>(asset));
-            live.replace(graphics::Shader::parse(request.bytes, request.path));
+            live.replace(graphics::Shader::parse(std::move(request.bytes), request.path));
             live.prepare(device);
         },
     });
