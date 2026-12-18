@@ -3,8 +3,10 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <functional>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -216,6 +218,16 @@ TEST(GamepadVendorsTest, LabelsTheFaceButtonsByTheVendorOfTheGamepad) {
     EXPECT_EQ(GamepadVendors::getLabels(0x054C), input::GamepadLabels::Shapes);
     EXPECT_EQ(GamepadVendors::getLabels(0x057E), input::GamepadLabels::SwappedLetters);
     EXPECT_EQ(GamepadVendors::getLabels(0x1234), input::GamepadLabels::Unknown);
+}
+
+TEST(GamepadVendorsTest, FindsTheVendorWhereTheBrowserWritesIt) {
+    EXPECT_EQ(GamepadVendors::findInBrowserId("Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"), std::optional<std::uint16_t>(0x057E));
+    EXPECT_EQ(GamepadVendors::findInBrowserId("054c-0ce6-DualSense Wireless Controller"), std::optional<std::uint16_t>(0x054C));
+    EXPECT_EQ(GamepadVendors::findInBrowserId("45e-28e-xinput"), std::optional<std::uint16_t>(0x045E));
+    EXPECT_EQ(GamepadVendors::findInBrowserId("Xbox 360 Controller (XInput STANDARD GAMEPAD)"), std::optional<std::uint16_t>(0x045E));
+    EXPECT_EQ(GamepadVendors::findInBrowserId("xinput"), std::optional<std::uint16_t>(0x045E));
+    EXPECT_FALSE(GamepadVendors::findInBrowserId("Generic USB Joystick"));
+    EXPECT_FALSE(GamepadVendors::findInBrowserId("zzzz-0000-Broken"));
 }
 
 TEST(BridgeTest, KeepsTheMessageCodeAndDataOfEveryFailure) {
