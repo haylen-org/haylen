@@ -8,8 +8,6 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
-#include "platform/BridgeRelay.hpp"
-#include "platform/ScreenRelay.hpp"
 
 namespace haylen::platform {
 
@@ -53,17 +51,6 @@ void Services::initialize() {
 
 void Services::shutdown() noexcept {
     installed.platform->shutdown();
-}
-
-void Services::reportError(const core::Json& report) {
-    if (const auto& bridge = getInstalled().bridge) {
-        bridge->reportError(report);
-    }
-}
-
-std::vector<std::string> Services::getNativePlugins() {
-    const auto& bridge = getInstalled().bridge;
-    return bridge != nullptr ? bridge->getNativePlugins() : std::vector<std::string>();
 }
 
 std::shared_ptr<io::Package> Services::openBundledPackage() {
@@ -189,37 +176,6 @@ void Services::getCutouts(std::vector<math::Rect>& cutouts) {
     cutouts.clear();
     if (const auto& screen = getInstalled().screen) {
         screen->getCutouts(cutouts);
-    }
-}
-
-// A platform without native parts of plugins has no handler for any call, which fails as it is made, so none is ever pending.
-void Services::dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) {
-    if (const auto& bridge = getInstalled().bridge) {
-        bridge->dispatch(id, method, paramsJson, buffers, views);
-        return;
-    }
-
-    BridgeRelay::resolve(id, false, core::Json{{"message", "No native handler is registered for \"" + std::string(method) + "\"."}, {"code", "noHandler"}}.dump());
-}
-
-void Services::cancel(std::uint64_t id) {
-    if (const auto& bridge = getInstalled().bridge) {
-        bridge->cancel(id);
-    }
-}
-
-void Services::openScreen(const ScreenRequest& request) {
-    if (const auto& bridge = getInstalled().bridge) {
-        bridge->openScreen(request);
-        return;
-    }
-
-    ScreenRelay::finish(request.id, false, core::Json{{"message", "No native screen is registered for \"" + request.plugin + "." + request.screen + "\"."}, {"code", "noHandler"}}.dump());
-}
-
-void Services::cancelScreen(std::uint64_t id) {
-    if (const auto& bridge = getInstalled().bridge) {
-        bridge->cancelScreen(id);
     }
 }
 

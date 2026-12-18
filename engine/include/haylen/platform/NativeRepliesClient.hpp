@@ -1,0 +1,166 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `410122581037b966cb2241de728b400a9ad871314c7eb30556f2a4f678913478`.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+
+namespace haylen::platform {
+
+// The client of the service `haylen.platform.NativeReplies`, which calls the table of its provider. What the native parts of plugins answer the engine, which the runtime of every platform hands over from any thread: the results of calls, their events and the ends of screens. Results and events that arrive while no app runs are dropped, besides the events that the native libraries keep for the next app, and the end of a screen waits for the next app. The plugin of the runtime provides it.
+class NativeRepliesClient final {
+  public:
+    // The answer to a call or the end of a screen.
+    struct Reply {
+        std::uint64_t id{};
+        bool ok{};
+        std::string_view value{};
+        std::span<const HaylenBytes> buffers{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformNativeRepliesReply toC(const Reply& value) noexcept {
+            HaylenPlatformNativeRepliesReply result{};
+            result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+            result.header.next = value.next;
+            result.id = value.id;
+            result.ok = value.ok;
+            result.value = core::ContractValues::toC(value.value);
+            result.buffers = value.buffers.data();
+            result.buffersCount = value.buffers.size();
+            return result;
+        }
+        [[nodiscard]] static Reply fromC(const HaylenPlatformNativeRepliesReply& value) noexcept {
+            Reply result;
+            result.id = value.id;
+            result.ok = value.ok;
+            result.value = core::ContractValues::fromC(value.value);
+            result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An event of a plugin for the app.
+    struct Event {
+        std::string_view name{};
+        std::string_view payload{};
+        std::span<const HaylenBytes> buffers{};
+        bool retain{};
+        bool batched{};
+        bool keep{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformNativeRepliesEvent toC(const Event& value) noexcept {
+            HaylenPlatformNativeRepliesEvent result{};
+            result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
+            result.header.next = value.next;
+            result.name = core::ContractValues::toC(value.name);
+            result.payload = core::ContractValues::toC(value.payload);
+            result.buffers = value.buffers.data();
+            result.buffersCount = value.buffers.size();
+            result.retain = value.retain;
+            result.batched = value.batched;
+            result.keep = value.keep;
+            return result;
+        }
+        [[nodiscard]] static Event fromC(const HaylenPlatformNativeRepliesEvent& value) noexcept {
+            Event result;
+            result.name = core::ContractValues::fromC(value.name);
+            result.payload = core::ContractValues::fromC(value.payload);
+            result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
+            result.retain = value.retain;
+            result.batched = value.batched;
+            result.keep = value.keep;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The end of a screen that the platform kept across the end of the process.
+    struct Restored {
+        std::string_view plugin{};
+        std::string_view screen{};
+        std::string_view state{};
+        bool ok{};
+        std::string_view value{};
+        std::span<const HaylenBytes> buffers{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformNativeRepliesRestored toC(const Restored& value) noexcept {
+            HaylenPlatformNativeRepliesRestored result{};
+            result.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_RESTORED_TYPE;
+            result.header.next = value.next;
+            result.plugin = core::ContractValues::toC(value.plugin);
+            result.screen = core::ContractValues::toC(value.screen);
+            result.state = core::ContractValues::toC(value.state);
+            result.ok = value.ok;
+            result.value = core::ContractValues::toC(value.value);
+            result.buffers = value.buffers.data();
+            result.buffersCount = value.buffers.size();
+            return result;
+        }
+        [[nodiscard]] static Restored fromC(const HaylenPlatformNativeRepliesRestored& value) noexcept {
+            Restored result;
+            result.plugin = core::ContractValues::fromC(value.plugin);
+            result.screen = core::ContractValues::fromC(value.screen);
+            result.state = core::ContractValues::fromC(value.state);
+            result.ok = value.ok;
+            result.value = core::ContractValues::fromC(value.value);
+            result.buffers = value.buffersCount == 0 ? std::span<const HaylenBytes>() : std::span<const HaylenBytes>(value.buffers, value.buffersCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.platform.NativeReplies";
+
+    NativeRepliesClient() = default;
+    explicit NativeRepliesClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformNativeRepliesTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void resolve(const NativeRepliesClient::Reply& reply) const {
+        const HaylenPlatformNativeRepliesReply replyValue = NativeRepliesClient::Reply::toC(reply);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->resolve(self, &replyValue, failure.getError());
+        failure.check(code, kName, "resolve");
+    }
+
+    void emit(const NativeRepliesClient::Event& event) const {
+        const HaylenPlatformNativeRepliesEvent eventValue = NativeRepliesClient::Event::toC(event);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->emit(self, &eventValue, failure.getError());
+        failure.check(code, kName, "emit");
+    }
+
+    void finishScreen(const NativeRepliesClient::Reply& reply) const {
+        const HaylenPlatformNativeRepliesReply replyValue = NativeRepliesClient::Reply::toC(reply);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->finishScreen(self, &replyValue, failure.getError());
+        failure.check(code, kName, "finishScreen");
+    }
+
+    void restoreScreen(const NativeRepliesClient::Restored& restored) const {
+        const HaylenPlatformNativeRepliesRestored restoredValue = NativeRepliesClient::Restored::toC(restored);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->restoreScreen(self, &restoredValue, failure.getError());
+        failure.check(code, kName, "restoreScreen");
+    }
+
+  private:
+    const HaylenPlatformNativeRepliesTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::platform

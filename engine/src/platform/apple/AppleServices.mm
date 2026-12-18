@@ -20,8 +20,10 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/Player.hpp"
+#include "platform/ScreensService.hpp"
 #include "platform/SystemFontsService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/SystemStateService.hpp"
@@ -65,7 +67,9 @@ port::Services AppleServices::create() {
     const auto system = std::make_shared<SystemService>(kName, &AppleSystem::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&AppleServices::getUserDataDirectory, nullptr, nullptr);
-    port::Services registered{.platform = services, .displays = services, .screen = services, .bridge = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
+    const auto nativeCalls = std::make_shared<NativeCallsService>(&ApplePlugins::getIds, &AppleServices::dispatch, &AppleBridge::cancel, &ApplePlugins::reportError);
+    const auto screens = std::make_shared<ScreensService>(&AppleScreens::open, &AppleScreens::cancel);
+    port::Services registered{.platform = services, .displays = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
     registered.desktop = std::make_shared<AppleDesktopService>();
 #else
@@ -108,14 +112,6 @@ void AppleServices::initialize() {
 
 void AppleServices::shutdown() noexcept {
     AppleBridge::clearHandlers();
-}
-
-void AppleServices::reportError(const core::Json& report) {
-    ApplePlugins::reportError(report);
-}
-
-std::vector<std::string> AppleServices::getNativePlugins() {
-    return ApplePlugins::getIds();
 }
 
 std::shared_ptr<io::Package> AppleServices::openBundledPackage() {
@@ -309,10 +305,6 @@ void AppleServices::dispatch(std::uint64_t call, std::string_view method, std::s
     AppleBridge::dispatch(call, method, paramsJson, buffers);
 }
 
-void AppleServices::cancel(std::uint64_t call) {
-    AppleBridge::cancel(call);
-}
-
 bool AppleServices::isTreeWanted() noexcept {
     return HaylenAccessibilityView.shared.wanted;
 }
@@ -327,15 +319,6 @@ void AppleServices::announce(std::string_view text, bool interrupt) {
 
 std::unique_ptr<NativeVideoDecoder> AppleServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
     return std::make_unique<AppleVideoDecoder>(std::move(file), path);
-}
-
-// Native libraries of the macOS player open the screens they registered before the platform is asked for them.
-void AppleServices::openScreen(const ScreenRequest& request) {
-    AppleScreens::open(request);
-}
-
-void AppleServices::cancelScreen(std::uint64_t id) {
-    AppleScreens::cancel(id);
 }
 
 } // namespace haylen::platform

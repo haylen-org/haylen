@@ -18,7 +18,9 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/ScreensService.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
 #include "platform/VideoDecodersService.hpp"
@@ -128,7 +130,9 @@ port::Services WebServices::create() {
     const auto system = std::make_shared<SystemService>("web", &WebServices::getSystemInfo, [] { return true; }, [] { return true; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(&WebServices::getUserDataDirectory, &WebServices::persistUserData, &WebServices::getUserDataRefusal);
-    return {.platform = services, .displays = services, .screen = services, .bridge = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    const auto nativeCalls = std::make_shared<NativeCallsService>(&WebServices::getNativePlugins, &WebServices::dispatch, &WebServices::cancel, &WebServices::reportError);
+    const auto screens = std::make_shared<ScreensService>(&WebServices::openScreen, &WebServices::cancelScreen);
+    return {.platform = services, .displays = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
@@ -148,9 +152,8 @@ void WebServices::shutdown() noexcept {
     haylen_js_shutdown();
 }
 
-// Script errors may quote bytes that are not UTF-8, which reach the page replaced instead of failing the report.
-void WebServices::reportError(const core::Json& report) {
-    haylen_js_error(report.dump(-1, ' ', false, core::Json::error_handler_t::replace).c_str());
+void WebServices::reportError(std::string_view report) {
+    haylen_js_error(std::string(report).c_str());
 }
 
 // The plugins with a web part are the ones whose context the page created.

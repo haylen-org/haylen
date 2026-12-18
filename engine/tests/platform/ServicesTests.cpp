@@ -1,11 +1,8 @@
 #include <gtest/gtest.h>
 
-#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <mutex>
-#include <optional>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -13,11 +10,9 @@
 #include <vector>
 
 #include "haylen/io/Package.hpp"
-#include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "haylen/platform/UserDataClient.hpp"
 #include "haylen/port/Services.hpp"
-#include "platform/BridgeRelay.hpp"
 #include "platform/Services.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
@@ -110,23 +105,6 @@ TEST(ServicesTest, AnswersForEveryCapabilityThePlatformLacks) {
     std::vector<math::Rect> cutouts{{1.0F, 1.0F, 1.0F, 1.0F}};
     Services::getCutouts(cutouts);
     EXPECT_TRUE(cutouts.empty());
-    EXPECT_TRUE(Services::getNativePlugins().empty());
-}
-
-TEST(ServicesTest, FailsACallThatNoNativePartOfThePlatformHandles) {
-    MinimalServices::installOnce();
-    Bridge bridge([](std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { Services::dispatch(id, method, params, buffers, views); }, [](std::uint64_t, std::string_view) {});
-    BridgeRelay::attach(bridge);
-
-    std::optional<Bridge::Result> result;
-    (void)bridge.call("store.purchase", {.json = core::Json::object()}, [&result](Bridge::Result value) { result = std::move(value); });
-    bridge.pump();
-    BridgeRelay::detach(bridge);
-
-    ASSERT_TRUE(result);
-    EXPECT_FALSE(result->ok);
-    EXPECT_EQ(result->error.code, "noHandler");
-    EXPECT_EQ(result->error.message, "No native handler is registered for \"store.purchase\".");
 }
 
 } // namespace haylen::platform

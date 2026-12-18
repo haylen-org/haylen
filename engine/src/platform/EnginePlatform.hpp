@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -20,9 +22,11 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/FoldSimulation.hpp"
+#include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/platform/TurnScreenClient.hpp"
+#include "varn/dataview/DataView.h"
 
 namespace haylen::graphics {
 class FrameComposer;
@@ -85,6 +89,9 @@ class EnginePlatform final {
 
     // Frees the mouse for the buttons of the error screen and reports the error to the platform and to native libraries.
     void reportError(const core::Json& record);
+
+    // Tells the native parts of plugins of the platform about a failure that stopped the app, with the JSON report of `core::AppError::toJson`, where the platform runs such parts.
+    static void reportToNativeParts(const NativeCallsClient& calls, const core::Json& report);
 
     // Ends the services of the platform in the order that the engine ends, before the job system stops.
     void shutdown();
@@ -150,6 +157,8 @@ class EnginePlatform final {
     void applyStateMute();
     void flushUserData();
     void receiveOutputEvent(const Event& event);
+    void dispatchNative(std::uint64_t id, std::string_view method, std::string_view params, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
+    void cancelNative(std::uint64_t id, std::string_view method);
     [[nodiscard]] core::Engine::AppState getForegroundState() const noexcept;
     [[nodiscard]] core::Engine::AppState getWindowState() const noexcept;
     [[nodiscard]] core::Engine::AppState getSuspendedState() const noexcept;
@@ -157,6 +166,7 @@ class EnginePlatform final {
     core::Engine& engine;
     core::EngineState& state;
 
+    NativeCallsClient nativeCalls;
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<System> system;
     std::unique_ptr<input::GamepadMotion> gamepadMotion;
