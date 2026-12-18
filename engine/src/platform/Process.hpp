@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/port/Services.hpp"
+#include "platform/EventQueueService.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SystemStateService.hpp"
 
@@ -26,6 +27,9 @@ class Process final {
 
     // What the system of the process reported, which the plugin of the runtime provides as `haylen.platform.SystemState` and which the runtime reports into from any thread, from before the plugins of the process start until the process ends.
     [[nodiscard]] static SystemStateService& getSystemState() noexcept;
+
+    // The events that a runtime posts through the contract, which the plugin of the runtime provides as `haylen.platform.EventQueue`.
+    [[nodiscard]] static EventQueueService& getEventQueue() noexcept;
 };
 
 } // namespace haylen::platform

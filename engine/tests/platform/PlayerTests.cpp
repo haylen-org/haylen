@@ -11,11 +11,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/Application.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -25,14 +27,18 @@
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginDefinition.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/input/Input.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/LinksProvider.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/Player.hpp"
 #include "platform/Process.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/SystemService.hpp"
 #include "platform/UserDataService.hpp"
 #include "port/PortHost.hpp"
@@ -80,6 +86,7 @@ class PlayerTest : public ::testing::Test {
         BackLeftLaunchedApp = 7,
         BackMisrouted = 8,
         WindowlessStartMissed = 9,
+        EventsLost = 10,
     };
 
     // The status that the plugin of the process ends the process with.
@@ -422,6 +429,44 @@ class PlayerTest : public ::testing::Test {
         return windowless && attached ? Outcome::Clean : Outcome::WindowlessStartMissed;
     }
 
+    // Plays an app while a runtime hands it events through the contract, a key from another thread and one that Haylen does not know, and tells whether the key reached the input of the app at its next frame while the other one was refused.
+    [[nodiscard]] static Outcome postEvents(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Keys"})");
+        bool windowGone = false;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        Player::create(static_cast<int>(arguments.size()), arguments.data(), std::make_unique<port::PortHost>(std::make_unique<Window>(windowGone, [] { return std::make_unique<gpu::NullDevice>(); })));
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (startedEngines.size() != 1) {
+            Player::cleanup();
+            return Outcome::EventsLost;
+        }
+
+        const EventQueueClient queue = RuntimeServices::require<EventQueueClient>(Player::getKernel());
+        std::thread runtime([&queue] { queue.post({.type = EventQueueClient::Type::KeyDown, .key = "space"}); });
+        runtime.join();
+        Player::frame(1.0 / 60.0);
+        const bool heard = startedEngines.back()->getInput().isKeyDown(input::Key::Space);
+
+        bool refused = false;
+        try {
+            queue.handle({.type = EventQueueClient::Type::KeyDown, .key = "hyperspace"});
+        } catch (const core::ContractError& error) {
+            refused = error.getResult() == HAYLEN_RESULT_INVALID;
+        }
+
+        Player::cleanup();
+        return heard && refused ? Outcome::Clean : Outcome::EventsLost;
+    }
+
     // Plays an app that launches another, and tells whether back went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -470,6 +515,12 @@ class PlayerTest : public ::testing::Test {
         return stillPlaying ? Outcome::Clean : Outcome::BackLeftLaunchedApp;
     }
 };
+
+// A runtime of a port hands the app its events through the contract from any thread, as the runtimes of the engine hand them to the player directly.
+TEST_F(PlayerTest, HandsTheAppTheEventsThatARuntimePostsThroughTheContract) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(postEvents))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
 
 // A player whose creation fails lets go of everything it made, its host with the window among them, and ends the services of the platform that it started, so the process ends without a player to clean up.
 TEST_F(PlayerTest, LeavesNothingOfAPlayerWhoseCreationFailed) {
