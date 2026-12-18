@@ -63,25 +63,42 @@ DragAndDrop::Result DragAndDrop::handle(Context& context, const Component& compo
     return result;
 }
 
-// The picture draws in a tooltip window by the pointer, which keeps its look whatever the transforms of the nodes around the entry.
+// The picture draws in a tooltip window by the pointer, on a panel that lets what lies under it show through, which keeps its look whatever the transforms of the nodes around the entry.
 void DragAndDrop::drawPicture(Context& context, std::string_view image, const math::Rect& bounds) {
     context.getBackend().placeDragTooltip();
-    ImGui::SetNextWindowBgAlpha(ImGui::GetStyle().Colors[ImGuiCol_PopupBg].w * kPictureBackgroundAlpha);
-    if (!ImGui::BeginTooltipEx(ImGuiTooltipFlags_OverridePrevious, ImGuiWindowFlags_None)) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.0F, 0.0F, 0.0F, 0.0F));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0F);
+    const bool shown = ImGui::BeginTooltipEx(ImGuiTooltipFlags_OverridePrevious, ImGuiWindowFlags_None);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    if (!shown) {
         return;
     }
 
     const float side = std::min(bounds.width, bounds.height);
+    const ImVec2 position = ImGui::GetWindowPos();
+    const ImVec2 size = ImGui::GetWindowSize();
     const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const math::Color panel = context.getColor(Theme::Color::Raised);
+    const float radius = context.getMetric(Theme::Metric::PanelRadius);
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    painter.drawShape({
+        .bounds = {position.x, position.y, size.x, size.y},
+        .radii = {radius, radius, radius, radius},
+        .color = panel.withAlpha(panel.a * kPictureBackgroundAlpha),
+        .borderWidth = style.PopupBorderSize,
+        .borderColor = context.getColor(Theme::Color::Border),
+    });
+
     if (!image.empty()) {
-        DrawList& list = context.getFrameDrawList();
-        Painter painter(list);
         painter.drawImage(context.getImage(image, {side, side}), {origin.x, origin.y, side, side});
-        context.pushPlainReshape();
-        context.play(list);
-        context.popReshape();
     }
 
+    context.pushPlainReshape();
+    context.play(list);
+    context.popReshape();
     ImGui::Dummy({side, side});
     ImGui::EndTooltip();
 }
