@@ -3249,6 +3249,7 @@ Etapa: Assets e glTF.
 Asset de modelo: o tipo `model` (`.glb` e `.gltf`, pela decisão do formato) no `assets::Manager`, com a leitura, a descompressão de Draco e meshopt e a decodificação ou transcodificação de imagens no worker, o envio à GPU na thread do quadro dentro do orçamento de envio, o `graphics3d::Model` imutável (malhas, materiais, skins, clipes e modelos de nós), a instanciação numa árvore de nós com a forma do `nodes2d` (`tree:instantiate(model, overrides, parent)`), carga assíncrona com progresso, prioridade e cancelamento (sem vazamento nem callback atrasado), deduplicação por caminho e recarga no lugar no desenvolvimento. O asset lê como vem qualquer glTF 2.0 válido, sem preparação, saído do Blender ou de qualquer outra ferramenta, em todas as plataformas e na web, também nos apps que rodam pacotes de outros apps e no editor web, que abrem pacotes com GLB que ninguém preparou, e a preparação de modelos só melhora o tamanho e a velocidade. Um modelo também carrega a partir de bytes num data view, um GLB ou um `.gltf` com tudo em URIs `data:`, para o que o app baixa pela rede, recebe de um plugin ou guarda no seu armazenamento, com os mesmos limites hostis, e um `.gltf` com arquivos ao lado nesse caminho falha com a frase que diz para mandar um GLB (`gltf.loadAsync(view, {name = 'download.glb'})`, que devolve uma promise do `graphics3d.Model`). Todo outro formato chega a um app de um só destes dois jeitos: a importação o converte para GLB na máquina do desenvolvedor durante a preparação, ou um plugin do app o carrega em tempo de execução. Em Lua, `assets.load('models/ship.glb')` e `assets.loadAsync`. Testes: CPU de cancelamento em segundo plano e de um GLB sem preparação (sem meshopt, quantização, KTX2 nem LODs, com imagens PNG e JPEG) carregado como vem, GPU dele em todas as APIs, NullDevice, Lua, projeto de testes.
 
 A complexidade é uma estimativa provisória pelo tamanho do item.
+
 O `model` é um tipo de asset registrado pelo plugin `haylen.gltf`, e a leitura e o envio ficam fora do `GltfBinding.cpp`.
 
 #### Acceptance criteria
@@ -9134,6 +9135,7 @@ A medição do cache no Mac mostrou que as dependências acertam entre worktrees
 #### Description
 
 O dono decidiu que os nomes de todos os tipos de uma dimensão são consistentes: todo tipo de uma pasta `2d` ou `3d`, a geometria de uma dimensão em `haylen::math` e os plugins de uma dimensão levam `2D` ou `3D` no nome, mesmo quando a outra dimensão não tem um tipo igual, no C++ e no Lua. Assim somem as misturas de hoje, como `Skeleton3D` ao lado de `Pose` e `Skin`, ou `Sphere` e `Frustum` sem a dimensão. `Vec2`, `Vec3`, `Vec4`, `Mat3`, `Mat4` e `Quat` ficam como são, pela convenção das linguagens de shader. Os tipos internos das pastas `2d` e `3d` levam a dimensão também, e a classe que liga um tipo ao Lua tem o nome do tipo seguido de `Binding`, como `Body3DBinding` e `World2DBinding`. Código, testes, docs, samples e templates usam só os nomes com a dimensão.
+
 Os tipos de cada contexto ganham a dimensão na passada do contexto.
 
 #### Acceptance criteria
@@ -9378,6 +9380,7 @@ O desenho segue as engines líderes, em que os nós das duas dimensões dividem 
 - O conteúdo do 2D vira componentes registrados como qualquer outro: sprite, texto, moldura, partículas e corpo. Plugins registram os seus tipos nas duas dimensões.
 
 Todo tipo das duas dimensões leva `2D` ou `3D`, como o [KB-348](#kb-348) pede. A API Lua de `haylen.nodes2d` e de `haylen.nodes3d` tem a mesma forma, e o que é comum tem o mesmo nome. Nada fica para trás: o código antigo sai, e os samples, o projeto de testes, os docs e as referências mudam no mesmo bloco. Os componentes prontos de corpo, agente e obstáculo do [KB-144](#kb-144) são feitos já no modelo novo.
+
 Os componentes descrevem as propriedades pelo registro de tipos, sem o `ComponentType3D::Kind` e o `ComponentType3D::Property`. Os tipos dos nós 2D levam a dimensão (`Node2D`, `NodeTree2D`).
 
 #### Acceptance criteria
@@ -9413,6 +9416,7 @@ A revisão cobre:
 - o tooling em Python e a árvore de docs.
 
 O [KB-357](#kb-357), da arquitetura de nós, e o [KB-348](#kb-348), dos sufixos de dimensão, fazem parte deste esforço.
+
 A ordem do trabalho segue as fases do desenho da estrutura v2: a fase 1 (o livro de regras e a seção `engine` do `haylen.json`), depois as linhas do núcleo, da plataforma, do tooling e do Lua em paralelo, depois as passadas de contexto em três ondas, com o 2D antes do 3D, e a GUI própria como trilha paralela com os seus pontos de encontro escritos.
 
 #### Acceptance criteria
@@ -9693,6 +9697,7 @@ Achados cobertos: S-001, S-036 (a lista de ganchos vira a lista de estágios), L
 Em 2026-12-07 o dono subiu a meta deste cartão: toda parte da engine, inclusive o núcleo, é um plugin, e o contrato de plugins é desenhado para não mudar mais e ainda assim aceitar qualquer necessidade futura, porque cada mudança obrigaria todo mundo a refazer os seus plugins de C++, de Lua e de outras linguagens, inclusive os binários fechados. O dono esclareceu que não se trata de manter desenhos antigos: a engine não pode chegar à versão final com uma interface de plugin mal pensada para o futuro e que muda o tempo todo, então o contrato tem de nascer completo e certo, cobrindo todo tipo de extensão que a engine e os recursos futuros vão precisar. Por isso o contrato fica enxuto e os recursos novos entram pelos mecanismos que ele já tem: serviços achados por nome e versão, estágios e eventos com nome, propriedades pelo registro de tipos e opções extensíveis, sem layout de classe C++ na fronteira dos binários, e a regra do `AGENTS.md` que manda os plugins seguirem cada mudança de API é trocada pela regra do contrato estável quando o desenho entrar. O desenho parte de um estudo de como os motores e as plataformas de referência mantêm contratos estáveis de extensão por anos.
 
 Em 2026-12-07 o dono perguntou se o contrato aceita um plugin fechado que embrulha um SDK fechado de serviços online com API em C (bibliotecas prontas por plataforma, um tick por quadro, callbacks na thread do tick, pacotes de rede em alto volume e uma inicialização que só roda uma vez por processo). Cabe no desenho, com dois acréscimos: um escopo de processo para serviços e plugins, criado uma vez e mantido entre os motores que o app recria a cada reinício e no desenvolvimento, e contribuições de `plugin.json` que colocam arquivos no produto de Windows, Linux e macOS e nomeiam o executável que o pacote inicia, como o lançador de um anti-cheat.
+
 Cada contexto vai ao contrato numa passada só, que leva junto a descrição, o plugin na pasta do contexto, o binding Lua pelo cliente gerado com os verbos do [KB-393](#kb-393), os nomes com dimensão do [KB-348](#kb-348) e do [KB-400](#kb-400), a tabela de enums do [KB-373](#kb-373), os tipos de asset do contexto, um teste de extensão, os docs e as amostras que usam o contexto.
 
 #### Acceptance criteria
@@ -9733,6 +9738,7 @@ Desenho:
 - O traço `Type<T>::name` vira `kName`.
 
 Achados cobertos: F-004, F-011, F-012 (com a pasta `development/`), F-013, F-022, A-002, A-015, A-017, a parte do `kName` de D-001 e a linha 75 das regras.
+
 Cada `lua::Module` diz o plugin a que pertence e só é instalado quando esse plugin está no conjunto. A tabela `core::EnumTable` do [KB-373](#kb-373) e as ajudas do [KB-368](#kb-368) entram antes, numa varredura só.
 
 #### Acceptance criteria
@@ -9878,6 +9884,7 @@ Desenho:
 - `tools/tests/<pacote>/test_<módulo>.py` para cada pacote, com os testes de regra em `repository/`.
 
 Achados cobertos: T-003, T-004, T-005, T-006, T-007, T-008, T-009, T-010 e T-026.
+
 As camadas `core`, `model`, `extensions`, `resolution`, `pipeline` e `platforms`, um `model.Target` no lugar de `TargetId`, `TargetDescription`, `PortTarget`, `BackendRegistry.Target` e `AppleTarget`, `Operation` e `Feature` no lugar dos dois sentidos de capacidade, e o `ToolingLayersTest`.
 
 #### Acceptance criteria
@@ -10273,6 +10280,7 @@ Desenho:
 - Os tipos de asset de uma dimensão levam a dimensão, com o nome do tipo Lua: `skeleton2d`, `spriteAtlas2d`, `particles2d`, `navMesh2d` e `navMesh3d`, e o mesmo nos desenhos de depuração (`physics2d`, `physics3d`, `navigation3d`, `bounds2d`, `bounds3d`) e nos itens de estatística. O `prefab` do [KB-357](#kb-357) é do núcleo sem dimensão e leva a chave `dimension`.
 
 Achados cobertos: S-016, S-017, S-018, S-020, A-013 e D-015 (com o `prefab` do [KB-357](#kb-357)).
+
 É a passada do contexto de assets na onda 1. Os tipos `texture`, `image`, `colorLut`, `shader` e `vectorImage` ficam no plugin de gráficos, `font` no de texto, e o `Manager` não recebe o `graphics::Device`. O `model` do glTF é um tipo do plugin `haylen.gltf` ([KB-111](#kb-111)).
 
 #### Acceptance criteria
@@ -10552,6 +10560,7 @@ Desenho:
 - O `api-policy.md` ganha a seção `Objects` e as regras de eventos.
 
 Achados cobertos: A-003, A-004, A-005, A-006, A-009, a adoção do `lua::ObjectEvents` de A-010, A-011, A-012, A-019, A-025, P6 (regras) e a linha 84 das regras.
+
 O livro de regras e o `LuaVocabularyTest` entram na fase 1 ([KB-674](#kb-674)) para os contextos que já têm descrição. As trocas de nomes de cada módulo acontecem na passada do seu contexto.
 
 #### Acceptance criteria
@@ -10766,6 +10775,7 @@ Desenho:
 - O teste do repositório lê cada `Type<T>::kName` e cada tipo das pastas `2d` e `3d` e falha num nome Lua diferente de `haylen.<nome de C++>`, num nome que dois tipos dividem e num tipo de uma dimensão sem ela.
 
 Achados cobertos: D-001, F-002, F-024, A-020, A-021, a parte dos nomes de D-027, P1 (regras) e as linhas 60 e 61 das regras.
+
 Os tipos de cada contexto ganham a dimensão na passada do contexto.
 
 #### Acceptance criteria
@@ -14466,6 +14476,7 @@ Os getters do `Engine` que esses serviços substituem não ficam, com todo chama
 #### Description
 
 Faz parte do [KB-365](#kb-365) e leva as passadas de contexto da onda 1: armazenamento ([KB-382](#kb-382)), localização e conversa, texto ([KB-381](#kb-381)), áudio ([KB-384](#kb-384)) e vídeo, rede ([KB-379](#kb-379)), e depuração e desenvolvimento. Os assets ficam no [KB-385](#kb-385). Esses contextos ganham as suas descrições e passam a se achar só por serviços: a navegação chega ao `ResumeStore`, a UI ao `FontLibrary`, a física e as estatísticas ao `Drawings` e ao `Monitors`, e os cabeçalhos públicos do texto e do vídeo não recebem mais o host interno. Os dados ganham os registros que os casos de plugins pedem: sistemas de arquivos por esquema, para um arquivo escolhido por `content://`, por URL com escopo de segurança ou por handle de arquivo do navegador carregar como asset e pelo `io` sem cópia em bytes, montagens de pacote para mods e conteúdo de usuários, fontes de catálogos de localização e provedores de chaves de conteúdo no escopo de processo para releases protegidas. Cada plugin vai para a pasta e o namespace do seu subsistema, `engine/src/plugins/` fica só com o conjunto e o `LiveObjects` vai para `core/`. O teste do repositório `test_plugin_boundary.py` falha numa classe concreta de plugin fora da sua pasta, num contexto que inclui `plugins/` e num plugin fora da pasta do subsistema. Testes: cada serviço mantém os seus testes pelo contrato, um plugin que troca o `ResumeStore` e mantém a navegação, um comando de console e uma janela de depuração de plugin, um sistema de arquivos de teste que carrega uma textura, um pacote montado que cobre um asset, uma fonte de catálogo remota que muda um texto e um provedor de chaves que abre uma release protegida. Docs: os guias de cada contexto e a referência de cada descrição.
+
 O `DebugPlugin` se divide nos serviços `Drawings`, `Monitors`, `Console`, `Inspector` e no registro `DebugWindows`, sem mudar o desenho das janelas, que o bloco 22 da GUI refaz.
 
 #### Acceptance criteria
@@ -14493,6 +14504,7 @@ O `DebugPlugin` se divide nos serviços `Drawings`, `Monitors`, `Console`, `Insp
 #### Description
 
 Faz parte do [KB-365](#kb-365). Os dispositivos de GPU são descritos em `gpu.json`, com cada comando, capacidades, linguagens de shader e ferramentas de captura, e cada API vira uma contribuição de `GpuDevices`. O `graphics.json` descreve o `graphics.Device` e o `FrameComposer` com as fontes de quadro como registro. O `Renderer2D` é descrito com o que os blocos 1, 5, 6 e 10 da GUI trazem e com uma entrada em lote que envia uma lista de desenho como buffer de comandos, e o `Renderer3D` com passes, pós-efeitos, materiais e parâmetros de shader como registros. A UI, as ferramentas de depuração, as transições de cena e a camada Lua passam a esses serviços, e as buscas do `Graphics2DPlugin` e do `Graphics3DPlugin` saem. Testes: uma fonte de quadro de plugin entre telas 2D e vistas 3D, um pós-efeito de plugin, uma lista enviada em lote que desenha o mesmo quadro que as chamadas uma a uma no `gpu::NullDevice` e o teste de alocação de um quadro de UI repetido pela entrada em lote. O tempo de CPU dos samples de stress de sprites e de UI não cresce, e as capturas de toda categoria de gráficos, 2D, 3D, interface e texto são iguais antes e depois. Docs: `docs/graphics/rendering.md`, `docs/graphics/rhi.md`, `docs/2d/graphics.md` e `docs/3d/graphics.md`.
+
 Roda depois do bloco 10 da GUI e do [KB-076](#kb-076). É dono das chamadas do renderizador 2D em `engine/src/ui/paint/DrawListPlayer.cpp`, que passam para a entrada em lote.
 
 #### Acceptance criteria
@@ -14520,6 +14532,7 @@ Roda depois do bloco 10 da GUI e do [KB-076](#kb-076). É dono das chamadas do r
 #### Description
 
 Faz parte do [KB-365](#kb-365). A física 2D e 3D é descrita com mundos, corpos e formas como handles de tipos registrados, backends como registros que o app escolhe, ganchos de passo e materiais de plugins por opções encadeadas. A navegação 2D e 3D tem backends como registros, as partículas têm módulos como registro e a animação tem trilhas e nós de mistura como registros. Os nós 2D e 3D têm tipos de componente como registros, junto do [KB-357](#kb-357), e o Tiled, o espacial, o procedural e a IA ganham as suas descrições. Testes: um backend de física de plugin que troca o embutido do 3D roda os testes de física da categoria 3D do projeto de testes sem janela, um tipo de componente de nós 3D de plugin, um módulo de partículas de plugin e os testes de hoje pelos serviços. Capturas das categorias de física, partículas, animação, Tiled e nós antes e depois. Docs: os guias de `docs/2d/` e `docs/3d/` e a referência de cada descrição.
+
 O 2D vem antes do 3D: primeiro [KB-367](#kb-367), [KB-357](#kb-357), [KB-391](#kb-391), [KB-374](#kb-374), a metade 2D do [KB-389](#kb-389), o [KB-390](#kb-390) e as partículas, o Tiled, o procedural e a iluminação 2D, e depois a metade 3D.
 
 #### Acceptance criteria
@@ -14546,6 +14559,7 @@ O 2D vem antes do 3D: primeiro [KB-367](#kb-367), [KB-357](#kb-357), [KB-391](#k
 #### Description
 
 Faz parte do [KB-365](#kb-365). A camada Lua vira o plugin `haylen.lua`, cujos bindings chegam a todo serviço só pela camada C++ gerada, e um teste do repositório falha num arquivo de `engine/lua/` que inclui um cabeçalho fora do contrato, do toolkit Lua e do Varn. Os módulos de cada plugin pertencem ao seu plugin pelo [KB-366](#kb-366). Aqui o registro `haylen.lua.Modules` é um serviço do contrato, com módulos em fonte Lua de um plugin ou montados a partir de tipos registrados. A exposição genérica mostra os tipos registrados de plugins como classes Lua com propriedades e métodos, e `haylen.plugins.service(name)` mostra os serviços marcados para scripts. Plugins em Lua engancham estágios com `before`, `after` e donos, ouvem e publicam eventos, contribuem para registros e dão serviços. O `lua_State` e o agendador do Varn são serviços só de código fonte. Um teste do repositório confere que toda entrada da descrição chega ao Lua ou diz por que não chega. Testes em `engine/lua/tests/`: o tipo de um plugin em C usado do Lua sem cola, um plugin Lua que troca um serviço embutido e outro que engancha um estágio antes de um embutido, e o módulo Lua de um plugin binário a partir da sua pasta `source/`. Docs: `docs/core/lua.md`, `docs/lua-api/plugins.md` e `docs/lua-api/stages.md`.
+
 A parte Lua de um plugin é `source/plugin.lua`, que devolve a definição com `start`, `stop`, `hooks`, `provides` e `contributes`.
 
 #### Acceptance criteria
@@ -14573,6 +14587,7 @@ A parte Lua de um plugin é `source/plugin.lua`, que devolve a definição com `
 #### Description
 
 Faz parte do [KB-365](#kb-365) e cobre o que o [KB-219](#kb-219) pede. O `HaylenNativeApi` entra no contrato: a ponte, os streams, as telas, as coberturas, as bordas reservadas e o registro de vistas nativas viram serviços, e uma biblioteca nativa vira um plugin cuja entrada recebe o núcleo. O `plugin.json` troca `interface` por `contract` e ganha a contribuição `enginePlugin`, com a parte de engine de cada plataforma, pronta ou em projeto CMake, e o seu símbolo de entrada. Todo backend liga as partes de engine do conjunto, estáticas na Apple, no Android, na web e nas releases, e como bibliotecas compartilhadas no player de desktop. O `haylen plugin package` compila a parte de engine para cada plataforma, deixa global só o símbolo de entrada, recusa objetos LTO e serviços só de fonte e grava a versão do contrato, e a preparação recusa um binário ou um `plugin.json` de outra versão. As faces nativas de Objective-C, Swift, Java, Kotlin e JavaScript, o modelo de plugin e o plugin de demonstração passam ao contrato, e os plugins do repositório irmão mudam na mesma janela. As vistas nativas do [KB-459](#kb-459) são feitas aqui como serviços do contrato. Testes: a parte de engine do plugin de demonstração, compilada pronta pelo `haylen plugin package`, dá um serviço e um handler da ponte no player de desktop, no simulador do iOS, no emulador do Android e no navegador, com testes das ferramentas para as regras de empacotamento e as recusas. Docs: `docs/platform/plugins.md`, `docs/reference/plugin-json.md` e `docs/lua-api/native.md`.
+
 A tabela de vocabulário de `structure-v2.md` vale para Objective-C, Swift, Java, Kotlin e JavaScript: `start` e `stop`, `parameters`, `addHandler` com `Connection`, `emit`, `on`, `addScreen`, `openVideoStream(name, options)`, `holdEngine` com `release`, `require` e `addDisplay` com `remove`. Um cabeçalho por classe na Apple, a biblioteca `dev.haylen:haylen-plugin-api` no Android e o código nativo do app como o plugin local `app` em `plugins/app`, sem o `AppBridgeLoader.m`, sem o `platforms.android.applicationClass` e sem o `Module.preRun`.
 
 O `HaylenNative.h` não fica, e nenhuma macro entra no lugar dele.
@@ -14788,6 +14803,7 @@ Faz parte do [KB-365](#kb-365). Um runtime de C#, JavaScript, Python, convidados
 #### Description
 
 Faz parte do [KB-365](#kb-365) e cobre o que o [KB-224](#kb-224) pede. A contribuição `editorModule` nomeia um módulo ES do plugin que o editor web carrega com um contexto do contrato do editor: inspetores e editores de propriedade por nome de tipo sobre os metadados do [KB-222](#kb-222), gizmos, painéis e comandos, com um teste de página que carrega um módulo no contrato do editor do runtime. O SDK instala o `haylen::test` com um núcleo sem janela, a plataforma nula, o dispositivo de GPU nulo e falsos de todo serviço gerados da descrição, que gravam as chamadas, e `haylen test --plugin <pasta>` roda os testes do plugin ali e os testes de UI nos aparelhos. O `templates/plugin` ganha uma parte de engine, uma parte de processo, uma extensão das ferramentas e uma pasta `tests/`, que compilam e passam em toda plataforma no primeiro build. O plugin de demonstração do projeto de testes usa todo mecanismo do contrato, com um teste do projeto para cada um. O guia `docs/platform/plugin-kinds.md` lista cada tipo de plugin, de anúncios a runtimes de linguagens, com os mecanismos que usa, as contribuições de cada plataforma, as regras das lojas e os limites de cada plataforma, como vídeo protegido que nunca vira textura, extensões que nunca rodam a engine, a falta de webview no tvOS e o fim do Google Play Instant em dezembro de 2025. Testes: os falsos gerados gravam chamadas e respondem o que o teste define, o `haylen test --plugin` roda os testes do plugin do modelo, o modelo compila e roda em toda plataforma e o projeto de testes roda os testes novos sem janela. Docs: `docs/platform/plugins.md` e `docs/tools/testing.md`.
+
 O `templates/cpp` mostra um `core::Plugin` num estágio, e os tokens do scaffold são `{{ID}}`, `{{SYMBOL}}`, `{{NAME}}` e `{{KOTLIN_PACKAGE}}`.
 
 #### Acceptance criteria
