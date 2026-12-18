@@ -5,6 +5,7 @@ import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.build_product import BuildProduct
+from haylen.model.launch_request import LaunchRequest
 from haylen.model.native_library import NativeLibrary
 from haylen.model.product_component import ProductComponent
 from haylen.model.verification_check import VerificationCheck
@@ -87,6 +88,16 @@ class AppleBuildTest:
     def test_an_app_with_every_part_passes_the_verification(self, apple):
         report = AppleVerifier(apple.context).verify(self.complete(apple), ApplePlatform.named("ios-simulator"))
         assert report.failures == ()
+
+    def test_the_backend_verifies_and_runs_a_build_for_the_platform_of_its_target(self, apple, monkeypatch):
+        product = self.complete(apple)
+        launched = []
+        monkeypatch.setattr(AppleLauncher, "run", lambda launcher, built, launch, target: launched.append((built, launch, target)))
+        launch = LaunchRequest(None, False, "127.0.0.1", 0, 0, {})
+
+        assert apple.backend.verify(product).failures == ()
+        apple.backend.run(product, launch)
+        assert launched == [(product, launch, ApplePlatform.named("ios-simulator"))]
 
     def test_the_last_build_loads_with_the_xcode_project_of_the_build_folder_and_passes_the_verification(self, apple):
         built = self.complete(apple)

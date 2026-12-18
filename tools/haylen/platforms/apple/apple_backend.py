@@ -125,10 +125,10 @@ class AppleBackend(PlatformBackend):
         return BuildProduct(prepared, path, "app", components, tuple(auxiliary))
 
     def verify(self, product: BuildProduct) -> VerificationReport:
-        return AppleVerifier(self.context).verify(product, ApplePlatform.named(product.target_name))
+        return AppleVerifier(self.context).verify(product, ApplePlatform.named(product.prepared.product.target_name))
 
     def devices(self) -> tuple[Device, ...]:
         return AppleDevices(self.context).all()
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
-        AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.target_name))
+        AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.prepared.product.target_name))
