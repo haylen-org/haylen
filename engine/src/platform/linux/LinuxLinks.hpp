@@ -6,13 +6,15 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/platform/LinksProvider.hpp"
+
 namespace haylen::platform {
 
 // Hands the links that the desktop opens to the instance of the app that runs, through the interface `org.freedesktop.Application` on the session bus, which GIO reaches when the engine loads it at run time. Desktops start the executable of the desktop entry for every link of a scheme that its `MimeType` names, with the link after `--link`, so the new process calls `Open` on the bus name of the app, which is its identifier, and the instance that owns the name reports the link to `LinkRelay` while the main context of GLib runs. Without GIO or a session bus every process keeps its own link.
-class LinuxLinks final {
+class LinuxLinks final : public LinksProvider {
   public:
-    [[nodiscard]] static bool forward(std::string_view identifier, std::string_view url);
-    static void listen(std::string_view identifier);
+    [[nodiscard]] bool forward(std::string_view identifier, std::string_view url) noexcept override;
+    void listen(std::string_view identifier) override;
 
   private:
     static constexpr int kSessionBus = 2;

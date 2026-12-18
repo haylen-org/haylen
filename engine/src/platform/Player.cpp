@@ -24,6 +24,7 @@
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/LinksClient.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "io/OverlayPackage.hpp"
@@ -31,6 +32,7 @@
 #include "platform/LaunchOptions.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/MemoryWarning.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
 #include "platform/Services.hpp"
 
@@ -92,8 +94,9 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
 
     // A link that launched the process reaches the instance that runs already, or this app once it starts, which takes the links of later processes from then on.
     const std::string& identifier = runtime.pending.config.identifier;
+    const auto links = RuntimeServices::find<LinksClient>(getKernel());
     if (!options.link.empty()) {
-        if (Services::forwardLink(identifier, options.link)) {
+        if (links.forward(identifier, options.link)) {
             process.launchForwarded = true;
             return;
         }
@@ -101,7 +104,9 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
         LinkRelay::receive(std::move(options.link));
     }
 
-    Services::listenForLinks(identifier);
+    if (links.isPresent()) {
+        links.listen(identifier);
+    }
 
     // The window opens with its desktop options already in effect, so a frameless window never shows a title bar for its first frame. Whether it can be transparent lasts for the whole run.
     const core::AppConfig::Window& window = runtime.pending.config.window;
