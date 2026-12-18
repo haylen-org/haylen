@@ -7,10 +7,11 @@
 
 #include <cstdint>
 #include <map>
+#include <string>
 #include <string_view>
 
 #include "haylen/gpu/Surface.hpp"
-#include "platform/Host.hpp"
+#include "platform/OutputReport.hpp"
 
 @class HaylenOutputView;
 
@@ -19,10 +20,10 @@ namespace haylen::platform {
 // The outputs of the app on the external displays of an iPhone or an iPad, each a window in the scene that UIKit connects for its display, with a Metal layer that the GPU device draws into. A display without such a scene, such as one that Stage Manager extends the windows of the iPad to, shows no output. Everything runs on the main thread, which is the frame thread.
 class AppleOutputs final {
   public:
-    // Opens a window in the scene of the display, whose surface takes the samples and the vertical sync of the template.
-    static void open(std::uint32_t number, std::string_view display, const gpu::Surface& surface);
+    // Opens a window in the scene of the display, whose surface takes the samples and the vertical sync of the template, and returns the sentence that says why it cannot, or an empty text.
+    [[nodiscard]] static std::string open(std::uint32_t number, std::string_view display, const gpu::Surface& surface);
     static void close(std::uint32_t number);
-    [[nodiscard]] static Host::OutputReport getReport(std::uint32_t number);
+    [[nodiscard]] static OutputReport getReport(std::uint32_t number);
 
     // Takes the new size of the view of an output.
     static void resize(std::uint32_t number);
@@ -41,7 +42,7 @@ class AppleOutputs final {
         UIWindowScene* scene = nil;
         UIWindow* window = nil;
         HaylenOutputView* view = nil;
-        Host::OutputReport report;
+        OutputReport report;
     };
 
     static void announce(std::uint32_t number);

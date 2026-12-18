@@ -9,7 +9,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
-#include "platform/Host.hpp"
+#include "platform/OutputReport.hpp"
 
 namespace haylen::platform {
 
@@ -19,7 +19,7 @@ class WebOutputs final {
     // Opens the window of an output for a canvas of the sample count, which only the WebGPU device draws into, since a WebGL2 context belongs to its one canvas.
     static void open(std::uint32_t number, std::string_view display, const Output::Options& options, int sampleCount);
     static void close(std::uint32_t number);
-    [[nodiscard]] static Host::OutputReport getReport(std::uint32_t number);
+    [[nodiscard]] static OutputReport getReport(std::uint32_t number);
 
     // What the page reports of the window of an output.
     static void receiveCanvas(std::uint32_t number, int width, int height, float scale);
@@ -32,7 +32,7 @@ class WebOutputs final {
     struct Entry {
         std::string canvas{};
         int sampleCount = 1;
-        Host::OutputReport report{};
+        OutputReport report{};
     };
 
     static constexpr std::array<Event::Type, 4> kPointerTypes{Event::Type::MouseDown, Event::Type::MouseUp, Event::Type::MouseMove, Event::Type::MouseScroll};

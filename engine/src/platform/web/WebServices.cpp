@@ -23,6 +23,7 @@
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemService.hpp"
@@ -32,6 +33,7 @@
 #include "platform/sdl/Runtime.hpp"
 #include "platform/web/BrowserAudioOutput.hpp"
 #include "platform/web/WebDisplays.hpp"
+#include "platform/web/WebOutputs.hpp"
 #include "platform/web/WebPage.hpp"
 #include "platform/web/WebStoreFiles.hpp"
 #include "platform/web/WebTextInput.hpp"
@@ -149,7 +151,8 @@ port::Services WebServices::create() {
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &WebPage::setClipboard, .text = &WebPage::getClipboard, .read = &WebPage::readClipboard});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &WebServices::pollGamepads, .motion = &WebServices::setGamepadMotion, .rumble = &WebServices::rumbleGamepad});
     const auto textInput = std::make_shared<TextInputService>(&WebTextInput::getShared);
-    return {.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
+    const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &WebServices::openOutput, .close = &WebOutputs::close, .report = &WebOutputs::getReport});
+    return {.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<audio::BrowserAudioOutput>()), port::Provision::of(std::make_shared<VideoDecodersService>(&WebServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&WebServices::isTreeWanted, &WebServices::showTree, &WebServices::announce))}};
 }
 
 // The languages are known before the first app starts, so it never starts in a language that the page then changes.
@@ -323,6 +326,19 @@ void WebServices::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
     }
 
     sdl::Runtime::setGamepadMotion(sensors);
+}
+
+// The page opens a window of the browser on the screen of the output and hands its canvas to the WebGPU device, on the page or in the worker of the Worker mode.
+std::string WebServices::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
+    worker::Runtime* runtime = worker::Runtime::find();
+    const gpu::Device::Api api = runtime != nullptr ? runtime->getWindow().getApi() : sdl::Runtime::find()->getWindow().getApi();
+    const int sampleCount = runtime != nullptr ? runtime->getWindow().getSampleCount() : sdl::Runtime::find()->getWindow().getSampleCount();
+    if (api != gpu::Device::Api::WebGpu) {
+        return "A WebGL2 context draws only into its own canvas, so the page shows outputs on other screens only through WebGPU.";
+    }
+
+    WebOutputs::open(number, display, options, sampleCount);
+    return {};
 }
 
 std::unique_ptr<NativeVideoDecoder> WebServices::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
