@@ -4,6 +4,7 @@
 #include <map>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,8 @@ class Input;
 // Turns touches, and the left mouse button when no finger is down, into taps, double taps, long presses, swipes and pinches, once per frame.
 class GestureRecognizer final {
   public:
+    static constexpr std::string_view kService = "haylen.input.GestureRecognizer";
+
     // Distances are in design units and times in seconds.
     struct Settings {
         float tapMaxDuration = 0.3F;

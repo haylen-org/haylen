@@ -2,6 +2,7 @@
 
 #include <bitset>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 #include "haylen/input/Controls.hpp"
@@ -12,13 +13,20 @@ namespace haylen::input {
 // The requests of the app for the motion sensors of gamepads. The sensors stay off until a request wants them, run what every running request wants on every gamepad that has them, also on those that connect later, and stop when the last request ends and while the app is in the background, so they spend no battery the app does not use. Gamepads need no permission, so a request runs at once.
 class GamepadMotion final {
   public:
+    static constexpr std::string_view kService = "haylen.input.GamepadMotion";
+
     using Sensors = std::bitset<Controls::kMotionSensorCount>;
 
-    explicit GamepadMotion(platform::GamepadsClient value);
+    GamepadMotion() = default;
     ~GamepadMotion();
 
     GamepadMotion(const GamepadMotion&) = delete;
     GamepadMotion& operator=(const GamepadMotion&) = delete;
+
+    // Runs the sensors on the gamepads of the platform, which the input plugin hands it as it starts, before any request.
+    void setGamepads(platform::GamepadsClient value) noexcept {
+        gamepads = value;
+    }
 
     // Starts a request for the sensors and returns its id. Throws `std::invalid_argument` for a request without sensors.
     std::uint64_t start(const Sensors& sensors);

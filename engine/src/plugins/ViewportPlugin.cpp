@@ -54,8 +54,9 @@ void ViewportPlugin::remap() {
     const platform::TurnScreenClient turnScreen(turnScreenObject);
     showTurnScreen(otherShape && (!turnScreen.isPresent() || turnScreen.isWindowFillingScreen()));
 
-    if (mapping.getPixelRect() != previous.getPixelRect() || mapping.getVisibleRect() != previous.getVisibleRect()) {
-        engine->getInput().followViewport(previous, mapping);
+    input::Input* input = engine->findService<input::Input>();
+    if (input != nullptr && (mapping.getPixelRect() != previous.getPixelRect() || mapping.getVisibleRect() != previous.getVisibleRect())) {
+        input->followViewport(previous, mapping);
     }
 
     if (mapping.getFramebufferSize() != previous.getFramebufferSize() || mapping.getDesignSize() != previous.getDesignSize() || mapping.getPixelRect() != previous.getPixelRect() || mapping.getSafeRect() != previous.getSafeRect()) {

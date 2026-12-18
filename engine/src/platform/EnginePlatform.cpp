@@ -15,8 +15,6 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
-#include "haylen/input/GamepadMotion.hpp"
-#include "haylen/input/GamepadState.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Bridge.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -29,7 +27,6 @@
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/BridgeRelay.hpp"
 #include "platform/ContractBuffers.hpp"
-#include "platform/ContractGamepads.hpp"
 #include "platform/Host.hpp"
 #include "platform/LinkRelay.hpp"
 #include "platform/RuntimeServices.hpp"
@@ -38,7 +35,7 @@
 
 namespace haylen::platform {
 
-EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), gamepads(RuntimeServices::find<GamepadsClient>(engineState.host.getKernel())), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
+EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineState) : engine(owner), state(engineState), nativeCalls(RuntimeServices::find<NativeCallsClient>(engineState.host.getKernel())), platformOutputs(RuntimeServices::find<OutputsClient>(engineState.host.getKernel())), options(engineState.config.lifecycle), reservedInsets(engineState.host.getReservedInsets()), safeAreaSimulation(engineState.config.debug.safeArea), foldSimulation(engineState.config.debug.fold), windowAttached(engineState.host.getLaunchReason() == Host::kWindowLaunchReason), backgroundAudioService(RuntimeServices::find<BackgroundAudioClient>(engineState.host.getKernel())), backgroundAudioDeclared(!backgroundAudioService.isPresent() || backgroundAudioService.isDeclared()), backgroundAudio(backgroundAudioDeclared) {
     Host& host = state.host;
     backgroundAudioService.setEnabled(backgroundAudio);
 
@@ -53,7 +50,6 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     // clang-format on
 
     system = std::make_unique<System>(host, state.events, state.graphics->getAdapterName());
-    gamepadMotion = std::make_unique<input::GamepadMotion>(gamepads);
     displays = std::make_unique<Displays>(RuntimeServices::require<SystemDisplaysClient>(host.getKernel()), state.events);
     outputs = std::make_unique<Outputs>(platformOutputs, *displays, *state.graphics, state.events);
     accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()), RuntimeServices::require<SystemStateClient>(host.getKernel()));
@@ -184,9 +180,9 @@ void EnginePlatform::receive(const Event& event) {
         break;
     }
     case Event::Type::FocusLost:
-        // The releases of what is held go to the window that takes the focus, so nothing stays pressed, also in an app that something else made inactive before.
+        // The input plugin lets go of what is held as the app hears the loss, also in an app that something else made inactive before, and the gamepads stop rumbling.
         focused = false;
-        releaseHeldInput();
+        system->stopRumbles();
         events.emit(core::Engine::WindowFocusLost{});
         refreshForegroundState();
         break;
@@ -223,9 +219,6 @@ void EnginePlatform::receive(const Event& event) {
         break;
     case Event::Type::KeyboardChanged:
         publishKeyboard(event.keyboardFrame);
-        break;
-    case Event::Type::TextEdited:
-        state.appTextField.receive(event.textEdit);
         break;
     case Event::Type::WindowMoved: {
         // Platforms report every step of a move, and the app hears each new position once.
@@ -311,9 +304,9 @@ void EnginePlatform::setAppState(core::Engine::AppState value) {
     const bool wasHalted = isHalted();
     appState = value;
 
-    // Leaving the foreground releases held input, including on-screen controls, and suspends audio unless the app plays in the background, and coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
+    // Leaving the foreground stops the rumbles of the gamepads and suspends audio unless the app plays in the background, while the input plugin lets go of what is held as the app hears the change. Coming back skips the time the app was away. The platform may have dropped the surface of an app in the background, so a covered app draws its frame again when it comes back.
     if (value != core::Engine::AppState::Active) {
-        releaseHeldInput();
+        system->stopRumbles();
     }
 
     if (value == core::Engine::AppState::Background && !backgroundAudio) {
@@ -352,14 +345,6 @@ void EnginePlatform::setAppState(core::Engine::AppState value) {
         flushUserData();
         break;
     }
-}
-
-void EnginePlatform::releaseHeldInput() {
-    state.input.releaseAll();
-    state.pointerEmulation.releaseAll();
-    state.gestures.cancel();
-    state.virtualInput.clear();
-    system->stopRumbles();
 }
 
 void EnginePlatform::refreshForegroundState() {
@@ -551,7 +536,6 @@ void EnginePlatform::shutdown() {
     accessibility.reset();
     system->stopRumbles();
     system.reset();
-    gamepadMotion->clear();
     outputs.reset();
     displays.reset();
 }
@@ -759,14 +743,6 @@ Accessibility& EnginePlatform::getAccessibility() noexcept {
 
 Screens& EnginePlatform::getScreens() noexcept {
     return *screens;
-}
-
-input::GamepadMotion& EnginePlatform::getGamepadMotion() noexcept {
-    return *gamepadMotion;
-}
-
-void EnginePlatform::pollGamepads(std::span<input::GamepadState> states) {
-    ContractGamepads::read(gamepads.poll(), states);
 }
 
 } // namespace haylen::platform
