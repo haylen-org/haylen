@@ -1,4 +1,4 @@
-#include "platform/sdl/WaylandFramePacer.hpp"
+#include "platform/sdl/linux/WaylandFramePacer.hpp"
 
 #include <dlfcn.h>
 #include <wayland-client-core.h>
@@ -12,7 +12,7 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/linux/LinuxGlib.hpp"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/sdl/WaylandDisplays.hpp"
+#include "platform/sdl/linux/WaylandDisplays.hpp"
 
 namespace haylen::platform::sdl {
 

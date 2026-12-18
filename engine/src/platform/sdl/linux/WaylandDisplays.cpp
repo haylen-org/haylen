@@ -1,4 +1,4 @@
-#include "platform/sdl/WaylandDisplays.hpp"
+#include "platform/sdl/linux/WaylandDisplays.hpp"
 
 #include <algorithm>
 #include <stdexcept>

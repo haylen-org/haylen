@@ -14,10 +14,12 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_video.h>
 
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/FrameRateGate.hpp"
@@ -76,6 +78,10 @@ class Runtime final {
         bool followsAnimationFrames = false;
         // Whether the gamepads label their face buttons by the vendor of each controller, as the page does in both of its modes.
         bool labelsGamepadsByVendor = false;
+        // Finds the display of SDL that shows a display of the engine where the platform names its displays itself, such as the outputs of a Wayland session.
+        std::function<SDL_DisplayID(const Display& display)> findDisplay{};
+        // Whether a desktop window shows at once instead of with the first complete frame of the app, such as the window of a Wayland session, which takes frames only once it shows.
+        std::function<bool()> showsWindowAtOnce{};
     };
 
     // Plays the command line with the parts of the platform until the window closes, once the entry of the platform started the process, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
@@ -115,6 +121,9 @@ class Runtime final {
     static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
 #endif
+
+    // Finds the display of SDL that shows a display of the engine. Throws `std::runtime_error` when no display of SDL shows it.
+    [[nodiscard]] static SDL_DisplayID findDisplay(const Display& display);
 
     // Open, close and report the windows of the outputs of the app on the other displays of the desktop of the runtime that plays, for `haylen.platform.Outputs`, which the engine reaches only while its runtime plays. Opening returns the sentence that says why the window cannot open, or an empty text.
     [[nodiscard]] static std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options);

@@ -1,10 +1,11 @@
-#include "platform/sdl/LinuxDisplays.hpp"
+#include "platform/sdl/linux/LinuxDisplays.hpp"
 
 #include <stdexcept>
 
 #include "platform/linux/LinuxDesktop.hpp"
 #include "platform/sdl/Runtime.hpp"
-#include "platform/sdl/WaylandDisplays.hpp"
+#include "platform/sdl/Window.hpp"
+#include "platform/sdl/linux/WaylandDisplays.hpp"
 
 namespace haylen::platform::sdl {
 
@@ -27,6 +28,14 @@ std::string LinuxDisplays::getWindowDisplayId() {
     }
 
     return WaylandDisplays::findWindowDisplay(runtime->getWindow().get());
+}
+
+SDL_DisplayID LinuxDisplays::find(const Display& display) {
+    if (WaylandDisplays::isSession()) {
+        return WaylandDisplays::find(display);
+    }
+
+    return Window::findDisplay(display);
 }
 
 } // namespace haylen::platform::sdl
