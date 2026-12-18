@@ -109,6 +109,31 @@ class ApplePlatformTest:
         assert (kept / SimulatorDiagnostics.LOG_FILE).read_text(encoding="utf-8") == "The log of the store of the simulator."
         assert (kept / SimulatorDiagnostics.SERVICE_FILE).read_bytes() == b""
 
+    def test_the_output_of_a_run_whose_simulator_stopped_keeps_the_last_lines_of_its_logs(self, tmp_path, monkeypatch):
+        # The kept folder of a run of CI lasts three days, so the log of the job, which lasts longer, holds why the simulator stopped.
+        recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, "", stops=True)
+        simulators = AppleSimulators(recorded.context)
+        with pytest.raises(BuildError), simulators.use(simulators.find("iOS", "PHONE"), "iOS", tmp_path / "results"):
+            pass
+        assert 'The last lines of the unified log of the simulator "iPhone 18 Pro", which end where it stopped:\nThe log of the store of the simulator.\n' in recorded.output.getvalue()
+
+    def test_the_lines_of_a_stop_are_the_end_of_a_log_without_its_clients_and_with_repeats_folded(self, monkeypatch):
+        service = (
+            b"Dec 16 18:45:43 host com.apple.CoreSimulator.simctl[39678] <Notice>: Connecting to the service.\n"
+            b"Dec 16 18:45:44 host CoreSimulatorService[2015] <Error>: Failed to get a device identity.\n"
+            b"Dec 16 18:45:45 host CoreSimulatorService[2015] <Error>: Failed to get a device identity.\n"
+            b"Dec 16 18:53:41 host CoreSimulatorService[2015] <Notice>: Device PHONE moved to the state Shutting Down.\n"
+        )
+        assert SimulatorDiagnostics.stop_lines(service, SimulatorDiagnostics.CLIENT_LINE) == [
+            "Dec 16 18:45:45 host CoreSimulatorService[2015] <Error>: Failed to get a device identity. (and 1 lines more like it)",
+            "Dec 16 18:53:41 host CoreSimulatorService[2015] <Notice>: Device PHONE moved to the state Shutting Down.",
+        ]
+        unified = "".join(f"2026-12-16 19:09:{second:02}.809 Df launchd_sim[1:2] Line {second}.\n" for second in range(60)).encode()
+        assert SimulatorDiagnostics.stop_lines(unified)[0].endswith("Line 20.")
+        assert len(SimulatorDiagnostics.stop_lines(unified)) == SimulatorDiagnostics.STOP_LINES
+        monkeypatch.setattr(SimulatorDiagnostics, "STOP_BYTES", 100)
+        assert SimulatorDiagnostics.stop_lines(unified) == ["2026-12-16 19:09:59.809 Df launchd_sim[1:2] Line 59."]
+
     def test_a_failure_of_a_simulator_that_stopped_stays_the_error_of_the_run(self, tmp_path, monkeypatch):
         stopped = {"now": False}
         recorded = PhoneSimulator.recorded(tmp_path, monkeypatch, stopped=stopped)
