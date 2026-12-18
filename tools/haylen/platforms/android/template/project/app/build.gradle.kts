@@ -23,7 +23,7 @@ android {
     ndkVersion = {{NDK_VERSION}}
     compileSdk {
         version = release({{COMPILE_SDK}}) {
-            minorApiLevel = 2
+            minorApiLevel = {{COMPILE_SDK_MINOR}}
         }
     }
 

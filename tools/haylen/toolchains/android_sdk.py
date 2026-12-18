@@ -12,6 +12,7 @@ class AndroidSdk:
 
     VARIABLES = ("ANDROID_HOME", "ANDROID_SDK_ROOT")
     PLATFORM = re.compile(r"android-(\d+)(\.\d+)?")
+    PLATFORM_TOOLS = "platform-tools"
 
     def __init__(self, environment: Mapping[str, str]) -> None:
         self.environment = environment
@@ -64,9 +65,20 @@ class AndroidSdk:
         if found is None:
             problem = 'The Android SDK was not found. Install it with Android Studio and set "ANDROID_HOME" to its folder.'
             return (ToolStatus("Android SDK", ToolStatus.Role.HOST, None, None, problem),)
-        adb = found / "platform-tools" / Host.executable("adb")
-        adb_problem = None if adb.is_file() else 'The Android SDK has no platform tools. Install them with the SDK Manager of Android Studio or with "sdkmanager platform-tools".'
+        adb = found / AndroidSdk.PLATFORM_TOOLS / Host.executable("adb")
+        adb_problem = None if adb.is_file() else f'The Android SDK has no platform tools. Install them with the SDK Manager of Android Studio or with "sdkmanager {AndroidSdk.PLATFORM_TOOLS}".'
         return (
             ToolStatus("Android SDK", ToolStatus.Role.HOST, None, found, None),
-            ToolStatus("adb", ToolStatus.Role.HOST, None, adb if adb.is_file() else None, adb_problem),
+            ToolStatus("adb", ToolStatus.Role.HOST, None, adb if adb.is_file() else None, adb_problem, AndroidSdk.PLATFORM_TOOLS),
         )
+
+    def platform_status(self, level: int, minor: int) -> ToolStatus:
+        """Tells whether the SDK holds the platform of the API level and its minor level that the builds compile against, for `doctor`."""
+        name = f"android-{level}.{minor}"
+        package = f"platforms;{name}"
+        found = self.find()
+        folder = found / "platforms" / name if found is not None else None
+        if folder is not None and (folder / "android.jar").is_file():
+            return ToolStatus("Android platform", ToolStatus.Role.HOST, f"{level}.{minor}", folder, None, package)
+        problem = f"The Android platform {level}.{minor} is not installed. Install it with the SDK Manager of Android Studio or with \"sdkmanager '{package}'\"."
+        return ToolStatus("Android platform", ToolStatus.Role.HOST, None, None, problem, package)

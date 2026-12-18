@@ -377,12 +377,13 @@ Targets  13
   windows             desktop  desktop as desktop-windows  —        × Other host
   web                 web      web                         Release  ● Ready
 
-Tools  15
+Tools  16
   Tool                    Version        Targets             Path
   ● Android SDK           —              android             /Users/me/Library/Android/sdk
   ● Android NDK           30.0.16248370  android             /Users/me/Library/Android/sdk/ndk/30.0.16248370
+  ● Android platform      37.2           android             /Users/me/Library/Android/sdk/platforms/android-37.2
   ○ bundletool            1.18.3         android             Downloads with the first build
-  ● cmake                 4.4.3          10 targets          /opt/homebrew/bin/cmake
+  ● cmake                 4.5.1          10 targets          /Users/me/haylen/.venv/bin/cmake
   ● Xcode                 27.2           8 targets           /Applications/Xcode.app/Contents/Developer
 
 Problems  2
@@ -390,7 +391,7 @@ Problems  2
   ✗ The target "linux" builds only on linux, and this machine runs "macos".
 ```
 
-Result: `host` (`system`, `architecture`), `problems` (the backends and engine ports that did not load) and `targets`, each with `target`, `backend`, `operations`, `port`, `sdk`, `tools` (each with `name`, `role`, `version`, `path` and `problem`), `problems` and `ready`.
+Result: `host` (`system`, `architecture`), `problems` (the backends and engine ports that did not load) and `targets`, each with `target`, `backend`, `operations`, `port`, `sdk`, `tools` (each with `name`, `role`, `version`, `path`, `problem` and `package`, the package of the installer of its SDK that installs it, such as `ndk;30.0.16248370` of the SDK Manager of Android, or null), `problems` and `ready`.
 
 ### devices
 
