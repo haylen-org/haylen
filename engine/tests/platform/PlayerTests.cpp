@@ -27,6 +27,7 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/LinksProvider.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/port/Host.hpp"
 #include "haylen/port/Services.hpp"
@@ -203,10 +204,29 @@ class PlayerTest : public ::testing::Test {
         TextInput textInput;
     };
 
-    // A platform with one screen and the user data of its apps in a folder of the test, which counts how often the player starts and ends it, and whose links cannot be listened for where it refuses them, as when the system refuses the channel that the links of later processes come through.
-    class Platform final : public port::PlatformService, public port::DisplayService, public port::LinkService {
+    // The links of a platform that starts a process for every link, which cannot be listened for where the platform refuses them, as when the system refuses the channel that the links of later processes come through.
+    class Links final : public platform::LinksProvider {
       public:
-        Platform(bool refusing, std::filesystem::path data) noexcept : refusesLinks(refusing), userData(std::move(data)) {}
+        explicit Links(bool refusing) noexcept : refuses(refusing) {}
+
+        [[nodiscard]] bool forward(std::string_view, std::string_view) noexcept override {
+            return false;
+        }
+
+        void listen(std::string_view) override {
+            if (refuses) {
+                throw std::runtime_error("The platform of the player tests refuses to listen for links.");
+            }
+        }
+
+      private:
+        bool refuses;
+    };
+
+    // A platform with one screen and the user data of its apps in a folder of the test, which counts how often the player starts and ends it.
+    class Platform final : public port::PlatformService, public port::DisplayService {
+      public:
+        explicit Platform(std::filesystem::path data) noexcept : userData(std::move(data)) {}
 
         [[nodiscard]] std::string_view getName() const noexcept override {
             return "player-test";
@@ -266,34 +286,32 @@ class PlayerTest : public ::testing::Test {
             return {0.0F, 0.0F, 64.0F, 64.0F};
         }
 
-        [[nodiscard]] bool forwardLink(std::string_view, std::string_view) override {
-            return false;
-        }
-
-        void listenForLinks(std::string_view) override {
-            if (refusesLinks) {
-                throw std::runtime_error("The platform of the player tests refuses to listen for links.");
-            }
-        }
-
         int initialized = 0;
         int shutDown = 0;
 
       private:
-        bool refusesLinks = false;
         std::filesystem::path userData;
     };
 
-    // Starts the process of the test with the services of the platform, in the order of every process.
-    [[nodiscard]] static bool startProcess(const std::shared_ptr<Platform>& platform) {
-        const Process::Runtime runtime{.name = "tests", .capabilities = {}, .createServices = [&platform] { return port::Services{.platform = platform, .displays = platform, .links = platform}; }};
+    // Starts the process of the test with the services of the platform, as `Process::start` starts every process.
+    [[nodiscard]] static bool start(const std::shared_ptr<Platform>& platform, bool refusingLinks) {
+        // clang-format off
+        const Process::Runtime runtime{.name = "tests", .capabilities = {}, .createServices = [&platform, refusingLinks] {
+            return port::Services{.platform = platform, .displays = platform, .provisions = {port::Provision::of(std::make_shared<Links>(refusingLinks))}};
+        }};
+        // clang-format on
         return !Process::start(runtime).has_value();
+    }
+
+    // Starts the process on the platform as the entry point of a platform does, and runs its early launch phase.
+    [[nodiscard]] static bool startProcess(const std::shared_ptr<Platform>& platform, bool refusingLinks = false) {
+        return start(platform, refusingLinks) && Player::launchProcess(core::Kernel::Phase::Early);
     }
 
     // Creates the player on a platform whose last step of the creation fails, and tells what the failure left behind.
     [[nodiscard]] static Outcome createOnFailingPlatform(const std::filesystem::path& userData) {
-        const auto platform = std::make_shared<Platform>(true, userData);
-        if (!startProcess(platform)) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform, true)) {
             return Outcome::TestFailed;
         }
 
@@ -331,7 +349,7 @@ class PlayerTest : public ::testing::Test {
 
     // Plays frames of an app that draws every frame, and tells whether the player waited for the display after each one.
     [[nodiscard]] static Outcome playFrames(const std::filesystem::path& userData) {
-        const auto platform = std::make_shared<Platform>(false, userData);
+        const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
             return Outcome::TestFailed;
         }
@@ -358,8 +376,8 @@ class PlayerTest : public ::testing::Test {
 
     // Runs the early phase of a process whose plugin ends it, as the entry point of the desktops does, and tells whether the process ends with the status of the plugin and its reason in the log.
     [[nodiscard]] static Outcome endEarly(const std::filesystem::path& userData) {
-        const auto platform = std::make_shared<Platform>(false, userData);
-        if (!startProcess(platform)) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!start(platform, false)) {
             return Outcome::TestFailed;
         }
 
@@ -386,7 +404,7 @@ class PlayerTest : public ::testing::Test {
 
     // Starts an app for a hold of the engine while the platform reports no window, as a car display or a media service that a car connects to does, and tells whether the app started without a window for the reason of the hold, and kept that reason once a window came.
     [[nodiscard]] static Outcome startWithoutWindow(const std::filesystem::path& userData) {
-        const auto platform = std::make_shared<Platform>(false, userData);
+        const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
             return Outcome::TestFailed;
         }
@@ -420,7 +438,7 @@ class PlayerTest : public ::testing::Test {
 
     // Plays an app that launches another, and tells whether back went to the system only from the root of the first app while it did not take back, and whether the launched app kept playing through presses of back, those of a back callback included.
     [[nodiscard]] static Outcome routeBacks(const std::filesystem::path& userData) {
-        const auto platform = std::make_shared<Platform>(false, userData);
+        const auto platform = std::make_shared<Platform>(userData);
         if (!startProcess(platform)) {
             return Outcome::TestFailed;
         }

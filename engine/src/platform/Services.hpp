@@ -89,9 +89,6 @@ class Services final {
     static void openScreen(const ScreenRequest& request);
     static void cancelScreen(std::uint64_t id);
 
-    [[nodiscard]] static bool forwardLink(std::string_view identifier, std::string_view url);
-    static void listenForLinks(std::string_view identifier);
-
     [[nodiscard]] static bool isAccessibilityTreeWanted();
     static void updateAccessibility(std::span<const AccessibilityElement> elements, std::uint64_t focused);
     static void announce(std::string_view text, bool interrupt);

@@ -25,7 +25,7 @@ namespace haylen::platform {
 
 port::Services LinuxServices::create() {
     const auto services = std::make_shared<LinuxServices>();
-    return {.platform = services, .displays = services, .desktop = services, .links = services, .accessibility = services, .fonts = services};
+    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 std::string_view LinuxServices::getName() const noexcept {
@@ -160,14 +160,6 @@ void LinuxServices::updateWindow() {
 
 HaylenNativeWindow LinuxServices::getNativeWindow() {
     return {.handle = NativeWindow::getHandle(), .display = NativeWindow::getDisplay()};
-}
-
-bool LinuxServices::forwardLink(std::string_view identifier, std::string_view url) {
-    return LinuxLinks::forward(identifier, url);
-}
-
-void LinuxServices::listenForLinks(std::string_view identifier) {
-    LinuxLinks::listen(identifier);
 }
 
 bool LinuxServices::isTreeWanted() {

@@ -10,7 +10,7 @@
 namespace haylen::platform {
 
 // A pipe that is busy with another link takes this one once it is free. The instance that runs may bring its window to the front for the link.
-bool WindowsLinks::forward(std::string_view identifier, std::string_view url) {
+bool WindowsLinks::forward(std::string_view identifier, std::string_view url) noexcept {
     const std::wstring name = getPipeName(identifier);
     HANDLE pipe = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     if (pipe == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY && WaitNamedPipeW(name.c_str(), kBusyMilliseconds)) {
