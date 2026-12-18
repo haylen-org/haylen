@@ -38,7 +38,7 @@ void haylen_vertex(inout HaylenVertex v) {
 @end
 
 @block surface_fragment
-// The look of the water: its color in linear light with its alpha, the color of its foam with the lift of the crests where the foam starts, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `graphics3d.setWaterExclusions` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis.
+// The look of the water: its color in linear light with its alpha, the color of its foam with the sharpness of the crests where the foam starts, which reaches the mean steepness of the waves where all their crests meet, its roughness, the strength of the ripples, their size in meters and their speed in meters per second, and the light that passes through it: its share, its thickness in meters and the distance in meters at which it keeps the share of its color. Then the boxes where the water never shows, such as the dry hold of a boat, which `graphics3d.setWaterExclusions` writes: their count, and three rows for each box that take a point of the world into the box, which spans -1 to 1 on each axis.
 layout(binding=6) uniform water3d_material {
     vec4 water_color;
     vec4 water_foam;
@@ -70,9 +70,10 @@ void haylen_surface(HaylenFragment f, inout HaylenSurface s) {
     vec2 ripple = (first + second * 0.5) * water_surface.y;
     s.normal = normalize(f.face_normal + vec3(ripple.x, 0.0, ripple.y));
 
-    // The ripples break the foam of the crests into streaks that drift with them, so it never shows as a smooth smear across a crest.
-    float streaks = (first.x * first.y + second.x * second.y) * 0.15;
-    float foam = smoothstep(water_foam.w, water_foam.w + 0.08, f.custom0.x + streaks);
+    // The foam covers only the crests whose sharpness passes where the foam starts, and the ripples break it into streaks that drift with them, so a swell whose crests stay under that sharpness never foams and a foaming crest never shows as a smooth smear.
+    float crest = smoothstep(water_foam.w, water_foam.w + 0.08, f.custom0.x);
+    float streaks = smoothstep(-0.25, 0.25, first.x * first.y + second.x * second.y);
+    float foam = crest * streaks;
     s.base_color = mix(water_color.rgb, water_foam.rgb, foam);
     s.alpha = mix(water_color.a, 1.0, foam);
     s.roughness = mix(water_surface.x, 0.8, foam);
