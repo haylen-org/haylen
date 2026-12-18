@@ -64,7 +64,7 @@ The guide to distribution in the documentation lists the minimum versions and ho
 
 ## Quick start
 
-The command line of Haylen needs only [uv](https://docs.astral.sh/uv), which brings the Python it runs on and its packages. Building the engine needs CMake, Ninja and a C++20 compiler, Apple platforms need Xcode, and Android needs the Android SDK. The command `haylen doctor` shows what this machine has and lacks for every target, and the other tools download when a build first needs them.
+The command line of Haylen needs only [uv](https://docs.astral.sh/uv), which brings the Python it runs on, its packages and the CMake, Ninja and clang-format that the builds run, all at the versions of its lock. Building the engine needs a C++20 compiler, Apple platforms need Xcode, and Android needs the Android SDK. The command `haylen doctor` shows what this machine has and lacks for every target, and the other tools download when a build first needs them.
 
 The script `haylen` at the root of the repository, or `haylen.cmd` on Windows, runs the tooling through uv. From the root, create an app and run it:
 
