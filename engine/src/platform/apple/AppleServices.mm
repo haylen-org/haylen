@@ -20,6 +20,7 @@
 #include "io/CompositePackage.hpp"
 #include "platform/AccessibilityService.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/DesktopService.hpp"
 #include "platform/DeviceScreenService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
@@ -37,7 +38,6 @@
 #import "platform/apple/AppleBridge.hpp"
 #import "platform/apple/AppleCutouts.hpp"
 #import "platform/apple/AppleDesktop.hpp"
-#import "platform/apple/AppleDesktopService.hpp"
 #import "platform/apple/AppleDisplays.hpp"
 #import "platform/apple/AppleFold.hpp"
 #import "platform/apple/AppleFonts.hpp"
@@ -62,7 +62,7 @@
 
 namespace haylen::platform {
 
-// Only a Mac has a desktop of windows, which its own service follows. AppKit repeats a held key, while UIKit apps read their hardware keyboard through GameController, which reports presses and releases alone.
+// Only a Mac has a desktop of windows, which `AppleDesktop` follows. AppKit repeats a held key, while UIKit apps read their hardware keyboard through GameController, which reports presses and releases alone.
 port::Services AppleServices::create() {
     const auto services = std::make_shared<AppleServices>();
     // clang-format off
@@ -76,7 +76,8 @@ port::Services AppleServices::create() {
     const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AppleServices::getSafeAreaInsets, .orientation = &AppleServices::getOrientation, .lockOrientation = &AppleServices::lockOrientation, .statusBar = &AppleServices::setStatusBar, .statusBarHeight = &AppleServices::getStatusBarHeight, .systemGestures = &AppleServices::setSystemGestures, .fold = &AppleServices::getFold, .cutouts = &AppleServices::getCutouts});
     port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AppleFonts::find, &AppleFonts::read)), port::Provision::of(std::make_shared<VideoDecodersService>(&AppleServices::openVideo)), port::Provision::of(std::make_shared<AccessibilityService>(&AppleServices::isTreeWanted, &AppleServices::showTree, &AppleServices::announce))}};
 #if TARGET_OS_OSX
-    registered.desktop = std::make_shared<AppleDesktopService>();
+    const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &AppleDesktop::setStyle, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
+    registered.provisions.push_back(port::Provision::of(desktop));
 #else
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleBackgroundAudio>()));
 #endif

@@ -23,7 +23,6 @@
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
-#include "platform/Services.hpp"
 #if defined(__APPLE__) && !TARGET_OS_TV
 #include "platform/apple/ApplePasteboard.hpp"
 #endif
@@ -131,7 +130,7 @@ void Host::setExternalDisplays([[maybe_unused]] bool value) {
 
 // A desktop window goes fullscreen on the display that shows it, in the mode that the desktop runs in. The page answers once the browser settled the change. The window of SDL answers once SDL reports the mode it asked for: during the call where SDL changes the mode at once, as on Windows or for a hidden window, and at the end of the animation where the system animates the window into it, as on macOS. SDL never reports a change that the system reverts before it ends, such as one that a newer change replaces on macOS, so the mode that SDL reports right after the call is the one the window keeps.
 void Host::applyFullscreen(bool value, std::function<void(SystemAnswer answer)> callback) {
-    if (value && Services::hasDesktop()) {
+    if (value && getDesktop().isPresent()) {
         enterFullscreen({}, std::move(callback));
         return;
     }
@@ -175,7 +174,7 @@ void Host::applyFullscreenTarget(const Fullscreen& value, std::function<void(Sys
     const FullscreenTarget target = resolveFullscreen(value);
     WebPage::setFullscreen(true, target.display.id, std::move(callback));
 #else
-    if (!Services::hasDesktop()) {
+    if (!getDesktop().isPresent()) {
         NativeHost::applyFullscreenTarget(value, std::move(callback));
         return;
     }
