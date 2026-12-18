@@ -3,8 +3,8 @@
 #include <ole2.h>
 #include <uiautomation.h>
 
-#include "platform/AccessibilityRelay.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/SystemStateService.hpp"
 #include "platform/windows/WindowsAccessibilityRoot.hpp"
 #include "platform/windows/WindowsAccessibilityTree.hpp"
 
@@ -49,7 +49,7 @@ void WindowsAccessibility::release() noexcept {
 // The window keeps one tree for every app that runs in it, which each app fills with its own elements.
 WindowsAccessibilityTree& WindowsAccessibility::getTree(HWND window) {
     if (tree == nullptr) {
-        tree = std::make_shared<WindowsAccessibilityTree>(window, [](const Accessibility::Request& request) { AccessibilityRelay::perform(request); });
+        tree = std::make_shared<WindowsAccessibilityTree>(window, [](const Accessibility::Request& request) { SystemStateService::reportAccessibilityAction(request); });
     }
 
     return *tree;

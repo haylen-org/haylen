@@ -30,11 +30,11 @@
 #include "io/OverlayPackage.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
-#include "platform/LinkRelay.hpp"
 #include "platform/MemoryWarning.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
 #include "platform/Services.hpp"
+#include "platform/SystemStateService.hpp"
 
 namespace haylen::platform {
 
@@ -101,7 +101,7 @@ void Player::prepare(int argc, char* argv[], std::unique_ptr<NativeHost> nativeH
             return;
         }
 
-        LinkRelay::receive(std::move(options.link));
+        SystemStateService::reportLink(std::move(options.link));
     }
 
     if (links.isPresent()) {

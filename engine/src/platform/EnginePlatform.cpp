@@ -21,6 +21,7 @@
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/Screens.hpp"
 #include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemStateClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/native/NativeApi.hpp"
 #include "platform/Host.hpp"
@@ -53,7 +54,7 @@ EnginePlatform::EnginePlatform(core::Engine& owner, core::EngineState& engineSta
     gamepadMotion = std::make_unique<input::GamepadMotion>(host);
     displays = std::make_unique<Displays>(host, state.events);
     outputs = std::make_unique<Outputs>(host, *displays, *state.graphics, state.events);
-    accessibility = std::make_unique<Accessibility>(host, state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()));
+    accessibility = std::make_unique<Accessibility>(state.events, RuntimeServices::find<AccessibilityClient>(host.getKernel()), RuntimeServices::require<SystemStateClient>(host.getKernel()));
     screens = std::make_unique<Screens>(host, *bridge, [this] { return appState; });
 }
 

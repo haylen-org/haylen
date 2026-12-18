@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `29ef261aeeb5218d17fde758e254a6a4edd40fd81c005622350609459f90b869`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `529220f7cac4efabfb495b309f97125b48293f7e04713c15f50a49dfff1b5e59`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the reports of native crashes and the displays that plugins show the app on.
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -110,6 +110,76 @@ typedef struct HaylenPlatformSystemInfo {
 
 // The id of the type of `HaylenPlatformSystemInfo`, the hash of `haylen.platform.System.Info`.
 static const uint64_t HAYLEN_PLATFORM_SYSTEM_INFO_TYPE = 0x26E21081AA1EDF46ULL;
+
+// Whether the system shows light or dark colors.
+enum HaylenPlatformSystemStateTheme { HAYLEN_PLATFORM_SYSTEM_STATE_THEME_LIGHT = 0, HAYLEN_PLATFORM_SYSTEM_STATE_THEME_DARK = 1 };
+
+// What the battery does.
+enum HaylenPlatformSystemStateBatteryState { HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_STATE_UNKNOWN = 0, HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_STATE_CHARGING = 1, HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_STATE_DISCHARGING = 2, HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_STATE_FULL = 3, HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_STATE_NONE = 4 };
+
+// Whether the person turned the power saving mode of the system on.
+enum HaylenPlatformSystemStatePowerSaving { HAYLEN_PLATFORM_SYSTEM_STATE_POWER_SAVING_UNKNOWN = 0, HAYLEN_PLATFORM_SYSTEM_STATE_POWER_SAVING_OFF = 1, HAYLEN_PLATFORM_SYSTEM_STATE_POWER_SAVING_ON = 2 };
+
+// How hot the device runs as the system judges it, where the system slows the device down to cool it.
+enum HaylenPlatformSystemStateThermalState { HAYLEN_PLATFORM_SYSTEM_STATE_THERMAL_STATE_UNKNOWN = 0, HAYLEN_PLATFORM_SYSTEM_STATE_THERMAL_STATE_NOMINAL = 1, HAYLEN_PLATFORM_SYSTEM_STATE_THERMAL_STATE_FAIR = 2, HAYLEN_PLATFORM_SYSTEM_STATE_THERMAL_STATE_SERIOUS = 3, HAYLEN_PLATFORM_SYSTEM_STATE_THERMAL_STATE_CRITICAL = 4 };
+
+// How short of memory the device runs.
+enum HaylenPlatformSystemStateMemoryLevel { HAYLEN_PLATFORM_SYSTEM_STATE_MEMORY_LEVEL_WARNING = 0, HAYLEN_PLATFORM_SYSTEM_STATE_MEMORY_LEVEL_CRITICAL = 1 };
+
+// A color that forced colors set, the order of the colors of `AccessibilitySettings.colors`.
+enum HaylenPlatformSystemStateColorRole { HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_CANVAS = 0, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_CANVAS_TEXT = 1, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_LINK_TEXT = 2, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_GRAY_TEXT = 3, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_HIGHLIGHT = 4, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_HIGHLIGHT_TEXT = 5, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_BUTTON_FACE = 6, HAYLEN_PLATFORM_SYSTEM_STATE_COLOR_ROLE_BUTTON_TEXT = 7 };
+
+// The battery of the device.
+typedef struct HaylenPlatformSystemStateBattery {
+    HaylenStruct header;
+    uint32_t state;
+    bool charging;
+    bool hasLevel;
+    float level;
+} HaylenPlatformSystemStateBattery;
+
+// The id of the type of `HaylenPlatformSystemStateBattery`, the hash of `haylen.platform.SystemState.Battery`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_STATE_BATTERY_TYPE = 0x1CC7A654F36417C6ULL;
+
+// The languages the person prefers.
+typedef struct HaylenPlatformSystemStateLanguages {
+    HaylenStruct header;
+    const HaylenString* tags;
+    size_t tagsCount;
+} HaylenPlatformSystemStateLanguages;
+
+// The id of the type of `HaylenPlatformSystemStateLanguages`, the hash of `haylen.platform.SystemState.Languages`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_STATE_LANGUAGES_TYPE = 0x52E0F9525A771380ULL;
+
+// The accessibility settings of the system, where a platform that has no such setting reports its default.
+typedef struct HaylenPlatformSystemStateAccessibilitySettings {
+    HaylenStruct header;
+    float textScale;
+    const float* textSizes;
+    size_t textSizesCount;
+    bool reducedMotion;
+    bool highContrast;
+    bool reducedTransparency;
+    bool screenReader;
+    const HaylenColor* colors;
+    size_t colorsCount;
+} HaylenPlatformSystemStateAccessibilitySettings;
+
+// The id of the type of `HaylenPlatformSystemStateAccessibilitySettings`, the hash of `haylen.platform.SystemState.AccessibilitySettings`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_SETTINGS_TYPE = 0x3A72EE6F6730CA6AULL;
+
+// An action of the screen reader on an element of the tree that the service `Accessibility` took.
+typedef struct HaylenPlatformSystemStateAccessibilityAction {
+    HaylenStruct header;
+    uint64_t element;
+    uint32_t action;
+    uint32_t selectionStart;
+    uint32_t selectionEnd;
+    HaylenString text;
+} HaylenPlatformSystemStateAccessibilityAction;
+
+// The id of the type of `HaylenPlatformSystemStateAccessibilityAction`, the hash of `haylen.platform.SystemState.AccessibilityAction`.
+static const uint64_t HAYLEN_PLATFORM_SYSTEM_STATE_ACCESSIBILITY_ACTION_TYPE = 0x21C1CED2FFA8BF4DULL;
 
 // Whether a display shows light or dark colors.
 enum HaylenPlatformDisplaysAppearance { HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_UNSPECIFIED = 0, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_LIGHT = 1, HAYLEN_PLATFORM_DISPLAYS_APPEARANCE_DARK = 2 };
@@ -266,6 +336,49 @@ typedef struct HaylenPlatformUserDataTable {
     // Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it.
     HaylenResult (*getRefusal)(void* self, HaylenString* result, HaylenError* error);
 } HaylenPlatformUserDataTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformSystemStateTable`.
+static const char HAYLEN_PLATFORM_SYSTEM_STATE_SERVICE[] = "haylen.platform.SystemState";
+
+// What the system tells the engine whenever it changes, which the runtime of every platform reports from any thread and the engine reads on the frame thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages of the person and the accessibility settings, which belong to the process so every app that starts reads the last report, and the memory warnings, the links that open the app and the actions of the screen reader. The plugin of the runtime provides it.
+typedef struct HaylenPlatformSystemStateTable {
+    // Reports the theme.
+    void (*setTheme)(void* self, uint32_t theme);
+    // Reports the battery.
+    HaylenResult (*setBattery)(void* self, const HaylenPlatformSystemStateBattery* battery, HaylenError* error);
+    // Reports the power saving mode.
+    void (*setPowerSaving)(void* self, uint32_t mode);
+    // Reports the thermal state.
+    void (*setThermalState)(void* self, uint32_t state);
+    // Reports the time zone.
+    HaylenResult (*setTimeZone)(void* self, HaylenString zone, HaylenError* error);
+    // Reports the languages the person prefers. A text that is no language tag is left out with a warning, and the canonical form of each tag stays once.
+    HaylenResult (*setLanguages)(void* self, const HaylenPlatformSystemStateLanguages* languages, HaylenError* error);
+    // Reports the accessibility settings.
+    HaylenResult (*setAccessibilitySettings)(void* self, const HaylenPlatformSystemStateAccessibilitySettings* settings, HaylenError* error);
+    // Tells that the device runs short of memory, which the app hears at its next frame.
+    void (*raiseMemoryWarning)(void* self, uint32_t level);
+    // Hands over a link that opened the app or reached it while it runs, which the app hears as `linkOpened`.
+    HaylenResult (*receiveLink)(void* self, HaylenString url, HaylenError* error);
+    // Hands over an action of the screen reader, which the interface of the app takes at its next frame.
+    HaylenResult (*performAccessibility)(void* self, const HaylenPlatformSystemStateAccessibilityAction* action, HaylenError* error);
+    // Answers a number that grows with every report that changes the theme, the battery, the power saving mode, the thermal state, the time zone, the languages or the accessibility settings, so the engine reads them again only when it grew.
+    uint64_t (*getRevision)(void* self);
+    // Answers the theme as the platform last reported it, light before any report.
+    uint32_t (*getTheme)(void* self);
+    // Answers the battery as the platform last reported it.
+    void (*getBattery)(void* self, HaylenPlatformSystemStateBattery* result);
+    // Answers the power saving mode as the platform last reported it.
+    uint32_t (*getPowerSaving)(void* self);
+    // Answers the thermal state as the platform last reported it.
+    uint32_t (*getThermalState)(void* self);
+    // Answers the time zone as the platform last reported it.
+    HaylenResult (*getTimeZone)(void* self, HaylenString* result, HaylenError* error);
+    // Answers the languages the person prefers as the platform last reported them.
+    HaylenResult (*getLanguages)(void* self, HaylenPlatformSystemStateLanguages* result, HaylenError* error);
+    // Answers the accessibility settings as the platform last reported them.
+    HaylenResult (*getAccessibilitySettings)(void* self, HaylenPlatformSystemStateAccessibilitySettings* result, HaylenError* error);
+} HaylenPlatformSystemStateTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformCrashReportsTable`.
 static const char HAYLEN_PLATFORM_CRASH_REPORTS_SERVICE[] = "haylen.platform.CrashReports";
