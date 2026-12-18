@@ -63,6 +63,10 @@ const Material3D::Options& Material3D::getOptions() const noexcept {
 
 void Material3D::setOptions(const Options& value) {
     check(value);
+    if (state->options == value) {
+        return;
+    }
+
     state->options = value;
     ++state->version;
 }
@@ -104,8 +108,9 @@ void Material3D::set(std::string_view name, math::Vec3 value) {
 }
 
 void Material3D::set(std::string_view name, math::Color value) {
-    state->values.set(getValuedShader(), name, value);
-    ++state->version;
+    if (state->values.set(getValuedShader(), name, value)) {
+        ++state->version;
+    }
 }
 
 void Material3D::set(std::string_view name, const math::Mat4& value) {
@@ -113,13 +118,15 @@ void Material3D::set(std::string_view name, const math::Mat4& value) {
 }
 
 void Material3D::set(std::string_view name, std::span<const float> values) {
-    state->values.set(getValuedShader(), name, values);
-    ++state->version;
+    if (state->values.set(getValuedShader(), name, values)) {
+        ++state->version;
+    }
 }
 
 void Material3D::setTexture(std::string_view name, graphics::Texture texture) {
-    state->values.setTexture(getValuedShader(), name, std::move(texture));
-    ++state->version;
+    if (state->values.setTexture(getValuedShader(), name, std::move(texture))) {
+        ++state->version;
+    }
 }
 
 std::vector<float> Material3D::get(std::string_view name) const {
