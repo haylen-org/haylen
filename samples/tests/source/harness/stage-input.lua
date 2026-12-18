@@ -22,9 +22,9 @@ StageInput.markerGlow = 2.6
 StageInput.markerOutline = {color = '#D9101420', width = 1.5, hiddenOpacity = 0.5}
 StageInput.selectedOutline = {color = '#FFFFFFFF', width = 3, hiddenOpacity = 0.7}
 
--- The length of the arrows of the gizmo of the selected handle in points of the screen, the share of that length where the automatic run presses an arrow, and the room in points around the arrows, their cones and squares that the name of the handle stays off.
+-- The length of the arrows of the gizmo of the selected handle in points of the screen, the shares of that length where the automatic run may press an arrow, in the order it tries them, and the room in points around the arrows, their cones and squares that the name of the handle stays off.
 StageInput.gizmoSize = 120
-StageInput.gizmoGrip = 0.75
+StageInput.gizmoGrips = {0.75, 0.6, 0.9, 0.5}
 StageInput.gizmoRoom = 16
 
 -- How long a press of the action button may last to count as a tap rather than a hold.
@@ -42,6 +42,9 @@ StageInput.tourSteerFrames = 8
 StageInput.tourArrowFrames = 8
 StageInput.tourTravel = m.vec2(90, 40)
 StageInput.tourArrowTravel = 40
+
+-- The steps that lay the gizmo where the first grip of its arrow meets the marker of another handle, each one taking the arrow on the screen where the step before left the gizmo.
+StageInput.overMarkerSteps = 3
 
 -- The actions of the play area that move what the stepper `Move` picks, act and pick the next handle.
 StageInput.actions = {
@@ -165,25 +168,46 @@ end
 -- The points of the screen where the gizmo of a handle shows through the camera `eye`: its middle and the tip of each arrow it shows, or `nil` while it lies behind the camera.
 function StageInput:gizmoArrows(handle, eye)
     local at = self.gizmo.position
-    local x, y, depth = eye:project(at)
-    local ux, uy, upDepth = eye:project(at + eye.up)
-    local perMeter = math.sqrt((ux - x) ^ 2 + (uy - y) ^ 2)
-    if depth <= 0 or upDepth <= 0 or perMeter < 1.0e-6 then
+    local middle = StageInput.screenScale(eye, at)
+    if not middle then
         return nil
     end
-    local length = StageInput.gizmoSize / perMeter
     local axes = {m.vec3(1, 0, 0), m.vec3(0, 0, 1)}
     if handle.plane == 'wall' then
         axes[3] = m.vec3(0, 1, 0)
     end
     local tips = {}
     for _, axis in ipairs(axes) do
-        local tx, ty, tipDepth = eye:project(at + axis * length)
-        if tipDepth > 0 then
-            tips[#tips + 1] = m.vec2(tx, ty)
+        local offset = StageInput.arrowOffset(eye, at, axis)
+        if offset then
+            tips[#tips + 1] = middle + offset
         end
     end
-    return m.vec2(x, y), tips
+    return middle, tips
+end
+
+-- Where the point `at` of the world shows on the screen of the camera `eye` and how many points of the screen one meter spans there, or `nil` while it lies behind the camera.
+function StageInput.screenScale(eye, at)
+    local x, y, depth = eye:project(at)
+    local ux, uy, upDepth = eye:project(at + eye.up)
+    local perMeter = math.sqrt((ux - x) ^ 2 + (uy - y) ^ 2)
+    if depth <= 0 or upDepth <= 0 or perMeter < 1.0e-6 then
+        return nil
+    end
+    return m.vec2(x, y), perMeter
+end
+
+-- The arrow of the axis `axis` of a gizmo at the point `at` on the screen of the camera `eye`, from its middle to its tip, which a view along the axis shortens, or `nil` while either end lies behind the camera.
+function StageInput.arrowOffset(eye, at, axis)
+    local middle, perMeter = StageInput.screenScale(eye, at)
+    if not middle then
+        return nil
+    end
+    local tx, ty, depth = eye:project(at + axis * (StageInput.gizmoSize / perMeter))
+    if depth <= 0 then
+        return nil
+    end
+    return m.vec2(tx, ty) - middle
 end
 
 -- The rectangle of the screen around the middle and the arrows of the gizmo, grown by the room that the name of its handle stays off.
@@ -668,9 +692,17 @@ function StageInput:followTourArrow(handle, tour, step)
         if not arrow then
             return
         end
-        local x, y = self:project(handle)
-        arrow.from = m.vec2(x, y) + arrow.direction * (StageInput.gizmoSize * StageInput.gizmoGrip)
+        self:checkTourArrowBesideMarker(handle, arrow)
+        local eye = self.test:eye(handle.pane)
+        local middle = StageInput.screenScale(eye, handle.get())
+        local offset = StageInput.arrowOffset(eye, handle.get(), arrow.axis)
+        arrow.from = middle and offset and self:arrowGrip(handle, middle, offset)
         arrow.start = StageInput.inBox(handle, handle.get())
+        if not arrow.from then
+            tour.arrow = nil
+            self:checkTourArrow(handle, arrow)
+            return
+        end
         arrow.claimed = self:claim(arrow.from.x, arrow.from.y) and self.gizmoHeld and self.gizmo.held == arrow.name
         return
     end
@@ -685,6 +717,77 @@ function StageInput:followTourArrow(handle, tour, step)
     end
     self:drop(at.x, at.y)
     self:checkTourArrow(handle, arrow)
+end
+
+-- The point of the screen where the automatic run presses the arrow of the gizmo whose middle shows at `middle` and whose arrow runs over `offset` on the screen: the first share of `StageInput.gizmoGrips` whose point lies clear of the marker of every other handle, since a press on a marker takes its handle, or `nil` when the marker of another handle covers every one.
+function StageInput:arrowGrip(handle, middle, offset)
+    for _, share in ipairs(StageInput.gizmoGrips) do
+        local point = middle + offset * share
+        local clear = true
+        for _, other in ipairs(self.handles) do
+            if other ~= handle and self:markerDistance(other, point.x, point.y) <= StageInput.handleRadius then
+                clear = false
+            end
+        end
+        if clear then
+            return point
+        end
+    end
+    return nil
+end
+
+-- Settles whether the automatic run takes an arrow of the gizmo when the marker of another handle of its pane covers the point where it presses the arrow first, as the gizmo stands where the handles of a test lead it. For that one press the gizmo stands where its first grip meets that marker, then goes back to its handle. A handle alone in its pane has no other marker to check.
+function StageInput:checkTourArrowBesideMarker(handle, arrow)
+    local gizmo, eye = self:shownGizmo()
+    local other = nil
+    for _, each in ipairs(self.handles) do
+        local _, _, front = self:project(each)
+        if not other and each ~= handle and each.pane == handle.pane and front then
+            other = each
+        end
+    end
+    if not gizmo or not other then
+        return
+    end
+
+    -- The gizmo moves on the plane through the handle that faces the camera until its first grip lands on the marker.
+    local x, y = self:project(other)
+    local marker = m.vec2(x, y)
+    local facing = m.planeFromPoint(eye.forward, handle.get())
+    local at = handle.get()
+    for _ = 1, StageInput.overMarkerSteps do
+        local offset = StageInput.arrowOffset(eye, at, arrow.axis)
+        if not offset then
+            break
+        end
+        local middle = marker - offset * StageInput.gizmoGrips[1]
+        local hit = eye:ray(middle.x, middle.y):cast(facing)
+        if not hit then
+            break
+        end
+        at = hit.point
+    end
+
+    gizmo.position = at
+    local middle = StageInput.screenScale(eye, at)
+    local offset = StageInput.arrowOffset(eye, at, arrow.axis)
+    local grip = middle and offset and self:arrowGrip(handle, middle, offset)
+    local claimed = grip ~= nil and self:claim(grip.x, grip.y) and self.gizmoHeld and gizmo.held == arrow.name
+    if grip then
+        self:drop(grip.x, grip.y)
+    end
+    gizmo.position = handle.get()
+    local detail
+    if claimed then
+        detail = string.format('The arrow %s took the press beside the marker of %s.', arrow.name, other.text)
+    elseif not grip then
+        detail = string.format('The marker of %s covers every point where the run presses the arrow %s.', other.text, arrow.name)
+    else
+        detail = string.format('The press at the arrow %s beside the marker of %s did not take it.', arrow.name, other.text)
+    end
+    local test = self.test
+    test.results = test.results or Results(test.entry.code)
+    test.results:set('stageArrowBesideMarker-' .. handle.id, claimed and 'pass' or 'fail', string.format('An arrow of the gizmo of the handle %s takes the press of the run beside the marker of another handle', handle.text), detail)
 end
 
 -- Settles whether the name of the selected handle stands clear of every arrow of its gizmo, which the label drew in the frame before, as a person sees it before they grab an arrow.
@@ -759,7 +862,9 @@ function StageInput:checkTourArrow(handle, arrow)
     local across = (target - start) - arrow.axis * along
     local moved = arrow.claimed and StageInput.isFinite(target) and math.abs(along) > 1.0e-4 and across:length() < 1.0e-3
     local detail
-    if not arrow.claimed then
+    if not arrow.from then
+        detail = string.format('The markers of other handles cover every point where the run presses the arrow %s.', arrow.name)
+    elseif not arrow.claimed then
         detail = string.format('The press at the arrow %s of the gizmo did not take it.', arrow.name)
     else
         detail = string.format('The arrow %s took it from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f).', arrow.name, start.x, start.y, start.z, target.x, target.y, target.z)
