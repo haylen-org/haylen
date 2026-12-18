@@ -10,6 +10,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/io/Package.hpp"
 #include "io/CompositePackage.hpp"
+#include "platform/AccessibilityService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/SystemFontReader.hpp"
 #include "platform/SystemFontsService.hpp"
@@ -26,7 +27,7 @@ namespace haylen::platform {
 
 port::Services LinuxServices::create() {
     const auto services = std::make_shared<LinuxServices>();
-    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .provisions = {port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
+    return {.platform = services, .displays = services, .desktop = services, .provisions = {port::Provision::of(std::make_shared<AccessibilityService>(&LinuxAccessibility::isWanted, &LinuxAccessibility::update, &LinuxAccessibility::announce)), port::Provision::of(std::make_shared<SystemFontsService>(&LinuxFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<LinuxLinks>())}};
 }
 
 std::string_view LinuxServices::getName() const noexcept {
@@ -161,18 +162,6 @@ void LinuxServices::updateWindow() {
 
 HaylenNativeWindow LinuxServices::getNativeWindow() {
     return {.handle = NativeWindow::getHandle(), .display = NativeWindow::getDisplay()};
-}
-
-bool LinuxServices::isTreeWanted() {
-    return LinuxAccessibility::isWanted();
-}
-
-void LinuxServices::update(std::span<const AccessibilityElement> elements, std::uint64_t focused) {
-    LinuxAccessibility::update(elements, focused);
-}
-
-void LinuxServices::announce(std::string_view text, bool interrupt) {
-    LinuxAccessibility::announce(text, interrupt);
 }
 
 } // namespace haylen::platform
