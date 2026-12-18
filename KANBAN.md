@@ -2923,7 +2923,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** A linha 3d-render-4 tem o desenho aprovado: Camera3D::Post como a única cadeia de pós, PostSettings3D como ponto de extensão das opções por câmera, os estágios Display e Output com PostMaterial3D, máscaras por camada e stencil e as transições 3D por SceneManager::addEffect. Grupo 2 (efeitos de pós das câmeras 3D, os materiais e a cadeia) pronto no ramo 3d-render-7 (939b97958): a run de push e os testes na round7 (Vulkan, OpenGL, WebGPU, WebGL2, sem janela, GCC e web) passam. As capturas antes e depois estão em haylen-review/captures/3d-render-4.
+- **Progress:** A linha 3d-render-4 tem o desenho aprovado: Camera3D::Post como a única cadeia de pós, PostSettings3D como ponto de extensão das opções por câmera, os estágios Display e Output com PostMaterial3D, máscaras por camada e stencil e as transições 3D por SceneManager::addEffect. Grupo 2 (efeitos de pós das câmeras 3D, os materiais e a cadeia) pronto no ramo 3d-render-7 (939b97958): a run de push e os testes na round7 (Vulkan, OpenGL, WebGPU, WebGL2, sem janela, GCC e web) passam. As capturas antes e depois estão em haylen-review/captures/3d-render-4. Grupo 3 no ramo 3d-render-8 (7d7df5c6f). Grupo 4, com as transições de cena 3D que leem a profundidade das duas cenas, no 3d-render-9 (9a1d75ec5), que contém os grupos 2 e 3 e a impressão dos relatórios de queda do compilador de shaders na CI do macOS. A run de push e os testes na round7 em todas as APIs passam.
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
 
 #### Description
