@@ -22,19 +22,20 @@ void AppleOutputs::announce(std::uint32_t number) {
 }
 
 // The scene that UIKit connects for an external display holds the window of its output. A display that only Stage Manager extends to has no such scene.
-void AppleOutputs::open(std::uint32_t number, std::string_view display, const gpu::Surface& surface) {
-    Entry& entry = entries[number];
+std::string AppleOutputs::open(std::uint32_t number, std::string_view display, const gpu::Surface& surface) {
+    UIWindowScene* found = nil;
     for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
         if ([scene.session.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive] && std::string_view(AppleDisplays::getId(static_cast<UIWindowScene*>(scene).screen).UTF8String) == display) {
-            entry.scene = static_cast<UIWindowScene*>(scene);
+            found = static_cast<UIWindowScene*>(scene);
         }
     }
 
-    if (entry.scene == nil) {
-        entry.report = {.ending = Output::Ending::Unsupported, .reason = "UIKit shows an output only on an external display whose scene it connected, and the display \"" + std::string(display) + "\" has none."};
-        announce(number);
-        return;
+    if (found == nil) {
+        return "UIKit shows an output only on an external display whose scene it connected, and the display \"" + std::string(display) + "\" has none.";
     }
+
+    Entry& entry = entries[number];
+    entry.scene = found;
 
     entry.window = static_cast<HaylenDisplaySceneDelegate*>(entry.scene.delegate).window;
     entry.view = [[HaylenOutputView alloc] initWithOutput:number frame:entry.window.bounds];
@@ -49,6 +50,7 @@ void AppleOutputs::open(std::uint32_t number, std::string_view display, const gp
     entry.report.surface->layer = (__bridge void*)entry.view.layer;
     entry.report.surface->transparent = false;
     resize(number);
+    return {};
 }
 
 void AppleOutputs::close(std::uint32_t number) {
@@ -69,9 +71,9 @@ void AppleOutputs::clear(UIWindow* window) {
     window.rootViewController = controller;
 }
 
-Host::OutputReport AppleOutputs::getReport(std::uint32_t number) {
+OutputReport AppleOutputs::getReport(std::uint32_t number) {
     const auto found = entries.find(number);
-    return found != entries.end() ? found->second.report : Host::OutputReport{.ending = Output::Ending::App};
+    return found != entries.end() ? found->second.report : OutputReport{.ending = Output::Ending::App};
 }
 
 // The drawable covers the view in the pixels of its screen.

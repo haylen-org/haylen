@@ -25,6 +25,7 @@
 #include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/SafeAreaSimulation.hpp"
 #include "haylen/platform/TurnScreenClient.hpp"
 #include "platform/SafeAreaService.hpp"
@@ -177,6 +178,7 @@ class EnginePlatform final {
 
     NativeCallsClient nativeCalls;
     GamepadsClient gamepads;
+    OutputsClient platformOutputs;
     std::unique_ptr<Bridge> bridge;
     std::unique_ptr<System> system;
     std::unique_ptr<input::GamepadMotion> gamepadMotion;

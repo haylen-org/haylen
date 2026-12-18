@@ -26,6 +26,7 @@
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/OutputsService.hpp"
 #include "platform/Player.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -64,10 +65,12 @@
 #import "platform/apple/CatalystWindow.hpp"
 #import "platform/apple/HaylenAccessibilityView.h"
 #include "platform/sdl/Clipboard.hpp"
-#if TARGET_OS_OSX
 #include "platform/sdl/Runtime.hpp"
-#else
+#if !TARGET_OS_OSX
 #import "platform/apple/AppleGamepads.hpp"
+#endif
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+#import "platform/apple/AppleOutputs.hpp"
 #endif
 
 namespace haylen::platform {
@@ -90,6 +93,7 @@ port::Services AppleServices::create() {
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &sdl::Runtime::pollGamepads, .motion = &sdl::Runtime::setGamepadMotion, .rumble = &sdl::Runtime::rumbleGamepad})));
     const auto desktop = std::make_shared<DesktopService>(DesktopService::Functions{.style = &AppleDesktop::setStyle, .background = &AppleDesktop::setBackground, .frame = &AppleDesktop::setFrame, .passthrough = &AppleDesktop::setPassthrough, .drag = &AppleDesktop::startDrag, .watch = &AppleDesktop::watch, .update = &AppleDesktop::update, .nativeWindow = &AppleDesktop::getNativeWindow});
     registered.provisions.push_back(port::Provision::of(desktop));
+    registered.provisions.push_back(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &sdl::Runtime::openOutput, .close = &sdl::Runtime::closeOutput, .report = &sdl::Runtime::getOutputReport})));
 #else
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     registered.provisions.push_back(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AppleGamepads::poll, .motion = &AppleGamepads::setMotion, .rumble = &AppleGamepads::rumble})));
@@ -99,6 +103,9 @@ port::Services AppleServices::create() {
     registered.provisions.push_back(port::Provision::of(std::make_shared<AppleWindowSize>()));
 #endif
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+    // UIKit shows the outputs of iPhones and iPads in the scenes of their external displays, while Mac Catalyst, tvOS and visionOS show an app on the display of its window alone.
+    registered.provisions.push_back(port::Provision::of(std::make_shared<OutputsService>(OutputsService::Functions{.open = &AppleServices::openOutput, .close = &AppleOutputs::close, .report = &AppleOutputs::getReport, .externalDisplays = &AppleOutputs::setAccessory})));
+
     // The system of an iPad turns and resizes the window of every app with the device and the person, whatever orientations the app takes, while an iPhone gives the window the orientations of the app.
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         registered.provisions.push_back(port::Provision::of(std::make_shared<AppleTurnScreen>()));
@@ -106,6 +113,14 @@ port::Services AppleServices::create() {
 #endif
     return registered;
 }
+
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+// The surface of an output takes the samples and the vertical sync of the window of the app.
+std::string AppleServices::openOutput(std::uint32_t number, std::string_view display, const Output::Options&) {
+    const sdl::Window& window = sdl::Runtime::find()->getWindow();
+    return AppleOutputs::open(number, display, {.sampleCount = window.getSampleCount(), .vsync = window.isVsync()});
+}
+#endif
 
 void AppleServices::initialize() {
     AppleNetwork::observe();

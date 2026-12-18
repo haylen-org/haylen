@@ -111,9 +111,9 @@ void OutputWindows::closeAll() noexcept {
     entries.clear();
 }
 
-Host::OutputReport OutputWindows::getReport(std::uint32_t number) const {
+OutputReport OutputWindows::getReport(std::uint32_t number) const {
     const auto found = std::ranges::find(entries, number, &Entry::number);
-    return found != entries.end() ? found->report : Host::OutputReport{.ending = Output::Ending::App};
+    return found != entries.end() ? found->report : OutputReport{.ending = Output::Ending::App};
 }
 
 bool OutputWindows::holdsFocus() const noexcept {

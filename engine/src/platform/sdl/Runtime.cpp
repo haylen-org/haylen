@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 // The runtime holds the entry points itself and enters the main callbacks of SDL through the functions they name.
 #define SDL_MAIN_HANDLED
@@ -24,7 +25,9 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/platform/DesktopClient.hpp"
+#include "haylen/platform/SystemDisplaysClient.hpp"
 #include "platform/BoundaryGuard.hpp"
+#include "platform/ContractDisplays.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/sdl/Hints.hpp"
@@ -116,6 +119,33 @@ void Runtime::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
     if (running != nullptr) {
         running->gamepads.setMotion(sensors);
     }
+}
+#endif
+
+#if !defined(__EMSCRIPTEN__) && (!defined(__APPLE__) || TARGET_OS_OSX)
+// The display of an output may have disconnected since the app asked for it, and the window system may refuse the window.
+std::string Runtime::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
+    const std::vector<Display> displays = ContractDisplays::read(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel()));
+    const auto found = std::ranges::find(displays, display, &Display::id);
+    if (found == displays.end()) {
+        return "The display \"" + std::string(display) + "\" disconnected before its output opened.";
+    }
+
+    try {
+        running->outputs.open(number, *found, options, running->window);
+    } catch (const std::runtime_error& error) {
+        return error.what();
+    }
+
+    return {};
+}
+
+void Runtime::closeOutput(std::uint32_t number) {
+    running->outputs.close(number);
+}
+
+OutputReport Runtime::getOutputReport(std::uint32_t number) {
+    return running->outputs.getReport(number);
 }
 #endif
 

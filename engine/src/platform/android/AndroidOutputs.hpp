@@ -18,7 +18,7 @@
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
-#include "platform/Host.hpp"
+#include "platform/OutputReport.hpp"
 #include "platform/android/AndroidGraphics.hpp"
 
 namespace haylen::platform {
@@ -34,7 +34,11 @@ class AndroidOutputs final {
     static void close(std::uint32_t number);
 
     // The report of an output on the frame thread, which makes the drawable of a new window for the graphics of the activity.
-    [[nodiscard]] static Host::OutputReport getReport(std::uint32_t number, const AndroidGraphics& graphics);
+    [[nodiscard]] static OutputReport getReport(std::uint32_t number, const AndroidGraphics& graphics);
+
+    // Prepares the window of a display of a plugin for the graphics of the activity, through another drawable of the context of OpenGL ES that the output keeps until `releaseProvided`, while a device of Vulkan draws into the window itself. Both run on the frame thread.
+    [[nodiscard]] static gpu::Surface prepareProvided(std::uint32_t number, const gpu::Surface& native, const AndroidGraphics& graphics);
+    static void releaseProvided(std::uint32_t number) noexcept;
 
     // Mark the frames of the frame thread, so the windows that went before a frame began are let go of once the frame read their end.
     static void beginFrame() noexcept;
@@ -82,6 +86,7 @@ class AndroidOutputs final {
     static std::uint64_t retiredSequence;
     static std::uint64_t frameSequence;
     static std::uint64_t releasedSequence;
+    static std::unordered_map<std::uint32_t, std::unique_ptr<gpu::GlContext>>& providedDrawables;
 };
 
 } // namespace haylen::platform

@@ -1,6 +1,6 @@
 {
   "context": "platform",
-  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
+  "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
       "name": "AnswerState",
@@ -10,6 +10,20 @@
         {"name": "prompt", "documentation": "The system did not show the prompt that the call needs, such as a browser without a recent input of the person."},
         {"name": "denied", "documentation": "The person or the system refused the call."},
         {"name": "unsupported", "documentation": "The platform has no such capability, or the project of the app lacks a requirement."}
+      ]
+    },
+    {
+      "name": "GpuSurfaceKind",
+      "documentation": "What the handles of a surface that the GPU device draws into are.",
+      "values": [
+        {"name": "metalLayer", "documentation": "A `CAMetalLayer` in `layer`."},
+        {"name": "win32", "documentation": "An `HWND` in `window` and the `HINSTANCE` of the process in `display`."},
+        {"name": "xlib", "documentation": "An X11 `Window` in `window` and its `Display` in `display`."},
+        {"name": "wayland", "documentation": "A Wayland `wl_surface` in `window` and its `wl_display` in `display`."},
+        {"name": "android", "documentation": "An `ANativeWindow` in `window`."},
+        {"name": "webCanvas", "documentation": "The canvas of the page under the selector in `canvas`."},
+        {"name": "gl", "documentation": "The context of OpenGL, OpenGL ES or WebGL2 of the engine in `gl`, which owns the drawable and which only the runtimes of the engine make."},
+        {"name": "port", "documentation": "The native handles of the window of a port in `window` and `display`, which only the device of the port reads."}
       ]
     }
   ],
@@ -41,6 +55,25 @@
         {"name": "top", "type": "f32", "documentation": "The inset from the top edge."},
         {"name": "right", "type": "f32", "documentation": "The inset from the right edge."},
         {"name": "bottom", "type": "f32", "documentation": "The inset from the bottom edge."}
+      ]
+    },
+    {
+      "name": "GpuSurface",
+      "documentation": "A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.",
+      "fields": [
+        {"name": "kind", "type": "enum<GpuSurfaceKind>", "documentation": "What the handles are."},
+        {"name": "layer", "type": "u64", "documentation": "The layer of a `metalLayer` surface."},
+        {"name": "window", "type": "u64", "documentation": "The window of the surface."},
+        {"name": "display", "type": "u64", "documentation": "The display or the process that the window belongs to."},
+        {"name": "canvas", "type": "string", "documentation": "The selector of the canvas of a `webCanvas` surface."},
+        {"name": "gl", "type": "u64", "documentation": "The context of a `gl` surface."},
+        {"name": "width", "type": "i32", "documentation": "The width of the drawable."},
+        {"name": "height", "type": "i32", "documentation": "The height of the drawable."},
+        {"name": "windowWidth", "type": "i32", "documentation": "The width of the window."},
+        {"name": "windowHeight", "type": "i32", "documentation": "The height of the window."},
+        {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel."},
+        {"name": "vsync", "type": "bool", "documentation": "Whether the surface presents at the refresh of its display."},
+        {"name": "transparent", "type": "bool", "documentation": "Whether the window shows what lies behind it through the alpha of its pixels."}
       ]
     }
   ],
@@ -2092,6 +2125,111 @@
           "parameters": [
             {"name": "fields", "type": "list<struct<Field>>", "documentation": "The fields on the screen."},
             {"name": "tapSlop", "type": "f32", "documentation": "The slop of a tap in framebuffer pixels."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Outputs",
+      "kind": "singleton",
+      "documentation": "The outputs of the app on the displays that do not show its window, such as a monitor, a TV or a projector, each a surface that the GPU device of the app draws into. The runtime posts `outputChanged` to `haylen.platform.EventQueue` for an output whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The runtime of a platform provides it where the platform shows an app on other displays.",
+      "absent": "This platform shows the app on the display of its window alone.",
+      "enums": [
+        {
+          "name": "Ending",
+          "documentation": "Why an output ended.",
+          "values": [
+            {"name": "app", "documentation": "The app closed it."},
+            {"name": "person", "documentation": "The person closed its window."},
+            {"name": "disconnected", "documentation": "Its display went away."},
+            {"name": "unsupported", "documentation": "The platform cannot show it, with the reason."}
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How an output opens.",
+          "fields": [
+            {"name": "fullscreen", "type": "bool", "documentation": "Whether the output covers its display, or on a desktop shows in a window of the size."},
+            {"name": "size", "type": "vec2", "documentation": "The size in points of the window of an output that does not cover its display."},
+            {"name": "title", "type": "string", "documentation": "The title of the window of the output."},
+            {"name": "clearColor", "type": "color", "documentation": "The color of the bars around what the app draws."}
+          ]
+        },
+        {
+          "name": "Report",
+          "documentation": "What the platform reports of an output, which stays valid until the next call.",
+          "fields": [
+            {"name": "ended", "type": "bool", "documentation": "Whether the output ended."},
+            {"name": "ending", "type": "enum<Ending>", "documentation": "Why an output that ended ended."},
+            {"name": "reason", "type": "string", "documentation": "The sentence that says why the platform cannot show an output that ended as `unsupported`."},
+            {"name": "shown", "type": "bool", "documentation": "Whether the output shows on its surface."},
+            {"name": "surface", "type": "struct<GpuSurface>", "documentation": "The surface of an output that shows."},
+            {"name": "scale", "type": "f32", "documentation": "The pixels in a point of the display of the output."},
+            {"name": "placed", "type": "bool", "documentation": "Whether the window of the output reached its place on its display. A window that has not yet still takes frames, since a window system such as Wayland places a window only once it showed one."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "open",
+          "documentation": "Opens an output on a display that does not show the window, which the platform announces with `outputChanged`, and returns the sentence that says why the platform cannot show it, or an empty text when it opens.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "number", "type": "u32", "documentation": "The number of the output."},
+            {"name": "display", "type": "string", "documentation": "The id of the display."},
+            {"name": "options", "type": "struct<Options>", "documentation": "How the output opens."}
+          ],
+          "returns": {"type": "string", "documentation": "The reason of a refusal, or an empty text, which stays valid until the next call."}
+        },
+        {
+          "name": "close",
+          "documentation": "Closes an output that the app gave up or whose ending the engine read, which ends without another announcement.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "number", "type": "u32", "documentation": "The number of the output."}
+          ]
+        },
+        {
+          "name": "getReport",
+          "documentation": "Returns what the platform reports of an output, which keeps the surface of the last announcement until the engine reads the next one.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "number", "type": "u32", "documentation": "The number of the output."}
+          ],
+          "returns": {"type": "struct<Report>", "documentation": "The report."}
+        },
+        {
+          "name": "prepareSurface",
+          "documentation": "Turns the surface of a display that a plugin provides into the surface that the GPU device of the app draws the output into, such as another drawable of the context of OpenGL ES for a window of Android, which the platform keeps for the output until `releaseSurface`.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "number", "type": "u32", "documentation": "The number of the output."},
+            {"name": "native", "type": "struct<GpuSurface>", "documentation": "The surface of the display."}
+          ],
+          "returns": {"type": "struct<GpuSurface>", "documentation": "The surface that the device draws into."}
+        },
+        {
+          "name": "releaseSurface",
+          "documentation": "Lets go of what `prepareSurface` made for an output, once the GPU device let go of it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "number", "type": "u32", "documentation": "The number of the output."}
+          ]
+        },
+        {
+          "name": "setExternalDisplays",
+          "documentation": "Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "bool", "documentation": "Whether the app takes the external displays."}
           ]
         }
       ]
