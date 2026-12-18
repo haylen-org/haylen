@@ -1,0 +1,113 @@
+#include <gtest/gtest.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/platform/Bridge.hpp"
+#include "haylen/platform/NativeCallsClient.hpp"
+#include "haylen/platform/NativeRepliesClient.hpp"
+#include "haylen/platform/Screens.hpp"
+#include "platform/EnginePlatform.hpp"
+#include "platform/RuntimeServices.hpp"
+#include "support/EngineFixture.hpp"
+#include "varn/dataview/DataView.h"
+#include "varn/dataview/DataViewJson.h"
+
+namespace haylen::platform {
+
+class NativeCallsTest : public ::testing::Test {
+  protected:
+    // Opens a screen of the shop and keeps its result.
+    static void openPaywall(test::EngineFixture& fixture, std::optional<Bridge::Result>& result) {
+        (void)fixture.engine().getScreens().open("shop", "paywall", {.json = core::Json::object()}, {}, [&result](Bridge::Result value) { result = std::move(value); });
+    }
+};
+
+TEST_F(NativeCallsTest, AnswersTheCallsAndScreensOfAPlatformWithoutNativeParts) {
+    test::EngineFixture fixture({}, nullptr, {.nativeParts = false});
+    std::optional<Bridge::Result> call;
+    std::optional<Bridge::Result> screen;
+
+    (void)fixture.engine().getPlatform().call("store.purchase", {.json = core::Json::object()}, [&call](Bridge::Result value) { call = std::move(value); });
+    openPaywall(fixture, screen);
+    fixture.frames(3);
+
+    ASSERT_TRUE(call);
+    EXPECT_EQ(call->error.code, "noHandler");
+    EXPECT_EQ(call->error.message, "No native handler is registered for \"store.purchase\".");
+    ASSERT_TRUE(screen);
+    EXPECT_EQ(screen->error.code, "noHandler");
+    EXPECT_EQ(screen->error.message, "No native screen is registered for \"shop.paywall\".");
+    EXPECT_TRUE(fixture.engine().getNativePlugins().empty());
+}
+
+// A call crosses the contract with its bytes copied and its data views shared, so the native part reads the same memory that the app gave.
+TEST_F(NativeCallsTest, HandsACallToTheNativePartsWithItsBuffersAndViews) {
+    test::EngineFixture fixture;
+    fixture.host().setNativePlugins({"camera"});
+    const varn::dataview::DataView frame = varn::dataview::DataView::allocate(16);
+    const std::vector<std::byte> header{std::byte{1}, std::byte{2}};
+    const core::Json params{{"frame", varn::dataview::DataViewJson::write(frame)}, {"header", {{"$bytes", 0}}}};
+
+    (void)fixture.engine().getPlatform().call("camera.show", {.json = params, .buffers = {header}}, {});
+
+    ASSERT_EQ(fixture.host().getPlatformCalls().size(), 1U);
+    const HeadlessHost::PlatformCall& received = fixture.host().getPlatformCalls().front();
+    EXPECT_EQ(received.method, "camera.show");
+    EXPECT_EQ(core::Json::parse(received.paramsJson), params);
+    ASSERT_EQ(received.buffers.size(), 1U);
+    EXPECT_EQ(received.buffers.front(), header);
+    ASSERT_EQ(received.views.size(), 1U);
+    EXPECT_EQ(received.views.front().data(), frame.data());
+    EXPECT_EQ(fixture.engine().getNativePlugins(), std::vector<std::string>{"camera"});
+}
+
+// A script error may quote bytes that are not UTF-8, which reach the native parts replaced instead of failing the report.
+TEST_F(NativeCallsTest, ReportsAFailureWithTextThatIsNotUtf8Replaced) {
+    test::EngineFixture fixture;
+    const NativeCallsClient calls = RuntimeServices::find<NativeCallsClient>(fixture.host().getKernel());
+
+    EnginePlatform::reportToNativeParts(calls, core::Json{{"message", std::string("Broken \xff text.")}});
+
+    ASSERT_FALSE(fixture.host().getErrorReports().empty());
+    EXPECT_EQ(fixture.host().getErrorReports().back().at("message"), "Broken \xEF\xBF\xBD text.");
+}
+
+TEST_F(NativeCallsTest, CarriesTheAnswersOfNativePartsOfAnyLanguage) {
+    test::EngineFixture fixture;
+    const NativeRepliesClient replies = RuntimeServices::require<NativeRepliesClient>(fixture.host().getKernel());
+    std::optional<Bridge::Result> result;
+    std::vector<core::Json> events;
+    const core::Connection connection = fixture.engine().getPlatform().on("camera.ready", [&events](const Bridge::Payload& payload) { events.push_back(payload.json); });
+
+    const std::uint64_t id = fixture.engine().getPlatform().call("camera.scan", {.json = core::Json::object()}, [&result](Bridge::Result value) { result = std::move(value); });
+    const std::array<std::byte, 3> code{std::byte{7}, std::byte{8}, std::byte{9}};
+    const std::array<HaylenBytes, 1> buffers{HaylenBytes{.data = code.data(), .size = code.size()}};
+    replies.resolve({.id = id, .ok = true, .value = R"({"code": {"$bytes": 0}})", .buffers = buffers});
+    replies.emit({.name = "camera.ready", .payload = R"({"lens": "back"})"});
+    fixture.frames(1);
+
+    ASSERT_TRUE(result);
+    ASSERT_TRUE(result->ok);
+    ASSERT_EQ(result->value.buffers.size(), 1U);
+    EXPECT_EQ(result->value.buffers.front(), std::vector<std::byte>(code.begin(), code.end()));
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events.front().at("lens"), "back");
+
+    try {
+        replies.emit({.payload = "{}"});
+        FAIL() << "An event without a name was sent.";
+    } catch (const core::ContractError& error) {
+        EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
+    }
+}
+
+} // namespace haylen::platform

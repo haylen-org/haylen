@@ -14,7 +14,6 @@
 #include "haylen/core/Log.hpp"
 #include "platform/BoundaryGuard.hpp"
 #include "platform/Player.hpp"
-#include "platform/Services.hpp"
 #include "platform/worker/Host.hpp"
 
 // clang-format off
@@ -45,17 +44,21 @@ EM_JS(int, haylen_js_read_gamepads, (float* values, int capacity, int recordSize
 
 namespace haylen::platform::worker {
 
-// The worker needs the animation frames of the browser, which every browser that runs WebGPU or WebGL2 in workers gives them, so a browser without them gets the reason instead of frames that a timer paces on its own.
+// The worker needs the animation frames of the browser, which every browser that runs WebGPU or WebGL2 in workers gives them, so a browser without them gets the reason instead of frames that a timer paces on its own. The check follows the early phase, whose plugins of the process carry the reason to the page.
 int Runtime::run(int argc, char* argv[]) {
+    if (!Player::launchProcess(core::Kernel::Phase::Early)) {
+        return Player::getExitStatus();
+    }
+
     if (!hasAnimationFrames()) {
         const std::string reason = "This browser runs no animation frames in workers, which the Worker mode of the runtime needs. Run the runtime on the page instead.";
         core::Log::error("{}", reason);
-        Services::reportError(core::AppError(reason).toJson());
+        Player::reportFailure(core::AppError(reason).toJson());
         return 1;
     }
 
     // The module of the worker is the application of the platform, so the platform phase follows the early one at once.
-    if (!Player::launchProcess(core::Kernel::Phase::Early) || !Player::launchProcess(core::Kernel::Phase::Platform)) {
+    if (!Player::launchProcess(core::Kernel::Phase::Platform)) {
         return Player::getExitStatus();
     }
 
@@ -193,7 +196,7 @@ int Runtime::initialize(int argc, char* argv[]) {
         Player::create(argc, argv, std::make_unique<Host>(*this));
     } catch (const std::exception& error) {
         core::Log::error("The player could not start: {}", error.what());
-        Services::reportError(core::AppError(error.what()).toJson());
+        Player::reportFailure(core::AppError(error.what()).toJson());
         running = nullptr;
         delete this;
         return 1;
@@ -232,7 +235,7 @@ void Runtime::start() {
         }
     } catch (const std::exception& error) {
         core::Log::error("{}", error.what());
-        Services::reportError(core::AppError(error.what()).toJson());
+        Player::reportFailure(core::AppError(error.what()).toJson());
         closing = true;
         return;
     }

@@ -18,6 +18,7 @@ std::optional<std::string_view> Process::start(const Runtime& runtime) {
     auto plugin = std::make_unique<RuntimePlugin>(runtime.name);
     plugin->provide(getSystemState());
     plugin->provide(getEventQueue());
+    plugin->provide(getNativeReplies());
     for (void (*add)(RuntimePlugin&) : runtime.capabilities) {
         add(*plugin);
     }
@@ -42,6 +43,12 @@ SystemStateService& Process::getSystemState() noexcept {
 EventQueueService& Process::getEventQueue() noexcept {
     static EventQueueService& queue = *new EventQueueService();
     return queue;
+}
+
+// The native parts of plugins may answer until the process ends, so the replies are never destroyed.
+NativeRepliesService& Process::getNativeReplies() noexcept {
+    static NativeRepliesService& replies = *new NativeRepliesService();
+    return replies;
 }
 
 } // namespace haylen::platform

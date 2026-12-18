@@ -19,7 +19,10 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/NativeCallsClient.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/EnginePlatform.hpp"
+#include "platform/RuntimeServices.hpp"
 #include "platform/SdkShaders.hpp"
 #include "platform/headless/HeadlessHost.hpp"
 
@@ -145,7 +148,7 @@ std::unique_ptr<core::Engine> HeadlessPlayer::launchPackage(HeadlessHost& host, 
         return launch(host, playing);
     } catch (const std::exception& error) {
         core::Log::error("The launched app could not start: {}", error.what());
-        host.reportError(core::AppError(error.what()).toJson());
+        EnginePlatform::reportToNativeParts(RuntimeServices::find<NativeCallsClient>(host.getKernel()), core::AppError(error.what()).toJson());
         return nullptr;
     }
 }

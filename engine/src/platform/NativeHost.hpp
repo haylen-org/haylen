@@ -100,14 +100,8 @@ class NativeHost : public Host {
     }
     [[nodiscard]] math::Insets getSafeAreaInsets() const override;
     [[nodiscard]] float getStatusBarHeight() const override;
-    void dispatchPlatformCall(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) override;
-    void cancelPlatformCall(std::uint64_t id) override;
     [[nodiscard]] math::Insets getReservedInsets() const override;
     [[nodiscard]] bool isAppCovered() const override;
-    [[nodiscard]] std::vector<std::string> getNativePlugins() const override;
-    void reportError(const core::Json& report) override;
-    void openScreen(const ScreenRequest& request) override;
-    void cancelScreen(std::uint64_t id) override;
     [[nodiscard]] core::Kernel& getKernel() noexcept override;
     [[nodiscard]] DevelopmentSession* getDevelopmentSession() const noexcept override {
         return developmentSession.get();

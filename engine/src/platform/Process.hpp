@@ -7,6 +7,7 @@
 
 #include "haylen/port/Services.hpp"
 #include "platform/EventQueueService.hpp"
+#include "platform/NativeRepliesService.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/SystemStateService.hpp"
 
@@ -30,6 +31,9 @@ class Process final {
 
     // The events that a runtime posts through the contract, which the plugin of the runtime provides as `haylen.platform.EventQueue`.
     [[nodiscard]] static EventQueueService& getEventQueue() noexcept;
+
+    // What the native parts of plugins of a port answer, which the plugin of the runtime provides as `haylen.platform.NativeReplies`.
+    [[nodiscard]] static NativeRepliesService& getNativeReplies() noexcept;
 };
 
 } // namespace haylen::platform

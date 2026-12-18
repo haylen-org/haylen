@@ -18,6 +18,7 @@
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Application.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Plugin.hpp"
 #include "haylen/core/PluginSet.hpp"
@@ -126,6 +127,9 @@ class Player final {
 
     // Ends the running app with a failure that no app can recover from, such as a GPU that keeps no device for it. The reason reaches the log and the web page, and a window of the desktop closes with the exit status 1.
     static void fail(std::string_view reason);
+
+    // Tells the native parts of plugins about a failure that stopped the app or its start, with the JSON report of `core::AppError::toJson`, once the plugins of the process provide them.
+    static void reportFailure(const core::Json& report);
 
     // Whether an app plays, which a stop or an app without its package ends.
     [[nodiscard]] static bool isPlaying() noexcept;

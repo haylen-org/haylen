@@ -1,8 +1,5 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -11,7 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include "haylen/core/Json.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Polygon.hpp"
@@ -19,14 +15,11 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
-#include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
-#include "haylen/platform/SystemFont.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/platform/WindowStyle.hpp"
 #include "haylen/platform/native/HaylenNative.h"
 #include "haylen/port/Services.hpp"
-#include "varn/dataview/DataView.h"
 
 namespace haylen::io {
 class Package;
@@ -45,8 +38,6 @@ class Services final {
 
     static void initialize();
     static void shutdown() noexcept;
-    static void reportError(const core::Json& report);
-    [[nodiscard]] static std::vector<std::string> getNativePlugins();
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
     [[nodiscard]] static std::vector<Display> getDisplays();
@@ -69,17 +60,11 @@ class Services final {
     [[nodiscard]] static Orientation getOrientation();
     static void lockOrientation(Orientation value, std::function<void(SystemAnswer answer)> callback);
 
-    // Whether the system turns and resizes the window now whatever orientations the app takes, which a platform tells through its turn screen, whether the window fills its screen, and the turn screen itself.
     static void setStatusBar(Window::StatusBar value);
     [[nodiscard]] static float getStatusBarHeight();
     static void setSystemGestures(Window::SystemGestures value);
     [[nodiscard]] static std::optional<Fold> getFold();
     static void getCutouts(std::vector<math::Rect>& cutouts);
-
-    static void dispatch(std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views);
-    static void cancel(std::uint64_t id);
-    static void openScreen(const ScreenRequest& request);
-    static void cancelScreen(std::uint64_t id);
 
   private:
     // Throws `std::logic_error` before the runtime installed the services, which no runtime of the engine or of a port reaches.

@@ -113,9 +113,8 @@ void ApplePlugins::join(SEL selector, Done done, Ask ask) {
     }
 }
 
-// Script errors may quote bytes that are not UTF-8, which reach the plugins replaced instead of failing the report.
-void ApplePlugins::reportError(const core::Json& report) {
-    NSDictionary<NSString*, id>* error = AppleBridge::fromJson(report.dump(-1, ' ', false, core::Json::error_handler_t::replace));
+void ApplePlugins::reportError(std::string_view report) {
+    NSDictionary<NSString*, id>* error = AppleBridge::fromJson(report);
     dispatch_async(dispatch_get_main_queue(), ^{
       for (id<HaylenPlugin> plugin in getPlugins(@selector(appDidFailWithError:))) {
           [plugin appDidFailWithError:error];
