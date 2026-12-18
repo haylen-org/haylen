@@ -29,7 +29,7 @@ namespace haylen::platform {
 
 port::Services WindowsServices::create() {
     const auto services = std::make_shared<WindowsServices>();
-    return {.platform = services, .displays = services, .desktop = services, .links = services, .accessibility = services, .video = services, .fonts = services};
+    return {.platform = services, .displays = services, .desktop = services, .accessibility = services, .video = services, .fonts = services, .provisions = {port::Provision::of(std::make_shared<WindowsLinks>())}};
 }
 
 std::string_view WindowsServices::getName() const noexcept {
@@ -168,14 +168,6 @@ bool WindowsServices::hasKeyRepeats() const noexcept {
 
 SystemInfo WindowsServices::getSystemInfo() {
     return WindowsSystem::getInfo();
-}
-
-bool WindowsServices::forwardLink(std::string_view identifier, std::string_view url) {
-    return WindowsLinks::forward(identifier, url);
-}
-
-void WindowsServices::listenForLinks(std::string_view identifier) {
-    WindowsLinks::listen(identifier);
 }
 
 bool WindowsServices::isTreeWanted() {

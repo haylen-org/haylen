@@ -235,19 +235,6 @@ void Services::cancelScreen(std::uint64_t id) {
     }
 }
 
-// A platform that hands links to the running app itself never starts a process for a link, so no process forwards one.
-bool Services::forwardLink(std::string_view identifier, std::string_view url) {
-    const auto& links = getInstalled().links;
-    return links != nullptr && links->forwardLink(identifier, url);
-}
-
-void Services::listenForLinks(std::string_view identifier) {
-    if (const auto& links = getInstalled().links) {
-        links->listenForLinks(identifier);
-    }
-}
-
-// A platform that keeps every app running in the background lets every app play there.
 bool Services::isAccessibilityTreeWanted() {
     const auto& accessibility = getInstalled().accessibility;
     return accessibility != nullptr && accessibility->isTreeWanted();
