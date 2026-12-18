@@ -438,9 +438,18 @@ haylen engine configure --config Release --sanitizer address
 haylen engine configure --xcode
 ```
 
-Configures the tree of this machine, with `--config` (`Debug`, `Release` or `RelWithDebInfo`, `Debug` by default), `--sanitizer` (`address` or `thread`) and `--xcode`, which uses the Xcode generator on macOS for debugging the engine in Xcode. It also installs the hook `commit-msg` of the checkout, which checks the message of every new commit with `haylen engine commits`, as [engine commits](../reference/commands.md#engine-commits) describes. Every tree receives `HAYLEN_SHADERC`, `CMAKE_BUILD_TYPE`, `HAYLEN_SANITIZERS` and `HAYLEN_UV`, the uv that the engine tests run the tooling with, and a macOS tree targets macOS 14.0 through `CMAKE_OSX_DEPLOYMENT_TARGET`.
+Configures the tree of this machine, with `--config` (`Debug`, `Release` or `RelWithDebInfo`, `Debug` by default), `--sanitizer` (`address` or `thread`) and `--xcode`, which uses the Xcode generator on macOS for debugging the engine in Xcode. Every tree receives `HAYLEN_SHADERC`, `CMAKE_BUILD_TYPE`, `HAYLEN_SANITIZERS` and `HAYLEN_UV`, the uv that the engine tests run the tooling with, and a macOS tree targets macOS 14.0 through `CMAKE_OSX_DEPLOYMENT_TARGET`.
 
 Every build carries the GPU device of each graphics API of its platform, which `HAYLEN_GRAPHICS_APIS` lists, and the app chooses one when it runs, as the [RHI guide](../graphics/rhi.md#choosing-the-graphics-api) describes.
+
+### engine commits
+
+```sh
+haylen engine commits origin/main..HEAD
+haylen engine commits --install-hook
+```
+
+Checks that the commit messages of a range follow the rule of the repository, one short lowercase sentence after a type prefix with no body and no trailer, such as the commits of a branch before it lands. The option `--install-hook` installs the hook `commit-msg` into the checkout once, on request, so git checks each new message before it records the commit. Every worktree of the checkout shares the hook, so install it once every branch of the checkout has the command. A different hook of that name stays as it is, with a warning. Every option is in the [command reference](../reference/commands.md#engine-commits).
 
 ### engine build
 
