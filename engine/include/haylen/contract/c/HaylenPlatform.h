@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6e8ad0725e3decd6e9efff9d18d3d249180473eeed0408a4fb089972cf9aaa0e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cd977e05609376d9da8ee3cf23e5a3e3d95ed5982bca39c65e5810d6ac56e261`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+// The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 // What a read of a frame found.
 enum HaylenPlatformVideoDecoderRead { HAYLEN_PLATFORM_VIDEO_DECODER_READ_FRAME = 0, HAYLEN_PLATFORM_VIDEO_DECODER_READ_WAITING = 1, HAYLEN_PLATFORM_VIDEO_DECODER_READ_END = 2 };
@@ -51,6 +51,18 @@ typedef struct HaylenPlatformVideoDecoderAudio {
 
 // The id of the type of `HaylenPlatformVideoDecoderAudio`, the hash of `haylen.platform.VideoDecoder.Audio`.
 static const uint64_t HAYLEN_PLATFORM_VIDEO_DECODER_AUDIO_TYPE = 0x32E96262E263EBB0ULL;
+
+// What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
+typedef struct HaylenPlatformAudioPlaybackFormat {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t periodFrames;
+    uint32_t periods;
+} HaylenPlatformAudioPlaybackFormat;
+
+// The id of the type of `HaylenPlatformAudioPlaybackFormat`, the hash of `haylen.platform.AudioPlayback.Format`.
+static const uint64_t HAYLEN_PLATFORM_AUDIO_PLAYBACK_FORMAT_TYPE = 0xF7A4882B5FA64671ULL;
 
 // What an element is to a screen reader.
 enum HaylenPlatformAccessibilityRole { HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_GROUP = 0, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT = 1, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_HEADING = 2, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_IMAGE = 3, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_BUTTON = 4, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_CHECK_BOX = 5, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SWITCH = 6, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_GROUP = 7, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_RADIO_BUTTON = 8, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB_LIST = 9, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TAB = 10, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SLIDER = 11, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_TEXT_FIELD = 12, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_COMBO_BOX = 13, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PROGRESS_BAR = 14, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LIST = 15, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU = 16, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_MENU_ITEM = 17, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_SCROLL_AREA = 18, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_LINK = 19, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_DIALOG = 20, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_ALERT = 21, HAYLEN_PLATFORM_ACCESSIBILITY_ROLE_PLAY_AREA = 22 };
@@ -330,6 +342,20 @@ typedef struct HaylenPlatformEventQueueEvent {
 // The id of the type of `HaylenPlatformEventQueueEvent`, the hash of `haylen.platform.EventQueue.Event`.
 static const uint64_t HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE = 0x3D495386AF6F8050ULL;
 
+// How an output trades its delay for its power.
+enum HaylenPlatformAudioOutputLatency { HAYLEN_PLATFORM_AUDIO_OUTPUT_LATENCY_LOW = 0, HAYLEN_PLATFORM_AUDIO_OUTPUT_LATENCY_BALANCED = 1, HAYLEN_PLATFORM_AUDIO_OUTPUT_LATENCY_POWER_SAVING = 2 };
+
+// The output that the mixer asks for.
+typedef struct HaylenPlatformAudioOutputRequest {
+    HaylenStruct header;
+    uint32_t sampleRate;
+    uint32_t channels;
+    uint32_t latency;
+} HaylenPlatformAudioOutputRequest;
+
+// The id of the type of `HaylenPlatformAudioOutputRequest`, the hash of `haylen.platform.AudioOutput.Request`.
+static const uint64_t HAYLEN_PLATFORM_AUDIO_OUTPUT_REQUEST_TYPE = 0x6A7D075913460537ULL;
+
 // A decoder of one video file, which the video of the engine reads. Most decoders decode ahead of the playback on a worker of the task pool, one call at a time, and the video presents each frame at its time on its own clock. A decoder with a clock of its own, such as the video element of a browser, plays by itself on the frame thread instead: the video tells it to play and to pause, follows its time and shows the newest frame it decoded. Such a decoder may learn its size and its length after it opens, and answers a width of 0 until it knows them, while its reads of frames report its errors. The one who receives a decoder lets it go once with `release`, and no call reaches it after that.
 typedef struct HaylenPlatformVideoDecoderTable {
     // Answers what the decoder knows of its video.
@@ -349,6 +375,28 @@ typedef struct HaylenPlatformVideoDecoderTable {
     // Lets the decoder go, with the reader of its file.
     void (*release)(void* self);
 } HaylenPlatformVideoDecoderTable;
+
+// The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released.
+typedef struct HaylenPlatformAudioMixTable {
+    // Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing.
+    HaylenBytes (*render)(void* self, uint32_t frames);
+} HaylenPlatformAudioMixTable;
+
+// One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame.
+typedef struct HaylenPlatformAudioPlaybackTable {
+    // Returns what the playback plays.
+    void (*getFormat)(void* self, HaylenPlatformAudioPlaybackFormat* result);
+    // Starts reading the mix.
+    void (*start)(void* self);
+    // Stops reading the mix, which no call of the playback reads after it returns.
+    void (*stop)(void* self);
+    // Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture.
+    bool (*isLocked)(void* self);
+    // Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again.
+    HaylenString (*getFailure)(void* self);
+    // Closes the playback, which reads the mix no more.
+    void (*release)(void* self);
+} HaylenPlatformAudioPlaybackTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAccessibilityTable`.
 static const char HAYLEN_PLATFORM_ACCESSIBILITY_SERVICE[] = "haylen.platform.Accessibility";
@@ -551,6 +599,15 @@ typedef struct HaylenPlatformVideoDecodersTable {
     // Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once.
     HaylenResult (*open)(void* self, HaylenObject file, HaylenString path, HaylenObject* result, HaylenError* error);
 } HaylenPlatformVideoDecodersTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformAudioOutputTable`.
+static const char HAYLEN_PLATFORM_AUDIO_OUTPUT_SERVICE[] = "haylen.platform.AudioOutput";
+
+// The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play.
+typedef struct HaylenPlatformAudioOutputTable {
+    // Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers.
+    HaylenResult (*open)(void* self, const HaylenPlatformAudioOutputRequest* request, HaylenObject mix, HaylenObject* result, HaylenError* error);
+} HaylenPlatformAudioOutputTable;
 
 #ifdef __cplusplus
 }

@@ -9,9 +9,9 @@
 
 namespace haylen::platform {
 
-port::Services TestPortServices::create(std::filesystem::path executableFolder, std::shared_ptr<port::AudioOutput> audio) {
+port::Services TestPortServices::create(std::filesystem::path executableFolder, std::shared_ptr<TestPortAudioOutput> audio) {
     const auto services = std::make_shared<TestPortServices>(std::move(executableFolder));
-    return {.platform = services, .displays = services, .audio = std::move(audio), .provisions = {port::Provision::of(std::make_shared<TestPortSystem>()), port::Provision::of(std::make_shared<TestPortUserData>())}};
+    return {.platform = services, .displays = services, .provisions = {port::Provision::of(std::make_shared<TestPortSystem>()), port::Provision::of(std::make_shared<TestPortUserData>()), port::Provision::of(std::move(audio))}};
 }
 
 // The test port follows no theme, battery or languages of a system, so every app hears the defaults of the engine.

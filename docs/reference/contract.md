@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 25 of the contract.
+The engine follows version 26 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the audio output, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 ### `haylen.platform.VideoDecoder`
 
@@ -556,6 +556,38 @@ The audio that a read of audio decoded.
 | --- | --- | --- |
 | `samples` | `list<f32>` | The interleaved samples, which stay valid until the next read of audio. |
 | `ended` | `bool` | Whether the audio ended. |
+
+### `haylen.platform.AudioMix`
+
+An interface. The mix of the engine, which a playback of the audio output reads between its start and its stop from the one thread it plays on, such as the audio thread of the system or the run loop of a platform without threads. The engine keeps it until the playback that reads it is released. The C++ layer calls it through `platform::AudioMixClient` and implements it through `platform::AudioMixProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `render(frames: u32)` | `bytes` | `realtime` | None | Mixes the next frames, at most the `periodFrames` of the format of the playback, and returns them as interleaved 32-bit floats in that format with the front left and front right channels first. The samples stay valid until the next call, and the call allocates nothing. |
+
+### `haylen.platform.AudioPlayback`
+
+An interface. One opening of the audio output, which the mixer starts and stops and releases when it closes the output. The start and the stop never fail, and a playback that stops working after it opened says why through `getFailure`, which the frame thread asks once per frame. The C++ layer calls it through `platform::AudioPlaybackClient` and implements it through `platform::AudioPlaybackProvider`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getFormat()` | `struct<Format>` | `any` | None | Returns what the playback plays. |
+| `start()` | Nothing | `any` | None | Starts reading the mix. |
+| `stop()` | Nothing | `any` | None | Stops reading the mix, which no call of the playback reads after it returns. |
+| `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. |
+| `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. |
+| `release()` | Nothing | `any` | None | Closes the playback, which reads the mix no more. |
+
+#### The struct `AudioPlayback.Format` of platform
+
+What a playback plays, which the engine converts the mix to when it differs from the request, and the periods it keeps ahead of the speakers, which give the latency that apps read.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second. |
+| `channels` | `u32` | The channels of each frame. |
+| `periodFrames` | `u32` | The frames of one period, the most that the playback asks the mix for at once. |
+| `periods` | `u32` | The periods that the playback keeps ahead of the speakers. |
 
 ### `haylen.platform.Accessibility`
 
@@ -1203,6 +1235,36 @@ Without a provider: This platform has no decoder of video files.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `open(file: object<io.PackageReader>, path: string)` | `object<VideoDecoder>` | `any` | `failed`, `unsupported` | Opens a decoder of the video file that a reader reads, on a worker of the I/O pool, so several may open at once. The decoder takes the reader and releases it with itself, and a call that fails releases the reader at once. |
+
+### `haylen.platform.AudioOutput`
+
+A singleton service. The audio output of a platform, which plays what the mixer of each app mixes. A runtime provides it where the audio library of the engine knows no output of the system, such as the page of a browser or the output of a port, and the mixer of a port without it keeps time without sound, as a device that nobody hears would play. The C++ layer calls it through `platform::AudioOutputClient` and implements it through `platform::AudioOutputProvider`.
+
+Without a provider: This platform has no audio output for the engine to play through.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(request: struct<Request>, mix: object<AudioMix>)` | `object<AudioPlayback>` | `any` | `failed`, `unsupported` | Opens a playback of the output that reads the mix until it is released. The mixer opens it on a thread of its own, or on the frame thread where the platform has no other thread, and goes on without sound while the system takes its time, so the call may block until the system answers. |
+
+#### The enum `AudioOutput.Latency` of platform
+
+How an output trades its delay for its power.
+
+| Value | Description |
+| --- | --- |
+| `low` | The shortest delay that the output keeps without gaps. |
+| `balanced` | A delay that suits most apps. |
+| `powerSaving` | A longer delay that wakes the output less often. |
+
+#### The struct `AudioOutput.Request` of platform
+
+The output that the mixer asks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `sampleRate` | `u32` | The samples of each second. |
+| `channels` | `u32` | The channels of each frame. |
+| `latency` | `enum<Latency>` | How the output trades its delay for its power. |
 
 ## The context scenes
 

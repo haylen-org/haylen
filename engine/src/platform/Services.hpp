@@ -81,9 +81,6 @@ class Services final {
     static void openScreen(const ScreenRequest& request);
     static void cancelScreen(std::uint64_t id);
 
-    // The audio output that the platform registered, or null where it registered none.
-    [[nodiscard]] static std::shared_ptr<port::AudioOutput> getAudioOutput();
-
   private:
     // Throws `std::logic_error` before the runtime installed the services, which no runtime of the engine or of a port reaches.
     [[nodiscard]] static const port::Services& getInstalled();
