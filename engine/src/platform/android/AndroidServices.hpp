@@ -12,8 +12,14 @@
 #include <vector>
 
 #include "haylen/io/PackageReader.hpp"
+#include "haylen/math/Insets.hpp"
+#include "haylen/math/Rect.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
+#include "haylen/platform/Fold.hpp"
+#include "haylen/platform/Orientation.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemInfo.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/port/Services.hpp"
 #include "platform/NativeVideoDecoder.hpp"
 

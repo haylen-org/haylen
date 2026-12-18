@@ -1,0 +1,208 @@
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `accf0e2d7ee0c08d359b5df8a6c2f4a70e9de03d3773305585d3704a9e943701`.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumNames.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/math/Rect.hpp"
+#include "haylen/math/Vec2.hpp"
+
+namespace haylen::platform {
+
+// The client of the service `haylen.platform.Desktop`, which calls the table of its provider. The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop.
+class DesktopClient final {
+  public:
+    // Where clicks pass through the window to what lies under it.
+    enum class Passthrough : std::uint32_t {
+        Off,
+        Whole,
+        Regions,
+    };
+
+    // The options of the window that the platform turns into its decorations, window levels and hints at once, because they depend on each other there.
+    struct Style {
+        bool transparent{};
+        bool resizable{};
+        bool decorated{};
+        bool alwaysOnTop{};
+        bool shownInTaskbar{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformDesktopStyle toC(const Style& value) noexcept {
+            HaylenPlatformDesktopStyle result{};
+            result.header.type = HAYLEN_PLATFORM_DESKTOP_STYLE_TYPE;
+            result.header.next = value.next;
+            result.transparent = value.transparent;
+            result.resizable = value.resizable;
+            result.decorated = value.decorated;
+            result.alwaysOnTop = value.alwaysOnTop;
+            result.shownInTaskbar = value.shownInTaskbar;
+            return result;
+        }
+        [[nodiscard]] static Style fromC(const HaylenPlatformDesktopStyle& value) noexcept {
+            Style result;
+            result.transparent = value.transparent;
+            result.resizable = value.resizable;
+            result.decorated = value.decorated;
+            result.alwaysOnTop = value.alwaysOnTop;
+            result.shownInTaskbar = value.shownInTaskbar;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // A polygon of the window where the app keeps the mouse.
+    struct Region {
+        std::span<const HaylenVec2> points{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformDesktopRegion toC(const Region& value) noexcept {
+            HaylenPlatformDesktopRegion result{};
+            result.header.type = HAYLEN_PLATFORM_DESKTOP_REGION_TYPE;
+            result.header.next = value.next;
+            result.points = value.points.data();
+            result.pointsCount = value.points.size();
+            return result;
+        }
+        [[nodiscard]] static Region fromC(const HaylenPlatformDesktopRegion& value) noexcept {
+            Region result;
+            result.points = value.pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.points, value.pointsCount);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
+    struct NativeWindow {
+        std::uint64_t handle{};
+        std::uint64_t display{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformDesktopNativeWindow toC(const NativeWindow& value) noexcept {
+            HaylenPlatformDesktopNativeWindow result{};
+            result.header.type = HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE;
+            result.header.next = value.next;
+            result.handle = value.handle;
+            result.display = value.display;
+            return result;
+        }
+        [[nodiscard]] static NativeWindow fromC(const HaylenPlatformDesktopNativeWindow& value) noexcept {
+            NativeWindow result;
+            result.handle = value.handle;
+            result.display = value.display;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    static constexpr std::string_view kName = "haylen.platform.Desktop";
+    static constexpr std::string_view kAbsent = "This platform has no desktop, so the window of the app fills its screen or the place that the system gives it, takes no style, background, place, passthrough or drag of its own, and gives native libraries no window.";
+
+    DesktopClient() = default;
+    explicit DesktopClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformDesktopTable*>(object.table)), self(object.self) {}
+
+    [[nodiscard]] bool isPresent() const noexcept {
+        return table != nullptr;
+    }
+    [[nodiscard]] HaylenObject getObject() const noexcept {
+        return {table, self};
+    }
+
+    void setWindowStyle(const DesktopClient::Style& style) const {
+        if (table == nullptr) {
+            throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        const HaylenPlatformDesktopStyle styleValue = DesktopClient::Style::toC(style);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setWindowStyle(self, &styleValue, failure.getError());
+        failure.check(code, kName, "setWindowStyle");
+    }
+
+    void setWindowBackground(math::Color color) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setWindowBackground(self, core::ContractValues::toC(color));
+    }
+
+    void setWindowFrame(math::Rect frame) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setWindowFrame(self, core::ContractValues::toC(frame));
+    }
+
+    void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setMousePassthrough(self, static_cast<std::uint32_t>(mode), regions.data(), regions.size());
+    }
+
+    void startWindowDrag() const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->startWindowDrag(self);
+    }
+
+    void watchWindow() const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->watchWindow(self);
+    }
+
+    void updateWindow() const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->updateWindow(self);
+    }
+
+    [[nodiscard]] DesktopClient::NativeWindow getNativeWindow() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        HaylenPlatformDesktopNativeWindow result{};
+        table->getNativeWindow(self, &result);
+        return DesktopClient::NativeWindow::fromC(result);
+    }
+
+  private:
+    const HaylenPlatformDesktopTable* table = nullptr;
+    void* self = nullptr;
+};
+
+} // namespace haylen::platform
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::platform::DesktopClient::Passthrough> {
+    using Value = haylen::platform::DesktopClient::Passthrough;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 3> kNames{{{"off", Value::Off}, {"whole", Value::Whole}, {"regions", Value::Regions}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
+};
+
+} // namespace haylen::core
