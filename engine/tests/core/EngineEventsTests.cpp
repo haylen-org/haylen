@@ -42,7 +42,7 @@ class EngineEventsTest : public ::testing::Test {
         }
         void start(Engine& engine) override {
             // clang-format off
-            engine.getInput().listen([this](const platform::Event& event) {
+            engine.getService<input::Input>().listen([this](const platform::Event& event) {
                 ++events;
                 log.emplace_back(std::ranges::find(platform::Event::kTypeNames, event.type, &std::pair<std::string_view, platform::Event::Type>::second)->first);
             }, getLifetime());

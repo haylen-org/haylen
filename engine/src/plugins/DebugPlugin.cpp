@@ -76,7 +76,7 @@ void DebugPlugin::start(core::Engine& engine) {
     engine.getFrameComposer().reportStats(lastRendering);
 
     breadcrumbsChanged = true;
-    engine.getInput().listen([this](const platform::Event& event) { handleKey(event); }, getLifetime());
+    engine.getService<input::Input>().listen([this](const platform::Event& event) { handleKey(event); }, getLifetime());
     listener = core::Log::addListener([this](core::Log::Level level, std::string_view line) { record(level, line); });
     statsMode = engine.getConfig().debug.stats;
     statsDisplay.setItems(engine.getConfig().debug.statsItems);
@@ -443,7 +443,7 @@ void DebugPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContex
     layer.beginWindows();
 
     if (surface) {
-        selectionOverlay->draw(picker, *inspectorWindow, inspector, backend, engine.getInput());
+        selectionOverlay->draw(picker, *inspectorWindow, inspector, backend, engine.getService<input::Input>());
     }
 
     if (statsMode == debug::StatsDisplay::Mode::Full && !overlayWindow->draw(engine, backend, *this)) {

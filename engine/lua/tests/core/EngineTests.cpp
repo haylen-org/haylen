@@ -77,7 +77,7 @@ class EngineTest : public ::testing::Test {
             definition.hook<&FailingFramePlugin::endFrame>(haylen::core::Stages::kEndFrame);
         }
         void start(haylen::core::Engine& engine) override {
-            engine.getInput().listen([this](const haylen::platform::Event&) { fail(Hook::Input, "input failed"); }, getLifetime());
+            engine.getService<haylen::input::Input>().listen([this](const haylen::platform::Event&) { fail(Hook::Input, "input failed"); }, getLifetime());
         }
         void overlay(haylen::core::Engine&, const StageContext&) {
             fail(Hook::Overlay, "overlay failed");
@@ -131,7 +131,7 @@ class EngineTest : public ::testing::Test {
         }
         void start(haylen::core::Engine& engine) override {
             ++started;
-            engine.getInput().listen([this](const haylen::platform::Event&) { ++events; }, getLifetime());
+            engine.getService<haylen::input::Input>().listen([this](const haylen::platform::Event&) { ++events; }, getLifetime());
         }
         void stop(haylen::core::Engine&) override {
             ++stopped;
@@ -207,7 +207,7 @@ TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
     event.type = haylen::platform::Event::Type::KeyDown;
     event.key = haylen::input::Key::A;
     fixture.engine().handleEvent(event);
-    EXPECT_TRUE(fixture.engine().getInput().isKeyDown(haylen::input::Key::A));
+    EXPECT_TRUE(fixture.engine().getService<haylen::input::Input>().isKeyDown(haylen::input::Key::A));
     EXPECT_EQ(plugin->events, 0);
 
     // The listeners of the input and the top scene hear it in the input stage of the next frame.
@@ -249,8 +249,8 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     std::vector<std::string> log;
     const test::EventLog events(engine, log, {"appActive", "appInactive", "appBackground", "windowResized", "windowFocusLost", "windowFocusGained", "appQuitRequested"});
 
-    engine.getInput().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getViewport());
-    engine.getVirtualInput().setButton("jump", true);
+    engine.getService<haylen::input::Input>().handleEvent({.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::A}, engine.getViewport());
+    engine.getService<haylen::input::VirtualInput>().setButton("jump", true);
     const int persisted = fixture.host().getPersistCount();
 
     for (const haylen::platform::Event::Type type : {haylen::platform::Event::Type::FocusLost, haylen::platform::Event::Type::FocusGained, haylen::platform::Event::Type::Suspended, haylen::platform::Event::Type::FocusGained, haylen::platform::Event::Type::Resumed, haylen::platform::Event::Type::Resized, haylen::platform::Event::Type::QuitRequested}) {
@@ -258,8 +258,8 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     }
 
     EXPECT_EQ(log, (std::vector<std::string>{"windowFocusLost", "appInactive", "windowFocusGained", "appActive", "appBackground", "windowFocusGained", "appActive", R"(windowResized {"height":1080.0,"width":1920.0})", "appQuitRequested"}));
-    EXPECT_FALSE(engine.getInput().isKeyDown(haylen::input::Key::A));
-    EXPECT_FALSE(engine.getVirtualInput().isButtonDown("jump"));
+    EXPECT_FALSE(engine.getService<haylen::input::Input>().isKeyDown(haylen::input::Key::A));
+    EXPECT_FALSE(engine.getService<haylen::input::VirtualInput>().isButtonDown("jump"));
     EXPECT_EQ(fixture.host().getPersistCount(), persisted + 1) << "Going to the background makes the files of the app durable.";
     EXPECT_EQ(engine.getAppState(), haylen::core::Engine::AppState::Active);
 }
@@ -399,9 +399,9 @@ TEST_F(EngineTest, KeepsHeldTouchesOnTheirScreenPointAcrossAResize) {
     fixture.host().resize({1080.0F, 1920.0F});
     fixture.frames(1);
     const haylen::math::Vec2 expected = engine.getViewport().toDesign({400.0F, 300.0F});
-    ASSERT_EQ(engine.getInput().getTouches().size(), 1U);
-    EXPECT_NEAR(engine.getInput().getTouches()[0].position.x, expected.x, 1e-3F);
-    EXPECT_NEAR(engine.getInput().getTouches()[0].position.y, expected.y, 1e-3F);
+    ASSERT_EQ(engine.getService<haylen::input::Input>().getTouches().size(), 1U);
+    EXPECT_NEAR(engine.getService<haylen::input::Input>().getTouches()[0].position.x, expected.x, 1e-3F);
+    EXPECT_NEAR(engine.getService<haylen::input::Input>().getTouches()[0].position.y, expected.y, 1e-3F);
 }
 
 // An app of any orientation turns its design with the screen, so a phone turned on its side keeps the size of the design units and lays out wide.

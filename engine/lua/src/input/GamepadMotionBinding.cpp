@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -27,7 +28,7 @@ void GamepadMotionBinding::Ownership::disconnect() {
 }
 
 haylen::input::Input& GamepadMotionBinding::getInput(lua_State* L) {
-    return lua::Runtime::getEngine(L).getInput();
+    return lua::Runtime::getEngine(L).getService<haylen::input::Input>();
 }
 
 std::size_t GamepadMotionBinding::readGamepadIndex(lua_State* L, int index) {
@@ -97,7 +98,7 @@ int GamepadMotionBinding::startGamepadMotion(lua_State* L) {
         owner = lua::Owners::pushDefault(L);
     }
 
-    haylen::input::GamepadMotion& motion = lua::Runtime::getEngine(L).getGamepadMotion();
+    haylen::input::GamepadMotion& motion = lua::Runtime::getEngine(L).getService<haylen::input::GamepadMotion>();
     const std::uint64_t id = motion.start(sensors);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<Ownership>(motion, id));
@@ -164,12 +165,12 @@ int GamepadMotionBinding::gamepadTouches(lua_State* L) {
 }
 
 int GamepadMotionBinding::stop(lua_State* L) {
-    lua::Runtime::getEngine(L).getGamepadMotion().stop(lua::Userdata::check<Request>(L, 1).id);
+    lua::Runtime::getEngine(L).getService<haylen::input::GamepadMotion>().stop(lua::Userdata::check<Request>(L, 1).id);
     return 0;
 }
 
 int GamepadMotionBinding::running(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getGamepadMotion().isRunning(lua::Userdata::check<Request>(L, 1).id));
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::input::GamepadMotion>().isRunning(lua::Userdata::check<Request>(L, 1).id));
     return 1;
 }
 

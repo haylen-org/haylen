@@ -74,10 +74,10 @@ TEST_F(UiGestureLuaTest, ReportsTheDecisionsOfTheGestureArenas) {
 
     touch(haylen::platform::Event::Type::TouchMoved, 1, stick + haylen::math::Vec2{600.0F, 0.0F});
     fixture.frames(1);
-    EXPECT_GT(fixture.engine().getVirtualInput().getStick("move").x, 0.9F);
+    EXPECT_GT(fixture.engine().getService<haylen::input::VirtualInput>().getStick("move").x, 0.9F);
     touch(haylen::platform::Event::Type::TouchEnded, 1, stick + haylen::math::Vec2{600.0F, 0.0F});
     fixture.frames(1);
-    EXPECT_EQ(fixture.engine().getVirtualInput().getStick("move"), haylen::math::Vec2());
+    EXPECT_EQ(fixture.engine().getService<haylen::input::VirtualInput>().getStick("move"), haylen::math::Vec2());
 }
 
 } // namespace haylen::lua::ui
