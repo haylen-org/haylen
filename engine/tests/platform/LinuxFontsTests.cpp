@@ -28,7 +28,7 @@ TEST(LinuxFontsTest, FindsTheFilesOfTheFacesOfCharacters) {
             continue;
         }
         ++found;
-        text::TrueTypeFont font(fixture.engine().getGraphics(), SystemFontReader::read(face->file), {.face = face->face});
+        text::TrueTypeFont font(fixture.engine().getGraphics(), SystemFontReader::read(*face), {.face = face->face});
         EXPECT_TRUE(font.hasGlyph(character)) << face->name;
     }
 

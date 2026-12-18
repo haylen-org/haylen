@@ -14,7 +14,7 @@
 namespace haylen::platform {
 
 // The services of Windows: the platform, its displays, its windows among other windows, the links that start a new process of the app, UI Automation, the fonts of DirectWrite and the video decoder of Media Foundation. Windows has no handler registry in the language of the platform, so native libraries and C++ plugins answer the methods of apps, and it gates none of the permissions of the engine for a desktop app.
-class WindowsServices final : public port::PlatformService, public port::DisplayService, public port::DesktopService, public port::AccessibilityService, public port::VideoService, public port::FontService {
+class WindowsServices final : public port::PlatformService, public port::DisplayService, public port::DesktopService, public port::AccessibilityService, public port::VideoService {
   public:
     [[nodiscard]] static port::Services create();
 
@@ -49,9 +49,6 @@ class WindowsServices final : public port::PlatformService, public port::Display
     void announce(std::string_view text, bool interrupt) override;
 
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
-
-    [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) override;
-    [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) override;
 
   private:
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);

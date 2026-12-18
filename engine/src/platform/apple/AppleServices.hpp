@@ -16,7 +16,7 @@
 namespace haylen::platform {
 
 // The services of Apple platforms: the platform, its displays, the screen with its safe area, orientation, status bar, gestures, fold and cutouts where the device has them, the Apple parts of plugins, the accessibility of UIKit and AppKit, the video decoder of AVFoundation and the fonts of CoreText. A Mac adds the desktop of `AppleDesktopService`, UIKit adds the audio in the background of `AppleBackgroundAudio`, and LaunchServices and UIKit hand the links that open the app to the app that runs.
-class AppleServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::AccessibilityService, public port::VideoService, public port::FontService {
+class AppleServices final : public port::PlatformService, public port::DisplayService, public port::ScreenService, public port::BridgeService, public port::AccessibilityService, public port::VideoService {
   public:
     [[nodiscard]] static port::Services create();
 
@@ -58,9 +58,6 @@ class AppleServices final : public port::PlatformService, public port::DisplaySe
     void announce(std::string_view text, bool interrupt) override;
 
     [[nodiscard]] std::unique_ptr<VideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) override;
-
-    [[nodiscard]] std::optional<SystemFont> findSystemFont(char32_t codePoint) override;
-    [[nodiscard]] std::vector<std::uint8_t> readSystemFont(const SystemFont& font) override;
 
   private:
     [[nodiscard]] static std::filesystem::path getContentStoreDirectory(std::string_view identifier);
