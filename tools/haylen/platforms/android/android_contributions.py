@@ -18,8 +18,9 @@ class AndroidContributions:
     PROJECT_FILE = "projectFile"
     ASSET_PACKS = "assetPacks"
     SECTION = "android"
-    # The API level that the engine and the template compile against, which the `haylen` library needs at least, and the one that an app targets by default.
+    # The API level that the engine and the template compile against, with its minor level, which the `haylen` library needs at least, and the one that an app targets by default.
     COMPILE_SDK = 37
+    COMPILE_SDK_MINOR = 2
     TARGET_SDK = 37
     PLATFORMS = frozenset({AndroidPlatform.PLATFORM})
     # The pattern of a name of Java and Kotlin, such as the class of the application or a package.

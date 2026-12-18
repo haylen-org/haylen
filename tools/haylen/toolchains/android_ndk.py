@@ -9,6 +9,7 @@ class AndroidNdk:
     """The pinned NDK inside the Android SDK, which the engine, its dependencies and the native libraries of apps build with, whatever other NDK the environment names, since the engine builds against its headers."""
 
     VERSION = "30.0.16248370"
+    PACKAGE = f"ndk;{VERSION}"
     # The miniaudio library plays through AAudio from Android 8.1 on, and the engine builds it without OpenSL ES, like the `minSdk` of the Android library.
     MINIMUM_API = 27
     # The ABIs of the engine: 32-bit ARM keeps the Android TV devices that still run it, and `x86_64` serves emulators.
@@ -39,6 +40,6 @@ class AndroidNdk:
         sdk = self.sdk.find()
         candidate = sdk / "ndk" / AndroidNdk.VERSION if sdk else None
         if candidate is not None and candidate.is_dir():
-            return ToolStatus("Android NDK", ToolStatus.Role.HOST, AndroidNdk.VERSION, candidate, None)
-        problem = f"The Android NDK {AndroidNdk.VERSION} is not installed. Install it with \"sdkmanager 'ndk;{AndroidNdk.VERSION}'\"."
-        return ToolStatus("Android NDK", ToolStatus.Role.HOST, None, None, problem)
+            return ToolStatus("Android NDK", ToolStatus.Role.HOST, AndroidNdk.VERSION, candidate, None, AndroidNdk.PACKAGE)
+        problem = f"The Android NDK {AndroidNdk.VERSION} is not installed. Install it with \"sdkmanager '{AndroidNdk.PACKAGE}'\"."
+        return ToolStatus("Android NDK", ToolStatus.Role.HOST, None, None, problem, AndroidNdk.PACKAGE)
