@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 41 of the contract.
+The engine follows version 43 of the contract.
 
 ## The context core
 
@@ -1643,11 +1643,12 @@ Without a provider: This platform has no desktop, so the window of the app fills
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. |
+| `setWindowStyle(style: struct<Style>)` | Nothing | `frame` | `unsupported` | Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar. |
 | `setWindowBackground(color: color)` | Nothing | `frame` | None | Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it. |
-| `setWindowFrame(frame: rect)` | Nothing | `frame` | None | Moves and sizes the content area of the window in the points of the desktop. |
-| `setMousePassthrough(mode: enum<Passthrough>, regions: list<struct<Region>>)` | Nothing | `frame` | None | Lets clicks through the window as the mode says. |
-| `startWindowDrag()` | Nothing | `frame` | None | Moves the window with the mouse while the button that went down last stays down. |
+| `setWindowFrame(frame: rect)` | Nothing | `frame` | `unsupported` | Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has. |
+| `setMousePassthrough(mode: enum<Passthrough>, regions: list<struct<Region>>)` | Nothing | `frame` | `unsupported` | Lets clicks through the window as the mode says. A platform whose window system lacks what lets clicks through a window answers `unsupported` with the reason. |
+| `startWindowDrag()` | Nothing | `frame` | `unsupported` | Moves the window with the mouse while the button that went down last stays down. A platform whose window system moves a window only from the press itself, such as a Wayland compositor, answers `unsupported` with the reason. |
+| `getWindowLimits()` | `struct<Limits>` | `frame` | None | Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with. |
 | `watchWindow()` | Nothing | `frame` | None | Starts following the window once it opened, so its moves and the changes of the displays reach the app. |
 | `updateWindow()` | Nothing | `frame` | None | Reads what happened to the window since the last frame, before every frame of the app. |
 | `getNativeWindow()` | `struct<NativeWindow>` | `frame` | None | Returns the window of the app for native libraries. |
@@ -1681,6 +1682,16 @@ A polygon of the window where the app keeps the mouse.
 | Field | Type | Description |
 | --- | --- | --- |
 | `points` | `list<vec2>` | The outline of the polygon in framebuffer pixels. |
+
+#### The struct `Desktop.Limits` of platform
+
+What the window system of the session keeps to itself, so the window of the app takes only the rest of its options.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `placesWindows` | `bool` | Whether the window system places every window itself, so the window keeps the place it gets. |
+| `choosesLevels` | `bool` | Whether the window system keeps every window at the level it chooses, so no window stays above the others. |
+| `listsEveryWindow` | `bool` | Whether the taskbar of the window system lists every window. |
 
 #### The struct `Desktop.NativeWindow` of platform
 

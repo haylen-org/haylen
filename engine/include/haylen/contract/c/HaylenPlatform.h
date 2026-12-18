@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b96bb33a73190e9b5646e943fcb68a5660d72b4b0cf186a43f4b8bdcb7a61bcd`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `dbb6f453799cfd79fc4010fa85723fcecf5c3cabfe0b92aca0a435d23bad8087`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -613,6 +613,17 @@ typedef struct HaylenPlatformDesktopRegion {
 // The id of the type of `HaylenPlatformDesktopRegion`, the hash of `haylen.platform.Desktop.Region`.
 static const uint64_t HAYLEN_PLATFORM_DESKTOP_REGION_TYPE = 0x8359FED1A3FEA8EFULL;
 
+// What the window system of the session keeps to itself, so the window of the app takes only the rest of its options.
+typedef struct HaylenPlatformDesktopLimits {
+    HaylenStruct header;
+    bool placesWindows;
+    bool choosesLevels;
+    bool listsEveryWindow;
+} HaylenPlatformDesktopLimits;
+
+// The id of the type of `HaylenPlatformDesktopLimits`, the hash of `haylen.platform.Desktop.Limits`.
+static const uint64_t HAYLEN_PLATFORM_DESKTOP_LIMITS_TYPE = 0x410B279E8D23BEE3ULL;
+
 // The window of the app for native libraries that open windows of their own over it, as `HaylenNativeWindow` of `HaylenNative.h` describes for each platform.
 typedef struct HaylenPlatformDesktopNativeWindow {
     HaylenStruct header;
@@ -1115,16 +1126,18 @@ static const char HAYLEN_PLATFORM_DESKTOP_SERVICE[] = "haylen.platform.Desktop";
 
 // The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop.
 typedef struct HaylenPlatformDesktopTable {
-    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
+    // Gives the window the decorations, the level and the taskbar presence of the style, which also decides whether the person can resize it. The platform keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen. A platform whose window system keeps the level of every window and the list of its taskbar to itself, such as a Wayland compositor, answers `unsupported` with the reason for a style that asks to stay above the other windows or to leave the taskbar.
     HaylenResult (*setWindowStyle)(void* self, const HaylenPlatformDesktopStyle* style, HaylenError* error);
     // Gives the window the color it shows where the app has not drawn yet, on a system that paints a window itself as it shows it.
     void (*setWindowBackground)(void* self, HaylenColor color);
-    // Moves and sizes the content area of the window in the points of the desktop.
-    void (*setWindowFrame)(void* self, HaylenRect frame);
-    // Lets clicks through the window as the mode says.
-    void (*setMousePassthrough)(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount);
-    // Moves the window with the mouse while the button that went down last stays down.
-    void (*startWindowDrag)(void* self);
+    // Moves and sizes the content area of the window in the points of the desktop. A platform whose window system places every window itself, such as a Wayland compositor, sizes the window and answers `unsupported` with the reason for a place other than the one the window has.
+    HaylenResult (*setWindowFrame)(void* self, HaylenRect frame, HaylenError* error);
+    // Lets clicks through the window as the mode says. A platform whose window system lacks what lets clicks through a window answers `unsupported` with the reason.
+    HaylenResult (*setMousePassthrough)(void* self, uint32_t mode, const HaylenPlatformDesktopRegion* regions, size_t regionsCount, HaylenError* error);
+    // Moves the window with the mouse while the button that went down last stays down. A platform whose window system moves a window only from the press itself, such as a Wayland compositor, answers `unsupported` with the reason.
+    HaylenResult (*startWindowDrag)(void* self, HaylenError* error);
+    // Returns what the window system of the session keeps to itself, which the engine leaves out of the options of `haylen.json` that the window opens and starts with.
+    void (*getWindowLimits)(void* self, HaylenPlatformDesktopLimits* result);
     // Starts following the window once it opened, so its moves and the changes of the displays reach the app.
     void (*watchWindow)(void* self);
     // Reads what happened to the window since the last frame, before every frame of the app.

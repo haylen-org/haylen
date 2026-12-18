@@ -22,6 +22,7 @@ class DesktopService final : public DesktopProvider {
         std::function<void(const math::Rect& value)> frame;
         std::function<void(Window::Passthrough mode, std::span<const math::Polygon::Outline> regions)> passthrough;
         std::function<void()> drag;
+        std::function<DesktopClient::Limits()> limits;
         std::function<void()> watch;
         std::function<void()> update;
         std::function<HaylenNativeWindow()> nativeWindow;
@@ -31,9 +32,10 @@ class DesktopService final : public DesktopProvider {
 
     void setWindowStyle(const DesktopClient::Style& style) override;
     void setWindowBackground(math::Color color) noexcept override;
-    void setWindowFrame(math::Rect frame) noexcept override;
-    void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) noexcept override;
-    void startWindowDrag() noexcept override;
+    void setWindowFrame(math::Rect frame) override;
+    void setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) override;
+    void startWindowDrag() override;
+    [[nodiscard]] DesktopClient::Limits getWindowLimits() noexcept override;
     void watchWindow() noexcept override;
     void updateWindow() noexcept override;
     [[nodiscard]] DesktopClient::NativeWindow getNativeWindow() noexcept override;

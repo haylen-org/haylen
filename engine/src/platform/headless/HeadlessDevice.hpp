@@ -311,6 +311,7 @@ class HeadlessDevice : public port::PlatformService, public NativeWindow {
     Window::Passthrough passthrough = Window::Passthrough::Off;
     std::vector<math::Polygon::Outline> passthroughRegions;
     int dragCount = 0;
+    DesktopClient::Limits windowLimits{};
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
     input::GamepadMotion::Sensors gamepadMotion;
     std::vector<Rumble> rumbles;
@@ -411,6 +412,7 @@ class HeadlessDevice : public port::PlatformService, public NativeWindow {
         .frame = [this](const math::Rect& value) { frame = value; },
         .passthrough = [this](Window::Passthrough mode, std::span<const math::Polygon::Outline> regions) { setPassthrough(mode, regions); },
         .drag = [this] { ++dragCount; },
+        .limits = [this] { return windowLimits; },
         .watch = [] {},
         .update = [] {},
         .nativeWindow = [] { return HaylenNativeWindow{}; }}};

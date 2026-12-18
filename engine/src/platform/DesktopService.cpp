@@ -17,17 +17,26 @@ void DesktopService::setWindowBackground(math::Color color) noexcept {
     functions.background(color);
 }
 
-void DesktopService::setWindowFrame(math::Rect frame) noexcept {
+void DesktopService::setWindowFrame(math::Rect frame) {
     functions.frame(frame);
 }
 
-void DesktopService::setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) noexcept {
+void DesktopService::setMousePassthrough(DesktopClient::Passthrough mode, std::span<const HaylenPlatformDesktopRegion> regions) {
     const std::vector<math::Polygon::Outline> outlines = ContractDesktop::read(regions);
     functions.passthrough(ContractDesktop::read(mode), outlines);
 }
 
-void DesktopService::startWindowDrag() noexcept {
+void DesktopService::startWindowDrag() {
     functions.drag();
+}
+
+// A window system without limits of its own gives the window every option of the app.
+DesktopClient::Limits DesktopService::getWindowLimits() noexcept {
+    if (!functions.limits) {
+        return {};
+    }
+
+    return functions.limits();
 }
 
 void DesktopService::watchWindow() noexcept {
