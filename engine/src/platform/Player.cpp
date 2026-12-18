@@ -22,11 +22,13 @@
 #include "haylen/core/EngineHolds.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/gpu/DeviceOptions.hpp"
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/GpuSurface.hpp"
 #include "haylen/platform/LinksClient.hpp"
 #include "haylen/platform/NativeCallsClient.hpp"
 #include "haylen/platform/SystemDisplaysClient.hpp"
@@ -35,6 +37,7 @@
 #include "io/OverlayPackage.hpp"
 #include "platform/ContractDesktop.hpp"
 #include "platform/ContractDisplays.hpp"
+#include "platform/ContractOutputs.hpp"
 #include "platform/EnginePlatform.hpp"
 #include "platform/GraphicsApiOrder.hpp"
 #include "platform/LaunchOptions.hpp"
@@ -209,14 +212,37 @@ std::unique_ptr<gpu::Device> Player::takeGpuDevice() noexcept {
     return std::move(getCurrent().openedDevice);
 }
 
-bool Player::recoverLostDevice() {
-    if (const std::optional<std::string> failure = getCurrent().graphics->recordLoss()) {
+// A device that stopped working, after a reset of the GPU, the removal of the adapter or a lost context, gives way to a new one, on which the app starts again once the window prepared it.
+void Player::replaceLostDevice() {
+    if (engine == nullptr || !engine->getGraphics().getGpu().isLost()) {
+        return;
+    }
+
+    if (const std::optional<std::string> failure = graphics->recordLoss()) {
         fail(*failure);
-        return false;
+        return;
+    }
+
+    if (window.isContextLost()) {
+        core::Log::info("The window lost the context of its graphics API, such as a canvas whose WebGL2 context the browser took, so the app starts again once the context comes back.");
     }
 
     restart();
-    return true;
+}
+
+void Player::followSurface() {
+    Player& runtime = getCurrent();
+    if (runtime.engine == nullptr || !runtime.window.hasArea()) {
+        return;
+    }
+
+    const GpuSurface described = runtime.window.getSurface();
+    const gpu::Surface surface = ContractOutputs::read(described);
+    if (described.detached || !surface.size.hasArea()) {
+        return;
+    }
+
+    runtime.engine->getGraphics().getGpu().resizeSurface(surface.size);
 }
 
 void Player::end() {
@@ -437,8 +463,10 @@ void Player::initialize() {
     runtime.launchWhenReady();
 }
 
+// A lost device gives way at every frame, before the device answers whether it takes the frame, since the frames in flight on a context that the platform lost and restored never end.
 void Player::frame(double seconds) {
     Player& runtime = getCurrent();
+    runtime.replaceLostDevice();
     if (runtime.reported.isPaused()) {
         return;
     }
@@ -451,7 +479,13 @@ void Player::frame(double seconds) {
         return;
     }
 
-    runtime.play(seconds);
+    runtime.frameHeld = !runtime.engine->getGraphics().getGpu().canTakeFrame();
+    if (runtime.frameHeld) {
+        runtime.heldSeconds += seconds;
+        return;
+    }
+
+    runtime.play(std::exchange(runtime.heldSeconds, 0.0) + seconds);
     if (!runtime.engine->isRunning()) {
         if (!runtime.launchers.empty()) {
             runtime.returnToLauncher();
@@ -577,14 +611,9 @@ gpu::Device* Player::getGpuDevice() noexcept {
     return &current->engine->getGraphics().getGpu();
 }
 
-bool Player::canTakeFrame() noexcept {
-    const gpu::Device* device = getGpuDevice();
-    return device == nullptr || device->canTakeFrame();
-}
-
 bool Player::isDrawing() noexcept {
     const std::unique_ptr<Player>& current = getProcess().current;
-    return current != nullptr && current->engine != nullptr && current->engine->isDrawing();
+    return current != nullptr && current->engine != nullptr && !current->frameHeld && current->engine->isDrawing();
 }
 
 void Player::requestRedraw() noexcept {
@@ -630,6 +659,8 @@ void Player::launch() {
 
         engine = std::make_unique<core::Engine>(*host, std::move(app.package), std::move(app.config), std::move(app.application), std::move(*app.plugins));
         played = false;
+        frameHeld = false;
+        heldSeconds = 0.0;
     } catch (const std::exception& error) {
         // Without an engine there is no error screen, so the failure goes to the log and the page.
         core::Log::error("The engine could not start: {}", error.what());
@@ -703,6 +734,11 @@ void Player::deliver(const Event& event) {
     const bool heard = reported.record(event);
     if (engine == nullptr || !heard) {
         return;
+    }
+
+    // The swapchain follows the drawable of the window before the app hears that it changed.
+    if (event.type == Event::Type::Resized && event.output == 0) {
+        followSurface();
     }
 
     const bool typed = event.type == Event::Type::TextEdited || event.type == Event::Type::TextAction;

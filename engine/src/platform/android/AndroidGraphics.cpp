@@ -15,19 +15,6 @@ void AndroidGraphics::attachWindow(gpu::Device* device) {
     }
 }
 
-bool AndroidGraphics::isLost(const gpu::Device& device) const noexcept {
-    const bool contextLost = gpu::Devices::usesGlContext(device.getApi()) && egl != nullptr && egl->isLost();
-    return device.isLost() || contextLost;
-}
-
-// A window without area leaves the device with the last surface that had one, since the engine draws nothing until the window has an area again.
-void AndroidGraphics::resizeWindow(gpu::Device* device) {
-    const gpu::Surface::Size size = window.getSurfaceSize();
-    if (device != nullptr && size.hasArea()) {
-        device->resizeSurface(size);
-    }
-}
-
 // The device lets go of its swapchain before the window surface of EGL ends, both before the activity loses the window.
 void AndroidGraphics::detachWindow(gpu::Device* device) noexcept {
     if (device != nullptr) {

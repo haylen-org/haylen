@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 39 of the contract.
+The engine follows version 40 of the contract.
 
 ## The context core
 
@@ -1266,7 +1266,7 @@ What happened.
 | `touchMoved` | Fingers moved. |
 | `touchEnded` | Fingers left the screen. |
 | `touchCancelled` | The system took the touches over. |
-| `resized` | The window changed its size. |
+| `resized` | The drawable of the window changed its size or its density. The engine resizes the GPU device to the surface of the window before the app hears it. |
 | `suspended` | The app went to the background. |
 | `resumed` | The app came back to the foreground. |
 | `focusGained` | The window took the focus. |
@@ -1948,7 +1948,7 @@ Without a provider: This platform shows no window.
 | `suspendScreenSaver(answer: callback<Answer>)` | Nothing | `frame` | None | Keeps the screen on and the screen saver away while the app runs, and answers once with `granted` or with the state and the sentence that say why the platform cannot. |
 | `resumeScreenSaver(answer: callback<Answer>)` | Nothing | `frame` | None | Lets the screen turn off and the screen saver start again, and answers once as `suspendScreenSaver` does. |
 | `setFrameRate(framesPerSecond: i32)` | Nothing | `frame` | None | Paces the frames at the frames per second, or at every refresh of the display for 0. |
-| `setMaxPixelDensity(cap: f32)` | Nothing | `frame` | None | Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, and the GPU device after it, as `platform::PixelDensityCap` computes it. |
+| `setMaxPixelDensity(cap: f32)` | Nothing | `frame` | None | Sizes the drawable of the window for the pixel density cap, or for every pixel of the display for 0, as `platform::PixelDensityCap` computes it. The engine then resizes the GPU device to the surface of the window. |
 
 #### The enum `Window.Cursor` of platform
 

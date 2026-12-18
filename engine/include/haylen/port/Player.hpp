@@ -4,7 +4,6 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Kernel.hpp"
-#include "haylen/gpu/Device.hpp"
 #include "haylen/port/Services.hpp"
 
 namespace haylen::port {
@@ -24,7 +23,7 @@ class Player final {
     // Creates the player of the process for the command line.
     static void create(int argc, char* argv[]);
 
-    // Starts the app on the device of the first graphics API that starts on the window, the one that `--graphics-api` names, or else the ones of `window.graphicsApis` of the app, then the other APIs of the build, plays one frame of the seconds since the last one, and ends the app as the window closes.
+    // Starts the app on the device of the first graphics API that starts on the window, the one that `--graphics-api` names, or else the ones of `window.graphicsApis` of the app, then the other APIs of the build, plays one frame of the seconds since the last one, which first replaces a device that stopped working and plays nothing while the device cannot take the frame, and ends the app as the window closes.
     static void initialize();
     static void frame(double seconds);
     static void cleanup();
@@ -36,9 +35,6 @@ class Player final {
 
     // Finds the object of a service by its name, or an empty object when no plugin provides it.
     [[nodiscard]] static HaylenObject findService(std::string_view name);
-
-    // The GPU device of the running app, which the runtime tells when the surface of its window changes, or null while no app runs.
-    [[nodiscard]] static gpu::Device* getGpuDevice() noexcept;
 
     // The status that the last app quit with, or 1 when the engine could not start, which the process exits with.
     [[nodiscard]] static int getExitStatus() noexcept;

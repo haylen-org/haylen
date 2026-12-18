@@ -123,7 +123,7 @@ void TestPortWindowService::resumeScreenSaver(HaylenCallback answer) noexcept {
 void TestPortWindowService::setFrameRate(std::int32_t) noexcept {}
 
 void TestPortWindowService::setMaxPixelDensity(float cap) noexcept {
-    runtime.setMaxPixelDensity(cap);
+    runtime.getWindow().setMaxPixelDensity(cap);
 }
 
 void TestPortWindowService::send(HaylenCallback callback, const Answer& value) {
