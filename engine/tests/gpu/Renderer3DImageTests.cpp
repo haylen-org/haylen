@@ -4304,6 +4304,47 @@ TEST_P(GpuRenderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItRead
     EXPECT_GT(countChangedPixels(kept, next), kSide * kSide / 4);
 }
 
+// A still view of plastic and gold spheres from smooth to rough on a floor, under a sun with shadows, a sky, a lamp and a spot, with ambient occlusion and the samples that the device picks, draws the same image to the bit in every frame while the app sets the lamp and the floor to what they hold in every frame, as an app whose lamp follows a still object does.
+TEST_P(GpuRenderer3DTest, DrawsTheSameImageOfAStillViewWhoseLightsTheAppSetsInEveryFrame) {
+    constexpr int kSide = 256;
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    graphics3d::Material3D floor = graphics3d::Material3D::create({.baseColor = {0.8F, 0.8F, 0.78F, 1.0F}, .roughness = 0.8F});
+    static_cast<void>(world->add({.mesh = makeWall(true), .materials = {floor}, .transform = math::Mat4::compose({}, math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kPi / 2.0F), {0.3F, 0.3F, 0.3F})}));
+    const graphics3d::Mesh3D sphere = makeSphere(0.3F);
+    for (int column = 0; column < 4; ++column) {
+        const float roughness = 0.1F + 0.3F * static_cast<float>(column);
+        const graphics3d::Material3D plastic = graphics3d::Material3D::create({.baseColor = {0.1F, 0.3F, 0.8F, 1.0F}, .roughness = roughness});
+        const graphics3d::Material3D gold = graphics3d::Material3D::create({.baseColor = {1.0F, 0.77F, 0.34F, 1.0F}, .metallic = 1.0F, .roughness = roughness});
+        const float x = -1.05F + 0.7F * static_cast<float>(column);
+        static_cast<void>(world->add({.mesh = sphere, .materials = {plastic}, .transform = math::Mat4::compose({x, 0.3F, -0.4F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+        static_cast<void>(world->add({.mesh = sphere, .materials = {gold}, .transform = math::Mat4::compose({x, 0.3F, 0.4F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    }
+
+    static_cast<void>(world->addLight({.intensity = 3.0F, .direction = math::Vec3{0.5F, -0.8F, -0.4F}.getNormalized(), .castsShadows = true, .shadowCascades = 2, .shadowDistance = 30.0F}));
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Hemisphere, .color = {0.6F, 0.7F, 0.9F, 1.0F}, .groundColor = {0.3F, 0.25F, 0.2F, 1.0F}, .intensity = 0.8F}));
+    const graphics3d::LightInstance3D lamp = world->addLight({.type = graphics3d::RenderWorld3D::LightType::Point, .color = {1.0F, 0.62F, 0.32F, 1.0F}, .intensity = 20.0F, .position = {1.0F, 1.0F, 0.6F}, .range = 6.0F});
+    const math::Vec3 spot{0.0F, 2.0F, 0.6F};
+    static_cast<void>(world->addLight({.type = graphics3d::RenderWorld3D::LightType::Spot, .color = {0.6F, 0.85F, 1.0F, 1.0F}, .intensity = 45.0F, .position = spot, .direction = (math::Vec3{} - spot).getNormalized(), .range = 10.0F, .innerConeAngle = 0.25F, .outerConeAngle = 0.4F}));
+    camera.position = {0.0F, 2.2F, 3.0F};
+    camera.lookAt({0.0F, 0.3F, 0.0F});
+    camera.effects = {"ambientOcclusion"};
+
+    // Each frame sets the lamp and the floor again after it draws them, with the options they hold.
+    const graphics3d::RenderWorld3D::LightOptions lampOptions = world->getLight(lamp);
+    const graphics3d::Material3D::Options floorOptions = floor.getOptions();
+    // clang-format off
+    drawScene([this, lamp, lampOptions, floor, floorOptions](graphics2d::Renderer2D&) mutable {
+        world->setLight(lamp, lampOptions);
+        floor.setOptions(floorOptions);
+    }, std::nullopt);
+    // clang-format on
+    fixture->frames(kKeepFrames - 1);
+    const graphics::Image kept = readTarget(target);
+    const graphics::Image next = readTarget(target);
+    ASSERT_EQ(kept.getPixels().size(), next.getPixels().size());
+    EXPECT_EQ(countChangedPixels(kept, next), 0) << "The still view of lit spheres changed from one frame to the next.";
+}
+
 // A change of a material in a view that keeps its image shows at once, since the view no longer holds still and gathers its frames again.
 TEST_P(GpuRenderer3DTest, ShowsAChangedMaterialInAViewThatKeptItsImage) {
     graphics3d::Material3D material = graphics3d::Material3D::create({.baseColor = {0.9F, 0.1F, 0.1F, 1.0F}, .roughness = 1.0F});
