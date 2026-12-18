@@ -165,7 +165,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         ImGui::PopID();
 
         if (first && takesFocus && area.index == 0) {
-            Widgets::focusItem(context);
+            Widgets::focusItem(context, state.id, state.bounds);
         }
 
         if (state.isHovered()) {

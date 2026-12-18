@@ -224,12 +224,12 @@ class Gui final {
 
     const ComponentRegistry& registry;
 
-    // The motion of the nodes, which outlives them, since a node gives back its slot as it goes.
+    // The motion and the handles of the nodes, which outlive them, since a node gives back its slot and its handle as it goes.
     std::unique_ptr<MotionSet> motions;
+    NodeTable nodes;
     std::unique_ptr<Component> root;
     std::map<std::string, Component*, std::less<>> ids;
     std::size_t nodeCount = 0;
-    NodeTable nodes;
     DisplayList displayList;
     NodeStateStore states;
     std::vector<NodeHandle> changedNodes;

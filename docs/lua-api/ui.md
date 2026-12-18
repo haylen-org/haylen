@@ -2914,7 +2914,7 @@ Returns how the [gesture arenas](../ui/pointer.md#the-gesture-arena) of the last
 | `pointer` | integer | The id of the pointer among those of its device. The mouse is `0`. |
 | `device` | string | The value `'mouse'`, `'touch'` or `'pen'`. |
 | `reason` | string | Why the arena ended: `'claimed'` by a control that claims the pointer, `'caught'` by a finger on content that glides, `'slop'` once the pointer travelled past the slop, `'longPress'` once it was held still, `'released'` when it went up, `'cancelled'` when its presses ended without a winner and `'unwanted'` when no node wanted it. |
-| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'` or `'scrollVertical'`. It is absent when no gesture won. |
+| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'`, `'scrollVertical'`, `'panHorizontal'` or `'panVertical'`. It is absent when no gesture won. |
 | `id`, `kind` | string | The id and kind of the node whose gesture won, absent when no gesture won or the node is gone. |
 | `time` | number | The real time of the UI when the arena ended, in seconds. |
 

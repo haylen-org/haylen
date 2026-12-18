@@ -40,7 +40,7 @@ void ImageButton::render(Context& context, const math::Rect&) {
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius));
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, state.id, state.bounds);
     }
 
     if (state.clicked) {

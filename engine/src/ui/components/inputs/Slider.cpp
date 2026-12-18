@@ -67,7 +67,7 @@ void Slider::render(Context& context, const math::Rect& bounds) {
     }
 
     if (takeFocusRequest()) {
-        Widgets::focusItem(context);
+        Widgets::focusItem(context, sliding.id, sliding.bounds);
     }
 }
 

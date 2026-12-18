@@ -873,6 +873,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     const math::Rect visible = viewport.getVisibleRect();
     density = viewport.getPixelsPerUnit() * scale;
     pointsPerUnit = std::min(density.x, density.y) / window.getDpiScale();
+    scrollArbiter->setPointsPerUnit(pointsPerUnit);
     origin = visible.getMin();
     noticeSafeArea(viewport);
 
@@ -888,7 +889,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
 
     // The presses and releases of this frame reach the pointer frame now, so a press that lets go now still holds the UI in place for the frame of its release. A held finger holds it too, and so do the presses still in the queue, such as the tap of a held finger that lifted.
     const bool pointerDown = pointer.isAnyDown() || pointerQueue->hasButton() || scrollArbiter->isHoldingFinger();
-    textSession->beginFrame(viewport, scale, deltaSeconds, pointerDown);
+    textSession->beginFrame(viewport, scale, scrollArbiter->getDragSlop(), deltaSeconds, pointerDown);
     closeAbandonedPopups();
     takePointerInputs(io.DeltaTime);
     feedGamepad(input, navigation, withheld);
@@ -1076,7 +1077,7 @@ void Backend::releaseTravelledTouch() {
     }
 
     const bool scrolling = scrollArbiter->hasDragArea() && !imguiContext->IO.WantTextInput;
-    if (touchShared || scrolling || pointer.getTravel().getLength() >= ScrollArbiter::kDragSlop) {
+    if (touchShared || scrolling || pointer.getTravel().getLength() >= scrollArbiter->getDragSlop()) {
         ImGui::ClearActiveID();
     }
 }
@@ -1089,7 +1090,8 @@ void Backend::releaseLiftedTouch() {
 
     const PointerFrame::Button& left = pointer.getButton();
     const float travelled = std::max(left.travelSquared, pointer.getTravel().getLengthSquared());
-    if (!*liftedTap || travelled >= ScrollArbiter::kDragSlop * ScrollArbiter::kDragSlop) {
+    const float slop = scrollArbiter->getDragSlop();
+    if (!*liftedTap || travelled >= slop * slop) {
         ImGui::ClearActiveID();
     }
 }
@@ -1140,11 +1142,13 @@ bool Backend::isUsingPointer() const {
         return true;
     }
 
-    // Over the transparent GUI window only items and the areas components blocked in the last frame keep the pointer from the app. A press on empty space makes ImGui hold the move id of that window, which is no item.
+    // Over the transparent GUI window only the ImGui items and the areas that components took or blocked in the last frame keep the pointer from the app, unless the last area under the pointer is a play area. A press on empty space makes ImGui hold the move id of that window, which is no item.
     const std::optional<math::Vec2> place = pointer.getPosition();
     const auto covers = [&place](const math::Rect& area) { return place && area.contains(*place); };
+    const auto reversed = pointerAreasPrevious | std::views::reverse;
+    const auto taken = std::ranges::find_if(reversed, covers, &PointerArea::area);
     const bool activeItem = state.ActiveId != 0 && state.ActiveId != state.HoveredWindow->MoveId;
-    return state.HoveredIdPreviousFrame != 0 || activeItem || std::ranges::any_of(blockedPrevious, covers);
+    return state.HoveredIdPreviousFrame != 0 || (taken != reversed.end() && !taken->play) || activeItem || std::ranges::any_of(blockedPrevious, covers);
 }
 
 // The router asks between frames of ImGui, where the windows that are active and the areas that the components took are those of the last frame, which is what the person saw.
@@ -1176,6 +1180,23 @@ bool Backend::isInterfaceAt(math::Vec2 point) const {
     }
 
     return std::ranges::any_of(blocked, [point](const math::Rect& area) { return area.contains(point); });
+}
+
+// A popup keeps the pointer from every window that is not an open popup, as Dear ImGui keeps the items under it from the pointer.
+std::uint32_t Backend::findPointerWindow(math::Vec2 point) const {
+    const ImGuiWindow* hovered = findWindowAt(point);
+    if (hovered == nullptr) {
+        return 0;
+    }
+
+    const ImGuiWindow* root = hovered->RootWindow;
+    const ImVector<ImGuiPopupData>& popups = imguiContext->OpenPopupStack;
+    const bool inPopup = std::ranges::any_of(popups, [root](const ImGuiPopupData& popup) { return popup.Window == root; });
+    if (!popups.empty() && !inPopup) {
+        return 0;
+    }
+
+    return root->ID;
 }
 
 // The windows lie in the order ImGui shows them, from the back, and a window that takes no mouse input, such as the one of the GUIs under a presentation, lets the pointer through.

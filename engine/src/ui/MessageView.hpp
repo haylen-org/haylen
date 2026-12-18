@@ -20,12 +20,13 @@ class Accessibility;
 namespace haylen::ui {
 
 class Context;
+class GuiLayer;
 class Painter;
 
 // Draws the messages of the navigation above every GUI and every presentation, each in an ImGui window of its own in the stack of its position, and answers the presses and swipes on them. A message slides in from the edge of its stack and fades in, settles into its place as the messages around it come and go, and fades out while its place shrinks, and only fades while the system asks for reduced motion. What the person did that runs code of the app waits for the next update of the navigation. Every message that comes on screen is announced to screen readers and joins the tree they read as an alert.
 class MessageView final {
   public:
-    MessageView(Context& drawingContext, platform::Accessibility& screenReaders);
+    MessageView(Context& drawingContext, GuiLayer& pointerLayer, platform::Accessibility& screenReaders);
 
     // Draws the messages in the stacks of the edges of an area in UI coordinates, the safe area or the area of the app that keeps clear of its bars.
     void draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect& area);
@@ -82,11 +83,15 @@ class MessageView final {
     void paintIndicator(Painter& painter, const Message::Content& content, const Colors& colors, const math::Rect& area);
     void followSwipe(Message& message, float width);
 
+    // Whether a press holds the body, the action or the close button of a message, which holds its stack.
+    [[nodiscard]] static bool isPressed(const Message& message) noexcept;
+
     // Writes what screen readers say of a message into storage every frame reuses: its title, its text and its action.
     void describe(const Message& message);
     [[nodiscard]] static bool endsSentence(std::string_view text) noexcept;
 
     Context& context;
+    GuiLayer& layer;
     platform::Accessibility& accessibility;
     std::string spoken;
 

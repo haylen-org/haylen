@@ -2,6 +2,8 @@
 
 #include <string_view>
 
+#include <imgui.h>
+
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -71,6 +73,12 @@ class RangeSlider final : public Component {
     bool highActive = false;
     bool ringShown = false;
     bool held = false;
+
+    // The part of the knobs in the frame being drawn, whether accept switched the knob it moves and whether a press or accept holds it.
+    ImGuiID part = 0;
+    math::Rect partBounds;
+    bool switched = false;
+    bool holding = false;
 };
 
 } // namespace haylen::ui

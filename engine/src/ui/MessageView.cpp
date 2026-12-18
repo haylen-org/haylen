@@ -19,16 +19,18 @@
 #include "haylen/ui/MessageStack.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/Transform.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
+#include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/MessageContent.hpp"
-#include "ui/ScrollArbiter.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
-MessageView::MessageView(Context& drawingContext, platform::Accessibility& screenReaders) : context(drawingContext), accessibility(screenReaders) {}
+MessageView::MessageView(Context& drawingContext, GuiLayer& pointerLayer, platform::Accessibility& screenReaders) : context(drawingContext), layer(pointerLayer), accessibility(screenReaders) {}
 
 void MessageView::draw(const std::vector<std::shared_ptr<Message>>& messages, const math::Rect& area) {
     releaseWindowSlots(messages);
@@ -222,7 +224,7 @@ void MessageView::drawMessage(Message& message, const math::Rect& area) {
 
         const std::optional<math::Vec2> pointer = context.getBackend().getPointer().getPosition();
         const bool inside = stack.isHeld(stacked) && pointer && stack.getArea(stacked).expanded(spacing).contains(*pointer);
-        if (inside || ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) || GImGui->ActiveIdWindow == &window) {
+        if (inside || ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) || isPressed(message)) {
             stack.hold(stacked);
         }
     }
@@ -349,14 +351,16 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
     Surfaces::drawShadow(painter, context, frame, layout.radius, kShadowLift);
     Surfaces::draw(painter, context, Theme::Surface::Toast, frame, colors.fill, colors.border, layout.radius);
 
-    ImGui::SetCursorScreenPos(ImGuiConverter::toImVec2(frame.getMin()));
-    ImGui::SetNextItemAllowOverlap();
-    if (ImGui::InvisibleButton("##body", ImGuiConverter::toImVec2(frame.getSize())) && !message.swiping && pressable) {
+    message.bodyRegion->setInterest({.tap = true, .pansHorizontally = true});
+    layer.showRegion(message.bodyRegion, frame, context.getPointerWindow());
+    const std::optional<PointerState::Press>& body = message.bodyRegion->getState().getPress();
+    if (body && body->tapped && body->over == PointerRegion::kWhole && pressable) {
         context.playSound(Theme::Sound::Press);
         message.leave(Message::Reason::Tapped);
     }
 
     followSwipe(message, frame.width);
+    message.bodyRegion->getState().settle();
 
     if (!layout.lead.isEmpty()) {
         paintLead(painter, content, colors, place(layout.lead));
@@ -369,8 +373,9 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
         const math::Rect area = place(layout.action);
         const float radius = area.height * 0.5F;
         const std::string_view action = context.getText(content.action);
-        const Widgets::Interaction pressed = Widgets::interact(context, area, radius, "##action", ImGuiButtonFlags_NoNavFocus);
-        const ImGuiID item = ImGui::GetItemID();
+        message.actionRegion->setInterest({.tap = true});
+        const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.actionRegion, area, ImGui::GetID("##action"));
+        const ImGuiID item = pressed.id;
         tree.addButton(context, item, area, action);
         if (pressed.isHovered()) {
             Surfaces::fill(painter, area, colors.ink.withAlpha(colors.ink.a * (pressed.isPressed() ? 0.24F : 0.14F)), radius);
@@ -395,8 +400,9 @@ void MessageView::drawParts(Painter& painter, Message& message, const Layout& la
         Widgets::line(painter, {divider, area.y}, {divider, area.getBottom()}, context.getMetric(Theme::Metric::BorderWidth), colors.ink.withAlpha(colors.ink.a * 0.3F));
     }
 
-    const Widgets::Interaction pressed = Widgets::interact(context, area, area.height * 0.5F, "##close", ImGuiButtonFlags_NoNavFocus);
-    const ImGuiID item = ImGui::GetItemID();
+    message.closeRegion->setInterest({.tap = true});
+    const Widgets::Interaction pressed = Widgets::interactRegion(context, layer, message.closeRegion, area, ImGui::GetID("##close"));
+    const ImGuiID item = pressed.id;
     tree.addButton(context, item, area, "Close");
     if (!Widgets::closeImage(painter, context, area, pressed.state)) {
         Widgets::cross(painter, area.getCenter(), area.height * 0.28F, context.getMetric(Theme::Metric::StrokeWidth), colors.ink.withAlpha(colors.ink.a * (pressed.isHovered() ? 1.0F : 0.75F)));
@@ -476,17 +482,17 @@ void MessageView::paintIndicator(Painter& painter, const Message::Content& conte
     Surfaces::fill(painter, {center.x - stroke * 0.5F, center.y - radius * 0.14F, stroke, radius * 0.62F}, colors.accentInk, stroke * 0.5F);
 }
 
-// A press on the message that moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place.
-void MessageView::followSwipe(Message& message, float width) {
-    if (ImGui::IsItemActive()) {
-        const math::Vec2 dragged = context.getBackend().getPointer().getTravel();
-        if (!message.swiping && std::fabs(dragged.x) >= ScrollArbiter::kDragSlop && std::fabs(dragged.x) > std::fabs(dragged.y)) {
-            message.swiping = true;
-        }
+// A press on the message that the gesture arena gives to the swipe once it moves sideways past the slop drags it along, and the message leaves once it went far enough when the press lets go, flying out the way it went, or springs back to its place.
+bool MessageView::isPressed(const Message& message) noexcept {
+    return message.bodyRegion->getState().isPressed() || message.actionRegion->getState().isPressed() || message.closeRegion->getState().isPressed();
+}
 
+void MessageView::followSwipe(Message& message, float width) {
+    const std::optional<PointerState::Press>& press = message.bodyRegion->getState().getPress();
+    if (press && press->isHeld()) {
+        message.swiping = press->won == GestureArena::Gesture::PanHorizontal;
         if (message.swiping) {
-            message.swipe = dragged.x;
-            context.keepDrag(ImGui::GetItemID());
+            message.swipe = press->position.x - press->start.x;
         }
 
         return;

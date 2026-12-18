@@ -61,6 +61,9 @@ class List final : public Component {
 
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
+    // A draggable component gives the drag of its items to a press that the mouse or a pen moves past the slop or a finger holds for a long press.
+    [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;

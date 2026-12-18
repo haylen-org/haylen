@@ -46,7 +46,7 @@ bool InspectorWindow::draw(Inspector::Provider& provider, ui::Backend& backend, 
         }
     }
 
-    DebugWindow::end();
+    DebugWindow::end(backend);
 
     if (!open) {
         reset();

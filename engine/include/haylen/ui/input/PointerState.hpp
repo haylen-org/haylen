@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "haylen/input/MouseButton.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/ui/input/GestureArena.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
+
+namespace haylen::ui {
+
+// What a node, or an area of the UI that is no node, knows of the pointers that the GUI layer hands it, which its kind reads while it draws: whether the mouse or a pen hovers it and which of its parts, and the press that went down on it, from the frame it went down to the frame it ended. A part is a piece of the owner that a press presses on its own, such as the arrow of a stepper, named by the id the owner gives it, and 0 names the owner as a whole. The GUI layer applies every event it hands the owner, the owner settles the state once it drew, so a press that went down and ended between two frames still shows its tap once, and the state keeps no storage of its own, so a frame that changes it allocates nothing.
+class PointerState final {
+  public:
+    // A press in UI units: the pointer that holds it, where it went down and where it is, the part it went down on and the part under it now, whether it went down since the owner last drew, whether it is still down, whether it ended as a tap, whether it was cancelled, such as by a drag that scrolls the area around the owner, and the gesture of the arena that the owner won with it, such as a claim or a long press.
+    struct Press {
+        PointerEvent::Device device = PointerEvent::Device::Mouse;
+        std::uint64_t id = 0;
+        input::MouseButton button = input::MouseButton::Left;
+        math::Vec2 start;
+        math::Vec2 position;
+        double startTime = 0.0;
+        std::uint32_t part = 0;
+        std::uint32_t over = 0;
+        bool began = true;
+        bool down = true;
+        bool tapped = false;
+        bool cancelled = false;
+        std::optional<GestureArena::Gesture> won{};
+
+        [[nodiscard]] bool isHeld() const noexcept {
+            return down && !cancelled;
+        }
+        [[nodiscard]] bool isFrom(const PointerEvent& event) const noexcept {
+            return device == event.device && id == event.id;
+        }
+    };
+
+    // Takes an event of a pointer that the GUI layer hands the owner with the part of the owner under the pointer. A press that ends with an up that nothing cancelled is a tap, unless the owner won it with another gesture, such as a long press, a claim or a scroll. A press that goes down while another one holds the owner leaves the first one in place, so a second finger on the same control never takes it over.
+    void apply(const PointerEvent& event, std::uint32_t part = 0) noexcept;
+
+    // Records that the owner won the arena of the pointer of its press with a gesture.
+    void win(GestureArena::Gesture gesture) noexcept;
+
+    // Whether the mouse or a pen hovers the owner, from the hover path of the GUI layer.
+    [[nodiscard]] bool isHovered() const noexcept {
+        return hoverCount > 0;
+    }
+
+    // The part that the mouse or a pen hovers, or 0, which the GUI layer sets for the innermost node it hovers.
+    [[nodiscard]] std::uint32_t getHoveredPart() const noexcept {
+        return hoveredPart;
+    }
+    void setHoveredPart(std::uint32_t part) noexcept {
+        hoveredPart = part;
+    }
+
+    [[nodiscard]] const std::optional<Press>& getPress() const noexcept {
+        return press;
+    }
+
+    // Whether a press holds the owner, and the press of a pointer while it does.
+    [[nodiscard]] bool isPressed() const noexcept {
+        return press && press->isHeld();
+    }
+
+    // Ends the frame of the owner once it drew: the press no longer counts as new, and a press that ended or was cancelled leaves.
+    void settle() noexcept;
+
+    // Forgets every pointer, such as when the owner stops drawing.
+    void clear() noexcept;
+
+  private:
+    std::optional<Press> press;
+    int hoverCount = 0;
+    std::uint32_t hoveredPart = 0;
+};
+
+} // namespace haylen::ui

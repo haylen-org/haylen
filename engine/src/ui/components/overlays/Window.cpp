@@ -218,10 +218,14 @@ void Window::drawTitle(Context& context, const math::Rect& bar) {
     }
 
     // The title bar moves the window while the pointer holds it, and the new place is reported once it lets go.
-    const Widgets::Interaction drag = Widgets::interact(context, grip, 0.0F, "##title", ImGuiButtonFlags_NoNavFocus);
-    if (drag.isPressed()) {
-        context.keepDrag(ImGui::GetItemID());
-        position = *position + context.getBackend().getPointer().getMotion();
+    const Widgets::Interaction drag = Widgets::drag(context, grip, 0.0F, "##title", ImGuiButtonFlags_NoNavFocus);
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    if (drag.isPressed() && press) {
+        if (!dragging) {
+            grabbed = *position - press->position;
+        }
+
+        position = press->position + grabbed;
         dragging = true;
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
     } else if (std::exchange(dragging, false)) {
