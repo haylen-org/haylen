@@ -1,26 +1,21 @@
 import threading
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import ClassVar
 
 from haylen.core.errors.build_error import BuildError
-from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.core.process import Process
-from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
-from haylen.model.app_manifest import AppManifest
-from haylen.model.configuration import Configuration
-from haylen.model.product_request import ProductRequest
-from haylen.pipeline.app_pipeline import AppPipeline
-from haylen.pipeline.report_printer import ReportPrinter
+from haylen.model.build_product import BuildProduct
+from haylen.model.start_check_request import StartCheckRequest
 from haylen.platforms.apple.app_bundle import AppBundle
 
 
-class MacAppCheck:
-    """Checks that an app quits on this Mac in every way a person quits it, as a macOS or a Mac Catalyst app. The app builds for the processor of this Mac in the configuration it is asked for and starts once for each way. Once its window shows and the app ran `SETTLE_SECONDS` more, the check closes the window with its close button, or quits the app with the quit event that the Dock and logging out send. The process must then end with the status 0 within `QUIT_SECONDS`. The check fails when the process ends before it is asked to, ends with another status or a crash, or keeps running, and it stops a process that it left running. It reaches the window through the accessibility of macOS, which the app that runs the check, such as the terminal, needs in Privacy & Security. Its waits take their time from the clock of the context, and `start` starts the process of the app as a `Run`."""
+class AppleAppCheck:
+    """Checks that an app quits on this Mac in every way a person quits it, as a macOS or a Mac Catalyst app. The app builds for the processor of this Mac, through the build that the pipeline hands the backend, and starts once for each way. Once its window shows and the app ran `SETTLE_SECONDS` more, the check closes the window with its close button, or quits the app with the quit event that the Dock and logging out send. The process must then end with the status 0 within `QUIT_SECONDS`. The check fails when the process ends before it is asked to, ends with another status or a crash, or keeps running, and it stops a process that it left running. It reaches the window through the accessibility of macOS, which the app that runs the check, such as the terminal, needs in Privacy & Security. Its waits take their time from the clock of the context, and `start` starts the process of the app as a `Run`."""
 
     TARGETS = ("macos", "catalyst")
     # Each way of quitting, with how the steps and the failures of the check name it.
@@ -50,30 +45,31 @@ class MacAppCheck:
     )
     QUIT_EVENT = 'ObjC.import("AppKit"); function run(argv) { return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(argv[0])).terminate; }'
 
-    def __init__(self, context: ToolingContext, pipeline: AppPipeline, start: Callable[[Path], MacAppCheck.Run]) -> None:
+    def __init__(self, context: ToolingContext, start: Callable[[Path], AppleAppCheck.Run]) -> None:
         self.context = context
-        self.pipeline = pipeline
         self.clock = context.clock
         self.start = start
 
-    def run(self, app: str, target: str, configuration: str) -> dict[str, object]:
-        folder = Path(app).expanduser().resolve()
-        if not AppManifest.is_app(folder):
-            raise InvalidManifestError(f'The folder `{Repository.shown(folder)}` holds no "{AppManifest.FILE}". Name the folder of the app that the check quits.')
+    def run(self, request: StartCheckRequest, build: Callable[[tuple[str, ...] | None], BuildProduct]) -> Mapping[str, object]:
+        target = request.product.target
+        if target not in AppleAppCheck.TARGETS:
+            raise UnsupportedTargetError(f'The start check of Apple platforms quits an app of this Mac, so it takes "--target macos" or "catalyst", not "{target}".')
         if Host.system() != "macos":
             raise UnsupportedTargetError(f'The quit check of a Mac app runs on a Mac, and this machine runs "{Host.system()}".')
+        if request.device is not None:
+            raise UnsupportedTargetError(f'The start check of "{target}" runs on this Mac, so it takes no "--device".')
+        if request.graphics_api is not None:
+            raise UnsupportedTargetError(f'A Mac app draws through Metal, so the start check of "{target}" takes no "--graphics-api".')
 
-        request = ProductRequest(folder, target, Configuration.parse(configuration), Configuration.RELEASE, (Host.architecture(),))
-        product = self.pipeline.build(self.pipeline.prepare(self.pipeline.resolve(request, build_sdk=True)))
-        ReportPrinter.verification(self.pipeline.verify(product), self.context.terminal, f"`{Repository.shown(product.path)}`")
+        product = build((Host.architecture(),))
         bundle = AppBundle(self.context, product.path, True)
         name = product.prepared.product.app.name
-
-        for way, description in MacAppCheck.WAYS.items():
+        for way, description in AppleAppCheck.WAYS.items():
             self.context.terminal.step(f'Starting "{name}" and {description}')
             self.check(bundle.executable, way)
         self.context.terminal.success(f'The app "{name}" ended with the status 0 on "{target}" after each way of quitting it.')
-        return {"app": str(folder), "target": target, "configuration": configuration, "ways": list(MacAppCheck.WAYS)}
+        configuration = request.product.configuration.value
+        return {"app": str(request.product.app_folder), "target": target, "configuration": configuration, "ways": list(AppleAppCheck.WAYS)}
 
     class Run:
         """The process of one start of the app with the last lines of its output, which a failure shows. The status of `poll` and `wait` is `None` while the process runs, and negative for the signal that stopped it."""
@@ -82,7 +78,7 @@ class MacAppCheck:
         DRAIN_SECONDS = 1.0
 
         def __init__(self, process: Process, executable: Path) -> None:
-            self.output: deque[str] = deque(maxlen=MacAppCheck.LOG_LINES)
+            self.output: deque[str] = deque(maxlen=AppleAppCheck.LOG_LINES)
             self.process = process.spawn([executable])
             self.pid = self.process.pid
             self.reader = threading.Thread(target=self.keep, daemon=True)
@@ -102,12 +98,12 @@ class MacAppCheck:
         def failed(self, reason: str) -> BuildError:
             """The failure with the reason and the last lines of the log of the app, all of them once the app ended."""
             if self.process.poll() is not None:
-                self.reader.join(MacAppCheck.Run.DRAIN_SECONDS)
+                self.reader.join(AppleAppCheck.Run.DRAIN_SECONDS)
             return BuildError(f"{reason} The last lines of its log follow.", details="\n".join(self.output))
 
         def stop(self) -> None:
             self.process.kill()
-            self.process.wait(MacAppCheck.QUIT_SECONDS)
+            self.process.wait(AppleAppCheck.QUIT_SECONDS)
 
     def check(self, executable: Path, way: str) -> None:
         """Starts the app, quits it in the way that `way` names once its window showed and it settled, and fails unless its process ends with the status 0. A process that is left running ends with the check."""
@@ -118,41 +114,41 @@ class MacAppCheck:
             run.stop()
 
     def quit(self, run: Run, way: str) -> None:
-        description = MacAppCheck.WAYS[way]
+        description = AppleAppCheck.WAYS[way]
         self.wait_for_window(run)
-        self.clock.sleep(MacAppCheck.SETTLE_SECONDS)
+        self.clock.sleep(AppleAppCheck.SETTLE_SECONDS)
         if run.poll() is not None:
             raise run.failed("The app stopped before the check quit it.")
 
         pid = str(run.pid)
         if way == "closeButton":
-            self.ask(run, ["osascript", *MacAppCheck.lines(MacAppCheck.CLOSE_WINDOW), pid])
+            self.ask(run, ["osascript", *AppleAppCheck.lines(AppleAppCheck.CLOSE_WINDOW), pid])
         else:
-            self.ask(run, ["osascript", "-l", "JavaScript", "-e", MacAppCheck.QUIT_EVENT, pid])
+            self.ask(run, ["osascript", "-l", "JavaScript", "-e", AppleAppCheck.QUIT_EVENT, pid])
 
-        status = run.wait(MacAppCheck.QUIT_SECONDS)
+        status = run.wait(AppleAppCheck.QUIT_SECONDS)
         if status is None:
-            raise run.failed(f"The process of the app kept running {MacAppCheck.QUIT_SECONDS} seconds after {description}.")
+            raise run.failed(f"The process of the app kept running {AppleAppCheck.QUIT_SECONDS} seconds after {description}.")
         if status < 0:
             raise run.failed(f"The app was stopped by the signal {-status} after {description}.")
         if status != 0:
             raise run.failed(f"The app ended with the status {status} after {description}.")
 
     def wait_for_window(self, run: Run) -> None:
-        deadline = self.clock.monotonic() + MacAppCheck.START_SECONDS
+        deadline = self.clock.monotonic() + AppleAppCheck.START_SECONDS
         while True:
             if run.poll() is not None:
                 raise run.failed("The app stopped while it started.")
-            windows = self.ask(run, ["osascript", *MacAppCheck.lines(MacAppCheck.COUNT_WINDOWS), str(run.pid)])
+            windows = self.ask(run, ["osascript", *AppleAppCheck.lines(AppleAppCheck.COUNT_WINDOWS), str(run.pid)])
             if int(windows or "0") > 0:
                 return
             if self.clock.monotonic() > deadline:
-                raise run.failed(f"The app showed no window within {MacAppCheck.START_SECONDS} seconds.")
-            self.clock.sleep(MacAppCheck.POLL_SECONDS)
+                raise run.failed(f"The app showed no window within {AppleAppCheck.START_SECONDS} seconds.")
+            self.clock.sleep(AppleAppCheck.POLL_SECONDS)
 
     def ask(self, run: Run, command: list[str]) -> str:
         """Runs a script about the app and returns what it printed. A script that fails while the app still runs shows that macOS does not let the check reach the windows of the app."""
-        answer = self.context.process.attempt(command, seconds=MacAppCheck.ASK_SECONDS)
+        answer = self.context.process.attempt(command, seconds=AppleAppCheck.ASK_SECONDS)
         if answer.code == 0:
             return answer.text.strip()
         if run.poll() is not None:

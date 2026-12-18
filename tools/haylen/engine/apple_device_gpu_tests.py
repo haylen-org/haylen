@@ -10,7 +10,7 @@ from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
-from haylen.platforms.apple.apple_devices import AppleDevices
+from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_sdk import AppleSdk
 
 

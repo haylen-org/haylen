@@ -48,9 +48,14 @@ class DeviceFarmUiTests:
             chosen.append(newest["arn"])
         return chosen
 
-    def run(self, platform: str, app: Path, runner: Path, names: Sequence[str], output: Path) -> dict[str, object]:
-        if platform not in DeviceFarmUiTests.TYPES:
+    @staticmethod
+    def require(target: str) -> None:
+        """Fails before anything builds when Device Farm runs no UI tests of the target."""
+        if target not in DeviceFarmUiTests.TYPES:
             raise UnsupportedTargetError('Device Farm runs the UI tests of "android" and "ios". Pick one with "--target".')
+
+    def run(self, platform: str, app: Path, runner: Path, names: Sequence[str], output: Path) -> dict[str, object]:
+        DeviceFarmUiTests.require(platform)
         app_type, runner_type, test_type = DeviceFarmUiTests.TYPES[platform]
         listed = self.aws("list-devices", "--filters", json.dumps([{"attribute": "PLATFORM", "operator": "EQUALS", "values": [DeviceFarmUiTests.PLATFORMS[platform]]}]))
         devices = DeviceFarmUiTests.selection(listed["devices"], names)

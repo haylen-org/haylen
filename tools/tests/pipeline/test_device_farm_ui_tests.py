@@ -6,7 +6,7 @@ import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
-from haylen.engine.device_farm_ui_tests import DeviceFarmUiTests
+from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
 from tests.support.recorded_commands import RecordedCommands
 
 

@@ -10,6 +10,7 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
+from haylen.model.web_site_files import WebSiteFiles
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.platforms.web.wasm_symbols import WasmSymbols
@@ -24,7 +25,7 @@ class WebVerifier:
 
     SOURCE = "web"
     # The runtime of the page and the files that it loads from next to its script, which every site holds.
-    SITE_FILES = ("index.html", WebProject.LOADER, WebProject.CONFIG, *WebPlatform.PLAYER_FILES)
+    SITE_FILES = ("index.html", WebProject.LOADER, WebSiteFiles.CONFIG, *WebPlatform.PLAYER_FILES)
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -34,8 +35,8 @@ class WebVerifier:
         resolved = product.prepared.product
         failed = [f'The site lacks "{name}", which a page of the app loads.' for name in WebVerifier.SITE_FILES if not (site / name).is_file()]
         listed = {}
-        if (site / WebProject.CONFIG).is_file():
-            listed = {entry["id"]: entry for entry in json.loads((site / WebProject.CONFIG).read_text(encoding="utf-8"))["plugins"]}
+        if (site / WebSiteFiles.CONFIG).is_file():
+            listed = {entry["id"]: entry for entry in json.loads((site / WebSiteFiles.CONFIG).read_text(encoding="utf-8"))["plugins"]}
         for contribution in resolved.primary.of_type(WebProject.CONTRIBUTION):
             owner = contribution.owners[0]
             entry = listed.get(owner)

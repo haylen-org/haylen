@@ -15,8 +15,8 @@ The commands run from the root of the repository:
 | Android device or emulator | `haylen app run samples/apps/ride-hailing --target android --device <serial>` |
 | Browser | `haylen app run samples/apps/ride-hailing --target web` |
 | Headless player | `build/engine/macos-debug/bin/haylen-headless samples/apps/ride-hailing` |
-| iOS CarPlay test | `haylen test --ui samples/apps/ride-hailing --target ios-simulator` |
-| Android Automotive OS test | `haylen test --ui samples/apps/ride-hailing --target android --device <serial>` |
+| iOS CarPlay test | `haylen app test samples/apps/ride-hailing --target ios-simulator` |
+| Android Automotive OS test | `haylen app test samples/apps/ride-hailing --target android --device <serial>` |
 
 On the headless platform the app runs a tour by itself: it checks the trips, the guidance, the camera, the street names and the drawing of the maps of the car displays, searches a destination, compares the kinds of ride, requests one, follows the trip through the search, the driver on the way, the messages, the safety tools and the ride with its details in a sheet over the map, rates it with a tip, opens the menu, the trips, a past trip, the wallet and the account, opens links of the scheme and of the web, and requests a second ride that it cancels after the reasons and the alert, logs every step and quits.
 

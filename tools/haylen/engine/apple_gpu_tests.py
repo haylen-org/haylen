@@ -11,8 +11,8 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
-from haylen.platforms.apple.apple_simulators import AppleSimulators
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.apple_simulators import AppleSimulators
 
 
 class AppleGpuTests:
