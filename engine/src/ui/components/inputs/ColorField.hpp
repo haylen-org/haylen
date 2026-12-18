@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -14,7 +16,7 @@
 
 namespace haylen::ui {
 
-// A swatch with the color in text that opens a color picker.
+// A swatch with the color in text that opens a color picker, with a square of saturation and value, a bar of hue and a bar of opacity, which follow the pointer that presses them.
 class ColorField final : public Component {
   public:
     // The color that the person picked, written as `#AARRGGBB`.
@@ -43,14 +45,39 @@ class ColorField final : public Component {
     void paintHighlight(PaintContext& paintContext, Painter& painter) override;
 
   private:
+    // The areas of the picker: the square of saturation and value, the bar of hue and, for a field with opacity, the bar of opacity.
+    struct Parts {
+        math::Rect square;
+        math::Rect hue;
+        std::optional<math::Rect> opacity;
+    };
+
+    // The parts of the picker that a press presses, which hold the pointer from the press until it lifts.
+    static constexpr std::uint32_t kSquarePart = 1;
+    static constexpr std::uint32_t kHuePart = 2;
+    static constexpr std::uint32_t kOpacityPart = 3;
+
     static constexpr float kPickerWidth = 360.0F;
+
+    // The size of the squares of the checkerboard that shows through the bar of opacity, as a share of the width of the bar.
+    static constexpr float kCheckerShare = 0.5F;
+
+    [[nodiscard]] Parts place(Context& context, const math::Rect& box) const;
+    [[nodiscard]] float measurePicker(Context& context) const;
+
+    // Moves the color to where a press of a part of the picker holds the pointer, and returns whether the color changed.
+    bool pick(const Parts& parts);
+    void paintPicker(Context& context, const Parts& parts) const;
+    static void paintMarker(Painter& painter, const math::Rect& bar, float share);
+
+    // The hue, saturation and value that the picker shows, which keep the hue of a gray and the hue and saturation of black while the person picks.
+    void followValue();
 
     math::Color value = math::Color::white();
     bool alpha = true;
     Popup popup;
-
-    // ImGui lays the picker out as it draws it, so its popup takes the height the picker had in the last frame, which the hidden first frame of a popup measures.
-    float pickerHeight = 0.0F;
+    math::Color::Hsv picked{};
+    math::Color pickedColor = math::Color::white();
 };
 
 } // namespace haylen::ui
