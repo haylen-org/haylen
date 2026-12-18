@@ -52,8 +52,9 @@ class AndroidDebugBridge:
         self.context.process.run(self.command(serial, "install", apk))
 
     def uninstall(self, serial: str, package: str) -> None:
-        """Uninstalls an app of a run as the run ends, where an app that is gone already is no failure."""
-        self.context.process.settle(self.command(serial, "uninstall", package), seconds=AndroidDebugBridge.UNINSTALL_SECONDS)
+        """Uninstalls an app that a run installed as the run ends, and warns with what to do when the app stays."""
+        left = f'The app "{package}" stays installed on "{serial}". Uninstall it with "adb -s {serial} uninstall {package}".'
+        self.context.process.settle(self.command(serial, "uninstall", package), seconds=AndroidDebugBridge.UNINSTALL_SECONDS, left=left)
 
     def user(self, serial: str) -> str:
         """The current user of the device, which runs the apps that the tooling starts and keeps the files of its apps apart from those of other users. A device whose system user runs headless, such as an Android Automotive OS emulator, runs them as another user than the system user."""

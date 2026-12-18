@@ -62,3 +62,22 @@ class ProcessTest:
             process.run(command, stream=True, seconds=2)
         assert streamed.value.message == expired
         assert time.monotonic() - started < 30
+
+    def test_a_cleanup_that_fails_warns_with_the_reason_and_what_stays_and_never_raises(self, tmp_path):
+        output = io.StringIO()
+        process = Process(Terminal(output, output, {}, tmp_path / "command.log"))
+        left = 'The app "com.haylen.app.tests" stays installed. Uninstall it by hand.'
+
+        process.settle([sys.executable, "-c", "import sys; sys.exit('Failure [DELETE_FAILED_INTERNAL_ERROR]')"], seconds=60, left=left, cwd=tmp_path)
+        process.settle([sys.executable, "-c", "import time; time.sleep(30)"], seconds=1, left=left, cwd=tmp_path)
+        process.settle([sys.executable, "-c", "pass"], seconds=60, left=left, cwd=tmp_path)
+
+        name = Path(sys.executable).name
+        lines = output.getvalue().splitlines()
+        assert lines == [
+            f'Warning: The command "{name}" failed with exit code 1.',
+            '  It says "Failure [DELETE_FAILED_INTERNAL_ERROR]".',
+            f"  {left}",
+            f'Warning: The command "{name}" did not end within 1 seconds, so it was stopped.',
+            f"  {left}",
+        ]
