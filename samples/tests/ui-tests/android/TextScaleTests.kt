@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.content.res.Configuration
 import android.util.TypedValue

@@ -163,7 +163,7 @@ TEST(CoreLuaTest, ReadsWhatAnAppPackageSaysAboutItself) {
 }
 
 TEST(CoreLuaTest, ReadsThePluginsOfTheEngineThatTheAppRemovesAndChooses) {
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.tests", "engine": {"remove": ["haylen.video"], "choose": {"haylen.net.Net": "haylen.net"}}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.video"], "choose": {"haylen.net.Net": "haylen.net"}}})"}});
     fixture.runLua("haylen = require('haylen')");
     EXPECT_EQ(fixture.lua("return haylen.config.engine.remove[1] .. ' ' .. #haylen.config.engine.remove"), "haylen.video 1");
     EXPECT_EQ(fixture.lua("return haylen.config.engine.choose['haylen.net.Net']"), "haylen.net");
