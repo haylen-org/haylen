@@ -525,7 +525,7 @@ struct Renderer3D::State {
         int surfaceWidth = 0;
         int surfaceHeight = 0;
 
-        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, and whether an effect or the antialiasing of the view still settles.
+        // The frame that the slot drew last, the count of the frames that the slot drew before this one, which the jitter of its antialiasing and the noise of its effects follow, the projection without the jitter of this frame and of the frame before, the matrices and the numbers of the view in the frame before, whether the slot holds that frame, the frames in a row that drew the same camera, instances, surfaces and lights, the frames in a row of those whose effects kept their results, which the antialiasing gathers as one image, whether the antialiasing of the still view stopped settling, so it shows the image it kept and the view draws without jitter while it holds still, whether the frame jittered, and whether an effect or the antialiasing of the view still settles.
         std::uint64_t drawnFrame = 0;
         std::uint64_t slotFrame = 0;
         math::Mat4 steadyProjection;
@@ -538,6 +538,7 @@ struct Renderer3D::State {
         std::uint64_t stillFrames = 0;
         std::uint64_t settledFrames = 0;
         bool resolved = false;
+        bool jittered = false;
         bool settling = false;
 
         // What the view draws besides its matrices: the camera as the app gave it and whether it stayed from the frame before, a digest of the lights of its world, its draws and casters with their meshes, materials and textures and its effects in this frame and the frame before, and whether it reads a texture that the GPU may draw into in any frame, which keeps the view from holding still.
@@ -5605,6 +5606,7 @@ std::size_t Renderer3D::State::addView(const std::shared_ptr<RenderWorld3D>& wor
     // An antialiasing that gathers samples over frames moves the projection by its jitter of the frame, and the steady projection without it tells when the view holds still. A view whose antialiasing shows the image it kept draws without jitter, so the effects that read its depth after the antialiasing stay as still as that image.
     findAntialiasing(view, camera);
     const bool jitters = view.antialiasingNeeds.jitter && !(view.history && view.cameraKept && view.resolved);
+    view.jittered = jitters;
     view.jitter = jitters ? view.antialiasing->getJitter(getEffectFrame(view)) : math::Vec2{};
     static_assert(std::has_single_bit(ViewEffect3D::kNoiseFrames) && kAlphaNoiseStride % 2 == 1);
     const std::uint64_t alphaStep = getEffectFrame(view) % ViewEffect3D::kNoiseFrames * kAlphaNoiseStride % ViewEffect3D::kNoiseFrames;
@@ -6523,6 +6525,7 @@ const Renderer3D::Stats& Renderer3D::getStats() const noexcept {
 void Renderer3D::reportStats(debug::Counters& counters) const {
     const Stats& stats = state->stats;
     counters.add("views3D", "3D views", stats.views);
+    counters.add("settledViews3D", "3D views settled", stats.settledViews);
     counters.add("passes", "Passes", stats.passes);
     counters.add("drawCalls", "Draw calls", stats.drawCalls);
     counters.add("effects3D", "3D view effects", stats.effects);
@@ -6852,19 +6855,25 @@ void Renderer3D::endFrame() noexcept {
     current.transitions.clear();
     current.settling = false;
     for (std::size_t index = 0; index < current.viewCount; ++index) {
-        if (current.views[index].capture != 0 && !current.captures.empty()) {
-            current.finishCaptureFrame(current.views[index]);
+        State::View& view = current.views[index];
+        if (view.capture != 0 && !current.captures.empty()) {
+            current.finishCaptureFrame(view);
         }
 
-        current.settling = current.settling || current.views[index].adapts || current.views[index].settling;
-        current.views[index].world.reset();
-        current.views[index].effects.clear();
-        current.views[index].tone.reset();
-        current.views[index].antialiasing.reset();
-        current.views[index].postEffects.clear();
-        current.views[index].postEntries.clear();
-        current.views[index].lockedExposure = {};
-        current.views[index].depthTarget = {};
+        current.settling = current.settling || view.adapts || view.settling;
+        // A view settled once it draws, without jitter, the image that its effects and antialiasing keep, which the frames after it draw again while nothing changes. The exposure that its camera adapts moves on the GPU, which the frame never waits for, so it plays no part.
+        if (view.stillFrames > 0 && !view.jittered && !view.settling) {
+            ++current.stats.settledViews;
+        }
+
+        view.world.reset();
+        view.effects.clear();
+        view.tone.reset();
+        view.antialiasing.reset();
+        view.postEffects.clear();
+        view.postEntries.clear();
+        view.lockedExposure = {};
+        view.depthTarget = {};
     }
 
     current.viewCount = 0;
