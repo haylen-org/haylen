@@ -10,6 +10,7 @@
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/io/Package.hpp"
 #include "platform/AccessibilityService.hpp"
+#include "platform/DeviceScreenService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
 #include "platform/ScreensService.hpp"
@@ -46,7 +47,8 @@ port::Services AndroidServices::create() {
     const auto nativeCalls = std::make_shared<NativeCallsService>(&JavaBridge::getPlugins, &JavaBridge::dispatch, &JavaBridge::cancel, &JavaBridge::reportError);
     const auto screens = std::make_shared<ScreensService>(&JavaBridge::openScreen, &JavaBridge::cancelScreen);
     const auto displays = std::make_shared<SystemDisplaysService>(&AndroidDisplays::getDisplays, &AndroidDisplays::getWindowDisplayId, &AndroidServices::getWindowFrame);
-    port::Services registered{.platform = services, .screen = services, .provisions = {port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    const auto deviceScreen = std::make_shared<DeviceScreenService>(DeviceScreenService::Functions{.safeArea = &AndroidServices::getSafeAreaInsets, .orientation = &AndroidServices::getOrientation, .lockOrientation = &AndroidServices::lockOrientation, .statusBar = &AndroidServices::setStatusBar, .statusBarHeight = &AndroidServices::getStatusBarHeight, .systemGestures = &AndroidServices::setSystemGestures, .fold = &AndroidServices::getFold, .cutouts = &AndroidServices::getCutouts});
+    port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {

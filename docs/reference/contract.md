@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 28 of the contract.
+The engine follows version 29 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -1450,6 +1450,104 @@ The displays of the device.
 | Field | Type | Description |
 | --- | --- | --- |
 | `displays` | `list<struct<Display>>` | Every display, at least one. |
+
+### `haylen.platform.DeviceScreen`
+
+A singleton service. What the screen of a phone, a tablet or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold and cutouts. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
+
+Without a provider: The screen of this platform is a landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold or cutouts, and its window does not turn, so it takes no lock of its orientation.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getSafeAreaInsets()` | `struct<Insets>` | `frame` | None | Returns the insets of the screen area that the interface of the app must avoid. |
+| `getOrientation()` | `enum<Orientation>` | `frame` | None | Returns the shape of the screen now, `landscape` or `portrait`. |
+| `lockOrientation(orientation: enum<Orientation>, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Keeps the screen in the orientations of the lock, or frees it for `any`, and answers once on the frame thread with `granted` once the screen keeps them, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself. |
+| `setStatusBar(value: enum<StatusBar>)` | Nothing | `frame` | None | Shows or hides the status bar with its content color. |
+| `getStatusBarHeight()` | `f32` | `frame` | None | Returns the height of the status bar, or 0 while none shows. |
+| `setSystemGestures(value: enum<SystemGestures>)` | Nothing | `frame` | None | Applies how the gestures of the system at the edges of the screen answer a swipe. |
+| `getFold()` | `struct<Fold>` | `frame` | None | Returns the fold across the window, or a fold that is not present. |
+| `getCutouts()` | `struct<Cutouts>` | `frame` | None | Returns the cutouts of the screen over the window, which stay valid until the next call. |
+
+#### The enum `DeviceScreen.Orientation` of platform
+
+The shape of the screen as the person holds the device.
+
+| Value | Description |
+| --- | --- |
+| `landscape` | The screen is wider than it is tall. |
+| `portrait` | The screen is taller than it is wide. |
+| `any` | Either shape, which only a lock asks for. |
+
+#### The enum `DeviceScreen.StatusBar` of platform
+
+How the status bar shows over the app.
+
+| Value | Description |
+| --- | --- |
+| `hidden` | No status bar shows. |
+| `auto` | The status bar shows with the content color of the theme of the system. |
+| `light` | The status bar shows light content for a dark app. |
+| `dark` | The status bar shows dark content for a light app. |
+
+#### The enum `DeviceScreen.SystemGestures` of platform
+
+How the gestures of the system at the edges of the screen answer a swipe.
+
+| Value | Description |
+| --- | --- |
+| `system` | At once, with the home indicator showing. |
+| `deferred` | Only on a second swipe, so the app keeps the first one. |
+| `autoHideIndicator` | At once, with a home indicator that hides until the person touches the screen. |
+
+#### The enum `DeviceScreen.FoldAxis` of platform
+
+The direction that a fold runs across the window.
+
+| Value | Description |
+| --- | --- |
+| `vertical` | From the top to the bottom of the window. |
+| `horizontal` | From one side of the window to the other. |
+
+#### The enum `DeviceScreen.FoldState` of platform
+
+How far a fold is opened.
+
+| Value | Description |
+| --- | --- |
+| `flat` | The fold is opened flat. |
+| `halfOpened` | The fold is half opened, as a book or a laptop. |
+
+#### The struct `DeviceScreen.Insets` of platform
+
+The insets of the screen area that the interface of the app must avoid, in framebuffer pixels.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `left` | `f32` | The inset from the left edge. |
+| `top` | `f32` | The inset from the top edge. |
+| `right` | `f32` | The inset from the right edge. |
+| `bottom` | `f32` | The inset from the bottom edge. |
+
+#### The struct `DeviceScreen.Fold` of platform
+
+The fold of a foldable device, or the hinge between the two screens of a dual-screen device, across the window.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `present` | `bool` | Whether the window has a fold, which none of the other fields describe without one. |
+| `bounds` | `rect` | The area of the fold in framebuffer pixels, empty in width or height for a seamless fold. |
+| `axis` | `enum<FoldAxis>` | The direction that the fold runs. |
+| `state` | `enum<FoldState>` | How far the fold is opened. |
+| `separating` | `bool` | Whether the fold separates the window into two segments that content should not cross. |
+| `occluding` | `bool` | Whether a hinge hides the content under its bounds. |
+
+#### The struct `DeviceScreen.Cutouts` of platform
+
+The parts of the screen over the window that show no content, such as a notch or the hole of a camera.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `areas` | `list<rect>` | Each cutout in framebuffer pixels. |
 
 ## The context scenes
 

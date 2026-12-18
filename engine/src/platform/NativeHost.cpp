@@ -5,7 +5,9 @@
 #include <utility>
 
 #include "haylen/platform/WindowSizeClient.hpp"
+#include "platform/ContractAnswers.hpp"
 #include "platform/ContractDisplays.hpp"
+#include "platform/ContractScreen.hpp"
 #include "platform/Player.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/Services.hpp"
@@ -38,19 +40,25 @@ bool NativeHost::canQuit() const noexcept {
 }
 
 Orientation NativeHost::getOrientation() const {
-    return Services::getOrientation();
+    return ContractScreen::read(deviceScreen.getOrientation());
 }
 
+// A screen without the service answers with the sentence of its description.
 void NativeHost::applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) {
-    Services::lockOrientation(value, std::move(callback));
+    if (!deviceScreen.isPresent()) {
+        callback({.state = SystemAnswer::State::Unsupported, .message = std::string(DeviceScreenClient::kAbsent)});
+        return;
+    }
+
+    deviceScreen.lockOrientation(ContractScreen::write(value), ContractAnswers::make(std::move(callback)));
 }
 
 std::optional<Fold> NativeHost::getFold() const {
-    return Services::getFold();
+    return ContractScreen::read(deviceScreen.getFold());
 }
 
 void NativeHost::getCutouts(std::vector<math::Rect>& cutouts) const {
-    Services::getCutouts(cutouts);
+    ContractScreen::read(deviceScreen.getCutouts(), cutouts);
 }
 
 Window::StatusBar NativeHost::getStatusBar() const noexcept {
@@ -59,7 +67,7 @@ Window::StatusBar NativeHost::getStatusBar() const noexcept {
 
 void NativeHost::setStatusBar(StatusBar value) {
     statusBar = value;
-    Services::setStatusBar(value);
+    deviceScreen.setStatusBar(ContractScreen::write(value));
 }
 
 Window::SystemGestures NativeHost::getSystemGestures() const noexcept {
@@ -68,11 +76,11 @@ Window::SystemGestures NativeHost::getSystemGestures() const noexcept {
 
 void NativeHost::setSystemGestures(SystemGestures value) {
     systemGestures = value;
-    Services::setSystemGestures(value);
+    deviceScreen.setSystemGestures(ContractScreen::write(value));
 }
 
 // The services of the runtime exist once the plugins of the process started, before the player of the first app makes its host.
-NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), textInput(platformInput) {}
+NativeHost::NativeHost(TextInput& platformInput) : system(RuntimeServices::require<SystemClient>(Player::getKernel())), systemDisplays(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel())), deviceScreen(RuntimeServices::find<DeviceScreenClient>(Player::getKernel())), textInput(platformInput) {}
 
 bool NativeHost::hasPointerDevice() const noexcept {
     return system.hasPointerDevice();
@@ -237,11 +245,11 @@ bool NativeHost::isFrameTransparent() const noexcept {
 }
 
 math::Insets NativeHost::getSafeAreaInsets() const {
-    return Services::getSafeAreaInsets();
+    return ContractScreen::read(deviceScreen.getSafeAreaInsets());
 }
 
 float NativeHost::getStatusBarHeight() const {
-    return Services::getStatusBarHeight();
+    return deviceScreen.getStatusBarHeight();
 }
 
 math::Insets NativeHost::getReservedInsets() const {
