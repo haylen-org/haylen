@@ -8,8 +8,10 @@
 #include "platform/BoundaryGuard.hpp"
 #include "platform/CrashReportsService.hpp"
 #include "platform/Process.hpp"
+#include "platform/linux/LinuxAccessibility.hpp"
 #include "platform/linux/LinuxServices.hpp"
 #include "platform/sdl/Runtime.hpp"
+#include "platform/sdl/WaylandFramePacer.hpp"
 
 namespace haylen::platform {
 
@@ -19,7 +21,8 @@ int LinuxMain::run(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    return sdl::Runtime::run(argc, argv);
+    // A window of a Wayland session takes its frames by the frame callbacks of its surface, and screen readers follow the focus of the window that is active.
+    return sdl::Runtime::run(argc, argv, {.start = &sdl::WaylandFramePacer::attach, .followFocus = &LinuxAccessibility::setActive});
 }
 
 } // namespace haylen::platform

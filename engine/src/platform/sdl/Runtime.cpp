@@ -37,43 +37,26 @@
 #include "platform/sdl/Host.hpp"
 #include "platform/sdl/WaylandDisplays.hpp"
 #include "platform/sdl/WindowService.hpp"
-#include "platform/web/PageModifiers.hpp"
-
-#if defined(__APPLE__)
-#include <SDL3/SDL_system.h>
-#include <TargetConditionals.h>
-
-#include "platform/sdl/apple/AppleApplication.hpp"
-#include "platform/sdl/apple/AppleControllerInput.hpp"
-#include "platform/sdl/apple/AppleFramePacer.hpp"
-#elif defined(__EMSCRIPTEN__)
-#include <emscripten/emscripten.h>
-
-#include "platform/web/WebPage.hpp"
-#elif defined(_WIN32)
-#include <windows.h>
-#else
-#include "platform/linux/LinuxAccessibility.hpp"
-#endif
 
 namespace haylen::platform::sdl {
 
-int Runtime::run(int argc, char* argv[]) {
+int Runtime::run(int argc, char* argv[], Parts value) {
     if (!Player::launchProcess(core::Kernel::Phase::Early)) {
         return Player::getExitStatus();
     }
-#if defined(__APPLE__) && !TARGET_OS_OSX
-    launchCount = argc;
-    launchArguments = argv;
-#endif
-#if defined(__APPLE__)
-    AppleApplication::prepare();
-#endif
+
+    parts = new Parts(std::move(value));
+    commandCount = argc;
+    commandArguments = argv;
+    if (parts->prepare) {
+        parts->prepare();
+    }
+
     const int status = SDL_RunApp(argc, argv, &Runtime::enter, nullptr);
-#if !defined(__EMSCRIPTEN__)
-    // The main callbacks of a web page return at once while the page plays on, so the plugins of the process live as long as the page.
-    Player::shutdownProcess();
-#endif
+    if (!parts->playsOnAfterReturn) {
+        Player::shutdownProcess();
+    }
+
     return status != 0 ? status : Player::getExitStatus();
 }
 
@@ -81,12 +64,29 @@ void Runtime::post(const platform::Event& event) {
     posted.post(event);
 }
 
-void Runtime::scroll(math::Vec2 value, bool precise, int modifiers) {
+void Runtime::scroll(math::Vec2 value, bool precise, input::KeyModifiers modifiers) {
     if (running == nullptr || !running->started) {
         return;
     }
 
-    running->post({.type = platform::Event::Type::MouseScroll, .modifiers = PageModifiers::read(modifiers), .scroll = value, .preciseScroll = precise});
+    running->post({.type = platform::Event::Type::MouseScroll, .modifiers = modifiers, .scroll = value, .preciseScroll = precise});
+}
+
+// The pacer wakes the main callbacks for its frames, which wait for events between them, as the main thread of every native app does.
+void Runtime::setPacer(std::unique_ptr<FramePacer> value) {
+    pacer = std::move(value);
+    SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "waitevent");
+    updateCallbackRate();
+}
+
+void Runtime::followScreen() {
+    if (pacer != nullptr) {
+        pacer->followScreen();
+    }
+}
+
+void Runtime::filterBack() {
+    SDL_SetEventFilter(&Runtime::onFilter, this);
 }
 
 #if !defined(__APPLE__) || TARGET_OS_OSX
@@ -109,7 +109,6 @@ void Runtime::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
 }
 #endif
 
-#if !defined(__EMSCRIPTEN__) && (!defined(__APPLE__) || TARGET_OS_OSX)
 // The display of an output may have disconnected since the app asked for it, and the window system may refuse the window.
 std::string Runtime::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
     const std::vector<Display> displays = ContractDisplays::read(RuntimeServices::require<SystemDisplaysClient>(Player::getKernel()));
@@ -134,7 +133,6 @@ void Runtime::closeOutput(std::uint32_t number) {
 OutputReport Runtime::getOutputReport(std::uint32_t number) {
     return running->outputs.getReport(number);
 }
-#endif
 
 void Runtime::requestQuit() {
     SDL_Event event{};
@@ -159,15 +157,9 @@ bool Runtime::pumpHaltedEvents() {
     return closing || SDL_HasEvent(SDL_EVENT_QUIT) || SDL_HasEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED) || SDL_HasEvent(SDL_EVENT_TERMINATING);
 }
 
-#if defined(__APPLE__) && !TARGET_OS_OSX
-// SDL marks the main function ready and pumps the events of UIKit while the app initializes, as it does when the scene of the window connects. The main callbacks then run from the run loop of UIKit.
-void Runtime::enterForHold() {
-    SDL_SetMainReady();
-    SDL_SetiOSEventPump(true);
-    static_cast<void>(enter(launchCount, launchArguments));
-    SDL_SetiOSEventPump(false);
+int Runtime::enterMainCallbacks() {
+    return enter(commandCount, commandArguments);
 }
-#endif
 
 int Runtime::enter(int argc, char* argv[]) {
     return BoundaryGuard::run(__func__, EXIT_FAILURE, [&]() -> int { return SDL_EnterAppMainCallbacks(argc, argv, &Runtime::onInitialize, &Runtime::onIterate, &Runtime::onEvent, &Runtime::onQuit); });
@@ -228,33 +220,17 @@ void Runtime::onQuit(void* state, SDL_AppResult) {
     // clang-format on
 }
 
-// The audio library of the engine plays through the device of the system on the platforms of SDL but the web. A page plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there.
-Player::Options Runtime::getPlayerOptions() noexcept {
-#if defined(__EMSCRIPTEN__)
-    return {.audioDevice = false, .keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .canHaltFrames = false};
-#else
-    return {.audioDevice = true, .keepsWindowAfterFailure = false, .overlaysEveryPackage = false, .canHaltFrames = true};
-#endif
-}
-
-// The frame pacer of Apple platforms follows the device of each app, and a page hears what the player does with its apps.
 void Runtime::listenToPlayer() {
-#if defined(__APPLE__)
-    Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&AppleFramePacer::hear), {});
-#elif defined(__EMSCRIPTEN__)
-    Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&WebPage::hear), {});
-#endif
+    if (parts->hearPlayer != nullptr) {
+        Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(parts->hearPlayer), {});
+    }
 }
 
 // Debug builds validate every call of the graphics API, and the app picks the GPU of a machine that has two.
 SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     running = this;
-#if defined(_WIN32)
-    // SDL makes the process aware of the DPI of each monitor as it starts, while the player reads the monitors before, so the process is aware from the start and the monitors have the coordinates of the window.
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-#endif
     try {
-        Player::create(argc, argv, std::make_unique<Host>(), getPlayerOptions());
+        Player::create(argc, argv, std::make_unique<Host>(parts->reportReloaded), parts->player);
         playerCreated = true;
         listenToPlayer();
     } catch (const std::exception& error) {
@@ -279,16 +255,9 @@ SDL_AppResult Runtime::initialize(int argc, char* argv[]) {
     }
 
     posted.start();
-#if defined(__linux__)
-    waylandType = SDL_RegisterEvents(1);
-#endif
-#if defined(__APPLE__)
-    // The main callbacks wait for events in the run loop of AppKit or UIKit, and the frames come from a display link as events too, so the main thread waits between the frames as the one of every native app does.
-    SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "waitevent");
-    frameType = SDL_RegisterEvents(1);
-    updateCallbackRate();
-    AppleFramePacer::start(frameType);
-#endif
+    if (parts->initialize) {
+        parts->initialize(*this);
+    }
 
     // AppKit and UIKit lay out the views of the services over the window as soon as they create it, before the first frame initializes the app.
     platform::NativeWindow::install(&window);
@@ -311,23 +280,11 @@ SDL_AppResult Runtime::start() {
     } catch (const std::exception& error) {
         return failStart(error.what());
     }
-#if defined(__APPLE__)
-    AppleApplication::finishLaunching(*this);
-#endif
-#if defined(__APPLE__) && TARGET_OS_OSX
-    // A window that stays hidden until its first complete frame shows nothing yet, so its first frames come from the timer of the pacer, as the frames of every window that shows nothing do.
-    followVisibility();
-    AppleFramePacer::followScreen();
-#endif
-#if defined(__APPLE__) && TARGET_OS_TV
-    SDL_SetEventFilter(&Runtime::onFilter, this);
-    AppleControllerInput::watch(*this);
-#endif
-#if defined(__linux__)
-    // A window of a Wayland session takes its frames by the frame callbacks of its surface, which wake the main callbacks as events.
-    waylandPacer = WaylandFramePacer::start(window.get(), waylandType, kHiddenRate);
-    updateCallbackRate();
-#endif
+
+    if (parts->start) {
+        parts->start(*this);
+    }
+
     Player::initialize();
     started = true;
 
@@ -351,9 +308,10 @@ bool Runtime::isHiddenUntilComplete() noexcept {
 
 // The graphics startup opens the window and starts the device of the first graphics API of the app that starts. The services of the platform place the window where `haylen.json` puts it on the desktop, since they know the desktop points of each monitor. A window without area, such as a canvas that its page hides, holds the start until it has one, so no device starts on a drawable without pixels.
 bool Runtime::openWindow() {
-#if defined(__APPLE__)
-    AppleApplication::prepareWindow(Player::getOpeningConfig());
-#endif
+    if (parts->prepareWindow) {
+        parts->prepareWindow(Player::getOpeningConfig());
+    }
+
     return Player::openGpuDevice();
 }
 
@@ -363,18 +321,10 @@ SDL_AppResult Runtime::iterate() {
         return SDL_APP_SUCCESS;
     }
 
-#if defined(__APPLE__)
-    // The events of the window wake the main callbacks too, and only a frame of a display link or the timer plays.
-    if (!AppleFramePacer::takeFrame()) {
+    // The events of the window wake the main callbacks too, and only a frame of the pacer plays.
+    if (pacer != nullptr && !pacer->takeFrame()) {
         return SDL_APP_CONTINUE;
     }
-#endif
-#if defined(__linux__)
-    // The events of a Wayland session wake the main callbacks too, and only a frame of a frame callback or of the timer of the pacer plays.
-    if (waylandPacer != nullptr && !waylandPacer->takeFrame()) {
-        return SDL_APP_CONTINUE;
-    }
-#endif
 
     if (!started) {
         return start();
@@ -382,36 +332,29 @@ SDL_AppResult Runtime::iterate() {
 
     const std::uint64_t now = SDL_GetTicksNS();
     if (!frameRate.takeFrame(static_cast<double>(now) / 1.0e9)) {
-#if defined(__linux__)
-        if (waylandPacer != nullptr) {
-            waylandPacer->skipFrame();
+        if (pacer != nullptr) {
+            pacer->skipFrame();
         }
-#endif
+
         return SDL_APP_CONTINUE;
     }
 
-#if defined(__linux__)
-    // A frame of a Wayland session draws only while the compositor takes frames, so the swapchain never waits for a compositor that holds its callbacks.
-    const bool presentable = waylandPacer == nullptr || waylandPacer->beginFrame();
+    // A frame draws only while the window system takes frames, so the swapchain never waits for a compositor that holds its callbacks.
+    const bool presentable = pacer == nullptr || pacer->beginFrame();
     takingFrames = presentable;
-#endif
     Player::frame(timer.next(now));
-#if defined(__linux__)
-    if (waylandPacer != nullptr && presentable) {
-        waylandPacer->endFrame(Player::isDrawing());
+    if (pacer != nullptr && presentable) {
+        pacer->endFrame(Player::isDrawing());
     }
-#endif
+
     followPresents();
-#if defined(__APPLE__) && TARGET_OS_TV
-    AppleControllerInput::follow();
-#endif
-#if defined(__APPLE__) && !TARGET_OS_OSX && !defined(NDEBUG)
-    AppleApplication::checkSurface(surfaceCheck);
-#endif
+    if (parts->followFrame) {
+        parts->followFrame();
+    }
+
     return closing ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
 }
 
-#if defined(__APPLE__) && !TARGET_OS_OSX
 void Runtime::playBackgroundFrame() {
     if (!started || closing) {
         return;
@@ -419,25 +362,13 @@ void Runtime::playBackgroundFrame() {
 
     Player::frame(timer.next(SDL_GetTicksNS()));
 }
-#endif
 
 // Controllers open as SDL connects them, also the ones connected before the app started, while the other events before the app started find no app to hear them.
 SDL_AppResult Runtime::handle(const SDL_Event& event) {
-#if defined(__APPLE__)
-    if (event.type == frameType) {
-        AppleFramePacer::receiveWake();
+    if (pacer != nullptr && pacer->receiveWake(event)) {
         return SDL_APP_CONTINUE;
     }
-#endif
-#if defined(__linux__)
-    if (event.type == waylandType) {
-        if (waylandPacer != nullptr) {
-            waylandPacer->receiveWake(event.user);
-        }
 
-        return SDL_APP_CONTINUE;
-    }
-#endif
 #if !defined(__APPLE__) || TARGET_OS_OSX
     gamepads.handle(event);
 #endif
@@ -484,12 +415,11 @@ void Runtime::deliver(const SDL_Event& event) {
     events.translate(event, getContext(), translated);
 
     for (const platform::Event& translatedEvent : translated) {
-#if defined(__linux__) && !defined(__EMSCRIPTEN__)
-        // Screen readers follow the focus of the window that is active, which the window tells them as it gains and loses the focus.
-        if (translatedEvent.type == platform::Event::Type::FocusGained || translatedEvent.type == platform::Event::Type::FocusLost) {
-            LinuxAccessibility::setActive(translatedEvent.type == platform::Event::Type::FocusGained);
+        const bool focusChanged = translatedEvent.type == platform::Event::Type::FocusGained || translatedEvent.type == platform::Event::Type::FocusLost;
+        if (focusChanged && parts->followFocus) {
+            parts->followFocus(translatedEvent.type == platform::Event::Type::FocusGained);
         }
-#endif
+
         Player::handleEvent(translatedEvent);
 
         if (translatedEvent.type == platform::Event::Type::QuitRequested) {
@@ -498,19 +428,18 @@ void Runtime::deliver(const SDL_Event& event) {
     }
 }
 
-// A runtime that ends before its app started, such as one whose window system or graphics API could not start or that handed its link to the instance that runs, cleans up the player it made too. The pacer of Apple platforms stops first, while the device that may pace the window still lives.
+// A runtime that ends before its app started, such as one whose window system or graphics API could not start or that handed its link to the instance that runs, cleans up the player it made too. The pacer stops first, while the device that may pace the window still lives.
 void Runtime::quit() noexcept {
-#if defined(__APPLE__)
-    AppleFramePacer::stop();
-#endif
+    if (pacer != nullptr) {
+        pacer->stop();
+    }
+
     started = false;
     if (std::exchange(playerCreated, false)) {
         Player::cleanup();
     }
 
-#if defined(__linux__)
-    waylandPacer.reset();
-#endif
+    pacer.reset();
     for (SDL_Cursor*& cursor : cursors) {
         if (cursor != nullptr) {
             SDL_DestroyCursor(std::exchange(cursor, nullptr));
@@ -523,24 +452,17 @@ void Runtime::quit() noexcept {
     running = nullptr;
 }
 
-// The runtime of macOS reads the scrolls of trackpads with their phases on its own, and the keys that reach the native field that edits a text field of the UI belong to that field, except the release of a key that the app heard go down before the field took the keyboard. UIKit apps take their typed text from the native field alone, and the runtime reads the scrolls of a pointer that the scene does not lock from UIKit, so the wheel of SDL reports only the scrolls of a locked pointer and of the mice of tvOS there. Fingers count only on the screen itself, not on the trackpads that SDL also reports.
-bool Runtime::takes(const SDL_Event& event) const noexcept {
+// The keys that reach the native field that edits a text field of the UI belong to that field, except the release of a key that the app heard go down before the field took the keyboard. Fingers count only on the screen itself, not on the trackpads that SDL also reports.
+bool Runtime::takes(const SDL_Event& event) const {
     switch (event.type) {
-#if defined(__APPLE__) && TARGET_OS_OSX
     case SDL_EVENT_MOUSE_WHEEL:
-        return false;
+        return parts->readsWheel;
     case SDL_EVENT_KEY_UP:
-        return !AppleApplication::isTextFieldFocused() || events.isHeld(event.key.scancode);
+        return !isTextFieldFocused() || events.isHeld(event.key.scancode);
     case SDL_EVENT_KEY_DOWN:
+        return !isTextFieldFocused();
     case SDL_EVENT_TEXT_INPUT:
-        return !AppleApplication::isTextFieldFocused();
-#elif defined(__APPLE__)
-    case SDL_EVENT_TEXT_INPUT:
-        return false;
-#elif defined(__EMSCRIPTEN__)
-    case SDL_EVENT_MOUSE_WHEEL:
-        return false;
-#endif
+        return parts->readsText && !isTextFieldFocused();
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_FINGER_UP:
@@ -549,6 +471,10 @@ bool Runtime::takes(const SDL_Event& event) const noexcept {
     default:
         return true;
     }
+}
+
+bool Runtime::isTextFieldFocused() {
+    return parts->isTextFieldFocused && parts->isTextFieldFocused();
 }
 
 Events::Context Runtime::getContext() const noexcept {
@@ -584,11 +510,9 @@ void Runtime::followWindow(const SDL_Event& event) {
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
         WindowService::find()->followFullscreen(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
         return;
-#if defined(__APPLE__) && TARGET_OS_OSX
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
-        AppleFramePacer::followScreen();
+        followScreen();
         return;
-#endif
 #if defined(_WIN32) || defined(__linux__)
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         textInput.restore();
@@ -605,13 +529,6 @@ void Runtime::followVisibility() {
         hidden = nowHidden;
         updateCallbackRate();
     }
-
-#if defined(__linux__)
-    // SDL reports a window that the compositor suspends as occluded, and it presents nothing until it shows again.
-    if (waylandPacer != nullptr) {
-        waylandPacer->setSuspended(nowHidden);
-    }
-#endif
 }
 
 void Runtime::showCursor(platform::Window::Cursor value) {
@@ -659,33 +576,23 @@ void Runtime::setFrameRate(int framesPerSecond) {
     updateCallbackRate();
 }
 
-// The iterations follow the frame rate of the app, which SDL keeps by sleeping between them on Windows and Linux, and the present of each frame paces them without one. On Apple platforms a display link plays the frames at that rate, the one of the layer of the window where the GPU device has it. A hidden window, which no display paces, runs them at most at `kHiddenRate`, and on Windows and Linux the frames that present nothing run at the refresh of the display of the window, so input still reaches the app at once. The page keeps the animation frames of the browser, which the frame rate thins out, since the timers that would replace them fire late.
+// The iterations follow the frame rate of the app, which SDL keeps by sleeping between them, and the present of each frame paces them without one. A pacer plays the frames at that rate instead, such as a display link at the rate of the layer of the window where the GPU device has it. A hidden window, which no display paces, runs them at most at `kHiddenRate`, and the frames that present nothing run at the refresh of the display of the window, so input still reaches the app at once. A page keeps the animation frames of the browser, which the frame rate thins out, since the timers that would replace them fire late.
 void Runtime::updateCallbackRate() {
     const int target = frameRate.getTarget();
     const int hiddenRate = target > 0 ? std::min(target, kHiddenRate) : kHiddenRate;
-#if defined(__APPLE__)
-    AppleFramePacer::pace(target, hiddenRate, hidden);
-#else
-#if defined(__linux__)
-    // The frame callbacks and the timer of the pacer wake the main callbacks of a Wayland session, which wait for events between them.
-    if (waylandPacer != nullptr) {
-        waylandPacer->setHiddenRate(hiddenRate);
-        SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "waitevent");
+    if (pacer != nullptr) {
+        pacer->pace(target, hiddenRate, hidden);
         return;
     }
-#endif
+
     int rate = hidden ? hiddenRate : target;
-#if defined(__EMSCRIPTEN__)
-    if (!hidden) {
+    if (!hidden && parts->followsAnimationFrames) {
         rate = 0;
-    }
-#else
-    if (!hidden && !presenting && target == 0) {
+    } else if (!hidden && !presenting && target == 0) {
         rate = getRefreshRate();
     }
-#endif
+
     SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, std::to_string(rate).c_str());
-#endif
 }
 
 // A frame that draws nothing presents nothing that the display could pace, so the rate of the iterations changes whenever the app starts or stops presenting.
@@ -710,13 +617,3 @@ int Runtime::getRefreshRate() const {
 }
 
 } // namespace haylen::platform::sdl
-
-#if defined(__EMSCRIPTEN__)
-extern "C" {
-
-// The page reads the scrolls of the wheels and trackpads over the canvas with their units, which SDL leaves out. The modifiers are the bits of shift, control, alt and the super key, from the lowest.
-EMSCRIPTEN_KEEPALIVE void haylen_web_scroll(float x, float y, int precise, int modifiers) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::sdl::Runtime::scroll({x, y}, precise != 0, modifiers); });
-}
-}
-#endif
