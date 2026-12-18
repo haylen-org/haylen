@@ -24,7 +24,7 @@ class Process final {
         std::function<port::Services()> createServices;
     };
 
-    // Starts the process once the processor passed its check, and hands the plugin of the runtime to the plugins of the process, which the first launch phase starts. Returns the sentence that names the instructions that the processor lacks, which the entry shows the person the way its platform shows a failure before any window, and then ends the process with the status 1. Throws `std::invalid_argument` as `port::Player::installServices` describes.
+    // Starts the process once the processor passed its check, and hands the plugin of the runtime to the plugins of the process, which the first launch phase starts. Returns the sentence that names the instructions that the processor lacks, which the entry shows the person the way its platform shows a failure before any window, and then ends the process with the status 1. Throws `std::invalid_argument` as `port::Process::start` describes.
     [[nodiscard]] static std::optional<std::string_view> start(const Runtime& runtime);
 
     // What the system of the process reported, which the plugin of the runtime provides as `haylen.platform.SystemState` and which the runtime reports into from any thread, from before the plugins of the process start until the process ends.
