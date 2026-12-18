@@ -10086,7 +10086,7 @@ O `platform::Host`, o `platform::NativeHost`, o `port::Host`, o `PortHost`, o `p
 - **Type:** refactor
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** A fase P4b da estrutura v2 (comandos como operações dos backends) começa no ramo structure-p4b, a partir do fim da P4a (ef273fabd).
+- **Progress:** A fase P4b da estrutura v2 (comandos como operações dos backends) começa no ramo structure-p4b, a partir do fim da P4a (ef273fabd). Passo 1 (f0fcac7cd): `app test` e `app check` são operações dos backends (Apple, Android, desktop e web), cada backend compila só a arquitetura do seu aparelho, e os módulos dos testes de UI e das checagens de início moram nos seus backends. O contrato de backend vai para 4, e o pytest (846) passa. Próximo: `engine test` e `engine build --compiler gcc`.
 - **Dependencies:** [KB-371](#kb-371), pelo tooling em camadas; [KB-361](#kb-361), pela página de referência dos comandos; [KB-345](#kb-345), que muda os jobs do Linux; [KB-349](#kb-349), que muda os testes de UI do iOS na CI.
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
 
