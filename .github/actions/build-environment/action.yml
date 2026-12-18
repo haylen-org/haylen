@@ -40,13 +40,15 @@ runs:
   using: composite
   steps:
     # A self-hosted runner of the project brings its own Python of ".python-version" on its PATH, since setup-python installs into the tool cache of the hosted images and runs the installer of macOS with sudo.
-    - uses: actions/setup-python@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
       if: runner.environment == 'github-hosted'
       with:
         python-version-file: .python-version
 
     # The tooling is a package that uv runs from the lock of the repository, with the Python that ".python-version" pins, and its locked development group brings CMake, Ninja and clang-format to every command that runs through it.
-    - uses: astral-sh/setup-uv@v10.3.3
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v10.3.3
 
     - name: Set up the JDK
       if: inputs.android == 'true'
