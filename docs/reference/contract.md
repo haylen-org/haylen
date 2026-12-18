@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 34 of the contract.
+The engine follows version 35 of the contract.
 
 ## The context core
 
@@ -496,7 +496,7 @@ An interface. A file of the package, opened for reads in ranges from any thread,
 
 ## The context platform
 
-The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
 #### The enum `AnswerState` of platform
 
@@ -508,6 +508,21 @@ How the system answered a call that it may refuse.
 | `prompt` | The system did not show the prompt that the call needs, such as a browser without a recent input of the person. |
 | `denied` | The person or the system refused the call. |
 | `unsupported` | The platform has no such capability, or the project of the app lacks a requirement. |
+
+#### The enum `GpuSurfaceKind` of platform
+
+What the handles of a surface that the GPU device draws into are.
+
+| Value | Description |
+| --- | --- |
+| `metalLayer` | A `CAMetalLayer` in `layer`. |
+| `win32` | An `HWND` in `window` and the `HINSTANCE` of the process in `display`. |
+| `xlib` | An X11 `Window` in `window` and its `Display` in `display`. |
+| `wayland` | A Wayland `wl_surface` in `window` and its `wl_display` in `display`. |
+| `android` | An `ANativeWindow` in `window`. |
+| `webCanvas` | The canvas of the page under the selector in `canvas`. |
+| `gl` | The context of OpenGL, OpenGL ES or WebGL2 of the engine in `gl`, which owns the drawable and which only the runtimes of the engine make. |
+| `port` | The native handles of the window of a port in `window` and `display`, which only the device of the port reads. |
 
 #### The struct `AnswerRequirement` of platform
 
@@ -540,6 +555,26 @@ Insets from the edges of the window, in framebuffer pixels.
 | `top` | `f32` | The inset from the top edge. |
 | `right` | `f32` | The inset from the right edge. |
 | `bottom` | `f32` | The inset from the bottom edge. |
+
+#### The struct `GpuSurface` of platform
+
+A surface that the GPU device of the app draws into, with the size of its drawable and of the window that shows it in pixels. The window is larger while the app caps its pixel density.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<GpuSurfaceKind>` | What the handles are. |
+| `layer` | `u64` | The layer of a `metalLayer` surface. |
+| `window` | `u64` | The window of the surface. |
+| `display` | `u64` | The display or the process that the window belongs to. |
+| `canvas` | `string` | The selector of the canvas of a `webCanvas` surface. |
+| `gl` | `u64` | The context of a `gl` surface. |
+| `width` | `i32` | The width of the drawable. |
+| `height` | `i32` | The height of the drawable. |
+| `windowWidth` | `i32` | The width of the window. |
+| `windowHeight` | `i32` | The height of the window. |
+| `sampleCount` | `i32` | The samples of each pixel. |
+| `vsync` | `bool` | Whether the surface presents at the refresh of its display. |
+| `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels. |
 
 ### `haylen.platform.VideoDecoder`
 
@@ -1776,6 +1811,57 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 | `capitalization` | `enum<Capitalization>` | What the keyboard writes in capitals. |
 | `autocorrect` | `bool` | Whether the keyboard on the screen offers corrections. |
 | `maxLength` | `i32` | The most code points the field takes, or 0 without a limit. |
+
+### `haylen.platform.Outputs`
+
+A singleton service. The outputs of the app on the displays that do not show its window, such as a monitor, a TV or a projector, each a surface that the GPU device of the app draws into. The runtime posts `outputChanged` to `haylen.platform.EventQueue` for an output whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The runtime of a platform provides it where the platform shows an app on other displays. The C++ layer calls it through `platform::OutputsClient` and implements it through `platform::OutputsProvider`.
+
+Without a provider: This platform shows the app on the display of its window alone.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `open(number: u32, display: string, options: struct<Options>)` | `string` | `frame` | `unsupported` | Opens an output on a display that does not show the window, which the platform announces with `outputChanged`, and returns the sentence that says why the platform cannot show it, or an empty text when it opens. |
+| `close(number: u32)` | Nothing | `frame` | None | Closes an output that the app gave up or whose ending the engine read, which ends without another announcement. |
+| `getReport(number: u32)` | `struct<Report>` | `frame` | None | Returns what the platform reports of an output, which keeps the surface of the last announcement until the engine reads the next one. |
+| `prepareSurface(number: u32, native: struct<GpuSurface>)` | `struct<GpuSurface>` | `frame` | `unsupported` | Turns the surface of a display that a plugin provides into the surface that the GPU device of the app draws the output into, such as another drawable of the context of OpenGL ES for a window of Android, which the platform keeps for the output until `releaseSurface`. |
+| `releaseSurface(number: u32)` | Nothing | `frame` | None | Lets go of what `prepareSurface` made for an output, once the GPU device let go of it. |
+| `setExternalDisplays(value: bool)` | Nothing | `frame` | None | Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise. |
+
+#### The enum `Outputs.Ending` of platform
+
+Why an output ended.
+
+| Value | Description |
+| --- | --- |
+| `app` | The app closed it. |
+| `person` | The person closed its window. |
+| `disconnected` | Its display went away. |
+| `unsupported` | The platform cannot show it, with the reason. |
+
+#### The struct `Outputs.Options` of platform
+
+How an output opens.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `fullscreen` | `bool` | Whether the output covers its display, or on a desktop shows in a window of the size. |
+| `size` | `vec2` | The size in points of the window of an output that does not cover its display. |
+| `title` | `string` | The title of the window of the output. |
+| `clearColor` | `color` | The color of the bars around what the app draws. |
+
+#### The struct `Outputs.Report` of platform
+
+What the platform reports of an output, which stays valid until the next call.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ended` | `bool` | Whether the output ended. |
+| `ending` | `enum<Ending>` | Why an output that ended ended. |
+| `reason` | `string` | The sentence that says why the platform cannot show an output that ended as `unsupported`. |
+| `shown` | `bool` | Whether the output shows on its surface. |
+| `surface` | `struct<GpuSurface>` | The surface of an output that shows. |
+| `scale` | `f32` | The pixels in a point of the display of the output. |
+| `placed` | `bool` | Whether the window of the output reached its place on its display. A window that has not yet still takes frames, since a window system such as Wayland places a window only once it showed one. |
 
 ## The context scenes
 

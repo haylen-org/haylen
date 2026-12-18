@@ -15,6 +15,7 @@
 #include "platform/GamepadsService.hpp"
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeWindow.hpp"
+#include "platform/OutputsService.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SystemDisplaysService.hpp"
 #include "platform/SystemFontReader.hpp"
@@ -34,6 +35,8 @@
 #include "platform/android/AndroidGamepads.hpp"
 #include "platform/android/AndroidMouseWheel.hpp"
 #include "platform/android/AndroidNetwork.hpp"
+#include "platform/android/AndroidOutputs.hpp"
+#include "platform/android/AndroidRuntime.hpp"
 #include "platform/android/AndroidTextInput.hpp"
 #include "platform/android/AndroidTurnScreen.hpp"
 #include "platform/android/AndroidVideoDecoder.hpp"
@@ -55,7 +58,8 @@ port::Services AndroidServices::create() {
     const auto clipboard = std::make_shared<ClipboardService>(ClipboardService::Functions{.write = &AndroidServices::writeClipboard, .text = &JavaBridge::getClipboard, .read = &AndroidServices::readClipboard});
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{.poll = &AndroidGamepads::poll, .motion = &AndroidServices::setGamepadMotion, .rumble = &AndroidGamepads::rumble});
     const auto textInput = std::make_shared<TextInputService>(&AndroidTextInput::getShared);
-    port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
+    const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{.open = &AndroidServices::openOutput, .close = &AndroidOutputs::close, .report = &AndroidServices::getOutputReport, .prepare = &AndroidServices::prepareOutput, .release = &AndroidOutputs::releaseProvided});
+    port::Services registered{.platform = services, .provisions = {port::Provision::of(deviceScreen), port::Provision::of(clipboard), port::Provision::of(gamepads), port::Provision::of(textInput), port::Provision::of(outputs), port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays), port::Provision::of(nativeCalls), port::Provision::of(screens), port::Provision::of(std::make_shared<SystemFontsService>(&AndroidFonts::find, &SystemFontReader::read)), port::Provision::of(std::make_shared<AccessibilityService>(&AndroidServices::isTreeWanted, &AndroidServices::showTree, &AndroidServices::announce)), port::Provision::of(std::make_shared<AndroidBackgroundAudio>()), port::Provision::of(std::make_shared<AndroidNetwork>()), port::Provision::of(std::make_shared<AndroidTurnScreen>())}};
 
     // Android 8.1 lacks the media data source that the decoder reads the package through, so it decodes no video.
     if (AndroidVideoDecoder::isAvailable()) {
@@ -190,5 +194,19 @@ void AndroidServices::readClipboard(const std::function<void(SystemAnswer answer
 
 // The engine reads the sticks and buttons of controllers on Android from their input events, which carry none of their motion sensors.
 void AndroidServices::setGamepadMotion(input::GamepadMotion::Sensors) {}
+
+// The activity shows an output in a presentation of the display manager, which tells whether it opened once it did.
+std::string AndroidServices::openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
+    AndroidOutputs::open(number, display, options);
+    return {};
+}
+
+OutputReport AndroidServices::getOutputReport(std::uint32_t number) {
+    return AndroidOutputs::getReport(number, AndroidRuntime::get().getGraphics());
+}
+
+gpu::Surface AndroidServices::prepareOutput(std::uint32_t number, const gpu::Surface& native) {
+    return AndroidOutputs::prepareProvided(number, native, AndroidRuntime::get().getGraphics());
+}
 
 } // namespace haylen::platform

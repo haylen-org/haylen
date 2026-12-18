@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Output.hpp"
+#include "haylen/platform/OutputsClient.hpp"
 
 namespace haylen::core {
 class EventBus;
@@ -25,9 +27,8 @@ class Device;
 namespace haylen::platform {
 
 class Displays;
-class Host;
 
-// The outputs of the app on other displays, as `Output` describes. The engine owns it and opens the surface of each output on the GPU device as the platform reports it, and it publishes `outputShown`, `outputHidden`, `outputResized` and `outputClosed`, and the pointer over an output as `outputInput`. Every method runs on the frame thread.
+// The outputs of the app on other displays, as `Output` describes. The engine owns it and opens the surface of each output on the GPU device as the platform reports it through `haylen.platform.Outputs`, and it publishes `outputShown`, `outputHidden`, `outputResized` and `outputClosed`, and the pointer over an output as `outputInput`. Every method runs on the frame thread.
 class Outputs final {
   public:
     // The events of the outputs, whose texts are valid while the event is delivered.
@@ -85,7 +86,7 @@ class Outputs final {
 
     static void registerEvents(core::TypeRegistry& types);
 
-    Outputs(Host& host, Displays& displays, graphics::Device& graphics, core::EventBus& events);
+    Outputs(OutputsClient client, Displays& displays, graphics::Device& graphics, core::EventBus& events);
     ~Outputs();
 
     Outputs(const Outputs&) = delete;
@@ -106,10 +107,18 @@ class Outputs final {
     // Follows the displays as they changed: ends the outputs whose display the displays no longer list, which publishes `outputClosed` with the ending `disconnected`, takes the work area and the appearance of each display, and shows, resizes or hides the outputs of displays that plugins provide on their surfaces.
     void followDisplays();
 
+    // Ends the outputs that the platform refused as they opened, one frame after they opened, as the platform announces the end of an output, which publishes `outputClosed` with the ending `unsupported` and the reason. Returns whether any ended.
+    bool endRefused();
+
     // Publishes an event of the pointer over an output.
     void receiveInput(const Event& event);
 
   private:
+    struct Refusal {
+        std::uint32_t number = 0;
+        std::string reason;
+    };
+
     [[nodiscard]] Output* find(std::uint32_t number) const noexcept;
     void follow(Output& output) const;
     void showProvided(Output& output);
@@ -117,13 +126,16 @@ class Outputs final {
     void hide(Output& output);
     void end(Output& output, Output::Ending ending, std::string_view reason);
     void releaseSurface(Output& output);
+    [[nodiscard]] gpu::Surface prepare(const Output& output, const gpu::Surface& surface) const;
 
-    Host& host;
+    OutputsClient service;
     Displays& displays;
     graphics::Device& graphics;
     core::EventBus& events;
     std::vector<std::shared_ptr<Output>> outputs;
     std::vector<std::shared_ptr<Output>> snapshot;
+    std::vector<Refusal> refusals;
+    std::vector<Refusal> refused;
     std::uint32_t nextId = 1;
 };
 

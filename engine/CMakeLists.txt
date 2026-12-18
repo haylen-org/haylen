@@ -734,12 +734,14 @@ set(HAYLEN_ENGINE_SOURCES
   src/platform/ContractDesktop.cpp
   src/platform/ContractDisplays.cpp
   src/platform/ContractGamepads.cpp
+  src/platform/ContractOutputs.cpp
   src/platform/ContractScreen.cpp
   src/platform/ContractTextInput.cpp
   src/platform/ClipboardService.cpp
   src/platform/DesktopService.cpp
   src/platform/DeviceScreenService.cpp
   src/platform/GamepadsService.cpp
+  src/platform/OutputsService.cpp
   src/platform/TextInputService.cpp
   src/platform/ConsoleRelay.cpp
   src/platform/DevelopmentConnection.cpp

@@ -5,7 +5,6 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -17,7 +16,6 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/AccessibilitySettings.hpp"
 #include "haylen/platform/Battery.hpp"
-#include "haylen/platform/Output.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
 #include "haylen/platform/ScreenRequest.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
@@ -39,15 +37,6 @@ class DevelopmentSession;
 // Boundary between the portable engine and a platform. The hosts of the platform layers implement it for real devices, the one of SDL and the one of Android, and the headless host implements it for tests.
 class Host : public Window {
   public:
-    // What the platform reports of an output that `openOutput` opened: whether it ended and why, with a sentence for an output that the platform cannot show, and while it shows, the surface that the GPU device draws into, with the size of its drawable in pixels, the pixels in a point of its display, and whether its window reached its place on its display. A window that has not reached its place yet still takes frames, since a window system such as Wayland places a window only once it showed one.
-    struct OutputReport {
-        std::optional<Output::Ending> ending{};
-        std::string reason{};
-        std::optional<gpu::Surface> surface{};
-        float scale = 1.0F;
-        bool placed = true;
-    };
-
     // The reason of an engine that started for the window of the app.
     static constexpr std::string_view kWindowLaunchReason = "window";
 
@@ -82,20 +71,6 @@ class Host : public Window {
 
     // Keeps the platform responsive while the Lua debugger halts the frame thread: it processes the pending window and system events, which reach the app only once it goes on, and returns whether the platform asks the frame to finish, such as a quit or a window that goes away.
     [[nodiscard]] virtual bool pumpHaltedEvents() = 0;
-
-    // Opens an output on a display that does not show the window, which the platform announces with `Event::Type::OutputChanged` for its number whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The report keeps the surface of the last announcement until the frame thread reads the next one, and a platform without outputs on that display ends the output with `Output::Ending::Unsupported` and its reason.
-    virtual void openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) = 0;
-
-    // Closes an output that the app gave up or whose ending the frame thread read, which ends without another announcement.
-    virtual void closeOutput(std::uint32_t number) = 0;
-    [[nodiscard]] virtual OutputReport getOutputReport(std::uint32_t number) const = 0;
-
-    // Turns the native surface of a display that a plugin provides into the surface that the GPU device of the app draws the output into, such as another drawable of the context of OpenGL ES for a window of Android, which the platform keeps for the output until `releaseProvidedSurface`, once the device let go of it.
-    [[nodiscard]] virtual gpu::Surface prepareProvidedSurface(std::uint32_t number, const gpu::Surface& native) = 0;
-    virtual void releaseProvidedSurface(std::uint32_t number) noexcept = 0;
-
-    // Lets the platform connect the external displays of the device to the app, as `window.externalDisplays` of `haylen.json` asks, where the platform connects them only for an app that declares it, such as an iPhone or an iPad of iOS 27 and later, which mirrors the app on them otherwise.
-    virtual void setExternalDisplays(bool value) = 0;
 
     // Whether the app that plays was launched by another app of the process, which starts again when it quits.
     [[nodiscard]] virtual bool isLaunched() const noexcept = 0;

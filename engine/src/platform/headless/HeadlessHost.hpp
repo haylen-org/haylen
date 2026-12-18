@@ -26,6 +26,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/AudioOutputClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/Output.hpp"
 #include "haylen/platform/PixelDensityCap.hpp"
 #include "haylen/platform/SystemClient.hpp"
 #include "platform/AccessibilityService.hpp"
@@ -36,6 +37,8 @@
 #include "platform/NativeCallsService.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/NativeViews.hpp"
+#include "platform/OutputReport.hpp"
+#include "platform/OutputsService.hpp"
 #include "platform/RuntimePlugin.hpp"
 #include "platform/ScreensService.hpp"
 #include "platform/SharedTextInput.hpp"
@@ -246,26 +249,7 @@ class HeadlessHost final : public Host {
         return displays;
     }
 
-    // Outputs open on the headless platform as the requests record them, and tests report them with `setOutputReport` and the event `OutputChanged`.
-    void openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) override {
-        outputRequests.push_back({.number = number, .display = std::string(display), .options = options});
-        outputReports[number] = {};
-    }
-    void closeOutput(std::uint32_t number) override {
-        outputReports.erase(number);
-        closedOutputs.push_back(number);
-        surfacesAtClose.push_back(gpu != nullptr ? gpu->getAddedSurfaces().size() : 0);
-    }
-    [[nodiscard]] OutputReport getOutputReport(std::uint32_t number) const override {
-        return outputReports.at(number);
-    }
-    [[nodiscard]] gpu::Surface prepareProvidedSurface(std::uint32_t, const gpu::Surface& native) override {
-        return native;
-    }
-    void releaseProvidedSurface(std::uint32_t) noexcept override {}
-    void setExternalDisplays(bool value) override {
-        externalDisplays = value;
-    }
+    // Outputs open on the headless platform as the requests record them, unless `setOutputRefusal` refuses them, and tests report them with `setOutputReport` and the event `OutputChanged`.
     [[nodiscard]] bool hasExternalDisplays() const noexcept {
         return externalDisplays;
     }
@@ -450,6 +434,11 @@ class HeadlessHost final : public Host {
     }
     void setOutputReport(std::uint32_t number, OutputReport value) {
         outputReports[number] = std::move(value);
+    }
+
+    // The sentence that the headless platform refuses the outputs that open next with, where an empty one opens them.
+    void setOutputRefusal(std::string value) {
+        outputRefusal = std::move(value);
     }
 
     // How the headless window answers fullscreen, the modes of the mouse and keeping the screen on, at once, the way a browser refuses them without an input of the person.
@@ -698,6 +687,20 @@ class HeadlessHost final : public Host {
     }
 
   private:
+    [[nodiscard]] std::string openOutput(std::uint32_t number, std::string_view display, const Output::Options& options) {
+        outputRequests.push_back({.number = number, .display = std::string(display), .options = options});
+        if (outputRefusal.empty()) {
+            outputReports[number] = {};
+        }
+
+        return outputRefusal;
+    }
+    void closeOutput(std::uint32_t number) {
+        outputReports.erase(number);
+        closedOutputs.push_back(number);
+        surfacesAtClose.push_back(gpu != nullptr ? gpu->getAddedSurfaces().size() : 0);
+    }
+
     // Answers with the answer that `setEveryScreenAnswer` gave, and a granted answer lists every display.
     void answerEveryScreen(const std::function<void(SystemAnswer answer)>& callback) {
         if (everyScreenAnswer.state == SystemAnswer::State::Granted) {
@@ -707,7 +710,7 @@ class HeadlessHost final : public Host {
         callback(everyScreenAnswer);
     }
 
-    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, the displays of its desktop, the clipboard, and the audio output of a test. The plugins of the process of the host take it first.
+    // The plugin of the headless runtime, which provides the services of the capabilities that the headless platform keeps for the tests, such as the system, the user data, the audio of apps in the background, the reports of native crashes, the network, the turn screen, the screen reader, the fonts of the system, the decoder of video files, the native parts of plugins with their screens and answers, the displays of its desktop, the clipboard, the controllers, the text input, the outputs of the app on other displays, and the audio output of a test. The plugins of the process of the host take it first.
     [[nodiscard]] std::unique_ptr<core::Plugin> createRuntimePlugin() {
         auto plugin = std::make_unique<RuntimePlugin>("headless");
         plugin->provide(system);
@@ -725,6 +728,7 @@ class HeadlessHost final : public Host {
         plugin->provide(clipboardService);
         plugin->provide(gamepadsService);
         plugin->provide(textInputService);
+        plugin->provide(outputsService);
         if (nativeParts) {
             plugin->provide(nativeCalls);
             plugin->provide(screens);
@@ -871,6 +875,7 @@ class HeadlessHost final : public Host {
     std::vector<std::uint32_t> closedOutputs;
     std::vector<std::size_t> surfacesAtClose;
     std::unordered_map<std::uint32_t, OutputReport> outputReports;
+    std::string outputRefusal;
     math::Rect frame;
     std::vector<math::Polygon::Outline> passthroughRegions;
     Passthrough passthrough = Passthrough::Off;
@@ -891,6 +896,11 @@ class HeadlessHost final : public Host {
         .write = [this](std::string_view value, const std::function<void(SystemAnswer answer)>& callback) { setClipboard(value, callback); },
         .text = [this] { return getClipboard(); },
         .read = [this](const std::function<void(SystemAnswer answer, std::string text)>& callback) { callback(clipboardAnswer, clipboardAnswer.state == SystemAnswer::State::Granted ? clipboard : std::string()); }}};
+    OutputsService outputsService{{
+        .open = [this](std::uint32_t number, std::string_view display, const Output::Options& options) { return openOutput(number, display, options); },
+        .close = [this](std::uint32_t number) { closeOutput(number); },
+        .report = [this](std::uint32_t number) { return outputReports.at(number); },
+        .externalDisplays = [this](bool value) { externalDisplays = value; }}};
     // clang-format on
     Cursor cursor = Cursor::Default;
     Orientation orientationLock = Orientation::Any;
