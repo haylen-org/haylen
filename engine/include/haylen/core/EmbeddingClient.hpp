@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1141971abaa2b3b03f006635dae0d6714a09df5d215c2d61d60c9e1209c30a3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `fd75ae4054ab8c39a5d6a109858788d9763e626a94b95ee27757c043e7d84a14`.
 #pragma once
 
 #include <algorithm>
@@ -20,6 +20,14 @@ namespace haylen::core {
 // The client of the service `haylen.core.Embedding`, which calls the table of its provider. The player of the process, which a platform runtime drives: it runs the launch phases, plays the package that the command line names or the bundled one, replaces the running app whenever a package restarts it, launches and returns from other apps, and plays one frame whenever the runtime asks. Every runtime of the engine and of a port calls it, and the events and the state of the platform reach the engine through the services of the platform.
 class EmbeddingClient final {
   public:
+    // What the player reports about the app that plays.
+    enum class ReportKind : std::uint32_t {
+        Started,
+        StartFailed,
+        Stopped,
+        FrameFinished,
+    };
+
     // A launch phase of the process.
     enum class Phase : std::uint32_t {
         Early,
@@ -27,9 +35,13 @@ class EmbeddingClient final {
         Ready,
     };
 
-    // How the player of the process starts.
+    // How the player of the process starts, and what the runtime that drives it allows.
     struct Options {
         std::span<const HaylenString> arguments{};
+        bool audioDevice{};
+        bool keepsWindowAfterFailure{};
+        bool overlaysEveryPackage{};
+        bool canHaltFrames{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreEmbeddingOptions toC(const Options& value) noexcept {
@@ -38,11 +50,62 @@ class EmbeddingClient final {
             result.header.next = value.next;
             result.arguments = value.arguments.data();
             result.argumentsCount = value.arguments.size();
+            result.audioDevice = value.audioDevice;
+            result.keepsWindowAfterFailure = value.keepsWindowAfterFailure;
+            result.overlaysEveryPackage = value.overlaysEveryPackage;
+            result.canHaltFrames = value.canHaltFrames;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenCoreEmbeddingOptions& value) noexcept {
             Options result;
             result.arguments = value.argumentsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.arguments, value.argumentsCount);
+            result.audioDevice = value.audioDevice;
+            result.keepsWindowAfterFailure = value.keepsWindowAfterFailure;
+            result.overlaysEveryPackage = value.overlaysEveryPackage;
+            result.canHaltFrames = value.canHaltFrames;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What the player tells the embedder about the app that plays. The empty screen of a player that the embedder stopped reports no start and no stop, while every frame reports its end.
+    struct Report {
+        EmbeddingClient::ReportKind kind{};
+        std::string_view failure{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreEmbeddingReport toC(const Report& value) noexcept {
+            HaylenCoreEmbeddingReport result{};
+            result.header.type = HAYLEN_CORE_EMBEDDING_REPORT_TYPE;
+            result.header.next = value.next;
+            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.failure = core::ContractValues::toC(value.failure);
+            return result;
+        }
+        [[nodiscard]] static Report fromC(const HaylenCoreEmbeddingReport& value) noexcept {
+            Report result;
+            result.kind = static_cast<EmbeddingClient::ReportKind>(value.kind);
+            result.failure = core::ContractValues::fromC(value.failure);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a listener hears the reports.
+    struct ListenOptions {
+        HaylenOwner owner{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenCoreEmbeddingListenOptions toC(const ListenOptions& value) noexcept {
+            HaylenCoreEmbeddingListenOptions result{};
+            result.header.type = HAYLEN_CORE_EMBEDDING_LISTEN_OPTIONS_TYPE;
+            result.header.next = value.next;
+            result.owner = value.owner;
+            return result;
+        }
+        [[nodiscard]] static ListenOptions fromC(const HaylenCoreEmbeddingListenOptions& value) noexcept {
+            ListenOptions result;
+            result.owner = value.owner;
             result.next = value.header.next;
             return result;
         }
@@ -97,6 +160,13 @@ class EmbeddingClient final {
         table->shutdown(self);
     }
 
+    void listen(HaylenCallback listener, const EmbeddingClient::ListenOptions& options) const {
+        const HaylenCoreEmbeddingListenOptions optionsValue = EmbeddingClient::ListenOptions::toC(options);
+        core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listen(self, listener, &optionsValue, failure.getError());
+        failure.check(code, kName, "listen");
+    }
+
     [[nodiscard]] std::int32_t getExitStatus() const noexcept {
         return table->getExitStatus(self);
     }
@@ -104,6 +174,20 @@ class EmbeddingClient final {
   private:
     const HaylenCoreEmbeddingTable* table = nullptr;
     void* self = nullptr;
+};
+
+template <> struct EnumNames<haylen::core::EmbeddingClient::ReportKind> {
+    using Value = haylen::core::EmbeddingClient::ReportKind;
+
+    static constexpr std::array<std::pair<std::string_view, Value>, 4> kNames{{{"started", Value::Started}, {"startFailed", Value::StartFailed}, {"stopped", Value::Stopped}, {"frameFinished", Value::FrameFinished}}};
+
+    static std::optional<Value> fromName(std::string_view name) {
+        const auto found = std::ranges::find(kNames, name, &std::pair<std::string_view, Value>::first);
+        return found != kNames.end() ? std::optional(found->second) : std::nullopt;
+    }
+    static std::string_view name(Value value) {
+        return std::ranges::find(kNames, value, &std::pair<std::string_view, Value>::second)->first;
+    }
 };
 
 template <> struct EnumNames<haylen::core::EmbeddingClient::Phase> {
