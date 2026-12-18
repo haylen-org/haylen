@@ -282,6 +282,7 @@ set(HAYLEN_TEST_SOURCES
   platform/SystemDisplaysTests.cpp
   platform/ClipboardTests.cpp
   platform/DesktopTests.cpp
+  platform/GamepadsServiceTests.cpp
   platform/DeviceScreenTests.cpp
   platform/NativeLibrariesTests.cpp
   platform/NativeSignatureTests.cpp

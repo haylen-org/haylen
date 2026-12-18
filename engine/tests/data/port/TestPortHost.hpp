@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <span>
 #include <string_view>
 
 #include "haylen/platform/TextInput.hpp"
@@ -34,9 +33,6 @@ class TestPortHost final : public port::Host {
     [[nodiscard]] bool canQuit() const noexcept override;
     void endSplashScreen(float fadeOutSeconds) override;
     [[nodiscard]] bool pumpHaltedEvents() override;
-    void pollGamepads(std::span<input::GamepadState> gamepads) override;
-    void rumbleGamepad(std::size_t index, float low, float high, float seconds) override;
-    void setGamepadMotion(input::GamepadMotion::Sensors sensors) override;
     void setFocusable(bool value) override;
     void setScreenSaverSuspended(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyFrameRate(int framesPerSecond) override;

@@ -67,18 +67,6 @@ bool PortHost::pumpHaltedEvents() {
     return host->pumpHaltedEvents();
 }
 
-void PortHost::pollGamepads(std::span<input::GamepadState> gamepads) {
-    host->pollGamepads(gamepads);
-}
-
-void PortHost::rumbleGamepad(std::size_t index, float low, float high, float seconds) {
-    host->rumbleGamepad(index, low, high, seconds);
-}
-
-void PortHost::setGamepadMotion(input::GamepadMotion::Sensors sensors) {
-    host->setGamepadMotion(sensors);
-}
-
 bool PortHost::allowsQuit() const noexcept {
     return host->canQuit();
 }
