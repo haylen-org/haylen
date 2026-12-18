@@ -6,6 +6,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect.hpp"
 #include "haylen/platform/DeviceScreenClient.hpp"
+#include "haylen/platform/EdgeInsets.hpp"
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/Window.hpp"
@@ -15,8 +16,8 @@ namespace haylen::platform {
 // Converts what the screen of a device holds around the app between the types of the engine and those of `haylen.platform.DeviceScreen`, whose enums keep the order of the enums of the engine.
 class ContractScreen final {
   public:
-    [[nodiscard]] static DeviceScreenClient::Insets write(const math::Insets& value) noexcept;
-    [[nodiscard]] static math::Insets read(const DeviceScreenClient::Insets& value) noexcept;
+    [[nodiscard]] static EdgeInsets write(const math::Insets& value) noexcept;
+    [[nodiscard]] static math::Insets read(const EdgeInsets& value) noexcept;
 
     [[nodiscard]] static DeviceScreenClient::Orientation write(Orientation value) noexcept;
     [[nodiscard]] static Orientation read(DeviceScreenClient::Orientation value) noexcept;
